@@ -280,6 +280,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
         inner.tried = tried || context.tried;
         inner.asked = context.asked;
+        inner.flow.enclose(context.flow);
         for (let i: uint32 = 0; i < readers.count(); i += 1) startReader(inner, inputs, readers.at(i));
         return bodies.arrow(inner, move(inputs), output, reports);
     }

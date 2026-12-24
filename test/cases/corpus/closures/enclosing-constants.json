@@ -1,0 +1,160 @@
+{
+  "rules": [
+    { "rule": "an arrow knows a constant of the body around it as a static argument", "cases": [
+      { "name": "annotation", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const x: uint8[n] = [1, 2]; return uint32(x[1]); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "annotation-beside-a-read", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const t = n; const x: uint8[n] = [1, 2]; return uint32(x[1]); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "annotation-computed", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = comptime(uint32(2)); const f = (): uint32 => { const x: uint8[n] = [1, 2]; return uint32(x[1]); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "parameter-of-an-arrow", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const g = (x: uint8[n]): uint8 => x[1]; return uint32(g([1, 2])); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "parameter-of-an-arrow-beside-a-read", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const t = n; const g = (x: uint8[n]): uint8 => x[1]; return uint32(g([1, 2])); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "parameter-of-an-arrow-computed", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = comptime(uint32(2)); const f = (): uint32 => { const g = (x: uint8[n]): uint8 => x[1]; return uint32(g([1, 2])); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "result-of-an-arrow", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const g = (): uint8[n] => [1, 2]; return uint32(g()[1]); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "result-of-an-arrow-beside-a-read", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const t = n; const g = (): uint8[n] => [1, 2]; return uint32(g()[1]); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "result-of-an-arrow-computed", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = comptime(uint32(2)); const f = (): uint32 => { const g = (): uint8[n] => [1, 2]; return uint32(g()[1]); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "type-argument", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { return q<n>(); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "type-argument-beside-a-read", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const t = n; return q<n>(); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "type-argument-computed", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = comptime(uint32(2)); const f = (): uint32 => { return q<n>(); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "two-levels", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const g = (): uint32 => { const x: uint8[n] = [1, 2]; return q<n>() + uint32(x[1]); }; return g(); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "a-constant-of-each-level", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const m: uint32 = 3; const g = (): uint32 => q<n>() * 10 + q<m>(); return g(); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 23 }] },
+      { "name": "the-nearest-constant", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const n: uint32 = 3; return q<n>(); }; return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "request", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(q<n>()); return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "in-a-loop", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const n: uint32 = 2; let all: uint32 = 0; for (let i: uint32 = 0; i < 3; i += 1) { const f = (): uint32 => q<n>(); all += f(); } return all; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
+      { "name": "constant-of-a-loop", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { let all: uint32 = 0; for (let i: uint32 = 0; i < 3; i += 1) { const n: uint32 = 2; const f = (): uint32 => q<n>(); all += f(); } return all; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
+      { "name": "generic-function", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function g<T>(t: T): uint32 { const n: uint32 = 2; const f = (): uint32 => q<n>(); return f(); }",
+        "export function run(): uint32 { return g<int32>(1) * 10 + g<string>(\"a\"); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 22 }] },
+      { "name": "constant-from-a-type-argument", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function g<M extends comptime<uint32>>(): uint32 { const n: uint32 = M; const f = (): uint32 => q<n>(); return f(); }",
+        "export function run(): uint32 { return g<2>() * 10 + g<3>(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 23 }] },
+      { "name": "argument", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function each(f: () => uint32): uint32 { return f(); }",
+        "export function run(): uint32 { const n: uint32 = 2; return each(() => q<n>()); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "overloads", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function each(f: () => uint32): uint32 { return f(); }",
+        "function each(f: () => string): uint32 { return 9; }",
+        "export function run(): uint32 { const n: uint32 = 2; return each(() => q<n>()); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "type-argument-from-the-body", "library": true, "source": [
+        "function each<T>(f: () => T): T { return f(); }",
+        "export function run(): uint8 { const n: uint32 = 2; return each(() => new uint8[n]())[1]; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
+      { "name": "moved-after-the-arrow", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => q<n>(); take(move(n)); return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] }
+    ] },
+    { "rule": "a value of running code is no static argument in an arrow", "cases": [
+      { "name": "annotation-from-running-code", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(n: uint32): uint32 { const f = (): uint32 => { const x: uint8[n] = [1, 2]; return uint32(x[1]); }; return 0; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":145,"end":146}] },
+      { "name": "parameter-of-an-arrow-from-running-code", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(n: uint32): uint32 { const f = (): uint32 => { const g = (x: uint8[n]): uint8 => x[1]; return uint32(g([1, 2])); }; return 0; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":150,"end":151}] },
+      { "name": "result-of-an-arrow-from-running-code", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(n: uint32): uint32 { const f = (): uint32 => { const g = (): uint8[n] => [1, 2]; return uint32(g()[1]); }; return 0; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":150,"end":151}] },
+      { "name": "type-argument-from-running-code", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(n: uint32): uint32 { const f = (): uint32 => { return q<n>(); }; return 0; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":139,"end":140,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      { "name": "variable", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): void { let n: uint32 = 2; const f = (): void => { q<n>(); }; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":138,"end":139,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      { "name": "constant-from-an-input", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(k: uint32): void { const n: uint32 = k; const f = (): void => { q<n>(); }; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":149,"end":150,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      { "name": "another-type", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): void { const n: int32 = 2; const f = (): void => { q<n>(); }; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":139,"end":140,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] }
+    ] },
+    { "rule": "the arrow has the value that holds where it stands", "cases": [
+      { "name": "moved-before", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): void { const n: uint32 = 2; take(move(n)); const f = (): void => { q<n>(); }; f(); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":196,"end":197,"related":[{"at":"n","start":140,"end":141}]}] },
+      { "name": "moved-before-two-levels", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): void { const n: uint32 = 2; take(move(n)); const f = (): void => { const g = (): void => { q<n>(); }; }; f(); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":220,"end":221,"related":[{"at":"n","start":140,"end":141}]}] },
+      { "name": "moved-on-one-path", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(b: boolean): void { const n: uint32 = 2; if (b) take(move(n)); const f = (): void => { q<n>(); }; f(); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":213,"end":214,"related":[{"at":"n","start":150,"end":151}]}] },
+      { "name": "moved-in-the-round-before", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): void { const n: uint32 = 2; while (true) { const f = (): void => { q<n>(); }; f(); take(move(n)); } }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":196,"end":197,"related":[{"at":"n","start":140,"end":141}]}] }
+    ] }
+  ]
+}

@@ -342,6 +342,8 @@ export const intended = new Map([
     ...["a-default-gives-the-input", "a-finding-of-the-body-is-reported-once", "a-body-decides-between-two-functions",
         "a-parameter-that-can-be-null", "arrows-inside-arrows-of-two-functions", "inside-the-same-function"]
         .map(name => ["closures/inferred-results:" + name, generic]),
+    ...["moved-before", "moved-before-two-levels", "moved-on-one-path", "moved-in-the-round-before"].map(name => ["closures/enclosing-constants:" + name,
+        "0.2.0 forgets in an arrow that a constant around it has been moved. A moved one is no static argument (low-level design 05)."]),
     ...["an-argument-calls-a-later-function", "a-later-function-is-the-argument", "an-arrow-chooses-with-a-later-function"]
         .map(name => ["results/calls:" + name, generic]),
     ["functions/parameters:illicit-parameter-root-forms-cannot-7", points],
