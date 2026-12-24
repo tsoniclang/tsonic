@@ -20,6 +20,7 @@ import { Callers } from "./callers.js";
 import type { Course } from "./course.js";
 import { bodyOf, Owner, ownerOf } from "./demands.js";
 import { dutyRelease } from "./evidence.js";
+import { remainder } from "./remainder.js";
 import { captured } from "./fallible.js";
 import { ForkStep, type ListStep, OwnerStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
@@ -250,8 +251,11 @@ class Reader {
 
     // The release of something in the slot: all of it, a part, or a value that is replaced.
     type(this: mut<Reader>, records: Records, type: TypeId, root: SlotId): void {
-        if (this.course.evidence.conceals(type)) this.threads.tie(this.owner, declaration(records, root));
-        this.clean(type);
+        const types = remainder(this.course.evidence, type);
+        for (let position: uint32 = 0; position < types.count(); position += 1) {
+            if (this.course.evidence.conceals(types.at(position))) this.threads.tie(this.owner, declaration(records, root));
+            this.clean(types.at(position));
+        }
     }
 
     // A function that is known releases what it owns.
@@ -292,7 +296,7 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
         if (is<ForkStep>(step)) continue;
         if (is<OwnerStep>(step)) {
             const subject = step.subject;
-            if (!records.subjects.duty(subject).same(dutyRelease)) continue;
+            if (!records.subjects.lenient(subject).same(dutyRelease)) continue;
             const root = records.subjects.root(subject);
             if (records.subjects.slot(root).same(subject)) reader.slot(records, root);
             else reader.type(records, records.subjects.type(subject), root);

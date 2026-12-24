@@ -16,10 +16,19 @@ import type { Course } from "./course.js";
 import type { Evidence } from "./evidence.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, OwnerStep } from "./lists.js";
 import type { Records } from "./records.js";
+import { remainder } from "./remainder.js";
 import type { Suppliers } from "./suppliers.js";
 
 // Whether the release of a value of this type can fail, as far as the course asks.
 function releaseFails(course: Course, type: TypeId): boolean {
+    const types = remainder(course.evidence, type);
+    for (let position: uint32 = 0; position < types.count(); position += 1) {
+        if (oneFails(course, types.at(position))) return true;
+    }
+    return false;
+}
+
+function oneFails(course: Course, type: TypeId): boolean {
     if (course.evidence.unreliable(type)) return true;
     const hooks = course.evidence.hooks(type);
     for (let position: uint32 = 0; position < hooks.count(); position += 1) {

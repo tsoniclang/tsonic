@@ -150,7 +150,7 @@ export class Renumbering {
         }
         if (is<Find>(op)) return new Find(result, this.place(op.map), this.operand(op.key), op.fails);
         // The arms are types, and those have no new numbers.
-        return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape);
+        return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape, op.view);
     }
 
     private build(pool: mut<Pool>, op: Build): Build {

@@ -28,6 +28,7 @@ import { computeFails } from "./outcome.js";
 import { Ownership } from "./ownership.js";
 import type { Recording } from "./recording.js";
 import type { Rule } from "./rule.js";
+import { remainder } from "./remainder.js";
 import type { State } from "./state.js";
 import type { Subject } from "./subjects.js";
 import { Suppliers } from "./suppliers.js";
@@ -130,8 +131,11 @@ function leaks(course: Course, owned: IdList<TypeRow>, changed: IdList<TypeRow>,
 
 function addHooks(hooks: mut<IdList<InstanceKey>>, types: IdList<TypeRow>, evidence: Evidence): void {
     for (let position: uint32 = 0; position < types.count(); position += 1) {
-        const found = evidence.hooks(types.at(position));
-        for (let next: uint32 = 0; next < found.count(); next += 1) hooks.append(found.at(next));
+        const rest = remainder(evidence, types.at(position));
+        for (let arm: uint32 = 0; arm < rest.count(); arm += 1) {
+            const found = evidence.hooks(rest.at(arm));
+            for (let next: uint32 = 0; next < found.count(); next += 1) hooks.append(found.at(next));
+        }
     }
 }
 

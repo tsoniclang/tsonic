@@ -119,9 +119,12 @@ export class Test implements ImplicitlyCopyable {
     readonly place: PlaceId;
     readonly arms: Run<TypeRow>;
     readonly shape: TypeId | null;
+    // What the checker knows of the type in the place. Only verify reads it.
+    readonly view: TypeId;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId | null) {
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId | null, view: TypeId) {
         this.shape = shape;
+        this.view = view;
         this.result = result;
         this.place = place;
         this.arms = arms;

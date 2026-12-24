@@ -60,3 +60,17 @@ export function cover(programs, project) {
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
     return [count, refused];
 }
+
+// Checks programs one by one. A wrong one is refused with some of these codes and no other, and a right one is accepted. The result is the
+// number of right ones and that of wrong ones.
+export function decide(programs, project, codes) {
+    const failed = [], count = [0, 0];
+    for (const { name, source, wrong } of programs) {
+        count[wrong ? 1 : 0] += 1;
+        const found = outcome(project(source));
+        const fits = wrong ? Array.isArray(found) && found.every(code => codes.includes(code)) : found === "accepted";
+        if (!fits) failed.push(`${name}: it is ${found}, and it is ${wrong ? "wrong" : "right"}`);
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count[0] + count[1]} programs`);
+    return count;
+}

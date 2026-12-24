@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "rule": "a number in the middle between two texts has the even one, in the compiler and in the program",
+      "cases": [
+        {
+          "name": "quarters-of-a-float64",
+          "source": [
+            "function show(x: float64): string { return `${x}`; }",
+            "const low: string = show(1000000000000000.25);",
+            "const high: string = show(1000000000000000.75);",
+            "export function run(): boolean { return low === \"1000000000000000.2\" && high === \"1000000000000000.8\" && low === show(1000000000000000.25) && high === show(1000000000000000.75); }"
+          ],
+          "calls": [{ "call": "run", "with": [], "gives": true }],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "quarters-of-a-float32",
+          "source": [
+            "function show(x: float32): string { return `${x}`; }",
+            "const low: string = show(2097152.25);",
+            "const high: string = show(2097152.75);",
+            "export function run(): boolean { return low === \"2097152.2\" && high === \"2097152.8\" && low === show(2097152.25) && high === show(2097152.75); }"
+          ],
+          "calls": [{ "call": "run", "with": [], "gives": true }],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

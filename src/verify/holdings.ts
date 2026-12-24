@@ -1,7 +1,8 @@
 import { IdList } from "../base/id-list.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Holdings } from "./records.js";
-import { empty, full, type StateId, whole } from "./state.js";
+import { type Duty, dutyNothing } from "./evidence.js";
+import { empty, full, lenient, settled, type StateId, whole } from "./state.js";
 import { FieldSubject, type Subject, type SubjectId, type Subjects } from "./subjects.js";
 
 // Without a row a slot is empty and a field is full. A row never says the same.
@@ -16,6 +17,13 @@ export function stateOf(subjects: Subjects, held: Holdings, subject: SubjectId):
 
 export function setState(subjects: Subjects, held: mut<Holdings>, subject: SubjectId, state: StateId): void {
     held.set(subject, state.same(usual(subjects, subject)) ? null : state);
+}
+
+// What the value there can need now.
+export function needOf(subjects: Subjects, held: Holdings, subject: SubjectId): Duty {
+    const state = stateOf(subjects, held, subject);
+    if (settled(state)) return dutyNothing;
+    return lenient(state) ? subjects.lenient(subject) : subjects.duty(subject);
 }
 
 // Removes what is known about the parts of the subject.
