@@ -82,6 +82,11 @@ export function example(): string {
 }
 ```
 
+```errors
+return comptime(kind(ast<{ a: int32 }>()));
+       ^ CONST04 found Throw A required compile-time evaluation failed.
+```
+
 A function that returns a guess instead gives wrong results for a type that it does not know.
 
 ## In a generic function
@@ -112,6 +117,13 @@ function kind(type: TypeAst): string {
 export function example(): string {
     return kind(ast<int32>());
 }
+```
+
+```errors
+return kind(ast<int32>());
+       ^ AST01 This can stand only where the compiler runs code. It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function.
+return kind(ast<int32>());
+            ^ AST01 This can stand only where the compiler runs code. It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function.
 ```
 
 ## Classes
@@ -177,6 +189,11 @@ function where<Row>(test: ast<(row: Row) => boolean>): uint32 {
 export function example(limit: int32): uint32 {
     return where<User>(u => u.age >= limit);
 }
+```
+
+```errors
+return where<User>(u => u.age >= limit);
+                                 ^ AST04 The code for an ast parameter cannot have this. The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function.
 ```
 
 ## Restrictions
