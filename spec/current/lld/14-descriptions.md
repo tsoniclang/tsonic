@@ -109,7 +109,7 @@ A test compares the selected with the full description: the same program has the
 | `open` | a class of the program can implement the interface | no |
 | `copies` | an `owner` can be copied by a call of the library, and the copy is independent. A clone that can see the same object is no copy; it is a function of its own or is left out. No implicit copy, copy of the bits or right to cross threads follows. | no |
 
-**Facts that only a target uses.** The rules of the check hold whatever `reenters`, `repeated` of `calls`, and the access of a loan in `contains` say. The frontend checks their form and does not hand them on. The target has stated them itself and finds them by the id of the operation, like a link.
+**Facts that only a target uses.** The rules of the check hold whatever `reenters`, `repeated` of `calls`, and the access of a loan in `contains` say. The frontend checks their form and does not hand them on. A target can keep the facts that it states itself by the id of the operation, like a link.
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
