@@ -107,7 +107,11 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         const entry = application(bindings, headers, file, reports);
         if (entry === null) return null;
         main = demand.reserveDefinition(headers, entry, reports);
-    } else if (!library(bindings, roots, demand, rows, reports)) return null;
+    } else {
+        const entries = library(bindings, headers, roots, demand, reports);
+        if (entries === null) return null;
+        rows.entries = move(entries);
+    }
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
     const places = made.places();

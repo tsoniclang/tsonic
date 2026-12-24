@@ -278,7 +278,7 @@ function called(frame: mut<Frame>, rows: TypedRows, source: SlotId, id: Expressi
         inputs.append(frame.builder.rows.taken.add(at));
     }
     const run = frame.builder.rows.pool.run(inputs);
-    return directed(frame, row, call.target, run);
+    return directed(frame, row, call, run);
 }
 
 // The number that the source says before the first round.

@@ -118,7 +118,7 @@ export class Rounds {
         if (!order.further(this.bindings, this.tasks, task, reports) || !this.tasks.settle(this.bindings, application, reports)) return null;
         // A header with a finding is not there, so the body cannot be checked.
         if (reports.findingCount() !== before) return null;
-        this.made.add(waiting.place, waiting.key(), new MadeFunction(new InstanceKey(id, null, noArguments), closed.form));
+        this.made.add(waiting.place, waiting.key(), new MadeFunction(new InstanceKey(id, null, noArguments, null), closed.form));
         return id;
     }
 

@@ -71,7 +71,7 @@ class Rows implements Source, ConstantRows {
     target(delivery: Delivery, position: uint32): InstanceId { return this.builder.rows.pool.at(delivery.functions, position); }
     className(type: TypeId): string { return this.builder.rows.className(type); }
     descriptions(): borrow<Descriptions, this> { return this.builder.rows.descriptions; }
-    quotations(): borrow<Quotations, this> { return this.builder.rows.quotations; }
+    quotations(): borrow<Quotations, this> { return this.builder.types.quoted.rows; }
     types(): borrow<Types, this> { return this.builder.types; }
 
     addConstant(this: mut<Rows>, row: Constant): ConstantId { return this.builder.rows.constants.add(row); }

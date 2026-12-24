@@ -350,6 +350,12 @@ export class Expansion {
         let map = this.reach(headers, key, demand, reports);
         if (map === null) return null;
         const filling = new Filling(this.part(), this.shared, this.site);
+        const quotes = key.quotes;
+        if (quotes !== null) {
+            demand.quoted(headers, key, this.site, reports);
+            map.quotes = headers.types().quoted.at(quotes, key.owner, key.actuals).first;
+        }
+        if (reports.stopped()) return null;
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
         return filling.bodies(headers, demand, map, reports);
     }

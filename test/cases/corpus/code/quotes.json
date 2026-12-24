@@ -1,0 +1,296 @@
+{
+  "rules": [
+    {
+      "rule": "each call with an arrow for an ast parameter gives the function its own code",
+      "cases": [
+        {
+          "name": "two-places",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "export function run(): string { return holds(n => n > 18) + \" \" + holds(n => n > 65) + \" \" + holds(n => n > 18); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 18) int32:(a greater 65) int32:(a greater 18)"
+            }
+          ]
+        },
+        {
+          "name": "a-generic-function-between",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds<T>(test: ast<(n: T) => boolean>): string { return comptime(shown(test)); }",
+            "function both<U extends int32 | int64>(): string { return holds<U>(n => n > 7) + \"|\" + holds<int32>(n => n > 1); }",
+            "export function run(): string { return both<int32>() + \" \" + both<int64>(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 7)|int32:(a greater 1) int64:(a greater 7)|int32:(a greater 1)"
+            }
+          ]
+        },
+        {
+          "name": "two-parameters",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function pair<T>(first: ast<(n: T) => T>, x: int32, second: ast<(n: T, m: T) => boolean>): string { return comptime(shown(first)) + `${x}` + comptime(shown(second)); }",
+            "function around<U extends int32 | int64>(): string { return pair<U>(n => n, 5, (n, m) => m < n); }",
+            "export function run(): string { return around<int32>() + \" \" + around<int64>(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:a5int32:(b less a) int64:a5int64:(b less a)"
+            }
+          ]
+        },
+        {
+          "name": "a-call-of-itself",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function down<T extends int32 | int64>(n: int32, test: ast<(n: T) => boolean>): string { if (n === 0) return comptime(shown(test)); return comptime(shown(test)) + down<T>(n - 1, n => n > 4); }",
+            "export function run(): string { return down<int32>(2, n => n < 3); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a less 3)int32:(a greater 4)int32:(a greater 4)"
+            }
+          ]
+        },
+        {
+          "name": "a-method",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "class Query<T> { constructor() {} where(test: ast<(n: T) => boolean>): string { return comptime(shown(test)); } }",
+            "export function run(): string { const q = new Query<int32>(); const r = new Query<int64>(); return q.where(n => n > 1) + q.where(n => n > 2) + r.where(n => n > 1); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 1)int32:(a greater 2)int64:(a greater 1)"
+            }
+          ]
+        },
+        {
+          "name": "constants-and-comptime",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "const early: string = holds(n => n > 1);",
+            "export function run(): string { return early + comptime(holds(n => n > 2)) + holds(n => n > 3); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 1)int32:(a greater 2)int32:(a greater 3)"
+            }
+          ]
+        },
+        {
+          "name": "in-an-arrow",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds<T>(test: ast<(n: T) => boolean>): string { return comptime(shown(test)); }",
+            "function late<T extends int32 | int64>(): () => string { return () => holds<T>(n => n > 7); }",
+            "export function run(): string { return late<int32>()() + late<int64>()(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 7)int64:(a greater 7)"
+            }
+          ]
+        },
+        {
+          "name": "a-text-from-an-arrow",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function sign(name: string): string { if (name === \"greater\") return \">\"; if (name === \"less\") return \"<\"; if (name === \"greaterOrEqual\") return \">=\"; throw new Error(name); }",
+            "function plain(e: ExpressionAst): string { if (is<InputRead>(e)) return \"a\"; if (is<WrittenValue>(e)) return e.text; if (is<FieldRead>(e)) return plain(e.object) + \".\" + e.name; if (is<OperationAst>(e)) return plain(e.inputs[0]) + \" \" + sign(e.name) + \" \" + plain(e.inputs[1]); throw new Error(\"no form\"); }",
+            "function written(test: FunctionAst): Text { return { text: \"a => \" + plain(test.result), types: [] }; }",
+            "function holds<T>(test: ast<(n: T) => boolean>): (n: T) => boolean { return code<(n: T) => boolean>(written(test)); }",
+            "function adult<T extends int32 | int64>(value: T): boolean { return holds<T>(n => n >= 18)(value); }",
+            "class User { age: int32; constructor(age: int32) { this.age = age; } }",
+            "export function run(): string { const low = holds<int32>(n => n > 18); const high = holds<int32>(n => n > 65); return `${low(20)} ${high(20)} ${holds<User>(n => n.age >= 18)(new User(18))} ${adult<int64>(18)} ${adult<int32>(17)}`; }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "true false true true false"
+            }
+          ]
+        },
+        {
+          "name": "no-other-parameter",
+          "library": true,
+          "source": [
+            "function one(test: ast<(x: int32) => boolean>): uint32 { return 1; }",
+            "export function run(): uint32 { return one(x => x > 0); }"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ],
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "the-value-of-a-module-constant",
+          "library": true,
+          "source": [
+            "function one(test: ast<(x: int32) => boolean>): uint32 { return 1; }",
+            "export const n = one(x => x > 0);",
+            "const m = one(x => x > 0);",
+            "export function run(): uint32 { return n + m + one(x => x > 0); }"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ],
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

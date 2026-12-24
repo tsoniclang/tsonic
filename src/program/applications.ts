@@ -4,7 +4,7 @@ import type { Projection } from "../instances/witnesses.js";
 import { InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
@@ -14,9 +14,14 @@ import { projectedBinding, ResultProjection } from "../types/origin-projection.j
 import { noArguments, ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
 import { slotOf, supplier } from "./deliveries.js";
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { type Quotation, Quotations, Quotes, type TypeMap } from "../types/quotations.js";
+import type { NodeId } from "../syntax/node.js";
 
-export function selectedKey(target: Selected): InstanceKey {
-    return new InstanceKey(target.declaration, target.owner, target.actuals);
+// `quotes` is the first arrow that the call gives to an `ast` parameter.
+export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKey {
+    return new InstanceKey(target.declaration, target.owner, target.actuals, quotes);
 }
 
 // Rebind the already selected callable. The arguments here belong to the caller.
@@ -57,6 +62,42 @@ export function signature(bindings: Bindings, headers: mut<Headers>, key: Instan
     return resultContract(headers, selected, selected.receiver === null ? key.owner : null, site, reports);
 }
 
+class ClosedTypes implements TypeMap {
+    private rows: PairIndex;
+
+    constructor() { this.rows = new PairIndex(); }
+
+    has(id: TypeId): boolean { return this.rows.lookup(id.position, 0) !== null; }
+    add(this: mut<ClosedTypes>, id: TypeId, type: TypeId): void { this.rows.insert(id.position, 0, type.position); }
+
+    type(id: TypeId): TypeId {
+        const type = this.rows.lookup(id.position, 0);
+        if (type === null) throw new Error("Missing type of an arrow");
+        return new Id<TypeRow>(type);
+    }
+}
+
+// The arrows of a call with the types of the instance. Null if the work is refused.
+function closedArrows(headers: mut<Headers>, context: Specialization, quotes: Quotes, site: Span, reports: mut<Reports>): Quotations | null {
+    let types = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < quotes.count; i += 1) {
+        headers.types().quoted.rows.collect(new Id<Quotation>(quotes.first.position + i), types);
+    }
+    let map = new ClosedTypes();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        if (map.has(types.at(i))) continue;
+        const type = context.project(headers, types.at(i), site, reports);
+        if (type === null) return null;
+        map.add(types.at(i), type);
+    }
+    let rows = new Quotations();
+    for (let i: uint32 = 0; i < quotes.count; i += 1) {
+        rows.close(headers.types().quoted.rows, new Id<Quotation>(quotes.first.position + i), map);
+    }
+    return move(rows);
+}
+
+// The same call in an instance of the function around it.
 export function project(headers: mut<Headers>, context: Specialization, key: InstanceKey, site: Span,
     reports: mut<Reports>): InstanceKey | null {
     const receiver = key.owner;
@@ -71,7 +112,16 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
     }
     const application = new Application(key.declaration, owner).bind(headers, inputs, site, reports);
     if (application === null) return null;
-    return new InstanceKey(key.declaration, owner, application.actuals());
+    const place = key.quotes;
+    const actuals = application.actuals();
+    if (place !== null && headers.types().quoted.find(place, owner, actuals) === null) {
+        const quotes = headers.types().quoted.at(place, receiver, key.actuals);
+        const rows = closedArrows(headers, context, quotes, site, reports);
+        if (rows === null) return null;
+        let types = headers.editTypes();
+        types.quoted.keep(owner, actuals, rows, new Quotes(place, new Id<Quotation>(0), quotes.count));
+    }
+    return new InstanceKey(key.declaration, owner, actuals, place);
 }
 
 export class Methods implements Projection {
@@ -107,6 +157,6 @@ export class Methods implements Projection {
         if (method === null) throw new Error("Unproved interface member");
         if (this.bindings.parent(method) === null) return supplier(this.bindings, this.headers, method, receiver, noArguments);
         const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
-        return applied === null ? null : new InstanceKey(method, receiver, applied.actuals());
+        return applied === null ? null : new InstanceKey(method, receiver, applied.actuals(), null);
     }
 }

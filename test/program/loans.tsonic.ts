@@ -8,6 +8,7 @@ import type { OperationRow } from "../../src/core/operation.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Borrow } from "../../src/core/transfer.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
+import type { Entry } from "../../src/program/boundary.js";
 import { BodyList } from "../../src/program/body-list.js";
 import { LoanFlow } from "../../src/program/loan-flow.js";
 import { LoanSources } from "../../src/program/loan-sources.js";
@@ -19,6 +20,8 @@ import { kindCallable } from "../../src/types/domains.js";
 import type { TypeRow } from "../../src/types/type-rows.js";
 
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
+export function entryCount(program: Program): uint32 { return program.rows.entries.count(); }
+export function entryName(program: Program, position: uint32): string { return program.rows.entries.at(new Id<Entry>(position)).name; }
 // Null for an arrow.
 export function bodyText(program: Program, body: uint32): string | null {
     return body < program.rows.instances.count() ? textOfInstance(program, new Id<InstanceKey>(body)) : null;
