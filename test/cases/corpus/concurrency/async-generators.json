@@ -265,9 +265,7 @@
             "export async function run(items: owned<int32[]>): Task<void> { for (const item of items) { for await (const n of rows()) {} } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "for await (const n of rows()) {}", "start": 149, "end": 181, "related": [{ "at": "items", "start": 140, "end": 145 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "a-list-inside",

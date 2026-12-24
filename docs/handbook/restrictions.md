@@ -72,5 +72,5 @@ These are the rules that need getting used to. Each one is explained in its chap
 - A value that is not copied implicitly must be moved or copied by name. See [Copying and identity](copying.md).
 - Two parts of a program cannot change the same place at the same time. See [Owning, reading and changing](ownership.md).
 - A borrow cannot outlive the thing it borrows. See [Origins](origins.md).
-- A borrow cannot be held across `await` or `yield`. See [Async functions](async.md).
+- A borrow cannot be held across `await` or `yield`, except in a loop over a value that the function owns. See [Async functions](async.md).
 - An object cannot refer to itself. Use positions in a list, or [`Shared` and `Weak`](shared.md).

@@ -92,9 +92,9 @@ function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, han
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
-function checkSuspensions(course: Course, owners: Ownership, reports: mut<Reports>): Survivors | null {
+function checkSuspensions(course: Course, owners: Ownership, suppliers: Suppliers, reports: mut<Reports>): Survivors | null {
     if (!waits(course.body)) return new Survivors(course.body);
-    let rule = new Suspension(course, owners.records, owners.fallible);
+    let rule = new Suspension(course, owners.records, owners.fallible, suppliers);
     let walk = new Forward<Slot, Mark>(course.body, owners.conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
@@ -119,7 +119,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     const owned = clean(rule.records.journal, reports);
     const spares = checkLoans(course, rule, suppliers, handover, reports);
     if (spares === null || !owned) return null;
-    const survivors = checkSuspensions(course, rule, reports);
+    const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));

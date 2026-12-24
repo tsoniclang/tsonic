@@ -498,7 +498,7 @@ export class Ledger {
                     this.note(support, slot, crossings);
                     continue;
                 }
-                if (this.framed(held, slot)) continue;
+                if (this.framed(held, slot) || this.suppliers.lasts(slot)) continue;
                 if (this.follows(support)) continue;
                 if (isLoop(this.body.rows.slots.at(slot))) {
                     this.unlocked.append(slot);

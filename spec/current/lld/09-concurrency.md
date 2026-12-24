@@ -154,8 +154,6 @@ A named local is not a temporary, also if it is lent through one: `use(k, await 
 
 ### Loops that wait
 
-State: not built.
-
     async function all(paths: owned<string[]>): Task<uint32> {
         let sum: uint32 = 0;
         for (const path of paths) {
@@ -171,14 +169,14 @@ A third exception is the loan of a loop. A loop over an array, a list, a text, a
 
 The loan stays if all of this holds:
 
-- it is for reading, and exactly one operation fills its slot, a `Borrow`;
+- it is for reading, and exactly one operation fills its slot: a `Borrow`, or a `Write` of a temporary that exactly one `Borrow` fills. The slot of a loop and the local of an item are filled by such a `Write`;
 - its place begins at an owned slot of this body, or at the slot of a loan that stays by this rule;
 - on the way there is no other loan, no `Shared`, `Weak` or `Mutex`, and every index is a constant or the index or cursor of a loop;
-- its slot is the `loopSlot` of the source, or its place goes through one.
+- the loan of the owned slot itself is in the `loopSlot` of a source. All other loans go through it.
 
-What follows is SUSPEND03 as before: a source that was lent to the function, also a slice, `this` without `owned`, and a capture; the item that `at` of an `Indexed<T>` gives, if it is used after the `await`; and a named loan outside of a loop, such as `const first = paths[0];`. The text of the finding says to take the source as `owned<T>`.
+What follows is SUSPEND03 as before: a source that was lent to the function, also a slice, `this` without `owned`, and a capture; the item that `at` of an `Indexed<T>` gives, if it is used after the `await`; and a named loan outside of a loop, such as `const first = paths[0];`. A value that has the loan inside, such as an arrow, a `View` or an object with a `borrow` field, is no slot that a `Borrow` fills, so it does not live across the `await` either. The text of the finding says to take the source as `owned<T>`.
 
-In `Facts.live` such a loan is not a value but its place, and the slots in that place, as for the temporary. A target makes the loan again from it after the suspension, before its first use. A release is a use: if closing the task or an error leaves the loop while it waits, and a release on this way reads the loan, the loan is made again before that release. The source is released after everything that was made in the round. JavaScript needs nothing. In .NET a `ref` cannot be in a frame, and the place is enough to make it again.
+`Facts.live` names the slot of such a loan and the slots in its place: that of the source, or of the loan on the way, and the index or the cursor. So everything from which it is made is there. `Fillers.lent(slot)` gives the `Borrow`, and a target makes the loan again from its place after the suspension, before its first use. A finalizer is a use: if closing the task or an error leaves the loop while it waits, and a `finally` on this way reads the loan, the loan is made again before that. No release reads it, because no value has it inside. The source is released after everything that was made in the round. JavaScript needs nothing. In .NET a `ref` cannot be in a frame, and the place is enough to make it again.
 
 A guard holds a loan of its mutex and has a release, so it needs no rule of its own. A dead loan is no finding. A new value of a local is not broken. If several operations have broken a loan, the first one gives the code.
 

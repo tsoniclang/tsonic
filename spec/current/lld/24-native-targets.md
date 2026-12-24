@@ -126,6 +126,8 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
 
 **A loan in a temporary** can live across an `await`, as in `use(rows()[at], await step())`. A target that cannot keep a loan in its frame makes it again from its place, which `Fillers.loan(slot)` gives. No statement runs again for this. The slot in which the place lies and the slots with an index in it are temporaries too ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)), so `live` names them. A loan of a named local does not live across an `await` (SUSPEND03).
 
+**A loan of a loop** lives across an `await` too: that of the source, of an item, of a key or a value, and of a part of one of these ([part 9](09-concurrency.md#loops-that-wait)). Its slot can have a name. `Fillers.lent(slot)` gives the `Borrow` that made it, also through the `Write` that put it there, and answers for a temporary as `loan` does. `live` names the slots in its place. The place can go through another such loan, which is made again first.
+
 The rest follows from the facts by two rules, and needs no answer:
 
 - **Flags.** The frame has each flag whose scope contains a suspension.

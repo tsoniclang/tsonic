@@ -29,7 +29,7 @@ State: built for JavaScript.
 - `item` is a new `const` for each round. Its value ends before the next one is asked for.
 - `break`, `return` and `throw` end the current item first and then close the sequence, once. `continue` ends the item and asks for the next one. A sequence that has ended or failed by itself is not closed again.
 - One step of a sequence has three results: an item, the end, an error. An item can be `null`, and that is not the end.
-- `await` and `yield` inside a loop over a source that is lent are allowed if this function owns the source ([part 9](09-concurrency.md#loops-that-wait), not built). Otherwise they are SUSPEND03, because the loan of a caller would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
+- `await` and `yield` inside a loop over a source that is lent are allowed if this function owns the source ([part 9](09-concurrency.md#loops-that-wait)). Otherwise they are SUSPEND03, because the loan of a caller would cross them. The message says to take the source as `owned<T>`.
 - `yield* other()` in a generator passes on all items of a sequence with the same item type.
 - The item can be a pattern, which begins each round ([part 20](20-records-and-patterns.md#7-destructuring)).
 - Not possible: `for…in`, a source of any other type.

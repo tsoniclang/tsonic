@@ -121,6 +121,7 @@ const left = [
         "loops/parts:a-generator-gives-new-values",
         "records/inputs:a-generator",
         "loans/kept-inputs:sequence-independent",
+        "concurrency/waiting-loops",
     ]],
     ["A task runs only at run time.", [
         "unions/value-cases:in-an-async-function",

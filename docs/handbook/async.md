@@ -107,7 +107,7 @@ export async function example(): Task<string> {
 }
 ```
 
-A loop over a list borrows the list, so its body cannot use `await`. Count with an index.
+A loop can wait if the function owns the source: a local value, an input that is `owned<T>`, or the result of a call. The items stay borrowed from round to round, also after an `await`.
 
 ```ts run finished(example) = 3
 async function send(name: string): Task<uint32> { return name.byteCount; }
@@ -115,12 +115,29 @@ async function send(name: string): Task<uint32> { return name.byteCount; }
 export async function example(): Task<uint32> {
     const names: string[] = ["a", "bc"];
     let sum: uint32 = 0;
-    for (let i: uint32 = 0; i < names.count; i += 1) {
-        const sent = await send(names[i]);
+    for (const name of names) {
+        const sent = await send(name);
         sum += sent;
     }
     return sum;
 }
+```
+
+If the caller has lent the source, the loop cannot wait. Take the source as `owned<T>`.
+
+```ts fails SUSPEND03
+async function send(name: string): Task<uint32> { return name.byteCount; }
+
+export async function all(names: string[]): Task<void> {
+    for (const name of names) await send(name);
+}
+```
+
+```errors
+for (const name of names) await send(name);
+                          ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Only a loop over a value that this function owns can wait. Take the source as owned<T>.
+for (const name of names) await send(name);
+                                     ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
 ```
 
 If the values are objects that the other function has to own, [take them out](lists.md#taking-the-values-out) with `pop`.
@@ -224,7 +241,7 @@ export async function example(): Task<int32> {
 - Each round of the loop waits. So nothing borrowed can be used after it, as after an `await`.
 - After a `break`, a `return` or a `throw` in the loop, the sequence is closed and its cleanup runs.
 - `yield*` in such a function takes a `Sequence` or an `AsyncSequence`.
-- `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. For a list with an `await` in the body, [count with an index](#borrows-end-before-await).
+- `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. `for` over a list that the function owns [can wait too](#borrows-end-before-await).
 
 ## Restrictions
 
