@@ -75,6 +75,7 @@ const chosen = "0.2.0 asks for the origin. A number, a truth value or a text tha
 const absence = "0.2.0 reports LOAN01. A written `null` can be lent for reading (high-level design, section 11).";
 const stored = "0.2.0 refuses the store. The function is accepted, and a caller has to give a function that holds no loan (high-level design, section 11).";
 const reason = "0.2.0 relates the call. The related place is the first reason in the source, here the input that is released (high-level design, section 11).";
+const unasked = "0.2.0 also refuses the local whose request failed. That request has the finding (part 7, \"Values before bodies\").";
 const cleanup = "0.2.0 reports the constant. The cleanup method that lets the error out is DROP03 (high-level design, section 11).";
 const retention = "closures/retention:";
 const captures = "closures/captures:";
@@ -444,8 +445,14 @@ export const intended = new Map([
     ...["parameter-in-local", "operand-in-local", "a-failed-local", "a-fault-in-an-ordinary-function", "a-failed-local-in-a-test-too",
         "two-failed-locals", "no-constant-beside-a-failed-local", "no-constant-in-another-function", "a-right-local-after-a-refused-function",
         "a-right-local-before-a-refused-function", "two-refused-functions", "a-refused-function-that-two-others-call",
-        "one-application-in-two-functions", "one-application-with-an-operand-in-two-functions"].map(name => ["constants/failed-questions:" + name,
-        "0.2.0 also refuses the local whose request failed. That request has the finding (part 7, \"Values before bodies\")."]),
+        "one-application-in-two-functions", "one-application-with-an-operand-in-two-functions"].map(name => ["constants/failed-questions:" + name, unasked]),
+    ...["function-for-two", "function-for-three", "function-in-a-test-first", "two-functions", "an-operand-of-one-application-for-two"]
+        .map(name => ["constants/repeated-causes:" + name, unasked]),
+    ...["cleanup-that-divides-for-two", "cleanup-that-divides-for-three", "cleanup-that-divides-in-a-test-first", "cleanup-that-throws-for-two",
+        "cleanup-that-throws-for-three", "cleanup-that-throws-in-a-test-first", "two-cleanup-methods"]
+        .map(name => ["constants/repeated-causes:" + name, cleanup.replace("the constant", "the request and the local that needs it")]),
+    ["constants/repeated-causes:an-error-for-two",
+        "0.2.0 names the request, and also refuses the local. The value of the local is asked for before the body, so the local is named (part 7, \"Values before bodies\")."],
     ["constants/failed-questions:one-application-in-a-test-and-in-another-function",
         "0.2.0 also refuses the local whose request failed, and relates the application in the test. The first request outside of a trial is related."],
     ["constants/text-costs:walk-with-next", texts],

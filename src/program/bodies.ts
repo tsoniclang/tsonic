@@ -49,7 +49,7 @@ export class Bodies {
     private bonds: Bonds;
     // The applications that the groups of the evaluation had without a value.
     private evaluated: List<Applied>;
-    // The applications that were found wrong. Another group says nothing more about them.
+    // The functions and applications that were found wrong. Another group says nothing more about them.
     private wrong: Keys;
 
     constructor() {
@@ -90,7 +90,7 @@ export class Bodies {
 
     blamed(key: InstanceKey): boolean { return this.wrong.lookup(key) !== null; }
 
-    // Notes that this application is wrong, if there is a finding since `before`. One that is dropped comes again.
+    // Notes that this one is wrong, if there is a finding since `before`. One that is dropped comes again.
     blame(this: mut<Bodies>, key: InstanceKey, before: uint32, reports: Reports): void {
         if (reports.findingCount() !== before && !reports.trying()) this.wrong.intern(key);
     }

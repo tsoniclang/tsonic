@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../core/constant.js";
-import type { InstanceId } from "../core/key.js";
+import { type InstanceId, InstanceKey } from "../core/key.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -20,7 +20,7 @@ import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import type { TypeId } from "../types/type-rows.js";
+import { noArguments, type TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
 import type { Scalar } from "../types/value.js";
 import type { Bodies } from "./bodies.js";
@@ -63,6 +63,9 @@ function current(machine: Machine, source: Evaluation): NodeId {
     return code.body.rows.operations.at(id).origin.node;
 }
 
+// The function itself, not one of its applications.
+function definitionOf(id: DeclarationId): InstanceKey { return new InstanceKey(id, null, noArguments, null); }
+
 // A suspended machine owns its frames. No borrow of code, a type or a value survives a call of run.
 export class Execution {
     // The constant that the machine reached although its initializer is not checked, and the calls that led there.
@@ -76,8 +79,6 @@ export class Execution {
     private rows: ProgramRows;
     private results: Values;
     private failed: PairIndex;
-    // The functions in which the cause of a failure was found.
-    private faulty: PairIndex;
     private active: PairIndex;
     private work: List<Running>;
     // The texts of `code`, each null after a finding.
@@ -93,7 +94,6 @@ export class Execution {
         this.results = new Values(rows.constants.count());
         this.rows = move(rows);
         this.failed = new PairIndex();
-        this.faulty = new PairIndex();
         this.active = new PairIndex();
         this.work = createList<Running>();
         this.computed = createList<ComputedText | null>();
@@ -193,11 +193,12 @@ export class Execution {
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
             if (!this.contains(id, node)) continue;
-            if (this.faulty.lookup(id.position, 0) !== null) return false;
+            const definition = definitionOf(id);
+            if (this.bodies.blamed(definition)) return false;
             const start = reports.findingCount();
             if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
             else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
-            this.blame(id, start, reports);
+            this.bodies.blame(definition, start, reports);
         }
         const failed = trail.instance ?? rootAt(this.requests, done.position);
         if (reports.findingCount() === before && this.application(headers, failed, reports)) return false;
@@ -211,11 +212,6 @@ export class Execution {
 
     private contains(id: DeclarationId, node: NodeId): boolean {
         return node.position >= this.bindings.definition(id).position && node.position < this.bindings.extent(id);
-    }
-
-    // Notes that this is the place of a cause, if there is a finding since `start`.
-    private blame(this: mut<Execution>, id: DeclarationId, start: uint32, reports: Reports): void {
-        if (reports.findingCount() !== start) this.faulty.insert(id.position, 0, 0);
     }
 
     // An instance can say what is wrong where its definition cannot. True if this one has said it before.
@@ -236,10 +232,11 @@ export class Execution {
         for (let i: uint32 = 0; i < this.calls.count(); i += 1) {
             const id = this.calls.at(i);
             if (!this.calls.layouts.hooked(id) || !this.contains(id, node)) continue;
-            if (this.faulty.lookup(id.position, 0) !== null) return true;
+            const definition = definitionOf(id);
+            if (this.bodies.blamed(definition)) return true;
             const start = reports.findingCount();
             reports.report(uncontained(this.calls, id));
-            this.blame(id, start, reports);
+            this.bodies.blame(definition, start, reports);
             return false;
         }
         return false;
@@ -278,7 +275,10 @@ export class Execution {
             if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
             else reports.report(move(blocked));
         }
-        if (application !== null) application.attach(before, reports);
+        if (application !== null) {
+            application.attach(before, reports);
+            this.bodies.blame(application.key, before, reports);
+        }
         return false;
     }
 
