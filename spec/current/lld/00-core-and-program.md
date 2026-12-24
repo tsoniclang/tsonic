@@ -390,17 +390,35 @@ A node is one of these. An owned slot or field stands for the place itself, and 
 | `released(type)` | a value of the type while it is released |
 | `outside` | everything that external code gets or gives |
 
-An edge goes from a loan to what comes from it, and there are three kinds.
+An edge goes from a loan to what comes from it. It says three things.
 
-| Edge | `same` | `place` |
-| --- | --- | --- |
-| Both nodes have the same loan: an input, a result, a capture, a move, a stored loan. | true | null |
-| A `Borrow` or a release in a body lends a place. | false | the body, the place, and `steps` |
-| An operation lends a part of a list, an array or a slice, or a release lends a part of the value. | false | null |
+`same` says that the edge gives on the very same loan: what a program does through the loan at the end, it does to what the loan at the beginning refers to, as a whole. Without `same` a new loan begins at the edge, of the place or of a part. Then a write to the whole of the new loan is only a change of a part of the old one.
 
-`steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `same` is needed because a loan of a part is another loan than that of the whole, also in the same object. A backend that passes a part in a form of its own does not give the whole the form of the part.
+`place` is the place that a `Borrow` or the plan of a release in a body lends: the body, the place, and `steps`, the number of the last steps of the place that belong to the edge. These are the steps after the last `TargetStep`, or all of them. Such an edge is never `same`, also if the place is a whole variable, because the loan begins there.
 
-`crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list crosses, that of an array or a slice does not. A target that stores an array apart from its owner adds its own edges to those that cross.
+An edge without a place comes from an operation that names no place. It is `same`, or it leads to a part:
+
+| What makes the edge | From | To | |
+| --- | --- | --- | --- |
+| a call | what the caller gives | the input of the function, of the function type, of the function of the interface, or `outside` | `same` |
+| a call | the result of the function | the slot with the result | `same` |
+| `Copy`, `Move`, `Write` of a loan | the slot or the field with the loan | the next one | `same` |
+| `ClosureBuild` | what is captured by loan | the capture | `same` |
+| `InterfaceBuild` with a loan | the loan | `view` | `same` |
+| a function that is a value; a class behind an interface | its inputs and its result | those of the type or of the interface | `same`, in both directions |
+| a class behind an interface | `view` | the receiver of each function | `same` |
+| `lock` | the mutex | `guard` | `same` |
+| an operation of a list that releases elements | the list | `released` of the type of the list | `same` |
+| the hook of a type | `released` | the receiver of the hook | `same` |
+| an operation that lends an element, an entry or a slice | the list, the array, the map or the slice | the slot with the result | a part |
+| `Split` | the whole | each half | a part |
+| a release | `released` of the whole | `released` of a field, of the elements, of an arm or of the content | a part |
+| a release of a function value | the capture that owns its value | `released` of its type | a part |
+| a release of a value of an interface | `released` of the interface | `released` of the class | a part |
+
+`InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is such a value. So each `InterfaceBuild` makes either an edge that is `same` or this mark. A function of the interface gets the object in both cases as one that is lent, and an edge alone would not say that some of these objects have no owner outside of the value.
+
+`crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
 
 `towardsOrigins(marks, stops)` and `towardsUses(marks, stops)` spread marks along the edges and do not follow an edge with a mark in `stops`. `crossings()` is the usual start for `stops`.
 
@@ -409,7 +427,7 @@ An edge goes from a loan to what comes from it, and there are three kinds.
 | `replaced` | a write, or a move out, concerns everything that the loan refers to. An arm counts as everything. |
 | `changed` | it concerns a part, or an operation of a list changes the list |
 | `compared` | it is compared with another object for identity |
-| `owned` | a value of the interface has the object itself. Only a `view` has this mark. Such a value has no loan and no edge, but a function of the interface gets its object like one that is lent, so a backend has to know that there is one. |
+| `owned` | a value of the interface has its object itself and does not lend it. Only a `view` has this mark. |
 
 Each of them is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
 
