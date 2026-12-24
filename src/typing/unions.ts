@@ -193,7 +193,7 @@ export function free(types: Types, slots: Slots, pattern: TypeId, literal: TypeI
 }
 
 function takes(types: Types, type: TypeId, literal: TypeId): boolean {
-    const domain = numeric(types.kind(type));
+    const set = types.numbers(type);
     const number = numeric(types.kind(literal));
-    return domain !== null && number !== null && (floating(domain) || !floating(number));
+    return set !== null && number !== null && (set.first(true) === null || !floating(number));
 }

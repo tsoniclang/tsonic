@@ -119,7 +119,7 @@ function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const type = types.member(source, slot);
         const kind = types.kind(type);
-        if (kind.same(kindAbsence) || kind.same(kindVariable) || kind.same(kindApplication)) possible = true;
+        if (kind.same(kindAbsence) || types.arbitrary(type)) possible = true;
         if (!kind.same(kindAbsence)) kept.append(type);
     }
     return new Partition(possible ? types.primitive(kindAbsence) : empty, kept.count() === count ? source : types.sortedUnion(kept));

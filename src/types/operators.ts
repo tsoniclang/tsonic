@@ -1,7 +1,7 @@
 import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
     opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
-import { floating } from "./domains.js";
+import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
 import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
@@ -78,6 +78,14 @@ export class NumericConversion implements ImplicitlyCopyable {
         this.to = to;
         this.policy = policy;
     }
+}
+
+// The conversion that `D(x)` selects.
+export function convertingTo(from: NumericDomain, to: NumericDomain, checked: boolean): NumericConversion {
+    const rule = conversionRule(from, to);
+    const policy = rule.same(convertIntegerModulo) ? (checked ? modeChecked : modeWrapping)
+        : rule.same(convertPreserve) ? modeExact : modeIEEE;
+    return new NumericConversion(from, to, policy);
 }
 
 class Relation implements ImplicitlyCopyable {

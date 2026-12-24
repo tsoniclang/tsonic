@@ -88,6 +88,11 @@ class Forms {
         if (transfer === null || transfers === null) {
             if (transfer !== null || transfers !== null) return false;
         } else if (!transfer.same(transfers)) return false;
+        const set = bounds.numbers(owner, slot);
+        const sets = bounds.numbers(other, slot);
+        if (set === null || sets === null) {
+            if (set !== null || sets !== null) return false;
+        } else if (!set.same(sets)) return false;
         const shape = bounds.shape(owner, slot);
         const shapes = bounds.shape(other, slot);
         if (shape === null || shapes === null) {

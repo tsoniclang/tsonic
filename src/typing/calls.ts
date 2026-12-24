@@ -27,6 +27,7 @@ import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination, term } from "./findings.js";
@@ -445,6 +446,7 @@ export class LiteralInput implements ImplicitlyCopyable {
         const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
         reports.discardTrial(mark);
         if (reports.stopped()) return null;
+        if (is<OpenNumber>(value)) return rows.expression(this.node, value.type, value);
         if (!is<Scalar>(value)) {
             this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
             return null;

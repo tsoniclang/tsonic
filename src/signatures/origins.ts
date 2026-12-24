@@ -161,7 +161,7 @@ function possible(bindings: Bindings, types: Types, input: TypeId, site: NodeId,
     reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     const kind = types.kind(input);
-    if (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindApplication) || kind.same(kindVariable)) return true;
+    if (kind.same(kindCallable) || kind.same(kindInterface) || types.arbitrary(input)) return true;
     if (!kind.same(kindNominal) && insideAt(kind) === null && !kind.same(kindUnion) && !kind.same(kindRecord)) return false;
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
     if (annotation === null) return true;
@@ -323,8 +323,8 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
     const access = constructing ? valueMode : positions.access(annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(callable.result);
-    if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !form.same(kindVariable)
-        && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal)
+    if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !types.arbitrary(callable.result)
+        && !form.same(kindInterface) && !form.same(kindNominal)
         && !form.same(kindRecord) && insideAt(form) === null) {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     }

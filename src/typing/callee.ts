@@ -6,7 +6,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
 import { Error, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { permitsTransfer, ThreadInput } from "../signatures/applications.js";
+import { permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Node, NodeId } from "../syntax/node.js";
@@ -59,7 +59,8 @@ export class Argument implements ImplicitlyCopyable {
             return null;
         }
         const permission = types.bounds.transferBound(this.declaration, this.index);
-        if (!permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
+        if (!permitsNumbers(types, types.bounds.numbers(this.declaration, this.index), actual)
+            || !permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
             if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
             return null;
         }

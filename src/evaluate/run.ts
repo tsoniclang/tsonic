@@ -2,7 +2,7 @@ import { CaptureSlot } from "../core/slot.js";
 import type { Id } from "../base/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
@@ -59,6 +59,7 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Split>(operation)) return unready(machine, source, code, operation.at);
     if (is<Convert>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
     if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
     if (is<Arithmetic>(operation)) {
         return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);

@@ -135,8 +135,9 @@ function isReference(context: Context, type: TypeId): boolean {
     return is<ClassHeader>(header) && header.compares();
 }
 
+// A type parameter whose bound has only numeric types is its own subject.
 export function equality(context: Context, left: TypedExpression, right: TypedExpression,
-    reports: mut<Reports>): CompareSubject | null {
+    reports: mut<Reports>): CompareSubject | TypeId | null {
     const types = context.headers.types();
     const first = types.kind(left.type);
     const second = types.kind(right.type);
@@ -144,8 +145,10 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     if (second.same(kindVoid)) return invalidOperand(context, right, "Scalar", null, reports);
     const subject = first.same(kindNever) ? second : first;
     const domain = numeric(subject);
-    const identity = isReference(context, first.same(kindNever) ? right.type : left.type);
-    if (!identity && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
+    const type = first.same(kindNever) ? right.type : left.type;
+    const identity = isReference(context, type);
+    const open = types.openNumbers(type) !== null;
+    if (!identity && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
         && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);
     }
@@ -153,6 +156,7 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
         return invalidOperand(context, right, term(context, left.type), left.node, reports);
     }
     if (domain !== null) return domain;
+    if (open) return type;
     if (identity) return compareIdentity;
     if (subject.same(kindPosition)) return comparePosition;
     return subject.same(kindString) ? compareText : compareTruth;

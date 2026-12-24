@@ -6,7 +6,7 @@ import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Widen } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
-import { Test } from "../core/compute.js";
+import { OpenCompute, Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import { type ClosureKey, type DeliveryKey, ExternalKey, InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
@@ -17,6 +17,7 @@ import { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { active } from "./active.js";
 import type { Kept } from "./kept.js";
@@ -67,7 +68,8 @@ export class References {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.asked.append(rows.pool.at(op.arms, i));
             const shape = op.shape;
             if (shape !== null) this.asked.append(shape);
-        } else if (is<Begin>(op)) this.type(op.type);
+        } else if (is<OpenCompute>(op)) this.type(op.operation.type);
+        else if (is<Begin>(op)) this.type(op.type);
         else if (is<ArrayFill>(op)) this.type(op.type);
         else if (is<ArrayBuild>(op)) this.type(op.type);
         else if (is<Widen>(op)) {
@@ -96,6 +98,7 @@ export class References {
             this.type(row.type);
             this.type(row.term);
         } else if (is<ScalarConstant>(row)) this.type(row.type);
+        else if (is<OpenNumber>(row)) this.type(row.type);
         else if (is<PatternConstant>(row)) this.type(row.type);
         else if (is<AbsentConstant>(row)) this.type(row.type);
         else if (is<CallableConstant>(row)) {

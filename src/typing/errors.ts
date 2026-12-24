@@ -9,7 +9,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Awaiting, Calculation, Comparison, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning,
     ResourceCall,
-    UnaryCalculation, ValueCall } from "./expressions.js";
+    OpenCalculation, UnaryCalculation, ValueCall } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { uncertain } from "./releases.js";
 import { Grant } from "./transfers.js";
@@ -37,6 +37,7 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;
     if (is<UnaryCalculation>(meaning)) return meaning.fails;
+    if (is<OpenCalculation>(meaning)) return meaning.fails;
     return is<Conversion>(meaning) && meaning.fails;
 }
 

@@ -1,5 +1,5 @@
 import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { TypeApplication, TypeSequence, UnionType } from "../syntax/type-syntax.js";
 import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
@@ -98,6 +98,7 @@ function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation,
 function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
     const syntax = bindings.syntax();
     const form = syntax.production(bound);
+    if (is<UnionType>(form)) return true;
     if (is<TypeSequence>(form)) return form.role.same(sequenceRecord);
     const head = headOf(syntax, bound);
     if (bindings.coreType(head) !== null) return false;
@@ -214,6 +215,7 @@ export class Contracts {
         const variable = formation.annotations.get(binder);
         if (variable === null) throw new Error("Missing parameter declaration");
         const self = selfOf(bindings, types, formation, variable);
+        const numbers = types.numbers(variable) !== null;
         let fields = new RecordFields();
         let first: NodeId | null = null;
         for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
@@ -221,7 +223,8 @@ export class Contracts {
             if (!writtenAsType(bindings, bound)) continue;
             const type = formation.boundType(bindings, types, bound, self, reports);
             if (reports.stopped()) return false;
-            if (type === null) continue;
+            // `signatures/numeric-bounds` has the set already.
+            if (type === null || numbers) continue;
             if (!types.kind(type).same(kindRecord)) {
                 if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                 continue;

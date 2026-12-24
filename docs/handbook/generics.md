@@ -189,6 +189,25 @@ export function example(n: int32): int32 {
 
 A call such as `orElse(null, null)` says nothing about `T` and is refused.
 
+The first type arguments can be written. The call then finds the others.
+
+```ts run example() = "2 of 3"
+class Counter<Unit> {
+    count: int32;
+    constructor(count: int32) { this.count = count; }
+}
+
+function counter<Unit, Item>(items: Slice<Item>): Counter<Unit> { return new Counter<Unit>(int32(items.length)); }
+
+class Page {}
+
+export function example(): string {
+    const pages = counter<Page>(["a", "b"]);         // Unit is Page, and Item is string
+    const lines = counter<string>([1, 2, 3]);
+    return `${pages.count} of ${lines.count}`;
+}
+```
+
 ## Results that come from a function
 
 A function with the result `R` can give a value that holds a borrow, because `R` can be such a type. So a generic function that collects results says where they come from: from the items, or from the function itself.
@@ -249,5 +268,5 @@ Write `empty<int32>()`. `new` always needs its type arguments: `new Box<int32>()
 
 - Type parameters have no default.
 - A type parameter cannot be used as a value: there is no `new T()`. Pass a function that makes one.
-- All type arguments are given, or none of them.
+- A call can leave out only the last type arguments. `new` needs all of them.
 - `extends` accepts interfaces, capabilities, `typefn` and `comptime`. It does not accept a class or a union.

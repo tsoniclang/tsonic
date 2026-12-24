@@ -8,7 +8,7 @@ import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import type { Slot } from "../core/slot.js";
-import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Convert, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
 import { Split } from "../core/split.js";
 import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
@@ -22,7 +22,7 @@ import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
 import { partition } from "../types/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/type-rows.js";
-import { type InvalidShift, Numbers } from "./numbers.js";
+import { closed, type InvalidShift, Numbers } from "./numbers.js";
 import type { Relocation } from "./relocate.js";
 
 export class Locations implements ImplicitlyCopyable {
@@ -133,7 +133,8 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         if (reports.stopped()) return false;
         const row = rows.operations.at(new Id<OperationRow>(i));
-        const op = row.operation;
+        const written = row.operation;
+        const op = is<OpenCompute>(written) ? closed(types, map, written) : written;
         if (is<Arithmetic>(op)) {
             const issue = numbers.pair(types, map, op, i);
             if (issue !== null) {

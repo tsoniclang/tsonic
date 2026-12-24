@@ -271,6 +271,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
 | signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |

@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
 import { Call, ValueTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { Constant } from "../core/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Leave, Loop, Protect, ReturnExit, Scope,
     ThrowExit, Yield } from "../core/control.js";
@@ -145,7 +145,11 @@ export class Uses {
         else if (is<Unary>(op)) this.operand(rows, op.operand);
         else if (is<Not>(op)) this.operand(rows, op.operand);
         else if (is<Convert>(op)) this.operand(rows, op.operand);
-        else if (is<Find>(op)) this.pair(rows, op.map, op.key);
+        else if (is<OpenCompute>(op)) {
+            const right = op.right;
+            if (right === null) this.operand(rows, op.left);
+            else this.pair(rows, op.left, right);
+        } else if (is<Find>(op)) this.pair(rows, op.map, op.key);
         else if (is<Test>(op)) this.place(rows, op.place);
     }
 

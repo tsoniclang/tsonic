@@ -16,7 +16,7 @@ export function lastingKind(kind: Kind): boolean {
 }
 
 // Any place can be behind such a loan, and any type inside of such a place. Only the object itself knows it.
-function hides(kind: Kind): boolean { return kind.same(kindInterface) || kind.open(); }
+function hides(types: Types, type: TypeId): boolean { return types.kind(type).same(kindInterface) || types.arbitrary(type); }
 
 function elementOf(types: Types, type: TypeId): TypeId | null {
     const kind = types.kind(type);
@@ -30,7 +30,7 @@ export function fits(headers: Headers, place: TypeId, seen: TypeId): boolean {
     if (place.same(seen)) return true;
     const kind = types.kind(place);
     const other = types.kind(seen);
-    if (hides(kind) || hides(other)) return true;
+    if (hides(types, place) || hides(types, seen)) return true;
     // One function type can stand for another one.
     if (other.same(kindCallable) && kind.same(kindCallable)) return true;
     if (other.same(kindUnion)) {
@@ -91,7 +91,7 @@ export function placingOf(bindings: Bindings, headers: Headers, outer: TypeId, s
         const header = kind.same(kindNominal) ? headers.at(types.nominalOwner(part.type)) : null;
         // Nobody says what is inside of a class of the platform.
         const foreign = is<ClassHeader>(header) && header.rule !== null;
-        if (hides(kind)) behind = true;
+        if (hides(types, part.type)) behind = true;
         if (part.behind) {
             if (seen === null || foreign || fits(headers, part.type, seen)) behind = true;
         } else if (seen === null || foreign || fits(headers, part.type, seen)) {

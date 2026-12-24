@@ -5,6 +5,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
+import type { OpenNumber, OpenOperation } from "../types/open-numbers.js";
 import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
@@ -402,6 +403,22 @@ export class Conversion implements ImplicitlyCopyable {
     }
 }
 
+// An operator, a comparison or a conversion on values of a type parameter whose bound is a union of numeric types. `right` is null
+// for one operand.
+export class OpenCalculation implements ImplicitlyCopyable {
+    readonly operation: OpenOperation;
+    readonly left: ExpressionId;
+    readonly right: ExpressionId | null;
+    readonly fails: boolean;
+
+    constructor(operation: OpenOperation, left: ExpressionId, right: ExpressionId | null, fails: boolean) {
+        this.operation = operation;
+        this.left = left;
+        this.right = right;
+        this.fails = fails;
+    }
+}
+
 export class UnaryCalculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly operand: ExpressionId;
@@ -528,8 +545,8 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
+export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
+    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

@@ -12,6 +12,7 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
 import type { NodeId } from "../syntax/node.js";
 import { bits, comparison, shift } from "../syntax/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Subscript } from "./arrays.js";
@@ -26,7 +27,7 @@ import { bound } from "./effects.js";
 import { performed } from "./externals.js";
 import { guardName } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Required,
-    type TypedExpression, UnaryCalculation } from "./expressions.js";
+    OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
@@ -77,7 +78,7 @@ class Spine {
         const reverse = !shifted && !logical && first !== null && second === null;
         let expected: Expectation = null;
         if (operator !== null && !comparison(operator) && request.expected !== null
-            && types.kind(request.expected).numeric()) expected = request.expected;
+            && types.numbers(request.expected) !== null) expected = request.expected;
         const whole = operator !== null && bits(operator) && request.expected !== null;
         if (whole) expected = request.expected;
         if (!shifted && first !== null && second !== null && expected === null) {
@@ -132,7 +133,7 @@ class Spine {
         let expected = task.second;
         if (declared !== null) {
             expected = this.calls.stack.peers.at(other) === null ? null : fixedInput(context, declared, task.rightFirst ? 0 : 1);
-        } else if ((operator === null || !shift(operator)) && context.headers.types().kind(type).numeric()
+        } else if ((operator === null || !shift(operator)) && context.headers.types().numbers(type) !== null
             && this.calls.stack.peers.at(other) !== null) expected = type;
         this.calls.stack.push(new Joined(task, first));
         this.calls.stack.push(request.child(other, expected));
@@ -353,7 +354,7 @@ class Spine {
                 const result = this.finish(context, rows, task, reports);
                 this.reach(context, rows, before, result, reports);
                 const meaning = rows.expressions.at(result).meaning;
-                if (result.position >= before && checks(meaning)) this.calls.stack.checks += 1;
+                if (result.position >= before && checks(context.headers.types(), meaning)) this.calls.stack.checks += 1;
                 this.calls.stack.results.append(result);
             }
             if (reports.stopped()) return null;
@@ -366,7 +367,11 @@ class Spine {
 }
 
 // Whether the operation fails if its result does not fit.
-function checks(meaning: Meaning): boolean {
+function checks(types: Types, meaning: Meaning): boolean {
+    if (is<OpenCalculation>(meaning)) {
+        const set = types.numbers(meaning.operation.type);
+        return set !== null && meaning.operation.checked && meaning.operation.checkable(set);
+    }
     if (is<Calculation>(meaning)) return meaning.operation.policy.same(modeChecked);
     if (is<UnaryCalculation>(meaning)) return meaning.operation.policy.same(modeChecked);
     return is<Conversion>(meaning) && meaning.operation.policy.same(modeChecked);

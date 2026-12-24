@@ -73,7 +73,9 @@ union together with another bound (KIND01).
    is refused. A value that has a type already, such as `int32(1)`, is no `T`.
 5. `D(x)` is allowed for every numeric type `D`. `T(x)` does not exist. A `T`
    does not become a value of the union of its members.
-6. `is<A>(x)` is answered in the instance and gives `x` no other type. In a
+6. `is<A>(x)` is answered in the instance and gives an `x` of type `T` no other
+   type. If the type of `x` is a union that has a `T` in it, such as
+   `T | null`, the test narrows it as for every other type parameter. In a
    `switch` the cases cover `T` if they take all members, and a `default` is
    then SWITCH02.
 7. The definition is checked once. The value of a `T` is not known there, also
