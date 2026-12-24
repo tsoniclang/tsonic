@@ -314,7 +314,7 @@ The sizes are estimates. The trial has 274 new lines in 22 files, without the pa
 | 120 | syntax/tree, syntax/file, syntax/declaration, syntax/builder, syntax/statements | units of a text, their home, the definition `ComputedFunction` |
 | 120 | names/computed | new |
 | 5 | names/core | `code` |
-| 60 | names/ambient-names, names/results, names/locals | CODE06; the inputs and the body of a `ComputedFunction` |
+| 60 | names/ambient-names, names/inputs, names/locals | CODE06; the inputs and the body of a `ComputedFunction` |
 | 5 | names/language | both parts of the source of the language if a file mentions `code` |
 | 90 | names/heads, names/members, names/scopes, names/resolve-names, names/inputs | go on from the first new node |
 | 80 | names/namespaces | what stood in `names/resolve-names` about names behind a module |

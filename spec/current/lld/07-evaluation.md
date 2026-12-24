@@ -48,7 +48,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
         closure(id: ClosureId): borrow<Closure, this>;
         constant(id: ModuleConstantId): ConstantId | null;        // null: not evaluated yet
         value(id: ConstantId): Constant;
-        layout(type: TypeId): ClassLayout | null;
+        fieldsOf(type: TypeId): Run<Field> | null;                // null: neither a class nor a record
         cleanup(type: TypeId): Cleanup | null;
         delivery(id: DeliveryId): Delivery;
         field(run: Run<Field>, position: uint32): Field;
@@ -56,6 +56,9 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
         component(run: Run<Constant>, position: uint32): ConstantId;
         change(run: Run<ChangedElement>, position: uint32): ChangedElement;
         target(delivery: Delivery, position: uint32): InstanceId;
+        className(type: TypeId): string;
+        descriptions(): borrow<Descriptions, this>;               // what a call of `ast` can show, part 22
+        quotations(): borrow<Quotations, this>;                   // the arrows of `ast` parameters, with closed types
         types(): borrow<Types, this>;
     }
 
@@ -65,9 +68,9 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 | --- | --- | --- |
 | `Produced(value: Cell, type)` | the body returned | makes a constant, section 6 |
 | `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
-| `Prohibited(trail)` | an operation that may not run in the compiler | CONST03 |
+| `Prohibited(trail, made)` | an operation that may not run in the compiler. `made` says that it came to a `code`. | CONST03, or CODE03 for a `code` |
 | `Escaped(fault, trail)` | an error left the body. `fault` is one of the faults of `types/operators`, or `faultThrow`. | CONST04 |
-| `Refused(dimension, requested, trail)` | the account does not have enough | a limit |
+| `Refused(shortage, trail)` | the account does not have enough. The `Shortage` names the resource, what was in use and what was asked for. | a limit |
 
 So the interpreter calls nobody. A request inside a request is a second machine, and the driver has the list of machines that wait. No recursion of the host is involved, and no loan into the program is kept while the program grows.
 
