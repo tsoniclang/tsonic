@@ -1,0 +1,452 @@
+{
+  "rules": [
+    {
+      "rule": "A call chooses from the methods of a class with one name as from functions with one name.",
+      "cases": [
+        {
+          "name": "by-type-and-number",
+          "source": [
+            "class Lines {",
+            "    private text: string;",
+            "    constructor() { this.text = \"\"; }",
+            "    add(this: mut<Lines>, next: string): void { this.text += next; }",
+            "    add(this: mut<Lines>, next: int32): void { this.text += `${next}`; }",
+            "    add(this: mut<Lines>, next: int32, times: int32): void { let i: int32 = 0; while (i < times) { this.add(next); i += 1; } }",
+            "    value(): string { return this.text; }",
+            "}",
+            "export function run(): string { let l = new Lines(); l.add(\"a\"); l.add(1); l.add(2, 3); return l.value(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a1222" }]
+        },
+        {
+          "name": "none-fits",
+          "source": [
+            "class Lines {",
+            "    private text: string;",
+            "    constructor() { this.text = \"\"; }",
+            "    add(this: mut<Lines>, next: string): void { this.text += next; }",
+            "    add(this: mut<Lines>, next: int32): void { this.text += `${next}`; }",
+            "    add(this: mut<Lines>, next: int32, times: int32): void { let i: int32 = 0; while (i < times) { this.add(next); i += 1; } }",
+            "    value(): string { return this.text; }",
+            "}",
+            "export function f(): void { let l = new Lines(); l.add(true); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "true", "start": 446, "end": 450, "related": [{ "at": "next: string", "start": 104, "end": 116 }] }]
+        },
+        {
+          "name": "wrong-number",
+          "source": [
+            "class Lines {",
+            "    private text: string;",
+            "    constructor() { this.text = \"\"; }",
+            "    add(this: mut<Lines>, next: string): void { this.text += next; }",
+            "    add(this: mut<Lines>, next: int32): void { this.text += `${next}`; }",
+            "    add(this: mut<Lines>, next: int32, times: int32): void { let i: int32 = 0; while (i < times) { this.add(next); i += 1; } }",
+            "    value(): string { return this.text; }",
+            "}",
+            "export function f(): void { let l = new Lines(); l.add(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "l.add()", "start": 440, "end": 447, "related": [{ "at": "add", "start": 82, "end": 85 }] }]
+        },
+        {
+          "name": "two-fit-equally",
+          "source": [
+            "class A { f(n: int16): void { } f(n: uint16): void { } }",
+            "export function f(a: A): void { a.f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "a.f(1)", "start": 89, "end": 95, "related": [{ "at": "f", "start": 32, "end": 33 }] }]
+        },
+        {
+          "name": "static-functions",
+          "source": [
+            "class A { static f(n: int32): int32 { return n; } static f(s: string): int32 { return 10; } static f(a: int32, b: int32): int32 { return A.f(a) + A.f(\"\"); } }",
+            "export function run(): int32 { return A.f(1) * 100 + A.f(\"\") + A.f(2, 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 122 }]
+        },
+        {
+          "name": "method-and-static-function",
+          "source": [
+            "class A { f(n: int32): int32 { return 1; } f(s: string): int32 { return 2; } static f(n: int32): int32 { return 3; } static f(s: string): int32 { return 4; } }",
+            "export function run(): int32 { const a = new A(); return a.f(1) * 1000 + a.f(\"\") * 100 + A.f(1) * 10 + A.f(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1234 }]
+        },
+        {
+          "name": "in-a-generic-class",
+          "source": [
+            "class Box<T> { items: T[]; constructor() { this.items = []; } put(this: mut<Box<T>>, item: owned<T>): void { this.items.add(move(item)); } put(this: mut<Box<T>>, item: owned<T>, n: int32): int32 { this.put(move(item)); return n; } }",
+            "export function run(): string { let b = new Box<string>(); b.put(\"b\"); const n = b.put(\"c\", 2); return `${b.items[0]}${b.items[1]}${n}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "bc2" }]
+        },
+        {
+          "name": "same-inputs-after-the-types",
+          "source": [
+            "class Box<T> { f(item: T): int32 { return 1; } f(item: int32): int32 { return 2; } }",
+            "export function run(b: Box<string>): int32 { return b.f(1); }",
+            "export function f(b: Box<int32>): int32 { return b.f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "b.f(1)", "start": 196, "end": 202, "related": [{ "at": "f", "start": 47, "end": 48 }] }]
+        },
+        {
+          "name": "type-parameters",
+          "source": [
+            "class A { f<T>(a: T, b: T): int32 { return 1; } f<T>(a: T[]): int32 { return 2; } f(a: string): int32 { return 3; } }",
+            "export function run(): int32 { const a = new A(); const xs: int32[] = [1]; return a.f(1, 2) * 100 + a.f(xs) * 10 + a.f(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "written-type-arguments",
+          "source": [
+            "class A { f<T>(a: T): int32 { return 1; } f(a: int32): int32 { return 2; } }",
+            "export function run(): int32 { return new A().f<int32>(3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "arrow",
+          "source": [
+            "class A { f(g: () => int32): int32 { return g(); } f(g: (x: int32) => int32, x: int32): int32 { return g(x); } }",
+            "export function run(): int32 { const a = new A(); return a.f(() => 3) * 10 + a.f(x => x + 1, 4); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 35 }]
+        },
+        {
+          "name": "async",
+          "source": [
+            "class A { async f(n: int32): Task<int32> { return n; } async f(s: string): Task<int32> { return 10; } }",
+            "export async function run(): Task<int32> { const a = new A(); return await a.f(1) + await a.f(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "sequence",
+          "source": [
+            "class A { static *f(n: owned<int32>): Sequence<int32> { yield n; } static *f(n: owned<int32>, m: owned<int32>): Sequence<int32> { yield n; yield m; } }",
+            "export function run(): int32 { let s: int32 = 0; for (const x of A.f(1)) s = s * 10 + x; for (const x of A.f(2, 3)) s = s * 10 + x; return s; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "reference-class",
+          "source": [
+            "@reference class A { n: int32; constructor() { this.n = 0; } put(this: mut<A>, n: int32): void { this.n = n; } put(this: mut<A>, s: string): void { this.n = 7; } }",
+            "export function run(): int32 { let a = new A(); a.put(3); const x = a.n; a.put(\"\"); return x * 10 + a.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "class A { f(n: int32): int32 { return n + 1; } f(s: string): int32 { return 10; } static g(n: int32): int32 { return 100; } static g(s: string): int32 { return 200; } }",
+            "const a: int32 = new A().f(1) + new A().f(\"\") + A.g(1) + A.g(\"\");",
+            "export function run(): int32 { return a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 312 }]
+        },
+        {
+          "name": "result-is-written",
+          "source": [
+            "class A { private f(n: int32) { return n; } private f(s: string): int32 { return 1; } g(): int32 { return this.f(1); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RESULT01", "at": "f", "start": 18, "end": 19, "related": [] }]
+        },
+        {
+          "name": "method-is-no-value",
+          "source": [
+            "class A { f(n: int32): int32 { return n; } f(s: string): int32 { return 1; } }",
+            "export function f(a: A): void { const g = a.f; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "f", "start": 123, "end": 124, "related": [{ "at": "f", "start": 10, "end": 11 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "`this` takes no part in the choice and is checked for the method that is chosen.",
+      "cases": [
+        {
+          "name": "only-another-this",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } f(n: int32): void { } f(this: mut<A>, m: int32): void { this.n = m; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 72, "end": 73, "related": [{ "at": "f", "start": 50, "end": 51 }] }]
+        },
+        {
+          "name": "chosen-one-needs-more",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } f(): int32 { return this.n; } f(this: mut<A>, m: int32): void { this.n = m; } }",
+            "export function f(a: A): int32 { return a.f(); }",
+            "export function g(a: A): void { a.f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "a", "start": 211, "end": 212, "related": [{ "at": "this: mut<A>", "start": 82, "end": 94 }] }]
+        },
+        {
+          "name": "chosen-one-takes",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class A { n: N; constructor() { this.n = new N(4); } f(m: int32): int32 { return this.n.n + m; } f(this: owned<A>): int32 { return this.n.n * 2; } }",
+            "export function run(): int32 { const a = new A(); const x = a.f(1); const n = move(a).f(); return x * 10 + n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 58 }]
+        },
+        {
+          "name": "each-one-with-its-loan",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class A { a: N; constructor() { this.a = new N(1); } at(this: A): borrow<N, this> { return this.a; } at(other: N): borrow<N, other> { return other; } }",
+            "export function run(): int32 { const a = new A(); let n = new N(2); const x = a.at(n).n; const y = a.at(); n.n = 5; return x * 10 + y.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 21 }]
+        }
+      ]
+    },
+    {
+      "rule": "Two with the same inputs are one too many, and some names are for one member only.",
+      "cases": [
+        {
+          "name": "same-inputs",
+          "source": [
+            "class A { f(a: int32): void { } f(b: int32): void { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 32, "end": 33, "related": [{ "at": "f", "start": 10, "end": 11 }] }]
+        },
+        {
+          "name": "only-another-result",
+          "source": [
+            "class A { f(a: int32): void { } f(a: int32): int32 { return a; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 32, "end": 33, "related": [{ "at": "f", "start": 10, "end": 11 }] }]
+        },
+        {
+          "name": "only-another-type-parameter",
+          "source": [
+            "class A { f<T>(a: T): void { } f<U>(b: U): void { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 31, "end": 32, "related": [{ "at": "f", "start": 10, "end": 11 }] }]
+        },
+        {
+          "name": "static-same-inputs",
+          "source": [
+            "class A { static f(a: int32): void { } static f(b: int32): void { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 46, "end": 47, "related": [{ "at": "f", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "field-and-method",
+          "source": [
+            "class A { f: int32; constructor() { this.f = 1; } f(a: int32): void { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 50, "end": 51, "related": [{ "at": "f", "start": 10, "end": 11 }] }]
+        },
+        {
+          "name": "hook-and-method",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } @drop end(this: mut<A>): void { } end(a: int32): void { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "end", "start": 84, "end": 87, "related": [{ "at": "end", "start": 56, "end": 59 }] }]
+        },
+        {
+          "name": "method-and-hook",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } end(a: int32): void { } @drop end(this: mut<A>): void { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "end", "start": 80, "end": 83, "related": [{ "at": "end", "start": 50, "end": 53 }] }]
+        },
+        {
+          "name": "requirements",
+          "source": [
+            "interface I { f(a: int32): void; f(a: string): void; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 33, "end": 34, "related": [{ "at": "f", "start": 14, "end": 15 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "Each one is private or public by itself.",
+      "cases": [
+        {
+          "name": "private-one-is-not-chosen-outside",
+          "source": [
+            "class A { private f(n: int32): int32 { return 1; } f(s: string): int32 { return 2; } }",
+            "export function f(a: A): int32 { return a.f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 131, "end": 132, "related": [{ "at": "s: string", "start": 53, "end": 62 }] }]
+        },
+        {
+          "name": "private-one-inside",
+          "source": [
+            "class A { private f(n: int32): int32 { return n; } f(s: string): int32 { return this.f(7) + 1; } }",
+            "export function run(): int32 { return new A().f(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "all-private",
+          "source": [
+            "class A { private static f(n: int32): int32 { return 1; } private static f(s: string): int32 { return 2; } }",
+            "export function f(): int32 { return A.f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD02", "at": "f", "start": 147, "end": 148, "related": [{ "at": "f", "start": 25, "end": 26 }] }]
+        },
+        {
+          "name": "private-one-does-not-make-a-tie",
+          "source": [
+            "class A { private f(n: int16): int32 { return 1; } f(n: uint16): int32 { return 2; } }",
+            "export function run(): int32 { return new A().f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "The method with the inputs of the requirement implements an interface.",
+      "cases": [
+        {
+          "name": "second-one",
+          "source": [
+            "interface Show { show(n: int32): int32; }",
+            "class A implements Show { show(s: string): int32 { return 1; } show(n: int32): int32 { return n; } show(n: int32, m: int32): int32 { return 3; } }",
+            "function f(s: Show): int32 { return s.show(5); }",
+            "function g<T extends Show>(s: T): int32 { return s.show(6); }",
+            "export function run(): int32 { const a = new A(); return f(a) * 100 + g(a) * 10 + a.show(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 561 }]
+        },
+        {
+          "name": "two-interfaces",
+          "source": [
+            "interface Taker<T> { take(item: T): int32; }",
+            "class A implements Taker<int32>, Taker<string> { take(item: int32): int32 { return 1; } take(item: string): int32 { return 2; } }",
+            "function f(t: Taker<int32>): int32 { return t.take(0); }",
+            "function g(t: Taker<string>): int32 { return t.take(\"\"); }",
+            "export function run(): int32 { const a = new A(); return f(a) * 10 + g(a); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "after-the-types",
+          "source": [
+            "interface Taker<T> { take(item: T): int32; }",
+            "class A<T> implements Taker<T[]> { take(item: T): int32 { return 1; } take(item: T[]): int32 { return 2; } }",
+            "function f(t: Taker<int32[]>): int32 { return t.take([]); }",
+            "export function run(): int32 { return f(new A<int32>()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "none",
+          "source": [
+            "interface Show { show(n: int32): int32; }",
+            "class A implements Show { show(s: string): int32 { return 1; } show(b: boolean): int32 { return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "show", "start": 68, "end": 72, "related": [{ "at": "show", "start": 17, "end": 21 }] }]
+        },
+        {
+          "name": "another-result",
+          "source": [
+            "interface Show { show(n: int32): int32; }",
+            "class A implements Show { show(s: string): int32 { return 1; } show(n: int32): string { return \"\"; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "show", "start": 68, "end": 72, "related": [{ "at": "show", "start": 17, "end": 21 }] }]
+        },
+        {
+          "name": "the-fitting-one-is-private",
+          "source": [
+            "interface Show { show(n: int32): int32; }",
+            "class A implements Show { show(s: string): int32 { return 1; } private show(n: int32): int32 { return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "show", "start": 68, "end": 72, "related": [{ "at": "show", "start": 17, "end": 21 }] }]
+        },
+        {
+          "name": "another-this",
+          "source": [
+            "interface Show { show(n: int32): int32; }",
+            "class A implements Show { n: int32; constructor() { this.n = 1; } show(s: string): int32 { return 1; } show(this: mut<A>, n: int32): int32 { return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "show", "start": 108, "end": 112, "related": [{ "at": "show", "start": 17, "end": 21 }] }]
+        },
+        {
+          "name": "requirement-with-a-type-parameter",
+          "source": [
+            "interface Pick { pick<T>(a: T, b: T): int32; }",
+            "class A implements Pick { pick<T>(a: T): int32 { return 1; } pick<T>(a: T, b: T): int32 { return 2; } }",
+            "function g<P extends Pick>(p: P): int32 { return p.pick<int32>(1, 2); }",
+            "export function run(): int32 { return g(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "the-interface-shows-only-one",
+          "source": [
+            "interface Show { show(n: int32): int32; }",
+            "class A implements Show { show(n: int32): int32 { return n; } show(s: string): int32 { return 1; } }",
+            "export function f(s: Show): int32 { return s.show(\"\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"\"", "start": 193, "end": 195, "related": [{ "at": "n: int32", "start": 22, "end": 30 }] }]
+        }
+      ]
+    }
+  ]
+}

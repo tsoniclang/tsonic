@@ -33,7 +33,7 @@ import { NewError } from "./errors.js";
 import { Destination, term } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import { LeftOut, leftOutMember, leftOut, Overloads } from "./overloads.js";
-import { accessible } from "./members.js";
+import { usable } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { shapeNumber } from "./offers.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
@@ -335,14 +335,13 @@ export class Invocation implements ImplicitlyCopyable {
         return new OpenCall(id, context.headers.editTypes().list(items));
     }
 
-    // One of the functions, methods or constructors that share the name of this one. Also a single one is a choice if the
-    // target has left out others.
-    chosen(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
+    // One of the functions, methods or constructors with one name. Also a single one is a choice if the target has left out
+    // others.
+    chosen(context: mut<Context>, family: Family, receiver: Receiver | null, constructed: TypeId | null,
         reports: mut<Reports>): Overloads | DeclaredCall | OpenCall | PartialCall | null {
-        const family = context.bindings.siblings(id);
-        const missing = leftOut(context.bindings, id);
+        const missing = leftOut(context.bindings, family.first);
         if (family.count() === 1 && missing === null) {
-            return this.declared(context, id, receiver, constructed, reports);
+            return this.declared(context, family.first, receiver, constructed, reports);
         }
         return new Overloads(family, null, receiver, constructed, new LeftOut(missing, null));
     }
@@ -397,8 +396,8 @@ export class Invocation implements ImplicitlyCopyable {
         if (type === null) return null;
         const constructor = context.bindings.initializer(owner);
         if (constructor !== null) {
-            if (!accessible(context, constructor, owner, name, reports)) return null;
-            return this.chosen(context, constructor, null, type, reports);
+            const family = usable(context, constructor, name, reports);
+            return family === null ? null : this.chosen(context, family, null, type, reports);
         }
         const header = context.headers.at(owner);
         if (is<ClassHeader>(header) && header.rule !== null) {
@@ -461,10 +460,7 @@ export class Invocation implements ImplicitlyCopyable {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<Family>(value)) {
-            // Also one overload is a choice if others were left out.
-            const missing = leftOut(context.bindings, value.first);
-            if (value.count() !== 1 || missing !== null) return new Overloads(value, null, null, null, new LeftOut(missing, null));
-            return this.declared(context, value.first, null, null, reports);
+            return this.chosen(context, value, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
             if (!called(value)) {

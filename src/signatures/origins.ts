@@ -245,6 +245,23 @@ class Providers {
         this.transferable = transferable;
     }
 
+    // An input with this name, or null. The names on the fields count for every constructor of the class that has such an input.
+    private absent(leaf: NodeId): boolean {
+        const bindings: borrow<Bindings> = this.bindings;
+        const signature = this.callable.signature;
+        const owner = this.callable.owner;
+        if (owner === null || !is<Constructor>(bindings.syntax().production(signature))) return false;
+        const any = bindings.initializer(owner);
+        if (any === null) throw new Error("Missing constructor");
+        const family = bindings.siblings(any);
+        // The first one reports a name that no constructor has.
+        if (!bindings.definition(family.first).same(signature)) return true;
+        for (let slot: uint32 = 1; slot < family.count(); slot += 1) {
+            if (bindings.originParameter(bindings.definition(bindings.overload(family, slot)), leaf) !== null) return true;
+        }
+        return false;
+    }
+
     choose(annotation: NodeId, path: LoanPath, term: NodeId | null,
         origins: mut<ResultBinding>, reports: mut<Reports>): boolean {
         const bindings: borrow<Bindings> = this.bindings;
@@ -264,6 +281,7 @@ class Providers {
                 const kind = syntax.production(leaf);
                 if (is<GroupedType>(kind) || is<UnionType>(kind)) continue;
                 const parameter = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.originParameter(signature, leaf) : null;
+                if (parameter === null && is<Identifier>(kind) && kind.role.same(typeNameRole) && this.absent(leaf)) continue;
                 const slot: uint32 = parameter === null ? 0 : parameter + 1;
                 if ((!(is<Primitive>(kind) && kind.same(primitiveSelfType)) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
                     || chosen.insert(slot, 0, position) !== null) {
@@ -272,11 +290,13 @@ class Providers {
                 }
             }
         }
-        const added = this.fill(syntax.span(annotation), path, term === null ? null : chosen, origins, reports);
+        const named = chosen.count() !== 0;
+        const added = this.fill(syntax.span(annotation), path, named ? chosen : null, origins, reports);
         if (added === null) return false;
-        if (term === null && added === 0 && path.access.value()) return true;
-        if (added !== 0 && (term !== null || added === 1)) return true;
-        invalid(syntax, annotation, added === 0 ? noInput : several, reports);
+        if (!named && added === 0 && path.access.value()) return true;
+        if (added !== 0 && (named || added === 1)) return true;
+        const related = is<Constructor>(syntax.production(signature)) ? syntax.span(definitionName(syntax, signature)) : null;
+        reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), related, added === 0 ? noInput : several));
         return false;
     }
 

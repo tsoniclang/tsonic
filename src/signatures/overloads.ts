@@ -1,6 +1,6 @@
 import { nameId, type DeclarationId } from "../names/declaration.js";
 import { is, Error, move, type mut, type uint32 } from "../platform/core.js";
-import { Constructor, externalOperation, Routine } from "../syntax/declaration.js";
+import { Constructor, Routine } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId } from "../types/type-rows.js";
 import { issueAST05, issueBIND01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
@@ -50,7 +50,7 @@ export function checkOverloads(bindings: Bindings, types: mut<Types>, formation:
         if (!is<Routine>(kind) && !is<Constructor>(kind)) continue;
         const operator = is<Routine>(kind) ? bindings.operatorMethod(id) : null;
         const member = operator === null && bindings.parent(id) !== null;
-        if (member && !externalOperation(kind)) continue;
+        if (member && bindings.siblings(id).count() === 1) continue;
         const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);
