@@ -59,4 +59,4 @@ A race needs two threads that use one place at the same time, of which at least 
 
 ## Threads in Node
 
-A Node worker has its own memory. Most values cannot be used by two workers at all. With the JavaScript target, a `Mutex` and a `Shared` with a value of a fixed size are kept in shared memory and can be posted to a worker. [Calling Tsonic from JavaScript](embedding.md) says how.
+A Node worker has its own memory. Most values cannot be used by two workers at all. With the JavaScript target, an `Atomic`, a `Mutex` with a value of a fixed size and the count of a `Shared` are kept in shared memory if another worker can get them, and can be posted to a worker. [Calling Tsonic from JavaScript](embedding.md) says how.

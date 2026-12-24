@@ -12,8 +12,11 @@ export class Attempt {
     private readonly requirements: SubstitutionMark;
     private readonly findings: TrialFindings;
     private readonly claims: uint32;
+    private readonly needsClaim: boolean;
 
     constructor(context: mut<Context>, rows: TypedRows, reports: mut<Reports>) {
+        this.needsClaim = context.trials.needsClaim;
+        context.trials.needsClaim = false;
         this.start = rows.boundary();
         this.annotations = context.headers.annotationMark();
         this.requirements = context.headers.substitutionMark();
@@ -21,20 +24,22 @@ export class Attempt {
         this.claims = context.headers.claimMark();
     }
 
-    discard(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
+    private rewind(context: mut<Context>, rows: mut<TypedRows>): void {
+        context.trials.needsClaim = this.needsClaim;
         rows.rewind(this.start);
         context.headers.rewindClaims(this.claims);
         context.headers.rewindAnnotations(this.annotations);
         context.headers.rewindSubstitutions(this.requirements);
+    }
+
+    discard(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
+        this.rewind(context, rows);
         return reports.discardTrial(this.findings);
     }
 
     // As `discard`, but what was found stays.
     report(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
-        rows.rewind(this.start);
-        context.headers.rewindClaims(this.claims);
-        context.headers.rewindAnnotations(this.annotations);
-        context.headers.rewindSubstitutions(this.requirements);
+        this.rewind(context, rows);
         if (reports.stopped()) reports.discardTrial(this.findings);
         else reports.commitFlow(this.findings.count);
     }

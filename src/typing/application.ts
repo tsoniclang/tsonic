@@ -6,7 +6,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { hides, installed, misfit } from "./alternatives.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
-import { choose } from "./candidates.js";
+import { choose, only } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
@@ -149,7 +149,8 @@ export class Apply implements ImplicitlyCopyable {
             return null;
         }
         if (reports.stopped()) return null;
-        const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
+        const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports)
+            : only(context, rows, pending, target, reports);
         const call = candidate === null ? null : pending.settle(context, rows, candidate, reports);
         return call === null ? null : new Solving(this, move(pending), call);
     }

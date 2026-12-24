@@ -220,7 +220,7 @@ State: not built.
 3. In one arm of a `Choose` the value is evaluated and written, with the rules of a plain assignment. The other arm is empty. Core has nothing new.
 
 - So `list[next()] ??= make()` calls `next` once. `x ??= f(x)` is right, as `x = f(x)` is, because nothing is computed from the old value. `n += change(n)` stays an error.
-- The value has the type of the place, and an owner needs `move`. Afterwards the place is known to have a value if the value cannot be `null`, and if the place is one that a test can narrow ([part 4](04-unions.md)): after `a[next()] ??= 1` nothing is known about the next `a[next()]`. 
+- The value has the type of the place, and an owner needs `move`. Afterwards the place is known to have a value if the value cannot be `null`, and if the place is one that a test can narrow ([part 4](04-unions.md)): after `a[next()] ??= 1` nothing is known about the next `a[next()]`.
 - `&&=` and `||=` take a `boolean` only (BODY03, as for `&&`).
 - **ASSIGN01:** the declared type of the place of a `??=` has no `null`, so the value would never be used. In a template a type parameter without this answer is accepted. For an entry of a map, `m[k] ??= v`, the text says that `m[k]` fails if there is no entry, and proposes `if (!m.has(k)) m.set(k, v);`.
 - A place that has no value yet is LOCAL01, as for `+=`.

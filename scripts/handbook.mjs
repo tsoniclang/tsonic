@@ -1,6 +1,6 @@
 // Compiles and runs the code in docs/handbook. A fence is one of
 //   ```ts run example() = 42    compiled and called; the result is compared
-//   ```ts compiles              compiled; `ts compiles worker` for worker output
+//   ```ts compiles              compiled
 //   ```ts fails LOCAL01         refused with these codes; an `errors` fence follows
 //   ```js file NAME             written to a folder of the chapter
 //   ```sh run                   run in that folder, in the order of the chapter
@@ -71,7 +71,7 @@ async function check(sample) {
     mkdirSync(join(place, "src"), { recursive: true });
     writeFileSync(join(place, "src/main.ts"), code);
     const names = [...code.matchAll(/^export (?:async )?function\*? ?(\w+)/gm)].map(match => match[1]);
-    const own = names.length === 0 ? {} : { exports: { "src/main.ts": names }, worker: mode === "compiles" && rest === "worker" };
+    const own = names.length === 0 ? {} : { exports: { "src/main.ts": names } };
     writeFileSync(join(place, "tsonic.json"), JSON.stringify({ targets: { js: own } }));
     const made = await run([command, mode === "run" ? "build" : "check"], place);
     if (mode === "fails") {

@@ -362,8 +362,6 @@ argument is the selection signal, not a cast on the result.
 
 ### Types from claims
 
-State: not built.
-
 ```ts
 interface Source<T> { next(): T; }
 class Ones implements Source<int32> { next(): int32 { return 1; } }
@@ -382,9 +380,10 @@ of `S`.
    without it, and never decides a tie. This is done for the functions without
    an input for the remaining arguments, and after that for those with one. A
    function that fits only because a call in the body of an arrow needs a
-   claim is one that needs a claim itself.
-2. If a parameter is an application of an interface with open arguments and
-   the argument is a class, the claims of the class for this interface are
+   claim is one that needs a claim itself. If nothing fits, the finding is that
+   of the choice with claims, where more of the types are known.
+2. If a parameter is an application of an interface with open arguments, or a
+   union with one as a member, and the argument is a class, the claims of the class for this interface are
    read, after substitution. Equal ones count once. If exactly one agrees with
    what is known, it gives the open arguments. If several do, they wait for the
    other arguments. An interface value gives its own application, and a type
@@ -396,7 +395,7 @@ of `S`.
    `implements Functor<Box>` gives `F = Box`. It is never found by comparing
    `F<X>` with a class, because `Box<Box<int32>>` can come from `Box` and from
    an alias.
-5. What is still open is CALL06, which names the claims that are possible.
+5. What is still open is CALL06. If several claims are possible, it shows them.
 
 ### Several constructors
 

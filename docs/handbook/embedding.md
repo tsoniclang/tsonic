@@ -117,11 +117,12 @@ An error leaves the function as a JavaScript exception. `throw new Error("no suc
 
 ## Workers
 
-Output made with the setting [`"worker": true`](install.md#settings) runs in a Node worker. There a [`Mutex`](locks.md) can be locked. An application starts its own worker. For a library, start the worker yourself and load the same output in every worker.
+Output made with the setting [`"worker": true`](install.md#settings) runs in a Node worker and can share values with other workers. An application starts its own worker. For a library, start the worker yourself and load the same output in every worker.
 
 Handles are posted with `postMessage`.
 
-- A posted `Mutex` or `Atomic` is the same one in every worker. Keep the handle that you posted until all workers have ended.
+- A posted `Atomic` is the same one in every worker, and so is a posted `Mutex` whose value has a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these. Keep the handle that you posted until all workers have ended.
+- A [`Mutex`](locks.md) with another value, such as a list or a text, stays in its worker. Posting it throws a `DataCloneError`.
 - Posting a `Shared` gives this owner away. To keep one, make a copy first. If posting throws, the sender still owns it.
 - A worker that ends without releasing its owner leaves the object alive forever.
 - An object with an identity, a view, a function, an interface value, a task and a sequence cannot be posted. Node does not always refuse them: it may copy the fields and lose the methods.

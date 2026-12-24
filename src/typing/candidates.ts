@@ -4,7 +4,7 @@ import { issueCALL04 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
@@ -14,25 +14,24 @@ import { leftOut } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
-import type { PartialCall } from "./callee.js";
+import { PartialCall } from "./callee.js";
+import { canAsk } from "./claims.js";
 import type { Context } from "./context.js";
 import { note } from "./effects.js";
 import { Undecided } from "./expressions.js";
 import { operandMismatch } from "./findings.js";
-import type { Candidate, Overloads } from "./overloads.js";
+import { Candidate, type Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
 // Lower is better at one position. A win at one position cannot make up for a loss at another.
 class Grades {
-    readonly choice: Candidate;
     readonly call: DeclaredCall;
     private readonly offered: TypeList;
     private values: Uint32Vector;
     // False if the body of an arrow does not fit.
     possible: boolean;
 
-    constructor(choice: Candidate, call: DeclaredCall, offered: owned<TypeList>) {
-        this.choice = choice;
+    constructor(call: DeclaredCall, offered: owned<TypeList>) {
         this.call = call;
         this.offered = move(offered);
         this.values = new Uint32Vector(0xffff_ffff);
@@ -81,12 +80,52 @@ class Grades {
     }
 }
 
+// Whether the type arguments were found, and the grades of a call that takes all arguments.
+class Graded {
+    readonly solved: boolean;
+    grades: Grades | null;
+
+    constructor(solved: boolean, grades: owned<Grades | null>) {
+        this.solved = solved;
+        this.grades = move(grades);
+    }
+}
+
+// A body that fits none of the signatures that the candidates want for it.
+class Rejected implements ImplicitlyCopyable {
+    readonly argument: uint32;
+    readonly candidate: uint32;
+
+    constructor(argument: uint32, candidate: uint32) {
+        this.argument = argument;
+        this.candidate = candidate;
+    }
+}
+
+function graded(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, call: DeclaredCall | PartialCall, reports: mut<Reports>): Graded {
+    let offered = new IdList<TypeRow>();
+    const solved = inputs.offer(context, rows, call, offered, reports);
+    if (solved === null) return new Graded(false, null);
+    let row = new Grades(solved, move(offered));
+    return row.record(context, rows, inputs, reports) ? new Graded(true, move(row)) : new Graded(true, null);
+}
+
 class Candidates {
     private applicable: List<Grades>;
+    private choices: List<Candidate>;
     private reason: Candidate;
     private progress: uint32;
+    // Whether claims can say type arguments.
+    readonly claims: boolean;
+    // Whether claims could say more.
+    asks: boolean;
+    private rejected: Rejected | null;
 
-    constructor(first: Candidate) {
+    constructor(first: Candidate, claims: boolean) {
+        this.claims = claims;
+        this.asks = false;
+        this.rejected = null;
+        this.choices = createList<Candidate>();
         this.applicable = createList<Grades>();
         this.reason = first;
         this.progress = 0;
@@ -98,26 +137,44 @@ class Candidates {
         this.reason = candidate;
     }
 
-    consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, candidate: Candidate,
+    private consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, candidate: Candidate,
         reports: mut<Reports>): void {
         const invocation = inputs.invocation;
         if (!invocation.suits(context.bindings, candidate.declaration)) return;
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
-        const call = invocation.candidate(context, candidate.declaration, candidate.receiver, candidate.constructed, reports);
+        const call = this.call(context, inputs, candidate, reports);
         let grades: Grades | null = null;
         if (call !== null) {
             this.reached(candidate, 1);
-            let offered = new IdList<TypeRow>();
-            const solved = inputs.offer(context, rows, call, offered, reports);
-            if (solved !== null) {
-                this.reached(candidate, 2);
-                let row = new Grades(candidate, solved, move(offered));
-                if (row.record(context, rows, inputs, reports)) grades = move(row);
-            }
+            if (is<PartialCall>(call) && !this.claims && canAsk(context, call, invocation.call, reports)) this.asks = true;
+            let row = graded(context, rows, inputs, call, reports);
+            if (row.solved) this.reached(candidate, 2);
+            grades = move(row.grades);
+            row.grades = null;
         }
-        if (trial.discard(context, rows, reports) && grades !== null) appendRow(this.applicable, move(grades));
+        if (!trial.discard(context, rows, reports) || grades === null) return;
+        appendRow(this.applicable, move(grades));
+        appendRow(this.choices, candidate);
+    }
+
+    call(context: mut<Context>, inputs: Solution, candidate: Candidate, reports: mut<Reports>): DeclaredCall | PartialCall | null {
+        const call = inputs.invocation.candidate(context, candidate.declaration, candidate.receiver, candidate.constructed, reports);
+        return this.claims && is<PartialCall>(call) ? call.withClaims() : call;
+    }
+
+    // Considers all functions.
+    all(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads, reports: mut<Reports>): void {
+        const outer = context.trials.withheld;
+        context.trials.withheld = false;
+        for (let i: uint32 = 0; i < overloads.count() && !reports.stopped(); i += 1) {
+            const candidate = overloads.choice(context.bindings, rows, i);
+            this.consider(context, rows, inputs, candidate, reports);
+        }
+        if (!reports.stopped()) this.bodies(context, rows, inputs, reports);
+        if (context.trials.withheld) this.asks = true;
+        context.trials.withheld = outer;
     }
 
     // The first candidate that is still possible, from a position on.
@@ -145,8 +202,8 @@ class Candidates {
         return move(result);
     }
 
-    // The body of a waiting arrow decides between different signatures. False if it fits none of them.
-    bodies(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, reports: mut<Reports>): boolean {
+    // The body of a waiting arrow decides between different signatures.
+    private bodies(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, reports: mut<Reports>): void {
         for (let argument: uint32 = 0; argument < inputs.invocation.count(); argument += 1) {
             const arrow = inputs.arrow(argument);
             const first = this.next(0);
@@ -154,14 +211,25 @@ class Candidates {
             const wanted = this.signatures(argument);
             if (wanted.count() === 1) continue;
             for (let i: uint32 = 0; i < wanted.count(); i += 1) {
-                const fits = arrow.tried(context, rows, wanted.at(i), reports);
-                if (reports.stopped()) return false;
-                if (!fits) this.reject(argument, wanted.at(i));
+                const body = arrow.tried(context, rows, wanted.at(i), reports);
+                if (reports.stopped()) return;
+                if (body.fits && body.claims && !this.claims) this.asks = true;
+                if (!body.fits || (body.claims && !this.claims)) this.reject(argument, wanted.at(i));
             }
             if (this.next(0) !== null) continue;
-            rowAt(this.applicable, first).call.input(context, argument).reject(context, arrow.node, wanted.at(0), reports);
-            return false;
+            this.rejected = new Rejected(argument, first);
+            return;
         }
+    }
+
+    // Reports why no candidate is applicable, if the body of an arrow is the reason.
+    explained(context: mut<Context>, inputs: Solution, reports: mut<Reports>): boolean {
+        const rejected = this.rejected;
+        if (rejected === null) return false;
+        const row = rowAt(this.applicable, rejected.candidate);
+        const arrow = inputs.arrow(rejected.argument);
+        if (arrow === null) throw new Error("Expected an arrow");
+        row.call.input(context, rejected.argument).reject(context, arrow.node, row.type(rejected.argument), reports);
         return true;
     }
 
@@ -171,8 +239,10 @@ class Candidates {
         return move(result);
     }
 
+    fits(): boolean { return this.next(0) !== null; }
+
     // The candidate whose finding the call gets if none is applicable.
-    refused(): Candidate | null { return this.next(0) === null ? this.reason : null; }
+    refused(): Candidate { return this.reason; }
 
     // If a winner exists it defeats every earlier candidate, then remains unbeaten.
     winner(context: Context, inputs: Solution, reports: mut<Reports>): Candidate | null {
@@ -185,13 +255,13 @@ class Candidates {
         const winner = rowAt(this.applicable, best);
         for (let i = this.next(0); i !== null; i = this.next(i + 1)) {
             const other = rowAt(this.applicable, i);
-            if (i === best || winner.choice.equivalent(other.choice) || winner.beats(other)) continue;
+            if (i === best || rowAt(this.choices, best).equivalent(rowAt(this.choices, i)) || winner.beats(other)) continue;
             const syntax = context.bindings.syntax();
             const name = context.bindings.nameNode(other.call.target.declaration);
             reports.report(Finding.plain(issueCALL04, syntax.span(inputs.invocation.call), syntax.span(name)));
             return null;
         }
-        return winner.choice;
+        return rowAt(this.choices, best);
     }
 }
 
@@ -219,6 +289,17 @@ function start(context: Context, rows: TypedRows, inputs: Solution, overloads: O
     return overloads.choice(context.bindings, rows, 0);
 }
 
+// A call with one generic function. It is tried without claims only if a claim could say something else.
+export function only(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, call: PartialCall, reports: mut<Reports>): PartialCall {
+    if (!canAsk(context, call, inputs.invocation.call, reports)) return call.withClaims();
+    const outer = context.trials.withheld;
+    const trial = new Attempt(context, rows, reports);
+    const row = graded(context, rows, inputs, call, reports);
+    trial.discard(context, rows, reports);
+    context.trials.withheld = outer;
+    return row.grades === null ? call.withClaims() : call;
+}
+
 export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
     if (overloads.count() === 0) {
@@ -226,18 +307,23 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
         return null;
     }
     const first = start(context, rows, inputs, overloads);
-    if (overloads.count() === 1) return inputs.invocation.candidate(context, first.declaration, first.receiver, first.constructed, reports);
-    let choices = new Candidates(first);
-    for (let i: uint32 = 0; i < overloads.count(); i += 1) {
-        const candidate = overloads.choice(context.bindings, rows, i);
-        choices.consider(context, rows, inputs, candidate, reports);
-        if (reports.stopped()) return null;
+    if (overloads.count() === 1) {
+        const call = inputs.invocation.candidate(context, first.declaration, first.receiver, first.constructed, reports);
+        return is<PartialCall>(call) ? only(context, rows, inputs, call, reports) : call;
     }
-    if (!choices.bodies(context, rows, inputs, reports)) return null;
-    const refused = choices.refused();
-    if (refused !== null) return inputs.invocation.candidate(context, refused.declaration, refused.receiver, refused.constructed, reports);
+    let choices = new Candidates(first, false);
+    choices.all(context, rows, inputs, overloads, reports);
+    if (!choices.fits() && choices.asks && !reports.stopped()) {
+        choices = new Candidates(first, true);
+        choices.all(context, rows, inputs, overloads, reports);
+    }
+    if (reports.stopped()) return null;
+    if (!choices.fits()) {
+        return choices.explained(context, inputs, reports) ? null : choices.call(context, inputs, choices.refused(), reports);
+    }
     const choice = choices.winner(context, inputs, reports);
     if (choice === null) return null;
+    if (choices.claims) context.trials.needsClaim = true;
     if (context.choices.active()) note(context, rows, inputs, choices.calls(), choice);
-    return inputs.invocation.candidate(context, choice.declaration, choice.receiver, choice.constructed, reports);
+    return choices.call(context, inputs, choice, reports);
 }

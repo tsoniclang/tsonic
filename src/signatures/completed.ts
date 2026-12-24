@@ -24,7 +24,7 @@ import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, ty
 
 import { AstTypes } from "./ast-types.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Header, InterfaceHeader, type Declarations, type Place } from "./publication.js";
-import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
+import { type Contract, Contracts, ClaimSearch, type Offered } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
@@ -268,6 +268,13 @@ export class Headers {
         for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
         return search.matching(receiver, type, owner, inputs, false);
+    }
+
+    // The interface with the arguments that a type which is no interface has for it.
+    offered(this: mut<Headers>, type: TypeId, owner: DeclarationId, site: Span, reports: mut<Reports>): Offered {
+        const receiver = this.claimant(type);
+        let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
+        return search.offered(receiver, type, owner);
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {

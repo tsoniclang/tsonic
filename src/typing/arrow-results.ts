@@ -63,8 +63,13 @@ export class ArrowResults {
             }
             const body = arrow.site.given(context, rows, ready.body, reports);
             if (reports.stopped()) return false;
+            if (body !== null && body.claims) context.trials.needsClaim = true;
             if (body === null) sound = false;
-            else if (body.type !== null) appendRow(found, new Evidence(ready.pattern, body.type, arrow.argument));
+            else if (body.claims && !solution.call.claims) {
+                // The choice with claims comes after this one.
+                context.trials.withheld = true;
+                sound = false;
+            } else if (body.type !== null) appendRow(found, new Evidence(ready.pattern, body.type, arrow.argument));
         }
         this.waiting = move(rest);
         return sound;

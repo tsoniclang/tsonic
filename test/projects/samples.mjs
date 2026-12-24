@@ -16,7 +16,7 @@ console.log(inspect(await new Function(...Object.keys(library), ${JSON.stringify
 
 function sample(mode, rest, code) {
     const names = [...code.matchAll(/^export (?:async )?function\*? ?(\w+)/gm)].map(match => match[1]);
-    const words = [...rest === "worker" ? ["--worker"] : [], "--out", "out", "--library", "main.ts", ...names.flatMap(name => ["--export", name])];
+    const words = ["--out", "out", "--library", "main.ts", ...names.flatMap(name => ["--export", name])];
     const files = { "main.ts": code };
     if (mode === "run") files["call.mjs"] = client(rest.split(" = ")[0]);
     return { ...projectOfCommand(words, files), files, runs: mode === "run" ? [{ arguments: ["call.mjs"] }] : [] };

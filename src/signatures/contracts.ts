@@ -1,4 +1,4 @@
-import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { TypeSequence, UnionType } from "../syntax/type-syntax.js";
 import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
@@ -311,6 +311,23 @@ class Asked {
     }
 }
 
+// An interface with the arguments that a type has for it, each once, and the claims that say so.
+export class Offered {
+    types: TypeList;
+    sites: IdList<Node>;
+
+    constructor() {
+        this.types = new IdList<TypeRow>();
+        this.sites = new IdList<Node>();
+    }
+
+    add(this: mut<Offered>, type: TypeId, site: NodeId): void {
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) if (this.types.at(i).same(type)) return;
+        this.types.append(type);
+        this.sites.append(site);
+    }
+}
+
 // One conformance question, charged at the site that asked it.
 export class ClaimSearch {
     private types: mut<Types, types>;
@@ -377,6 +394,42 @@ export class ClaimSearch {
             if (this.reports.stopped()) return null;
         }
         return null;
+    }
+
+    // What the type says about an interface.
+    offered(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId): Offered {
+        let found = new Offered();
+        const group = this.claims.groupIndex(receiver);
+        if (group === null) {
+            const claim = this.claims.providedFor(this.types, actual);
+            if (claim === null || !claim.contract.environment.owner.same(owner)) return move(found);
+            const context = this.context(actual, claim.source);
+            if (context !== null) this.offer(found, actual, claim.contract, context);
+            return move(found);
+        }
+        const count = this.claims.group(group).count();
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (!this.reports.admitWork(chargeConformance, 1, this.site)) return move(found);
+            const claim = this.claims.inGroup(this.claims.group(group), index);
+            if (claim.environment.owner.same(owner)) this.offer(found, actual, claim, null);
+        }
+        return move(found);
+    }
+
+    private offer(this: mut<ClaimSearch>, found: mut<Offered>, actual: TypeId, claim: Contract, context: Environment | null): void {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        let items = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < claim.environment.count; slot += 1) {
+            const written = types.substitutionArgument(claim.environment, slot);
+            const type = types.kind(actual).same(kindNominal) ? substitutions.member(types, actual, written, reports, site)
+                : context === null ? written : substitutions.project(types, context, written, reports, site);
+            if (type === null) return;
+            items.append(type);
+        }
+        found.add(types.nominal(claim.environment.owner, items, kindInterface), claim.site);
     }
 
     // The arguments of a type of the language for the type parameters of the function that stands for it.

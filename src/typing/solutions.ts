@@ -17,6 +17,7 @@ import type { TypedRows } from "./body.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { ArrowSite } from "./captures.js";
 import { PartialCall } from "./callee.js";
+import { Question } from "./claims.js";
 import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
@@ -120,7 +121,7 @@ export class Solution {
             if (is<WrittenNumber>(operand) || is<ArrowSite>(operand) !== arrows) continue;
             if (is<ArrayOperand>(operand)) {
                 const array = this.array(operand);
-                const input = call.input(context, i);
+                const input = solution.input(i);
                 if (!array.sound) return false;
                 if (array.tell(context, solution, input, false, reports)) continue;
                 this.conflict(context, call, i, reports);
@@ -136,11 +137,12 @@ export class Solution {
                 // A value that never arrives says nothing about its type.
                 if (context.headers.types().kind(value.type).same(kindNever)) continue;
                 const site = context.bindings.syntax().span(node);
-                const wanted = call.input(context, i);
+                const wanted = solution.input(i);
                 if (silent(context, wanted, value.type, site, reports)) continue;
                 given = value.type;
             }
-            if (solution.match(context, call.input(context, i), given, node, reports)) continue;
+            const pattern = solution.input(i);
+            if (solution.match(context, pattern, given, node, reports)) continue;
             this.conflict(context, call, i, reports);
             return false;
         }
@@ -151,7 +153,7 @@ export class Solution {
         const call = solution.call;
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const listed = this.listed(i);
-            const input = call.input(context, i);
+            const input = solution.input(i);
             if (listed !== null && !this.array(listed).tell(context, solution, input, true, reports)) {
                 this.conflict(context, call, i, reports);
                 return false;
@@ -188,14 +190,37 @@ export class Solution {
     }
 
     // The arrows whose bodies can say a type.
-    private results(context: Context, call: PartialCall): ArrowResults {
+    private results(context: Context, solution: Inference): ArrowResults {
         let results = new ArrowResults();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const site = this.arrow(i);
             if (site === null || written(context, site.arrow, parameterCount(context, site.arrow)) !== null) continue;
-            results.add(site, call.input(context, i), this.invocation.argument(context.bindings, i));
+            results.add(site, solution.input(i), this.invocation.argument(context.bindings, i));
         }
         return move(results);
+    }
+
+    // Rounds of claims until none says a new type. False after a finding.
+    private claims(context: mut<Context>, rows: TypedRows, solution: mut<Inference>, reports: mut<Reports>): boolean {
+        const node = this.invocation.call;
+        const site = context.bindings.syntax().span(node);
+        const bounds = solution.call.bounds(context, node, reports);
+        while (!reports.stopped()) {
+            let questions = createList<Question>();
+            for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+                const value = this.value(i);
+                const type = value === null ? null : rows.expressions.at(value).type;
+                if (type !== null) appendRow(questions, new Question(solution.input(i), type, this.invocation.argument(context.bindings, i)));
+            }
+            const fresh = solution.claim(context, move(questions), bounds, node, reports);
+            if (fresh === null) return false;
+            if (!fresh) return true;
+            context.trials.needsClaim = true;
+            if (!solution.refresh(context, site, reports)) return false;
+            if (!this.evidence(context, rows, solution, false, reports) || !this.evidence(context, rows, solution, true, reports)) return false;
+            solution.settle(context, reports);
+        }
+        return false;
     }
 
     private infer(context: mut<Context>, rows: mut<TypedRows>, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
@@ -203,7 +228,8 @@ export class Solution {
         if (!this.evidence(context, rows, solution, false, reports)) return null;
         if (!this.evidence(context, rows, solution, true, reports) || !this.quoted(context, solution, reports)) return null;
         solution.settle(context, reports);
-        let results = this.results(context, call);
+        if (call.claims && !this.claims(context, rows, solution, reports)) return null;
+        let results = this.results(context, solution);
         if (!results.solve(context, rows, solution, reports) || !this.defaults(context, solution, reports)) return null;
         solution.settle(context, reports);
         if (reports.stopped() || !results.solve(context, rows, solution, reports)) return null;

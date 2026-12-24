@@ -361,6 +361,32 @@ export function example(): string {
 
 If the result is always a type without a borrow, such as `int32` or `string`, nothing has to be written.
 
+## Types from a claim
+
+A class says with `implements` which interface it has. A call can take a type argument from there, if the arguments say nothing else about it:
+
+```ts run example() = 3
+interface Source<T> { next(): T; }
+
+class Counter implements Source<int32> {
+    private count: int32;
+    constructor() { this.count = 3; }
+    next(): int32 { return this.count; }
+}
+
+function first<T>(source: Source<T>): T { return source.next(); }
+function take<S extends Source<T>, T>(source: S): T { return source.next(); }
+
+export function example(): int32 {
+    const a = first(new Counter());
+    return a === take(new Counter()) ? a : 0;
+}
+```
+
+In `first`, `T` is `int32` because `Counter` implements `Source<int32>`. In `take`, `S` is `Counter`, and `T` comes from the bound of `S`.
+
+A function that fits without a claim comes first. If a class implements the interface with several types and no other argument decides, the call is `CALL06`, and you write the type.
+
 ## The expected result
 
 The expected result is not used.

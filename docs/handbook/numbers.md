@@ -84,7 +84,7 @@ export function root(): float64 {
 
 ```errors
 const r = 2 ** 0.5;
-               ^ NUM01 expected uint32 found Float An integer has a uint32 as its exponent. For a float write 2.0 instead of 2.
+               ^ NUM01 expected uint32 found Float The numeric literal does not fit the required type. An integer has a uint32 as its exponent. For a float write 2.0 instead of 2.
 ```
 
 The power of a float is that of the platform. Its last digits can differ between platforms, and a value that the compiler has to know cannot have one.

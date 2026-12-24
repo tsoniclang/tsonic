@@ -21,22 +21,45 @@ function token(access: PassingMode): uint32 {
 export class BodyType implements ImplicitlyCopyable {
     readonly type: TypeId | null;
 
-    constructor(type: TypeId | null) { this.type = type; }
+    // Whether a call in the body takes a type argument from a claim.
+    readonly claims: boolean;
+
+    constructor(type: TypeId | null, claims: boolean) {
+        this.type = type;
+        this.claims = claims;
+    }
+}
+
+// Whether a body fits a signature, and whether a call in it takes a type argument from a claim.
+export class BodyFit implements ImplicitlyCopyable {
+    readonly fits: boolean;
+    readonly claims: boolean;
+
+    constructor(fits: boolean, claims: boolean) {
+        this.fits = fits;
+        this.claims = claims;
+    }
 }
 
 // What the trials of one function have shown.
 export class Trials {
     // A path from an arrow through the types of its names from outside. An arrow always has the same names.
     private steps: PairIndex;
-    // By the end of a path through the inputs and the type of the result: 1 if the body fits.
+    // By the end of a path through the inputs and the type of the result: 1 if the body fits, 2 if it needs a claim for that.
     private answers: PairIndex;
-    // By the end of a path through the inputs: what the body gives.
+    // By the end of a path through the inputs: what the body gives, and with 1 whether it needs a claim for that.
     private results: PairIndex;
     private texts: TextIndex;
     // The function whose result this check needs first.
     private missing: Unresolved | null;
+    // Whether a call in the present trial takes a type argument from a claim.
+    needsClaim: boolean;
+    // Whether the present choice, which has no claims, refused a body that needs one.
+    withheld: boolean;
 
     constructor() {
+        this.needsClaim = false;
+        this.withheld = false;
         this.steps = new PairIndex();
         this.answers = new PairIndex();
         this.results = new PairIndex();
@@ -81,21 +104,22 @@ export class Trials {
     given(path: uint32): BodyType | null {
         const known = this.results.lookup(path, 0);
         if (known === null) return null;
-        return new BodyType(known === 0 ? null : new Id<TypeRow>(known - 1));
+        return new BodyType(known === 0 ? null : new Id<TypeRow>(known - 1), this.results.lookup(path, 1) !== null);
     }
 
     give(this: mut<Trials>, path: uint32, body: BodyType): void {
         const type = body.type;
         this.results.insert(path, 0, type === null ? 0 : type.position + 1);
+        if (body.claims) this.results.insert(path, 1, 1);
     }
 
-    answer(path: uint32, type: TypeId): boolean | null {
-        const fits = this.answers.lookup(path, type.position);
-        return fits === null ? null : fits !== 0;
+    answer(path: uint32, type: TypeId): BodyFit | null {
+        const known = this.answers.lookup(path, type.position);
+        return known === null ? null : new BodyFit(known !== 0, known === 2);
     }
 
-    record(this: mut<Trials>, path: uint32, type: TypeId, fits: boolean): void {
-        this.answers.insert(path, type.position, fits ? 1 : 0);
+    record(this: mut<Trials>, path: uint32, type: TypeId, answer: BodyFit): void {
+        this.answers.insert(path, type.position, !answer.fits ? 0 : answer.claims ? 2 : 1);
     }
 }
 

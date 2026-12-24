@@ -84,7 +84,7 @@ export const portable = [
     "types/type-rows.ts", "types/unions.ts", "types/value.ts",
     "typing/alternatives.ts", "typing/application.ts", "typing/arrays.ts", "typing/arrow-results.ts", "typing/arrows.ts",
     "typing/assignment.ts", "typing/attempt.ts", "typing/body.ts", "typing/bounds.ts", "typing/brackets.ts", "typing/callables.ts",
-    "typing/callee.ts", "typing/calling.ts", "typing/calls.ts", "typing/candidates.ts", "typing/captures.ts", "typing/check.ts",
+    "typing/callee.ts", "typing/calling.ts", "typing/calls.ts", "typing/candidates.ts", "typing/captures.ts", "typing/check.ts", "typing/claims.ts",
     "typing/coalesce.ts", "typing/compiling.ts", "typing/computed.ts", "typing/conditions.ts", "typing/construction.ts", "typing/context.ts",
     "typing/conversions.ts", "typing/dependencies.ts", "typing/effects.ts", "typing/enclosing.ts",
     "typing/endings.ts", "typing/errors.ts", "typing/exits.ts", "typing/expressions.ts", "typing/externals.ts",

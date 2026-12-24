@@ -1,0 +1,490 @@
+{
+  "rules": [
+    {
+      "rule": "The claims of an argument or of a type that was found for a bounded parameter say what is still open.",
+      "cases": [
+        {
+          "name": "class-for-an-interface",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "export function run(): int32 { return first(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "bound",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function all<T, S extends Source<T>>(source: S): T { return source.next(); }",
+            "export function run(): int32 { return all(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "bound-of-a-written-argument",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function of<S extends Source<T>, T>(source: S): T { return source.next(); }",
+            "export function run(): int32 { return of<Ones>(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "claim-of-a-generic-class",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Box<T> implements Source<T[]> { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } next(): T[] { return []; } }",
+            "function one<T>(source: Source<T[]>, other: T): int32 { return 3; }",
+            "function kind<T>(source: Source<T>): int32 { return 7; }",
+            "export function run(): int32 { return kind(new Box<string>([\"a\"])) * 10 + one(new Box<int32>([1]), 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 73 }]
+        },
+        {
+          "name": "type-parameter",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "function outer<S extends Source<string>>(source: S): string { return first(source); }",
+            "class A implements Source<string> { constructor() {} next(): string { return \"a\"; } }",
+            "export function run(): string { return outer(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "interface-value",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function all<T, S extends Source<T>>(source: S): T { return source.next(); }",
+            "export function run(): int32 { const s: Source<int32> = new Ones(); return all<int32, Ones>(new Ones()) + f(s); }",
+            "function f(s: Source<int32>): int32 { return s.next(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "union-with-an-interface",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function kind<T>(source: Source<T> | null): int32 { return 4; }",
+            "export function run(): int32 { return kind(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "type-of-an-arrow-input",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function map<T extends Copyable, U>(source: Source<T>, f: (x: T) => U): origins<U, source | f> { return f(source.next()); }",
+            "export function run(): string { return map(new Ones(), x => `${x + 1}`); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "2" }]
+        },
+        {
+          "name": "before-the-default-of-a-number",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Long implements Source<int64> { constructor() {} next(): int64 { return 5; } }",
+            "function plus<T extends int32 | int64>(source: Source<T>, n: T): T { return source.next() + n; }",
+            "export function run(): boolean { return plus(new Long(), 5_000_000_000) === 5_000_000_005; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
+          "name": "through-two-bounds",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Deep implements Source<Ones> { constructor() {} next(): Ones { return new Ones(); } }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function deep<A extends Source<B>, B extends Source<C>, C>(a: A): int32 { return 1; }",
+            "export function run(): int32 { return deep(new Deep()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "static-argument",
+          "source": [
+            "interface Sized<N extends comptime<uint32>> { fill(): int32[N]; }",
+            "class Three implements Sized<3> { constructor() {} fill(): int32[3] { return new int32[3](); } }",
+            "function size<N extends comptime<uint32>>(s: Sized<N>): uint32 { return N; }",
+            "export function run(): uint32 { return size(new Three()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "union-in-a-claim",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Some implements Source<int32 | null> { constructor() {} next(): int32 | null { return 6; } }",
+            "function some<T extends Copyable>(source: Source<T | null>): int32 { return source.next() === null ? 1 : 6; }",
+            "export function run(): int32 { return some(new Some()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "method-and-static-function",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "class A { constructor() {} read<T>(source: Source<T>): origins<T, source> { return source.next(); } static read<T, S extends Source<T>>(source: S): T { return source.next(); } }",
+            "export function run(): int32 { return new A().read(new Ones()) + A.read(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "bound-with-the-type-of-the-class",
+          "source": [
+            "interface Pair<A, B> { second(): B; }",
+            "class P implements Pair<int32, string> { constructor() {} second(): string { return \"p\"; } }",
+            "class C<A> { constructor() {} read<B, S extends Pair<A, B>>(s: S): origins<B, s> { return s.second(); } }",
+            "export function run(): string { return new C<int32>().read(new P()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "p" }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "const n: int32 = first(new Ones());",
+            "export function run(): int32 { return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "A type constructor is found as it is written in a claim.",
+      "cases": [
+        {
+          "name": "constructor",
+          "source": [
+            "interface Functor<F extends typefn<1>, A> { again(add: owned<A>): origins<F<A>, add>; }",
+            "class Box<A> implements Functor<Box, A> { item: A; constructor(item: owned<A>) { this.item = move(item); } again(add: owned<A>): origins<Box<A>, add> { return new Box<A>(move(add)); } }",
+            "function twice<F extends typefn<1>, A>(f: Functor<F, A>, x: owned<A>): origins<F<A>, x> { return f.again(move(x)); }",
+            "export function run(): int32 { return twice(new Box<int32>(1), 8).item; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "constructor-of-another-class",
+          "source": [
+            "class Box<A> { item: A; constructor(item: owned<A>) { this.item = move(item); } }",
+            "interface Maker<F extends typefn<1>> { kind(): int32; }",
+            "class Boxes implements Maker<Box> { constructor() {} kind(): int32 { return 3; } }",
+            "function made<F extends typefn<1>, A>(maker: Maker<F>, x: F<A>, other: A): int32 { return 5; }",
+            "export function run(): int32 { return made(new Boxes(), new Box<int32>(4), 5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "never-from-the-value",
+          "source": [
+            "class Box<A> { item: A; constructor(item: owned<A>) { this.item = move(item); } }",
+            "function made<F extends typefn<1>, A>(x: F<A>): int32 { return 1; }",
+            "export function run(): int32 { return made(new Box<int32>(4)); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "made(new Box<int32>(4))", "start": 188, "end": 211, "related": [{ "at": "F extends typefn<1>", "start": 96, "end": 115 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "What agrees with the other arguments decides between several claims. What is still open is an error that shows them.",
+      "cases": [
+        {
+          "name": "said-by-another-argument",
+          "source": [
+            "interface Into<T> { into(one: T): int32; }",
+            "class A implements Into<int32>, Into<string> { constructor() {} into(one: int32): int32 { return 1; } into(one: string): int32 { return 2; } }",
+            "function put<T>(to: Into<T>, x: T): int32 { return to.into(x); }",
+            "export function run(): int32 { return put(new A(), \"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "open",
+          "source": [
+            "interface Tag<T> { tag(): int32; }",
+            "class A implements Tag<int32>, Tag<string> { constructor() {} tag(): int32 { return 1; } }",
+            "function read<T>(from: Tag<T>): int32 { return from.tag(); }",
+            "export function run(): int32 { return read(new A()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "read(new A())", "start": 225, "end": 238, "related": [{ "at": "T", "start": 140, "end": 141 }, { "at": "Tag<int32>", "start": 54, "end": 64 }, { "at": "Tag<string>", "start": 66, "end": 77 }] }]
+        },
+        {
+          "name": "decided-by-another-argument",
+          "source": [
+            "interface Tag<A, B> { tag(): int32; }",
+            "class A implements Tag<int32, string>, Tag<string, boolean> { constructor() {} tag(): int32 { return 1; } }",
+            "function read<A, B>(from: Tag<A, B>, key: A, f: (b: B) => int32): int32 { return from.tag(); }",
+            "export function run(): int32 { return read(new A(), \"a\", b => b ? 1 : 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "two-that-disagree",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "class Long implements Source<int64> { constructor() {} next(): int64 { return 5; } }",
+            "function both<T>(a: Source<T>, b: Source<T>): int32 { return 1; }",
+            "export function run(): int32 { return both(new Ones(), new Long()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "new Long()", "start": 326, "end": 336, "related": [{ "at": "new Ones()", "start": 314, "end": 324 }] }]
+        },
+        {
+          "name": "no-claim",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "class A { constructor() {} }",
+            "export function run(): int32 { return first(new A()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "first(new A())", "start": 168, "end": 182, "related": [{ "at": "T", "start": 50, "end": 51 }] }]
+        },
+        {
+          "name": "wrong-bound-after-the-claim",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function text<T extends { x: int32 }>(source: Source<T>): int32 { return 1; }",
+            "export function run(): int32 { return text(new Ones()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BOUND01", "at": "new Ones()", "start": 241, "end": 251, "related": [{ "at": "T extends { x: int32 }", "start": 134, "end": 156 }] }]
+        },
+        {
+          "name": "another-argument-does-not-fit",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>, name: string): T { return source.next(); }",
+            "export function run(): int32 { return f(new Ones(), true); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "true", "start": 248, "end": 252, "related": [{ "at": "name: string", "start": 153, "end": 165 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "Claims are asked only if no function fits without them.",
+      "cases": [
+        {
+          "name": "other-function-fits",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>): int32 { return 1; }",
+            "function f(source: Ones): int32 { return 2; }",
+            "export function run(): int32 { return f(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "no-tie",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>): int32 { return 1; }",
+            "function f(source: Source<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "second-choice",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>): int32 { return 1; }",
+            "function f(source: string): int32 { return 2; }",
+            "export function run(): int32 { return f(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "exact-with-a-claim",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>): int32 { return 1; }",
+            "function f<T, S extends Source<T>>(source: S): int32 { return 2; }",
+            "export function run(): int32 { return f(new Ones()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "tie",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>): int32 { return 1; }",
+            "function f<T>(source: Source<T> | null): int32 { return 2; }",
+            "export function run(): int32 { return f(new Ones()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "f(new Ones())", "start": 273, "end": 286, "related": [{ "at": "f", "start": 183, "end": 184 }] }]
+        },
+        {
+          "name": "number-without-a-claim",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class A implements Source<int32>, Copyable { constructor() {} next(): int32 { return 1; } }",
+            "function f<T>(source: Source<T>, n: T): int32 { return 5; }",
+            "export function run(): int32 { return f(new A(), 5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "A body that needs a claim counts only in the choice with claims.",
+      "cases": [
+        {
+          "name": "other-function-without-a-claim",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "function g(f: () => int32): int32 { return 1; }",
+            "function g(f: () => string): int32 { return 2; }",
+            "export function run(): int32 { return g(() => first(new Ones())); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "both-need-one",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "class Words implements Source<string> { constructor() {} next(): string { return \"w\"; } }",
+            "function g(f: () => int32): int32 { return 10 + f(); }",
+            "function g(f: () => string): int32 { return 2; }",
+            "export function run(): int32 { return g(() => first(new Ones())) * 100 + g(() => first(new Words())); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1102 }]
+        },
+        {
+          "name": "result-of-the-body",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "function apply<T>(f: () => T): T { return f(); }",
+            "export function run(): int32 { return apply(() => first(new Ones())); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "result-in-an-overload",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "function apply<T>(f: () => T): T { return f(); }",
+            "function apply<T>(f: () => T, n: int32): T { return f(); }",
+            "export function run(): int32 { return apply(() => first(new Ones())) + apply(() => first(new Ones()), 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "arrow-in-an-arrow",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "function apply<T>(f: () => T): T { return f(); }",
+            "function apply(f: () => string, n: int32): string { return f(); }",
+            "export function run(): int32 { return apply(() => apply(() => first(new Ones()))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "answer-does-not-depend-on-the-outer-call",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class Ones implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function first<T>(source: Source<T>): T { return source.next(); }",
+            "function g(s: string, f: () => int32): int32 { return 1; }",
+            "function g(n: int32, f: () => int32): int32 { return 2; }",
+            "export function run(): int32 { return g(3, () => first(new Ones())); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}
