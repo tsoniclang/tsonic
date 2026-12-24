@@ -14,7 +14,7 @@ import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, Calls, type Fact, factNamed, requiresNamed, Statement, type Subject,
+import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, requiresNamed, Statement, type Subject,
     containsNamed, subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { ModuleKey, SourcePaths } from "./source/project.js";
@@ -162,9 +162,9 @@ export function stateWrites(project: mut<SourceProject>, id: string, subject: st
     state(project, id, "writes", stated(subjectNamed(subject), position, writesNamed(success, error)));
 }
 
-export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, during: boolean,
-    later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void {
-    state(project, id, "calls", stated(subjectNamed(subject), position, new Calls(during, later, repeated, foreign, overlapping)));
+// One row for each time at which a function that is passed can be called, or one that says that it is never called.
+export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, how: string): void {
+    state(project, id, "calls", stated(subjectNamed(subject), position, callTimeNamed(how)));
 }
 
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,

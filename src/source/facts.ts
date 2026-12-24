@@ -99,20 +99,29 @@ export class Writes implements ImplicitlyCopyable {
     }
 }
 
-export class Calls implements ImplicitlyCopyable {
-    readonly during: boolean;
-    readonly later: boolean;
-    readonly repeated: boolean;
-    readonly foreign: boolean;
-    readonly overlapping: boolean;
+// When and where a function that is passed is called. A place has one row for each time, or only the row `calledNever`.
+export class CallTime implements ImplicitlyCopyable {
+    private readonly name: string;
+    constructor(name: string) { this.name = name; }
+    called(name: string): boolean { return this.name === name; }
+    same(other: CallTime): boolean { return this.name === other.name; }
+}
 
-    constructor(during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean) {
-        this.during = during;
-        this.later = later;
-        this.repeated = repeated;
-        this.foreign = foreign;
-        this.overlapping = overlapping;
-    }
+export const calledNever = new CallTime("never");
+export const calledDuring = new CallTime("during");
+export const calledLater = new CallTime("later");
+// No rule asks for it yet.
+const calledRepeated = new CallTime("repeated");
+export const calledForeign = new CallTime("foreign");
+export const calledOverlapping = new CallTime("overlapping");
+
+export function callTimeNamed(name: string): CallTime | null {
+    if (calledNever.called(name)) return calledNever;
+    if (calledDuring.called(name)) return calledDuring;
+    if (calledLater.called(name)) return calledLater;
+    if (calledRepeated.called(name)) return calledRepeated;
+    if (calledForeign.called(name)) return calledForeign;
+    return calledOverlapping.called(name) ? calledOverlapping : null;
 }
 
 // The smallest number of the type is excluded.
@@ -216,7 +225,7 @@ export class AllowedTruth implements ImplicitlyCopyable {
 
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
-export type Fact = Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | Calls | Requires | AnyThread | ProgramThread
+export type Fact = Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -243,7 +252,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<Accepts | Calls>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
+    if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (subject.same(subjectResult)) return false;
     if (is<Requires>(fact)) return true;
     if (ofClass(fact)) return subject.same(subjectWhole);
@@ -300,7 +309,7 @@ export function threadNamed(place: string, position: uint32): ThreadFact | null 
     return place === "program" ? new ProgramThread() : null;
 }
 
-// Two rows of one kind about one subject contradict each other or repeat themselves. Only values and conditions can be several.
+// Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
     if (is<Fails>(first)) return is<Fails>(second);
     if (is<Ends>(first)) return is<Ends>(second);
@@ -309,7 +318,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<Escapes>(first)) return is<Escapes>(second);
     if (is<Accepts>(first)) return is<Accepts>(second);
     if (is<Writes>(first)) return is<Writes>(second);
-    if (is<Calls>(first)) return is<Calls>(second);
+    if (is<CallTime>(first)) return is<CallTime>(second) && (first.same(second) || first.same(calledNever) || second.same(calledNever));
     if (is<Requires>(first)) return is<Requires>(second);
     if (is<AnyThread | ProgramThread | InputThread>(first)) return is<AnyThread | ProgramThread | InputThread>(second);
     if (is<Category>(first)) return is<Category>(second);

@@ -18,9 +18,7 @@ function* statementsOf(id, { inputs = [], result = [], receiver, contains, ...wh
         }
         if (input.writes !== undefined) yield ["stateWrites", id, subject, position, ...input.writes];
         if (input.requires !== undefined) yield ["stateRequires", id, subject, position, ...condition(input.requires)];
-        if (input.calls !== undefined) {
-            yield ["stateCalls", id, subject, position, ...["during", "later", "repeated", "foreign", "overlapping"].map(name => input.calls.includes(name))];
-        }
+        for (const how of input.calls?.length === 0 ? ["never"] : input.calls ?? []) yield ["stateCalls", id, subject, position, how];
         yield* valuesOf(id, position, input.values ?? []);
     }
 }

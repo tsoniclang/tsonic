@@ -83,8 +83,8 @@ export class Answer {
         stateWrites(this.project, id, subject, position, success, error);
     }
 
-    calls(this: mut<Answer>, id: string, subject: string, position: uint32, times: string[]): void {
-        callsOf(this.project, id, subject, position, times);
+    calls(this: mut<Answer>, id: string, subject: string, position: uint32, how: string): void {
+        stateCalls(this.project, id, subject, position, how);
     }
 
     requires(this: mut<Answer>, id: string, subject: string, position: uint32, condition: string, text: string | null): void {
@@ -115,22 +115,6 @@ export class Answer {
             }
         }
     }
-}
-
-export function callsOf(project: mut<SourceProject>, id: string, subject: string, position: uint32, times: string[]): void {
-    let during = false;
-    let later = false;
-    let repeated = false;
-    let foreign = false;
-    let overlapping = false;
-    for (const time of times) {
-        if (time === "during") during = true;
-        if (time === "later") later = true;
-        if (time === "repeated") repeated = true;
-        if (time === "foreign") foreign = true;
-        if (time === "overlapping") overlapping = true;
-    }
-    stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping);
 }
 
 export function allow(project: mut<SourceProject>, id: string, position: uint32, value: Constant): void {
