@@ -70,7 +70,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Write") return new Write(place, value, one);
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
     if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
-    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtError, one, null), none);
+    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtError, one, two), none);
     let arms = new IdList<TypeRow>();
     arms.append(one);
     if (name === "Test") return new Test(slot, place, rows.pool.run(arms), null, two);
@@ -104,7 +104,9 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
     if (is<Arithmetic>(row)) return row.domain.same(domainInt8) ? 1 : 9;
     if (is<Call>(row)) {
         const target = row.target;
-        return is<BuiltInTarget>(target) ? sample.closed(target.type) : 0;
+        if (!is<BuiltInTarget>(target)) return 0;
+        const view = target.view;
+        return view === null ? 0 : sample.closed(target.type) * 10 + sample.closed(view);
     }
     if (is<Test>(row)) {
         let result: uint32 = 0;

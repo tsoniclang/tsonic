@@ -102,7 +102,7 @@ test("an instance has the closed one for each type of an operation", () => {
     // The fields with a type, their numbers in the instance, and whether the first one gets a layout. A number 9 is a type of the template.
     const types = {
         Begin: ["type", 1, true], ArrayBuild: ["type", 1, true], ArrayFill: ["type", 1, true], Widen: ["from to", 12, true],
-        Write: ["view", 1, true], BuiltInTarget: ["type", 1, true], Test: ["arms shape view", 12, false], Borrow: ["view", 1, false],
+        Write: ["view", 1, true], BuiltInTarget: ["type view", 12, true], Test: ["arms shape view", 12, false], Borrow: ["view", 1, false],
         OpenCompute: ["operation", 1, true],
     };
     for (const [name, [, numbers, layout]] of Object.entries(types)) {
