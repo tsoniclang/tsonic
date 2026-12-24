@@ -15,7 +15,7 @@ All of the low-level design is built, except for these parts:
       -> syntax tree        what is written
       -> names              what each name refers to
       -> signatures         types of declarations
-      -> typed bodies       what each expression means (exists per body, dropped after lowering)
+      -> typed bodies       what each expression means (per body, kept only while a stage can ask for it again)
       -> core bodies        what happens, in order, with every ownership event
       -> verified bodies    rules proved, every release decided
       -> program            closed instances and constants, read by backends
@@ -38,7 +38,7 @@ Each stage has one input type and one output type. What a stage has said about a
 Two things make the driver go through the stages again. Each has one way, and both use the same stages:
 
 - A text of `code` exists only after the evaluation. Its function is appended to the syntax, the names and the headers, behind everything that is there, and then goes through the stages. This happens in rounds. ([Rounds](lld/23-code.md#7-rounds))
-- A body that was checked before a value was known is checked again when the values are there. Until then the driver keeps typed bodies. ([Evaluation](lld/07-evaluation.md#bodies-that-were-checked-before-a-value-was-known))
+- A body that was checked before a value was known is checked again when the values are there. Only the last check of a body reaches the program. ([Evaluation](lld/07-evaluation.md#bodies-that-were-checked-before-a-value-was-known))
 
 ## 2. Folders of tsonic/src
 
@@ -219,9 +219,9 @@ One driver, `Forward`, runs a rule over regions, loops to a fixed point, error e
 
 | Owner | Decides | Codes |
 | --- | --- | --- |
-| `verify/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01 |
-| `verify/loans`, a rule, with `verify/retention` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
-| `verify/suspension`, a rule | what may live across await and yield | SUSPEND03 |
+| `verify/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
+| `verify/loans`, a rule, with `verify/retention` and `verify/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
+| `verify/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
 | `verify/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
 | `verify/unfinished`, `verify/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
 | `verify/threads` | what may cross threads | SEND01 |
