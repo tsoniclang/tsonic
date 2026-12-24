@@ -572,6 +572,20 @@ parameters are recorded, then evaluated for each closed instance before
 publication to a concrete target. Faced with a static value and runtime
 data, an ordinary expression remains runtime; only the input is fixed.
 
+A request always runs, also in a place that is never reached. A test around it
+does not decide whether it runs, so `if (false) { comptime(p(0)); }` has the
+finding of `p(0)`. A constant local gives the value of its initializer. If a
+test before the request leaves only some members of its union, the value has to
+be one of them:
+
+```ts
+const x: uint32 | null = 3;
+if (x !== null) use(comptime(p(x)));      // p gets 3
+const y: uint32 | null = null;
+if (y !== null) use(comptime(p(y)));      // CONST03 at y: y is null here
+use(comptime(y === null ? 1 : p(y)));     // 1: this test belongs to the request
+```
+
 The evaluator runs selected, checked operations with the same types, order,
 short circuiting, arithmetic, failure, move and cleanup semantics as ordinary
 code. Permit local variables, mutation of evaluation-owned state, fresh local
