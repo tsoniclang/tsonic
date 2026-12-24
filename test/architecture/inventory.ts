@@ -54,7 +54,7 @@ export const portable = [
     "program/outcomes.ts", "program/outline.ts", "program/pending.ts", "program/prerequisites.ts", "program/private.ts",
     "program/placement.ts", "program/program.ts", "program/promises.ts", "program/reach.ts", "program/read-rule.ts", "program/reliances.ts", "program/remaining.ts",
     "program/requests.ts", "program/sites.ts", "program/slot-access.ts", "program/sources.ts", "program/targets.ts",
-    "program/templates.ts", "program/translation.ts", "program/type-contents.ts", "program/type-text.ts", "program/values.ts",
+    "program/templates.ts", "program/translation.ts", "program/type-contents.ts", "program/type-text.ts", "program/values.ts", "program/walk.ts",
     "project/check.ts", "project/collection.ts", "project/descriptions.ts", "project/input-data.ts", "project/input.ts", "project/places.ts",
     "project/project.ts", "project/wanted.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts", "public/wanted.ts",

@@ -23,14 +23,15 @@ import type { NodeId } from "../syntax/node.js";
 import { Local } from "../syntax/statement.js";
 import { Unresolved } from "../typing/returned.js";
 import type { Bodies } from "./bodies.js";
-import { Entry, Found, Helper, Marks, NeedResult, NeedType, Path, Question, Reach, siteOf, type Step, Useful } from "./dependencies.js";
+import { Entry, Found, Helper, Marks, Named, NeedResult, NeedType, Path, Question, Reach, siteOf, type Step, Useful } from "./dependencies.js";
 import { Early } from "./fragments.js";
 import type { Initializers } from "./initializers.js";
 import type { Intact } from "./intact.js";
-import { decides, Needs, outlook, running, Walk } from "./needs.js";
+import { decides, Needs, outlook, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
-import { Asked, Reached } from "./private.js";
+import { Asked, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request, written } from "./translation.js";
+import { headersOf, Walk } from "./walk.js";
 
 const typing: uint32 = 0;
 const asking: uint32 = 1;
@@ -50,7 +51,8 @@ export class Order {
     private path: Path;
     // The position on the path after a source that is being checked, or a value that is being asked for.
     private active: PairIndex;
-    // What this walk has seen. Each request walks through its own code.
+    // What this walk has seen: declarations at its number, types at the number after it. Each request walks through
+    // its own code.
     private followed: PairIndex;
     private walks: Uint32Vector;
     private serial: uint32;
@@ -209,8 +211,9 @@ export class Order {
         }
         this.followed.insert(id.position, walk, 0);
         this.helpers.append(id);
-        const code = new Walk(bindings, tasks, this.inputs);
-        return code.follow(this.bodies.source(id).rows(), this.work, reports);
+        let headers = tasks.view();
+        let code = new Walk(bindings, headers, this.inputs);
+        return code.follow(this.bodies.source(id).body, this.work, reports);
     }
 
     // The body is checked with an open result, and the header gets the result that it gives. The checked body stays.
@@ -261,13 +264,33 @@ export class Order {
         reports: mut<Reports>): boolean {
         const id = step.id;
         const walk = this.walk();
-        if (tasks.term(id) !== null || this.followed.lookup(id.position, walk) !== null) return this.done();
+        // The requests of the project run again, also those of a constant that has its value.
+        const known = tasks.term(id) !== null && (walk !== 0 || !this.inputs.has(id));
+        if (known || this.followed.lookup(id.position, walk) !== null) return this.done();
         if (step.site !== null && this.inputs.refused(id)) return this.done();
         if (!this.inputs.has(id)) return this.initializer(bindings, tasks, id, entering, reports);
         this.followed.insert(id.position, walk, 0);
         this.constants.append(id);
-        const code = new Walk(bindings, tasks, this.inputs);
-        return code.follow(this.inputs.source(id).rows(), this.work, reports);
+        let headers = tasks.view();
+        let code = new Walk(bindings, headers, this.inputs);
+        return code.follow(this.inputs.source(id).body, this.work, reports);
+    }
+
+    // The headers of the parts come first. One that is still missing after that was refused.
+    private named(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, step: Named, entering: boolean,
+        reports: mut<Reports>): boolean {
+        const position = step.type.position;
+        const walk = this.walk() + 1;
+        if (this.followed.lookup(position, walk) !== null) return this.done();
+        if (entering) {
+            const before = rowCount(this.work);
+            headersOf(bindings, tasks, step, this.work);
+            if (rowCount(this.work) !== before) return true;
+        }
+        this.followed.insert(position, walk, 0);
+        let headers = tasks.view();
+        let code = new Walk(bindings, headers, this.inputs);
+        return code.parts(step, this.work, reports);
     }
 
     // What this request has reached since it began.
@@ -275,18 +298,14 @@ export class Order {
         let constants = new IdList<Declaration>();
         for (let i = marks.found.constants; i < this.constants.count(); i += 1) constants.append(this.constants.at(i));
         let helpers = new IdList<Declaration>();
-        let applied = false;
+        for (let i = marks.found.helpers; i < this.helpers.count(); i += 1) helpers.append(this.helpers.at(i));
         const headers = tasks.view();
-        for (let i = marks.found.helpers; i < this.helpers.count(); i += 1) {
-            const id = this.helpers.at(i);
-            helpers.append(id);
-            if (bindings.hasRequests(id) && generic(bindings, headers, id)) applied = true;
-        }
-        return new Reached(move(constants), move(helpers), applied);
+        const applied = requestsIn(bindings, headers, helpers);
+        return new Reached(move(constants), move(helpers), applied, false);
     }
 
     private begin(this: mut<Order>): void {
-        this.serial += 1;
+        this.serial += 2;
         this.walks.append(this.serial);
     }
 
@@ -347,8 +366,8 @@ export class Order {
             this.answered.insert(step.node.position, 0, 0);
             return this.giveUp(entry);
         }
-        const code = new Walk(bindings, tasks, this.inputs);
-        if (!code.follow(source.rows(), this.work, reports)) return false;
+        let code = new Walk(bindings, headers, this.inputs);
+        if (!code.follow(source.body, this.work, reports)) return false;
         appendRow(this.questions, new Asked(step.owner, step.node, move(source)));
         return true;
     }
@@ -422,6 +441,7 @@ export class Order {
         if (is<Helper>(next)) return !unread(bindings, next.id, next.site, reports) && this.helper(bindings, tasks, next.id, entering, reports);
         if (is<Question>(next)) return this.question(bindings, tasks, next, entering, reports);
         if (is<Reach>(next)) return this.reach(bindings, tasks, next, entering, reports);
+        if (is<Named>(next)) return this.named(bindings, tasks, next, entering, reports);
         if (is<NeedConstant>(next)) return this.constant(bindings, tasks, next, entering, reports);
         if (is<Useful>(next)) return this.constant(bindings, tasks, next, entering, reports);
         if (this.inputs.has(next.id)) return this.done();
@@ -456,6 +476,7 @@ export class Order {
     private origin(bindings: Bindings, step: Step): Span {
         const syntax = bindings.syntax();
         if (is<Question>(step)) return syntax.span(step.node);
+        if (is<Named>(step)) return syntax.span(step.site);
         if (is<Helper>(step)) return syntax.span(bindings.nameNode(step.id));
         if (is<Reach>(step)) return syntax.span(bindings.nameNode(step.id));
         if (is<NeedType>(step)) return syntax.span(bindings.nameNode(step.id));
@@ -540,6 +561,13 @@ export class Order {
             if (!this.run(bindings, tasks, new Reach(null, bindings.whole(id)), reports)) return false;
         }
         return true;
+    }
+
+    // The functions that were followed since the last failure.
+    followedHelpers(): IdList<Declaration> {
+        let result = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < this.helpers.count(); i += 1) result.append(this.helpers.at(i));
+        return move(result);
     }
 
     select(this: mut<Order>, bindings: Bindings, headers: Headers): void { this.bodies.select(bindings, headers); }

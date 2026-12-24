@@ -4,7 +4,7 @@ import type { InstanceId } from "../../src/core/key.js";
 import { Error, is, move, type borrow, type owned, type uint32 } from "../../src/platform/core.js";
 import type { InputBytes } from "../../src/platform/input.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
-import { Demand } from "../../src/program/demand.js";
+import { Demand, demandCode } from "../../src/program/demand.js";
 import { BodyEvidence } from "../../src/program/sites.js";
 import { resolveHeaders } from "../../src/signatures/headers.js";
 import { CallableHeader, ClassHeader } from "../../src/signatures/publication.js";
@@ -68,7 +68,7 @@ export function promises(bytes: owned<InputBytes>): List<Observation> {
         || !tasks.finishStorage(bindings, source.reports) || source.reports.hasErrors()) throw new Error("Bad contract");
     let headers = tasks.publish(source.reports);
     const id = bindings.declarationAt(bindings.count() - 1);
-    let demand = new Demand(bindings, false);
+    let demand = new Demand(bindings, demandCode);
     const instance = demand.reserveDefinition(headers, id, source.reports);
     if (instance === null || !demand.contracts(headers, source.reports)) throw new Error("Missing instance");
     const constants = new Arena<Constant>();

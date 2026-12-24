@@ -171,7 +171,7 @@ export class Headers {
     requiresFinish(id: DeclarationId): boolean { return this.declarations.requiresFinish(id); }
 
     // The type whose claims an application of a class has.
-    private claimant(type: TypeId): TypeId {
+    claimant(type: TypeId): TypeId {
         const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
         return is<ClassHeader>(header) ? header.type : type;
     }

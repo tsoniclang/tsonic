@@ -21,7 +21,7 @@ import { Demands } from "../verify/demands.js";
 import { Callers } from "../verify/callers.js";
 import { Runner, Threads } from "../verify/threads.js";
 import type { Span } from "../source/span.js";
-import { Demand } from "./demand.js";
+import { Demand, demandProof } from "./demand.js";
 import { contained, Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
@@ -250,7 +250,7 @@ export class Templates {
     }
 
     prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
-        let group = new Demand(bindings, true);
+        let group = new Demand(bindings, demandProof);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!written(bindings, headers, id) || this.has(id) || !generic(bindings, headers, id)) continue;
@@ -271,7 +271,7 @@ export class Templates {
     // Proves the definition if nobody has asked for it yet.
     require(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
         if (this.has(id)) return true;
-        let group = new Demand(bindings, true);
+        let group = new Demand(bindings, demandProof);
         return group.reserveDefinition(headers, id, reports) !== null && this.verify(headers, group, reports);
     }
 
@@ -282,7 +282,7 @@ export class Templates {
         if (!generic(demand.bindings, headers, id)) return this.sources.translate(headers, demand, id, output, reports);
         if (!this.require(demand.bindings, headers, id, reports)) return null;
         const proof = this.at(id);
-        const expansion = new Expansion(proof.template(id), proof.shared, demand.requested(index));
+        let expansion = new Expansion(proof.template(id), proof.shared, demand.requested(index));
         return expansion.build(headers, key, demand, output, reports);
     }
 }

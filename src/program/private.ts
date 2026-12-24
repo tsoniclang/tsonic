@@ -36,16 +36,29 @@ export class Reached {
     readonly helpers: IdList<Declaration>;
     // Whether a generic function among them has requests of its own.
     readonly applied: boolean;
+    // Whether the program follows, which also answers the claims of threads.
+    readonly claims: boolean;
 
-    constructor(constants: owned<IdList<Declaration>>, helpers: owned<IdList<Declaration>>, applied: boolean) {
+    constructor(constants: owned<IdList<Declaration>>, helpers: owned<IdList<Declaration>>, applied: boolean, claims: boolean) {
         this.constants = move(constants);
         this.helpers = move(helpers);
         this.applied = applied;
+        this.claims = claims;
     }
+}
+
+// Whether a generic function among them has requests of its own.
+export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList<Declaration>): boolean {
+    for (let i: uint32 = 0; i < helpers.count(); i += 1) {
+        const id = helpers.at(i);
+        if (bindings.hasRequests(id) && generic(bindings, headers, id)) return true;
+    }
+    return false;
 }
 
 // The roots of one private group. The module constants keep their positions, the operands follow, then the question.
 export class PrivateGroup {
+    private readonly bindings: borrow<Bindings, bindings>;
     private readonly inputs: borrow<Initializers, inputs>;
     private readonly reached: borrow<Reached, reached>;
     private readonly asked: borrow<Asked | null, asked>;
@@ -53,7 +66,8 @@ export class PrivateGroup {
     private operands: Requests;
     private sites: PairIndex;
 
-    constructor(inputs: Initializers, reached: Reached, asked: Asked | null) {
+    constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
+        this.bindings = bindings;
         this.inputs = inputs;
         this.reached = reached;
         this.asked = asked;
@@ -121,34 +135,34 @@ export class PrivateGroup {
         this.roots.insert(position, 0, root.position);
     }
 
-    private collect(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>,
-        reports: mut<Reports>): boolean {
-        let operands = new Requests(this.count());
-        let keys = new Activations();
-        const applied = this.reached.applied;
+    private search(headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
-            const id = constants.at(i);
-            const source: borrow<Source> = this.inputs.source(id);
-            operands.collect(headers, group, id, source.rows());
-            if (applied && !keys.read(headers, source.rows(), group.bindings, reports)) return false;
+            if (!search.fragment(headers, group, this.inputs.source(constants.at(i)), reports)) return false;
         }
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null) {
-            operands.collect(headers, group, asked.owner, asked.source.rows());
-            if (applied && !keys.read(headers, asked.source.rows(), group.bindings, reports)) return false;
-        }
+        if (asked !== null && !search.fragment(headers, group, asked.source, reports)) return false;
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
             const id = helpers.at(i);
             // The proof of a generic function keeps its requests. An application asks for them.
-            if (generic(group.bindings, headers, id)) continue;
-            const source: borrow<Source> = bodies.source(id);
-            operands.collect(headers, group, id, source.rows());
-            if (applied && !keys.read(headers, source.rows(), group.bindings, reports)) return false;
+            if (generic(this.bindings, headers, id)) continue;
+            if (!search.definition(headers, group, bodies.source(id), reports)) return false;
         }
-        if (!bodies.expand(headers, group, operands, keys, reports)) return false;
-        this.operands = move(operands);
+        return bodies.expand(headers, group, search, reports);
+    }
+
+    // The group and the program have the findings of the search again.
+    private collect(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>,
+        reports: mut<Reports>): boolean {
+        reports.beginSearch();
+        const quiet = reports.beginTrial();
+        let search = new Activations(this.bindings, this.count(), this.reached.applied, this.reached.claims);
+        const complete = this.search(headers, bodies, group, search, reports);
+        reports.discardTrial(quiet);
+        reports.endSearch();
+        if (!complete) return false;
+        this.operands = move(search).finish();
         return true;
     }
 
