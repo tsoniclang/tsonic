@@ -48,7 +48,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
         closure(id: ClosureId): borrow<Closure, this>;
         constant(id: ModuleConstantId): ConstantId | null;        // null: not evaluated yet
         value(id: ConstantId): Constant;
-        layout(type: TypeId): ClassLayout | null;
+        fieldsOf(type: TypeId): Run<Field> | null;                // null: neither a class nor a record
         cleanup(type: TypeId): Cleanup | null;
         delivery(id: DeliveryId): Delivery;
         field(run: Run<Field>, position: uint32): Field;
@@ -56,6 +56,9 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
         component(run: Run<Constant>, position: uint32): ConstantId;
         change(run: Run<ChangedElement>, position: uint32): ChangedElement;
         target(delivery: Delivery, position: uint32): InstanceId;
+        className(type: TypeId): string;
+        descriptions(): borrow<Descriptions, this>;               // what a call of `ast` can show, part 22
+        quotations(): borrow<Quotations, this>;                   // the arrows of `ast` parameters, with closed types
         types(): borrow<Types, this>;
     }
 
@@ -65,9 +68,9 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 | --- | --- | --- |
 | `Produced(value: Cell, type)` | the body returned | makes a constant, section 6 |
 | `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
-| `Prohibited(trail)` | an operation that may not run in the compiler | CONST03 |
+| `Prohibited(trail, made)` | an operation that may not run in the compiler. `made` says that it came to a `code`. | CONST03, or CODE03 for a `code` |
 | `Escaped(fault, trail)` | an error left the body. `fault` is one of the faults of `types/operators`, or `faultThrow`. | CONST04 |
-| `Refused(dimension, requested, trail)` | the account does not have enough | a limit |
+| `Refused(shortage, trail)` | the account does not have enough. The `Shortage` names the resource, what was in use and what was asked for. | a limit |
 
 So the interpreter calls nobody. A request inside a request is a second machine, and the driver has the list of machines that wait. No recursion of the host is involved, and no loan into the program is kept while the program grows.
 
@@ -298,9 +301,21 @@ Read all storage through the same `Source` interface. Share one evaluation accou
 
 ### Sharing across requests and publication
 
-One project owns one set of private rows and one account. Adding a request reserves only the new body and the callees whose keys are missing. A second call of the same closed application reads the same verified code. A declaration owns one typed source and one set of findings, even if it occurs in a request and in the program. A failed check is terminal for that source. Independent sources still run.
+Each kind of row has one lifetime:
 
-The entry graph fixes public ids in first-use order. Private ids can differ because an initializer may have reached a helper earlier. The same verified body can be taken over directly only if every referenced instance, closure, constant and layout has the same id. Otherwise publish the reachable rows with their references relocated through the instance remapping walk. Keep the existing proof and its findings. Never publish a private request, expose an unused helper, or select a call again.
+| Rows | Live as long as |
+| --- | --- |
+| the account of the evaluation | the project. Every request pays into it, whatever group it is in |
+| the checked source of a body | the project, and is shared by every group and the program. A body that waited for a value is the exception: it is checked again ([below](#bodies-that-were-checked-before-a-value-was-known)) |
+| the proof of a generic definition | until all values are known. The groups before that share it. Then all are given up, because a proof also has the effects of what it calls, and the program makes its own |
+| a private group: its instances, closures, layouts, effects and verified bodies | one evaluation. There are four kinds: a value that a header or a type needs early (`program/fragments`), the texts of one round of `code` ([part 23](23-code.md#7-rounds)), the constants and requests after the last round, and the constants of a refused project, for their findings only (all in `program/constants`) |
+| the program: its instances, closures, layouts, effects and verified bodies | the result |
+
+Inside of one group a second call of the same closed application reads the same verified code, and one instance serves any number of requests. A group has numbers of its own, so nothing that has a number goes from one group to another or into the program.
+
+What leaves a group is an answer: a value, written again as a constant by `program/values`, or a text for `code`. It is found by the place of the request and the application. The program collects, verifies and solves its own instances, with all values known. A proof, an effect or a decision about a release of a private group is never used for it, because the group knew fewer values and fewer functions.
+
+A declaration has one set of findings, even if it occurs in a request and in the program. A failed check is terminal for that source. Independent sources still run. The entry graph fixes the numbers of the program in first-use order. A private request, or a helper that only a request uses, has no number there.
 
 ### Module declarations
 

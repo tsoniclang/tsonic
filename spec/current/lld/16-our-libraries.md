@@ -69,6 +69,6 @@ An ambient module is one whose exports can be used in every file of a package wi
 
 ## 4. Use
 
-- **Tsumo** replaces its folder `native`: lists, maps, text and patterns by the language, files and digests by `node:`, numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code stays a file for each target.
+- **Tsumo** replaces its folder `native`: lists, maps, text and patterns by the language, files and digests by `node:`, numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code is written in Tsonic too, in `src/highlight`, and is the same on every target.
 - **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`. It reads `tsonic.json` with a reader of its own, which gives a place for each error. Its own code checks the fields.
 - The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.

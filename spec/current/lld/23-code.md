@@ -50,7 +50,7 @@ Section 12 lists the files that change.
 - `code` is found by the declaration that the name leads to. A function `code` of the file comes first and stays an ordinary function.
 - `code` as a value, without a call, is CODE01.
 - `code` cannot stand in the initializer of a module constant, also not in an arrow there, and not in the operand of a `comptime` or of another `code`. That is CODE03 in the definition, at the place of `code`, whether that place would be reached or not. **Reason:** all of these are computed while compiling, and nothing computed there may reach `code`. The author writes a function. So `const n = false ? code<F>(…)(1) : 0;` is CODE03. `const n = false ? helper() : 0;` with the `code` in `helper` is right, because section 8 asks what is reached.
-- The definition is checked once. The expression has the type `F`. The call of its result can do everything that `F` allows: it can fail, and what `F` says about its inputs and its result holds.
+- The definition is checked once for all applications, whatever their texts are. The expression has the type `F`. The call of its result can do everything that `F` allows: it can fail, and what `F` says about its inputs and its result holds.
 
 ## 3. The text
 
@@ -163,7 +163,7 @@ If step 1 finds nothing, the rounds are over. After a finding the round is compl
 
 **What is dropped.** The instances that the search has collected, the group with its results, and the findings of the search, as today. The program collects its own instances at the end. The rounds have reached each application that the program needs: both follow the same bodies, and an application that they meet has an answer or the program is refused. A missing one is an error of the compiler, and not a finding.
 
-**What is done more than once.** The source of a body is checked once. The functions that compute a text are translated, verified and counted again in the group of each round, as today for each private group. A `writer` that is not generic counts one instance in each round that uses it, and its effects are solved there again. [Part 7](07-evaluation.md) says that each group pays for its own instances. This is not shared, because a group is numbered by itself. Section 13 has the cost.
+**What is done more than once.** The number of rounds does not change how often the source of a body is checked: once, and once more at the end if it waits for a value ([part 7](07-evaluation.md#bodies-that-were-checked-before-a-value-was-known)). The functions that compute a text are translated, verified and counted again in the group of each round, as today for each private group. A `writer` that is not generic counts one instance in each round that uses it, and its effects are solved there again. [Part 7](07-evaluation.md) says that each group pays for its own instances. This is not shared, because a group is numbered by itself. Section 13 has the cost.
 
 **Order of nodes and numbers.** New nodes, names and types get their numbers in the order of step 2. So the numbers follow from the source and not from the time at which something was finished. Nothing that a program can see depends on them.
 
@@ -326,7 +326,7 @@ The sizes are estimates. The trial has 274 new lines in 22 files, without the pa
 | 120 | syntax/tree, syntax/file, syntax/declaration, syntax/builder, syntax/statements | units of a text, their home, the definition `ComputedFunction` |
 | 120 | names/computed | new |
 | 5 | names/core | `code` |
-| 60 | names/ambient-names, names/results, names/locals | CODE06; the inputs and the body of a `ComputedFunction` |
+| 60 | names/ambient-names, names/inputs, names/locals | CODE06; the inputs and the body of a `ComputedFunction` |
 | 5 | names/language | both parts of the source of the language if a file mentions `code` |
 | 90 | names/heads, names/members, names/scopes, names/resolve-names, names/inputs | go on from the first new node |
 | 80 | names/namespaces | what stood in `names/resolve-names` about names behind a module |
@@ -463,7 +463,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/cases/corpus/code/later-values.json` | a width and a position with the value of a constant or of a `comptime`, in a text and in a function that it calls |
 | `test/cases/corpus/code/bounds.json` | in a text: bounds of `Holder<Cat>`, also with a header elsewhere that waits, `uint8[size]` in a header, a shift and an index with a number from a function, a name that nothing has, moves, loans, a class with `@finish`, thread rules, unreachable code. Each program stands beside the same one with a written function, and both have the same finding |
 | `test/cases/corpus/code/effects.json` | a handler around a made function that can fail and one that cannot; a `@drop` method whose text fails for one type and not for another; a text whose types add an instance with a release that fails, seen in every caller |
-| `test/program/rounds.test.mjs` | the files and the roots in several orders give the same texts, the same first finding and the same output, also with several types at one place; the growing library ends at `depth`, one round earlier with one less; the source of no body is checked twice |
+| `test/program/rounds.test.mjs` | the files and the roots in several orders give the same texts, the same first finding and the same output, also with several types at one place; the growing library ends at `depth`, one round earlier with one less; more rounds do not check the source of a body more often |
 | `test/cases/corpus/code/quotes.json` | functions with `ast` parameters: two places with equal types, a generic function between the call and the arrow, two such parameters, a method, a function that calls itself, an arrow around the call, constants, a function without another parameter, a module constant, and `code` with the text of an arrow |
 | `test/cases/corpus/code/quote-contexts.json` | what an arrow cannot have of the function or the class around it; AST02 for the types of an instance |
 | `test/program/quotes.test.mjs` | which calls have an instance of their own; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |

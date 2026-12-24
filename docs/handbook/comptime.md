@@ -36,6 +36,7 @@ The value of a module constant is always worked out by the compiler, so `comptim
 
 - Tables that would otherwise be written by hand or by a script.
 - Sizes of [fixed arrays](arrays.md) and other [values in types](static.md).
+- Work with the [structure of a type](ast.md), such as the names of its fields, and [functions made from it](code.md).
 - Checks. A `throw` that is reached is an error of the compiler.
 
 ```ts fails CONST04
