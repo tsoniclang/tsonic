@@ -15,6 +15,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/judge.mjs` | one case with one compiler: agrees, differs | |
+| `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
@@ -29,9 +30,21 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
-`released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
+`released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler. That of `current.mjs` also has `emit(project, calls)`, which writes the output and does not run it.
 
 `compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. It can also return `outcome`, a function that makes the result, or a promise of it, from what a call has given. A backend needs it for tasks. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
+
+### All cases with a target
+
+`runner.mjs` has what the test of every target does with the cases:
+
+| Function | What it does |
+| --- | --- |
+| `calledCases()` | the cases with calls. Two with one name are an error. |
+| `runCalls(compiler, cases, { runAll, later })` | For each case: the findings, then the output for its calls. Then it runs all calls and compares the results. It returns `{ ran, wrong, waiting }`: how many cases ran, one text for each difference, and the names of the cases whose text of `failed` is accepted by `later`, for a target that is not finished. |
+| `everyOutput(api, cases, { emit, single, check })` | Each accepted case as a library in which every function is exported. `emit(program, positions)` writes the output for these entries. If `single(output)` says that one of them cannot be called from outside, each entry is written by itself. `check(output)` returns a text if something is wrong. It returns `{ emitted, wrong }`. |
+
+`runAll(rows)` gets `{ name, calls, output }` for all cases at once and returns the results of the calls of each. Without it the calls run one case after the other with the functions of `emitted.mjs`, which is right for a target whose output Node can load. A target whose toolchain is slow puts all outputs in one program instead. The literals of that program and the way back to values belong to the target, because it calls exported functions as its own platform does.
 
 ### Groups
 

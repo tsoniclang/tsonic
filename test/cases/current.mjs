@@ -41,13 +41,13 @@ export function outcomeOf(api, { program, issue, diagnostics, limit }) {
 export function compiler(api, emit) {
     return {
         check(project) { return outcomeOf(api, api.checkSource(build(api, project))); },
-        async call(project, calls) {
-            if (emit === null) return null;
+        async emit(project, calls) {
             const { program } = api.checkSource(build(api, project));
             const [instance, module] = project.roots[0];
             const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
-            return callAll(await emit(program, root, [...new Set(calls.map(row => row.call))]), calls);
+            return await emit(program, root, [...new Set(calls.map(row => row.call))]);
         },
+        async call(project, calls) { return emit === null ? null : callAll(await this.emit(project, calls), calls); },
     };
 }
 

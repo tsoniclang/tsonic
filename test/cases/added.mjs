@@ -33,9 +33,10 @@ function placed(project, outcome) {
 }
 
 // The compiler with the text in each project.
-export const addedTo = ({ check, call }) => ({
-    check: project => placed(project, check(withText(project))),
-    call: (project, calls) => call(withText(project), calls),
+export const addedTo = compiler => ({
+    check: project => placed(project, compiler.check(withText(project))),
+    emit: (project, calls) => compiler.emit(withText(project), calls),
+    call: (project, calls) => compiler.call(withText(project), calls),
 });
 
 // The module counts in every limit. A project that is not valid, or that the grammar refuses, has no text that is read.

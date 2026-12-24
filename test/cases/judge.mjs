@@ -12,21 +12,28 @@ function checked(compiler, project, content, outcome) {
     return differences;
 }
 
-// `result` is "agrees" or "differs". `failed` is the text of an internal error of the compiler. `called` says whether the calls ran.
-export async function judge(compiler, content) {
+// The findings of a case, without its calls.
+export function found(compiler, content) {
     const project = projectOf(content);
-    let differences, outcome, called = false;
     try {
-        outcome = compiler.check(project);
-        differences = checked(compiler, project, content, outcome);
+        const outcome = compiler.check(project);
+        return { project, outcome, differences: checked(compiler, project, content, outcome) };
     } catch (error) {
         const failed = error instanceof Error ? error.stack.split("\n").slice(0, 2).join(" ") : String(error);
-        return { result: "differs", differences: ["failed: " + failed], failed, called };
+        return { project, differences: ["failed: " + failed], failed };
     }
+}
+
+// `result` is "agrees" or "differs". `failed` is the text of an internal error of the compiler. `called` says whether the calls ran.
+export async function judge(compiler, content) {
+    let called = false;
+    const { project, outcome, differences: findings, failed } = found(compiler, content);
+    if (failed !== undefined) return { result: "differs", differences: findings, failed, called };
+    let differences = findings;
     if (differences.length === 0 && content.calls !== undefined) {
-        const found = await compiler.call(project, content.calls);
-        called = found !== null;
-        if (called) differences = found.failed === undefined ? compareCalls(content.calls, found.calls) : ["not emitted: " + found.failed];
+        const results = await compiler.call(project, content.calls);
+        called = results !== null;
+        if (called) differences = results.failed === undefined ? compareCalls(content.calls, results.calls) : ["not emitted: " + results.failed];
     }
     return { result: differences.length === 0 ? "agrees" : "differs", differences, outcome, called };
 }

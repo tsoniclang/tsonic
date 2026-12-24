@@ -1,6 +1,6 @@
 # Part 24: what a native target gets
 
-A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that .NET and Mojo need and JavaScript does not. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
+A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that .NET and Mojo need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
 
 Everything here is computed after the check, only if a backend asks for it. So it costs a build for JavaScript nothing, and it cannot refuse a program.
 
@@ -15,6 +15,11 @@ Everything here is computed after the check, only if a backend asks for it. So i
 | program/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
 | program/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
 | program/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
+| program/releases | the release lists of a body without the steps that do nothing in this program, each different list with one number | writing a list |
+| program/exits | the exits of each operation, which of them exist with the types of this program, and which releases can fail | what a handler looks like |
+| program/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
+| program/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
+| program/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
 
 All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
 
@@ -174,6 +179,39 @@ No operation of the language starts a thread. So a value can only get there thro
 
 A `Weak`, a loan and a guard own nothing. A `Task`, a `Sequence` and an `AsyncSequence` have no edge to what they give, because closing one is a call.
 
+### The releases of a body
+
+The facts have a list of releases for each [exit of a scope](00-core-and-program.md#5-releases). They hold for every program, so many steps do nothing in this one, and many exits cannot happen. Every target has to leave out the same ones, so the answer is here. These four files were in `tsonic-js` and are taken from there as they were proven.
+
+    export class Releases {
+        constructor(code: Verified, releasing: Releasing, kept: Uint32Vector);
+        of(list: ReleaseListId | null): uint32;          // zero is the empty list
+        lists(): uint32;  count(list: uint32): uint32;  first(list: uint32): Id<ReleaseStep>;  rest(list: uint32): uint32;
+        ends(end: uint32, list: uint32): boolean;        // the first list is the end of the other one
+        throws(list: uint32): boolean;                   // a release of the list can fail
+        does(step: Id<ReleaseStep>): boolean;  fails(step: Id<ReleaseStep>): boolean;
+        all(list: uint32): IdList<ReleaseStep>;
+    }
+    export class Exits {
+        constructor(code: Verified, types: Types, releasing: Releasing, releases: Releases, outline: Outline);
+        first(operation: OperationId): ExitId | null;    // from the inner scope to the outer ones
+        after(exit: ExitId): ExitId | null;
+        happens(exit: ExitId): boolean;                  // with the types of this program
+        matters(exit: ExitId): boolean;                  // and something has to be released
+        abandons(facts: Facts, exit: ExitId): boolean;  late(facts: Facts, exit: ExitId): ReleaseListId | null;
+        replacedThrows(operation: OperationId): boolean;  shortensThrows(operation: OperationId): boolean;  endThrows(operation: OperationId): boolean;
+    }
+    export class Regions { constructor(code: Verified, outline: Outline, exits: Exits);  at(scope: ScopeId): Region | null; }
+    export class Numbers {
+        constructor(code: Verified, outline: Outline, exits: Exits);
+        cases(releases: Releases, scope: ScopeId, region: Region): Cases;
+        at(exit: ExitId): uint32 | null;  placed(exit: ExitId): boolean;  restored(scope, protect, finalizer): Restored | null;
+    }
+
+- `kept` has one for each release step (`code.facts.releases`) whose storage the target gives back itself, also if the type has nothing to release. A target whose platform does that for every place gives only zeros. Mojo has ones for the places that it keeps in a `Space`.
+- A step is left out if its type has nothing to release, or if the facts say that it is `plain`, except where `kept` has one.
+- `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo checks each way out by itself, so it writes a list for every way and uses only `Releases` and `Exits`.
+
 ## 9. Interfaces of a library
 
 A class of the program can stand behind an interface that a target has described. `InterfaceLayout` gets the field `requirements`: for each function of the interface the id under which the target has described it, or null for an interface of the program. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
@@ -202,12 +240,24 @@ A target that has its own engine for patterns or its own `upper` and `lower` nee
 
 **The letters of names are a different question.** A name in a source has the letters of Unicode 15.1, because the pinned TypeScript 6.0.3 has them and every source has to be valid TypeScript. A newer pinned version can raise this. The Node that runs the compiler never decides it. `scripts/letters.mjs` writes `patterns/name-rows` from the pinned TypeScript. A backend that asks whether a word is a name uses `patterns/characters`.
 
-## 12. Tests
+## 12. One link for each function
+
+A function without a body needs exactly one link of the target. The caller gives the links with the ids of the functions, and `Supply` compares them with the functions that the output uses:
+
+    export class Supply {
+        constructor(program: Program, used: IdList<ExternalKey>, links: List<string>);
+        at(position: uint32): uint32 | null;             // the position in `links`, or null without a link
+        repeated(position: uint32): boolean;             // there are two
+    }
+
+`position` is a position in `used`. A function with type parameters has a row in `used` for each application, and all of them have one id and one link. A link for a function that is not used says nothing. What a link has beside its id, whether it fits the types of the function, and the text of a finding belong to the target.
+
+## 13. Tests
 
 All of this is tested without a native backend, in `test/program/native.test.mjs`:
 
 - **Small programs with the expected answer** for each row of the tables and each example above, and for each rule one program that breaks only this rule.
 - **All shared cases.** Each answer is compared with a second calculation in the test that is slow and simple: a search from each body along the calls for `Callers`, and from each operation along the slots for `Stays` and `Frames`. They must be equal, or differ to the side that is always correct where the tables say so.
-- **JavaScript.** `Releasing` replaces the class of `tsonic-js`. The output for the shared cases must not change by a byte.
+- **JavaScript.** `Releasing`, `Releases`, `Exits`, `Regions`, `Cases` and `Supply` replace the files of `tsonic-js`. The output for the shared cases must not change by a byte.
 
 **Only a running backend can prove** that a program without the additional input, with a plain count or with an environment in place runs correctly: the backend for Mojo with the address checker and the thread checker, on the shared cases.
