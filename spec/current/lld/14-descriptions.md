@@ -109,7 +109,7 @@ A test compares the selected with the full description: the same program has the
 | `open` | a class of the program can implement the interface | no |
 | `copies` | an `owner` can be copied by a call of the library, and the copy is independent. A clone that can see the same object is no copy; it is a function of its own or is left out. No implicit copy, copy of the bits or right to cross threads follows. | no |
 
-**What is kept for a target.** No rule of the check reads `reenters`, `repeated` of `calls`, or the access of a loan in `contains`. The frontend checks their form and keeps them for the targets.
+**Facts that only a target uses.** The rules of the check hold whatever `reenters`, `repeated` of `calls`, and the access of a loan in `contains` say. The frontend checks their form and does not hand them on. A target can keep the facts that it states itself by the id of the operation, like a link.
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
@@ -155,7 +155,7 @@ Who can state facts: the target from the platform's data, and the author of a na
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
 | `accepts` of an input | `"no"`, `"native"`, `"passes"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
-| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"` | `stateCalls` |
+| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. An empty list says that it is never called. | `stateCalls`, once for each word, or once with `"never"` |
 | `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
 
 The command that reads the file refuses another field or another value. Everything else is a rule of the frontend: a name that fits no declaration or several is IN10, a fact that is missing or does not fit is EXTERNAL01 or EXTERNAL02, and a declaration without rules is EXTERNAL01.
@@ -414,7 +414,7 @@ The program gives `next` to the library when it calls the result, and at that ca
 | Form | |
 | --- | --- |
 | rules file | `result`: a list with one object for each place, like `inputs`. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
-| interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls` has a subject before the position: `stateCalls(project, id, "result", 2, …)`. The form without a subject is removed. |
+| interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls(project, id, "result", 2, "during")`, once for each word |
 
     "cors": { "fails": true, "thread": "program", "requires": "nothing", "inputs": [],
               "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] }
@@ -537,7 +537,7 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 | `uses` of a type parameter, owners in libraries | Rust, Mojo |
 | owners and views of a library | Rust, Mojo |
 
-**The interface has the rows that are built.** [Part 11](11-interface.md#with-parts-13-and-14) lists the others. A target leaves a declaration out that needs one of them, with the reason "not supported yet". A fact that the interface has and the checker does not use yet leaves the declaration out as well. So nothing is accepted without its proof. A target that needs a new row adds it, and no row that exists changes.
+**The interface has the rows that are built.** [Part 11](11-interface.md#with-parts-13-and-14) lists the others. A target leaves a declaration out that needs one of them, with the reason "not supported yet". A fact of the interface that needs a rule which the check does not have yet, such as a call on another thread, leaves the declaration out as well. So nothing is accepted without its proof. A target that needs a new row adds it, and no row that exists changes.
 
 ## 12. Loading, errors, and measurements
 

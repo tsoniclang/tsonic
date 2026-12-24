@@ -224,7 +224,7 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
-| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | `calls`, for an input or a place of the result |
+| `stateCalls(project, id, subject, position, how)` | `calls`, for an input or a place of the result: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each word, or the one row `"never"` for a function that is never called. A place without a row states nothing. A word that is not known, the same word twice, and `"never"` beside another one are IN10. |
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
 | `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |
@@ -236,7 +236,7 @@ A description brings no source, so it opens no row. A name of a described module
 
 In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 
-- A fact that the checker does not use yet leaves the declaration out with "not supported yet". It is never dropped.
+- A fact that needs a rule which the check does not have yet leaves the declaration out with "not supported yet". A fact on which no rule depends changes nothing ([part 14, section 4](14-descriptions.md)).
 - **`protocol` has no function yet.** On JavaScript every result arrives on the thread of the program, so an asynchronous function needs no statement about it. The function is added with the first target whose libraries settle on other threads, and changes none of these rows.
 
 **Links stay with the caller.** The compiler has no use for them. `Program` names by id: the external operation of each call and each function value, with its closed receiver, type and static arguments; the supplier of each requirement of an interface; the operation that releases a value; each conversion that can fail or copies; and the modules that are loaded because a value is imported from them, also if no call of them is left.

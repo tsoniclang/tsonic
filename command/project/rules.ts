@@ -1,11 +1,11 @@
 // The rules of functions and classes without a body, from `<name>.rules.json`, as calls of the frontend.
-import { nameItem, nameItems, stateContains, stateFact, stateRequires, stateThread, stateWrites } from "@index";
+import { nameItem, nameItems, stateCalls, stateContains, stateFact, stateRequires, stateThread, stateWrites } from "@index";
 import type { SourceProject } from "@project/project";
 import { Findings, FileText } from "../output/finding";
 import { Fields } from "../settings/fields";
 import { read } from "../settings/read";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong, placeOf } from "../settings/value";
-import { Constant, allow, callsOf } from "./answer";
+import { Constant, allow } from "./answer";
 
 const truths = ["fails", "ends", "reenters", "identity", "sendable", "shareable"];
 const categories = ["value", "owner", "handle", "view"];
@@ -133,7 +133,9 @@ function called(project: mut<SourceProject>, row: mut<Fields>, part: Part): void
     const accepts = word(row, "accepts", ["no", "native", "passes"]);
     if (accepts !== null) stateFact(project, part.id, part.subject, part.position, "accepts", accepts);
     const calls = words(row, "calls", times);
-    if (calls !== null) callsOf(project, part.id, part.subject, part.position, calls);
+    if (calls === null) return;
+    if (calls.count === 0) stateCalls(project, part.id, part.subject, part.position, "never");
+    for (const how of calls) stateCalls(project, part.id, part.subject, part.position, how);
 }
 
 function input(project: mut<SourceProject>, row: mut<Fields>, part: Part): void {

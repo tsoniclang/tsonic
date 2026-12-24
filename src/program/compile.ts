@@ -53,7 +53,7 @@ function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodi
 }
 
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
-    let headers = tasks.publish(reports);
+    let headers = tasks.view();
     const syntax = bindings.syntax();
     if (syntax.modules !== syntax.formEnd()) {
         const counterparts = new Counterparts(bindings);
@@ -97,11 +97,13 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
         if (!rounds.run(reader, reports) && !reports.hasErrors()) return null;
     }
-    let headers = tasks.view();
     if (reports.hasErrors()) {
-        constants.independent(bindings, headers, bodies, new Remains(move(helpers), true), reports);
+        let partial = tasks.view();
+        constants.independent(bindings, partial, bodies, new Remains(move(helpers), true), reports);
         return null;
     }
+    // No declaration comes after this.
+    let headers = tasks.publish(reports);
     let demand = new Demand(bindings, demandCode);
     let main: InstanceId | null = null;
     if (roots.application) {
