@@ -31,6 +31,8 @@ export function sort(values: mut<int32[]>): void { /* for .NET */ }
 
 Both files export the same names with the same types, and the same values of constants. Anything else is `LINK08`. Private functions and private members can differ. The bodies of `sort.ts` are not read in a build that uses `sort.cil.ts`.
 
+A class of `sort.ts` is written in `sort.cil.ts` too, with the same name, and not passed on from another module. Its public fields stand in the same order, and the inputs of its public constructor have the same names. So the [structure of a type](ast.md) is the same for every target. Only `hidden` can differ, because it says whether there are private fields.
+
 ## What a target may refuse
 
 A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with the setting `"worker": true`. Such an error is about the target. The program is still correct Tsonic.
