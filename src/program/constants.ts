@@ -22,11 +22,11 @@ import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
 import type { Bodies } from "./bodies.js";
-import { Demand } from "./demand.js";
+import { Demand, demandCode } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
-import { type Asked, PrivateGroup, Reached } from "./private.js";
+import { type Asked, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
 import { generic } from "./translation.js";
@@ -399,6 +399,17 @@ export class Execution {
     }
 }
 
+// What a refused project still has: the functions that its constants can run, and whether the forms of its modules were compared.
+export class Remains {
+    readonly helpers: IdList<Declaration>;
+    readonly formed: boolean;
+
+    constructor(helpers: owned<IdList<Declaration>>, formed: boolean) {
+        this.helpers = move(helpers);
+        this.formed = formed;
+    }
+}
+
 export class Constants {
     requests: Initializers;
     evaluations: Evaluations;
@@ -408,27 +419,30 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
-    // What the constants of a refused project say for themselves. `formed`: the forms of its modules were compared.
-    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, formed: boolean,
+    // What the constants of a refused project say for themselves.
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, left: Remains,
         reports: mut<Reports>): void {
-        let demand = new Demand(bindings, false);
+        let demand = new Demand(bindings, demandCode);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), new IdList<Declaration>(), bodies.applied());
+        let helpers = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
+        const applied = requestsIn(bindings, headers, helpers);
+        const reached = new Reached(this.requests.ready(), move(helpers), applied, false);
         const nothing: Asked | null = null;
-        let group = new PrivateGroup(this.requests, reached, nothing);
+        let group = new PrivateGroup(bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return;
         let execution = new Execution(bindings, group, bodies, move(code));
         execution.evaluate(headers, this.evaluations, reports);
-        if (formed && !reports.stopped()) execution.forms(headers, reports);
+        if (left.formed && !reports.stopped()) execution.forms(headers, reports);
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
-        let calls = new Demand(demand.bindings, false);
+        let calls = new Demand(demand.bindings, demandCode);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied());
+        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), true);
         const nothing: Asked | null = null;
-        let group = new PrivateGroup(this.requests, reached, nothing);
+        let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, calls, code, reports)) return false;
         if (group.end() === 0) return true;
         let execution = new Execution(demand.bindings, group, bodies, move(code));

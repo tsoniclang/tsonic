@@ -32,6 +32,8 @@ export class Counter {
         this.consumed = count;
     }
 
+    clear(this: mut<Counter>): void { this.consumed = 0; }
+
     // False if the request does not fit. Then nothing is taken.
     take(this: mut<Counter>, request: uint32): boolean {
         if (!fits(this.consumed, request, this.ceiling)) return false;

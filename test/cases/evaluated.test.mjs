@@ -70,6 +70,7 @@ const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
         "closures/arrow-inputs:released-in-order",
         "closures/arrow-inputs:released-with-an-error",
+        "constants/cleanup-requests",
         "failure/waiting:finalizer-gives-owner-away-1",
         "failure/waiting:finalizer-gives-owner-away-2",
         "failure/waiting:waiting-result-inner-leaves-1",

@@ -56,7 +56,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/entries | Application main and library exports | Repeating name resolution |
-| program/demand | Stable instance identities, queue and reachability | Overload ranking |
+| program/demand | Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search | Overload ranking |
 | program/sites | Module rows and source locations for origins | Writing diagnostics |
 | program/declarations | Callable definitions, signatures and body annotations | Computing a type again |
 | program/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |

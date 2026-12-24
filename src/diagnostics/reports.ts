@@ -46,6 +46,9 @@ export class Reports {
     private diagnostics: Counter;
     private work: Counter;
     private instances: Counter;
+    // The instances of a search, which nobody keeps. The group and the program pay for the same ones.
+    private searched: Counter;
+    private searching: boolean;
     private readonly depth: uint32;
     private readonly limits: EvaluationLimits;
     private refusal: LimitIssue | null;
@@ -110,6 +113,8 @@ export class Reports {
         this.diagnostics = new Counter(budgetDiagnostics, limits.source.diagnostics);
         this.work = move(work);
         this.instances = new Counter(budgetInstances, limits.analysis.instances);
+        this.searched = new Counter(budgetInstances, limits.analysis.instances);
+        this.searching = false;
         this.depth = limits.analysis.depth < maximumNesting ? limits.analysis.depth : maximumNesting;
         this.limits = limits.evaluation;
     }
@@ -197,9 +202,18 @@ export class Reports {
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        this.refusal = this.instances.admitAt(1, chargeSpecialization, span);
+        this.refusal = this.searching ? this.searched.admitAt(1, chargeSpecialization, span)
+            : this.instances.admitAt(1, chargeSpecialization, span);
         return this.refusal === null;
     }
+
+    beginSearch(this: mut<Reports>): void {
+        if (this.searching) throw new Error("Nested search");
+        this.searched.clear();
+        this.searching = true;
+    }
+
+    endSearch(this: mut<Reports>): void { this.searching = false; }
 
     // Pays for rows of the caller, which have no place in a source.
     refusedRows(this: mut<Reports>, count: uint32): LimitIssue | null { return this.work.admit(count, Charge.inventory()); }

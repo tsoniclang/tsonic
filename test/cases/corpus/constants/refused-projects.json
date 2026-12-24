@@ -1,0 +1,148 @@
+{
+  "rules": [
+    {
+      "rule": "a finding somewhere else leaves the values of the constants alone",
+      "cases": [
+        {
+          "name": "requests-behind-a-bound-and-a-wrong-header",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return comptime(four + 1); } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }",
+            "export function bad(x: Nope): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND02", "at": "Nope", "start": 431, "end": 435 }
+          ]
+        },
+        {
+          "name": "requests-behind-a-bound-and-a-wrong-body",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return comptime(four + 1); } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }",
+            "export function bad(): int32 { return nope; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "nope", "start": 446, "end": 450 }
+          ]
+        },
+        {
+          "name": "requests-of-a-cleanup-method-and-a-wrong-header",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Plain<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain<N>>): void { if (comptime(N === 3)) this.x = 2; } }",
+            "function made(): int32 { const c = new Plain<3>(); return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, int32(m)); } return log.value.n.load(); }",
+            "export function bad(x: Nope): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND02", "at": "Nope", "start": 633, "end": 637 }
+          ]
+        },
+        {
+          "name": "requests-of-a-cleanup-method-and-a-wrong-body",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Plain<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain<N>>): void { if (comptime(N === 3)) this.x = 2; } }",
+            "function made(): int32 { const c = new Plain<3>(); return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, int32(m)); } return log.value.n.load(); }",
+            "export function bad(): int32 { return nope; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "nope", "start": 648, "end": 652 }
+          ]
+        },
+        {
+          "name": "type-that-is-no-size",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return comptime(four + 1); } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m: int32 = made();",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { return m; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND03", "at": "m", "start": 325, "end": 326 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function with a bound is checked although another header is refused",
+      "cases": [
+        {
+          "name": "called-for-a-size",
+          "source": [
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return 5; } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function bad(x: Nope): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND02", "at": "Nope", "start": 303, "end": 307 }
+          ]
+        },
+        {
+          "name": "not-called",
+          "source": [
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return 5; } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function bad(x: Nope): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND02", "at": "Nope", "start": 294, "end": 298 }
+          ]
+        },
+        {
+          "name": "class-without-the-member",
+          "source": [
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "IMPL01", "at": "I", "start": 47, "end": 48, "related": [{ "at": "n", "start": 14, "end": 15 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../pl
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { NeedConstant, type NeedHeader, type Prerequisite } from "../signatures/inputs.js";
 import type { NodeId } from "../syntax/node.js";
+import type { TypeId } from "../types/type-rows.js";
 
 // The checked body of a function, and everything that it calls.
 export class Helper implements ImplicitlyCopyable {
@@ -77,9 +78,20 @@ export class NeedResult implements ImplicitlyCopyable {
     }
 }
 
-export type Step = Prerequisite | Helper | Reach | NeedType | NeedResult | Useful | Question;
+// A type of a value in checked code, with everything that a release of the value can run.
+export class Named implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly type: TypeId;
 
-// A question has no use of its own to show.
+    constructor(site: NodeId, type: TypeId) {
+        this.site = site;
+        this.type = type;
+    }
+}
+
+export type Step = Prerequisite | Helper | Reach | Named | NeedType | NeedResult | Useful | Question;
+
+// A question has no use of its own to show, and a cleanup method that a type needs shows the place of the type.
 export function siteOf(step: Step): NodeId | null {
     if (is<NeedConstant>(step)) return step.site;
     if (is<NeedHeader>(step)) return step.site;

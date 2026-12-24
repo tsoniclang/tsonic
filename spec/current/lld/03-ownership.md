@@ -138,6 +138,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 | a `Choose` with an arm that does not end | the ways of the other arm |
 | anything else | nothing is known, and control can get to both |
 
+- Typing and verify each compute this. Typing claims which type a place has on a way, and verify proves the duty from core without asking typing. The made conditions of [part 12](12-cases.md#programs-that-are-made) compare the two.
 - Both entries hold if a way goes through two tests. A join keeps a place only if both sides have it, with the larger need.
 - An arm changes a place if it moves it, writes it, or lends it for change, or an object around it or a part of it.
 - An answer is followed only until the next operation. A slot with a name is no answer. Both are as in typing: `const q = w === null; if (q) …` narrows nothing.

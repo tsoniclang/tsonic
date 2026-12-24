@@ -1,11 +1,12 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { modes, programs as randomBodies } from "./bodies.mjs";
+import { least, programs as bodies } from "./bodies.mjs";
 import { programs as conditions, small } from "./conditions.mjs";
 import { programs as functionHolders } from "./function-holders.mjs";
 import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
+import { judge } from "./judge.mjs";
 import { programs as knownArms } from "./known-arms.mjs";
 import { programs as led } from "./led.mjs";
 import { withLibrary } from "./library.mjs";
@@ -15,7 +16,7 @@ import { programs as openTypes } from "./open-types.mjs";
 import { programs as openWays } from "./open-ways.mjs";
 import { programs as results } from "./results.mjs";
 import { agree, check, compare, cover, decide, outcome } from "./outcomes.mjs";
-import { programs as bodies } from "./thread-bodies.mjs";
+import { programs as threadBodies } from "./thread-bodies.mjs";
 import { programs as threads } from "./threads.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
 import { programs as waysOut } from "./ways-out.mjs";
@@ -25,7 +26,7 @@ const alone = source => ({ source, library: true });
 test("no way into an object that stays lets a loan of a local in", () => { assert.equal(check(waysIn(), alone), 1848); });
 test("no container takes a loan of a local out of its function", () => { assert.equal(check(waysOut(), alone), 2295); });
 test("no container takes something to another thread that belongs to one", () => { assert.equal(check(threads(), withLibrary), 3812); });
-test("no method of an object for another thread does what is tied to one", () => { assert.equal(check(bodies(), withLibrary), 462); });
+test("no method of an object for another thread does what is tied to one", () => { assert.equal(check(threadBodies(), withLibrary), 462); });
 test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1140); });
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
@@ -65,11 +66,6 @@ test("a condition of up to three tests frees a way of the duty exactly if a tabl
     }
     assert.deepEqual(wrong, []);
 });
-test("the frontend accepts every random body", () => {
-    const refused = [];
-    for (const mode of modes) for (const { source } of randomBodies(100, mode)) if (outcome(alone(source)) !== "accepted") refused.push(source);
-    assert.deepEqual(refused, []);
-});
 test("nothing is owed on a way of a condition exactly where the type says so", () => {
     const wrong = [];
     let free = 0, count = 0;
@@ -82,4 +78,24 @@ test("nothing is owed on a way of a condition exactly where the type says so", (
     }
     assert.deepEqual(wrong, []);
     assert.ok(free > 300 && count - free > 300, `${free} of ${count}`);
+});
+
+// COUNT and SEED choose other bodies. A finding is shown with the smallest body that has it.
+const [count, seed] = [Number(process.env.COUNT ?? 1500), Number(process.env.SEED ?? 1)];
+
+test("a body that is accepted finishes what has to be finished, and uses no value that is missing", async () => {
+    const wrong = ({ source, ways }) => outcome(alone(source)) === "accepted" ? judge(source, ways).wrong : null;
+    const failed = [];
+    let accepted = 0, refused = 0;
+    for (const program of bodies(count, seed)) {
+        const found = outcome(alone(program.source));
+        if (found === "accepted") accepted += 1;
+        else if (Array.isArray(found)) refused += 1;
+        else failed.push(`${program.name}: ${found}`);
+        if (found !== "accepted" || wrong(program) === null) continue;
+        const small = await least(program, next => { try { return wrong(next) !== null; } catch { return false; } });
+        failed.push(`${program.name}: ${wrong(small)}\n${small.source}`);
+    }
+    assert.deepEqual(failed.slice(0, 5), [], `${failed.length} of ${count} bodies`);
+    assert.ok(accepted > count / 2 && refused > count / 5, `${accepted} accepted, ${refused} refused`);
 });

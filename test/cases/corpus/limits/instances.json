@@ -50,6 +50,61 @@
           "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
         }
       ]
+    },
+    {
+      "rule": "the search for requests has a count of instances of its own",
+      "cases": [
+        {
+          "name": "functions-that-the-search-has-too",
+          "source": [
+            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
+            "export function a(): int32 { return twice<1>(); }",
+            "export function b(): int32 { return 2; }",
+            "export function c(): int32 { return 3; }",
+            "export function d(): int32 { return 4; }"
+          ],
+          "library": true,
+          "limits": { "instances": 5 },
+          "accepted": true
+        },
+        {
+          "name": "functions-that-the-search-has-too-and-one-less",
+          "source": [
+            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
+            "export function a(): int32 { return twice<1>(); }",
+            "export function b(): int32 { return 2; }",
+            "export function c(): int32 { return 3; }",
+            "export function d(): int32 { return 4; }"
+          ],
+          "library": true,
+          "limits": { "instances": 4 },
+          "limited": { "dimension": "instances", "used": 4, "requested": "1" }
+        },
+        {
+          "name": "a-size-that-is-computed-first",
+          "source": [
+            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
+            "const four: uint32 = uint32(twice<2>());",
+            "export function a(): int32[four] { return new int32[four](); }",
+            "export function b(): int32 { return 2; }"
+          ],
+          "library": true,
+          "limits": { "instances": 4 },
+          "accepted": true
+        },
+        {
+          "name": "a-size-that-is-computed-first-and-one-less",
+          "source": [
+            "function twice<N extends comptime<int32>>(): int32 { return comptime(N * 2); }",
+            "const four: uint32 = uint32(twice<2>());",
+            "export function a(): int32[four] { return new int32[four](); }",
+            "export function b(): int32 { return 2; }"
+          ],
+          "library": true,
+          "limits": { "instances": 3 },
+          "limited": { "dimension": "instances", "used": 3, "requested": "1" }
+        }
+      ]
     }
   ]
 }
