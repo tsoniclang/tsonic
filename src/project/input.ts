@@ -285,7 +285,7 @@ export class Admitted {
                 return this.refused(InputIssue.row("answer"), problems);
             }
             const address = this.paths.address(new Address(refusal.owner, refusal.text, refusal.library));
-            if (!this.paths.refuse(address, reason, round)) return this.refused(InputIssue.late("answer", null), problems);
+            if (!this.paths.refuse(address, reason, refusal.several, round)) return this.refused(InputIssue.late("answer", null), problems);
         }
         this.refusals = count;
         return true;

@@ -3,7 +3,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
-import { issueLINK01, issueLINK02, issueLINK07 } from "../diagnostics/codes.js";
+import { issueLINK01, issueLINK07 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { ModuleId } from "../source/project.js";
@@ -84,9 +84,9 @@ export class ModulePaths {
         return true;
     }
 
-    refuse(this: mut<ModulePaths>, id: AddressId, reason: string | null, round: uint32): boolean {
+    refuse(this: mut<ModulePaths>, id: AddressId, reason: string | null, several: boolean, round: uint32): boolean {
         if (this.answers.at(id) !== null) return false;
-        this.answers.exchange(id, new Answer(null, reason, false, round));
+        this.answers.exchange(id, new Answer(null, reason, several, round));
         return true;
     }
 
@@ -101,7 +101,7 @@ export class ModulePaths {
     // Only for an address without a destination.
     finding(id: AddressId, site: Span, written: string): Finding {
         const answer = this.answers.at(id);
-        if (answer !== null && answer.several) return Finding.named(issueLINK02, site, written, null);
+        if (answer !== null && answer.several) return Finding.ambiguous(site, written, answer.reason, null);
         if (!this.rows.at(id).library) return Finding.named(issueLINK01, site, written, null);
         return Finding.unavailable(issueLINK07, site, written, answer === null ? null : answer.reason);
     }

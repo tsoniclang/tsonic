@@ -59,6 +59,7 @@ export interface TrailRow {
     readonly module: string | null;
     readonly start: number | null;
     readonly end: number | null;
+    readonly text: TextRow | null;
 }
 
 export interface LimitRow {
@@ -118,6 +119,7 @@ export function wantedModules(project: SourceProject): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];
 export function answerMissing(project: SourceProject, instance: string, path: string): void;
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
+export function answerSeveral(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
 export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;

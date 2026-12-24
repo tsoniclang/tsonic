@@ -51,7 +51,7 @@ Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` 
 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. Then come the code, the details of the finding and one sentence. A type in the details is written as the source writes it, for example `expected Metres found Feet`, and a token as it stands there. If two types are written alike, a sentence says that they are two. The sentence belongs to the code. If the frontend knows more about the case, its reason follows as a second sentence, which says what to write there. The part that finds the mistake makes the reason from what it has decided, never from the spelling of a name. For the syntax it is the token at a place where the grammar asks for another one. The order is that of the frontend, or that of the places in a file of settings.
 
-A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count.
+A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count. A place in a text of `code` is shown as in a finding: the place of the `code`, and below it the text with a mark.
 
 **Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
 
@@ -111,7 +111,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
-| `package/files` | which file a module has, which module a file is, all modules of a package, FILE02 | library names |
+| `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package, FILE02 | library names |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the names that no Tsonic library covers | the answer |
@@ -193,7 +193,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `created` | in `new` | the files of the platform |
 
-`Plan` has the folder of the package, the folder of the output, the entries, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
+`Plan` has the folder of the package, the folder of the output, the entries, each with its logical module, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
@@ -215,10 +215,11 @@ The package of the command is the instance `project`. One round answers every op
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
 | | the library has no such module, has it in `internal`, or is not made for the target | `answerUnknown` with this reason |
-| | several libraries have it | `mapModule` for each, so the frontend reports LINK02 |
+| a name that several of them cover | | `answerSeveral` with their names, so the frontend reports LINK02. No module is looked for. |
 | another name | | none in this round |
 
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
+- **A library for several targets** has no file of a target (P6). For each of its modules the command looks for a rules file and for the native file, whose place is the pattern `native` with the ending of the target. FILE02 names the one that is there.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`.
 - The compiler asks again about nothing that is described, so this happens once.

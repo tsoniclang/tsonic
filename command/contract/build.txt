@@ -104,7 +104,24 @@ $ build
 = 0
 + out/x/modules.txt
 project go.ts src/go.ts
-entry src/go.ts go
+entry go.ts go
+flag false
+asked 1
+
+== such a function can be in the file of the target
+-- tsonic.json
+{ "targets": { "x": { "entry": "src/go.ts" } }, "files": "{target}/{path}" }
+-- src/go.ts
+export function go(): int32 { return 1; }
+-- src/x/go.ts
+export function go(): int32 { return 2; }
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
++ out/x/modules.txt
+project go.ts src/x/go.ts
+entry go.ts go
 flag false
 asked 1
 

@@ -29,11 +29,11 @@ function usage(limits: EvaluationLimits, shortage: Shortage): Usage {
 // Interpreter trails start with the failing operation. Source requests start with the outermost declaration.
 function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null): Charge {
     let requests = createList<Span>();
-    if (id === null || machine.trail(id).count() === 0) return Charge.evaluation(site, move(requests), 0);
+    if (id === null || machine.trail(id).count() === 0) return Charge.evaluation(site, requests, 0);
     const trail = machine.trail(id);
     appendRow(requests, site);
     for (let i = trail.count(); i > 1; i -= 1) appendRow(requests, syntax.span(trail.at(i - 1).node));
-    return Charge.evaluation(syntax.span(trail.at(0).node), move(requests), trail.count());
+    return Charge.evaluation(syntax.span(trail.at(0).node), requests, trail.count());
 }
 
 export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {

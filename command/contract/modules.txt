@@ -147,7 +147,29 @@ export function one(): int32 { return 1; }
 -- packages/b/src/index.ts
 export function one(): int32 { return 1; }
 $ check
-! src/main.ts:1:21 LINK02 "acme/one" More than one source matches this module path.
+! src/main.ts:1:21 LINK02 "acme/one" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
+= 1
+
+== two libraries cover the name, and one of them has the module
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+a@1 packages/a
+b@1 packages/b
+-- src/main.ts
+import { one } from "acme/db";
+import { two } from "acme/files";
+export function main(): void { one(); two(); }
+-- packages/a/tsonic.json
+{ "name": "acme", "targets": ["x"] }
+-- packages/a/src/files.ts
+export function two(): int32 { return 2; }
+-- packages/b/tsonic.json
+{ "name": "acme/db", "targets": ["x"] }
+-- packages/b/src/index.ts
+export function one(): int32 { return 1; }
+$ check
+! src/main.ts:1:21 LINK02 "acme/db" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
 = 1
 
 == a library for several targets has no file for one of them
@@ -213,6 +235,45 @@ export declare function one(): int32;
 $ check
 ! src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
 = 1
+
+== a library for several targets has no native file beside a module
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "native": "of-{target}/{path}" }
+-- packages/words/src/index.ts
+export function one(): int32 { return 1; }
+-- packages/words/src/of-x/other.native
+This belongs to no module.
+$ check
+> Checked 2 modules
+= 0
+-- packages/words/src/of-x/index.native
+half
+$ check
+! packages/words/src/of-x/index.native FILE02 The library is made for several targets and has a native file for one of them.
+= 1
+
+== the same in its own folder, and a library for one target can have one
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/index.native
+half
+$ check
+! src/index.native FILE02 The library is made for several targets and has a native file for one of them.
+= 1
+-- tsonic.json
+{ "name": "acme", "targets": ["x"] }
+$ check
+> Checked 1 modules
+= 0
 
 == the settings of a library have mistakes
 -- tsonic.json
@@ -528,6 +589,19 @@ $ check
 !   at src/main.ts:2:12, 255 times
 !   at src/main.ts:4:51
 !   at src/main.ts:4:42
+= 1
+
+== a limit in a text of code has the place in the text
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void { code<() => int32>({ text: "() => absent + missing", types: [] })(); }
+$ check --diagnostics 1
+! The budget for diagnostics is exceeded during BIND04: 1 used, 1 requested, 1 allowed.
+!   at src/main.ts:1:32
+!     in the text of this `code`, at 15:
+!     | () => absent + missing
+!     |                ^^^^^^^
 = 1
 
 == a module that only its own package can import

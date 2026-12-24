@@ -125,7 +125,7 @@ test("the number of modules is checked before the modules", () => {
     const problems = refused(projectOf(root(), [{ key: new ModuleKey("", "", 0), bytes: "" }], { modules: 0, bytes: 10 }));
     assert.deepEqual(limitOf(problems), {
         kind: "budget", dimension: "modules", used: 0, requested: 1n, ceiling: 0, operation: "inventory",
-        trail: [{ instance: null, module: null, start: null, end: null }],
+        trail: [{ instance: null, module: null, start: null, end: null, text: null }],
     });
 });
 
@@ -175,7 +175,7 @@ test("a text that is not UTF-8 is refused after the modules before it were paid"
     assert.equal(cut.remainingBytes(), 1);
     assert.deepEqual(limitOf(cut), {
         kind: "budget", dimension: "bytes", used: 0, requested: 2n, ceiling: 1, operation: "decode",
-        trail: [{ instance: "app", module: "a", start: null, end: null }],
+        trail: [{ instance: "app", module: "a", start: null, end: null, text: null }],
     });
 });
 

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { build } from "../cases/current.mjs";
+import { projectOf, readCases } from "../cases/read.mjs";
 import * as api from "@tsonic/host";
 
 function check(text, bytes = 100000) {
@@ -120,4 +122,14 @@ test("a finding about an item of a library shows the name that it has there", ()
     assert.deepEqual(diagnostics.map(row => [row.code, row.spelling]), [["LINK10", "Outer.start"]]);
     const { issue } = project("export declare function Outer_start(call: Missing): void;");
     assert.deepEqual([issue.code, issue.field, issue.item, issue.native], ["IN10", "BIND02", "1", "Outer.start"]);
+});
+
+test("a limit that is reached in a text of code has the place in the text", async () => {
+    const [{ content }] = (await readCases()).filter(({ name }) => name === "code/text-positions:two-wrappers-behind-astral-text");
+    const [finding] = content.refused;
+    const { limit } = api.checkSource(build(api, projectOf({ ...content, limits: { diagnostics: 0 } })));
+    assert.deepEqual([limit.dimension, limit.operation], ["diagnostics", "BIND04"]);
+    const [{ start, end, text }] = limit.trail;
+    assert.deepEqual([start, end], [finding.start, finding.end]);
+    assert.deepEqual([text.text.slice(text.start, text.end), text.start, text.end], ["absent", 28, 34]);
 });

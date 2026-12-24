@@ -3,7 +3,7 @@ import { is, move, Error, type borrow, type mut, type owned, type uint32 } from 
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
-import { issueBIND05, issueCONST04, issueSYN06 } from "./codes.js";
+import { issueBIND05, issueCONST04, issueLINK02, issueSYN06 } from "./codes.js";
 import { Advice, Decorator, Difference, Wanted, ExpectedName, FaultReport, Missing, Reference, Unavailable, Unsupported, diagnosticCode,
     type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
 
@@ -69,6 +69,11 @@ export class Finding {
 
     static unavailable(code: Code<Unavailable>, span: Span, spelling: string, reason: string | null): Finding {
         return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
+    }
+
+    // Several modules could be meant. `reason` comes from the caller that knows them.
+    static ambiguous(span: Span, spelling: string, reason: string | null, related: Span | null): Finding {
+        return new Finding(span, new Unavailable(issueLINK02.diagnostic, spelling, reason), related);
     }
 
     static named(code: Code<Reference>, span: Span, spelling: string, related: Span | null): Finding {

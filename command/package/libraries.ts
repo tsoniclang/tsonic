@@ -20,16 +20,18 @@ export class Meant {
     }
 }
 
-// The modules that a name means, or the reason that it means none.
-export class Meaning {
-    modules: Meant[];
-    reason: string | null;
+// Why a name means no module. `several`: more than one library covers it.
+export class NoMeaning {
+    readonly reason: string;
+    readonly several: boolean;
 
-    constructor() {
-        this.modules = [];
-        this.reason = null;
+    constructor(reason: string, several: boolean) {
+        this.reason = reason;
+        this.several = several;
     }
 }
+
+export type Meaning = Meant | NoMeaning;
 
 export class Libraries {
     packages: Package[];
@@ -52,28 +54,29 @@ export class Libraries {
 
     // What a name means for a package. `null` if no library covers it, so that it belongs to the target.
     find<T extends Target>(this: mut<Libraries>, asks: uint32, specifier: string, target: T, findings: mut<Findings>): Meaning | null {
-        let result = new Meaning();
-        if (reserved(specifier)) {
-            result.reason = "Names that begin with tsonic belong to no library.";
-            return move(result);
-        }
+        if (reserved(specifier)) return new NoMeaning("Names that begin with tsonic belong to no library.", false);
         if (!this.direct.has(asks)) this.read(asks, target, findings);
+        // The owner is decided first, whatever modules it has.
         let owners: string[] = [];
-        for (const owner of this.direct[asks]) {
-            const library: borrow<Package> = this.packages[owner];
+        let owner: uint32 = 0;
+        let module = "";
+        for (const position of this.direct[asks]) {
+            const library: borrow<Package> = this.packages[position];
             const name = library.settings.uses.name;
-            const module = name === null ? null : covered(name, specifier);
-            if (module === null) continue;
+            const meant = name === null ? null : covered(name, specifier);
+            if (meant === null) continue;
             owners.add(library.instance);
-            const reason = refusal(library, specifier, module, target.name());
-            const file = reason === null ? locate(library, module, target.name(), findings) : null;
-            if (file === null) result.reason = reason ?? `The library ${library.instance} has no module ${module}.`;
-            else result.modules.add(new Meant(owner, module, move(file)));
+            owner = position;
+            module = meant;
         }
         if (owners.count === 0) return null;
-        if (result.modules.count === owners.count) return move(result);
-        if (owners.count > 1) result.reason = `Several installed libraries have this name: ${owners.join(", ")}.`;
-        return move(result);
+        if (owners.count > 1) return new NoMeaning(`Several installed libraries have this name: ${owners.join(", ")}.`, true);
+        const library: borrow<Package> = this.packages[owner];
+        const reason = refusal(library, specifier, module, target.name());
+        if (reason !== null) return new NoMeaning(reason, false);
+        const file = locate(library, module, target.name(), findings);
+        if (file === null) return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false);
+        return new Meant(owner, module, move(file));
     }
 
     private read<T extends Target>(this: mut<Libraries>, asks: uint32, target: T, findings: mut<Findings>): void {

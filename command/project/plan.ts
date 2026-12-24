@@ -1,10 +1,11 @@
 // What is built, and where its parts are.
-import { dirname, join } from "node:path";
-import { replaced } from "../settings/paths";
+import { dirname } from "node:path";
+import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Span, TextValue } from "../settings/value";
 
-// A function for callers in the language of the platform. `module` is the path that the settings name, from the package.
+// A function for callers in the language of the platform.
 export class Entry {
+    // The logical module.
     readonly module: string;
     readonly at: Span;
     readonly name: string;
@@ -18,19 +19,30 @@ export class Entry {
 
 export class Plan {
     readonly folder: string;
+    // The folder of the sources, from the package.
+    private readonly source: string;
     // The folder of the output. It need not exist yet.
     readonly output: string;
     entries: Entry[];
+    // The places of entries whose path is no module in the folder of the sources. The command refuses them.
+    strays: Span[];
     private natives: Map<string, string>;
 
-    constructor(folder: string, output: string) {
+    constructor(folder: string, source: string, output: string) {
         this.folder = folder;
+        this.source = source;
         this.output = output;
         this.entries = [];
+        this.strays = [];
         this.natives = new Map<string, string>();
     }
 
-    entry(this: mut<Plan>, module: TextValue, name: string): void { this.entries.add(new Entry(module.text, module.at, name)); }
+    // `path` is that of the file for all targets, from the package.
+    entry(this: mut<Plan>, path: TextValue, name: string): void {
+        const module = moduleIn(this.source, path.text);
+        if (module === null) this.strays.add(path.at);
+        else this.entries.add(new Entry(module, path.at, name));
+    }
 
     // `pattern` has `{path}` for the path of a module without its ending.
     natively(this: mut<Plan>, instance: string, pattern: string): void { this.natives.set(instance, pattern); }
@@ -50,6 +62,7 @@ export class Plan {
     }
 }
 
-export function nativePattern(folder: string, source: string, native: string, target: string, ending: string): string {
-    return join(folder, source, replaced(native, "{target}", target) + ending);
+function moduleIn(source: string, path: string): string | null {
+    const clean = cleaned(path);
+    return staysInside(path) && clean !== source && holds(source, clean) && clean.endsWith(".ts") ? within(source, clean) : null;
 }

@@ -37,9 +37,7 @@ export class Location implements ImplicitlyCopyable {
         this.inside = inside;
     }
 
-    within(text: string, place: Span): Location {
-        return new Location(this.path, this.span, this.line, this.column, new TextPlace(text, place.start(), place.end()));
-    }
+    within(inside: TextPlace): Location { return new Location(this.path, this.span, this.line, this.column, inside); }
 
     static source(span: Span, unit: UnitSource, point: LineLookup): Location {
         if (!is<Position>(point) || span.key().compare(unit.key()) !== 0 || !span.within(unit.text().length)) {
