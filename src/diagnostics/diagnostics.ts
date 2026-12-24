@@ -4,10 +4,10 @@ import { compareSpans, type Span } from "../source/span.js";
 import type { Detail } from "./detail.js";
 import type { Finding } from "./finding.js";
 import type { Location, SourceIndex } from "./location.js";
-import type { LocatedApplication, MadeTexts } from "./made.js";
+import type { LocatedApplication, MadePlaces } from "./made.js";
 
 // The related span, then the trail, then the requests that led to this instance.
-function relatedLocations(finding: Finding, lines: SourceIndex, made: MadeTexts, requests: List<Span> | null): List<Location> {
+function relatedLocations(finding: Finding, lines: SourceIndex, made: MadePlaces, requests: List<Span> | null): List<Location> {
     let result = createList<Location>();
     const related = finding.related();
     if (related !== null) appendRow(result, made.locate(related, lines));
@@ -29,7 +29,7 @@ export class Diagnostic {
     // Those that lead to the text with the finding. Empty for a finding in a source.
     readonly applications: List<LocatedApplication>;
 
-    constructor(finding: Finding, lines: SourceIndex, made: MadeTexts, requests: List<Span> | null) {
+    constructor(finding: Finding, lines: SourceIndex, made: MadePlaces, requests: List<Span> | null) {
         this.detail = finding.detail;
         this.primary = made.locate(finding.span, lines);
         this.related = relatedLocations(finding, lines, made, requests);

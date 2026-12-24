@@ -1,8 +1,8 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import { Units } from "../base/units.js";
 import type { Activity } from "../diagnostics/dimensions.js";
-import { Location, type SourceIndex } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, Error, move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
@@ -40,7 +40,7 @@ function placesOf(sources: List<ParsedFile>): PairIndex {
     return move(places);
 }
 
-export class Syntax implements SourceIndex {
+export class Syntax {
     private files: List<SyntaxFile>;
     private units: Uint32Vector;
     private definitions: Uint32Vector;
@@ -229,10 +229,13 @@ export class Syntax implements SourceIndex {
         return true;
     }
 
-    location(span: Span): Location {
-        const position = this.find(span.key());
-        if (position === null) throw new Error("Unreached source");
-        return this.file(position).parsed.location(span);
+    // For the places of a pass, by the position of the file. A text of `code` is not among them.
+    offsets(): List<Units> {
+        let result = createList<Units>();
+        for (let position: uint32 = 0; position < this.settled; position += 1) {
+            appendRow(result, new Units(this.file(position).parsed.unit().text().content()));
+        }
+        return move(result);
     }
 
     // The file in force for a file for all targets.

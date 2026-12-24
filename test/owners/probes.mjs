@@ -20,7 +20,8 @@ class Lines implements SourceIndex {
         this.cursor = move(cursor);
     }
     location(span: Span): Location {
-        return Location.source(span, this.unit, this.cursor.lineAt(span.start()));
+        const units = new Units(this.unit.text().content());
+        return Location.source(span, this.unit, units, this.cursor.lineAt(span.start()));
     }
 }
 
@@ -74,7 +75,7 @@ export async function probes() {
         ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
-        "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location",
+        "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
         "ConstantAnswer", "Scalar",
     ]);
     for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
@@ -134,7 +135,8 @@ export async function probes() {
                 + " if (is<InputIssue>(failure)) return new Stop(move(failure), null);"
                 + " return new Stop(null, move(failure)); }");
         } else if (m.owner === "Reports" && m.name === "rejection") {
-            lines.push(body(m).replace("return view.rejection(lines)", "return Check.rejected(view.rejection(lines))"));
+            lines.push(body(m).replace("return view.rejection(lines)", "const ambients = createList<AmbientInput>();"
+                + " const places = new Places(lines, ambients); return Check.rejected(view.rejection(places))"));
         } else if (m.owner === "Finding") {
             lines.push(body(m)
                 .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")

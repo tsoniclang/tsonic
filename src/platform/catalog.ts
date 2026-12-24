@@ -84,7 +84,6 @@ function names(begin: Begin, operation: Operation): void {
 function strings(begin: Begin, operation: Operation): void {
     begin("platform/strings.ts",  "platform-strings-2", "uint32, int32", false, "");
     operation("export declare function validLabel(text: string): boolean;", read, infallible);
-    operation("export declare function compareText(left: string, right: string): int32;", readRead, infallible);
     operation("export declare function unitLength(text: string): uint32;", read, infallible);
     operation("export declare function scalarAt(text: string, offset: uint32): uint32 | null;", readRead, infallible);
     operation("export declare function sliceUnits(text: string, start: uint32, end: uint32): string | null;", readReadRead, mayFail);

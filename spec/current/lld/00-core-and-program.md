@@ -345,7 +345,7 @@ A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, 
 
 ## 7. Program
 
-Read only. All lists have a stable order that depends only on the sources. The names below describe the queries; lists are the public tables of `ProgramRows`.
+Read only. All lists have a stable order that depends only on the sources, and not on the platform that runs the compiler. The names below describe the queries; lists are the public tables of `ProgramRows`.
 
 | Query | Answer |
 | --- | --- |

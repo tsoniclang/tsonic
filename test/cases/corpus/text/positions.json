@@ -58,6 +58,8 @@
             { "call": "run", "with": ["a😀b", 2], "gives": null },
             { "call": "run", "with": ["a😀b", 4], "gives": 4 },
             { "call": "run", "with": ["a😀b", 5], "gives": null },
+            { "call": "run", "with": ["é", 4294967295], "gives": null },
+            { "call": "run", "with": ["a😀b", 4294967294], "gives": null },
             { "call": "run", "with": ["é€😀b", 1], "gives": 1 },
             { "call": "run", "with": ["é€😀b", 2], "gives": 2 },
             { "call": "run", "with": ["é€😀b", 3], "gives": null },

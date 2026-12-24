@@ -2,13 +2,13 @@ import type { Extent } from "../base/units.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Operation } from "../platform/vocabulary.js";
-import type { Catalog } from "../source/catalog.js";
+import type { Extents } from "../source/catalog.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import type { Activity } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
 import type { TextPlace } from "./location.js";
-import type { MadeTexts } from "./made.js";
+import type { MadePlaces } from "./made.js";
 
 class Inventory {
     readonly operation: Operation;
@@ -71,10 +71,10 @@ function eventName(event: Event): Operation {
 
 function evaluationName(_event: Evaluation): Operation { return "constant"; }
 
-function shownSite(span: Span, place: Span | null, made: MadeTexts, catalog: Catalog): Site {
+function shownSite(span: Span, place: Span | null, made: MadePlaces, places: Extents): Site {
     const named = place !== null && span.key().language() ? place : span;
     const site = made.site(named);
-    return new Site(site, made.inside(named), catalog.extent(site));
+    return new Site(site, made.inside(named), places.at(site));
 }
 
 // Keep the full request chain only on refusal. The common debit path allocates nothing.
@@ -107,17 +107,17 @@ export class Charge {
     operation(): Operation { return eventName(this.event); }
 
     // The first place is where the work stopped. The requests behind it begin with the outermost one.
-    shown(place: Span | null, made: MadeTexts, catalog: Catalog): Charge {
+    shown(place: Span | null, made: MadePlaces, places: Extents): Charge {
         const event: borrow<Event> = this.event;
         if (is<Inventory>(event)) return Charge.inventory();
         if (is<Decode>(event)) return Charge.decode(event.key);
-        if (is<SourceEvent>(event)) return new Charge(new SourceEvent(shownSite(event.site.span, place, made, catalog), event.operation));
+        if (is<SourceEvent>(event)) return new Charge(new SourceEvent(shownSite(event.site.span, place, made, places), event.operation));
         let sites = createList<Site>();
         for (let position: uint32 = 0; position <= event.depth; position += 1) {
             const span = event.at(position).span;
-            if (place === null || !span.key().language()) appendRow(sites, shownSite(span, null, made, catalog));
+            if (place === null || !span.key().language()) appendRow(sites, shownSite(span, null, made, places));
         }
-        if (place !== null && rowCount(sites) === 0) appendRow(sites, shownSite(place, null, made, catalog));
+        if (place !== null && rowCount(sites) === 0) appendRow(sites, shownSite(place, null, made, places));
         const last = popRow(sites);
         const depth = rowCount(sites);
         return new Charge(new Evaluation(last, move(sites), depth));

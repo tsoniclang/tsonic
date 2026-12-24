@@ -34,9 +34,12 @@ const outer = (text, offset) => Buffer.byteLength(text.slice(0, offset));
 const bytes = text => Buffer.from(text);
 
 export function unitLength(text) { const places = placesOf(text); return places === null ? text.length : places.length - 1; }
-export function compareText(left, right) { return Buffer.compare(bytes(left), bytes(right)); }
+
+// How often somebody looked at a character.
+export const looks = { count: 0 };
 
 export function scalarAt(text, offset) {
+    looks.count += 1;
     const place = inner(text, offset);
     const scalar = place < 0 ? undefined : text.codePointAt(place);
     return scalar === undefined || (scalar >= 0xdc00 && scalar <= 0xdfff) ? null : scalar;
@@ -68,6 +71,7 @@ export function decodeSource(content, limit) {
 }
 `;
 
+// The compiler, and how often it has looked at a character.
 export async function inBytes() {
     const temp = resolve(".temp");
     await mkdir(temp, { recursive: true });
@@ -75,5 +79,6 @@ export async function inBytes() {
     await cp(fileURLToPath(new URL("./", import.meta.resolve("@tsonic/host"))), folder, { recursive: true });
     await rename(join(compiler, "platform.mjs"), join(compiler, "node.mjs"));
     await writeFile(join(compiler, "platform.mjs"), platform, { flag: "wx" });
-    return await import(pathToFileURL(join(folder, "index.js")));
+    const { looks } = await import(pathToFileURL(join(compiler, "platform.mjs")));
+    return { api: await import(pathToFileURL(join(folder, "index.js"))), looks };
 }

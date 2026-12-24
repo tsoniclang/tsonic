@@ -1,4 +1,4 @@
-import { Extent, Units } from "../base/units.js";
+import { Extent, type Units } from "../base/units.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { Position, type LineLookup } from "../source/position.js";
 import type { UnitSource } from "../source/project.js";
@@ -41,11 +41,10 @@ export class Location implements ImplicitlyCopyable {
 
     within(inside: TextPlace): Location { return new Location(this.path, this.span, this.extent, this.point, inside); }
 
-    static source(span: Span, unit: UnitSource, point: LineLookup): Location {
+    static source(span: Span, unit: UnitSource, units: Units, point: LineLookup): Location {
         if (!is<Position>(point) || span.key().compare(unit.key()) !== 0 || !span.within(unit.text().length)) {
             throw new Error("Location outside scanned text");
         }
-        const units = new Units(unit.text().content());
         const extent = units.extent(span.start(), span.end());
         const column = extent.start - units.outside(span.start() - point.column);
         return new Location(unit.diagnosticPath(), span, extent, new Position(point.line, column), null);

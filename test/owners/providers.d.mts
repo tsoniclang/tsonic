@@ -10,7 +10,6 @@ export function isLeft<L,R>(value:Choice<L,R>): boolean;
 export function leftValue<L,R>(value:Choice<L,R>): L;
 export function rightValue<L,R>(value:Choice<L,R>): R;
 export function validLabel(label:string): boolean;
-export function compareText(left:string, right:string): number;
 export function isUint32(value:number): boolean;
 export function present(target:object, domain:string): boolean;
 type Codec = { readonly codec: unique symbol };

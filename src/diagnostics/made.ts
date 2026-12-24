@@ -1,6 +1,6 @@
 import { compareScalars } from "../base/text-order.js";
 import { Units } from "../base/units.js";
-import { Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { sliceUnits } from "../platform/strings.js";
 import type { Span } from "../source/span.js";
@@ -73,13 +73,29 @@ export class MadeTexts {
         return number === null ? null : sliceUnits(rowAt(this.rows, number - 1).text, span.start(), span.end());
     }
 
+    count(): uint32 { return rowCount(this.rows); }
+    row(position: uint32): borrow<MadeText, this> { return rowAt(this.rows, position); }
+}
+
+// Places in these texts as the caller sees them. Each text is read once, however many places are asked for.
+export class MadePlaces {
+    private readonly made: borrow<MadeTexts, made>;
+    private units: List<Units>;
+
+    constructor(made: MadeTexts) {
+        this.made = made;
+        this.units = createList<Units>();
+        for (let position: uint32 = 0; position < made.count(); position += 1) appendRow(this.units, new Units(made.row(position).text));
+    }
+
+    site(span: Span): Span { return this.made.site(span); }
+
     // The place in its text, or null for one in a source.
     inside(span: Span): TextPlace | null {
         const number = span.key().text();
         if (number === null) return null;
-        const text = rowAt(this.rows, number - 1).text;
-        const units = new Units(text);
-        return new TextPlace(text, units.extent(span.start(), span.end()));
+        const extent = rowAt(this.units, number - 1).extent(span.start(), span.end());
+        return new TextPlace(this.made.row(number - 1).text, extent);
     }
 
     locate(span: Span, lines: SourceIndex): Location {
@@ -92,7 +108,7 @@ export class MadeTexts {
         let result = createList<LocatedApplication>();
         let number = span.key().text();
         while (number !== null) {
-            const row = rowAt(this.rows, number - 1);
+            const row = this.made.row(number - 1);
             number = null;
             for (let position: uint32 = 0; position < rowCount(row.applications); position += 1) {
                 const application = rowAt(row.applications, position);

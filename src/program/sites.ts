@@ -3,6 +3,7 @@ import { ungroup } from "../names/resolution.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
+import type { Units } from "../base/units.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
 import { builtLock } from "../types/operations.js";
 import type { Bound } from "../core/compute.js";
@@ -12,7 +13,6 @@ import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey
 import { type Field, laidOut } from "../core/layout.js";
 import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
 import { issueLINK10 } from "../diagnostics/codes.js";
-import { chargePublication } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -48,19 +48,19 @@ import { Module, Site } from "./boundary.js";
 
 // A place in a text becomes that of the `code` that made it. The offsets are those outside of the compiler, so what a target
 // writes does not depend on the platform.
-export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
-    if (!syntax.admitPass(chargePublication, reports)) return null;
+export function sites(syntax: Syntax, offsets: List<Units>, texts: NodeList, modules: mut<Table<ModuleKey, Module>>): Table<Node, Site> {
     let rows = new Table<Node, Site>();
     const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
     for (let i: uint32 = 0; i < count; i += 1) {
-        const file = syntax.file(i < syntax.modules ? i : syntax.formEnd());
+        const position = i < syntax.modules ? i : syntax.formEnd();
+        const file = syntax.file(position);
         const unit = file.parsed.unit();
         const key = unit.key();
         modules.append(new Module(key.instance, key.module, unit.diagnosticPath()));
         const module = new Id<ModuleKey>(i);
         // Nothing asks for a place in the files between.
         for (let n = rows.count(); n < file.start; n += 1) rows.append(new Site(module, 0, 0));
-        const units = file.parsed.units();
+        const units = rowAt(offsets, position);
         const end = file.end();
         for (let n = file.start; n < end; n += 1) {
             const span = syntax.span(new Id<Node>(n));
@@ -76,17 +76,15 @@ export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<Module
     return move(rows);
 }
 
-function outsideLines(syntax: Syntax, position: uint32): Lines {
-    const file = syntax.file(position);
-    const units = file.parsed.units();
-    return file.parsed.outsideLines(units);
+function outsideLines(syntax: Syntax, offsets: List<Units>, position: uint32): Lines {
+    return syntax.file(position).parsed.outsideLines(rowAt(offsets, position));
 }
 
-export function lines(syntax: Syntax): List<Lines> {
+export function lines(syntax: Syntax, offsets: List<Units>): List<Lines> {
     let result = createList<Lines>();
-    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, outsideLines(syntax, position));
+    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, outsideLines(syntax, offsets, position));
     const language = syntax.language();
-    if (language !== null) appendRow(result, outsideLines(syntax, language));
+    if (language !== null) appendRow(result, outsideLines(syntax, offsets, language));
     return move(result);
 }
 

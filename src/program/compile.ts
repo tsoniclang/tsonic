@@ -3,6 +3,7 @@ import { Constants, Remains } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import type { InstanceId, ModuleConstantKey } from "../core/key.js";
 import type { IdList } from "../base/id-list.js";
+import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
@@ -160,11 +161,12 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
         if (!reports.stopped()) checkRefused(bindings, tasks, reports);
         return null;
     }
-    const locations = sites(bindings.syntax(), start.places, rows.modules, reports);
-    if (locations === null) return null;
+    if (!bindings.syntax().admitPass(chargePublication, reports)) return null;
+    const offsets = bindings.syntax().offsets();
+    const locations = sites(bindings.syntax(), offsets, start.places, rows.modules);
     let types = move(tasks).intoTypes();
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
-    return new Program(move(types), move(rows), move(locations), lines(bindings.syntax()), start.main);
+    return new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
 }

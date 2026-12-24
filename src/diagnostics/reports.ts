@@ -7,7 +7,7 @@ import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { Catalog } from "../source/catalog.js";
+import { type Catalog, Extents } from "../source/catalog.js";
 import { EvaluationLimits, type ProjectLimits } from "../source/limits.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Charge } from "./charge.js";
@@ -18,7 +18,7 @@ import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
 import { LimitIssue, Usage } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
-import { type MadeText, MadeTexts } from "./made.js";
+import { MadePlaces, type MadeText, MadeTexts } from "./made.js";
 
 function compareFindings(first: Finding, second: Finding): int32 {
     const primary = compareSpans(first.site, second.site);
@@ -218,7 +218,9 @@ export class Reports {
         const issue = move(this.refusal);
         this.refusal = null;
         if (issue === null) throw new Error("No reported limit");
-        return move(issue).shown(this.place, this.made, catalog);
+        const made = new MadePlaces(this.made);
+        const places = new Extents(catalog);
+        return move(issue).shown(this.place, made, places);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
@@ -306,6 +308,7 @@ export class Reports {
         if (this.stopped()) throw new Error("Cannot publish a truncated rejection");
         const order = new OrderedPositions(rowCount(this.findings), (first, second) =>
             compareFindings(rowAt(this.findings, first), rowAt(this.findings, second)));
+        const made = new MadePlaces(this.made);
         let items = createList<Diagnostic>();
         let kept = new IdList<Finding>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
@@ -313,10 +316,10 @@ export class Reports {
             if (this.repeated(kept, finding)) continue;
             kept.append(new Id<Finding>(order.at(index)));
             const slot = finding.requestPosition();
-            if (slot === null) appendRow(items, new Diagnostic(finding, lines, this.made, null));
+            if (slot === null) appendRow(items, new Diagnostic(finding, lines, made, null));
             else {
                 if (this.requests === null) throw new Error("Missing specialization chain");
-                appendRow(items, new Diagnostic(finding, lines, this.made, rowAt(this.requests, slot)));
+                appendRow(items, new Diagnostic(finding, lines, made, rowAt(this.requests, slot)));
             }
         }
         return new Diagnostics(move(items));

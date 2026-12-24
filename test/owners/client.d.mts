@@ -57,6 +57,8 @@ export class Extent {
     private constructor(); private readonly brand: void; readonly start: uint32; readonly end: uint32;
 }
 export class MadeTexts { private readonly brand: void; constructor(); }
+export class MadePlaces { private readonly brand: void; constructor(made: MadeTexts); }
+export class Extents { private readonly brand: void; constructor(catalog: Catalog); }
 export class Catalog {
     private readonly brand: void; constructor();
     count(): uint32;
@@ -204,12 +206,10 @@ export class Charge {
     depth(): uint32;
     operation(): string;
     key(position: uint32): ModuleKey | null;
-    shown(place: Span | null, made: MadeTexts, catalog: Catalog): Charge;
+    shown(place: Span | null, made: MadePlaces, places: Extents): Charge;
     extent(position: uint32): Extent | null;
 }
-export class Closure {
-    private readonly brand: void; constructor();
-}
+export class Closure { private readonly brand: void; constructor(); }
 export class Components {
     private readonly brand: void; constructor(syntax: Syntax, closure: Closure);
     count(): uint32;

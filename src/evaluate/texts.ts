@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { commonUnits, orderAt } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { Units } from "../base/units.js";
+import { toInside, toOutside } from "../base/units.js";
 import type { Join } from "../core/build.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
 import type { Taken } from "../core/place.js";
@@ -412,8 +412,10 @@ class TextCall {
             const place = this.place(machine, source, account, 1);
             if (place === null) return null;
             if (place.text !== text) return faultForeign;
-            const units = new Units(text);
-            return this.count(machine, source, units.outside(place.offset));
+            const outside = toOutside(text, place.offset);
+            if (!account.takeRead(outside.read)) return null;
+            if (outside.offset === null) throw new Error("No character begins here");
+            return this.count(machine, source, outside.offset);
         }
         const number = this.number(machine, source, account, 1);
         if (operation.same(builtCodeAt)) {
@@ -422,9 +424,8 @@ class TextCall {
             return this.count(machine, source, scalar);
         }
         if (!operation.same(builtAt16)) throw new Error("Unknown operation of a text");
-        const units = new Units(text);
-        const offset = units.inside(number);
-        return this.at(machine, source, text, offset === size || scalarAt(text, offset) !== null ? offset : null);
+        const inside = toInside(text, number);
+        return account.takeRead(inside.read) ? this.at(machine, source, text, inside.offset) : null;
     }
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {

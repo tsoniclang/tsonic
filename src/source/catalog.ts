@@ -6,6 +6,7 @@ import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Extent, Units } from "../base/units.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
 import { type DescribedUnit, FormUnit, UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
 import type { Span } from "./span.js";
@@ -63,13 +64,7 @@ export class Catalog {
         return position === null ? null : new Id<ModuleKey>(position);
     }
 
-    // The place for the caller. One without a text here comes from the caller, or is in the source of the language.
-    extent(span: Span): Extent {
-        const id = this.find(span.key());
-        if (id === null) return new Extent(span.start(), span.end());
-        const units = new Units(this.texts.at(id).content());
-        return units.extent(span.start(), span.end());
-    }
+    content(id: ModuleId): string { return this.texts.at(id).content(); }
 
     // A file for all targets that is not in force is no module of the program.
     module(key: ModuleKey): ModuleId | null {
@@ -108,6 +103,27 @@ export class Catalog {
         const file = this.files.exchange(id, null);
         if (file === null) throw new Error("Repeated source discovery");
         return move(file);
+    }
+}
+
+// Places as the caller sees them. Each text is read once, however many places are asked for.
+export class Extents {
+    private readonly catalog: borrow<Catalog, catalog>;
+    private units: List<Units>;
+
+    constructor(catalog: Catalog) {
+        this.catalog = catalog;
+        this.units = createList<Units>();
+        for (let position: uint32 = 0; position < catalog.count(); position += 1) {
+            appendRow(this.units, new Units(catalog.content(new Id<ModuleKey>(position))));
+        }
+    }
+
+    // A place without a text here comes from the caller, or is in the source of the language.
+    at(span: Span): Extent {
+        const id = this.catalog.find(span.key());
+        if (id === null) return new Extent(span.start(), span.end());
+        return rowAt(this.units, id.position).extent(span.start(), span.end());
     }
 }
 

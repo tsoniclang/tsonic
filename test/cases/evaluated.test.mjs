@@ -229,7 +229,7 @@ test("every call of a case has the same result in the compiler, or a reason why 
 });
 
 test("a call with a text beyond ASCII has the same result in a compiler with texts in UTF-8", async () => {
-    const other = compiler(await inBytes(), null), wrong = [];
+    const other = compiler((await inBytes()).api, null), wrong = [];
     let count = 0;
     for (const { name, content } of await readCases()) {
         if (content.calls === undefined || !/[^\0-\x7f]/.test(JSON.stringify([content.source ?? content.modules, content.calls]))) continue;

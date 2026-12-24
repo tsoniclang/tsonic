@@ -1,5 +1,5 @@
 import {
-    Catalog, Charge, Counter, MadeTexts, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
+    Catalog, Charge, Counter, Extents, MadePlaces, MadeTexts, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
     budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
@@ -46,7 +46,7 @@ test("all four dimensions reach their exact ceiling", () => {
         assert.equal(issue.requested, 1n);
         assert.equal(issue.usage.ceiling, ceiling);
         assert.equal(issue.charge.operation(), operation);
-        assert.deepEqual(issue.charge.shown(null, new MadeTexts(), new Catalog()).extent(0)?.start, span?.start());
+        assert.deepEqual(issue.charge.shown(null, new MadePlaces(new MadeTexts()), new Extents(new Catalog())).extent(0)?.start, span?.start());
         assert.equal(issue.charge.key(0), source);
     }
 });
@@ -111,7 +111,7 @@ test("physical capacity failure stops before budget is exhausted", () => {
     assert.equal(issue.requested, 25n);
     assert.equal(issue.usage.ceiling, 100);
     assert.equal(issue.charge.key(0), key);
-    assert.deepEqual(issue.charge.shown(null, new MadeTexts(), new Catalog()).extent(0)?.start, declaration?.start());
+    assert.deepEqual(issue.charge.shown(null, new MadePlaces(new MadeTexts()), new Extents(new Catalog())).extent(0)?.start, declaration?.start());
     assert.equal(issue.charge.operation(), "function");
 });
 

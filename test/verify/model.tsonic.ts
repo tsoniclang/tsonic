@@ -1,5 +1,6 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
+import { Units } from "../../src/base/units.js";
 import { BuiltInTarget, type Target } from "../../src/core/call.js";
 import { builtLock } from "../../src/types/operations.js";
 import type { ConstantId } from "../../src/core/constant.js";
@@ -289,5 +290,8 @@ export class Answers implements Evidence, SourceIndex {
     singleUseRoot(): boolean { return false; }
 
     truth(constant: ConstantId): boolean | null { return constant.position > yes ? null : constant.position === yes; }
-    location(span: Span): Location { return Location.source(span, this.unit, new Position(1, 1)); }
+    location(span: Span): Location {
+        const units = new Units(this.unit.text().content());
+        return Location.source(span, this.unit, units, new Position(1, 1));
+    }
 }

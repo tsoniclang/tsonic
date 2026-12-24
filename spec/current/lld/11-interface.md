@@ -162,7 +162,7 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
         readonly instance: string;          // the package that asks
         readonly specifier: string;         // as it is written at the first place
         readonly path: string | null;       // the logical path in the package, or null for a library name
-        readonly names: readonly string[];  // sorted; the exports that are used
+        readonly names: readonly string[];  // sorted by their characters; the exports that are used
         readonly module: string;            // the first place that asks
         readonly start: number;
         readonly end: number;

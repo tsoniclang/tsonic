@@ -41,14 +41,14 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
-| base/text-order | Compare two texts by the numbers of their characters | an order for people |
+| base/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
 | base/order | Stable index merge, ties retain input order | moving input rows |
-| base/units | `Units(text)`: an offset of a text in units of the platform as one in units of UTF-16, and back | widths of a character, lines |
+| base/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
 | base/range | Check a slice without overflowing its end | allocation |
 | base/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
 | base/stack | Mutable access to the last element | owning the stack |
 | source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
-| source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, and with it a place as the caller sees it; which modules are for one target only | parsing unreachable files |
+| source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as the caller sees them | parsing unreachable files |
 | source/span | Module key and half-open interval in units of the platform, comparison | line lookup |
 | source/cursor | Offsets in bytes of UTF-8 and in units of the platform, and line starts. Restore all three from a mark | token classification |
 | source/position | `Lines`, where the lines of a text begin; `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
@@ -63,7 +63,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | list | a growing list: count, read, edit, append, replace, exchange, swap, remove the last row |
 | names | texts with dense positions |
 | words | the hash of a pair of positions |
-| strings | comparison, length, slices and search in units of the platform |
+| strings | length, slices and search in units of the platform. No order of texts: that of the platform is not the same everywhere |
 | unicode | building a text |
 | wide | integers without a size limit |
 | ieee | the bits of a float |
@@ -78,19 +78,18 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | Question | One answer |
 | --- | --- |
 | How many units does a character have? | `platform/text`: `unitWidth` on the platform, `width16` in UTF-16, `width8` in UTF-8. `unitWidth` asks the platform for the length of a text with one character, so no provider has a function for it. |
-| Which offset is this outside? | `base/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. If the platform has UTF-16, it reads and keeps nothing, and gives every offset back as it is. |
+| Which offset is this outside? | `base/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. `toOutside` and `toInside` keep nothing: they walk from the beginning of the text to one place, and say how many units they have read. If the platform has UTF-16, all of them read and keep nothing. |
 
-A place is converted where it leaves:
+A place is converted where it leaves. Each pass that gives places away makes the `Units` of its texts once, at its beginning, and drops them at its end. So its cost grows with the texts and not with their number of places:
 
-| Place | Where |
+| Place | The pass and what holds the `Units` |
 | --- | --- |
-| of a finding | `Location.source` in diagnostics/location |
-| in a text of `code` | `TextPlace` in diagnostics/made |
-| of a limit | `Reports.limit`, with the catalog |
-| of a wanted module | `Collection.open`, with the catalog |
-| of a node of a program, and the lines of its modules | program/sites, when the program is made |
+| of a finding | `Reports.rejection`: `Places` of project/places for the sources, `MadePlaces` of diagnostics/made for the texts of `code` |
+| of a limit | `Reports.limit`: `Extents` of source/catalog, and `MadePlaces` |
+| of a wanted module | `Collection.open`: `Extents` |
+| of a node of a program, and the lines of its modules | program/compile gives `Syntax.offsets()` to both functions of program/sites |
 
-The place of an entry of `ambient` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `Units` too ([part 18](18-text-and-maps.md#2-places-in-a-text)).
+The place of an entry of `ambient` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
 

@@ -1,6 +1,7 @@
 import { Id } from "../base/id.js";
 import { OrderedPositions } from "../base/order.js";
 import { TextIndex } from "../base/text-index.js";
+import { compareScalars } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Extent } from "../base/units.js";
 import type { Discovery } from "../names/discovery.js";
@@ -9,8 +10,7 @@ import { pointed } from "../names/declaration.js";
 import type { Address, AddressId, ModulePaths } from "../names/paths.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { compareText } from "../platform/strings.js";
-import type { Catalog } from "../source/catalog.js";
+import { type Catalog, Extents } from "../source/catalog.js";
 import { ModuleKey } from "../source/project.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../syntax/declaration.js";
@@ -52,7 +52,7 @@ export class Wanted {
 }
 
 function sorted(names: TextIndex): List<string> {
-    const order = new OrderedPositions(names.count(), (left, right) => compareText(names.key(left), names.key(right)));
+    const order = new OrderedPositions(names.count(), (left, right) => compareScalars(names.key(left), names.key(right)));
     let result = createList<string>();
     for (let position: uint32 = 0; position < names.count(); position += 1) appendRow(result, names.key(order.at(position)));
     return move(result);
@@ -289,13 +289,14 @@ export class Requests {
         const count = discovery.waitingCount();
         const order = new OrderedPositions(count, (left, right) =>
             compareSpans(this.request(discovery.waitingAt(left)).site, this.request(discovery.waitingAt(right)).site));
+        const places = new Extents(catalog);
         let result = createList<WantedModule>();
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = discovery.waitingAt(order.at(position));
             const request = this.request(id);
             const names = this.ambient(discovery, id) ? this.candidateNames(paths.row(id).owner, request.names) : sorted(request.names);
             appendRow(result, new WantedModule(paths.row(id), request.specifier, move(names), request.site,
-                catalog.extent(request.site)));
+                places.at(request.site)));
         }
         return move(result);
     }

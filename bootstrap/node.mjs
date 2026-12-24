@@ -10,7 +10,7 @@ export { invalidRange, isUint32 };
 export { concat, decimal, binaryDigits, integerDigits } from "./platform/format.js";
 export { createFloatCodec } from "./platform/ieee.js";
 export { createNames, nameCount, findName, nameAt } from "./platform/names.js";
-export * from "./platform/strings.js";
+export { findUnits, lastUnits, scalarAt, sliceUnits, startsAt, unitLength, validLabel } from "./platform/strings.js";
 export { createText, finishText } from "./platform/unicode.js";
 export * from "./platform/wide.js";
 
