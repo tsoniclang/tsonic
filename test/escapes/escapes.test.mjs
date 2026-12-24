@@ -1,6 +1,7 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { programs as functionHolders } from "./function-holders.mjs";
 import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
 import { withLibrary } from "./library.mjs";
@@ -22,3 +23,4 @@ test("a place whose value was given away is not used before it has another one",
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
 test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });
+test("a slot of an open type, or around a function, counts by its type", () => { assert.equal(check(functionHolders(), withLibrary), 2324); });
