@@ -586,8 +586,6 @@ export class PatternMistake {
     readonly reason: string;
 }
 export function readPattern(text: string): PatternMistake | null;
-export function lowerText(text: string): string;
-export function upperText(text: string): string;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

@@ -26,7 +26,6 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/runtime.mjs`, `bootstrap/runtime.json` | the platform files of the released compiler and their digests | |
 | `bootstrap/integrity.mjs`, `scripts/check-dist.mjs` | that `dist` was built from these sources | |
 | `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |
-| `scripts/letters.mjs` | writes `src/evaluate/letter-rows.ts` | |
 | `scripts/check-portable.mjs` | a check of the sources by an installed package | |
 | `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/CHAPTER` has packages that stand in for those of npm. | |
 | `test/projects/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |

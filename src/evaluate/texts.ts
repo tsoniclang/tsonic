@@ -23,17 +23,17 @@ import { Scalar, truth } from "../types/value.js";
 import type { Account } from "./account.js";
 import { isUnion, valueOf, zeroOf } from "./constants.js";
 import { numberIn, numberText } from "./digits.js";
-import { lowerText, upperText } from "./letters.js";
 import { give, present, Spot, take, elementAt, lentConstant, inputOf, resultOf } from "./location.js";
 import { countAt, location } from "./lists.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { Cell, ConstantPlace, plainCell, PositionValue, TextValue, type Value, placeOf, type Location } from "./value.js";
 
-// Whether the call is an operation that this file has.
+// Whether the call is an operation that this file has. The other two need tables of a platform.
 export function ofText(call: Call): boolean {
     const target = call.target;
-    return is<BuiltInTarget>(target) && target.operation.family.same(familyText);
+    if (!is<BuiltInTarget>(target) || !target.operation.family.same(familyText)) return false;
+    return !target.operation.same(builtUpper) && !target.operation.same(builtLower);
 }
 
 function width(scalar: uint32): uint32 { return scalar < 0x10000 ? 1 : 2; }
@@ -354,8 +354,6 @@ class TextCall {
         if (operation.same(builtStart)) return this.at(machine, source, text, 0);
         if (operation.same(builtEnd)) return this.at(machine, source, text, size);
         if (operation.same(builtTrim)) return this.words(machine, source, account, trimmed(text));
-        if (operation.same(builtUpper)) return this.words(machine, source, account, upperText(text));
-        if (operation.same(builtLower)) return this.words(machine, source, account, lowerText(text));
         if (operation.same(builtToBytes)) return this.bytes(machine, source, account, text);
         if (operation.same(builtParse)) return this.numbered(machine, source, account, text);
         if (operation.same(builtSlice)) return this.slice(machine, source, account, text);

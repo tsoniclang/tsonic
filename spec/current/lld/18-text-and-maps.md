@@ -28,7 +28,7 @@ State: built for JavaScript.
 
 **Exact rules**
 - `find("")` gives the place where the search begins. `split("")` fails. `slice(p, q)` with `q` before `p` fails.
-- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized. The version of Unicode is 17.0 on every platform. A platform that can have another one, or other rules, brings a table for the difference, and a program has it only if it uses `upper` or `lower`. A new version of Unicode is a change of this part. `trim` does not depend on the version of a platform: the compiler and each runtime have the 25 characters written down. A pattern does ([part 19](19-regular-expressions.md), section 2).
+- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized. One version of Unicode is fixed for all platforms with each version of Tsonic. A platform that has another one, or other rules, brings its own table for the difference.
 - `compare` goes by scalar values, also where the platform stores UTF-16.
 - `parse` reads the whole text: a sign, digits, and for `float32` and `float64` a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
 - Numbers as text: whole numbers are exact, also with 64 bits. `float32` uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
@@ -148,7 +148,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **`"a".code`** is a constant. The text has to be known in the checked body: a literal, or a `const` of the body with one. A constant of a module is not known there. Otherwise, and with another number of characters, the report is TEXT01.
 
-**Evaluation.** The compiler does all operations of this part. `evaluate/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in UTF-16. It cannot be a constant of a module, because its number would differ between platforms.
+**Evaluation.** The compiler does all operations of this part, with two exceptions: `upper` and `lower` need the tables of Unicode, which are part of a platform, so a constant that needs them is CONST03. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in UTF-16. It cannot be a constant of a module, because its number would differ between platforms.
 
 **A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
 
@@ -245,6 +245,6 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 
 ## 8. Proof
 
-1. The same programs with `é`, `😀` and combined characters on every platform give the same output, also for `upper`, `lower`, numbers as text and the order of a map. For `upper` and `lower` there is one digest of what every character becomes, alone and beside a `Σ`. The evaluation and each runtime must have it, on the oldest and on the newest version of the platform.
+1. The same programs with `é`, `😀` and combined characters on every platform give the same output, also for `upper`, `lower`, numbers as text and the order of a map.
 2. A refused case for each operation with two texts.
 3. A program written by hand for the platform for each of: searching a text, a parser with positions, joining 100,000 parts, counting words with a map, a map with many removals. Ours has to come close, and the numbers are recorded. What is allowed is in the workspace policy.

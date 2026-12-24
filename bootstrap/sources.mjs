@@ -17,7 +17,7 @@ export const sources = [
     "evaluate/flags.ts",
     "evaluate/frame.ts", "evaluate/lists.ts", "evaluate/location.ts", "evaluate/machine.ts", "evaluate/maps.ts",
     "evaluate/memory.ts",
-    "evaluate/letter-rows.ts", "evaluate/letters.ts", "evaluate/outcome.ts", "evaluate/parts.ts", "evaluate/release.ts", "evaluate/result.ts", "evaluate/run.ts", "evaluate/source.ts", "evaluate/texts.ts",
+    "evaluate/outcome.ts", "evaluate/parts.ts", "evaluate/release.ts", "evaluate/result.ts", "evaluate/run.ts", "evaluate/source.ts", "evaluate/texts.ts",
     "evaluate/transfer.ts", "evaluate/value.ts",
     "flow/deltas.ts", "flow/facts.ts", "flow/paths.ts", "flow/regions.ts", "flow/routes.ts", "flow/seeds.ts",
     "instances/active.ts", "instances/answers.ts", "instances/checks.ts", "instances/kept.ts", "instances/keys.ts", "instances/members.ts", "instances/normalize.ts", "instances/numbers.ts",

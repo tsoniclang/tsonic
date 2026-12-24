@@ -28,8 +28,6 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/lists | the operations of a list, and the release of its elements one by one | releasing one element |
 | evaluate/texts | the operations of a text and a position, and joining | how a number is written |
 | evaluate/digits | a number as text, with the fewest digits, and a number from a text | texts of other values |
-| evaluate/letters | a text in upper or lower case | which letters change |
-| evaluate/letter-rows | which letters change, and what decides about the last `Σ` of a word, for Unicode 17.0. `scripts/letters.mjs` writes this file. | |
 | evaluate/call | targets, entering and leaving a frame | |
 | evaluate/release | release steps, hooks and parts | deciding what is released |
 | evaluate/control | blocks, scopes, loops, protected regions, and a departure on its way | |
