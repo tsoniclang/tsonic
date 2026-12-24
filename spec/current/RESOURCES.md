@@ -10,8 +10,9 @@ An initialized owner that still exists at scope exit is released exactly
 once there, including early return, break, continue and failure. Named
 owners are released in reverse binding order. Unnamed expression temporaries
 are released in reverse acquisition order at the end of the full expression
-unless ownership passed on. An assignment evaluates the new value first and
-then releases the old one. Assignment does not reorder bindings. Moving
+unless ownership passed on. An assignment evaluates the new value, releases
+the old one, and then installs the new one. A target may install it first
+where nobody can see that. Assignment does not reorder bindings. Moving
 a value changes who owes release; it never schedules two releases.
 
 A class can declare one `@drop` method. The method has signature
@@ -80,7 +81,7 @@ maps release what they own.
 | an array, a list or a map ends, or is replaced as a whole | every element, from the last to the first |
 | `list.clear()`, `map.clear()` | the same |
 | `list.resize(count, value)` with a smaller count | the elements from the last one down to position `count`. The others are not touched. |
-| `list[i] = value`, `map.set(key, value)` for a key that is there | the old element or value. The place in the order stays. |
+| `list[i] = value`, `map.set(key, value)` for a key that is there | the old element or value, before the new one is installed. The place in the order stays. |
 | `list.pop()`, `list.remove(i)`, `map.remove(key)` | nothing. The caller owns the value that comes out. The later elements of a list move down by one place and keep their order. |
 | `list.add(value)`, `list.reserve(count)`, growing with `resize` | nothing. Existing elements can get another address. That is not an end of their life and runs no hook. |
 
@@ -99,16 +100,15 @@ can fail if the value owns a task or a sequence, a function or an interface
 value, of which nobody knows what it owns, or a value whose hook releases
 such a thing. No other release can fail.
 
-The error goes the way of any other error. The rest of what the same
-operation or scope releases is still released, in the same order. Then the
-scopes around it end, and the nearest `catch` around the release gets the
-error. A release that fails while an error is on its way replaces that
+The operation is complete nevertheless, and the rest of what it or its scope
+releases is still released, in the same order. Only then the error goes on
+like any other: the scopes around it end, and the nearest `catch` around the
+release gets it. A release that fails while an error is on its way replaces that
 error, so the last one arrives. While a task or a sequence is closed, an
 error passes every `catch` around the place where its body waits, and the
 last one arrives at whoever closes it.
 
-What happened before the release stays. The operation is complete, and a
-handler sees this:
+A handler sees this:
 
 | What releases | What is there |
 | --- | --- |
@@ -141,12 +141,11 @@ function replace(tasks: mut<(Task<void> | null)[]>): boolean {
 If `tasks[0]` holds a task of `work()` that still waits, `null` takes its
 place, closing it fails, and the handler finds `null`.
 
-An implementation may store the new value before it releases the old one, or
-empty the list before it releases the elements. Nobody can see the
-difference: the operation has the place for itself, so nothing that runs
-during the release can reach it. The order of the releases among each other
-can be seen, and so can the value being evaluated before the first of them.
-Neither may change.
+The operation has the place for itself, so nothing that runs during the
+release can reach it. That is why nobody can see whether a target has stored
+the new value already. The order of the releases among each other can be
+seen, and so can whether the new value was evaluated before them. A target
+keeps both.
 
 ## Failure and control flow
 
