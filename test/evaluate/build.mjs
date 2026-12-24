@@ -130,12 +130,17 @@ class Code {
         client.scoped(this.draft, mark);
         return mark;
     }
+    // Each block is one scope, and the error of the handler belongs to the one of the handler.
     protect(body, handler, finalizer) {
-        const error = handler ? this.error(this.program.text) : -1, pending = finalizer ? this.error(this.program.text) : -1;
-        return this.guard({ body, handler: handler && (() => { handler(error); return error; }), finalizer, pending });
+        const pending = finalizer ? this.error(this.program.text) : -1, scoped = write => () => { this.scope(write); };
+        return this.guard({ body: scoped(body), handler: handler && (() => {
+            let error;
+            this.scope(() => { error = this.error(this.program.text); handler(error); });
+            return error;
+        }), finalizer: finalizer && scoped(finalizer), pending });
     }
     error(type) { return this.slot("errorSlot", type, "value"); }
-    // `handler` gives the slot of its error, which can belong to a scope inside of the handler.
+    // `handler` gives the slot of its error. Each of the three writes one scope.
     guard({ body, handler, finalizer, pending = -1 }) {
         let error = -1;
         this.inside(body);

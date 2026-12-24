@@ -213,8 +213,8 @@ test("each missing field of a new object is a finding, also after a loop", () =>
 
 test("a finalizer can still write a field after the return of a constructor", () => {
     const { slots, store } = writer(5, "result");
-    const body = (inside, after) => ({ slots: [...slots], building: true, operations: [{ kind: "begin", to: 0 },
-        { kind: "protect", body: [...inside, { kind: "return" }], finalizer: after }] });
+    const body = (inside, after) => ({ slots: [...slots], scopes: 3, building: true, operations: [{ kind: "begin", to: 0 },
+        { kind: "protect", body: [{ kind: "scope", mark: 1, body: [...inside, { kind: "return" }] }], finalizer: [{ kind: "scope", mark: 2, body: after }] }] });
     assert.deepEqual(check(body([], store([0, 0], 1)), instances).finds, []);
     assert.deepEqual(check(body(store([0, 0], 1), []), instances).finds, []);
     assert.deepEqual(check(body([], []), instances).finds, ["FIELD01 1 t5.0"]);

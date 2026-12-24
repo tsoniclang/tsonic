@@ -8,6 +8,9 @@ type Logs = Shared<Log>;
 function mark(l: Logs, d: int64): void { l.value.n.store((l.value.n.load() * 10 + d) % 1000000007); }
 class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { mark(this.l, this.d); } }
 function take(r: owned<R>): void { }
+class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }
+function see(b: Bad): void { }
+function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error("sequence"); } }
 `;
 
 // The return, and what fails on its way out. `d` gives the next digit.
@@ -16,6 +19,9 @@ const leaves = [
     ["task outside of a loop", d => `const t = start(); while (true) { const m = new R(l, ${d()}); return new R(l, ${d()}); }`],
     ["task inside of a scope", d => `const m = new R(l, ${d()}); { const t = start(); return new R(l, ${d()}); }`],
     ["temporary", d => `const t = start(); return pass(start(), new R(l, ${d()}));`],
+    ["sequence", d => `for (const x of steps()) { const m = new R(l, ${d()}); return new R(l, ${d()}); } throw new Error("no step");`],
+    ["drop method", d => `const b = new Bad(); return new R(l, ${d()});`],
+    ["closure", d => `const b = new Bad(); const g = move((): void => see(b)); return new R(l, ${d()});`],
     ["on one path", d => `const t = start(); if (n > 0) { return new R(l, ${d()}); } return new R(l, ${d()});`],
 ];
 
