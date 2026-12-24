@@ -15,7 +15,7 @@ export async function example(): Task<int32> {
 
 `Task<T>` is not a JavaScript promise.
 
-- A call runs the function up to the first `await`. The rest runs later.
+- A call runs the function up to the first `await`. The rest runs when the task there has ended. Whether other tasks run before it depends on the target, so do not rely on their order.
 - A task has one owner, and its result is taken once. `await` uses the task up.
 - An error in the function appears at the `await`.
 - A task that is dropped is stopped. Its variables are cleaned up and its `finally` blocks run.

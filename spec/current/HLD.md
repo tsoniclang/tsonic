@@ -184,7 +184,7 @@ The plan lists every owner that ends, also one without a cleanup method, and mar
 
 Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
 
-Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
+Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/walk`) defines execution order. Nothing else does.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
@@ -292,7 +292,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Merge). Nowhere else.
-6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
+6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the same in every compiler, because each has to accept the same programs. It is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
 

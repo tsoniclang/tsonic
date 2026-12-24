@@ -237,6 +237,7 @@ To do work on another thread, a program sends the inputs and starts the task the
 
 - A dispatcher that does not guarantee the owner thread is not enough. On .NET this excludes a `SynchronizationContext` of which nothing more is known: its `Post` may use a thread of the pool.
 - Entries go on in the order in which they arrive. A task that ends resumes the one that awaits it on the same thread and needs no entry from outside.
+- **An `await` of a task that has ended** goes on at once where the platform does so, as on .NET. On JavaScript it goes on in the order of that platform. Whether other tasks run in between depends on the target, and a program must not rely on it.
 - If something that a task waits for ends on another thread, that thread puts one entry into the queue and then wakes the loop if it sleeps. Whoever adds the entry is the one who wakes. The test for an empty queue and the start of the sleep are one step for the queue, so no entry is missed.
 - **What the entry carries** can be given to another thread: the native result or error in a form for which the library says so. If there is no such form, the operation is completed on the owner thread itself. A value of the language that is not `Sendable`, such as `Stats`, is made from the entry on the owner thread, and is used and released only there. The contract of the operation says in its `protocol` which of the two it is.
 
