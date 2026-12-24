@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-State: built for JavaScript. Not built: an engine for another platform. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
+State: built for JavaScript. Not built: an engine for another platform. This part has the syntax, the types and the JavaScript target. The engine of another target has its design in the repository of that target.
 
 ## 1. What a program writes
 
@@ -45,7 +45,6 @@ State: built for JavaScript. Not built: an engine for another platform. This par
   - `\p{…}` for the 4803 characters that are new in 17.0. `/^\p{L}$/` does not match `𖺠` (U+16EA0).
   - `\p{…}` for some characters that both versions know. In 16.0, `Extended_Pictographic` has 672 characters more, for example `★`. `ʕ` (U+0295) is a lower case letter. 39 marks are not `Diacritic`, and some marks have other values of `Script_Extensions`.
   - A letter with `i`, if its other case is new. `/^𖺠$/i` does not match `𖺻`.
-  - A new letter in the name of a group.
 - **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
 
 ## 3. The frontend
@@ -72,7 +71,9 @@ State: built for JavaScript. Not built: an engine for another platform. This par
 | File in tsonic/src | Owns | Excludes |
 | --- | --- | --- |
 | patterns/characters | which characters a name and a class of characters can have | the source of a program |
-| patterns/properties | the names for `\p{…}` of the edition | the characters that have them |
+| patterns/properties | whether a name for `\p{…}` belongs to the edition | the characters that have it |
+| patterns/property-names | the names themselves, one text for each kind, without an import | |
+| patterns/name-rows | which characters begin a name and which go on with it, for Unicode 15.1. `scripts/letters.mjs` writes this file. | |
 | patterns/pattern | the text and the flags of a pattern, and a mistake with its place and reason, as data | whether a pattern is right |
 | patterns/flags | the flags and what is wrong with a letter | the pattern |
 | patterns/reader | the grammar of a pattern, and the first mistake with its place | matching |
@@ -110,7 +111,7 @@ All inputs are lent for reading, except the number of a group, which is given. T
 
 ## 5. Other platforms
 
-One engine, written in Tsonic, for .NET, Mojo and Rust. It has the same reader for the grammar. It has the tables of Unicode 17.0 itself and asks no platform for them. Its tests run each pattern of a common list, and random ones, on JavaScript and on the platform, and compare matches, groups and positions. A program without patterns does not contain it. Until it exists, a target reports the first pattern of a program as not supported, with its place.
+Each other target has an engine of its own that is written for its platform. It works on the units that a text has there, for example UTF-16 on .NET and bytes on Mojo. All of them have the same reader for the grammar (section 3). Each has the tables of Unicode 17.0 itself and asks no platform for them. The tests of an engine run each pattern of a common list, and random ones, on JavaScript and on the platform, and compare matches, groups and positions. A program without patterns does not contain the engine. Until it exists, a target reports the first pattern of a program as not supported, with its place.
 
 ## 6. Proof
 

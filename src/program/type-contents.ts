@@ -100,4 +100,9 @@ export class TypeContents {
     // The group of types that contain each other, or null if a value of the type owns no other value of it. A field leads
     // back to its class if the type of the field has the same group.
     group(type: TypeId): uint32 | null { return this.circles.of(type.position); }
+
+    // From each type to those that own a value of it.
+    owned(): borrow<Graph> { return this.found.owned; }
+    // The same, and also to those that have a loan of it or refer to it without owning it.
+    named(): borrow<Graph> { return this.found.named; }
 }

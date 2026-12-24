@@ -267,17 +267,18 @@ To do work on another thread, a program sends the inputs and starts the task the
 
 - A dispatcher that does not guarantee the owner thread is not enough. On .NET this excludes a `SynchronizationContext` of which nothing more is known: its `Post` may use a thread of the pool.
 - Entries go on in the order in which they arrive. A task that ends resumes the one that awaits it on the same thread and needs no entry from outside.
+- **An `await` of a task that has ended** goes on at once where the platform does so, as on .NET. On JavaScript it goes on in the order of that platform. Whether other tasks run in between depends on the target, and a program must not rely on it.
 - If something that a task waits for ends on another thread, that thread puts one entry into the queue and then wakes the loop if it sleeps. Whoever adds the entry is the one who wakes. The test for an empty queue and the start of the sleep are one step for the queue, so no entry is missed.
-- **What the entry carries** can be given to another thread: the native result or error in a form for which the library says so. If there is no such form, the operation is completed on the owner thread itself. A value of the language that is not `Sendable`, such as `Stats`, is made from the entry on the owner thread, and is used and released only there. The contract of the operation says in its `protocol` which of the two it is.
+- **What the entry carries** can be given to another thread: the native result or error in a form for which the library says so. If there is no such form, the operation is completed on the owner thread itself. A value of the language that is not `Sendable`, such as `Stats`, is made from the entry on the owner thread, and is used and released only there. The backend knows which of the two it is from the type and its link, and leaves the operation out if neither is possible.
 
 **Closing, and what arrives late.** Closing runs on the owner thread. An operation outside that has not ended yet has a record with two owners, the task and the library. Its state changes once, from waiting to either *arrived* or *closed*, and this change decides the race:
 
 | First | Then |
 | --- | --- |
 | the result arrives | The task owns it. If the task is closed before it goes on, closing releases the result on the owner thread. |
-| the task is closed | The task goes on with its closing and does not wait. A result that arrives later finds the record closed. The body of the program never sees it. It is released on the owner thread by the loop, or by the library on its own thread if the `protocol` says that this is allowed. |
+| the task is closed | The task goes on with its closing and does not wait. A result that arrives later finds the record closed. The body of the program never sees it. It is released on the owner thread by the loop, or by the library on its own thread if the type can change its thread. |
 
-**The end of a loop.** After the last task of the thread has ended or was closed, the loop takes no new entries for the program. What is in the queue then has a closed record and is released. A late result for which no loop is left is released by the library as its `protocol` says. An operation whose result can only be released on the owner thread keeps the loop until it has arrived. For the first thread the rules of [part 15](15-iteration-and-async.md#a-main-that-waits) hold as well.
+**The end of a loop.** After the last task of the thread has ended or was closed, the loop takes no new entries for the program. What is in the queue then has a closed record and is released. A late result for which no loop is left is released by the library on its own thread, if the type can change its thread. An operation whose result can only be released on the owner thread keeps the loop until it has arrived. For the first thread the rules of [part 15](15-iteration-and-async.md#a-main-that-waits) hold as well.
 
 **Without a loop.**
 
@@ -350,6 +351,13 @@ An `Invocation` therefore has two nodes: the one that gets the result and the ca
 UNSAFE03 uses the values that typing knows. If the value is only known in an instance, `instances/checks` finds it like a shift that is too large. For this the call and its arguments keep their own origins. Only the result has that of the whole `unsafe(…)`.
 
 **Facts at the two ends.** The change of a `mut` input is applied when the call is finished. From the facts after the arguments, the column for an error is applied and goes to `routeError` if the operation may fail. Then the facts are put back and the column for success is applied. A call of an external operation that cannot fail is no edge of failure.
+
+**An operation that ends later.** Its result is a `Task<T>`, an `AsyncSequence<T>`, or contains one. No fact says so, because no rule of the check depends on it. Two duties hold for every such operation of a library and of a native file, on every target:
+
+- It gives a result or an error once. An error at the call itself is an error of the call, and one that comes later is an error of the task.
+- It keeps no loan of an input after the call. What it needs later is an `owned` input or a copy. Nobody can check this in a native file, so it is a duty of its author. If a type of the platform shows such a loan, the reader leaves the operation out.
+
+What the backend guarantees in return, also for a close and for a result that arrives late, stands in [section 6](#a-task-stays-on-its-thread). Closing never waits for the operation and does not have to stop it. A program that has to know that it has ended waits for the task.
 
 **In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each application of an operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
 

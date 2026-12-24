@@ -4,7 +4,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 
 | Part | Contents | File | State |
 | ---: | --- | --- | --- |
-| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | built, except the [answers that the next backends need](00-core-and-program.md#answers-that-the-next-backends-need) |
+| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | built |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) | built |
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | built, except [more operators and loops](02-functions.md#8-more-operators-and-loops) |
 | 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) | built |
@@ -18,7 +18,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | built for JavaScript |
 | 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | built |
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | built for JavaScript |
-| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of npm packages |
+| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of Node |
 | 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built for JavaScript |
 | 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | built for JavaScript |
 | 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built for JavaScript |
@@ -28,6 +28,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 21 | the command line | [21-command.md](21-command.md) | built for JavaScript |
 | 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
+| 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | built |
 

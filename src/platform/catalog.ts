@@ -94,10 +94,8 @@ function strings(begin: Begin, operation: Operation): void {
 }
 
 function unicode(begin: Begin, operation: Operation): void {
-    begin("platform/unicode.ts",  "platform-unicode-2", "uint32, mut", true,
+    begin("platform/unicode.ts",  "platform-unicode-3", "uint32, mut", true,
         "export @reference class TextPieces { private constructor() {} }\n");
-    operation("export declare function unicodeStart(scalar: uint32): boolean;", read, infallible);
-    operation("export declare function unicodeContinue(scalar: uint32): boolean;", read, infallible);
     operation("export declare function createText(): TextPieces;", none, mayFail);
     operation("export declare function appendText(output: mut<TextPieces>, part: string): void;", writeRead, mayFail);
     operation("export declare function appendScalar(output: mut<TextPieces>, scalar: uint32): void;", writeRead, mayFail);

@@ -128,7 +128,7 @@ A program that waits for something begins with a `main` that gives a task:
 - **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
 - **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same text on the error output and the same code.
 - **The end.** Every task has an owner. So after `main` has ended, with or without an error, no task of the program is left. Nothing is stopped by force. What a library keeps open itself, such as a server of Node, keeps the program alive to the same extent as after a `main(): void`.
-- **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. Node ends such a program with code 13. The clean-up of the program is not promised then.
+- **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. The clean-up of the program is not promised then.
 - The task goes on through the ordinary loop of the target (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
 
 | Layer | What changes |
@@ -171,7 +171,7 @@ A program that waits for something begins with a `main` that gives a task:
 - One item is asked for at a time. The next one is not prepared early.
 - Every step of the loop is a suspension with all its rules: no loan, no lock and no value that must be finished lives across it.
 - Items own what they contain. An item with a loan, or one that must be finished, is refused, also after type arguments are put in. For a plain `Sequence` of items that must be finished, the rule is: the loop has to finish each item, and leaving the loop early is refused, because the items that are left could not be finished.
-- Closing the loop ends the waiting. Whether the work of a library stops too, says its `protocol` (part 14). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
+- Closing the loop ends the waiting. The work of a library can go on, and what it still gives is released ([part 9](09-concurrency.md#a-task-stays-on-its-thread)). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
 - `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - The states and their owners:
 

@@ -143,7 +143,13 @@ An `OpenNumber(type, whole, single, double)` belongs only to a template as well.
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
 
-An owned input gives an owned result. A read loan gives a read loan. The backing cannot change during that loan, so a target may lend a converted value for its duration. A loan for change must preserve storage and cannot pass through `Widen`.
+An owned input gives an owned result. A loan for change must keep its storage and cannot pass through `Widen`.
+
+A loan for reading gives a loan for reading. It names which arm is there and lends the value of this arm where it is:
+
+    function either(x: A): borrow<A | B, x> { return x; }
+
+No union has to exist anywhere, and the arm cannot change while the loan lives. The loan refers to the original, because a program can see which value it is: a `@reference` object has an identity, and an `Atomic` or a `Mutex` behind `A | B` has to be the one that was lent. A target may put a copy there only if no program can tell it from the original, as for a number. If the arm is an interface or a function, its loan is that of every interface value or function: the object that was lent, with its functions. So a `Tile` that implements `Shape` can be lent as `Shape | B`, although no interface value is stored anywhere. How a loan names the arm belongs to the target: a native one can keep a number beside the loan of the value.
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. The [`replace value`](17-arrays.md#7-the-frontend) of the language does the same with the loan that is its first input: it writes the whole place and passes the loan on to nobody. While the loan lives, no other access can change the place or the path to it. Until the `Write` others can read the place, because the loan [waits](03-ownership.md#a-loan-that-waits). A target needs no storage for this loan. It reads and writes the original place directly.
 
@@ -222,6 +228,8 @@ In a function that acquires `n` owners and can leave after each one, the list of
     const c = open(3);      // b, then the list of the line above
 
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
+
+**Any length.** A chain of any length can be released: the release of a type that can contain itself uses no native stack that grows with the depth. Order, exactly once and errors are those of nested releases. Closing a task or a sequence is a call, so a chain of tasks in which each one waits for the next is as long as the stack allows. [Part 24](24-native-targets.md#8-releases) gives the types that this concerns.
 
 **Releases that fail.** An operation of the source in a cleanup method cannot let an error out (DROP03). Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies, and so can a cleanup method that closes one. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
 
@@ -493,25 +501,9 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 **Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
 
-### Answers that the next backends need
+### What only a native target asks
 
-The designs of the targets .NET and Mojo ask the questions below, and none of the answers to them is built. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
-
-Each one is built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
-
-| Question | Answer |
-| --- | --- |
-| What is filled at each way out, also at a close? | all slots with their flags, the pending exit and the releases that are left, for every type. A backend leaves out what costs nothing on its platform. |
-| What lives across a suspension? | `live`, and in addition the flags that are read later, the sequence of a loop or of `yield*`, and for a loan of a temporary or [of a loop](09-concurrency.md#loops-that-wait) the place from which it is made again. The slots in that place, such as an index, live across the suspension as well. |
-| Who made this task or sequence? | the one call that fills the slot, or unknown |
-| Which functions can start a task? | yes or no for each instance and for the body of each arrow, with everything that it calls and every release in it, transitively. A call or a release through a function type or an interface always counts as yes, so that both sides of it agree. This includes an ordinary body that only releases an interface value that it owns. |
-| Which functions that wait contain themselves? | the groups |
-| Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
-| Which releases can come back to the same type? | the groups of types, also through a function value, an interface value and a `Shared` |
-| Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |
-| Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts, and a `Weak` counts as an owner. |
-
-What `tsonic-js` has and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: the choice of releases, the comparison of links, and the runner of the shared cases.
+Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
 
 **Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 

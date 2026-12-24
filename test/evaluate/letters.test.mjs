@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { letterRows, version } from "../../scripts/letters.mjs";
+import { letterRows } from "../../scripts/letters.mjs";
+import { version } from "../../scripts/unicode.mjs";
 import { lowerText, upperText } from "../owners/client.mjs";
 import { expected, letterDigest } from "./letter-digest.mjs";
 
