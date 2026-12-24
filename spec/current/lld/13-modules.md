@@ -121,7 +121,7 @@ What is compared:
 | class | the declaration itself, see below; type parameters, also whether an argument can be `void`, and their [defaults](../GENERICS.md#default-types); public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it, and the names of the inputs of a public constructor; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
 | interface | type parameters with their defaults, and requirements |
 | alias | type parameters with their defaults, and the type |
-| constant | the type and the value |
+| constant | the type and the value. The same for a public constant of a class that is exported |
 | something passed on from another module | the declaration |
 
 - **A class that `p.ts` declares is declared by `p.t.ts` itself**, with the same declared name. Another export name is no difference, and neither is a second one. If the file of the target passes on a class of another module or declares it under another name, that is LINK08 at its export, related to the class in `p.ts`. Interfaces, aliases, functions and constants can come from another module. If `p.ts` passes the class on itself, the last row counts.
@@ -198,6 +198,37 @@ The work is one unit for each name and each file that is asked. A file without a
 | names/stars (not built) | the names that a `*` passes on, LINK11, and two `*` with one name | what a name means, which is in `names/links` |
 
 **Proof:** types, values and functions with several declarations; a `*` behind a `*`; two ways to the same declaration; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
+
+### Constants of a class
+
+State: not built.
+
+    export class Math {
+        static readonly PI: float64 = 3.141592653589793;
+        static readonly TAU = Math.PI * 2;
+        private static readonly steps: uint32 = 64;
+    }
+    const area = Math.PI * r * r;
+
+- **It is a constant of the module that has its name inside the class.** What holds for a `const` of a module holds for it: which types it can have, that the compiler works out the value, that the type can be left out, that the order of the declarations does not matter, CONST01 and CONST02 for a circle, and that nobody can write to it. There is no second rule for any of this.
+- **Form.** `static readonly name: T = value;` or without `: T`. `private` or `public` can stand before it, and the two words have this order, as in TypeScript. The value is always there. A static field without `readonly` or without a value stays refused (SYN06): the language has no variables of a module, and a class is no way around this. An interface has none, and a decorator cannot stand before one.
+- **Access** is `Math.PI`, also inside of the class, as for a static function. The name alone is BIND04, `value.PI` and `this.PI` are FIELD04. A `private` one is FIELD02 outside of the class.
+- **Names.** Constants and static functions share the names of a class: a second one is BIND01. A field or a method can have the same name, because it is reached through a value.
+- **Behind a module** it is `n.Math.PI`, if `n` is `import * as n`.
+- **Where a constant of a module can stand,** it can too: in `comptime`, as the case of a `switch`, and as a static argument. In the place of a type it is written with the same point: `uint8[Packet.size]`. There a name has one point, so a class behind an `import * as` is imported by its name.
+- **A class with type parameters** has one constant for all its types, `Box.limit`, as it has one static function. The type parameters of the class are not visible in the constant (BIND04). **Reason:** a value for each `T` would have to be worked out for each instance, and a constant of a module has no such thing.
+- **Export.** It is seen with the class and has no export of its own. If the class is exported, a public one counts as an exported constant in a file for all targets (F1 to F5).
+- **A class without a body** (`declare class`) has none. TypeScript does not permit a value there. A property of a class of a platform is a method that reads it ([part 14](14-descriptions.md), section 7), and a value that a library knows can stand in a class of its own.
+- **The AST of a class** ([part 22](22-ast.md)) does not show it, as it does not show static functions.
+
+**How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. So typing, evaluation, `core` and the backends see a constant of a module and get nothing new. In `Program.constants()` it has its module and the name `PI`. Two constants of one module can have the same name there, so a target gives names of its own, as it does for the functions of two classes.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| syntax/members | the form, and what is refused in it | what a value can be |
+| names/class-constants (not built) | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
+
+**Proof:** a number, a text, an array, an object of the class itself; without a written type; from another constant of the class, of another class and of the module, before and after it; both circles; `private` from inside, from outside and from another class of the module; a static function, a field and a method with the same name; a local that hides the class; in `comptime`, as a size, as a static argument, as a case; through `import`, `import * as`, `export { } from` and a library; a class with type parameters, and a constant that names one; two classes with the same name for a constant; a write, `mut` and `move`; a file for all targets with another value; each refused form.
 
 ## 6. Finding a library name
 

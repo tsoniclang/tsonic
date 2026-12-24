@@ -209,6 +209,7 @@ export class Box<T> implements Shape, Table<T> {
     private readonly count: uint32;
     constructor(item: owned<T>) { this.item = move(item); }
     private static make(): int32 { return 1; }
+    static readonly limit: uint32 = 16;    // not built
     public async wait(this: owned<Box<T>>): Task<void> { }
     *items(): Sequence<int32> { }
     static [operators.add](left: Box<int32>, right: Box<int32>): Box<int32> { return left; }
@@ -253,9 +254,9 @@ function statements(x: Cat | Row | null): void {
         case is<Cat>:
         case has<{ name: string }>: { }
         case null: return;
-        default: n = 3;
+        default: return;
     }
-    switch (n) { case 1: case -2: return; case limit: n = 3; default: }    // not built
+    switch (n) { case 1: case -2: return; case limit: return; default: }    // not built
     n++; ++n; n--; --n; n **= 2; n >>>= 1;    // not built
     a.b[f()] ??= c; ready &&= f(); ready ||= f();    // not built
     n += 1; n -= 1; n *= 2; n /= 2; n %= 2; n &= 1; n |= 1; n ^= 1; n <<= 1; n >>= 1;
@@ -298,6 +299,9 @@ class A extends B { }
 abstract class A { }
 class A { size: int32 = 1; }
 class A { static size: int32; }
+class A { static size: int32 = 1; }
+class A { static readonly size: int32; }
+declare class A { static readonly size: int32 = 1; }
 class A { get size(): int32 { return 1; } }
 class A { size?: int32; }
 class A { #size: int32; }
@@ -370,7 +374,7 @@ const a = import("./a.ts");
 | --- | --- |
 | Files | The module forms above. Named exports only, and `export *` for [all names of a module](lld/13-modules.md#passing-on-all-names). An exported value is a `const`. Declarations without a body, which are `declare function` and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
 | Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
-| Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
+| Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods, static functions including the operator slots, and [constants of the class](lld/13-modules.md#constants-of-a-class) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
 | Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
