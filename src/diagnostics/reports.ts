@@ -168,11 +168,12 @@ export class Reports {
     hasErrors(): boolean { return rowCount(this.findings) !== 0; }
     findingCount(): uint32 { return rowCount(this.findings); }
 
+    // Also in a trial. The places are dropped with their findings.
     attachRequests(this: mut<Reports>, first: uint32, sites: owned<List<Span>>): boolean {
         const count = rowCount(sites);
         const end = rowCount(this.findings);
         if (first === end) return true;
-        if (first > end || count === 0 || this.flowDepth !== 0) throw new Error("Invalid specialization findings");
+        if (first > end || count === 0) throw new Error("Invalid specialization findings");
         for (let position = first; position < end; position += 1) {
             const span = rowAt(this.findings, position).span;
             const previous = rowAt(this.findings, position).trailCount();
