@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript, except [section 10](#10-an-input-for-the-remaining-arguments), which is proposed.
+State: built for JavaScript, except [section 10](#10-an-input-for-the-remaining-arguments), which is not built.
 
 ## 1. Three forms
 
@@ -213,7 +213,7 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 
 ## 10. An input for the remaining arguments
 
-State: proposed. Not decided and not built.
+State: not built.
 
 ```ts
 function sum(...values: Slice<int32>): int32 {

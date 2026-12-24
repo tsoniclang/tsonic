@@ -117,10 +117,10 @@ What is compared:
 
 | Export | Has to be the same |
 | --- | --- |
-| function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, whether the last one takes the [remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments) (proposed), result with its origins. Names of inputs can differ. |
-| class | the declaration itself, see below; type parameters, also whether an argument can be `void`, and their proposed [defaults](../GENERICS.md#default-types); public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it, and the names of the inputs of a public constructor; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
-| interface | type parameters with their proposed defaults, and requirements |
-| alias | type parameters with their proposed defaults, and the type |
+| function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, whether the last one takes the [remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments), result with its origins. Names of inputs can differ. |
+| class | the declaration itself, see below; type parameters, also whether an argument can be `void`, and their [defaults](../GENERICS.md#default-types); public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it, and the names of the inputs of a public constructor; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
+| interface | type parameters with their defaults, and requirements |
+| alias | type parameters with their defaults, and the type |
 | constant | the type and the value |
 | something passed on from another module | the declaration |
 

@@ -23,7 +23,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
 | typing/equations | Equations between two types, and the solution so far with the source of each | Choosing the member of a union |
-| typing/claims (proposed) | What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters | Whether a claim is right, in which choice it is asked |
+| typing/claims | What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters | Whether a claim is right, in which choice it is asked |
 | typing/unions | What the members of a union in a parameter say about those of the argument, and what they leave | Binding a parameter to what is left |
 | typing/inference | The solution of one call: functions that wait, unions and defaults, in their order | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
@@ -88,7 +88,7 @@ Arguments independent of context are a common prefix of the candidates' work. Sc
 
 ### Types from claims
 
-State: proposed. Not decided and not built.
+State: not built.
 
 The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidates` makes the choice at most twice. `typing/inference` has the mark whether it can ask `typing/claims`. The first choice never sets it. The second one begins only if no candidate was applicable, and not after a tie, a finding behind the choice, or a limit. With one candidate it is the same: first without claims, then with them. If the second one fails too, the finding is that of the first, except that CALL06 names the claims that were possible.
 
@@ -100,7 +100,7 @@ The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidate
 
 ### The order of the choices
 
-State: proposed. Not decided and not built.
+State: not built.
 
 | Choice | Functions | Claims |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ A trial asks only about types. These findings are no reason against a candidate,
 
 **Repeated trials.** `choose(x => choose(y => choose(z => …)))` would check the innermost body once for each combination of the outer signatures. The answer depends only on the signature, on the types of the names from outside and on what is known about their values. `Trials` belongs to one function and keeps the answer with the arrow, the signature, and the types and known values of the captured names. What a body gives is kept in the same way, with the types and accesses of its inputs. An answer is used again if all of them are the same. So a body that uses only the arrow next to it is checked a fixed number of times, whatever the depth.
 
-A partial application keeps the original callee, receiver, written count and the signature after substituting the owner and supplied prefix. For example, `read<Box>(box)` where the parameter is `F<T>` first expands `Box<T>` and then matches the argument. A nominal argument alone cannot identify an unwritten `F`. Only a claim that names the constructor can, in the proposed [second choice](#types-from-claims). A parameter that the call has to find is a type of its own (`Variable.asked`) and never the parameter of the declaration. In the body of `two<T, U>` a call `two<U>(y, 5)` has the known type `U` of the caller in the place of `T`, and asks for another `U`. The types found so far go into the pattern through an environment that replaces only what is asked for. Share a work list of pairs of types for one input. Visit a pair at most once and charge before expanding the children. A typed solution fixes the domain of every sibling literal. With only literal evidence, repeated binders must agree on the default domain. Once all equations are solved, form the signature from the original declaration and the complete vector. Fit the literals at their original argument positions.
+A partial application keeps the original callee, receiver, written count and the signature after substituting the owner and supplied prefix. For example, `read<Box>(box)` where the parameter is `F<T>` first expands `Box<T>` and then matches the argument. A nominal argument alone cannot identify an unwritten `F`. Only a claim that names the constructor can, in the [second choice](#types-from-claims). A parameter that the call has to find is a type of its own (`Variable.asked`) and never the parameter of the declaration. In the body of `two<T, U>` a call `two<U>(y, 5)` has the known type `U` of the caller in the place of `T`, and asks for another `U`. The types found so far go into the pattern through an environment that replaces only what is asked for. Share a work list of pairs of types for one input. Visit a pair at most once and charge before expanding the children. A typed solution fixes the domain of every sibling literal. With only literal evidence, repeated binders must agree on the default domain. Once all equations are solved, form the signature from the original declaration and the complete vector. Fit the literals at their original argument positions.
 
 A local with a known immutable scalar has a flow fact on the root of its storage. A move invalidates that fact and an incoming path without the fact precludes static use at a join. A static use of a moved local gives LOCAL01 with the name at the declaration. The operand of a `comptime(…)` takes the value of a constant local from its initializer, so it asks the same fact for each local that it names. In a function with requests the flow therefore keeps a fact for every local whose value is settled, also for a text, and also if the value is not known yet. A runtime parameter or an unknown scalar cannot supply a static argument and gives KIND03.
 

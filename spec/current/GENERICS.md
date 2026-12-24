@@ -203,7 +203,7 @@ type arguments. Supplying it directly instead of `PairWithText` is invalid.
 
 ### Bounds for the arguments of a type constructor
 
-State: proposed. Not decided and not built.
+State: not built.
 
 ```ts
 interface Ordered { rank(): int32; }
@@ -235,7 +235,7 @@ A class with such a bound fits no `typefn` today.
 
 ## Default types
 
-State: proposed. Not decided and not built.
+State: not built.
 
 ```ts
 class Box<T = int32> {
@@ -298,13 +298,13 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    of a declared operator does not wait: it is a fixed array.
    No inference from the desired result alone,
    inversion of arbitrary static computations or guessing a type constructor.
-   Proposed: if no candidate fits, a second choice also reads
+   If no candidate fits, a second choice also reads
    [written claims](#types-from-claims).
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
    value must match exactly, by union inclusion, or by delivery to a
    declared interface as above. Test delivery against a fixed destination,
-   not as a way of guessing generic arguments. In the proposed second choice
+   not as a way of guessing generic arguments. In the second choice
    only a [written claim](#types-from-claims) gives a type. No numeric conversions,
    coercions or optional parameters invented during applicability.
    An arrow missing annotations needs one callable expectation. In a
@@ -330,7 +330,7 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    literal is without a place. Those two tie, so a call that only they
    distinguish is ambiguous. It can become accepted later. A preference that
    changed later would give existing programs another meaning.
-   Proposed: if none of the functions fits, those with an
+   If none of the functions fits, those with an
    [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
    are asked in the same way. One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
@@ -356,7 +356,7 @@ argument is the selection signal, not a cast on the result.
 
 ### Types from claims
 
-State: proposed. Not decided and not built.
+State: not built.
 
 ```ts
 interface Source<T> { next(): T; }
