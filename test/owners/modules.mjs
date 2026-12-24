@@ -47,6 +47,7 @@ export const modules = {
     "types/type-names.ts": "typeName",
     "patterns/pattern.ts": "PatternMistake",
     "patterns/reader.ts": "readPattern",
+    "evaluate/letters.ts": "lowerText upperText",
     "platform/bits.ts": "NumericBits",
     "platform/choice.ts": "Choice",
     "platform/input.ts": "ByteWidth InputBytes",
