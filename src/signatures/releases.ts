@@ -59,8 +59,8 @@ class Owner {
 function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function undecided(kind: Kind): boolean { return kind.same(kindApplication) || kind.same(kindSelf); }
 
-// Goes through everything that a value owns. Each class is read once, whatever its type arguments are, and a type that was
-// asked before is not opened again.
+// Goes through everything that a value owns. Each class is read once, whatever its type arguments are. A type that was asked
+// before is not opened again. A field whose type names no type parameter belongs to the program, so this holds for it too.
 class Search {
     private readonly answers: borrow<PairIndex, answers>;
     private known: PairIndex;
@@ -99,9 +99,10 @@ class Search {
         const position = rowCount(this.owners);
         this.known.insert(declaration.position, 0, position);
         appendRow(this.owners, new Owner(declaration));
+        const types = headers.types();
         for (let at: uint32 = 0; at < bindings.fieldCount(declaration); at += 1) {
             const field = headers.at(bindings.fieldAt(declaration, at));
-            if (is<FieldHeader>(field) && field.access.value()) this.add(position, field.type);
+            if (is<FieldHeader>(field) && field.access.value()) this.add(types.open(field.type) ? position : 0, field.type);
         }
         return position;
     }
