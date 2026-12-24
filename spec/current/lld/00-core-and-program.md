@@ -329,7 +329,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `fails` of the body | can a call of this body end with an error, of an operation or of a release. It is the answer that gives each call of the body its error edge. The errors of a task or a sequence stay inside. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
-| `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)). Not built. |
+| `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)) |
 
 `fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 

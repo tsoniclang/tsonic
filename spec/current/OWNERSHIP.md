@@ -137,8 +137,6 @@ loans and **can** be an ordinary type argument subject to its restrictions.
 
 ### Inputs that are copied
 
-State: not built.
-
 ```ts
 class Counter {
     n: int32;
@@ -373,11 +371,33 @@ function pair(a: Camera, b: Camera): origins<StereoView, { left: a; right: b }> 
 ```
 
 A loan field binds on initialization. Its origin name on a field resolves
-in the class's single constructor signature, not the module. If unambiguous
+in the constructor's signature, not the module. If unambiguous
 omit the name. The same field map applies to a nested view field. Subsequent
 operations on a loan field address its referent, not an assignable reference
 slot. Ordinary `readonly` does not grant mutable access. A stored exclusive
 loan requires mutable access to the containing value to mutate through it.
+
+A class with [several constructors](GENERICS.md#several-constructors) has the
+names of its fields once, and each constructor reads them by itself:
+
+```ts
+class Crop {
+    image: borrow<Image, source>;
+    constructor(source: Image, mask: Image) { this.image = source; }
+    constructor(only: Image) { this.image = only; }
+}
+```
+
+- A name counts for each constructor that has an input with it. Of `a | b`
+  those count that the constructor has.
+- For a constructor that has none of them, the field is as one without a name:
+  the one possible input, or `ORIGIN01` at the field, which names this
+  constructor.
+- A name that no constructor has is `ORIGIN01` at the name.
+
+A loan in a new object comes from the inputs of the constructor that was
+chosen. A type that stands without a call, as in `crop: Crop`, says which
+fields hold a loan and never which constructor made the value.
 
 `origins` is a compile-time annotation on a result (or constructed field),
 not a wrapper. Its map mirrors the **loan-bearing** paths of the returned

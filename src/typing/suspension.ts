@@ -1,18 +1,22 @@
+import { Id } from "../base/id.js";
 import { issueSUSPEND02 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
+import type { Span } from "../source/span.js";
 import type { FunctionModifier } from "../syntax/modifier.js";
 import { suspensionOf } from "../syntax/production.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindNever, kindTask } from "../types/domains.js";
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { Awaiting, type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
+import type { Local, Locals } from "./locals.js";
 import { Yielding } from "./statements.js";
 import { Grant } from "./transfers.js";
 import { shown } from "./interfaces.js";
@@ -21,6 +25,17 @@ import { shown } from "./interfaces.js";
 export function suspension(context: Context): FunctionModifier | null {
     const node = context.arrow ?? context.bindings.definition(context.declaration);
     return suspensionOf(context.bindings.syntax().production(node));
+}
+
+// An async function copies the inputs whose declared types are copied implicitly, so it can use them after an `await`.
+export function ownInputs(context: Context, locals: mut<Locals>, site: Span, reports: mut<Reports>): void {
+    const first = locals.first();
+    for (let position = first; position < locals.parameterCount(); position += 1) {
+        const id = new Id<Local>(position);
+        const input = locals.at(id);
+        if (!input.content.read() || locals.isOmitted(id)) continue;
+        if (supportsCopy(context.headers.types(), input.type, implicitCopy, reports, site)) locals.keep(id);
+    }
 }
 
 // What the sequence consists of, or null if the body cannot yield.

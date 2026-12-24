@@ -79,9 +79,12 @@
         {
           "name": "owned-copies-independent-read-temporaries-3",
           "source": "function take(input:int32,writer:mut<int32>):void{}function run(flag:boolean):void{let value=4;take(flag?value:value,value);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 117, "end": 122, "related": [{ "at": "value", "start": 105, "end": 110 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "owned-copies-independent-read-temporaries-3-lent",
+          "source": "function take(input:int32,writer:mut<int32>):borrow<int32,input>{return input;}function run(flag:boolean):void{let value=4;take(flag?value:value,value);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "value", "start": 145, "end": 150, "related": [{ "at": "value", "start": 133, "end": 138 }] }]
         }
       ]
     },
@@ -96,9 +99,12 @@
         {
           "name": "prior-exclusive-grant-blocks-only-2",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:int32):void{}function run(flag:boolean):void{let value=1;write(value,flag?value:0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 215, "end": 220, "related": [{ "at": "value", "start": 204, "end": 209 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "prior-exclusive-grant-blocks-only-2-lent",
+          "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:int32):borrow<int32,second>{return second;}function run(flag:boolean):void{let value=1;write(value,flag?value:0);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "value", "start": 245, "end": 250, "related": [{ "at": "value", "start": 234, "end": 239 }] }]
         },
         {
           "name": "prior-exclusive-grant-blocks-only-3",
@@ -202,9 +208,12 @@
         {
           "name": "read-coalesce-retains-both-possible",
           "source": "function pair(first:int32,second:mut<int32>):void{}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;pair(input??fallbackValue,fallbackValue);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "fallbackValue", "start": 183, "end": 196, "related": [{ "at": "fallbackValue", "start": 169, "end": 182 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "read-coalesce-retains-both-possible-lent",
+          "source": "function pair(first:int32,second:mut<int32>):borrow<int32,first>{return first;}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;pair(input??fallbackValue,fallbackValue);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "fallbackValue", "start": 211, "end": 224, "related": [{ "at": "fallbackValue", "start": 197, "end": 210 }] }]
         }
       ]
     },
@@ -214,9 +223,12 @@
         {
           "name": "read-coalesce-retains-local-input",
           "source": "function pair(first:int32,second:mut<int32|null>):void{}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;pair(input??fallbackValue,input);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "input", "start": 188, "end": 193, "related": [{ "at": "input", "start": 167, "end": 172 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "read-coalesce-retains-local-input-lent",
+          "source": "function pair(first:int32,second:mut<int32|null>):borrow<int32,first>{return first;}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;pair(input??fallbackValue,input);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "input", "start": 216, "end": 221, "related": [{ "at": "input", "start": 195, "end": 200 }] }]
         }
       ]
     },
@@ -231,9 +243,12 @@
         {
           "name": "coalesce-tests-absent-conditional-leaf-2",
           "source": "function pair(first:int32,second:mut<int32|null>):void{}function run(flag:boolean,input:owned<int32|null>,other:int32):void{pair((flag?input:other)??0,input);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "input", "start": 151, "end": 156, "related": [{ "at": "input", "start": 135, "end": 140 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "coalesce-tests-absent-conditional-leaf-2-lent",
+          "source": "function pair(first:int32,second:mut<int32|null>):borrow<int32,first>{return first;}function run(flag:boolean,input:owned<int32|null>,other:int32):void{pair((flag?input:other)??0,input);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "input", "start": 179, "end": 184, "related": [{ "at": "input", "start": 163, "end": 168 }] }]
         },
         {
           "name": "coalesce-tests-absent-conditional-leaf-3",
@@ -248,9 +263,12 @@
         {
           "name": "read-coalesce-known-absence-retains",
           "source": "function pair(first:int32,second:mut<int32>):void{}function choose():void{let fallbackValue:int32=1;pair(null??fallbackValue,fallbackValue);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "fallbackValue", "start": 125, "end": 138, "related": [{ "at": "fallbackValue", "start": 111, "end": 124 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "read-coalesce-known-absence-retains-lent",
+          "source": "function pair(first:int32,second:mut<int32>):borrow<int32,first>{return first;}function choose():void{let fallbackValue:int32=1;pair(null??fallbackValue,fallbackValue);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "fallbackValue", "start": 153, "end": 166, "related": [{ "at": "fallbackValue", "start": 139, "end": 152 }] }]
         }
       ]
     },

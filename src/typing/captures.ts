@@ -15,6 +15,7 @@ import type { Id } from "../base/id.js";
 import { outcome } from "../signatures/results.js";
 import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { kindUnion } from "../types/domains.js";
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { Scalar } from "../types/value.js";
 import {
     BodyCheck, hasLonger, leftOut, longerArm, parameterCount, resolveWritten, ResultMissing, type Signature, signature,
@@ -236,6 +237,20 @@ function declaration(context: Context, rows: TypedRows, place: ExpressionId): No
     }
 }
 
+// Whether no loan is on the way to the place.
+function owned(rows: TypedRows, place: ExpressionId): boolean {
+    let current = place;
+    while (true) {
+        const part = rows.expressions.at(current).meaning;
+        if (is<Read>(part)) return rows.locals.at(part.local).content.owned();
+        const step = is<Projection>(part) ? part.rights : is<Element>(part) ? part.rights : null;
+        if (step !== null && !step.content.owned()) return false;
+        if (is<Projection>(part)) current = part.base;
+        else if (is<Element>(part)) current = part.base;
+        else return true;
+    }
+}
+
 function found(body: TypedBody | null): BodyType | null {
     if (body === null) return null;
     const returned: borrow<Returned | null> = body.returned;
@@ -260,19 +275,21 @@ export class ArrowSite implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const place = rebuilt(outer, inner, use.place);
         const value: TypedExpression = outer.expressions.at(place);
-        const allowed = this.moving ? rights(context, outer, value).movable : !use.access.owned();
+        const site = syntax.span(this.arrow);
+        const copied = this.moving && supportsCopy(context.headers.types(), value.type, implicitCopy, reports, site);
+        // The arrow changes its copy. Through a loan that would look like a change of what was lent.
+        const allowed = copied ? use.access.read() || owned(outer, place) : this.moving ? rights(context, outer, value).movable : !use.access.owned();
         if (!allowed) {
             const related = syntax.span(declaration(context, outer, place));
             reports.report(Finding.plain(issueARROW02, syntax.span(use.site), related));
             return null;
         }
-        const site = syntax.span(this.arrow);
         if (!this.moving) {
             if (use.access.mutable()) context.flow.exclusive(outer, place, site, reports);
             return new CapturedPlace(place, use.access, use.region, use.site);
         }
-        emptied(context, outer, place, site, reports);
-        const taken = outer.expression(value.node, value.type, new Transfer(place, true));
+        if (!copied) emptied(context, outer, place, site, reports);
+        const taken = outer.expression(value.node, value.type, new Transfer(place, !copied));
         return new CapturedPlace(taken, ownedPassing, use.region, use.site);
     }
 

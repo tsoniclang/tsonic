@@ -575,8 +575,6 @@ If the promise only allows reading, the entries only read. The body of the calle
 
 ### Copies for inputs
 
-State: not built.
-
 [Ownership](../OWNERSHIP.md#inputs-that-are-copied) says which reading inputs get a copy. `typing/transfers` decides it at the completed call, from the type of the input after the type arguments are put in (`supportsCopy`) and from the origins of the result. Lowering makes a `Copy` into a temporary and lends the temporary, as it does for a computed argument. So the input is a loan for reading for every function, function type and method of an interface, whoever made the copy. No signature, claim, overload or type of a function says anything about it. An instance has the `Copy` that its template has.
 
 `Verified.spare` comes from the walk over the loans. The temporary gets an entry as if it held a loan of the place. A change, move or suspension that breaks this entry before the call has ended gives no finding, and the copy is needed. If nothing breaks it, the copy is spare. In a loop a copy that one round needs is needed. `verify/spares` finds these copies in the operations: the input of a `Call` is a loan of a whole temporary without a name whose only value is a `Copy`, or a `Widen` of one. A copy that contains loans, the result of a choice and a written `copy(p)` are never spare.
@@ -670,7 +668,7 @@ A prepared place has a root and a run of steps in the body pool. Evaluate a comp
 
 ### Construction
 
-The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. Each return names this slot, and a normal one is only the `Leave`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
+The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Of [several](../GENERICS.md#several-constructors) each is a declaration with a header, a body and instances of its own, so typing, lowering and verify see one at a time. `signatures/origins` reads the names on the fields once for each of them. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. Each return names this slot, and a normal one is only the `Leave`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
 
 The last field can arrive long before the return. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
 

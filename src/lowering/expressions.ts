@@ -35,7 +35,7 @@ import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "./unions.js";
 import { constant, stored } from "./values.js";
-import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
+import { Arm, Computed, ConvertInput, CopiedInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
 function compared(op: Comparison): PassingMode {
@@ -187,14 +187,24 @@ class Expressions {
         else throw new Error("Fault in a checked body");
     }
 
+    // An input of a function. Its type can be a union that has the type of the argument as an arm.
+    private input(this: mut<Expressions>, frame: Frame, rows: TypedRows, given: ConvertInput): void {
+        const copied = rows.copies(given.input);
+        if (copied) this.push(new CopiedInput(given.input, given.to));
+        else if (frame.targets.kind(given.to).same(kindUnion)) this.push(given);
+        this.push(new Visit(given.input, copied ? ownedPassing : given.mode));
+    }
+
     // `held` says that the first input is there already.
     private inputs(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: DirectCall, held: boolean): void {
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const mode = frame.targets.access(call.target, i - 1);
             const id = rows.argument(call.first, i - 1);
             const to = frame.targets.parameter(call.target, i - 1);
-            if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
-            if (!held || i !== 1) this.push(new Visit(id, mode));
+            if (held && i === 1) {
+                if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
+            } else if (to === null) this.push(new Visit(id, mode));
+            else this.input(frame, rows, new ConvertInput(id, to, mode));
         }
     }
 
@@ -214,8 +224,7 @@ class Expressions {
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const input = frame.targets.input(type, i - 1);
             const id = rows.argument(call.first, i - 1);
-            if (frame.targets.kind(input.type).same(kindUnion)) this.push(new ConvertInput(id, input.type, input.access));
-            this.push(new Visit(id, input.access));
+            this.input(frame, rows, new ConvertInput(id, input.type, input.access));
         }
         this.push(new Visit(call.callee, call.exclusive ? mutablePassing : readPassing));
     }
@@ -405,6 +414,10 @@ class Expressions {
                 const input = popRow(this.values);
                 const value = widen(frame, source, source.type, task.to, input);
                 this.put(deliver(frame, source.node, value, task.mode));
+            } else if (is<CopiedInput>(task)) {
+                const input = popRow(this.values);
+                const value = task.finish(frame, rows, input);
+                this.put(value);
             } else if (is<Finish>(task)) this.finish(frame, rows, task.visit);
             else if (is<Project>(task)) this.project(frame, rows, task);
             else if (is<Selection>(task)) this.select(frame, rows, task);

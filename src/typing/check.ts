@@ -47,7 +47,7 @@ import { checkExpression } from "./spine.js";
 import { Cases } from "./switches.js";
 import { holds, leaves } from "./releases.js";
 import { refuseLocal } from "./static.js";
-import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
+import { elementType, ownInputs, refuse, suspension, YieldSite } from "./suspension.js";
 import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
     Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
 
@@ -543,10 +543,11 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
     if (is<BodyResult>(given) && given.constructing && !installations(context, checker.rows, root, reports)) return null;
     if (reports.stopped()) return null;
     const empty = new TypedRows();
-    const rows = move(checker.rows);
+    let rows = move(checker.rows);
     checker.rows = move(empty);
     const modifier = suspension(context);
     const generator = modifier === null || !modifier.yields() ? null : context.bindings.definition(context.declaration);
+    if (modifier !== null && generator === null) ownInputs(context, rows.locals, context.bindings.syntax().span(body), reports);
     const end = new BodyEnd(context.exits.active, modifier, generator);
     if (is<BodyResult>(given)) return new TypedBody(move(rows), root, given, null, end);
     const result = new BodyResult(given.type, is<PassingMode>(checker.output) ? checker.output : ownedPassing, false);

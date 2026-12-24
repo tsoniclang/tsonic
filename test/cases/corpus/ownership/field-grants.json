@@ -52,10 +52,12 @@
         {
           "name": "field-moves-preserve-independent-sibling-2",
           "source": "class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}function pair(left:int32,right:int32):void{}export function main():void{let value=new Item(1,2,3);pair(value.left,move(value.left));}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value.left", "start": 273, "end": 283, "related": [{ "at": "value.left", "start": 257, "end": 267 }] },
-            { "code": "MOVE02", "at": "}", "start": 286, "end": 287, "related": [{ "at": "left", "start": 11, "end": 15 }] }
-          ]
+          "refused": [{ "code": "MOVE02", "at": "}", "start": 286, "end": 287, "related": [{ "at": "left", "start": 11, "end": 15 }] }]
+        },
+        {
+          "name": "field-moves-preserve-independent-sibling-2-lent",
+          "source": "class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}function pair(left:int32,right:int32):borrow<int32,left>{return left;}export function main():void{let value=new Item(1,2,3);pair(value.left,move(value.left));}",
+          "refused": [{ "code": "ACCESS03", "at": "value.left", "start": 299, "end": 309, "related": [{ "at": "value.left", "start": 283, "end": 293 }] }, { "code": "MOVE02", "at": "}", "start": 312, "end": 313, "related": [{ "at": "left", "start": 11, "end": 15 }] }]
         },
         {
           "name": "field-moves-preserve-independent-sibling-3",

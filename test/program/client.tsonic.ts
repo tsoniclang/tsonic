@@ -64,6 +64,7 @@ function blockAt(writer: Writer, position: uint32): Block { return writer.blocks
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
     const previous: ReleaseListId | null = hook ? new Id<ReleaseList>(0) : null;
     writer.facts.operations.append(new OperationFacts(true, true, previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
+    writer.facts.spare.append(false);
     return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }
 

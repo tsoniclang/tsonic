@@ -20,8 +20,7 @@ export class OperationFacts implements ImplicitlyCopyable {
     // What waits for the finalizer of a `Protect`.
     readonly continuations: Run<Continuation>;
 
-    constructor(fails: boolean, completes: boolean, previous: ReleaseListId | null, live: Run<LivePlace>,
-        continuations: Run<Continuation>) {
+    constructor(fails: boolean, completes: boolean, previous: ReleaseListId | null, live: Run<LivePlace>, continuations: Run<Continuation>) {
         this.fails = fails;
         this.completes = completes;
         this.previous = previous;
@@ -32,6 +31,8 @@ export class OperationFacts implements ImplicitlyCopyable {
 
 export class Facts {
     operations: Table<OperationRow, OperationFacts>;
+    // Nothing changes the place of this `Copy` before the call that gets the copy is over. So the call can get the place itself.
+    spare: Table<OperationRow, boolean>;
     scopes: Table<ScopeMark, Run<ScopeExit>>;
     exits: Arena<ScopeExit>;
     releases: Arena<ReleaseStep>;
@@ -47,6 +48,7 @@ export class Facts {
     constructor() {
         this.fails = false;
         this.operations = new Table<OperationRow, OperationFacts>();
+        this.spare = new Table<OperationRow, boolean>();
         this.scopes = new Table<ScopeMark, Run<ScopeExit>>();
         this.exits = new Arena<ScopeExit>();
         this.releases = new Arena<ReleaseStep>();

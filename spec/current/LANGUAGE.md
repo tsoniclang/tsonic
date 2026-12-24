@@ -208,6 +208,7 @@ export class Box<T> implements Shape, Table<T> {
     item: T;
     private readonly count: uint32;
     constructor(item: owned<T>) { this.item = move(item); }
+    private constructor(item: owned<T>, count: uint32) { this.item = move(item); this.count = count; }    // not built
     private static make(): int32 { return 1; }
     static readonly limit: uint32 = 16;
     public async wait(this: owned<Box<T>>): Task<void> { }
@@ -374,7 +375,7 @@ const a = import("./a.ts");
 | --- | --- |
 | Files | The module forms above. Named exports only, and `export *` for [all names of a module](lld/13-modules.md#passing-on-all-names). An exported value is a `const`. Declarations without a body, which are `declare function` and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
 | Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
-| Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods, static functions including the operator slots, and [constants of the class](lld/13-modules.md#constants-of-a-class) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
+| Class | Named, possibly generic, explicit `implements`, declared fields, constructors, methods, static functions including the operator slots, and [constants of the class](lld/13-modules.md#constants-of-a-class) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
 | Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
@@ -383,7 +384,9 @@ const a = import("./a.ts");
 | Operators | Arithmetic `+ - * / % **`, unary `+ - ! ~`, bitwise `& \| ^ << >> >>>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
-no fields and no constructor has an empty constructor. `new Point(...)` is
+no fields and no constructor has an empty constructor. A class can have
+[several constructors](GENERICS.md#several-constructors) with different inputs,
+and `new` chooses one. `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes. With `...` it is always a list. `T[]` has the operations of

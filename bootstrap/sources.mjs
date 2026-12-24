@@ -96,7 +96,7 @@ export const sources = [
     "verify/inside.ts", "verify/journal.ts", "verify/known.ts",
     "verify/lists.ts", "verify/loans.ts", "verify/makers.ts", "verify/origins.ts", "verify/outcome.ts", "verify/ownership.ts", "verify/parts.ts", "verify/pins.ts",
     "verify/publish.ts", "verify/quiet.ts", "verify/recording.ts", "verify/records.ts", "verify/release.ts", "verify/remainder.ts",
-    "verify/retention.ts", "verify/returns.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts",
+    "verify/retention.ts", "verify/returns.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts", "verify/spares.ts",
     "verify/splits.ts", "verify/standing.ts", "verify/state.ts", "verify/storage.ts", "verify/subjects.ts", "verify/suppliers.ts",
     "verify/supply.ts", "verify/supports.ts", "verify/suspension.ts", "verify/threads.ts", "verify/unfinished.ts",
     "verify/uses.ts", "verify/verify.ts", "verify/waiting.ts", "verify/ways.ts",

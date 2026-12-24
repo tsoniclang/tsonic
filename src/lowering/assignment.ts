@@ -19,7 +19,7 @@ import { partsOf } from "./joining.js";
 import { pinParent, unpin } from "./pins.js";
 import { projected, through } from "./places.js";
 import { widen } from "./unions.js";
-import { read } from "./transfers.js";
+import { deliver, read } from "./transfers.js";
 import { operand } from "./values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
@@ -96,8 +96,11 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const loan = read(frame, target.node, place, mutablePassing);
     const held = through(frame, loan);
     const mode = frame.targets.access(call.target, 0);
-    const previous = read(frame, target.node, held, mode);
-    const input = supplied(frame, rows, action.call, previous);
+    const copied = rows.copies(rows.argument(call.first, 0));
+    const previous = read(frame, target.node, held, copied ? ownedPassing : mode);
+    const lent = deliver(frame, target.node, previous, mode);
+    if (lent === null) return;
+    const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
     if (value !== null) frame.emit(origin, new Write(held, value, null));
 }

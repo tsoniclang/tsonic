@@ -40,9 +40,15 @@
             "",
             "    async function read(x:int32):Task<int32> { const y=await pause(); return x+y; }export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "x", "start": 292, "end": 293, "related": [{ "at": "x:int32", "start": 239, "end": 246 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "borrowed-parameter-cannot-move-from-lent",
+          "source": [
+            "async function pause():Task<int32> { return 2; }",
+            "async function read(x:int32[]):Task<int32> { const y=await pause(); return x[0]+y; }export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "x[0]", "start": 124, "end": 128, "related": [{ "at": "x:int32[]", "start": 69, "end": 78 }] }]
         }
       ]
     },
@@ -67,9 +73,7 @@
             "        return v.n + y;",
             "    }export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "v.n", "start": 341, "end": 344, "related": [{ "at": "x:int32", "start": 239, "end": 246 }] }
-          ]
+          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 341, "end": 344, "related": [{ "at": "const v = new View(x);", "start": 270, "end": 292 }] }]
         }
       ]
     },
@@ -94,9 +98,7 @@
             "        return v.n + y;",
             "    }export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "v.n", "start": 368, "end": 371, "related": [{ "at": "x:int32", "start": 262, "end": 269 }] }
-          ]
+          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 368, "end": 371, "related": [{ "at": "const v = cb(new View(x));", "start": 293, "end": 319 }] }]
         }
       ]
     },
@@ -148,9 +150,7 @@
             "        return cb()+y;",
             "    }export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "cb", "start": 341, "end": 343, "related": [{ "at": "x:int32", "start": 236, "end": 243 }] }
-          ]
+          "refused": [{ "code": "SUSPEND03", "at": "cb", "start": 341, "end": 343, "related": [{ "at": "const cb = ():int32 => x;", "start": 267, "end": 292 }] }]
         }
       ]
     },

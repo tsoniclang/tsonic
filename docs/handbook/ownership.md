@@ -23,7 +23,7 @@ export function open(): Account { return new Account(0); }
 
 ## Reading
 
-A plain parameter lets a function read. Nothing is copied. The function cannot change the value or keep it.
+A plain parameter lets a function read. The object is not copied. The function cannot change the value or keep it.
 
 ```ts run example() = 100n
 class Account {
@@ -334,7 +334,27 @@ export function example(): int32 {
 
 The same goes for `list.remove(list.count - 1)`, `list.add(list[0])` and `total += total`.
 
-An input cannot change the object, move it, or give the call a borrow of it. An `int32` that is passed by read is a borrow too: `pair.set(pair.a)` is refused, and `pair.set(pair.a + 1)` is not.
+A plain parameter gets a copy if its type is [copied implicitly](copying.md#implicit-copies), such as a number or a text. The copy is made when the argument has its turn, so it does not see what happens afterwards.
+
+```ts run example() = 6
+class Pair {
+    a: int32;
+    b: int32;
+    constructor(a: int32, b: int32) { this.a = a; this.b = b; }
+    add(this: mut<this>, n: int32): void { this.a += n; this.b += n; }
+}
+
+export function example(): int32 {
+    let pair = new Pair(1, 2);
+    pair.add(pair.a);         // a = 2, b = 3
+    pair.add(pair.a);         // a = 4, b = 5
+    return pair.b + 1;
+}
+```
+
+There is no copy if the result depends on the parameter, as in `pick(a: int32, b: int32): borrow<int32, a | b>`. The caller lends its own value then, because the result refers to it. See [Origins](origins.md).
+
+An input cannot change the object, move it, or give the call a borrow of it. An object that is not copied implicitly is a borrow: `both(pair, pair)` is refused if one of the parameters is `mut<Pair>`.
 
 ```ts fails ACCESS03
 export function example(list: mut<int32[]>): void {

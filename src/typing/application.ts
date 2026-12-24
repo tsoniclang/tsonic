@@ -23,7 +23,7 @@ import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { takeQuotes } from "./quoting.js";
 import { ResourceUse } from "./resources.js";
-import { Explicit, type Grant } from "./transfers.js";
+import { copiesInput, Explicit, type Grant } from "./transfers.js";
 import { Wrapping } from "./unknowns.js";
 import type { Destination } from "./findings.js";
 
@@ -172,6 +172,7 @@ export class Apply implements ImplicitlyCopyable {
             const id = this.argument(context, rows, next, i, reports);
             if (id === null) valid = false;
             else inputs.append(id);
+            if (id !== null && copiesInput(context, target.target.header.signature, i, site, reports)) rows.copy(id);
             if (reports.stopped()) break;
         }
         const quotes = invocation.quoted === 0 ? null : takeQuotes(context, rows, target.target, invocation, reports);
@@ -211,6 +212,7 @@ export class Apply implements ImplicitlyCopyable {
             const id = this.argument(context, rows, next, i, reports);
             if (id === null) valid = false;
             else inputs.append(id);
+            if (id !== null && copiesInput(context, target.type, i, site, reports)) rows.copy(id);
             if (reports.stopped()) break;
         }
         if (!valid) return faulty(context, rows, node);

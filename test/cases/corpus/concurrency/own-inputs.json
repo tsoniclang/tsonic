@@ -1,0 +1,116 @@
+{
+  "rules": [
+    {
+      "rule": "An async function has its own copy of an input whose declared type is copied implicitly, and can use it after an `await`.",
+      "cases": [
+        {
+          "name": "number-and-text",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function f(n: int32, s: string): Task<int32> { const a = await pause(); return a + n + int32(s.byteCount); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "in-a-loop",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function f(n: int32): Task<int32> { let all: int32 = 0; for (let i: int32 = 0; i < n; i += 1) { const a = await pause(); all += a; } return all; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "method",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export class C { async f(n: int32): Task<int32> { const a = await pause(); return a + n; } }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "arrow",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export function f(): (n: int32) => Task<int32> { return async (n: int32): Task<int32> => { const a = await pause(); return a + n; }; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "bound",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function f<T extends ImplicitlyCopyable>(x: T): Task<T> { const a = await pause(); return x; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "tested-arm",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function f(x: int32 | null): Task<int32> { if (x === null) return 0; const a = await pause(); return x + a; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "caller-changes-the-place",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function f(n: int32): Task<int32> { const a = await pause(); return a + n; }",
+            "export async function g(): Task<int32> { let n: int32 = 1; const t = f(n); n = 5; return await move(t) + n; }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        }
+      ]
+    },
+    {
+      "rule": "Other inputs of an async function are lent, also in an instance whose type would be copied.",
+      "cases": [
+        {
+          "name": "array",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function f(n: int32[]): Task<int32> { const a = await pause(); return a + n[0]; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "n[0]", "start": 137, "end": 141, "related": [{ "at": "n: int32[]", "start": 74, "end": 84 }], "reason": "Write owned<T> for this input. Then the function has the value itself while it waits." }]
+        },
+        {
+          "name": "without-a-bound",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "function same<T>(x: T, y: T): boolean { return true; }",
+            "export async function f<T>(x: T): Task<boolean> { const a = await pause(); return same(x, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "x", "start": 192, "end": 193, "related": [{ "at": "x: T", "start": 132, "end": 136 }] }, { "code": "SUSPEND03", "at": "x", "start": 195, "end": 196, "related": [{ "at": "x: T", "start": 132, "end": 136 }] }]
+        },
+        {
+          "name": "receiver",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export class C implements ImplicitlyCopyable { k: int32; constructor() { this.k = 1; } async f(): Task<int32> { const a = await pause(); return a + this.k; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "this.k", "start": 198, "end": 204, "related": [{ "at": "C", "start": 63, "end": 64 }] }]
+        },
+        {
+          "name": "loan-in-a-copy",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "class V implements ImplicitlyCopyable { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }",
+            "export async function f(v: V): Task<int32> { const a = await pause(); return a + v.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 232, "end": 235, "related": [{ "at": "v: V", "start": 175, "end": 179 }] }]
+        }
+      ]
+    }
+  ]
+}

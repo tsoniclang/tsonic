@@ -31,7 +31,10 @@ function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint
 export function plainFacts(facts: mut<Facts>, count: uint32): void {
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
-    while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, null, live, continuations));
+    while (facts.operations.count() < count) {
+        facts.operations.append(new OperationFacts(true, true, null, live, continuations));
+        facts.spare.append(false);
+    }
 }
 
 // The rows that the test has written, as a body. They are no longer in the draft.
@@ -58,6 +61,7 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     for (let position: uint32 = 0; position < draft.previous.count(); position += 1) {
         const previous = listAt(draft.previous.at(position));
         facts.operations.append(new OperationFacts(true, draft.completes.at(position) !== 0, previous, live, continuations));
+        facts.spare.append(false);
     }
     plainFacts(facts, body.rows.operations.count());
     while (facts.scopes.count() < body.rows.scopes.count()) facts.scopes.append(facts.pool.run(new IdList<ScopeExit>()));

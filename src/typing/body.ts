@@ -83,6 +83,8 @@ export class TypedRows {
     private written: PairIndex;
     // The function expressions whose call changes something that the function captured.
     private changing: PairIndex;
+    // The arguments that the called function gets as a copy.
+    private copied: PairIndex;
     arrows: List<TypedBody>;
     requirements: List<Requirement>;
     private captures: List<CapturedPlace>;
@@ -120,6 +122,7 @@ export class TypedRows {
         this.holding = new PairIndex();
         this.written = new PairIndex();
         this.changing = new PairIndex();
+        this.copied = new PairIndex();
         this.arrows = createList<TypedBody>();
         this.requirements = createList<Requirement>();
         this.captures = createList<CapturedPlace>();
@@ -158,6 +161,7 @@ export class TypedRows {
         discard(this.holding, mark.statements);
         discard(this.written, mark.expressions);
         discard(this.changing, mark.expressions);
+        discard(this.copied, mark.expressions);
         while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
         while (rowCount(this.captures) > mark.captures) popRow(this.captures);
         while (rowCount(this.requirements) > mark.requirements) popRow(this.requirements);
@@ -229,6 +233,9 @@ export class TypedRows {
     writes(id: ExpressionId): boolean { return this.written.lookup(id.position, 0) !== null; }
     change(this: mut<TypedRows>, id: ExpressionId): void { this.changing.insert(id.position, 0, 0); }
     changes(id: ExpressionId): boolean { return this.changing.lookup(id.position, 0) !== null; }
+
+    copy(this: mut<TypedRows>, id: ExpressionId): void { this.copied.insert(id.position, 0, 0); }
+    copies(id: ExpressionId): boolean { return this.copied.lookup(id.position, 0) !== null; }
 
     expressionAt(position: uint32): ExpressionId { return new Id<TypedExpression>(position); }
 

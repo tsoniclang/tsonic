@@ -31,7 +31,7 @@ import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./fra
 import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
 import { split } from "./splits.js";
-import { give, start } from "./suspension.js";
+import { give, own, start } from "./suspension.js";
 import { widen } from "./unions.js";
 import { install } from "./values.js";
 
@@ -306,6 +306,7 @@ function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, cons
     if (!frame.admit(root.node)) return null;
     begin(frame, root.node);
     start(frame, body.generator);
+    own(frame, body.rows.locals);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
     const end = new Leave(new ReturnExit(frame.object));

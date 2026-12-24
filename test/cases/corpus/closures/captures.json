@@ -307,7 +307,7 @@
       ]
     },
     {
-      "rule": "move takes every used variable",
+      "rule": "move copies what is copied implicitly and takes every other used variable",
       "cases": [
         {
           "name": "move-takes-every-used-variable-1",
@@ -316,9 +316,7 @@
             "function f(): void { let n = 1; const k = move((): int32 => n); see(n); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCAL01", "at": "n", "start": 100, "end": 101, "related": [{ "at": "n", "start": 57, "end": 58 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "move-takes-every-used-variable-2",
@@ -336,9 +334,16 @@
             "function f(p: P): void { const k = move((): int32 => p.n); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "p.n", "start": 135, "end": 138, "related": [{ "at": "p: P", "start": 93, "end": 97 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "move-takes-every-used-variable-3-taken",
+          "source": [
+            "class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class P { n: N; m: N; constructor(n: int32) { this.n = new N(n); this.m = new N(n); } }",
+            "function f(p: P): void { const k = move((): int32 => look(p.n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "ARROW02", "at": "p.n", "start": 249, "end": 252, "related": [{ "at": "p: P", "start": 202, "end": 206 }] }]
         },
         {
           "name": "move-takes-every-used-variable-4",
@@ -347,9 +352,16 @@
             "function f(p: P): void { const q: borrow<int32> = p.n; const k = move((): int32 => q); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "q", "start": 165, "end": 166, "related": [{ "at": "const q: borrow<int32> = p.n;", "start": 107, "end": 136 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "move-takes-every-used-variable-4-taken",
+          "source": [
+            "class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class P { n: N; m: N; constructor(n: int32) { this.n = new N(n); this.m = new N(n); } }",
+            "function f(p: P): void { const q: borrow<N> = p.n; const k = move((): int32 => look(q)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "ARROW02", "at": "q", "start": 275, "end": 276, "related": [{ "at": "const q: borrow<N> = p.n;", "start": 216, "end": 241 }] }]
         },
         {
           "name": "move-takes-every-used-variable-5",
@@ -369,10 +381,17 @@
             "function f(p: owned<P>): void { const k = move((): int32 => p.n); see(p.n); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "MOVE02", "at": "p.n", "start": 184, "end": 187, "related": [{ "at": "n", "start": 42, "end": 43 }] },
-            { "code": "MOVE02", "at": "}", "start": 190, "end": 191, "related": [{ "at": "n", "start": 42, "end": 43 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "move-takes-every-used-variable-6-taken",
+          "source": [
+            "function see(n: int32): void {}",
+            "class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class P { n: N; m: N; constructor(n: int32) { this.n = new N(n); this.m = new N(n); } }",
+            "function f(p: owned<P>): void { const k = move((): int32 => look(p.n)); look(p.n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "MOVE02", "at": "p.n", "start": 300, "end": 303, "related": [{ "at": "n", "start": 145, "end": 146 }] }, { "code": "MOVE02", "at": "}", "start": 306, "end": 307, "related": [{ "at": "n", "start": 145, "end": 146 }] }]
         },
         {
           "name": "move-takes-every-used-variable-7",
@@ -382,9 +401,17 @@
             "function f(p: owned<P>): void { const k = move((): int32 => p.n); see(k()); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "MOVE02", "at": "}", "start": 190, "end": 191, "related": [{ "at": "n", "start": 42, "end": 43 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "move-takes-every-used-variable-7-taken",
+          "source": [
+            "function see(n: int32): void {}",
+            "class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class P { n: N; m: N; constructor(n: int32) { this.n = new N(n); this.m = new N(n); } }",
+            "function f(p: owned<P>): void { const k = move((): int32 => look(p.n)); see(k()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "MOVE02", "at": "}", "start": 305, "end": 306, "related": [{ "at": "n", "start": 145, "end": 146 }] }]
         },
         {
           "name": "move-takes-every-used-variable-8",
