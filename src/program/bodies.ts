@@ -46,7 +46,7 @@ export class Bodies {
     private hidden: Arena<Constant>;
     private templates: Templates;
     private bonds: Bonds;
-    // The applications that only the evaluation needed, if it had them without a value.
+    // The applications that the groups of the evaluation had without a value.
     private evaluated: List<Applied>;
 
     constructor() {
@@ -112,7 +112,7 @@ export class Bodies {
     }
 
     expandAll(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
-        return search.expandAll(headers, group, this.templates, reports);
+        return search.expandAll(headers, group, this.templates, this.evaluated, reports);
     }
 
     // The places of `code` without a function. The findings of this search come again from the program.
@@ -143,8 +143,14 @@ export class Bodies {
         return true;
     }
 
-    // The evaluation is over. What it had to check without a value is checked again for the program.
-    settle(this: mut<Bodies>, headers: Headers, group: Demand): void {
+    // The evaluation is over.
+    settle(this: mut<Bodies>): void {
+        this.templates.forget();
+        this.templates.sources.settled = true;
+    }
+
+    // What a group had to check without a value is checked again for the program.
+    private note(this: mut<Bodies>, headers: Headers, group: Demand): void {
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const key = group.key(i);
             if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
@@ -152,8 +158,6 @@ export class Bodies {
             if (!hook && (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting)) continue;
             appendRow(this.evaluated, new Applied(key, group.requested(i)));
         }
-        this.templates.forget();
-        this.templates.sources.settled = true;
     }
 
     review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
@@ -181,7 +185,9 @@ export class Bodies {
         this.finish(before, headers, demand, rows, reports);
         this.pending = new Pending();
         this.bonds = new Bonds();
-        return !reports.stopped() && reports.findingCount() === before;
+        if (reports.stopped() || reports.findingCount() !== before) return false;
+        this.note(headers, demand);
+        return true;
     }
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,

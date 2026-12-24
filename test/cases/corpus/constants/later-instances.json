@@ -302,6 +302,218 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "An application that only an evaluation needs is checked, whatever asked for the evaluation.",
+      "cases": [
+        {
+          "name": "for-a-type-argument-from-a-local",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(t<33>(true)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 318, "end": 329 }] }
+          ]
+        },
+        {
+          "name": "for-a-type-argument-from-a-local-that-is-read-too",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(t<33>(true)); return q<m>() + m; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 318, "end": 329 }] }
+          ]
+        },
+        {
+          "name": "for-a-type-argument-with-a-right-width",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(t<31>(true)); return q<m>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "for-a-type-argument-that-runs-it",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(t<33>(false)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(false)", "start": 318, "end": 330 }] },
+            { "code": "KIND03", "at": "m", "start": 342, "end": 343, "related": [{ "at": "M extends comptime<uint32>", "start": 197, "end": 223 }] }
+          ]
+        },
+        {
+          "name": "for-the-size-of-an-array",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "export function run(): int32 { const m: uint32 = comptime(t<33>(true)); const xs: int32[m] = [1, 2, 3]; return xs[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 244, "end": 255 }] }
+          ]
+        },
+        {
+          "name": "for-a-text",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function text<N extends comptime<uint32>>(b: boolean): string { return b ? \"x => x\" : (o<N>(1) > 0 ? \"x => 1\" : \"x => 2\"); }",
+            "export function run(x: int32): int32 { return code<(x: int32) => int32>({ text: text<33>(true), types: [] })(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "text<33>(true)", "start": 290, "end": 304 }] }
+          ]
+        },
+        {
+          "name": "for-a-text-with-a-right-width",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function text<N extends comptime<uint32>>(b: boolean): string { return b ? \"x => x\" : (o<N>(1) > 0 ? \"x => 1\" : \"x => 2\"); }",
+            "export function run(x: int32): int32 { return code<(x: int32) => int32>({ text: text<31>(true), types: [] })(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 3 }]
+        },
+        {
+          "name": "for-a-text-that-runs-it",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function text<N extends comptime<uint32>>(b: boolean): string { return !b ? \"x => x\" : (o<N>(1) > 0 ? \"x => 1\" : \"x => 2\"); }",
+            "export function run(x: int32): int32 { return code<(x: int32) => int32>({ text: text<33>(true), types: [] })(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "text<33>(true)", "start": 291, "end": 305 }] }
+          ]
+        },
+        {
+          "name": "for-two-texts",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function text<N extends comptime<uint32>>(b: boolean): string { return b ? \"x => x\" : (o<N>(1) > 0 ? \"x => 1\" : \"x => 2\"); }",
+            "export function run(x: int32): int32 { return code<(x: int32) => int32>({ text: text<33>(true), types: [] })(x) + code<(x: int32) => int32>({ text: text<33>(true), types: [] })(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "text<33>(true)", "start": 290, "end": 304 }] }
+          ]
+        },
+        {
+          "name": "for-a-local-a-text-and-a-constant",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "function text<N extends comptime<uint32>>(b: boolean): string { return b ? \"x => x\" : (o<N>(1) > 0 ? \"x => 1\" : \"x => 2\"); }",
+            "export const k: uint32 = t<33>(true);",
+            "export function run(x: int32): int32 { const m: uint32 = comptime(t<33>(true)); return q<m>() === k ? code<(x: int32) => int32>({ text: text<33>(true), types: [] })(x) : 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 488, "end": 499 }] }
+          ]
+        },
+        {
+          "name": "cleanup-method-for-a-type-argument",
+          "source": [
+            "class D<N extends comptime<int32>> { n: int32; constructor() { this.n = 1; } @drop end(this: mut<D<N>>): void { this.n = this.n / comptime(N); } }",
+            "function u<N extends comptime<int32>>(b: boolean): uint32 { if (b) return 3; const d = new D<N>(); return 4; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(u<0>(true)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.n = this.n / comptime(N); }", "start": 110, "end": 144, "related": [{ "at": "@drop end(this: mut<D<N>>): void { this.…", "start": 77, "end": 144 }] }
+          ]
+        },
+        {
+          "name": "cleanup-method-for-a-text",
+          "source": [
+            "class D<N extends comptime<int32>> { n: int32; constructor() { this.n = 1; } @drop end(this: mut<D<N>>): void { this.n = this.n / comptime(N); } }",
+            "function u<N extends comptime<int32>>(b: boolean): string { if (b) return \"x => x\"; const d = new D<N>(); return \"x => 1\"; }",
+            "export function run(x: int32): int32 { return code<(x: int32) => int32>({ text: u<0>(true), types: [] })(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.n = this.n / comptime(N); }", "start": 110, "end": 144, "related": [{ "at": "@drop end(this: mut<D<N>>): void { this.…", "start": 77, "end": 144 }] }
+          ]
+        },
+        {
+          "name": "for-a-local-and-a-constant-that-run-it",
+          "source": [
+            "function o<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function t<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (o<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export const k: uint32 = t<33>(false);",
+            "export function run(): uint32 { const m: uint32 = comptime(t<33>(false)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(false)", "start": 357, "end": 369 }] },
+            { "code": "KIND03", "at": "m", "start": 381, "end": 382, "related": [{ "at": "M extends comptime<uint32>", "start": 197, "end": 223 }] }
+          ]
+        },
+        {
+          "name": "operand-that-fails-when-it-runs",
+          "source": [
+            "function p<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(1 / N); }",
+            "function u<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (p<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(u<0>(false)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / N)", "start": 70, "end": 85, "related": [{ "at": "1 / N", "start": 79, "end": 84 }, { "at": "u<0>(false)", "start": 322, "end": 333 }] },
+            { "code": "KIND03", "at": "m", "start": 345, "end": 346, "related": [{ "at": "M extends comptime<uint32>", "start": 201, "end": 227 }] }
+          ]
+        },
+        {
+          "name": "operand-that-fails-for-a-local-and-a-constant",
+          "source": [
+            "function p<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(1 / N); }",
+            "function u<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (p<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export const k: uint32 = u<0>(true);",
+            "export function run(): uint32 { const m: uint32 = comptime(u<0>(true)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / N)", "start": 70, "end": 85, "related": [{ "at": "1 / N", "start": 79, "end": 84 }, { "at": "u<0>(true)", "start": 359, "end": 369 }] }
+          ]
+        },
+        {
+          "name": "operand-that-fails-in-it",
+          "source": [
+            "function p<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(1 / N); }",
+            "function u<N extends comptime<uint32>>(b: boolean): uint32 { return b ? 3 : (p<N>(1) > 0 ? 1 : 2); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m: uint32 = comptime(u<0>(true)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / N)", "start": 70, "end": 85, "related": [{ "at": "1 / N", "start": 79, "end": 84 }, { "at": "u<0>(true)", "start": 322, "end": 332 }] }
+          ]
+        }
+      ]
     }
   ]
 }

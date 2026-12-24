@@ -168,8 +168,13 @@ export class Activations {
         return !reports.stopped();
     }
 
-    // Also what only a claim of a thread asks for. The program has these methods too.
-    expandAll(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): boolean {
+    // Also what only a claim of a thread asks for. The program has these methods too, and it checks what earlier groups had.
+    expandAll(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, earlier: List<Applied>,
+        reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < rowCount(earlier); i += 1) {
+            const row = rowAt(earlier, i);
+            this.search.demand.review(row.key, row.site, reports);
+        }
         while (this.expand(headers, group, templates, reports)) if (!this.search.answer(headers, reports)) break;
         return !reports.stopped();
     }

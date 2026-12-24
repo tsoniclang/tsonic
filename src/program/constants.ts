@@ -530,7 +530,7 @@ export class Constants {
         let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, calls, code, reports)) return false;
         if (group.end() === 0) {
-            bodies.settle(headers, calls);
+            bodies.settle();
             return true;
         }
         let execution = new Execution(demand.bindings, group, bodies, calls, move(code));
@@ -539,7 +539,7 @@ export class Constants {
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers, rows);
         if (!this.requests.review(demand.bindings, headers, reports)) return false;
-        bodies.settle(headers, calls);
+        bodies.settle();
         return true;
     }
 }
