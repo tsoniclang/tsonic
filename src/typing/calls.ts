@@ -8,7 +8,7 @@ import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters, typeParameterCount } from "../names/inputs.js";
 import { libraryError, libraryRegExp, libraryUnknown } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
-import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
+import { BinderValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
@@ -38,7 +38,7 @@ import { Pattern } from "./patterns.js";
 import { shapeNumber } from "./offers.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
-import { Callee, constructed, PartialCall, WrittenArguments } from "./callee.js";
+import { Callee, classNamed, constructed, PartialCall, WrittenArguments } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
 import { numberNamed, Wrapping } from "./unknowns.js";
@@ -204,6 +204,8 @@ export class Invocation implements ImplicitlyCopyable {
         return new Invocation(this.node, this.call, data, this.checked, this.expected);
     }
 
+    callee(syntax: Syntax): NodeId { return syntax.child(this.call, 0); }
+
     // The arguments that a signature has a parameter for.
     count(): uint32 { return this.inputs.count - this.quoted; }
 
@@ -368,25 +370,27 @@ export class Invocation implements ImplicitlyCopyable {
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
         if (is<CoreDeclaration>(value) && value.denotes(libraryRegExp)) return this.pattern(context, target, reports);
         if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
-        if (!is<ClassValue>(value)) {
+        const source = classNamed(context, value);
+        if (source === null) {
             const related = named(context, rows, value);
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), related, "Constructor", spelling(syntax, name)));
             return null;
         }
-        const header = context.headers.at(value.owner);
-        if (!is<ClassHeader>(header)) throw new Error("Missing class header");
-        const type = constructed(context, value.owner, header.type, target, reports);
+        const owner = source.owner;
+        if (source.closed && !typed(syntax, target, 0, reports)) return null;
+        const type = source.closed ? source.type : constructed(context, owner, source.type, target, reports);
         if (type === null) return null;
-        const constructor = context.bindings.initializer(value.owner);
+        const constructor = context.bindings.initializer(owner);
         if (constructor !== null) {
-            if (!accessible(context, constructor, value.owner, name, reports)) return null;
+            if (!accessible(context, constructor, owner, name, reports)) return null;
             return this.chosen(context, constructor, null, type, reports);
         }
-        if (header.rule !== null) {
-            reports.report(notMade(context, value.owner, name));
+        const header = context.headers.at(owner);
+        if (is<ClassHeader>(header) && header.rule !== null) {
+            reports.report(notMade(context, owner, name));
             return null;
         }
-        if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
+        if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(owner), 0, reports)) return null;
         return new DefaultObject(type);
     }
 

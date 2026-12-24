@@ -26,8 +26,9 @@ import { fail, go } from "./exits.js";
 import { bound } from "./effects.js";
 import { performed } from "./externals.js";
 import { guardName } from "./guards.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Required,
+import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { required } from "./computed.js";
 import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
@@ -255,10 +256,8 @@ class Spine {
         }
         const value = this.calls.stack.results.pop();
         if (is<Require>(task)) {
-            const row = rows.expressions.at(value);
-            if (is<Faulty>(row.meaning)) return value;
-            const type = row.type;
-            const id = rows.expression(task.node, type, new Required(task.first, value));
+            if (is<Faulty>(rows.expressions.at(value).meaning)) return value;
+            const id = required(context, rows, task, value, reports);
             recall(context, rows, task.node, id);
             return id;
         }

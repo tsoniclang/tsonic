@@ -161,17 +161,17 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | --- | --- |
 | `InstanceId` | a selected function, method, constructor or operator in the target table of the body |
 | `SlotTarget` | position in the interface of the first input |
-| `ValueTarget` | a function value, as `Taken`, and `known`: the instance, the closure or the external operation that it is, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
+| `ValueTarget` | a function value, as `Taken`, and `known`: the instance, the closure or the external operation that it is, in a template also the place of a `code`, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
 | `ExternalTarget` | the external operation |
 | `BuiltInTarget` | one of the constants below, with the type it works on |
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
-| `EvaluationTarget` | a compile-time request that depends on open types |
+| `EvaluationTarget` | a compile-time request that depends on open types. With the mark `made` it is a `code`, whose value is a function ([part 23](23-code.md)) |
 
 Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
-`RequirementTarget` and `EvaluationTarget` form the union `OpenTarget`. They occur only in templates; `instances` replaces them. They are the only operations that a closed body cannot contain. Open types, holes and constants without a value do not occur in it either.
+`RequirementTarget` and `EvaluationTarget` form the union `OpenTarget`. They occur only in templates; `instances` replaces them. They are the only operations that a closed body of the program cannot contain. A body that runs while the compiler runs keeps the place of a `code`. Open types, holes and constants without a value do not occur in it either.
 
 A function that is used as a value is a constant: `CallableValue` of an instance or an external operation.
 

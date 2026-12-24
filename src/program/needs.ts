@@ -187,11 +187,14 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
         const data = syntax.production(site);
         if (is<Literal>(data) && data.same(literalThis)) return running;
         if (is<Call>(data)) {
+            const target = bindings.callTarget(site);
+            // `code` gives a function, and no function is made while the compiler runs.
+            if (is<CoreDeclaration>(target) && target.isCodeOperation()) return running;
             if (requests(bindings, site)) {
                 open = true;
                 const last = syntax.subtreeEnd(site);
                 if (last > request) request = last;
-            } else if (i >= request && !is<CoreDeclaration>(bindings.callTarget(site))) return running;
+            } else if (i >= request && !is<CoreDeclaration>(target)) return running;
         }
         if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
             if (is<TypeBinder>(bindings.typeTarget(site))) return running;

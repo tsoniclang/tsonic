@@ -16,12 +16,13 @@ export class SlotTarget implements ImplicitlyCopyable {
     constructor(position: uint32) { this.position = position; }
 }
 
-// A function value. It was read before the inputs were evaluated. `known` is the function that it is known to be.
+// A function value. It was read before the inputs were evaluated. `known` is the function that it is known to be, or the place of
+// the `code` that makes it.
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
-    readonly known: BodyId | ExternalId | null;
+    readonly known: BodyId | ExternalId | EvaluationTarget | null;
 
-    constructor(callee: Taken, known: BodyId | ExternalId | null) {
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null) {
         this.callee = callee;
         this.known = known;
     }
@@ -58,11 +59,17 @@ export class RequirementTarget implements ImplicitlyCopyable {
 // A compile-time request whose answer depends on open types.
 export class EvaluationTarget implements ImplicitlyCopyable {
     readonly fragment: NodeId;
+    // The value is the function that `code` makes.
+    readonly made: boolean;
 
-    constructor(fragment: NodeId) { this.fragment = fragment; }
+    constructor(fragment: NodeId, made: boolean) {
+        this.fragment = fragment;
+        this.made = made;
+    }
 }
 
-// Only templates contain an open target. `instances` replaces it.
+// Only templates contain an open target. `instances` replaces it. That of `code` also stands in a body that runs while the
+// compiler runs, because no function is made there.
 export type OpenTarget = RequirementTarget | EvaluationTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | BuiltInTarget | OpenTarget;
 
@@ -71,7 +78,7 @@ export function bodyOfTarget(target: Target): BodyId | null {
     if (is<Id<InstanceKey>>(target)) return target;
     if (!is<ValueTarget>(target)) return null;
     const known = target.known;
-    return is<Id<ExternalKey>>(known) ? null : known;
+    return is<Id<ExternalKey> | EvaluationTarget>(known) ? null : known;
 }
 
 // The external operation that the call surely runs.

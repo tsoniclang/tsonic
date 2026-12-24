@@ -16,6 +16,7 @@ class Operation implements ImplicitlyCopyable {
 }
 
 const comptimeOperation = new Operation("comptime");
+const codeOperation = new Operation("code");
 const overflowScope = new Operation("checked");
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
@@ -97,6 +98,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     }
 
     isComptimeOperation(): boolean { return this.operation(comptimeOperation); }
+    // `code`, which makes a function from a text.
+    isCodeOperation(): boolean { return this.operation(codeOperation); }
     isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
     isPatternOperation(): boolean { return this.operation(patternOperation); }
@@ -186,6 +189,7 @@ export class CoreCatalog {
         this.declare(constructorBound);
         this.declare(operatorTable);
         this.declare(comptimeOperation);
+        this.declare(codeOperation);
         this.declare(moveOperation);
         this.declare(libraryIndex);
         this.declare(librarySlice);

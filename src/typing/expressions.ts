@@ -39,10 +39,13 @@ export class QuotedRead implements ImplicitlyCopyable {
 export class Required implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly operand: ExpressionId;
+    // `code<F>(…)`. The operand gives the text, and the expression is the function that is made from it.
+    readonly made: boolean;
 
-    constructor(first: uint32, operand: ExpressionId) {
+    constructor(first: uint32, operand: ExpressionId, made: boolean) {
         this.first = first;
         this.operand = operand;
+        this.made = made;
     }
 }
 
@@ -337,8 +340,15 @@ export class FunctionReference implements ImplicitlyCopyable {
     constructor(target: Selected) { this.target = target; }
 }
 
+// The function that `code` makes at this node.
+export class MadeBody implements ImplicitlyCopyable {
+    readonly node: NodeId;
+
+    constructor(node: NodeId) { this.node = node; }
+}
+
 // A declared function, or the node of an arrow.
-export type KnownBody = Selected | NodeId;
+export type KnownBody = Selected | NodeId | MadeBody;
 
 // `exclusive` says that the call changes what the function captured.
 export class ValueCall implements ImplicitlyCopyable {

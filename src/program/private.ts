@@ -6,6 +6,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { createList, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Bounds } from "../typing/bounds.js";
@@ -16,6 +17,7 @@ import type { Initializers } from "./initializers.js";
 import type { ProgramRows } from "./program.js";
 import { type Applied, Requests } from "./requests.js";
 import { generic, type Source } from "./translation.js";
+import type { Waiting } from "./waiting.js";
 
 // The value of one local or request of a function.
 export class Asked {
@@ -38,12 +40,15 @@ export class Reached {
     readonly applied: boolean;
     // Whether the program follows, which also answers the claims of threads.
     readonly claims: boolean;
+    // The texts of one round of `code`. Empty for every other group.
+    waiting: List<Waiting>;
 
     constructor(constants: owned<IdList<Declaration>>, helpers: owned<IdList<Declaration>>, applied: boolean, claims: boolean) {
         this.constants = move(constants);
         this.helpers = move(helpers);
         this.applied = applied;
         this.claims = claims;
+        this.waiting = createList<Waiting>();
     }
 }
 
@@ -56,7 +61,8 @@ export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList
     return false;
 }
 
-// The roots of one private group. The module constants keep their positions, the operands follow, then the question.
+// The roots of one private group. The module constants keep their positions, the operands follow with the texts of `code`, then
+// the question.
 export class PrivateGroup {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly inputs: borrow<Initializers, inputs>;
@@ -72,12 +78,15 @@ export class PrivateGroup {
         this.reached = reached;
         this.asked = asked;
         this.roots = new PairIndex();
-        this.operands = new Requests(inputs.count());
+        this.operands = new Requests(inputs.count(), false);
         this.sites = new PairIndex();
     }
 
     count(): uint32 { return this.inputs.count(); }
     end(): uint32 { return this.operands.end(); }
+    // The position of a text by its number in the round, and whether a position is that of a text.
+    text(number: uint32): uint32 { return this.operands.text(number); }
+    isText(position: uint32): boolean { return position >= this.count() && this.operands.isText(position); }
     position(node: NodeId, group: uint32): uint32 | null { return this.sites.lookup(node.position, group); }
     refused(id: DeclarationId): boolean { return this.inputs.refused(id); }
     // The request whose code gives the value of this one.
@@ -149,7 +158,7 @@ export class PrivateGroup {
             if (generic(this.bindings, headers, id)) continue;
             if (!search.definition(headers, group, bodies.source(id), reports)) return false;
         }
-        return bodies.expand(headers, group, search, reports);
+        return bodies.expand(headers, group, search, this.reached.waiting, reports);
     }
 
     // The group and the program have the findings of the search again.

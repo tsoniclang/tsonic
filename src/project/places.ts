@@ -16,7 +16,7 @@ export class Places implements SourceIndex {
     }
 
     location(span: Span): Location {
-        if (this.syntax.find(span.key()) !== null) return this.syntax.location(span);
+        if (span.key().text() !== null || this.syntax.find(span.key()) !== null) return this.syntax.location(span);
         for (let position: uint32 = 0; position < rowCount(this.ambients); position += 1) {
             if (rowAt(this.ambients, position).settings.compare(span.key()) === 0) return Location.settings(span);
         }

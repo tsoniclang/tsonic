@@ -11,7 +11,7 @@ import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { orderOf, type NumericOperation, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { ModuleRead, Required, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
+import { MadeBody, ModuleRead, Required, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
     Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, RecordValue, Element, IndexFrom, Present, Read, ShortCircuit, type Shown, type Undecided,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
@@ -148,8 +148,10 @@ export class Known {
     body(rows: Arena<TypedExpression>, id: ExpressionId): KnownBody | null {
         let current = id;
         while (true) {
-            const meaning = rows.at(current).meaning;
+            const row = rows.at(current);
+            const meaning = row.meaning;
             if (is<ArrowValue>(meaning)) return meaning.arrow;
+            if (is<Required>(meaning)) return meaning.made ? new MadeBody(row.node) : null;
             if (is<FunctionReference>(meaning)) return meaning.target;
             if (is<Transfer>(meaning)) current = meaning.operand;
             else if (is<Read>(meaning)) {

@@ -28,7 +28,7 @@ import { DescribedCall, Descriptions } from "../types/described.js";
 import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { ArrowValue, Building, DirectCall, FunctionReference, Shown, type TypedExpression } from "../typing/expressions.js";
+import { ArrowValue, Building, DirectCall, FunctionReference, Required, Shown, type TypedExpression } from "../typing/expressions.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { selectedKey, signature } from "./applications.js";
@@ -47,12 +47,14 @@ export class DemandRole implements ImplicitlyCopyable {
     same(other: DemandRole): boolean { return this.rank === other.rank; }
 }
 
-// Bodies that run. Each of their requests has its answer.
+// Bodies of the program. Each of their requests has its answer.
 export const demandCode = new DemandRole(0);
 // The proof of generic definitions. Its applications can be open, and nobody pays for them.
 export const demandProof = new DemandRole(1);
 // The search for the requests of all applications. Its bodies are dropped.
 export const demandSearch = new DemandRole(2);
+// Bodies that run while the compiler runs. They have the answers too, but no function that `code` made.
+export const demandGroup = new DemandRole(3);
 
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
@@ -64,6 +66,8 @@ export class Demand {
     readonly symbolic: boolean;
     // A request has no answer yet.
     readonly asks: boolean;
+    // A `code` in these bodies stays open, and ends the computation that comes to it.
+    readonly early: boolean;
     // Nobody keeps what it finds.
     private readonly searches: boolean;
     private receivers: PairIndex;
@@ -82,7 +86,8 @@ export class Demand {
 
     constructor(bindings: Bindings, role: DemandRole) {
         this.symbolic = role.same(demandProof);
-        this.asks = !role.same(demandCode);
+        this.asks = this.symbolic || role.same(demandSearch);
+        this.early = role.same(demandGroup);
         this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
@@ -295,6 +300,7 @@ export class Demand {
                 const key = new DeliveryKey(rows.expressions.at(meaning.source).type, row.type);
                 if (this.deliver(headers, key, meaning.head, site, reports) === null) return false;
             }
+            if (is<Required>(meaning) && meaning.made && !this.takesMade(row.node, site, reports)) return false;
             if (!is<DirectCall>(meaning)) continue;
             const owner = meaning.target.owner;
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
@@ -314,6 +320,16 @@ export class Demand {
             const arrow = rows.expressions.at(rows.expressionAt(i)).meaning;
             if (is<ArrowValue>(arrow) && !this.read(headers, rowAt(rows.arrows, arrow.body), reports)) return false;
         }
+        return true;
+    }
+
+    // The function that `code` made for this place, if this set runs in the program.
+    private takesMade(this: mut<Demand>, node: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const found = this.answers.made.find(node, null);
+        if (found === null) return true;
+        const target = this.request(found.key, site, reports);
+        if (target === null) return false;
+        appendRow(this.conversions, new Conversion(target, found.form, site));
         return true;
     }
 

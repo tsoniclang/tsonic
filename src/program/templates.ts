@@ -34,7 +34,7 @@ class ProofWork {
     ranges: Arena<Range>;
 
     constructor() {
-        this.operands = new Requests(0);
+        this.operands = new Requests(0, true);
         this.pending = new Pending();
         this.roots = new IdList<InstanceKey>();
         this.ranges = new Arena<Range>();

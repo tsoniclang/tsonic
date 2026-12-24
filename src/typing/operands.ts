@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { issueAST05, issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
@@ -38,6 +38,7 @@ import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, canFail, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
 
 const onlyCalled = "A function with an ast parameter can only be called. Each call gives it another body.";
+const calledOnly = "`code` is not a value. It can only be called.";
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -82,7 +83,6 @@ export class Request implements ImplicitlyCopyable {
             return rows.expression(this.node, type, data);
         }
         const types = context.headers.types();
-        const syntax = context.bindings.syntax();
         if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
             return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
@@ -94,9 +94,19 @@ export class Request implements ImplicitlyCopyable {
             const self = receiver(context, rows, this.node, reports);
             return self === null ? faulty(context, rows, this.node) : self;
         }
+        return this.name(context, rows, reports);
+    }
+
+    private name(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         if (!context.bindings.named(this.node)) throw new Error("Expected a name");
+        const types = context.headers.types();
+        const syntax = context.bindings.syntax();
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
+        if (is<CoreDeclaration>(value) && value.isCodeOperation()) {
+            reports.report(Finding.hinted(issueCODE01, syntax.span(this.node), null, calledOnly));
+            return faulty(context, rows, this.node);
+        }
         if (is<CoreDeclaration | NamespaceValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);

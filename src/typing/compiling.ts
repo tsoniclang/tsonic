@@ -49,6 +49,8 @@ class Uses {
     private wrong(context: mut<Context>, row: TypedExpression): boolean {
         const form = row.meaning;
         if (is<QuotedRead>(form)) return true;
+        // The value of `comptime` has a rule of its own, CONST03.
+        if (is<Required>(form)) return form.made && leads(context, row.type);
         if (is<DefaultObject | FunctionReference>(form)) return leads(context, row.type);
         if (!is<DirectCall>(form)) return false;
         const target = form.target;

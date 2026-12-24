@@ -1,6 +1,6 @@
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
-import { is } from "../platform/core.js";
+import { is, type mut } from "../platform/core.js";
 import { Member, Unary } from "../syntax/expression.js";
 import { valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
@@ -41,8 +41,10 @@ export class Resolution {
     captures: Captures;
     operators: Operators;
     decorators: Table<Declaration, CoreDeclaration | null>;
-    // The first name of the program that leads to `Indexed` of the language.
+    // The first name of the program that leads to the source of the language. A text of `code` can use all of it.
     language: NodeId | null;
+    // Whether a name of the program leads to `code`.
+    makes: boolean;
 
     constructor(syntax: Syntax) {
         this.owners = new Table<Node, DeclarationId | null>();
@@ -55,11 +57,18 @@ export class Resolution {
         this.operators = new Operators();
         this.decorators = new Table<Declaration, CoreDeclaration | null>();
         this.language = null;
+        this.makes = false;
     }
 
     callTarget(syntax: Syntax, call: NodeId): ValueBinding | null {
         const site = ungroup(syntax, syntax.child(call, 0));
         return this.named(syntax, site) ? this.values.at(site) : null;
+    }
+
+    // The answer for `n.read`, `n.File` or `new n.File`. Null after a finding.
+    behind(this: mut<Resolution>, site: NodeId, value: ValueBinding | null): void {
+        this.pointed.insert(site.position, 0, 0);
+        this.values.exchange(site, value);
     }
 
     // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.

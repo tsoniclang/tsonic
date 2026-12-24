@@ -222,7 +222,7 @@ class Reader {
             this.threads.call(this.owner, source.body);
             return false;
         }
-        const body = source === null ? null : this.course.evidence.supplied(source);
+        const body = source === null || is<EvaluationTarget>(source) ? null : this.course.evidence.supplied(source);
         if (body !== null) return this.runs(body, site);
         this.threads.tie(this.owner, site);
         return false;
@@ -260,7 +260,8 @@ class Reader {
         let external = false;
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) external = this.runs(target, site);
         else if (is<ValueTarget>(target)) {
-            external = target.known === null ? this.value(target.callee, site) : this.runs(target.known, site);
+            const known = target.known;
+            external = known === null || is<EvaluationTarget>(known) ? this.value(target.callee, site) : this.runs(known, site);
         } else this.threads.tie(this.owner, site);
         if (external) this.deliver(records, row, site);
     }

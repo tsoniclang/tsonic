@@ -5,7 +5,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { IdList } from "../base/id-list.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type LoanStep, RecordSites, type StepId, type StepList } from "./steps.js";
 
@@ -288,6 +288,16 @@ export class OriginLayouts {
     close(this: mut<OriginLayouts>, node: NodeId, paths: owned<List<LoanPath>>): void {
         if (this.closings.insert(node.position, 0, rowCount(this.closed)) !== null) throw new Error("Repeated closed type");
         appendRow(this.closed, move(paths));
+    }
+
+    // Forgets the paths of these nodes. A trial has closed them last.
+    reopen(this: mut<OriginLayouts>, start: uint32, end: uint32): void {
+        while (this.closings.count() !== 0) {
+            const node = this.closings.leftAt(this.closings.count() - 1);
+            if (node < start || node >= end) return;
+            this.closings.pop();
+            popRow(this.closed);
+        }
     }
 
     closing(node: NodeId): uint32 | null { return this.closings.lookup(node.position, 0); }

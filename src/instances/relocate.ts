@@ -76,11 +76,22 @@ export class Relocation {
         else this.answers.insert(target.fragment.position, 0, answer.position);
     }
 
-    answer(target: EvaluationTarget): ConstantId | ModuleConstantId {
+    // Whether the function of this `code` is there already.
+    supplied(target: EvaluationTarget): boolean { return this.answers.lookup(target.fragment.position, 2) !== null; }
+
+    // The function that `code` makes, and the constant with it.
+    supplyMade(this: mut<Relocation>, target: EvaluationTarget, body: InstanceId, value: ConstantId): void {
+        this.answers.insert(target.fragment.position, 2, body.position);
+        this.supply(target, value);
+    }
+
+    // Null for `code` in a body that runs while the compiler runs.
+    answer(target: EvaluationTarget): ConstantId | ModuleConstantId | null {
         const node = target.fragment.position;
         const known = this.answers.lookup(node, 0);
         if (known !== null) return new Id<Constant>(known);
         const pending = this.answers.lookup(node, 1);
+        if (pending === null && target.made) return null;
         if (pending === null) throw new Error("Missing result of a required expression");
         return new Id<ModuleConstantKey>(pending);
     }
@@ -91,7 +102,11 @@ export class Relocation {
         return new Id<Constant>(result);
     }
 
-    private known(id: BodyId | ExternalId): BodyId | ExternalId {
+    private known(id: BodyId | ExternalId | EvaluationTarget): BodyId | ExternalId | EvaluationTarget {
+        if (is<EvaluationTarget>(id)) {
+            const made = this.answers.lookup(id.fragment.position, 2);
+            return made === null ? id : new Id<InstanceKey>(made);
+        }
         if (is<Id<ClosureKey>>(id)) return this.closure(id);
         return this.declared(id);
     }

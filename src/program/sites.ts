@@ -32,7 +32,7 @@ import { Constructor } from "../syntax/declaration.js";
 import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
-import type { Node, NodeId } from "../syntax/node.js";
+import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
@@ -46,7 +46,8 @@ import type { Externals } from "./externals.js";
 import { fits, lastingKind, placingOf } from "./placement.js";
 import { Module, Site } from "./boundary.js";
 
-export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
+// A place in a text becomes that of the `code` that made it.
+export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
     const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
@@ -63,6 +64,12 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
             const span = syntax.span(new Id<Node>(n));
             rows.append(new Site(module, span.start(), span.end()));
         }
+    }
+    for (let i: uint32 = 0; i < texts.count(); i += 1) {
+        const place = rows.at(texts.at(i));
+        const site = new Site(place.module, place.start, place.end);
+        const file = syntax.file(syntax.fileCount() - texts.count() + i);
+        for (let n = rows.count(); n < file.end(); n += 1) rows.append(site);
     }
     return move(rows);
 }

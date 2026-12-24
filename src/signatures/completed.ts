@@ -73,7 +73,7 @@ export class Headers {
     learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
 
     annotationMark(): uint32 { return this.formation.mark(); }
-    rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark); }
+    rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark, this.table); }
     inputs(root: NodeId): uint32 { return this.formation.inputs(root); }
     input(root: NodeId, position: uint32): NodeId { return this.formation.input(root, position); }
     resolve(this: mut<Headers>, bindings: Bindings, root: NodeId, terms: TypeList, reports: mut<Reports>): boolean {

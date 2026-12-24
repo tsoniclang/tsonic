@@ -46,6 +46,9 @@ export class Sources {
         }
     }
 
+    // One that came later, from a text of `code`.
+    mark(this: mut<Sources>, id: DeclarationId): void { this.marked.append(id); }
+
     has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
 
     // A body is checked once, for its result or for what it can run.

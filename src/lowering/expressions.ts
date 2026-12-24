@@ -75,7 +75,7 @@ class Expressions {
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
-            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node);
+            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node, op.made);
             if (is<EvaluationTarget>(key)) {
                 const result = required(frame, row, key);
                 this.put(deliver(frame, row.node, result, visit.mode));
@@ -83,7 +83,7 @@ class Expressions {
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 const value = frame.constants.add(key);
-                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant>(key) ? stored(frame, row, value) : value);
+                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant | CallableConstant>(key) ? stored(frame, row, value) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));

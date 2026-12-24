@@ -2,10 +2,11 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Activity } from "../diagnostics/dimensions.js";
-import type { Location, SourceIndex } from "../diagnostics/location.js";
+import { Location, type SourceIndex } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, Error, move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
+import { SourceCursor } from "../source/cursor.js";
 import type { Items } from "../source/items.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../source/project.js";
@@ -39,6 +40,19 @@ function placesOf(sources: List<ParsedFile>): PairIndex {
     return move(places);
 }
 
+class WrittenText {
+    readonly home: uint32;
+    readonly text: SourceText;
+    // Null until it is a file, and for a text that is refused before that.
+    file: uint32 | null;
+
+    constructor(home: uint32, text: SourceText) {
+        this.home = home;
+        this.text = text;
+        this.file = null;
+    }
+}
+
 export class Syntax implements SourceIndex {
     private files: List<SyntaxFile>;
     private units: Uint32Vector;
@@ -58,6 +72,8 @@ export class Syntax implements SourceIndex {
     private settled: uint32;
     // The first definition of each file, and behind them the count of all.
     private firsts: Uint32Vector;
+    // Each text of `code` that was made, by its number. Not every one became a file.
+    private texts: List<WrittenText>;
     // What is described and stated about declarations of these files.
     items: Items;
 
@@ -70,6 +86,7 @@ export class Syntax implements SourceIndex {
         this.modules = places.count();
         this.inner = rowAt(sources, count - 1).unit().key().language() ? count - 1 : null;
         this.settled = count;
+        this.texts = createList<WrittenText>();
         this.places = move(places);
         for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
         this.units = new Uint32Vector(everyRow);
@@ -130,6 +147,10 @@ export class Syntax implements SourceIndex {
     // A text of `code` in the file `home`. Its words have the numbers that they have there, and a new one gets a new number.
     append(this: mut<Syntax>, parsed: owned<ParsedFile>, home: uint32): void {
         const position = this.fileCount();
+        const number = parsed.unit().key().text();
+        if (number === null) throw new Error("Expected a text");
+        let row = editRow(this.texts, number - 1);
+        row.file = position;
         const start = this.count();
         const nodes = parsed.count();
         let words = new Uint32Vector(everyRow);
@@ -146,10 +167,12 @@ export class Syntax implements SourceIndex {
         this.firsts.append(this.definitions.count());
     }
 
-    // The unit for the next text in a file.
-    nextText(home: uint32, text: SourceText): UnitSource {
+    // The unit for the next text in a file. A text that is refused keeps its number, so a finding in it leads to no other text.
+    nextText(this: mut<Syntax>, home: uint32, text: SourceText): UnitSource {
         const id = new Id<ModuleKey>(this.fileCount());
-        return this.file(home).parsed.unit().computed(id, this.fileCount() - this.settled + 1, text);
+        const unit = this.file(home).parsed.unit().computed(id, rowCount(this.texts) + 1, text);
+        appendRow(this.texts, new WrittenText(home, text));
+        return move(unit);
     }
 
     // Whether the node is in a text of `code`.
@@ -220,9 +243,20 @@ export class Syntax implements SourceIndex {
     }
 
     location(span: Span): Location {
+        const text = span.key().text();
+        if (text !== null) return this.locationIn(span, text);
         const position = this.find(span.key());
         if (position === null) throw new Error("Unreached source");
         return this.file(position).parsed.location(span);
+    }
+
+    // The place in a text, which may have been refused.
+    private locationIn(span: Span, number: uint32): Location {
+        const row = rowAt(this.texts, number - 1);
+        const unit = this.file(row.home).parsed.unit().computed(new Id<ModuleKey>(0), number, row.text);
+        let cursor = new SourceCursor(row.text);
+        while (cursor.read() !== null) continue;
+        return Location.source(span, unit, cursor.lineAt(span.start()));
     }
 
     // The file in force for a file for all targets.
@@ -239,10 +273,10 @@ export class Syntax implements SourceIndex {
         return file >= this.modules && file < this.formEnd();
     }
 
-    // Null for a module that nothing reaches.
+    // Null for a module that nothing reaches, and for a text that was refused before it became a file.
     find(key: ModuleKey): uint32 | null {
         const text = key.text();
-        if (text !== null) return this.settled + text - 1;
+        if (text !== null) return rowAt(this.texts, text - 1).file;
         return this.among(key, 0, this.modules) ?? this.among(key, this.modules, this.settled);
     }
 

@@ -11,6 +11,7 @@ import { Local } from "../syntax/statement.js";
 import { ownedPassing } from "../types/type-rows.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
 import { settled } from "./callables.js";
+import { refuseMade } from "./computed.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
@@ -56,7 +57,9 @@ export function expressionBody(rows: mut<TypedRows>, source: NodeId, exit: State
 
 export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | Unresolved | null {
     const body = initial(context, node, data, reports);
-    return context.trials.unresolved(reports) ?? move(body);
+    const open = context.trials.unresolved(reports);
+    if (open !== null || body === null) return open;
+    return !context.bindings.makes() || refuseMade(context.bindings.syntax(), body.rows, 0, reports) ? move(body) : null;
 }
 
 function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {

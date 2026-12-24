@@ -6,11 +6,12 @@ import { appendText, type TextPieces } from "../platform/unicode.js";
 export const astName = "ast";
 // What an `ast` parameter is in the body of its function.
 export const quotedClass = "FunctionAst";
+export const referenceName = "TypeReference";
 
 // The names that a program can use. `LaterType` and `LaterExpression` are not exported, so no name leads to them.
 export function appendAstNames(names: mut<List<string>>): void {
     appendRow(names, astName);
-    appendRow(names, "TypeReference");
+    appendRow(names, referenceName);
     appendRow(names, "TypeAst");
     appendRow(names, "BasicType");
     appendRow(names, "ListType");

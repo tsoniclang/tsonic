@@ -117,6 +117,24 @@ const left = [
         "records/instance-members:an-error-of-a-release-that-only-an-instance-knows",
     ]],
     ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
+    ["`code` makes a function only for the program.", [
+        "code/texts:an-expression",
+        "code/texts:a-block-with-an-error",
+        "code/texts:no-value",
+        "code/texts:an-owned-input",
+        "code/texts:a-borrowed-result",
+        "code/texts:a-value-to-finish-goes-through",
+        "code/texts:a-value-that-is-not-called",
+        "code/texts:a-record",
+        "code/texts:types-without-a-name",
+        "code/texts:a-text-that-needs-further-texts",
+        "code/texts:a-constant-as-a-size-and-a-constant-in-the-text",
+        "code/texts:a-request-in-the-argument",
+        "code/texts:a-made-function-in-a-condition",
+        "code/texts:the-type-parameters-of-the-class-and-the-method",
+        "code/texts:a-method-of-a-bound",
+        "code/texts:a-parameter-and-a-name-of-the-list",
+    ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];
 
@@ -151,7 +169,7 @@ test("every call of a case has the same result in the compiler, or a reason why 
         count += content.calls.length;
         for (const { code, at } of findings) {
             // The result of an `async` function is a task and no number.
-            const late = (code === "CONST03" && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
+            const late = ((code === "CONST03" || code === "CODE03") && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
             if (late && reason !== undefined) {
                 used.add(reason);
                 count -= 1;

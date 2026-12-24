@@ -238,6 +238,21 @@
             { "code": "CONST03", "at": "comptime(make(1))", "start": 182, "end": 199, "related": [] },
             { "code": "CONST03", "at": "comptime(held(1))", "start": 215, "end": 232, "related": [] }
           ]
+        },
+        {
+          "name": "a-made-function-with-a-type-of-an-ast",
+          "library": true,
+          "source": ["export function run(): void { const f = code<(type: TypeAst) => string>({ text: \"type => \\\"\\\"\", types: [] }); }"],
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "code<(type: TypeAst) => string>({ text: …",
+              "start": 40,
+              "end": 108,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            }
+          ]
         }
       ]
     }
