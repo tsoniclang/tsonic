@@ -176,14 +176,14 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 `ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. It also answers about types, layouts and cleanups, because a driver cannot lend the same rows as `Source` while they change. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
 
-- **To a constant.** Scalars, texts, absence, arrays and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
+- **To a constant.** Scalars, texts, absence, regular expressions, arrays, records and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
 - An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7). How the array was made does not matter.
 - **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
 - **Copy** makes new objects for everything inside. Texts, functions without an owned capture and loans are the same value again.
 
 ## 7. What may not run
 
-`Prohibited` with the origin of the operation: a call of an external function, a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written.
+`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written.
 
 ## 8. Costs
 
@@ -197,9 +197,14 @@ An error in a release does not end the list. The rest runs, and then the departu
 | make a filled array | | 48 | |
 | give an element of it a cell | | 32 | |
 | copy a value, make it from a constant, or make a constant of it | 1 for each cell of its objects | as for making these objects | |
+| make a text; join texts, for each one with the separator before it; divide a text, for each part | 1 for every 64 units of UTF-16 | 32 + 2 for each unit | |
+| go through a text | 1 for every 64 units that are looked at | | |
+| make the list of the bytes of a text; read a number from its digits | 1 for each byte; 1 for each unit | the list as an object | |
 | keep the trail of an error | | 32 + 8 for each origin | |
 
-The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
+The operations that go through a text are the number of its bytes or characters, `trim`, `upper`, `lower`, `toBytes`, `split`, `findLast`, `find`, `contains`, `compare`, `startsWith`, `endsWith` and `after`. `find` and `contains` pay up to the end of what they found. The last four pay at most the length of the shorter text. An operation that looks at one place, such as `next`, `previous`, `code` or `isEmpty`, costs only its own step. So a walk through a text grows with its length and not with the square of it.
+
+The amount is taken before the action, except for `find` and `contains`, where it is known afterwards. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
 These numbers differ from version 0.2.0, which charged for syntax nodes. The limits and their names are the same.
 

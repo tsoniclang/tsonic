@@ -20,7 +20,7 @@ How an import finds its module, and how one program has different files for diff
 
 ## 2. Principles
 
-1. **The compiler gives no meaning to a library name.** It does not split it, compare its beginning or know one of them. The language itself has no module.
+1. **The compiler knows no single library.** One rule says which names a library covers (section 6). It is the same for every library, and no name has a meaning beyond it. The language itself has no module.
 2. **The checker knows one kind of input:** Tsonic source with rules for its external declarations. It cannot see whether a module is a file or was described.
 3. **A library adapts to Tsonic.** What has no form in Tsonic is left out of a description, with a reason. The language gets no feature for a library.
 4. **A target finds and describes. It does not check, and it does not change a rule.**
