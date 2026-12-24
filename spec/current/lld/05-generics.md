@@ -98,6 +98,19 @@ The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidate
 - **Restrictions.** A type from a claim is checked against all bounds like any other one, also against a [numeric bound](#9-bounds-of-numeric-types).
 - **Grades** are those of the first choice.
 
+### The order of the choices
+
+State: proposed. Not decided and not built.
+
+| Choice | Functions | Claims |
+| --- | --- | --- |
+| 1 | without an [input for the remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments) | no |
+| 2 | the same | yes |
+| 3 | with such an input | no |
+| 4 | the same | yes |
+
+The next one begins only if no candidate of the one before was applicable. A tie or a later finding ends the selection. A call with `...list` begins with the third. The number of arguments is counted before those for `ast` parameters are taken away. If nothing fits, the finding is that of the first choice that had a candidate with a possible number of arguments.
+
 ### Unions in a parameter
 
 ```ts

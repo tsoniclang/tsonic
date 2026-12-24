@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript.
+State: built for JavaScript, except [section 10](#10-an-input-for-the-remaining-arguments), which is proposed.
 
 ## 1. Three forms
 
@@ -210,3 +210,30 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 | verify/splits | the loans of the two halves, and the part of the source in which they lie | loans in general, and what overlaps, which is in `flow/regions` |
 
 **Proof:** for an array, a list and a slice: both halves changed in turn while both live, the source refused meanwhile, 0 and the count as the position, one that is too large, and a half that is split again. Also a source without elements, an index that throws, one that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.
+
+## 10. An input for the remaining arguments
+
+State: proposed. Not decided and not built.
+
+```ts
+function sum(...values: Slice<int32>): int32 {
+    let total = 0;
+    for (const value of values) total += value;
+    return total;
+}
+
+sum(1, 2, 3);        // sum([1, 2, 3])
+sum();               // sum([])
+sum(...list);        // the array itself, without a copy
+```
+
+- It is the last input of a function, a method or a constructor. No comma follows it, and it has no `?` and no value of its own (SYN03). All inputs before it are given. Its type is `Slice<T>`, `T[]` or `T[N]` to read, or `owned<T[]>` or `owned<T[N]>` to take (SIG01 for another one, `mut` included). Prefer `Slice<T>`: it and `T[N]` need no list, and `T[]` makes one for each call.
+- The call means the call with an array literal of these arguments at this place. Everything that holds for the literal holds here: types, moves, order, the release of the first ones if a later one fails, the duty to finish, cost and findings. The array ends with the call, so a loan of it cannot leave the call (LOAN01). Without arguments it is `[]`: `N` is 0, and `T` comes from another argument or is CALL06.
+- `...list` in a call gives an array that exists. It is the last argument of the call (SYN03) and the only one for this input. `sum(1, ...list)` is CALL03 at `...list`, and so is `...list` for a function without such an input. It is an ordinary argument with the access, the copy, the move and the findings of one. A fixed array does not become a list by it.
+- `sum([1, 2, 3])` has one argument, an array. This is CALL03 for `Slice<int32>`. The finding proposes `...` if the array would fit then.
+- As a value the function takes an array: `const f: (values: Slice<int32>) => int32 = sum;`. A function type has no such input.
+- A method that implements another one has such an input exactly if the interface has it (IMPL02).
+- Two functions that differ only in this are the same declaration twice (BIND01). In a call the functions without it are asked first ([part 5](05-generics.md#the-order-of-the-choices)). Between two with it each argument is compared, and a tie is CALL04, also for a call without arguments.
+- An arrow, a function type, an operator and a function without a body have no such input (SYN03).
+
+**The frontend.** The parser marks the input, and `...list` is a `Spread` around the argument, which stands only in the arguments of a call. `typing/waiting` gives the remaining arguments to `typing/brackets` as the elements of a literal that waits. Such a literal has a node with a range of children: the brackets with all of them, or the call with those from the first remaining argument on. From there on it is the way of every [array literal that waits](05-generics.md#array-literals-that-wait). A finding about the whole array is at the call. The header has the mark for typing, conformance and descriptions. Core has no mark: it gets the `ArrayBuild` and the call.

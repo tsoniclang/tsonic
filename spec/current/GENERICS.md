@@ -298,7 +298,9 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    literal is without a place. Those two tie, so a call that only they
    distinguish is ambiguous. It can become accepted later. A preference that
    changed later would give existing programs another meaning.
-   One surviving nondominated
+   Proposed: if none of the functions fits, those with an
+   [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+   are asked in the same way. One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, access, loan, safety and
    contextual result requirements. Neither nonexact fit is a
