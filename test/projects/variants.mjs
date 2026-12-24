@@ -5,14 +5,20 @@ import { observed } from "./observations.mjs";
 // A non-BMP character and a CRLF distinguish UTF-16 offsets from byte, code point and normalized line counts.
 const prefix = "/* λ🌍 */\r\n";
 
+// A place in a text of `code` counts from the start of that text, so `text` stays.
 function shift(place) {
     return { ...place, start: place.start + prefix.length, end: place.end + prefix.length };
+}
+
+function moved(row) {
+    const applications = row.applications === undefined ? {} : { applications: row.applications.map(shift) };
+    return { ...shift(row), related: (row.related ?? []).map(shift), ...applications };
 }
 
 function prepend(content, source, bytes) {
     const changed = { ...content, source, limits: { bytes } };
     if (content.refused) {
-        changed.refused = content.refused.map(row => ({ ...shift(row), related: (row.related ?? []).map(shift) }));
+        changed.refused = content.refused.map(moved);
     }
     return changed;
 }

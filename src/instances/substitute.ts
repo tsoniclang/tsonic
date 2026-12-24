@@ -66,7 +66,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
     if (is<Bound>(op)) {
         return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails));
     }
-    if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails);
+    if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);

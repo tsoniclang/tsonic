@@ -29,6 +29,8 @@ import { Annotations } from "./type-syntax.js";
 const quotedPlace = "ast<F> stands directly at a parameter of a function or a method with a body.";
 const quotedType = "An ast parameter takes an arrow, so its type is a function type, as in ast<(user: User) => boolean>.";
 
+const loanInside = "A loan is no part of another type. If it can be missing, write borrow<V | null>.";
+
 export class NamedTypes {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly annotations: borrow<Annotations, annotations>;
@@ -90,7 +92,7 @@ export class NamedTypes {
         if (target.isQuotedAccess()) return this.quoted(node, target, types, reports);
         if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {
             if (!application || syntax.childCount(node) !== 2 || target.isBorrowAccess() || target.isOriginContract() || !this.annotations.permits(node, target)) {
-                reports.report(Finding.plain(issueSIG08, syntax.span(node), null));
+                reports.report(Finding.hinted(issueSIG08, syntax.span(node), null, application && target.isBorrowAccess() ? loanInside : null));
                 return null;
             }
             return this.annotations.get(syntax.child(node, 1));

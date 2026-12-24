@@ -157,12 +157,15 @@ export class Find implements ImplicitlyCopyable {
     readonly key: Operand;
     // It fails if there is none.
     readonly fails: boolean;
+    // A missing entry becomes `null`, so an instance is refused if a value can be `null` itself.
+    readonly misses: boolean;
 
-    constructor(result: SlotId, map: PlaceId, key: Operand, fails: boolean) {
+    constructor(result: SlotId, map: PlaceId, key: Operand, fails: boolean, misses: boolean) {
         this.result = result;
         this.map = map;
         this.key = key;
         this.fails = fails;
+        this.misses = misses;
     }
 }
 

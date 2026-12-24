@@ -8,7 +8,7 @@ import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import type { Slot } from "../core/slot.js";
-import { Arithmetic, Bound, Convert, OpenCompute, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
 import { Split } from "../core/split.js";
 import { Copy, Write } from "../core/transfer.js";
@@ -22,7 +22,7 @@ import { kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { allowed } from "../types/keys.js";
-import { builtPart, builtPartToChange } from "../types/operations.js";
+import { builtLook, builtPart, builtPartToChange } from "../types/operations.js";
 import { partition } from "../types/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/type-rows.js";
 import { closed, type InvalidShift, length, Numbers } from "./numbers.js";
@@ -93,7 +93,7 @@ export class Dimensions {
     }
 
     // An open type did not say whether it has the operation.
-    private builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
+    builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
         reports.report(this.sites.lacking(origin));
         return false;
@@ -176,6 +176,10 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             const at = numbers.value(types, map, op.at);
             if (!dimensions.part(at, size, row.origin, 0, reports)) valid = false;
             else if (size !== null && at !== null) map.prove(i);
+        }
+        if (is<Find>(op) && op.misses) {
+            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type, null);
+            if (!dimensions.builtIn(types, map, target, row.origin, reports)) valid = false;
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
         if (!dimensions.called(types, map, numbers, row, reports)) valid = false;
