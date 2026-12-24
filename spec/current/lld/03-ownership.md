@@ -553,7 +553,7 @@ If a write reaches several places, the rule holds for each of them.
 
 A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` nobody can see in the type of `k` whether it holds a loan. So the body is right, and the function keeps `k`. A caller that gives it a function with the loan of a local gets ORIGIN02 at the argument. In `function put(i: mut<In>, v: owned<View>): void { i.v = move(v); }` the type of `v` shows the loan, and every caller would be refused. So this is ORIGIN02 at the store.
 
-An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
+An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. If the loan was made through the destination itself, as in `v = new V(v.n)`, it is the declaration of the destination. A local that ends too early needs no check here: its end breaks the loan.
 
 Then the cells of the place get the new facts. If the walk has reached exactly one region, without an unknown element, and nothing stands for more than it, the facts are replaced. Otherwise the entries are added. The used cells and those inside the place are removed from the sets of the new entries: the old value is gone.
 
