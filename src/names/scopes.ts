@@ -291,6 +291,13 @@ export class Bindings {
 
     // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.
     named(node: NodeId): boolean { return is<Identifier>(this.tree.production(node)) || this.pointed(node); }
+
+    // Whether the node reads a value by its name.
+    reads(node: NodeId): boolean {
+        const data = this.tree.production(node);
+        return is<Identifier>(data) ? data.role.same(valueNameRole) : this.pointed(node);
+    }
+
     pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }
 
     value(node: NodeId): ValueBinding | null {

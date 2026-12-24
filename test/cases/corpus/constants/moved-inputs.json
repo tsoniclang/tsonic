@@ -1,0 +1,123 @@
+{
+  "rules": [
+    { "rule": "a request cannot read a constant whose value has been moved", "cases": [
+      { "name": "in-a-call", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; take(move(n)); return comptime(p(n)); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":171,"end":172,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "the-name-alone", "library": true, "source": [
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; take(move(n)); return comptime(n); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":125,"end":126,"related":[{"at":"n","start":79,"end":80}]}] },
+      { "name": "on-one-path", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(b: boolean): uint32 { const n: uint32 = 2; if (b) { take(move(n)); } return comptime(p(n)); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":192,"end":193,"related":[{"at":"n","start":133,"end":134}]}] },
+      { "name": "in-a-loop", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; let s: uint32 = 0; while (s < 9) { s += comptime(p(n)); take(move(n)); } return s; }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":189,"end":190,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "in-a-try", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; try { take(move(n)); } finally {} return comptime(p(n)); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":190,"end":191,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "read-twice", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; take(move(n)); return comptime(p(n) + p(n)); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":171,"end":172,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "request-in-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; take(move(n)); return comptime(p(comptime(p(n)))); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":182,"end":183,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "before-the-arrow-of-the-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; take(move(n)); const f = (): uint32 => comptime(p(n)); return f(); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":188,"end":189,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "text", "library": true, "source": [
+        "function text(s: owned<string>): void {}",
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "export function run(): uint32 { const s: string = \"ab\"; text(move(s)); return comptime(size(s)); }"
+      ], "refused": [{"code":"LOCAL01","at":"s","start":190,"end":191,"related":[{"at":"s","start":136,"end":137}]}] },
+      { "name": "boolean", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function flag(b: owned<boolean>): void {}",
+        "export function run(): uint32 { const b: boolean = true; flag(move(b)); return comptime(b ? p(1) : p(2)); }"
+      ], "refused": [{"code":"LOCAL01","at":"b","start":174,"end":175,"related":[{"at":"b","start":124,"end":125}]}] },
+      { "name": "name-of-a-pattern", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const [n, k] = [uint32(2), uint32(3)]; take(move(n)); return comptime(p(n)); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":189,"end":190,"related":[{"at":"n","start":124,"end":125}]}] },
+      { "name": "value-of-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = comptime(p(2)); take(move(n)); return comptime(p(n)); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":184,"end":185,"related":[{"at":"n","start":123,"end":124}]}] },
+      { "name": "value-of-a-request-as-a-static-argument", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = comptime(p(2)); take(move(n)); return comptime(q<n>()); }"
+      ], "refused": [{"code":"LOCAL01","at":"n","start":247,"end":248,"related":[{"at":"n","start":186,"end":187}]}] },
+      { "name": "end-of-a-chain", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = comptime(p(2)); const k: uint32 = comptime(p(n)); take(move(k)); return comptime(p(k)); }"
+      ], "refused": [{"code":"LOCAL01","at":"k","start":218,"end":219,"related":[{"at":"k","start":157,"end":158}]}] },
+      { "name": "copy-of-the-value-of-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = comptime(p(2)); const k: uint32 = n; take(move(k)); return comptime(p(k)); }"
+      ], "refused": [{"code":"LOCAL01","at":"k","start":205,"end":206,"related":[{"at":"k","start":157,"end":158}]}] }
+    ] },
+    { "rule": "a move ends only the value of its own constant, and only after it", "cases": [
+      { "name": "after-the-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const m: uint32 = comptime(p(n)); take(move(n)); return m; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "before-a-return", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; if (p(n) === 3) { take(move(n)); return 1; } return comptime(p(n)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "start-of-a-chain", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = comptime(p(2)); const k: uint32 = comptime(p(n)); take(move(n)); return comptime(p(k)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "copy-before-the-move", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const k: uint32 = n; take(move(n)); return comptime(p(k)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "text-that-stays", "library": true, "source": [
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "export function run(): uint32 { const s: string = \"ab\"; let k: uint32 = 0; while (k < 3) { k += comptime(size(s)); } return k; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "static-argument-in-an-arrow-made-before", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(q<n>()); take(move(n)); return f(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] }
+    ] },
+    { "rule": "a value of running code stays the reason after a move", "cases": [
+      { "name": "moved-value-of-running-code", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(k: uint32): uint32 { const n: uint32 = k; take(move(n)); return comptime(p(n)); }"
+      ], "refused": [{"code":"CONST03","at":"comptime(p(n))","start":169,"end":183,"related":[{"at":"k","start":144,"end":145}],"reason":"It uses a value that is known only when the program runs."}] },
+      { "name": "moved-in-the-operand", "library": true, "source": [
+        "function eat(n: owned<uint32>): uint32 { return n; }",
+        "export function run(): uint32 { const n: uint32 = 2; return comptime(eat(move(n))); }"
+      ], "refused": [{"code":"CONST03","at":"comptime(eat(move(n)))","start":113,"end":135,"related":[{"at":"move(n)","start":126,"end":133}]}] }
+    ] }
+  ]
+}

@@ -93,6 +93,8 @@ const terminal = "ownership/terminal-ownership:";
 const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) => [name + "-" + (i + 1), reason]);
 
 const instance = "0.2.0 checks a statement that no control reaches with the closed types. An instance contains only what can run (low-level design 05, what an instance takes from its template).";
+const requested = "0.2.0 reports each read of a moved value in the lowered body. A request names the first constant that is gone, and its operand is not lowered (low-level design 05, section 3).";
+const running = "0.2.0 looks for the move first. A value of running code cannot be read by a request, whether it was moved or not (low-level design 07).";
 const endless = "0.2.0 has no rule for a type that needs itself with a larger type argument (source to signatures, section 10)";
 
 export const intended = new Map([
@@ -344,6 +346,8 @@ export const intended = new Map([
         .map(name => ["closures/inferred-results:" + name, generic]),
     ...["value-of-running-code", "variable", "another-type", "declared-later", "its-value", "its-static-argument", "two-values", "two-static-arguments"]
         .map(name => ["constants/local-inputs:" + name, broken]),
+    ...["in-a-loop", "read-twice", "before-the-arrow-of-the-request"].map(name => ["constants/moved-inputs:" + name, requested]),
+    ...["moved-value-of-running-code", "moved-in-the-operand"].map(name => ["constants/moved-inputs:" + name, running]),
     ["constants/local-inputs:a-failure", unasked],
     ...["moved-before", "moved-before-two-levels", "moved-on-one-path", "moved-in-the-round-before"].map(name => ["closures/enclosing-constants:" + name,
         "0.2.0 forgets in an arrow that a constant around it has been moved. A moved one is no static argument (low-level design 05)."]),

@@ -68,7 +68,7 @@ class Answer {
     }
 }
 
-// The value of a local as a static argument. Null if a move or a join has ended it.
+// What a constant local has: its static term, or its type if the value is not known. Null if a move or a join has ended it.
 export class StaticFact implements ImplicitlyCopyable {
     readonly term: TypeId | null;
 
@@ -77,7 +77,7 @@ export class StaticFact implements ImplicitlyCopyable {
 
 export class Narrowing {
     facts: States;
-    // Only local declarations that also occur as possible static arguments.
+    // The declarations of the constant locals that a static argument or a request can read.
     inputs: PairIndex;
     // The same for the bodies around an arrow, with what holds where the arrow stands.
     private outsides: PairIndex;
@@ -97,7 +97,7 @@ export class Narrowing {
         this.watches = createList<uint32>();
     }
 
-    // Null if the local has never had a value that is known.
+    // Null if nobody has remembered the local.
     staticFact(site: NodeId): StaticFact | null {
         const region = this.inputs.lookup(site.position, 0);
         if (region !== null) return new StaticFact(this.facts.get(new Id<Region>(region)));

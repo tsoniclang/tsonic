@@ -11,7 +11,7 @@ import type { HeaderTasks } from "../signatures/headers.js";
 import { NeedHeader } from "../signatures/inputs.js";
 import { Binary, Call, Conditional, Index, Member } from "../syntax/expression.js";
 import { Routine } from "../syntax/declaration.js";
-import { Literal, literalThis, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
+import { Literal, literalThis, typeHeadName, typeNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import {
     binaryDivide, binaryLogicalAnd, binaryLogicalOr, binaryRemainder, binaryShiftLeft, binaryShiftRight, localConst,
@@ -53,12 +53,6 @@ function measureOf(syntax: Syntax, node: NodeId): NodeId | null {
 function requests(bindings: Bindings, call: NodeId): boolean {
     const target = bindings.callTarget(call);
     return is<CoreDeclaration>(target) && target.isComptimeOperation();
-}
-
-// A name for a value in an expression, also behind the name of a module.
-function names(bindings: Bindings, node: NodeId): boolean {
-    const data = bindings.syntax().production(node);
-    return is<Identifier>(data) ? data.role.same(valueNameRole) : bindings.pointed(node);
 }
 
 function immutable(syntax: Syntax, node: NodeId): boolean {
@@ -155,7 +149,7 @@ export class Needs {
         const syntax = bindings.syntax();
         for (let i = first; i < end; i += 1) {
             const node = new Id<Node>(i);
-            const value = names(bindings, node) ? bindings.value(node) : bindings.inputSource(node);
+            const value = bindings.reads(node) ? bindings.value(node) : bindings.inputSource(node);
             if (!is<LocalValue>(value) || !immutable(syntax, value.site)) continue;
             // One that is declared later, or that this is the value of, has no value here.
             if (syntax.subtreeEnd(value.site) <= first) appendRow<Step>(this.found, new Question(value.site, this.owner, needed));
@@ -179,7 +173,7 @@ export class Needs {
             const next = measureOf(syntax, node);
             if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
-            if (names(bindings, node)) this.name(bindings, tasks, node, tested, i < part);
+            if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
             else if (is<Member>(data)) this.member(bindings, tasks, node, data.name.of(node));
             else if (is<Local>(data)) {
@@ -232,7 +226,7 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
             if (is<TypeBinder>(bindings.typeTarget(site))) return running;
             continue;
         }
-        if (!names(bindings, site)) continue;
+        if (!bindings.reads(site)) continue;
         const value = bindings.value(site);
         if (is<ParameterValue | QuotedValue | BinderValue>(value)) return running;
         if (is<ConstantValue>(value) && tasks.term(value.owner) === null) open = true;

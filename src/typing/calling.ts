@@ -30,6 +30,7 @@ import { misplacedLock } from "./guards.js";
 import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "./expressions.js";
 import { Destination, faulty } from "./findings.js";
 import { refine } from "./places.js";
+import { present } from "./static.js";
 import { Explicit } from "./transfers.js";
 import { LeftOut, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
@@ -168,9 +169,14 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
+        const operand = invocation.argument(context.bindings, 0);
+        if (!present(context, operand, reports)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
         const expected = made === null ? invocation.expected : made.argument;
         this.stack.push(new Require(invocation.node, rows.expressions.count(), made));
-        this.stack.push(new Request(invocation.argument(context.bindings, 0), expected, invocation.checked, false));
+        this.stack.push(new Request(operand, expected, invocation.checked, false));
     }
 
     // `replace(place, value)`. The place comes first, because the value gets its type.
