@@ -5,12 +5,19 @@ import { compileClient } from "./build.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-function compile(files, roots = ["entry.ts"]) {
+function compile(files, roots = ["entry.ts"], forms = {}) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
-    for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
+    for (const [path, text] of Object.entries(files)) {
+        api.addModule(project, "app", path, Buffer.from(text));
+        api.nameModule(project, path.replace(".t.ts", ".ts"), path);
+    }
+    for (const [path, text] of Object.entries(forms)) {
+        api.addForm(project, "app", path, Buffer.from(text));
+        api.nameModule(project, path, path);
+    }
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
@@ -311,4 +318,15 @@ test("the rows that are left are used, whatever stands in the branches", () => {
     for (const body of branches) for (const given of ["1", "{ v: 1 }"]) agrees(compile({ "entry.ts": [
         "function twice(value: int32): int32 { return value * 2; }", tested.replace("BODY", body),
         `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));
+});
+
+test("the places in the source of the language are right, also if a file for all targets comes before it", () => {
+    const entry = `
+export function add(all: Indexed<int32>): int32 { let sum = 0; for (let i: uint32 = 0; i < all.count(); i += 1) sum += all.at(i); return sum; }
+export function run(): int32 { const list: int32[] = [1, 2]; const fixed: int32[2] = [3, 4]; return add(list) + add(fixed); }`;
+    const alone = [...api.languagePlaces(compile({ "entry.ts": entry }))];
+    for (const text of ["source.count", "source[position]", "return N;"]) assert.ok(alone.includes(text), `${text} in ${alone}`);
+    const target = "export function f(): int32 { return 1; }", all = `export function f(): int32 { return 2; } ${"// a longer file\n".repeat(20)}`;
+    const files = { "entry.ts": entry, "p.t.ts": target };
+    assert.deepEqual([...api.languagePlaces(compile(files, ["entry.ts", "p.t.ts"], { "p.ts": all }))], alone);
 });

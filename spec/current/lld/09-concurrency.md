@@ -13,7 +13,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | lowering/suspension | `Start`, `Await`, `Yield` and the form of a body | Rules |
 | lowering/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
 | verify/suspension | The third walk, for bodies with a suspension: values that live across one, and a suspension while the body is being closed | Loans |
-| verify/suppliers | The one body, or external operation, that a function slot is known to hold | |
+| verify/suppliers | The one body, or external operation, that a function slot is known to hold (section 4) | |
 | verify/fallible | Which releases of a body can end with an error, and at which scope and operation one does | Where the error goes |
 | verify/threads | What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer | Which types have the capability |
 | verify/callers | For each row the calls of it, for the two solvers that go from a body to its callers | |
@@ -105,7 +105,23 @@ FINISH02 needs no new code: an exit of the `closed` edge lists what is still own
     { const t = start(); }        // FINISH02: closing `t` can fail, and then `k` is lost
     move(k).end();
 
-0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. To know them, `scan` runs the rule for ownership without findings, but only for a body that can release a type whose release can fail ([part 8, section 5](08-failure.md#5-effects)). A cleanup method that itself releases something of this kind can fail without a written failure. Nobody knows this before `solve`. So if a body can release a type with cleanup methods, the rule runs once more with every one of them as one that can fail. If an error gets out then, the body fails as soon as one of these methods does. A body that catches the error, or that only passes the value on, does not depend on them.
+**What a function slot holds.** `verify/suppliers` answers for a slot which closure or function constant every call of it runs and every release of it ends. The answer holds for the whole body and not for a point in it, so it is only given if the slot never holds anything else. A slot can get a value in these ways, and there is an answer only if exactly one of them occurs, and only once in the text of the body:
+
+| Way | Counts as |
+| --- | --- |
+| an input, also the receiver, and a capture | a value that nobody here knows. It is there before the first operation, so a later assignment is always the second one. |
+| an operation that fills the slot as a whole, also in one branch or in a loop | one for each such operation |
+| an operation that takes a value apart, for a pattern, a list or a split | one for each of its slots. What a part holds is not known. |
+| a loan for change of the slot | any number |
+
+The one operation then has to be a closure, or a move, a copy, a loan or a write of a slot or a constant with an answer. A call, an `await`, an item of a loop and a place inside of something else, such as a field, an element or what a loan of an input refers to, have none. In a loop one operation can fill the slot many times. Each closure is then made by the same body, and its captures are slots with an answer of their own.
+
+    function swap(g: owned<() => void>): void { g = () => {}; }     // releases the function of the caller, so it can fail
+    go(g: owned<() => void>): void { g(); g = () => {}; }           // calls it, so it is tied to its thread
+
+Whoever needs an answer for a point in the body has to ask the walk and not this file. Without an answer the type decides: the call and the release of a function that nobody knows can do everything.
+
+0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. Both come from one walk along all edges ([part 8, section 5](08-failure.md#5-effects)): a `throw` in a handler that only a release leads to is a written failure. A body that catches the error of a release, or that only passes the value on, does not fail by it.
 
 The errors of a task or a sequence stay inside of it, so nothing of this passes from such a body to its callers.
 
@@ -169,7 +185,7 @@ The walk runs only for a body with a suspension, after the other two, and only i
 
 A handler does not help, because the operation has run. A release runs the hooks of its type, so they count as calls. A loan releases nothing. An operation that releases elements of a list or a map runs the hooks of the element, also behind a loan. The body of an arrow does not count for the function that makes it. It counts where the function is called, and where it is given to an external operation, because that one calls it on this thread, now or later, also if the external operation is reached through a value that is known. A function that the library calls on another thread, or about which nothing is stated, cannot be given (LINK10). Of the operations of the language only `replace` and `replaceAll` of a text take a function. What such an arrow has taken over is released there too. A call of an async function or a generator counts as a call of its body, because its first part, or its end, runs here.
 
-`verify/threads` adds each body after it is verified: its own first reason and its calls. `solve` runs once at the end. It goes from the bodies with a reason of their own to their callers, breadth first and in the order of the source, so the reason that is reported is one with the fewest calls between.
+`verify/threads` adds each body after it is verified: its calls and its own reason, the first one in the source, whether an operation or a release gives it. `solve` runs once at the end. It goes from the bodies with a reason of their own to their callers, breadth first and in the order of the reasons in the source. So the reason that is reported is one with the fewest calls between, and of several such reasons the first one in the source. Nothing that is not on the way changes it.
 
 **Demands.** A demand is a site and a body. It comes from a type argument or a bound that relies on methods. SEND01 is at the site, with the reason. Signatures and bodies put the type arguments that they accept in one list, so each place in the source asks once, however many instances there are. A closed type is answered by its own methods. `A<N>` is accepted if the methods of `A<N>` have no reason, also if those of another `A` have one. An open type, and a method with type parameters of its own, is answered by the definition: a reason in its template, or behind a call that the template makes, is a finding, whether somebody uses the generic function or not. `program/bonds` adds these definitions to the graph of the closed program. They have no body there, only calls and reasons. The demands of a body come from its typed rows after the body was accepted. So an overload that was not chosen, a round of a loop and a trial of an arrow leave none.
 
@@ -354,4 +370,4 @@ Differences from 0.2.0:
 - The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
-Async methods, async arrows, async generators and `for … of` are not part of the language.
+Methods and arrows with `async`, generators and `for … of` follow the same rules for suspensions, threads and lifetimes. [Part 15](15-iteration-and-async.md) has what is special about them.

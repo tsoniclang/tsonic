@@ -19,11 +19,12 @@ import { Types } from "../../src/types/formation.js";
 import { typeName } from "../../src/types/type-names.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
 import { preparePrimitives } from "../../src/typing/context.js";
+import { OpenNumber } from "../../src/types/open-numbers.js";
 import { fitNumber, Unfit } from "../../src/typing/literals.js";
 
 function parsed(text: string, reports: mut<Reports>): Syntax {
     const paths = new SourcePaths("main.ts", "main.ts");
-    const unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "main"), paths,
+    const unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "main", 0), paths,
         new SourceText(text, unitLength(text)), null);
     const file = parseModule(move(unit), reports);
     if (file === null || reports.hasErrors()) throw new Error("Invalid literal input");
@@ -56,6 +57,7 @@ export function sample(text: string, name: string): string {
     const count = types.count();
     const value = fitNumber(syntax, types, data.value.of(node), type, reports);
     if (value === null) return reports.latestCode().name;
+    if (is<OpenNumber>(value)) throw new Error("Expected a closed type");
     if (is<Unfit>(value)) return value.code.diagnostic.name;
     const identity = types.existingPrimitive(value.kind);
     if (count !== types.count()) throw new Error("Type allocated after publication");

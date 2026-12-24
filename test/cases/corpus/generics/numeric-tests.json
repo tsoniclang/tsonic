@@ -1,0 +1,465 @@
+{
+  "rules": [
+    {
+      "rule": "a T converts to a numeric type, and nothing converts to a T",
+      "cases": [
+        {
+          "name": "to-a-uint8",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): uint8 { return uint8(x); }",
+            "export function run(): uint8 { return f(int32(300)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 44 }]
+        },
+        {
+          "name": "to-a-T",
+          "source": [
+            "function f<T extends int32 | float64>(x: int32): T { return T(x); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "T", "start": 60, "end": 61, "related": [] }
+          ]
+        },
+        {
+          "name": "to-the-union",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): int32 | float64 { return x; }",
+            "export function run(): float64 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x", "start": 70, "end": 71, "related": [{ "at": "int32 | float64", "start": 45, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "no-overload-for-one-type",
+          "source": [
+            "function g(x: int32): string { return \"i\"; } function g(x: float64): string { return \"f\"; }",
+            "function f<T extends int32 | float64>(x: T): string { return g(x); }",
+            "export function run(): string { return f(1.5); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "x", "start": 155, "end": 156, "related": [{ "at": "x: int32", "start": 11, "end": 19 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a test gives a T no other type",
+      "cases": [
+        {
+          "name": "a-plain-T",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): int32 { if (is<int32>(x)) { const y: int32 = x; return y; } return 0; }",
+            "export function run(): int32 { return f(int32(5)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 82, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "a-T-or-null",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): int32 { if (is<int32>(x)) { const y: int32 = x; return y; } return 0; }",
+            "export function run(): int32 { return f(int32(5)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "null-asked-first",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): T { if (x === null) return 0; return x + 1; }",
+            "export function run(): float64 { return f(1.5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2.5 }]
+        },
+        {
+          "name": "not-a-T-any-more",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): T { if (is<int32>(x)) return x; return 0; }",
+            "export function run(): float64 { return f(1.5); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "T", "start": 52, "end": 53 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the cases of a switch cover a T if they take every type",
+      "cases": [
+        {
+          "name": "both",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): string { switch (x) { case is<int32>: return \"i\"; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f(int32(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fi" }]
+        },
+        {
+          "name": "two-left",
+          "source": [
+            "function f<T extends int32 | float64 | int8>(x: T): string { switch (x) { case is<int32>: return \"i\"; } return \"z\"; }",
+            "export function run(): string { return f(1.5) + f(int32(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH01", "at": "x", "start": 69, "end": 70, "related": [] },
+            { "code": "SWITCH01", "at": "x", "start": 69, "end": 70, "related": [] }
+          ]
+        },
+        {
+          "name": "default-for-nothing",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): string { switch (x) { case is<int32>: return \"i\"; case is<float64>: return \"f\"; default: return \"d\"; } }",
+            "export function run(): string { return f(1.5) + f(int32(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "default", "start": 125, "end": 132, "related": [{ "at": "is<float64>", "start": 100, "end": 111 }] }
+          ]
+        },
+        {
+          "name": "default-for-two",
+          "source": [
+            "function f<T extends int32 | float64 | int8>(x: T): string { switch (x) { case is<int32>: return \"i\"; default: return \"d\"; } }",
+            "export function run(): string { return f(1.5) + f(int32(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "di" }]
+        },
+        {
+          "name": "one-twice",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): string { switch (x) { case is<int32>: return \"i\"; case is<int32>: return \"f\"; default: return \"d\"; } }",
+            "export function run(): string { return f(1.5) + f(int32(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "is<int32>", "start": 100, "end": 109, "related": [{ "at": "is<int32>", "start": 72, "end": 81 }] }
+          ]
+        },
+        {
+          "name": "a-type-that-is-not-in-the-bound",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): string { switch (x) { case is<int32>: return \"i\"; case is<int8>: return \"f\"; default: return \"d\"; } }",
+            "export function run(): string { return f(1.5) + f(int32(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "is<int8>", "start": 100, "end": 108, "related": [] }
+          ]
+        },
+        {
+          "name": "two-in-one-case",
+          "source": [
+            "function f<T extends int32 | float64 | int8>(x: T): string { switch (x) { case is<int32 | int8>: return \"i\"; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f(int8(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fi" }]
+        },
+        {
+          "name": "two-cases-with-one-body",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): string { switch (x) { case is<int32>: case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "f" }]
+        },
+        {
+          "name": "null-in-the-middle",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): string { switch (x) { case is<int32>: return \"i\"; case null: return \"n\"; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f<int32>(null) + f(int32(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fni" }]
+        },
+        {
+          "name": "null-first",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): string { switch (x) { case null: return \"n\"; case is<int32>: return \"i\"; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f<int32>(null) + f(int32(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fni" }]
+        },
+        {
+          "name": "null-last",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): string { switch (x) { case is<int32>: return \"i\"; case is<float64>: return \"f\"; case null: return \"n\"; } }",
+            "export function run(): string { return f(1.5) + f<int32>(null) + f(int32(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fni" }]
+        },
+        {
+          "name": "null-forgotten",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): string { switch (x) { case is<int32>: return \"i\"; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH01", "at": "x", "start": 69, "end": 70, "related": [] }
+          ]
+        },
+        {
+          "name": "the-T-itself",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): string { switch (x) { case is<T>: return \"i\"; case null: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f<int32>(null); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "if" }]
+        },
+        {
+          "name": "the-T-after-one-type",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | null): string { switch (x) { case is<int32>: return \"i\"; case is<T>: return \"f\"; case null: return \"n\"; } }",
+            "export function run(): string { return f(1.5) + f<int32>(null) + f(int32(2)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fni" }]
+        },
+        {
+          "name": "one-type-after-the-T",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): string { switch (x) { case is<T>: return \"i\"; case is<int32>: return \"f\"; } }",
+            "export function run(): string { return f(1.5); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "is<int32>", "start": 96, "end": 105, "related": [{ "at": "is<T>", "start": 72, "end": 77 }] }
+          ]
+        },
+        {
+          "name": "beside-one-of-its-types",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | int32): string { switch (x) { case is<int32>: return \"i\"; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f<float64>(int32(2)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fi" }]
+        },
+        {
+          "name": "beside-a-text",
+          "source": [
+            "function f<T extends int32 | float64>(x: T | string): string { switch (x) { case is<int32>: return \"i\"; case is<string>: return x; case is<float64>: return \"f\"; } }",
+            "export function run(): string { return f(1.5) + f<float64>(\"s\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fs" }]
+        },
+        {
+          "name": "two-parameters",
+          "source": [
+            "function f<T extends int32 | float64, U extends int32 | int8>(x: T | U): string { switch (x) { case is<int32>: return \"i\"; case is<float64>: return \"f\"; case is<int8>: return \"b\"; } }",
+            "export function run(): string { return f<float64, int8>(1.5) + f<float64, int8>(int8(2)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "fb" }]
+        },
+        {
+          "name": "an-operation-in-each",
+          "source": [
+            "function f<T extends int32 | float64>(x: T, y: T): T { switch (x) { case is<int32>: return x / y; case is<float64>: return x * y; } }",
+            "export function run(): float64 { return f(1.5, 2.0); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "an operation can fail if it can for one type",
+      "cases": [
+        {
+          "name": "a-division",
+          "source": [
+            "class Work { constructor() {} @finish done(this: owned<Work>): void {} }",
+            "export function f<T extends int32 | float64>(x: T, y: T): T { const w = new Work(); const z = x / y; move(w).done(); return z; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x / y", "start": 167, "end": 172, "related": [{ "at": "const w = new Work();", "start": 135, "end": 156 }] }
+          ]
+        },
+        {
+          "name": "a-division-of-floats",
+          "source": [
+            "class Work { constructor() {} @finish done(this: owned<Work>): void {} }",
+            "export function f<T extends float32 | float64>(x: T, y: T): T { const w = new Work(); const z = x / y; move(w).done(); return z; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-known-count",
+          "source": [
+            "class Work { constructor() {} @finish done(this: owned<Work>): void {} }",
+            "export function f<T extends int8 | int64>(x: T): T { const w = new Work(); const z = x << 7; move(w).done(); return z; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-count-that-is-not-known",
+          "source": [
+            "class Work { constructor() {} @finish done(this: owned<Work>): void {} }",
+            "export function f<T extends int8 | int64>(x: T, n: uint32): T { const w = new Work(); const z = x << n; move(w).done(); return z; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x << n", "start": 169, "end": 175, "related": [{ "at": "const w = new Work();", "start": 137, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "by-a-written-number",
+          "source": [
+            "class Work { constructor() {} @finish done(this: owned<Work>): void {} }",
+            "export function f<T extends int32 | float64>(x: T): T { const two: T = 2; const w = new Work(); const z = x / two; move(w).done(); return z; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x / two", "start": 179, "end": 186, "related": [{ "at": "const w = new Work();", "start": 147, "end": 168 }] }
+          ]
+        },
+        {
+          "name": "handled",
+          "source": [
+            "function f<T extends int32 | float64>(x: T, y: T): T { try { return x / y; } catch { return 7; } }",
+            "export function run(): float64[] { return [float64(f(int32(1), 0)), f(1.0, 0.0)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [7, {"float": "Infinity"}] }]
+        },
+        {
+          "name": "an-index-from-the-caller",
+          "source": [
+            "export function at<T extends int32 | float64, N extends comptime<uint32>>(x: T[4]): T { return x[N]; }",
+            "export function f(x: int32[4]): int32 { return at<int32, 5>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "N", "start": 97, "end": 98, "related": [{ "at": "x", "start": 95, "end": 96 }, { "at": "at<int32, 5>(x)", "start": 150, "end": 165 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "interfaces and overloads with numeric bounds",
+      "cases": [
+        {
+          "name": "more-types-than-promised",
+          "source": [
+            "interface Adder { add<T extends int32 | float64>(x: T, y: T): T; }",
+            "class P implements Adder { add<T extends int32 | float64 | int8>(x: T, y: T): T { return x + y; } }",
+            "export function run(): float64 { return new P().add(1.5, 2.5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "fewer-types-than-promised",
+          "source": [
+            "interface Adder { add<T extends int32 | float64>(x: T, y: T): T; }",
+            "class P implements Adder { add<T extends int32 | int8>(x: T, y: T): T { return x + y; } }",
+            "export function run(): float64 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "IMPL02", "at": "add", "start": 94, "end": 97, "related": [{ "at": "add", "start": 18, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "only-the-bounds-differ",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): void {}",
+            "function f<T extends int32 | int8>(x: T): void {}",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND01", "at": "f", "start": 62, "end": 63, "related": [{ "at": "f", "start": 9, "end": 10 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function with a numeric bound is evaluated",
+      "cases": [
+        {
+          "name": "two-instances",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return x * 3 + 1; }",
+            "const c: int32 = comptime(f(int32(4)));",
+            "export function run(): float64 { return float64(c) + comptime(f(0.5)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 15.5 }]
+        }
+      ]
+    },
+    {
+      "rule": "a function is chosen once in the definition, also if the type of an instance would fit another one",
+      "cases": [
+        {
+          "name": "one-for-every-type",
+          "source": [
+            "function choose<U>(x: U): int32 { return 1; }",
+            "function choose(x: int32): int32 { return 2; }",
+            "function f<T extends int32 | float64>(x: T): int32 { return choose(x); }",
+            "function g<T extends int32 | int8>(x: T): int32 { return choose(x); }",
+            "export function run(): int32[] { return [f<int32>(7), f(7.5), g<int32>(7), choose(7.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 1, 1, 1] }]
+        },
+        {
+          "name": "the-same-call-without-a-type-parameter",
+          "source": [
+            "function choose<U>(x: U): int32 { return 1; }",
+            "function choose(x: int32): int32 { return 2; }",
+            "export function run(): int32 { return choose(int32(7)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL04", "at": "choose(int32(7))", "start": 131, "end": 147, "related": [{ "at": "choose", "start": 55, "end": 61 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

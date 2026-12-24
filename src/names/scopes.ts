@@ -3,27 +3,33 @@ import { chargeBinding } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, invalidRange, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../syntax/leaves.js";
-import type { NameId, NodeId } from "../syntax/node.js";
+import type { ParsedFile } from "../syntax/file.js";
+import type { NameId, NodeId, NodeList } from "../syntax/node.js";
+import { ComputedFunction, Contract, Routine } from "../syntax/declaration.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
+import { astName, referenceName } from "./ast-source.js";
 import type { CoreDeclaration } from "./core.js";
-import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
+import { type Declaration, type DeclarationId, exported, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
+import { stateLanguage } from "./language.js";
+import { parameters, typeParameterCount } from "./inputs.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
 import { Resolver } from "./resolve-names.js";
-import { Family, type InputSource, type StaticInput, type TypeBinding, type TypeTarget,
-    type ValueBinding } from "./symbol.js";
+import { DeclaredType, Family, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "./symbol.js";
+import type { SourceText } from "../platform/text.js";
+import type { UnitSource } from "../source/project.js";
 
 export class Bindings {
-    private readonly tree: Syntax;
-    private readonly declared: Declarations;
-    private readonly rows: Resolution;
+    private tree: Syntax;
+    private declared: Declarations;
+    private rows: Resolution;
     private readonly symbols: Links;
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
@@ -32,6 +38,40 @@ export class Bindings {
         this.rows = move(rows);
         this.symbols = move(symbols);
     }
+
+    // Adds a text of `code`, which sees the names of the file `home` and these type parameters. A name without a meaning has a
+    // finding.
+    append(this: mut<Bindings>, file: owned<ParsedFile>, home: uint32, binders: NodeList, reports: mut<Reports>): DeclarationId {
+        const node = this.tree.count();
+        const id = new Id<Declaration>(this.count());
+        this.tree.append(move(file), home);
+        this.declared.append(this.tree);
+        const definition = this.tree.definition(id.position);
+        const data = this.tree.production(definition);
+        if (!is<ComputedFunction>(data)) throw new Error("Expected the arrow of a text");
+        if (data.names !== null) this.rows.inputs.surround(this.tree, data.names.of(definition), data.own, binders);
+        let resolver = new Resolver(this.tree, this.declared, this.symbols, this.rows, reports);
+        resolver.late(node, id.position);
+        return id;
+    }
+
+    // Whether a name has a meaning in this file: one that it declares or imports, or one of the language.
+    knows(file: uint32, label: string): boolean {
+        const name = this.tree.file(file).findName(label);
+        const own = name !== null && (this.symbols.broken(name, false) || this.symbols.type(this.declared.heads, name) !== null
+            || this.symbols.value(this.declared.heads, name, false) !== null || this.symbols.importedType(name) !== null);
+        return own || this.declared.heads.language(this.tree, label) !== null;
+    }
+
+    // Whether a name leads to `ast` of the language, also under another name.
+    isAst(type: TypeTarget | null, value: ValueBinding | null): boolean {
+        if (!this.declared.heads.ofLanguage(this.tree, type, value)) return false;
+        const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
+        return owner !== null && spelling(this.tree, this.nameNode(owner)) === astName;
+    }
+
+    // The unit of the next text of `code` in the file `home`.
+    nextText(this: mut<Bindings>, home: uint32, text: SourceText): UnitSource { return this.tree.nextText(home, text); }
 
     syntax(): borrow<Syntax> { return this.tree; }
 
@@ -58,16 +98,38 @@ export class Bindings {
         return exported(this.tree, this.definition(id)) || (group !== null && this.symbols.exportsFamily(group.first));
     }
 
+    // Whether other packages may see the name. A member needs its class for it.
+    visible(id: DeclarationId): boolean {
+        const node = this.definition(id);
+        const parent = this.parent(id);
+        if (parent !== null) {
+            const data = this.tree.production(node);
+            return is<Contract>(this.tree.production(this.definition(parent))) && this.visible(parent)
+                && !(is<Routine>(data) && data.modifiers.restricted);
+        }
+        const type = this.exportedType(nameId(this.tree, this.nameNode(id)));
+        return this.exportsFunction(id) || (is<DeclaredType>(type) && type.owner.same(id));
+    }
+
     // `Indexed` of the language, if a name of the program leads there.
     indexed(): DeclarationId | null {
         const type = this.declared.heads.indexed;
         return type === null ? null : type.owner;
     }
 
+    // The class of the language that names a type. A project whose names lead to `code` has it.
+    typeReference(): DeclarationId {
+        const found = this.declared.heads.language(this.tree, referenceName);
+        const type = found === null ? null : found.type;
+        if (!is<DeclaredType>(type)) throw new Error("Missing source of the language");
+        return type.owner;
+    }
+
     exportedType(name: NameId): TypeTarget | null { return this.symbols.exportedType(this.tree, this.declared.heads, name); }
 
     // What the name means for a type inside of its file.
     localType(name: NameId): TypeTarget | null { return this.symbols.type(this.declared.heads, name); }
+    importedType(name: NameId): NodeId | null { return this.symbols.importedType(name); }
 
     exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
 
@@ -127,8 +189,63 @@ export class Bindings {
     inputSource(site: NodeId): InputSource | null { return this.rows.inputs.source(this.tree, site); }
     originTerm(site: NodeId): boolean { return this.rows.inputs.origins.lookup(site.position, 0) !== null; }
 
+    // The position in the signature. Null also for an `ast` parameter, which nothing can borrow from.
     originParameter(signature: NodeId, name: NodeId): uint32 | null {
-        return this.rows.inputs.parameters.lookup(signature.position, nameId(this.tree, name).position);
+        const slot = this.rows.inputs.parameters.lookup(signature.position, nameId(this.tree, name).position);
+        if (slot === null) return null;
+        const list = parameters(this.tree, signature);
+        if (list !== null && this.quoted(this.tree.child(signature, list.first + slot))) return null;
+        return this.rows.quoted.signed(this.tree, signature, slot);
+    }
+
+    // Whether it is an `ast` parameter. The signature does not have it.
+    quoted(parameter: NodeId): boolean { return this.rows.quoted.position(parameter) !== null; }
+    // Whether no function of the program has an `ast` parameter.
+    quotesNothing(): boolean { return this.rows.quoted.none(); }
+    quotedCount(id: DeclarationId): uint32 { return this.rows.quoted.count(this.definition(id)); }
+
+    // The parameter that a position of the signature stands for, among all that are written.
+    writtenSlot(id: DeclarationId, position: uint32): uint32 {
+        return this.rows.quoted.written(this.tree, this.definition(id), position, false);
+    }
+
+    // The position in the signature, or null for an `ast` parameter.
+    signedSlot(id: DeclarationId, slot: uint32): uint32 | null {
+        const definition = this.definition(id);
+        const list = parameters(this.tree, definition);
+        if (list === null || this.quoted(this.tree.child(definition, list.first + slot))) return null;
+        return this.rows.quoted.signed(this.tree, definition, slot);
+    }
+
+    quotedSlot(id: DeclarationId, position: uint32): uint32 {
+        return this.rows.quoted.written(this.tree, this.definition(id), position, true);
+    }
+
+    // The node of the parameter at a position of the signature. `node` is a declared function, an arrow or a function type.
+    inputNode(node: NodeId, position: uint32): NodeId {
+        const list = parameters(this.tree, node);
+        if (list === null) throw new Error("Expected a function");
+        return this.tree.child(node, list.first + this.rows.quoted.written(this.tree, node, position, false));
+    }
+
+    // The type parameters of the declaration itself.
+    typeCount(id: DeclarationId): uint32 { return typeParameterCount(this.tree, this.definition(id)); }
+
+    // Whether only a call makes a body of it: it has a type parameter or an `ast` parameter.
+    template(definition: NodeId): boolean {
+        return typeParameterCount(this.tree, definition) !== 0 || this.rows.quoted.count(definition) !== 0;
+    }
+
+    // `FunctionAst` of the language, if a name of the program leads to that source.
+    quotedClass(): DeclarationId | null {
+        const type = this.declared.heads.arrow;
+        return type === null ? null : type.owner;
+    }
+
+    // Whether the source of the language declares it.
+    ofLanguage(id: DeclarationId): boolean {
+        const file = this.tree.language();
+        return file !== null && id.position >= this.tree.firstDefinition(file) && id.position < this.tree.firstDefinition(file + 1);
     }
 
     typeTarget(node: NodeId): TypeTarget | null { return this.rows.inputs.types.at(node); }
@@ -165,12 +282,22 @@ export class Bindings {
 
     indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
 
+    // Whether a name of the program leads to `code`.
+    makes(): boolean { return this.rows.makes; }
+
     hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
 
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
     // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.
     named(node: NodeId): boolean { return is<Identifier>(this.tree.production(node)) || this.pointed(node); }
+
+    // Whether the node reads a value by its name.
+    reads(node: NodeId): boolean {
+        const data = this.tree.production(node);
+        return is<Identifier>(data) ? data.role.same(valueNameRole) : this.pointed(node);
+    }
+
     pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }
 
     value(node: NodeId): ValueBinding | null {
@@ -207,7 +334,8 @@ export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mu
     let rows = new Resolution(tree);
     let resolver = new Resolver(tree, declared, symbols, rows, reports);
     if (!resolver.run()) return null;
-    if (rows.indexed === null && tree.language() !== null) {
+    if (rows.language !== null) stateLanguage(tree);
+    else if (tree.language() !== null) {
         tree.withdraw();
         declared.withdraw(tree.definitionCount());
     }

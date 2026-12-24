@@ -1,20 +1,24 @@
 import { Id } from "../base/id.js";
 import { BuiltInTarget, Call } from "../core/call.js";
+import { Find } from "../core/compute.js";
+import { Choose } from "../core/control.js";
 import { Origin, roleWritten } from "../core/origin.js";
-import type { Taken } from "../core/place.js";
+import { EntryStep, type Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { is, type mut } from "../platform/core.js";
 import { type List, popRow } from "../platform/list.js";
-import { kindBoolean, kindEntry } from "../types/domains.js";
-import { builtFound, builtHas } from "../types/operations.js";
-import { ownedPassing } from "../types/type-rows.js";
+import { kindAbsence, kindBoolean, kindEntry } from "../types/domains.js";
+import { builtFound, builtHas, builtLook } from "../types/operations.js";
+import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
 import type { ResourceCall, TypedExpression } from "../typing/expressions.js";
-import { found } from "./arrays.js";
+import { found, wanted } from "./arrays.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
-import { through } from "./places.js";
+import { extended, through } from "./places.js";
 import { read } from "./transfers.js";
-import { resultOfExpression } from "./values.js";
+import { widen } from "./unions.js";
+import { constant, install, resultOfExpression, stored } from "./values.js";
 
 // Whether there is an entry with this key.
 function has(frame: mut<Frame>, row: TypedExpression, values: mut<List<Taken | null>>): SlotId | null {
@@ -26,6 +30,40 @@ function has(frame: mut<Frame>, row: TypedExpression, values: mut<List<Taken | n
     return present(frame, new Origin(row.node, roleWritten), entry);
 }
 
+// A loan of the value of the entry with this key, or of `null` if there is none.
+function look(frame: mut<Frame>, row: TypedExpression, map: TypeId, values: mut<List<Taken | null>>): SlotId | null {
+    const key = popRow(values);
+    const source = popRow(values);
+    if (key === null || !is<Id<Slot>>(source)) return null;
+    const site = new Origin(row.node, roleWritten);
+    const place = through(frame, source);
+    const kind = frame.targets.primitive(kindEntry);
+    const entry = frame.temporary(kind);
+    const searched = wanted(frame, key);
+    frame.emit(site, new Find(entry, place, searched, false, true));
+    const valid = present(frame, site, entry);
+    const scope = frame.scope();
+    const result = frame.builder.loan(row.type, readPassing, scope);
+    frame.arm();
+    const inside = frame.targets.inside(map);
+    const step = frame.builder.rows.steps.add(new EntryStep(entry, false, inside));
+    const value = extended(frame, place, step, inside);
+    const lent = read(frame, row.node, value, readPassing);
+    const wide = widen(frame, row, inside, row.type, lent);
+    install(frame, site, result, wide);
+    const yes = frame.end();
+    frame.arm();
+    const absence = frame.targets.primitive(kindAbsence);
+    const nothing = constant(frame, absence, Scalar.absent());
+    const lost = stored(frame, row.node, absence, nothing);
+    const missing = widen(frame, row, absence, row.type, lost);
+    install(frame, site, result, missing);
+    const no = frame.end();
+    const test = frame.builder.place(valid);
+    frame.emit(site, new Choose(test, yes, no));
+    return result;
+}
+
 // Whether the entry is one.
 export function present(frame: mut<Frame>, origin: Origin, entry: SlotId): SlotId {
     const place = frame.builder.place(entry);
@@ -33,19 +71,21 @@ export function present(frame: mut<Frame>, origin: Origin, entry: SlotId): SlotI
     const run = frame.builder.rows.pool.single(frame.builder.rows.taken.add(copied));
     const truth = frame.targets.primitive(kindBoolean);
     const result = frame.temporary(truth);
-    const target = new BuiltInTarget(builtFound, frame.targets.primitive(kindEntry));
+    const target = new BuiltInTarget(builtFound, frame.targets.primitive(kindEntry), null);
     frame.emit(origin, new Call(result, target, run));
     return result;
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
     if (call.operation.same(builtHas)) return has(frame, row, values);
+    if (call.operation.same(builtLook)) return look(frame, row, call.type, values);
     const run = argumentsOf(frame, call.count, values);
     if (run === null) return null;
     const scope = frame.scope();
     const result = call.operation.effect.lends ? frame.builder.loan(row.type, call.operation.inputs.at(0), scope)
         : resultOfExpression(frame, row.type);
-    const target = new BuiltInTarget(call.operation, call.type);
+    const last = call.input;
+    const target = new BuiltInTarget(call.operation, call.type, last === null ? null : last.view);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

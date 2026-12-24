@@ -113,13 +113,27 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   and a borrow of that owner are different. A value return copies or moves
   according to its result type. A loan return checks the exact provenance
   of every returning expression including each conditional arm.
-- Assigning to a place requiring cleanup first establishes the replacement,
-  then relinquishes any still-owned old value and installs the new one.
+- Assigning to a place requiring cleanup first evaluates the replacement,
+  then relinquishes any still-owned old value and installs the new one, also
+  if the release of the old value fails.
   Replacing an owned view can discard its expired loans after last use.
   A write through a loan and cleanup that observes the old view both
   count as uses and require the corresponding backing to remain valid.
   A live loan forbids invalidation. A failed RHS does not undo earlier moves
   or effects. See [Resources](RESOURCES.md).
+- `replace(place, value)` puts the value into the place and gives back what
+  was there. It is called as `replace<T>(place: mut<T>, value: owned<T>): T`,
+  where `T` is the type of the place as it was declared: a test before the
+  call does not narrow the result. The place is prepared first, with every
+  index checked. Then the value is evaluated. The loan of the place waits
+  until the exchange: the value can read the place, as in
+  `replace(this.state, next(this.state))`, but not change, move or replace it
+  or anything in it. Then both change places in one step that cannot fail.
+  So the old value is still there, unchanged, if the place or the value fails.
+  Nothing is released. The place has to have a value. What the old value
+  holds goes into the result, and what the new one holds into the place.
+  **Reason:** behind a loan nothing can be moved out, because the place would
+  be empty between two steps.
 
 ### Writable storage and narrowed payloads
 
@@ -225,6 +239,15 @@ No hidden origin tag is required.
    With two candidates require a name or a set, even for different types.
    A method can return `borrow<Camera, this | backup>`. No authorized
    source is an error. Resolve returning paths against this upper bound.
+   An input that is a number, a truth value or a text and is only read
+   does not count if another input is eligible for the same loan. If only
+   such inputs are eligible, they count as every other one. A written
+   origin is always the one that is written. The signature decides this
+   once: an open type counts as an object, whatever an instance puts
+   there, and neither a body nor a call changes the choice. **Reason:**
+   nobody means the index of `get(index: uint32): borrow<T>`, and with
+   only a text the origin says what a returned function or interface
+   value can hold.
 3. Returning through a view input preserves its actual backing dependencies,
    not a fresh loan with an invented longer lifetime. Writing a parameter
    name in the origin slot includes the eligible carried origins for that
@@ -253,8 +276,9 @@ valid constant indices of **the same fixed storage** are disjoint. For
 nested direct storage apply the first proven divergent projection. Do not
 infer disjointness from different expressions that traverse aliases, calls,
 dictionary lookups, handles or arbitrary indices. A validated range is not
-an identity. A checked library operation such as `points.swap(i, j)` can
-own a dynamic case; do not insert speculative runtime alias tests.
+an identity, and no runtime test for an alias is inserted. A function that
+needs two elements with unknown positions takes the array or the list and
+the two positions.
 
 | Operation against a live external loan | Shared loan | Exclusive loan |
 | --- | --- | --- |
@@ -269,6 +293,8 @@ the child's last required use (including cleanup). Shared children may
 coexist. Passing a loan does not transfer its owner. A call argument loan
 lasts through the call and any derived result, not merely evaluation of its
 own argument. A writable receiver and an argument alias conflict as well.
+A place that a call takes for change is only held until all inputs are
+evaluated ([Execution](LANGUAGE.md#execution)).
 
 ```ts
 function edit(left: mut<Camera>, right: mut<Camera>): void {
@@ -318,6 +344,23 @@ ambiguous or extra fields, duplicates and a body that swaps the left and
 right origins are errors. A single explicit input can cover an opaque
 generic carried subtree; forwarding it preserves its actual inner mapping.
 
+A type argument can be a type that holds a loan. So a value of a type
+parameter counts as loan-bearing, also if it is owned. A class that stores
+`a: owned<A>` and has a second input needs the name (`ORIGIN01` without it):
+
+```ts
+class Pair<A, B> {
+    readonly a: origins<A, a>;
+    readonly b: origins<B, b>;
+    constructor(a: owned<A>, b: owned<B>) {
+        this.a = move(a);
+        this.b = move(b);
+    }
+}
+```
+
+With one input there is only one answer, and no name is needed.
+
 Forwarding an owned `StereoView` as a `StereoView` preserves each
 corresponding field. Both may name the same input. Rebuilding its left
 field from the input's right field violates that promise, including after
@@ -365,10 +408,16 @@ function snapshot(value: owned<int32>): () => int32 {
 
 The result of `reader` cannot be registered with an unrestricted retaining API. A
 closure over an expiring local cannot be returned by borrowing it. To
-transfer captures at creation write `move(() => pixel.red)`. This form of
-the intrinsic takes a literal arrow and consumes each captured owner in
-first lexical occurrence order. It requires owned captures, folds duplicate
-uses of one capture and applies the ordinary rules for partial moves.
+transfer captures at creation write `move(() => value)`, as in `snapshot`.
+This form of the intrinsic takes a literal arrow and consumes each captured
+owner in first lexical occurrence order. It requires owned captures, folds
+duplicate uses of one capture and applies the ordinary rules for partial
+moves. So an arrow that uses only `pixel.red` takes this field out of
+`pixel`, also if it is an `int32`. `pixel` has to be a `let`, and the field
+has to be filled again, or it is `MOVE02`. For a value that is copied, put
+the field into a local first: `const red = pixel.red;` and then
+`move(() => red)`. An arrow that calls a method of `pixel` takes it as a
+whole.
 Capturing an owned view still carries its loans. A borrowed input cannot be
 turned into an owner. Make an explicit copy into a local first if needed.
 Capture mode never changes because an optimizer discovered an escape.
@@ -407,6 +456,11 @@ ordinary signature upper bound and keep it even if an implementation
 currently ignores an input. A function needing an independent closure
 can build it from an owned snapshot. Never infer independence just from
 an empty parameter list on the returned arrow.
+
+A function can store a function value, an interface value or a value of a
+type parameter behind an input that it can change. It then keeps the value,
+and the caller has to give one that holds no loan (`ORIGIN02` at the
+argument).
 
 An arrow parameter passed by read or `mut` is usable only during the call
 unless an escaping result carries the corresponding dependency. An owned

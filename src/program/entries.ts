@@ -1,3 +1,4 @@
+import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Uint32Vector } from "../base/uint32-vector.js";
 import { InstanceKey } from "../core/key.js";
@@ -6,25 +7,21 @@ import { chargeSelection } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
-import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { declaredText } from "../signatures/declared-text.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { externalOperation, Routine } from "../syntax/declaration.js";
+import { Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
-import type { NodeId } from "../syntax/node.js";
-import type { Syntax } from "../syntax/tree.js";
 import { kindTask, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { noArguments, type TypeId } from "../types/type-rows.js";
 import { Entry } from "./boundary.js";
 import type { Demand } from "./demand.js";
-import type { ProgramRows } from "./program.js";
 
 export class Roots {
     readonly application: boolean;
@@ -49,21 +46,20 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const header = headers.at(id);
     // An exported function has a written result.
     if (!is<Routine>(data) || data.result === null || !is<CallableHeader>(header)) throw new Error("Missing main signature");
-    if (externalOperation(data)) {
+    if (header.external !== null) {
         reports.report(Finding.plain(issueENTRY01, syntax.span(bindings.nameNode(id)), null));
         return null;
     }
     const list = data.parameters.typeParameters;
-    if (list !== null) {
+    if (bindings.typeCount(id) !== 0 && list !== null) {
         reports.report(Finding.plain(issueENTRY05, syntax.span(list.of(node)), null));
         return null;
     }
-    const inputs = data.parameters.inputs;
-    if (inputs.count !== 0) {
-        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.child(node, inputs.first)), null));
+    const types = headers.types();
+    if (types.parameterCount(header.signature) + bindings.quotedCount(id) !== 0) {
+        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.child(node, data.parameters.inputs.first)), null));
         return null;
     }
-    const types = headers.types();
     const result = types.resultType(header.signature);
     if (!ends(types, result)) {
         const actual = declaredText(bindings, headers, result);
@@ -102,32 +98,34 @@ export function application(bindings: Bindings, headers: Headers, file: SyntaxFi
     return signature(bindings, headers, exported.first, reports);
 }
 
-// A function with a body that needs no arguments for types.
-function offered(syntax: Syntax, node: NodeId): boolean {
-    const data = syntax.production(node);
-    return is<Routine>(data) && data.body !== null && typeParameterCount(syntax, node) === 0;
+// A function whose body does not wait for a call, and that not only the compiler runs. The result of an export is written, so
+// its signature shows that.
+function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): boolean {
+    const header = headers.at(id);
+    if (!is<CallableHeader>(header) || !headers.hasBody(bindings, id) || bindings.template(bindings.definition(id))) return false;
+    return !headers.leadsToAst(bindings, header.signature);
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.
-export function library(bindings: Bindings, roots: Roots, demand: mut<Demand>, rows: mut<ProgramRows>,
-    reports: mut<Reports>): boolean {
+export function library(bindings: Bindings, headers: mut<Headers>, roots: Roots, demand: mut<Demand>, reports: mut<Reports>): Arena<Entry> | null {
+    let entries = new Arena<Entry>();
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
         const file = syntax.file(roots.positions.at(i));
         const root = new Id<ModuleKey>(file.position);
         const count = file.parsed.rows.words.count();
-        if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return false;
+        if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return null;
         for (let j: uint32 = 0; j < count; j += 1) {
             const value = bindings.exportedValue(new Id<string>(file.nameBase + j));
             if (!is<Family>(value)) continue;
             for (let k: uint32 = 0; k < value.count(); k += 1) {
                 const declaration = bindings.overload(value, k);
-                if (!offered(syntax, bindings.definition(declaration))) continue;
-                const instance = demand.reserve(new InstanceKey(declaration, null, noArguments), reports);
-                if (instance === null) return false;
-                rows.entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
+                if (!offered(bindings, headers, declaration)) continue;
+                const instance = demand.reserve(new InstanceKey(declaration, null, noArguments, null), reports);
+                if (instance === null) return null;
+                entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
             }
         }
     }
-    return true;
+    return move(entries);
 }

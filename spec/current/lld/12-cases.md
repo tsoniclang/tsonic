@@ -10,7 +10,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | --- | --- | --- |
 | `test/cases/corpus/<group>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
-| `test/cases/text.mjs` | text of a source from lines and repeated parts | |
+| `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
 | `test/cases/compare.mjs` | differences between an expectation and an outcome, as texts | |
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
@@ -18,11 +18,15 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
-| `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
+| `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. `reasonOf` says for both commands whether an outcome of 0.2.0 is the listed one. | differences that nobody decided |
 | `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
+| `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
+| `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
+| `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
+| `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
@@ -88,7 +92,7 @@ The name of a case is unique in its file. Its full name is `group/file:name`.
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
 
-A text is a string, a list of lines, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
+A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
 
 `named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. `refers` and `passes` are lists of `[name, id]`. `omitted` is a list of `{ id, name, count, reason, inputs }`, where an input is `{ at, type or kinds, values }`.
 
@@ -105,7 +109,9 @@ A case has exactly one of these:
 | `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
 | `invalid` | `{ code, field, instance, module, path, item }` of the issue; absent fields are null |
 
-A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
+A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module`, `related`, `text` and `applications`.
+
+For a place in a text of `code`, the place is that of the `code`, and `text` has `at`, `start` and `end` in the text. `applications` has the `name` and the place of each application that leads to the text, the innermost first.
 
 ### Lower limits
 
@@ -128,7 +134,7 @@ The calls need a backend. The frontend alone has none, so its cases with calls a
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md) needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace` or `ast`, needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 
@@ -137,9 +143,27 @@ node test/cases/run.mjs current [NAME ...]
 node test/cases/run.mjs released PACKAGE [NAME ...]
 ```
 
-A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0.
+A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0. An entry with the text of an error explains only this internal error of 0.2.0, and an entry without one explains no internal error.
 
 `npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
+
+### A case with a text added
+
+A made function comes after the checks of the project, so each check has to be right for rows that are added later ([part 23](23-code.md#10-checks-that-run-once)). To find a check that is not, a case is checked once more with a [`code`](23-code.md) added. `addedTo(compiler)` of `added.mjs` makes a compiler from a compiler, with the same two functions, so `judge.mjs` compares as always.
+
+- The project gets one more module beside the first root. It has a class with a bound and a function that calls a `code`. The text writes a record type and applies the class to it.
+- The first root gets one more line at its end, which imports this function. So the search comes to the text, and no place in the case moves. A finding at the end of the root, such as a missing `main`, is compared with the end as it was.
+- The outcome, all findings with their places, and the results of the calls have to be those of the case.
+- An accepted case has to have the finding of a wrong text, if the added text is wrong. So it is known that the text was read.
+
+One project with two causes is not a case. Without a text only the first is found, and with one both are ([part 7](07-evaluation.md#independent-failures)). `added.test.mjs` has it as a test of its own, which states both outcomes with their places.
+
+Left out are
+
+- the cases with `limits`, `cuts` or `limited`, because the added module counts in every account,
+- the cases that are `invalid` or have a finding of the grammar (`SYN…`), because no text is read then. The line would also belong to a construct that has no end.
+
+A case whose first root is not UTF-8 stays as it is.
 
 ## 5. What is no case
 
@@ -150,7 +174,7 @@ A name selects a case, a file or a group. Both print each difference and a table
 
 ### Programs that are made
 
-`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. They come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
+`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. Except for `known-arms.mjs` they come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
 
 **Loans that try to get out.** Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
 
@@ -158,14 +182,30 @@ A name selects a case, a file or a group. Both print each difference and a table
 | --- | --- |
 | `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
 | `test/escapes/ways-out.mjs` | the containers, also one in another, and the ways out of a function: results, blocks, functions, patterns, fields, elements, maps, constructors, closures, functions that may keep the value, tasks, sequences, shared storage. What is held is a class with a loan, a function, an interface value or a slice |
+| `test/escapes/open-types.mjs` | a loan of a local that comes into a value of an open type: `T` alone, in a record, classes, a list, a map, a union, with a bound and with a second parameter. Each with a function value, a method, an interface method, a generic function and the method of a bound as what lends the place, and with the uses of the value afterwards. Here the twin is the same program with a class in place of `T`, and an instance with this class. All three have the same findings |
 | `test/escapes/threads.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Shared`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
 | `test/escapes/thread-bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
 | `test/escapes/library.mjs` | the library that these two use |
 | `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
+| `test/escapes/known-arms.mjs` | sequences of steps with a union that has an arm that somebody has to finish: writes, tests, branches, loops, returns, calls that can fail, loans for change, the end of the value, moves away and back. The place is a local, an input, a field of an object that ends or that is being made, and a field of a record. The file has the rule in its simplest form and says with it which programs are wrong |
 | `test/escapes/no-owner.mjs` | places that do not own their value, or whose owner needs it later: elements, everything behind a loan, shared values, captures of a function that can run again, the fields of an object with a hook |
+| `test/escapes/led.mjs` | what a function does in a handler or a finalizer that only a failed release leads to: 42 operations, in 8 places, with 8 callers. 13 things lead there, 3 of them returns whose result waits. The function gives a number or an owner. The twin gets there by a written `throw` |
+| `test/escapes/open-ways.mjs`, `test/escapes/open-shapes.mjs` | generic functions in which only the error of a type parameter leads somewhere, with types whose release fails and with others. The twin has the types written into it |
+| `test/escapes/results.mjs` | one to four results that nobody gets, one after the other in one body: 7 ways from one to the next, 5 forms of the return, 3 owners beside it, 3 ends. They have no twin |
+| `test/escapes/bodies.mjs` | random bodies with places whose type is a union: one arm has to be finished, one cleans itself up, the others need nothing. They have tests, `switch`, loops, handlers and finalizers in each other, jumps, calls and releases that fail, results that nobody gets, and loans. The places are locals, inputs, fields of an object that ends or is being made, a loan of a place, or stand in a task, in a sequence that can be closed early, or in a generic function: of the type parameter itself, or of a class with it. Two forms have no such place. Their bodies are only about regions, results that nobody gets, and releases that fail, in a function and in a task. They have no twin, and can be wrong. `least` makes a body smaller as long as it shows the same error |
+| `test/escapes/judge.mjs` | what such a body does, for every input and every place where it can be closed, and what is wrong with it: a value that nobody finishes, or a place that is used without a value |
+| `test/escapes/conditions.mjs` | conditions of several parts about a union of which somebody has to finish an arm, built at random. For each way of the condition one program needs the narrow type there, and the other one that nothing is owed: both are right, or both are wrong. The file runs the condition itself for all values. So it also says where nothing may be free of the duty. `small` gives all conditions with up to three tests, with `&&`, `\|\|`, `!` and `? :`. For these the answer of the compiler is exactly that of the values |
+| `test/escapes/writes.mjs` | a write behind such a condition, with a statement in between: a change of the place or of the one beside it, directly, by a `mut` input, by an arrow, in a loop or beside an error, or a way out. The places are lent, and in one form the union has a type parameter that is one of the other arms in the instance. The two programs of each condition are both right or both wrong, and a value is never lost in one that is accepted |
+| `test/escapes/model.mjs` | what these programs do by the rules of the language |
 | `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
 
-**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them.
+**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them. The right programs of `known-arms.mjs` count in the same way, for every answer of their conditions: each object has ended once.
+
+**Two ways to the same place.** The programs of `led.mjs`, `open-ways.mjs` and `open-shapes.mjs` come in pairs of another kind: both are right, or both have findings of the same codes. So nothing has to be written down about what is right. Each has values with a cleanup method that cannot fail beside those that can, because an error that is taken for possible is a mistake too.
+
+**A second opinion.** Two forms of a program can have the same mistake, and then comparing them shows nothing. So a backend also compares what a program gives with `model.mjs`. This walks over the source and does what [RESOURCES.md](../RESOURCES.md) and [part 8](08-failure.md) say, with one place for each value. It shares nothing with the compiler: no types, no facts, no exits. It knows only the part of the language that these programs use. What it gives has the order of all releases in it. The JavaScript target does this in `test/pairs.test.mjs`. The ordinary tests take a part of the programs. `EVERY` and `FROM` choose others, and `EVERY=1` takes all.
+
+**Bodies that can be wrong.** The bodies of `bodies.mjs` are random, so the judge has to say which of them are right. The rule has one direction: a body that the frontend accepts is not wrong for any input, and a backend gives for it what the judge says. The other direction does not hold. The judge knows only the ways that a program takes, and the frontend also refuses for a way that no input takes. So the test asks only that more than half of the bodies are accepted and a fifth refused. The JavaScript target runs them in `test/bodies.test.mjs`. `COUNT` and `SEED` choose others.
 
 **What cannot be written.** These combinations have no program, because the language does not have them:
 
@@ -221,15 +261,16 @@ The cases compare what the language says about small programs. A second command 
 | `report.mjs` | tables | |
 | `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
 
-### Errors on the way out *(planned)*
+### Errors on the way out
 
-The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran.
+The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran. They are in `corpus/failure`:
 
-| Way | What stands on it |
+| File | Way |
 | --- | --- |
-| ordinary | a function, a scope in it, a loop that is left |
-| deep | three calls, each with a release; a value inside of another one |
-| closing | a sequence that is closed after a step, a task that is released while it waits |
+| `failed-releases`, `order` | out of a function, a scope, a loop and several calls; one value inside of another one |
+| `release-after-a-finalizer`, `several-lost-results` | through finalizers, with a result that nobody gets |
+| `releases-in-hooks`, `releases-in-tasks`, `results-and-suspensions` | out of a cleanup method, and of a task or a sequence that is closed |
+| `released-handlers`, `open-releases` | to a handler that only a release leads to, also with an open type |
 
 ### A project
 
@@ -287,12 +328,12 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | Result | Meaning |
 | --- | --- |
 | agree | no difference |
-| intended | a difference that is listed, or a form that 0.2.0 does not have |
-| differ | any other difference, also if a compiler fails with an internal error |
-| not comparable | 0.2.0 failed, so there is nothing to compare with |
+| intended | a difference that is listed, an internal error of 0.2.0 whose text is listed for the project, or a form that 0.2.0 does not have |
+| differ | any other difference, and every internal error of the new compiler |
+| not comparable | 0.2.0 failed with an error that is not listed for the project. A reason for another outcome does not count. |
 | no reference | the project has a form that 0.2.0 does not have, as in section 3 |
 
-The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs or is not comparable, or if no project was compiled by both. The command loads 0.2.0 once before the first project, so a wrong `RELEASED` ends it at once.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 

@@ -1,12 +1,11 @@
-import { Id } from "../base/id.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
-import type { Constant } from "../core/constant.js";
 import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../core/control.js";
-import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "../core/edge.js";
+import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
+import type { SlotId } from "../core/slot.js";
 import { afterLoop, control, Cursor, last, loopBody, type LoopNext, loopStep, propagate } from "../core/walk.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -16,13 +15,15 @@ import { type Changes, changes, seed } from "../flow/seeds.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned,
     type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { Conditions } from "./conditions.js";
 import type { Course } from "./course.js";
 import { ChooseFrame, Entry, type Frame, guardBody, guardFinalizer, GuardFrame, guardHandler, LoopFrame, Position, Purpose,
     ScopeFrame } from "./frames.js";
 import { entered, nowhere, Outcome, outcomeOf } from "./outcome.js";
 import { everything, nothing } from "./recording.js";
+import { returnOf } from "./returns.js";
 import type { Rule } from "./rule.js";
-import { Departing, gather, type Passage, passage, released, Wait } from "./waiting.js";
+import { Departing, gather, type Passage, passage, Wait } from "./waiting.js";
 
 // Work that belongs to the operation. False if it is refused.
 function admitted(course: Course, operation: OperationId, cost: uint32, reports: mut<Reports>): boolean {
@@ -56,6 +57,7 @@ class Spilling implements ImplicitlyCopyable {
 
 // Goes along control and calls the rule. Open operations are frames, so nesting does not use the stack of the host.
 export class Forward<K, V> {
+    private readonly conditions: borrow<Conditions, conditions>;
     facts: Facts<K, V>;
     outcomes: List<Outcome>;
     private frames: List<Frame<K, V>>;
@@ -73,7 +75,8 @@ export class Forward<K, V> {
     // How many keys of the facts have their end.
     private limited: uint32;
 
-    constructor(body: Body) {
+    constructor(body: Body, conditions: Conditions) {
+        this.conditions = conditions;
         this.facts = new Facts<K, V>();
         this.outcomes = createList<Outcome>();
         this.frames = createList<Frame<K, V>>();
@@ -138,9 +141,13 @@ export class Forward<K, V> {
             return true;
         }
         if (is<Choose>(form)) {
-            const taken = this.choose(course, id, form);
+            if (course.before()) {
+                this.reached = false;
+                return true;
+            }
+            const taken = this.choose(id, form);
             rule.enter(this.facts, id, taken);
-            return true;
+            return admitted(course, id, this.conditions.way(id, taken).count, reports);
         }
         if (is<Loop>(form)) {
             this.enter(id, form, rule);
@@ -179,7 +186,7 @@ export class Forward<K, V> {
         if (outcome.closes && !this.branch(course, new Edge(id, wayClosed), rule, reports)) return false;
         if (outcome.completes) {
             if (!rule.give(this.facts, id, reports)) return false;
-            if (rule.spills(null, id) && !this.branch(course, released(id, false).edge, rule, reports)) return false;
+            if (rule.spills(null, id) && !this.branch(course, new Edge(id, wayReleased), rule, reports)) return false;
             this.at = this.at.next();
         } else this.reached = false;
         return true;
@@ -208,18 +215,12 @@ export class Forward<K, V> {
     }
 
     // Answers which arm comes first.
-    private choose(this: mut<Forward<K, V>>, course: Course, id: OperationId, form: Choose): boolean {
-        const test = form.test;
-        let first = form.yes;
-        let other: Block | null = form.no;
-        const known = is<Id<Constant>>(test) ? course.evidence.truth(test) : null;
-        if (known !== null) {
-            if (!known) first = form.no;
-            other = null;
-        }
+    private choose(this: mut<Forward<K, V>>, id: OperationId, form: Choose): boolean {
+        const yes = this.conditions.way(id, true).reached;
+        const other = yes && this.conditions.way(id, false).reached ? form.no : null;
         appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), other, this.facts.mark()));
-        this.at = new Cursor(first, 0);
-        return known ?? true;
+        this.at = new Cursor(yes ? form.yes : form.no, 0);
+        return yes;
     }
 
     private jump<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, fails: boolean,
@@ -251,8 +252,18 @@ export class Forward<K, V> {
                 const to = afterLoop(frame.loop, frame.part, exit);
                 if (!to.same(propagate)) return this.arrive(course, depth - 1, to, rule, reports);
             } else if (is<GuardFrame<K, V>>(frame)) {
-                if (frame.closes()) way = passage(course.body, way.edge, true);
-                if (frame.holds(way.failing && !way.closing)) return this.hold(course, depth - 1, way, rule, reports);
+                if (frame.closes()) way = way.closed(frame.partly());
+                if (frame.holds(way.failing && !way.closing)) {
+                    const scope = frame.inside(course.body);
+                    return this.lose(course, scope, way.edge, rule, reports) && this.hold(course, depth - 1, way, rule, reports);
+                }
+                if (way.shared && frame.holds(way.failing)) {
+                    const scope = frame.inside(course.body);
+                    const mark = this.facts.mark();
+                    if (!this.lose(course, scope, way.edge, rule, reports)) return false;
+                    this.facts.undo(mark);
+                    continue;
+                }
                 const finalizer = frame.protect.finalizer;
                 if (finalizer === null || !frame.part.same(guardFinalizer)) continue;
                 const scope = course.body.rows.slots.at(finalizer.pending).scope;
@@ -265,7 +276,15 @@ export class Forward<K, V> {
         if (jumping) throw new Error("Jump out of a loop that is not open");
         if (!rule.leave(this.facts, rootScope(), way.edge, reports)) return false;
         if (!way.whole() || !rule.spills(rootScope(), way.edge.operation)) return true;
-        return rule.leave(this.facts, rootScope(), released(way.edge.operation, way.closing).edge, reports);
+        return rule.leave(this.facts, rootScope(), way.released().edge, reports);
+    }
+
+    // The error of a release has taken the place of a return. It stops at a region of this body, and the result does not go with it.
+    private lose<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, scope: ScopeId, edge: Edge,
+        rule: mut<R>, reports: mut<Reports>): boolean {
+        const exit = edge.way.same(wayReleased) ? returnOf(course.body, edge.operation) : null;
+        const slot: SlotId | null = exit === null ? null : exit.value;
+        return slot === null || rule.lose(this.facts, scope, edge, slot, reports);
     }
 
     // A release of the scope has failed. The scope is gone, and the error takes the place of the edge.
@@ -274,7 +293,7 @@ export class Forward<K, V> {
         const mark = this.facts.mark();
         const operation = from.way.edge.operation;
         if (!rule.quit(this.facts, from.scope, operation, reports)) return false;
-        if (!this.depart(course, released(operation, from.way.closing), from.depth, rule, reports)) return false;
+        if (!this.depart(course, from.way.released(), from.depth, rule, reports)) return false;
         this.facts.undo(mark);
         return true;
     }
@@ -328,7 +347,7 @@ export class Forward<K, V> {
         if (operation !== null && !rule.leave(this.facts, scope, new Edge(operation, wayCompleted), reports)) return false;
         const spills = operation !== null && rule.spills(scope, operation);
         if (!rule.forget(this.facts, scope, frame.operation, reports)) return false;
-        return operation === null || !spills || this.branch(course, released(operation, false).edge, rule, reports);
+        return operation === null || !spills || this.branch(course, new Edge(operation, wayReleased), rule, reports);
     }
 
     // The current block of the innermost frame is done.

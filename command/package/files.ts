@@ -12,12 +12,15 @@ export class Package {
     readonly instance: string;
     readonly folder: string;
     // Whether it is installed, and not the package of the command.
+    readonly installed: boolean;
+    // Whether only modules of Tsonic use it, so that nothing in it starts.
     readonly library: boolean;
     readonly settings: Settings;
 
-    constructor(instance: string, folder: string, library: boolean, settings: owned<Settings>) {
+    constructor(instance: string, folder: string, installed: boolean, library: boolean, settings: owned<Settings>) {
         this.instance = instance;
         this.folder = folder;
+        this.installed = installed;
         this.library = library;
         this.settings = move(settings);
     }
@@ -30,6 +33,11 @@ export class Package {
 // The path of the file for a target, or of a native file, for a module without its ending.
 export function patterned(pattern: string, target: string, name: string): string {
     return replaced(replaced(pattern, "{target}", target), "{path}", name);
+}
+
+// The place of the native file of a module without its ending. It need not be there.
+export function nativePath(owner: Package, name: string, target: string, ending: string): string {
+    return join(owner.sources(), patterned(owner.settings.layout.patterns.native, target, name) + ending);
 }
 
 export class Stand {
@@ -78,6 +86,19 @@ export function locate(owner: Package, module: string, target: string, findings:
     if (!isFile(own)) return present ? new Located(common, false, null) : null;
     if (owner.isCommon()) findings.add(shown(own), "FILE02", "The library is made for several targets and has a file for one of them.");
     return new Located(own, true, present ? common : null);
+}
+
+// Each entry of `internal` has a file, for all targets or for one of them.
+export function checkInternal(owner: Package, findings: mut<Findings>): void {
+    const settings: borrow<Settings> = owner.settings;
+    for (const row of settings.uses.internal) {
+        const module = row.text + ending;
+        let present = original(settings, module) === null && isFile(join(owner.sources(), module));
+        for (const target of settings.targets.names) {
+            if (isFile(join(owner.sources(), patterned(settings.layout.patterns.files, target, row.text)) + ending)) present = true;
+        }
+        if (!present) findings.at(settings.file, "SET03", row.at, `There is no file for the module ${module}.`);
+    }
 }
 
 // All modules of a package that exist for a target.

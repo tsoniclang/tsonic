@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Call, type OpenTarget } from "../core/call.js";
+import { Call, EvaluationTarget, openTarget } from "../core/call.js";
 import { ClosureKey, type InstanceKey } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Body } from "../core/body.js";
@@ -9,14 +9,15 @@ import { Origin, roleWritten } from "../core/origin.js";
 import { CallSignature, Definition, Input } from "../core/signature.js";
 import type { Verified } from "../core/verified.js";
 import { spelling, type DeclarationId } from "../names/declaration.js";
+import { codeName } from "../names/language.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Arrows } from "../lowering/closures.js";
-import { suspensionOf } from "../syntax/production.js";
-import type { NodeId } from "../syntax/node.js";
+import { ComputedFunction } from "../syntax/declaration.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
 import { kindTask } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
@@ -24,19 +25,25 @@ import { selectedKey } from "./applications.js";
 import { External } from "./boundary.js";
 import type { ProgramRows } from "./program.js";
 
+
 // The form of a function or of an arrow.
-export function formOf(bindings: Bindings, node: NodeId): BodyForm {
-    const modifier = suspensionOf(bindings.syntax().production(node));
+export function formOf(modifier: FunctionModifier | null): BodyForm {
     return modifier === null ? ordinaryForm : formWith(modifier.waits(), modifier.yields());
+}
+
+// Nothing in the program is open. A body that runs while the compiler runs can have a `code`.
+export function settled(body: Body, early: boolean): void {
+    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+        const row = body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        const target = is<Call>(row) ? openTarget(row.target) : null;
+        if (target === null) continue;
+        if (!early || !is<EvaluationTarget>(target) || !target.made) throw new Error("Open target in a closed body");
+    }
 }
 
 // The body has the receiver before the written inputs and gives the constructed value.
 function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
-    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
-        const row = body.rows.operations.at(new Id<OperationRow>(i)).operation;
-        if (is<Call>(row) && is<OpenTarget>(row.target)) throw new Error("Open target in a closed body");
-    }
     const count = body.inputs.count;
     let inputs = new IdList<Input>();
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -55,8 +62,8 @@ export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(site).position));
-    // A pattern of a module has no name. Only its evaluation comes here.
-    const name = bindings.isPattern(id) ? "" : spelling(syntax, bindings.nameNode(id));
+    // A pattern of a module has no name. Only its evaluation comes here. Nor does the function of a text.
+    const name = bindings.isPattern(id) ? "" : is<ComputedFunction>(syntax.production(site)) ? codeName : spelling(syntax, bindings.nameNode(id));
     return new Definition(new Origin(site, roleWritten), module, name);
 }
 
@@ -69,19 +76,21 @@ function applicationOf(headers: Headers, key: InstanceKey, rows: mut<ProgramRows
 export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
     rows: mut<ProgramRows>): void {
     const source = definition(bindings, target.declaration);
-    const form = formOf(bindings, bindings.definition(target.declaration));
+    const form = formOf(target.header.suspension);
     const contract = signature(headers, target.header.signature, code.body, form, rows);
-    const application = applicationOf(headers, selectedKey(target), rows);
+    const application = applicationOf(headers, selectedKey(target, null), rows);
     rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 
 // The captures are not inputs of the signature. They belong to the value.
-export function publishClosure(bindings: Bindings, headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
+export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
     const id = new Id<ClosureKey>(rows.closures.count());
-    const node = arrows.node(id);
-    const form = formOf(bindings, node);
-    const contract = signature(headers, arrows.type(id), code.body, form, rows);
-    rows.closures.append(new Closure(new Origin(node, roleWritten), form, contract, move(code)));
+    const row = arrows.at(id);
+    const form = formOf(row.suspension);
+    const contract = signature(headers, row.type, code.body, form, rows);
+    // The arrows follow their function.
+    const owner = new Id<InstanceKey>(rows.instances.count() - 1);
+    rows.closures.append(new Closure(owner, new Origin(row.node, roleWritten), form, contract, move(code)));
 }
 
 export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,

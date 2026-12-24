@@ -71,8 +71,10 @@ export class Surroundings {
 }
 
 export interface Targets {
-    required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget;
-    call(target: Selected): Target;
+    // `made`: the node is `code<F>(…)`.
+    required(node: NodeId, made: boolean): Constant | ModuleConstantId | EvaluationTarget;
+    // With the first arrow that the call gives to an `ast` parameter.
+    call(target: Selected, quotes: NodeId | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
@@ -86,6 +88,8 @@ export interface Targets {
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
+    // The type of the values of a map.
+    inside(type: TypeId): TypeId;
     kind(type: TypeId): Kind;
     open(type: TypeId): boolean;
     delivery(from: TypeId, seen: TypeId): DeliveryId;
@@ -218,7 +222,7 @@ export class Frame {
             return;
         }
         const scope = this.naming ?? inner;
-        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope));
+        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable));
     }
 
     slot(local: LocalId): SlotId {

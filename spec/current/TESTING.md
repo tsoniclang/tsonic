@@ -77,7 +77,7 @@ must not itself cause a cycle.
 | C04g | The two halves of a split are read and changed in turn, in the program and in the compiler alike, also of a part and of a half. | A position outside, the source used while a half that can change is used, a position that changes the source, a half that leaves with its source, a half that is used after the next round of a loop, and a split without names for its halves. | [slices](../../test/cases/corpus/slices/), [verify/splits](../../test/verify/splits.test.mjs) |
 | C04d | A release that can fail goes to the handler and the finalizer around it with what is known at that point: the end of a scope, `break`, `continue`, `return`, a temporary, an old value, an element of a list. | A handler taken for unreachable, a missing `return`, a value that is still narrowed, a second store to a field, and a release that cannot fail taken for one that can. | [releases](../../test/cases/corpus/failure/releases.json) |
 | C04e | Texts are joined, searched, split, read as numbers and written from them, with characters outside of the first 65,536. A position is found and used. The compiler and a program give the same results. | Another type beside `+`, a value in a template that has no text, a position of another text, an empty separator, a member that a text does not have, and `code` of a text that is not one known character. | [text](../../test/cases/corpus/text/) |
-| C04f | A map and a set find, add, replace and remove entries and go through them in the order in which the keys came, in the program and in the compiler alike. A value is lent and changed in its place. The values are released from the last to the first. | A key that is no text, truth value or integer, a key that is not there, a map that changes while a value is lent or a loop runs, `get` of a value that is not copied, `remove` of a value that can be `null`, and the name of an entry alone. | [maps](../../test/cases/corpus/maps/) |
+| C04f | A map and a set find, add, replace and remove entries and go through them in the order in which the keys came, in the program and in the compiler alike. A value is lent and changed in its place. The values are released from the last to the first. | A key that is no text, truth value or integer, a key that is not there, a map that changes while a value is lent, also by `get`, or a loop runs, `remove` of a value that can be `null`, and the name of an entry alone. | [maps](../../test/cases/corpus/maps/) |
 | C05 | Calls at widths 4,4,8 return initial samples 1,5,9, count 16. Width 1024 twice reads 2048. Ordinary input remains runtime. | No specialization on an ordinary literal, no static microphone read, no skipped second execution. Repeated exact demand shares definition, not runtime result. | [generics/static-signatures](../../test/cases/corpus/generics/static-signatures.json) |
 | C06 | Required evaluation of a loop, local mutation, recursion and a checked scalar operation produces the same exact typed result as ordinary execution. | File/time/random/native/unsafe/suspension effects reached directly or indirectly fail. No escaping evaluator storage, silently materialized reference or runtime fallback. | [constants/calls](../../test/cases/corpus/constants/calls.json), [constants/writable-arguments](../../test/cases/corpus/constants/writable-arguments.json), [concurrency/foreign-evaluation](../../test/cases/corpus/concurrency/foreign-evaluation.json) |
 | C07 | Same-key runtime recursion closes. A constant cycle is diagnosed with the chain; changing-key infinite expansion and excessive evaluation exhaust the appropriate limits. | For each budget use exact measured demand, one below and earlier cuts. No later demand, allocation or public partial value after refusal. Repeat with different diagnostic read order. | [limits/budgets](../../test/cases/corpus/limits/budgets.json) |
@@ -214,7 +214,7 @@ unrelated call, one event at the authored initialization call.
 
 ## Integrated witness F03
 
-These source units form the minimal complete application. Resolve the `.js` specifiers to the corresponding source units.
+These source units form the minimal complete application. A specifier names the file of the source unit.
 The only extra input is the example library's two source contracts and the
 selected JS observation provider. The final observation is the **count**
 of close events, not a constant printed by the program.
@@ -222,7 +222,7 @@ of close events, not a constant printed by the program.
 **fixtures.ts**
 
 ```ts
-import { closed } from "./events.js";
+import { closed } from "./events.ts";
 
 export class Pixel {
     red: int32;
@@ -260,7 +260,7 @@ events to a separate test observer. In the failure mode record and then
 raise a declared language error. Neither host nor compiler observes the
 sink while compiling.
 
-**samples.ts** imports `Microphone` from `"./fixtures.js"`. Define and export
+**samples.ts** imports `Microphone` from `"./fixtures.ts"`. Define and export
 precisely the `readSamples` function in [Generics](GENERICS.md), with that
 function's `N extends comptime<uint32>` parameter. The array is a part of the
 language, not of an additional observation provider.
@@ -268,9 +268,9 @@ language, not of an additional observation provider.
 **main.ts**
 
 ```ts
-import { Pixel, Microphone, Recorder } from "./fixtures.js";
-import { observe } from "./events.js";
-import { readSamples } from "./samples.js";
+import { Pixel, Microphone, Recorder } from "./fixtures.ts";
+import { observe } from "./events.ts";
+import { readSamples } from "./samples.ts";
 
 function advance(target: mut<int32>): void { target += 1; }
 

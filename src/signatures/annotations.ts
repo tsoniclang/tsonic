@@ -8,10 +8,10 @@ import { ArrayType, TypeApplication, TypeSequence } from "../syntax/type-syntax.
 import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
 import { routineStaticMethod, contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, Field } from "../syntax/declaration.js";
+import { ComputedFunction, Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, Field } from "../syntax/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
-import { typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
+import { typeNames, typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
 import { type ParameterList, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { type ClassValue, typeSource } from "../names/symbol.js";
 import { atomicDomain, kindInterface, kindNominal } from "../types/domains.js";
@@ -31,6 +31,8 @@ import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
+import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
+import { closeOrigins } from "./origin-paths.js";
 import { Annotations, callable, CallableSite, parameterList } from "./type-syntax.js";
 
 const withoutConstructor = "The class needs a constructor that gets what this field borrows.";
@@ -41,8 +43,8 @@ class SignatureWork {
     items: TypeList;
     kinds: Kinds;
 
-    constructor(nodes: uint32) {
-        this.requests = new Requests(nodes);
+    constructor() {
+        this.requests = new Requests();
         this.items = new IdList<TypeRow>();
         this.kinds = new Kinds();
     }
@@ -63,24 +65,18 @@ export class SignatureFormation {
     // Instance formation needs the same value requirements and substitution cache after the requests are closed.
     substitutions: Substitutions;
     annotations: Annotations;
-    private pending: SignatureWork | null;
+    private pending: SignatureWork;
 
     constructor(nodes: uint32) {
         this.sealed = false;
         this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
-        this.pending = new SignatureWork(nodes);
+        this.pending = new SignatureWork();
     }
 
-    work(): borrow<SignatureWork> {
-        if (this.pending === null) throw new Error("Signature formation already closed");
-        return this.pending;
-    }
+    work(): borrow<SignatureWork> { return this.pending; }
 
-    editWork(this: mut<SignatureFormation>): mut<SignatureWork> {
-        if (this.pending === null) throw new Error("Signature formation already closed");
-        return this.pending;
-    }
+    editWork(this: mut<SignatureFormation>): mut<SignatureWork> { return this.pending; }
 
     requireOpen(): void {
         if (this.sealed) throw new Error("Signature formation already closed");
@@ -93,17 +89,16 @@ export class SignatureFormation {
     close(this: mut<SignatureFormation>): void {
         this.requireOpen();
         this.sealed = true;
-        if (!this.work().requests.hasDeferred()) this.pending = null;
     }
 
-    mark(): uint32 { return this.pending === null ? 0 : this.pending.requests.mark(); }
+    mark(): uint32 { return this.pending.requests.mark(); }
 
-    rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        if (this.pending !== null) this.pending.requests.rewind(mark, this.annotations);
+    rewind(this: mut<SignatureFormation>, mark: uint32, types: mut<Types>): void {
+        this.pending.requests.rewind(mark, this.annotations, types);
     }
 
     inputs(root: NodeId): uint32 {
-        if (this.pending === null || this.annotations.get(root) !== null) return 0;
+        if (this.annotations.get(root) !== null) return 0;
         const range = this.pending.requests.deferred(root);
         return range === null ? 0 : range.count;
     }
@@ -116,8 +111,6 @@ export class SignatureFormation {
 
     resolve(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, root: NodeId, terms: TypeList,
         reports: mut<Reports>): boolean {
-        // The owning header can already be complete while another declaration waits for this value.
-        if (this.pending === null) throw new Error("Missing delayed types");
         const range = this.pending.requests.deferred(root);
         if (range === null || range.count !== terms.count()) throw new Error("Wrong delayed input count");
         for (let i: uint32 = 0; i < range.count; i += 1) {
@@ -156,7 +149,6 @@ export class SignatureFormation {
     declareKinds(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        if (this.pending === null) throw new Error("Signature formation already closed");
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) return true;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
@@ -182,7 +174,6 @@ export class SignatureFormation {
 
     declareAggregate(this: mut<SignatureFormation>, bindings: Bindings, definition: NodeId, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
-        if (this.pending === null) throw new Error("Signature formation already closed");
         const syntax = bindings.syntax();
         const aggregate = syntax.production(definition);
         if (!is<Aggregate>(aggregate)) throw new Error("Expected aggregate header");
@@ -217,7 +208,6 @@ export class SignatureFormation {
 
     private resolveRange(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         written: WrittenRange, reports: mut<Reports>): boolean {
-        if (this.pending === null) throw new Error("Signature formation already closed");
         const first = this.pending.requests.inputs.count();
         let preparation = new Preparation(bindings, this.annotations, this.pending.kinds);
         if (!preparation.prepare(written, types, this.pending.requests.inputs, reports)) return false;
@@ -234,13 +224,20 @@ export class SignatureFormation {
 
     private formRange(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         written: WrittenRange, reports: mut<Reports>): boolean {
-        if (this.pending === null) throw new Error("Missing prepared types");
         let reader = new Ranges(this.annotations, this.substitutions, this.pending.kinds, this.pending.items);
         return reader.form(bindings, types, written, reports);
     }
 
-    // The type of a bound that is written as a type. Null if it has a finding. A name without arguments is a head and no type
-    // of its own, so it gets the type of its alias here.
+    // The type that `boundType` gave. A name without arguments is a head and no type of its own, so it has the type of its alias.
+    formedBound(bindings: Bindings, bound: NodeId): TypeId | null {
+        const syntax = bindings.syntax();
+        const alias = is<Identifier>(syntax.production(bound)) ? bindings.sourceType(bound) : null;
+        if (alias === null) return this.annotations.get(bound);
+        const site = typeSource(alias).site;
+        return typeParameterCount(syntax, site) === 0 ? this.annotations.get(site) : null;
+    }
+
+    // Forms the type of a bound that is written as a type. Null if it has a finding.
     boundType(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, bound: NodeId, self: TypeId | null,
         reports: mut<Reports>): TypeId | null {
         const syntax = bindings.syntax();
@@ -248,18 +245,17 @@ export class SignatureFormation {
         if (alias !== null) {
             const site = typeSource(alias).site;
             const arity = typeParameterCount(syntax, site);
-            if (arity === 0) return this.annotations.get(site);
+            if (arity === 0) return this.formedBound(bindings, bound);
             const declared = syntax.span(bindings.nameNode(typeSource(alias).owner));
             reports.report(Finding.difference(issueSIG03, syntax.span(bound), declared, arity, 0));
             return null;
         }
         const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
-        return this.resolveRange(bindings, types, written, reports) ? this.annotations.get(bound) : null;
+        return this.resolveRange(bindings, types, written, reports) ? this.formedBound(bindings, bound) : null;
     }
 
     constraintArguments(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
-        if (this.pending === null) throw new Error("Signature formation already closed");
         const syntax = bindings.syntax();
         let argumentsList = new IdList<TypeRow>();
         if (!is<TypeApplication>(syntax.production(claim))) return move(argumentsList);
@@ -277,12 +273,64 @@ export class SignatureFormation {
         return move(argumentsList);
     }
 
+    // The types that an arrow writes for its inputs and its result.
+    private arrowTypes(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId, types: mut<Types>,
+        arrow: ArrowInputs, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const self = arrow.self;
+        const role = arrow.role;
+        for (let slot: uint32 = 0; slot < arrow.parameters.count; slot += 1) {
+            const parameter = syntax.child(arrow.node, arrow.parameters.first + slot);
+            const data = syntax.production(parameter);
+            if (!is<Parameter>(data)) throw new Error("Expected arrow parameter");
+            if (data.annotation !== null && !this.resolveRange(bindings, types,
+                new WrittenRange(parameter.position, syntax.subtreeEnd(parameter), self, null, role), reports)) return false;
+            const name = data.name.of(parameter);
+            if (hasParts(syntax, name) && !this.bodyAnnotations(bindings, id, types,
+                new WrittenRange(name.position, syntax.subtreeEnd(name), self, null, null), reports)) return false;
+        }
+        const result = arrow.result;
+        if (result === null) return true;
+        this.annotations.loans.authorize(bindings, result, true);
+        return this.resolveRange(bindings, types, new WrittenRange(result.position, syntax.subtreeEnd(result), self, null, role), reports);
+    }
+
+    // The nodes of a text of `code`. Its names in `<…>` stand for these closed types.
+    append(this: mut<SignatureFormation>, syntax: Syntax, definition: NodeId, closed: TypeList, types: mut<Types>,
+        reports: mut<Reports>): boolean {
+        this.annotations.extend(syntax.count());
+        const list = typeNames(syntax, definition);
+        const count: uint32 = list === null ? 0 : syntax.childCount(list);
+        if (count !== closed.count()) throw new Error("Wrong count of closed types");
+        for (let slot: uint32 = 0; slot < count && list !== null; slot += 1) {
+            const binder = syntax.child(list, slot);
+            this.annotations.assign(binder, closed.at(slot));
+            this.annotations.assign(syntax.child(binder, 0), closed.at(slot));
+            if (!closeOrigins(types, binder, closed.at(slot), reports, syntax.span(definition))) return false;
+        }
+        return true;
+    }
+
+    // The header of a text of `code`, whose signature is known, and the types that its body writes.
+    computed(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId, expected: TypeId, types: mut<Types>,
+        reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        const data = syntax.production(definition);
+        if (!is<ComputedFunction>(data)) throw new Error("Expected the arrow of a text");
+        const inputs = new ArrowInputs(definition, data.parameters, data.annotation === null ? null : data.annotation.of(definition), null, null);
+        if (!this.arrowTypes(bindings, id, types, inputs, reports)) return false;
+        if (!compareComputed(bindings, new ComputedHeader(inputs, expected), types, this.annotations, reports)) return false;
+        this.annotations.assign(definition, expected);
+        const body = data.body.of(definition);
+        return this.bodyAnnotations(bindings, id, types, new WrittenRange(body.position, bindings.extent(id), null, null, null), reports);
+    }
+
     private bodyAnnotations(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, body: WrittenRange, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const start = body.root.position;
         const self = body.self;
-        if (this.pending === null) throw new Error("Signature formation already closed");
         const limit = body.end;
         let pattern: NodeId | null = null;
         for (let position = start; position < limit; position += 1) {
@@ -293,20 +341,8 @@ export class SignatureFormation {
                 if (is<CoreDeclaration>(value) && (value.isPatternOperation() || value.isShapeOperation())) pattern = form.typeArguments.of(target);
             }
             if (is<Arrow>(form)) {
-                for (let slot: uint32 = 0; slot < form.parameters.count; slot += 1) {
-                    const parameter = syntax.child(target, form.parameters.first + slot);
-                    const data = syntax.production(parameter);
-                    if (!is<Parameter>(data)) throw new Error("Expected arrow parameter");
-                    if (data.annotation !== null && !this.resolveRange(bindings, types,
-                        new WrittenRange(parameter.position, syntax.subtreeEnd(parameter), self, null, argumentRole), reports)) return false;
-                    const name = data.name.of(parameter);
-                    if (hasParts(syntax, name) && !this.bodyAnnotations(bindings, id, types,
-                        new WrittenRange(name.position, syntax.subtreeEnd(name), self, null, null), reports)) return false;
-                }
-                const result = form.annotation === null ? null : form.annotation.of(target);
-                if (result !== null) this.annotations.loans.authorize(bindings, result, true);
-                if (result !== null && !this.resolveRange(bindings, types,
-                    new WrittenRange(result.position, syntax.subtreeEnd(result), self, null, argumentRole), reports)) return false;
+                const inputs = new ArrowInputs(target, form.parameters, form.annotation === null ? null : form.annotation.of(target), self, argumentRole);
+                if (!this.arrowTypes(bindings, id, types, inputs, reports)) return false;
                 position = form.body.of(target).position - 1;
                 continue;
             }
@@ -395,7 +431,7 @@ export class SignatureFormation {
     openInputs(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): ParameterList | null {
         return this.written(bindings, id, types, reports)
-            ? parameterList(bindings.syntax(), bindings.definition(id), this.annotations) : null;
+            ? parameterList(bindings, bindings.definition(id), this.annotations) : null;
     }
 
     // The types of the inputs and of the result. An input with a pattern has a range of its own, and its defaults are like a body.
@@ -425,7 +461,6 @@ export class SignatureFormation {
     private written(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        if (this.pending === null) throw new Error("Signature formation already closed");
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
         const parent = bindings.parent(id);

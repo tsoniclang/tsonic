@@ -1,0 +1,384 @@
+{
+  "rules": [
+    {
+      "rule": "a text can need further texts, until no place is left",
+      "cases": [
+        {
+          "name": "types-beside-each-other",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "type A = { n: int32 };",
+            "type B = { a: A, s: string, b: A };",
+            "export function run(): string { return print<B>({ a: { n: 1 }, s: \"x\", b: { n: 2 } }) + print<int32>(3); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{a={n=1;};b={n=2;};s=x;}3"
+            }
+          ]
+        },
+        {
+          "name": "nested-lists",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "export function run(): string { return print<int32[][]>([[1, 2], [3]]); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "[[1,2,],[3,],]"
+            }
+          ]
+        },
+        {
+          "name": "a-type-that-contains-itself",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "class Tree {",
+            "    name: string;",
+            "    children: Tree[];",
+            "    constructor(name: string, children: owned<Tree[]>) { this.name = name; this.children = move(children); }",
+            "}",
+            "export function run(): string {",
+            "    const leaf = new Tree(\"b\", []);",
+            "    return print<Tree>(new Tree(\"a\", [move(leaf)]));",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{name=a;children=[{name=b;children=[];},];}"
+            }
+          ]
+        },
+        {
+          "name": "two-types-that-contain-each-other",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "class Left { n: int32; right: Right[]; constructor(n: int32, right: owned<Right[]>) { this.n = n; this.right = move(right); } }",
+            "class Right { s: string; left: Left[]; constructor(s: string, left: owned<Left[]>) { this.s = s; this.left = move(left); } }",
+            "export function run(): string { return print<Left>(new Left(1, [new Right(\"r\", [new Left(2, [])])])); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{n=1;right=[{s=r;left=[{n=2;right=[];},];},];}"
+            }
+          ]
+        },
+        {
+          "name": "after-one-text-and-after-two",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "type A = { n: int32 };",
+            "type B = { a: A };",
+            "type C = { b: B, a: A };",
+            "export function run(): string { return print<A>({ n: 1 }) + print<C>({ b: { a: { n: 2 } }, a: { n: 3 } }); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{n=1;}{a={n=3;};b={a={n=2;};};}"
+            }
+          ]
+        },
+        {
+          "name": "a-generic-function-between-two-texts",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; all += each<E>(x); return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "function each<E>(list: E[]): string {",
+            "    let all = \"\";",
+            "    for (const e of list) all += print<E>(e) + \";\";",
+            "    return all;",
+            "}",
+            "export function run(): string { return print<int32[]>([1, 2]) + print<string[]>([\"a\"]); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "[1;2;][a;]"
+            }
+          ]
+        },
+        {
+          "name": "two-places-with-equal-texts",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    const first = code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] });",
+            "    const second = code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] });",
+            "    return first(1) * second(2);",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "one-place-on-two-ways",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "type A = { n: int32 };",
+            "function other(): string { return print<A>({ n: 2 }); }",
+            "export function run(): string { return print<A>({ n: 1 }) + other(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{n=1;}{n=2;}"
+            }
+          ]
+        },
+        {
+          "name": "a-text-that-calls-the-function-around",
+          "library": true,
+          "source": [
+            "function count(n: int32): int32 { return code<(x: int32) => int32>({ text: \"x => x === 0 ? 0 : 1 + count(x - 1)\", types: [] })(n); }",
+            "export function run(): int32 { return count(3); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a method that only the claim of a thread asks for has its texts",
+      "cases": [
+        {
+          "name": "nobody-calls-it",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "class Box<T> {",
+            "    value: T;",
+            "    constructor(value: owned<T>) { this.value = move(value); }",
+            "    show(): string { return print<T>(this.value); }",
+            "}",
+            "export function run(): int32 { send<Box<int32>>(new Box<int32>(1)); return 1; }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "a-claim-in-a-text",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => `${x}`\", types: [] };",
+            "    if (is<ListType>(type)) return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    let parts: string[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "    if (parts.count === 0) throw new Error(\"this type cannot be printed\");",
+            "    return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "}",
+            "function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "class Box<T> {",
+            "    value: T;",
+            "    constructor(value: owned<T>) { this.value = move(value); }",
+            "    show(): string { return print<T>(this.value); }",
+            "}",
+            "export function run(): int32 {",
+            "    const f = code<() => int32>({ text: \"() => { send<Box<string[]>>(new Box<string[]>([])); return 2; }\", types: [] });",
+            "    return f();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "a-text-that-is-tied-to-its-thread",
+          "library": true,
+          "source": [
+            "interface Go { go(): void; }",
+            "function make(): Go { while (true) {} }",
+            "function held(): int32 { const g = make(); return 1; }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "class Box<T> {",
+            "    value: T;",
+            "    constructor(value: owned<T>) { this.value = move(value); }",
+            "    keep(): int32 { return code<() => int32>({ text: \"() => held()\", types: [] })(); }",
+            "}",
+            "export function f(b: Box<int32>): void { send<Box<int32>>(b); }"
+          ],
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "Box<int32>",
+              "start": 400,
+              "end": 410,
+              "related": [
+                {
+                  "at": "const g = make();",
+                  "start": 94,
+                  "end": 111
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a block that the type rules out asks for no text",
+      "cases": [
+        {
+          "name": "a-block-that-the-type-rules-out",
+          "source": [
+            "function text(type: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (is<BasicType>(type) && type.name === \"int32\") return { text: \"x => 1\", types: [] };",
+            "    throw new Error(\"only for int32\");",
+            "}",
+            "function f<T extends int32 | float64>(x: T): int32 {",
+            "    if (is<int32>(x)) return code<(x: T) => int32>(text(ast<T>()))(x);",
+            "    return 2;",
+            "}",
+            "export function run(): int32 { return f<int32>(5) * 10 + f<float64>(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    }
+  ]
+}

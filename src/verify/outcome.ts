@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Unary } from "../core/compute.js";
 import { Advance, Await } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
@@ -34,6 +34,7 @@ export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
+    if (is<OpenCompute>(operation)) return operation.fails;
     // The texts of two positions can be different.
     if (is<Compare>(operation)) return positions(operation.subject);
     if (is<Find>(operation)) return operation.fails;
@@ -55,13 +56,13 @@ function callOutcome(course: Course, row: Call): Outcome {
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
-    if (is<Compute>(operation)) return new Outcome(true, computeFails(operation), true, false);
+    if (is<Compute>(operation)) return new Outcome(true, computeFails(operation) && !course.before(), true, false);
     if (is<Await>(operation)) {
         const task = operation.task;
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, true, settles, true);
     }
     if (is<Advance>(operation)) return new Outcome(true, true, true, operation.waits);
-    if (is<Split>(operation)) return new Outcome(true, operation.fails, true, false);
+    if (is<Split>(operation)) return new Outcome(true, operation.fails && !course.before(), true, false);
     return new Outcome(true, false, true, suspends(operation));
 }

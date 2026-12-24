@@ -1,0 +1,402 @@
+{
+  "rules": [
+    {
+      "rule": "Somebody has to finish what a call can store in a place that was empty before, whatever a later input says about it.",
+      "cases": [
+        {
+          "name": "local-ctrl",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();}",
+            "export function run():void{let x:Tx|null=null;put(x,0);}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 240, "end": 241, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }
+          ]
+        },
+        {
+          "name": "local-ctrl-fail",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error(\"bad\");}",
+            "export function run():void{let x:Tx|null=null;try{put(x,0);}catch(e){}}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 278, "end": 279, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }
+          ]
+        },
+        {
+          "name": "local-test",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();}",
+            "export function run():void{let x:Tx|null=null;put(x,x===null?0:stop());}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 256, "end": 257, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }
+          ]
+        },
+        {
+          "name": "local-test-fail",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error(\"bad\");}",
+            "export function run():void{let x:Tx|null=null;try{put(x,x===null?0:stop());}catch(e){}}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 294, "end": 295, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }
+          ]
+        },
+        {
+          "name": "arg-ctrl",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();}",
+            "export function run(x:owned<Tx|null>):void{put(x,0);}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 237, "end": 238, "related": [{ "at": "x:owned<Tx|null>", "start": 205, "end": 221 }] }
+          ]
+        },
+        {
+          "name": "arg-ctrl-fail",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error(\"bad\");}",
+            "export function run(x:owned<Tx|null>):void{try{put(x,0);}catch(e){}}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 275, "end": 276, "related": [{ "at": "x:owned<Tx|null>", "start": 228, "end": 244 }] }
+          ]
+        },
+        {
+          "name": "arg-test",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();}",
+            "export function run(x:owned<Tx|null>):void{put(x,x===null?0:stop());}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 253, "end": 254, "related": [{ "at": "x:owned<Tx|null>", "start": 205, "end": 221 }] }
+          ]
+        },
+        {
+          "name": "arg-test-fail",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error(\"bad\");}",
+            "export function run(x:owned<Tx|null>):void{try{put(x,x===null?0:stop());}catch(e){}}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 291, "end": 292, "related": [{ "at": "x:owned<Tx|null>", "start": 228, "end": 244 }] }
+          ]
+        },
+        {
+          "name": "after-ctrl",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();}",
+            "export function run():void{let x:Tx|null=null;put(x,0);x=null;}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 240, "end": 246, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }
+          ]
+        },
+        {
+          "name": "after-ctrl-fail",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error(\"bad\");}",
+            "export function run():void{let x:Tx|null=null;try{put(x,0);}catch(e){}x=null;}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 278, "end": 284, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }
+          ]
+        },
+        {
+          "name": "after-test",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();}",
+            "export function run():void{let x:Tx|null=null;put(x,x===null?0:stop());x=null;}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 256, "end": 262, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }
+          ]
+        },
+        {
+          "name": "after-test-fail",
+          "source": [
+            "class Tx {n:int32;constructor(){this.n=1;} @finish close(this:owned<Tx>):void{}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32):void{if(x===null)x=new Tx();throw new Error(\"bad\");}",
+            "export function run():void{let x:Tx|null=null;try{put(x,x===null?0:stop());}catch(e){}x=null;}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 294, "end": 300, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }
+          ]
+        },
+        {
+          "name": "live-finish-normal-exit",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new Tx(log);}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|null=null;put(x,x===null?0:stop(),log);}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 468, "end": 469, "related": [{ "at": "let x:Tx|null=null;", "start": 420, "end": 439 }] }
+          ]
+        },
+        {
+          "name": "live-finish-normal-assign",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new Tx(log);}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|null=null;put(x,x===null?0:stop(),log);x=null;}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 468, "end": 474, "related": [{ "at": "let x:Tx|null=null;", "start": 420, "end": 439 }] }
+          ]
+        },
+        {
+          "name": "live-finish-fail-exit",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new Tx(log);throw new Error(\"failed\");}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|null=null;try{put(x,x===null?0:stop(),log);}catch(e){}}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 509, "end": 510, "related": [{ "at": "let x:Tx|null=null;", "start": 446, "end": 465 }] }
+          ]
+        },
+        {
+          "name": "live-finish-fail-assign",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new Tx(log);throw new Error(\"failed\");}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|null=null;try{put(x,x===null?0:stop(),log);}catch(e){}x=null;}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 509, "end": 515, "related": [{ "at": "let x:Tx|null=null;", "start": 446, "end": 465 }] }
+          ]
+        },
+        {
+          "name": "live-mixed-normal-exit",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "class K{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @drop end(this:mut<K>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|K|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new K(log);}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|K|null=null;put(x,x===null?0:stop(),log);}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 624, "end": 625, "related": [{ "at": "let x:Tx|K|null=null;", "start": 574, "end": 595 }] }
+          ]
+        },
+        {
+          "name": "live-mixed-normal-assign",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "class K{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @drop end(this:mut<K>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|K|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new K(log);}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|K|null=null;put(x,x===null?0:stop(),log);x=null;}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 624, "end": 630, "related": [{ "at": "let x:Tx|K|null=null;", "start": 574, "end": 595 }] }
+          ]
+        },
+        {
+          "name": "live-mixed-fail-exit",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "class K{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @drop end(this:mut<K>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|K|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new K(log);throw new Error(\"failed\");}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|K|null=null;try{put(x,x===null?0:stop(),log);}catch(e){}}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 665, "end": 666, "related": [{ "at": "let x:Tx|K|null=null;", "start": 600, "end": 621 }] }
+          ]
+        },
+        {
+          "name": "live-mixed-fail-assign",
+          "source": [
+            "class Log{n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Tx{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @finish end(this:owned<Tx>):void{this.log.value.n.store(0);}}",
+            "class K{log:Shared<Log>; constructor(log:Shared<Log>){this.log=copy(log);log.value.n.store(1);} @drop end(this:mut<K>):void{this.log.value.n.store(0);}}",
+            "function stop():never{while(true){}}",
+            "function put(x:mut<Tx|K|null>,n:int32,log:Shared<Log>):void{if(x===null)x=new K(log);throw new Error(\"failed\");}",
+            "export function run():int32{const log=new Shared<Log>(new Log());{let x:Tx|K|null=null;try{put(x,x===null?0:stop(),log);}catch(e){}x=null;}return log.value.n.load();}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x=null", "start": 665, "end": 671, "related": [{ "at": "let x:Tx|K|null=null;", "start": 600, "end": 621 }] }
+          ]
+        },
+        {
+          "name": "field",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function put(x: mut<Tx | null>, n: int32): void { if (x === null) x = new Tx(); }",
+            "class H { t: Tx | null; constructor() { this.t = null; } }",
+            "export function run(): void { let h = new H(); put(h.t, h.t === null ? 0 : stop()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 361, "end": 362, "related": [{ "at": "let h = new H();", "start": 307, "end": 323 }] }
+          ]
+        },
+        {
+          "name": "receiver-with-a-field",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "class H { t: Tx | null; constructor() { this.t = null; } fill(this: mut<H>, n: int32): void { if (this.t === null) this.t = new Tx(); } }",
+            "export function run(): void { let h = new H(); h.fill(h.t === null ? 0 : stop()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 356, "end": 357, "related": [{ "at": "let h = new H();", "start": 304, "end": 320 }] }
+          ]
+        },
+        {
+          "name": "other-member-of-a-union",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "class A { constructor() {} }",
+            "function swap(x: mut<Tx | A>, n: int32): void { if (is<A>(x)) x = new Tx(); }",
+            "export function run(): void { let x: Tx | A = new A(); swap(x, is<Tx>(x) ? stop() : 0); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 331, "end": 332, "related": [{ "at": "let x: Tx | A = new A();", "start": 273, "end": 297 }] }
+          ]
+        },
+        {
+          "name": "replaced-value",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function made(b: boolean): Tx | null { return b ? new Tx() : null; }",
+            "export function run(b: boolean): void { let x: Tx | null = null; const old = replace(x, x === null ? made(b) : stop()); if (old !== null) move(old).close(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 362, "end": 363, "related": [{ "at": "let x: Tx | null = null;", "start": 245, "end": 269 }] }
+          ]
+        },
+        {
+          "name": "in-a-handler",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function put(x: mut<Tx | null>, n: int32): void { if (x === null) x = new Tx(); }",
+            "export function run(): void { let x: Tx | null = null; try { throw new Error(\"a\"); } catch (e) { put(x, x === null ? 0 : stop()); } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 350, "end": 351, "related": [{ "at": "let x: Tx | null = null;", "start": 248, "end": 272 }] }
+          ]
+        },
+        {
+          "name": "in-a-loop",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function put(x: mut<Tx | null>, n: int32): void { if (x === null) x = new Tx(); }",
+            "export function run(): void { let x: Tx | null = null; for (let i: int32 = 0; i < 2; i += 1) put(x, x === null ? 0 : 1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 339, "end": 340, "related": [{ "at": "let x: Tx | null = null;", "start": 248, "end": 272 }] }
+          ]
+        },
+        {
+          "name": "loan-of-a-loan",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function put(x: mut<Tx | null>, n: int32): void { if (x === null) x = new Tx(); }",
+            "export function run(): void { let x: Tx | null = null; let r: mut<Tx | null> = x; put(r, r === null ? 0 : stop()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 333, "end": 334, "related": [{ "at": "let x: Tx | null = null;", "start": 248, "end": 272 }] }
+          ]
+        },
+        {
+          "name": "evaluated-by-the-compiler",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function put(x: mut<Tx | null>, n: int32): void { if (x === null) x = new Tx(); }",
+            "function inner(): int32 { let x: Tx | null = null; put(x, x === null ? 0 : stop()); return 1; }",
+            "export const k: int32 = comptime(inner());",
+            "export function run(): int32 { return k; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return 1;", "start": 302, "end": 311, "related": [{ "at": "let x: Tx | null = null;", "start": 244, "end": 268 }] }
+          ]
+        },
+        {
+          "name": "open-type",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish close(this: owned<Tx>): void {} }",
+            "function stop(): never { while (true) {} }",
+            "function fill<T>(x: mut<T | null>, v: owned<T>, n: int32): void { if (x === null) x = move(v); else stop(); }",
+            "export function run<T>(v: owned<T>): void { let x: T | null = null; fill<T>(x, move(v), x === null ? 0 : stop()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 360, "end": 361, "related": [{ "at": "let x: T | null = null;", "start": 290, "end": 313 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

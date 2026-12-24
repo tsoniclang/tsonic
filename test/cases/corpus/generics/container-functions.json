@@ -19,9 +19,13 @@
         { "name": "list-stored",
           "source": [
             "class Box<T> { items: T[]; constructor() { this.items = []; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items.add(() => n.value); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":158,"end":165,"related":[{"at":"a: owned<Box<() => int32>>","start":114,"end":140}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 326, "end": 333, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 223, "end": 254 }] }
+          ] },
         { "name": "list-two-inputs",
           "source": [
             "class Box<T> { items: T[]; constructor() { this.items = []; } }",
@@ -44,9 +48,13 @@
         { "name": "array-stored",
           "source": [
             "class Box<T> { items: T[1] | null; constructor() { this.items = null; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items = [() => n.value]; store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":168,"end":175,"related":[{"at":"a: owned<Box<() => int32>>","start":124,"end":150}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 335, "end": 342, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 233, "end": 264 }] }
+          ] },
         { "name": "array-two-inputs",
           "source": [
             "class Box<T> { items: T[1] | null; constructor() { this.items = null; } }",
@@ -69,9 +77,13 @@
         { "name": "optional-stored",
           "source": [
             "class Box<T> { items: T | null; constructor() { this.items = null; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items = () => n.value; store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":165,"end":172,"related":[{"at":"a: owned<Box<() => int32>>","start":121,"end":147}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 330, "end": 337, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 230, "end": 261 }] }
+          ] },
         { "name": "optional-two-inputs",
           "source": [
             "class Box<T> { items: T | null; constructor() { this.items = null; } }",
@@ -94,9 +106,13 @@
         { "name": "union-stored",
           "source": [
             "class Box<T> { items: T | string; constructor() { this.items = \"\"; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items = () => n.value; store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":165,"end":172,"related":[{"at":"a: owned<Box<() => int32>>","start":121,"end":147}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 330, "end": 337, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 230, "end": 261 }] }
+          ] },
         { "name": "union-two-inputs",
           "source": [
             "class Box<T> { items: T | string; constructor() { this.items = \"\"; } }",
@@ -119,9 +135,13 @@
         { "name": "record-stored",
           "source": [
             "class Box<T> { items: { all: T[] }; constructor() { this.items = { all: [] }; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items.all.add(() => n.value); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":176,"end":183,"related":[{"at":"a: owned<Box<() => int32>>","start":132,"end":158}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 348, "end": 355, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 241, "end": 272 }] }
+          ] },
         { "name": "record-two-inputs",
           "source": [
             "class Box<T> { items: { all: T[] }; constructor() { this.items = { all: [] }; } }",
@@ -144,9 +164,13 @@
         { "name": "map-stored",
           "source": [
             "class Box<T> { items: Map<int32, T>; constructor() { this.items = new Map<int32, T>(); } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items.set(1, () => n.value); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":185,"end":192,"related":[{"at":"a: owned<Box<() => int32>>","start":141,"end":167}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 356, "end": 363, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 250, "end": 281 }] }
+          ] },
         { "name": "map-two-inputs",
           "source": [
             "class Box<T> { items: Map<int32, T>; constructor() { this.items = new Map<int32, T>(); } }",
@@ -169,9 +193,13 @@
         { "name": "list-of-maps-stored",
           "source": [
             "class Box<T> { items: Map<int32, T>[]; constructor() { this.items = [new Map<int32, T>()]; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items[0].set(1, () => n.value); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":189,"end":196,"related":[{"at":"a: owned<Box<() => int32>>","start":145,"end":171}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 363, "end": 370, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 254, "end": 285 }] }
+          ] },
         { "name": "list-of-maps-two-inputs",
           "source": [
             "class Box<T> { items: Map<int32, T>[]; constructor() { this.items = [new Map<int32, T>()]; } }",
@@ -197,9 +225,13 @@
           "source": [
             "class One<T> { one: T; constructor(one: owned<T>) { this.one = move(one); } }",
             "class Box<T> { items: One<T>[]; constructor() { this.items = []; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items.add(new One<() => int32>(() => n.value)); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":241,"end":248,"related":[{"at":"a: owned<Box<() => int32>>","start":197,"end":223}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 431, "end": 438, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 306, "end": 337 }] }
+          ] },
         { "name": "class-in-a-list-two-inputs",
           "source": [
             "class One<T> { one: T; constructor(one: owned<T>) { this.one = move(one); } }",
@@ -226,9 +258,13 @@
           "source": [
             "type Many<T> = T[];",
             "class Box<T> { items: Many<T>; constructor() { this.items = []; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items.add(() => n.value); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":182,"end":189,"related":[{"at":"a: owned<Box<() => int32>>","start":138,"end":164}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 350, "end": 357, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 247, "end": 278 }] }
+          ] },
         { "name": "alias-two-inputs",
           "source": [
             "type Many<T> = T[];",
@@ -252,9 +288,13 @@
         { "name": "tree-stored",
           "source": [
             "class Box<T> { own: T[]; items: Box<T>[]; constructor() { this.own = []; this.items = []; } }",
-            "export function run(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }"],
+            "function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }",
+            "export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); let ab = new Box<() => int32>(); ab.own.add(() => n.value); a.items.add(move(ab)); store(all, move(a)); }"
+          ],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":188,"end":195,"related":[{"at":"a: owned<Box<() => int32>>","start":144,"end":170}] }] },
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(a)", "start": 411, "end": 418, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 253, "end": 284 }] }
+          ] },
         { "name": "tree-two-inputs",
           "source": [
             "class Box<T> { own: T[]; items: Box<T>[]; constructor() { this.own = []; this.items = []; } }",

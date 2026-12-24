@@ -2,13 +2,16 @@ import { Id } from "../base/id.js";
 import type { Body } from "../core/body.js";
 import type { ClosureBuild } from "../core/build.js";
 import { type Call, elementUse } from "../core/call.js";
+import type { Edge } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import { issueARROW02, issueFINISH02 } from "../diagnostics/codes.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Misuse } from "./journal.js";
-import type { Records } from "./records.js";
+import { hole, stateOf } from "./holdings.js";
+import type { Holdings, Records } from "./records.js";
+import { whole } from "./state.js";
 
 // A value that somebody has to finish is put where nobody can.
 
@@ -57,6 +60,22 @@ export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): 
         const name = source.name;
         const related = name === null ? null : records.evidence.declaration(name.origin);
         const site = records.evidence.span(capture.use);
+        records.blame(Misuse.plain(issueARROW02, site, related));
+    }
+}
+
+// The next call of the closure needs everything that it owns.
+export function keepCaptures(records: mut<Records>, body: Body, held: Holdings, edge: Edge): void {
+    if (records.evidence.singleUseRoot()) return;
+    for (let position: uint32 = 0; position < body.captures.count; position += 1) {
+        const slot = body.rows.pool.at(body.captures, position);
+        // The arrow was refused for this value.
+        if (refused(records, body, slot)) continue;
+        const subject = records.subjects.slot(slot);
+        const there = whole(stateOf(records.subjects, held, subject));
+        if (there && hole(records.subjects, held, subject) === null) continue;
+        const site = records.span(edge.operation);
+        const related = records.source(subject, site);
         records.blame(Misuse.plain(issueARROW02, site, related));
     }
 }

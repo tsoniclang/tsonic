@@ -20,7 +20,7 @@ How an import finds its module, and how one program has different files for diff
 
 ## 2. Principles
 
-1. **The compiler gives no meaning to a library name.** It does not split it, compare its beginning or know one of them. The language itself has no module.
+1. **The compiler knows no single library.** One rule says which names a library covers (section 6). It is the same for every library, and no name has a meaning beyond it. The language itself has no module.
 2. **The checker knows one kind of input:** Tsonic source with rules for its external declarations. It cannot see whether a module is a file or was described.
 3. **A library adapts to Tsonic.** What has no form in Tsonic is left out of a description, with a reason. The language gets no feature for a library.
 4. **A target finds and describes. It does not check, and it does not change a rule.**
@@ -63,7 +63,7 @@ All languages share one folder. The files of a target stand beside the files tha
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | none: it cannot be imported by name | the name under which a library is imported. A library must have it. Section 6 says what a name covers. |
+| `name` | none: it cannot be imported by name | the name under which a library is imported. An installed library must have it. A library that is only checked in its own folder needs none, unless it has `internal`. Section 6 says what a name covers. |
 | `main` | none: a library | the module with the function `main` |
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
@@ -71,6 +71,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
 | `ambient` | none | library modules whose names need no import ([part 16](16-our-libraries.md), section 3) |
+| `internal` | none | modules that only the package itself can import |
 
     {
         "main": "src/main.ts",
@@ -99,7 +100,7 @@ For the target `t` and the logical path `p.ts`:
 
 The identity of the module is `p.ts` in all cases. An import always writes `./p.ts`. An import of `./p.t.ts` is LINK01 with the name to write instead.
 
-**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, or at the public member of an exported class, related to the one in `p.ts`. An export that is missing has its finding at the end of the file of the target.
+**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, or at the public member of a class, related to the one in `p.ts`. An export that is missing has its finding at the end of the file of the target.
 
 Only the headers of `p.ts` are used:
 
@@ -117,13 +118,17 @@ What is compared:
 | Export | Has to be the same |
 | --- | --- |
 | function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, result with its origins. Names of inputs can differ. |
-| class | type parameters, also whether an argument can be `void`; public fields with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
+| class | the declaration itself, see below; type parameters, also whether an argument can be `void`; public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it, and the names of the inputs of a public constructor; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
 | interface | type parameters and requirements |
 | alias | type parameters and the type |
 | constant | the type and the value |
 | something passed on from another module | the declaration |
 
-- **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these.
+- **A class that `p.ts` declares is declared by `p.t.ts` itself**, with the same declared name. Another export name is no difference, and neither is a second one. If the file of the target passes on a class of another module or declares it under another name, that is LINK08 at its export, related to the class in `p.ts`. Interfaces, aliases, functions and constants can come from another module. If `p.ts` passes the class on itself, the last row counts.
+- **The order of the public fields and the names of the inputs of a constructor** are in the AST of a class ([part 22](22-ast.md#2-the-classes)), so a text that a library writes from it depends on them. The order counts without the private fields between them. A difference is LINK08 at the first public field of the file of the target that is not in its place, or at the first input with another name, related to the one that `p.ts` has there. The inputs of functions and methods can have other names, because nothing shows them.
+- **Reason for both:** the place and the name of a class decide its place among the members of a union, and the order of the fields and the names of the inputs decide what a program writes and reads. All of them have one result on every target.
+- **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these. So `hidden` in the AST of a class is what the file in force says.
+- What is said here about a class holds also for one that is not exported and stands for one of `p.ts` (F3).
 - **What is stated about a declaration without a body** ([part 14](14-descriptions.md), section 4) belongs to each target. `declare` in `p.ts` says only what its text says, so nothing has to be stated about it, and facts of the target are not compared with it. For such a class, threads and the comparison of two values are not compared, and neither are the threads of a class that contains one.
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
@@ -184,29 +189,16 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 
 - A name that ends with `:` covers everything that begins with it. Another name covers itself and what begins with it and `/`. This is the only thing that the compiler reads in a name, and it is the same for every library. An ending such as `.ts` is not taken off.
 - `node:` alone, an empty part, `.` and `..` in a name are LINK07.
+- A module in `internal` belongs to the library, but another package cannot import it: that is LINK07, and the target is not asked, also from another version of the same package. The entry is written like the name behind that of the library, `fs/stats` for `node:fs/stats`. Inside of the package nothing changes, and a module that can be imported can pass on what a private one declares. What it does not pass on is like a declaration without `export`: its values can be used, its name cannot.
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
-- **Two owners.** For each package its own direct libraries count. If two of them cover the same name, that is LINK02 before the check, for example `acme` and `acme/db`, or `node:` and `node:fs`. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
+- **Two owners.** For each package its own direct libraries count. If two of them cover the same name, for example `acme` and `acme/db`, or `node:` and `node:fs`, that is LINK02 before the check, whether or not each of them has the module. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if it is installed there. Without one, `node:fs` reaches the target js, which knows it as Node's own module.
 
-**The language.** These names can be used in every file of every package on every target, without an import:
-
-| Group | Names | New |
-| --- | --- | --- |
-| numbers | `int8` to `int64`, `uint8` to `uint64`, `float32`, `float64` | |
-| ownership | `mut`, `borrow`, `owned`, `origins`, `move`, `copy` | |
-| other words | `is`, `checked`, `comptime`, `operators`, `unsafe`, `typefn` | |
-| for classes | `@reference`, `@drop`, `@finish` | |
-| abilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` | |
-| errors, async | `Error`, `Task`, `Sequence` | `AsyncSequence` |
-| sharing, threads | `Shared`, `Weak`, `Atomic`, `Mutex` | |
-| arrays | `Index<N>` | `Slice`, `Indexed` |
-| text | | `Position` |
-| maps | | `Map`, `Set` |
-| libraries | | `Unknown` |
+**The language.** Its names can be used in every file of every package on every target, without an import. [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) has the list.
 
 - **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
-- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The inner source for `Indexed` ([part 15](15-iteration-and-async.md)) is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list above does not have.
+- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The source of the language inside of the compiler, for `Indexed` ([part 15](15-iteration-and-async.md)) and `ast` ([part 22](22-ast.md)), is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list does not have.
 - They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 
@@ -241,13 +233,14 @@ A stage before the check. The compiler says what it needs, and the caller suppli
     export function spelledMembers(project: SourceProject): List<string>;
     export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void;
     export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void;
+    export function answerSeveral(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void;
 
 - `wanted` parses only modules that were added since the last call and keeps the result for the check. No source is parsed twice.
 - A path is one row for its package and its logical path, wherever it is imported. The rows have the order of the modules and of the imports in them. The same project gives the same rows.
 - For `import * as n` the names are those that stand behind `n.`. The names of all modules that use a library are put together, also through re-exports, until nothing is added. Every place of use is kept for messages.
 - `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough. What is described without being spelled is in part 14, section 2.
-- The caller answers with `addModule`, `mapModule` and the functions of part 14, with `answerMissing` for a path or with `answerUnknown` for a library name. The keys, the states and the order are in [the interface](11-interface.md). The compiler reads no file and calls no function of the caller.
-- `checkSource` on a project with open requests reports them as LINK01 or LINK07, unless a source has a finding of its own. Then the caller could not answer everything, and only the finding of the source is reported. What the caller has answered with `answerMissing` or `answerUnknown` is always reported.
+- The caller answers with `addModule`, `mapModule` and the functions of part 14, with `answerMissing` for a path or with `answerUnknown` or `answerSeveral` for a library name. The keys, the states and the order are in [the interface](11-interface.md). The compiler reads no file and calls no function of the caller.
+- `checkSource` on a project with open requests reports them as LINK01 or LINK07, unless a source has a finding of its own. Then the caller could not answer everything, and only the finding of the source is reported. What the caller has answered with `answerMissing`, `answerUnknown` or `answerSeveral` is always reported.
 - **Names of a request are not findings.** They can contain more than the program uses: a name behind a local `n` that hides a module, or a candidate for an ambient module. The compiler keeps for itself why each name was asked for. The check decides from the sources: a name in an import that the module does not have is LINK03, also if an ambient module has it; a candidate that no ambient module has is reported once, at its use, as an unknown name; a candidate alone loads nothing.
 
 **Inside.** One stage does this for every project, also if the caller never asks for `wanted`:
@@ -315,7 +308,7 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 | project/collection | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
 | project/wanted | requests: modules that are missing, with the names used; candidates for ambient modules; spelled members | finding them |
 | project/places | the place of a finding, in a source or in the settings of a package | the text of the settings |
-| names/namespaces | `import * as`: names behind a point | a value for a module |
+| names/namespaces | `import * as`: names behind a point, and what is wrong with one that the module does not give | a value for a module |
 | names/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
 | names/ambient-names | a name that a file, its imports and the language do not explain | the order of the look-up |
 | names/outline | which imports of a file for all targets a header uses | resolving a name |
@@ -373,7 +366,7 @@ A target accepts every form of name that is natural on its platform (N4), so `"f
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-Applications can have files for one target, libraries cannot (P6).
+An application can have files for one target, and so can a library that is made for one target only. A library for several targets cannot (P6), in its own folder and where it is installed.
 
 ## 11. The first build
 

@@ -3,18 +3,24 @@ import { IdList } from "../base/id-list.js";
 import { issueKIND03, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { Region } from "../flow/regions.js";
 import { ConstantValue, LocalValue } from "../names/symbol.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { isStaticLiteral, staticLiteral } from "../signatures/static.js";
-import type { NodeId } from "../syntax/node.js";
-import { kindBoolean } from "../types/domains.js";
+import type { Node, NodeId } from "../syntax/node.js";
+import { kindBoolean, kindUnion } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, StaticRead } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 import type { Context } from "./context.js";
+
+// Whether a constant of the type can get a value that decides something in the bodies that read it.
+export function decisive(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindUnion);
+}
 
 // The answer that the driver has for this declaration or request.
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
@@ -24,21 +30,46 @@ export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id:
     if (domain !== null && domain.same(rows.expressions.at(id).type)) rows.known.learn(id, context.headers.types().staticValue(term));
 }
 
-// Store the term on the ordinary root region. A move or a join can invalidate it.
+// Store the term on the ordinary root region, or the type of the local if there is no term. A move or a join can invalidate it.
 export function remember(context: mut<Context>, rows: mut<TypedRows>, local: LocalId, node: NodeId, id: ExpressionId): void {
-    if (!context.bindings.inputLocal(node)) return;
-    const kind = context.headers.types().kind(rows.locals.at(local).type);
-    if (!kind.numeric() && !kind.same(kindBoolean)) return;
+    if (!context.bindings.inputLocal(node) && !context.bindings.hasRequests(context.declaration)) return;
+    const type = rows.locals.at(local).type;
+    const term = termOf(context, rows, type, node, id);
+    if (term === null && !rows.known.settled(id)) return;
+    const region = rows.places.regions.root(local.position + 1);
+    context.flow.inputs.insert(node.position, 0, region.position);
+    context.flow.facts.set(region, term ?? type);
+}
+
+function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: NodeId, id: ExpressionId): TypeId | null {
+    const kind = context.headers.types().kind(type);
+    if (!kind.numeric() && !kind.same(kindBoolean)) return null;
     const known = rows.known.constant(rows.expressions, id);
     const meaning = rows.expressions.at(id).meaning;
     const term = is<StaticRead>(meaning) ? meaning.term : is<Scalar>(known) ? context.headers.editTypes().constant(known)
         : context.headers.learned(node);
-    if (term === null) return;
-    const domain = context.headers.types().staticDomain(term);
-    if (domain === null || !domain.same(rows.locals.at(local).type)) return;
-    const region = rows.places.regions.root(local.position + 1);
-    context.flow.inputs.insert(node.position, 0, region.position);
-    context.flow.facts.set(region, term);
+    const domain = term === null ? null : context.headers.types().staticDomain(term);
+    return domain !== null && domain.same(type) ? term : null;
+}
+
+// Whether a move or a join has ended the value of the local that is read here.
+function ended(context: Context, site: NodeId, local: NodeId, reports: mut<Reports>): boolean {
+    const fact = context.flow.staticFact(local);
+    if (fact === null || fact.term !== null) return false;
+    const syntax = context.bindings.syntax();
+    reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(syntax.child(local, 0))));
+    return true;
+}
+
+// The operand of a request takes the value of a constant local from its initializer, so the local has to be there still.
+export function present(context: Context, operand: NodeId, reports: mut<Reports>): boolean {
+    const end = context.bindings.syntax().subtreeEnd(operand);
+    for (let i = operand.position; i < end; i += 1) {
+        const site = new Id<Node>(i);
+        const source = context.bindings.reads(site) ? context.bindings.value(site) : null;
+        if (is<LocalValue>(source) && ended(context, site, source.site, reports)) return false;
+    }
+    return true;
 }
 
 function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
@@ -50,20 +81,21 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
         return answer;
     }
     if (is<LocalValue>(source)) {
-        const position = context.flow.inputs.lookup(source.site.position, 0);
-        if (position !== null) {
-            const term = context.flow.facts.get(new Id<Region>(position));
-            if (term !== null) return term;
-            const name = syntax.child(source.site, 0);
-            reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(name)));
-            return null;
-        }
+        if (ended(context, site, source.site, reports)) return null;
+        const fact = context.flow.staticFact(source.site);
+        const known = fact === null ? null : fact.term;
+        if (known !== null && context.headers.types().staticDomain(known) !== null) return known;
+        // A question by itself has only the answers of its locals.
+        const term = context.asked ? context.headers.learned(source.site) : null;
+        if (term !== null) return term;
+        // Nobody asked for the value any more, so it says nothing.
+        if (context.headers.unanswered(source.site)) return null;
     }
     reports.report(Finding.plain(issueKIND03, syntax.span(site), binder === null ? null : syntax.span(binder)));
     return null;
 }
 
-// Direct arguments, constructor heads, local annotations and patterns all use the same prepared ranges.
+// Direct arguments, constructor heads, local annotations, patterns and arrows all use the same prepared ranges.
 export function resolve(context: mut<Context>, site: NodeId, reports: mut<Reports>): boolean {
     const count = context.headers.inputs(site);
     if (count === 0) return true;

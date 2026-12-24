@@ -96,11 +96,12 @@
           "name": "holds-its-target-2",
           "source": [
             "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
-            "export function f(): void { let c = new C(1); c += c.n; }",
+            "function change(c: mut<C>): int32 { c.n = 5; return 1; }",
+            "export function f(): void { let c = new C(1); c += c.n; c += change(c); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ACCESS03", "at": "c.n", "start": 180, "end": 183, "related": [{ "at": "c", "start": 175, "end": 176 }] }
+            { "code": "ACCESS03", "at": "c", "start": 254, "end": 255, "related": [{ "at": "c", "start": 242, "end": 243 }] }
           ]
         },
         {

@@ -13,18 +13,22 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
 import type { DeclarationId } from "../names/declaration.js";
+import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import { Asked, TypeSearch } from "../signatures/described.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import type { Quotation } from "../types/quotations.js";
+import { DescribedCall, Descriptions } from "../types/described.js";
 import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { ArrowValue, Building, DirectCall, FunctionReference, Shown, type TypedExpression } from "../typing/expressions.js";
+import { ArrowValue, Building, DirectCall, FunctionReference, Required, Shown, type TypedExpression } from "../typing/expressions.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { selectedKey, signature } from "./applications.js";
@@ -35,6 +39,49 @@ import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
 import { Promises } from "./promises.js";
 
+// What a set of instances is for.
+export class DemandRole implements ImplicitlyCopyable {
+    private readonly rank: uint32;
+
+    constructor(rank: uint32) { this.rank = rank; }
+    same(other: DemandRole): boolean { return this.rank === other.rank; }
+}
+
+// Bodies of the program. Each of their requests has its answer.
+export const demandCode = new DemandRole(0);
+// The proof of generic definitions. Its applications can be open, and nobody pays for them.
+export const demandProof = new DemandRole(1);
+// The search for the requests of all applications. Its bodies are dropped.
+export const demandSearch = new DemandRole(2);
+// Bodies that run while the compiler runs. They have the answers too, but no function that `code` made.
+export const demandGroup = new DemandRole(3);
+
+// What asked for an instance first. The site is that of a finding in the instance: the call in a function that is not generic,
+// from which everything else follows. The place is the call itself, in the body of the asker. This one is null for a definition,
+// for a root, and for what a claim about threads needs.
+export class Reason implements ImplicitlyCopyable {
+    readonly site: Span;
+    readonly place: Span;
+    readonly asker: uint32 | null;
+
+    constructor(site: Span, place: Span, asker: uint32 | null) {
+        this.site = site;
+        this.place = place;
+        this.asker = asker;
+    }
+}
+
+// The applications of a set.
+export class Followed {
+    keys: Keys;
+    requests: Table<InstanceKey, Reason>;
+
+    constructor() {
+        this.keys = new Keys();
+        this.requests = new Table<InstanceKey, Reason>();
+    }
+}
+
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
     readonly bindings: borrow<Bindings, bindings>;
@@ -43,20 +90,33 @@ export class Demand {
     externals: Externals;
     deliveries: Deliveries;
     readonly symbolic: boolean;
+    // A request has no answer yet.
+    readonly asks: boolean;
+    // A `code` in these bodies stays open, and ends the computation that comes to it.
+    readonly early: boolean;
+    // Nobody keeps what it finds.
+    private readonly searches: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
     answers: Answers;
-    private keys: Keys;
-    private requests: Table<InstanceKey, Span>;
+    // A search can begin with those of an earlier one.
+    followed: Followed;
+    // The instance whose body is followed, if a search follows one.
+    asker: uint32 | null;
     private results: PairIndex;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
     // The arrows of all bodies, and the declared functions that are used as values.
     arrows: Arrows;
     conversions: List<Conversion>;
+    // Of the types whose AST a call of `ast` gives. There is always one row, so that the program can take it.
+    private descriptions: List<Descriptions>;
 
-    constructor(bindings: Bindings, symbolic: boolean) {
-        this.symbolic = symbolic;
+    constructor(bindings: Bindings, role: DemandRole) {
+        this.symbolic = role.same(demandProof);
+        this.asks = this.symbolic || role.same(demandSearch);
+        this.early = role.same(demandGroup);
+        this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
@@ -65,19 +125,21 @@ export class Demand {
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
         this.answers = new Answers();
-        this.keys = new Keys();
-        this.requests = new Table<InstanceKey, Span>();
+        this.followed = new Followed();
+        this.asker = null;
         this.results = new PairIndex();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
         this.arrows = new Arrows(0);
         this.conversions = createList<Conversion>();
+        this.descriptions = createList<Descriptions>();
+        appendRow(this.descriptions, new Descriptions());
     }
 
-    count(): uint32 { return this.keys.count(); }
-    at(position: uint32): DeclarationId { return this.keys.at(position).declaration; }
+    count(): uint32 { return this.followed.keys.count(); }
+    at(position: uint32): DeclarationId { return this.followed.keys.at(position).declaration; }
 
-    key(position: uint32): InstanceKey { return this.keys.at(position); }
+    key(position: uint32): InstanceKey { return this.followed.keys.at(position); }
 
     selected(position: uint32): Selected {
         const key = this.key(position);
@@ -95,43 +157,52 @@ export class Demand {
     reserveDefinition(this: mut<Demand>, headers: Headers, declaration: DeclarationId,
         reports: mut<Reports>): InstanceId | null {
         const owner = declaredOwner(this.bindings, headers, declaration);
-        const key = new InstanceKey(declaration, owner, noArguments);
-        // Private ordinary definitions are checked once regardless of reachability.
+        const key = new InstanceKey(declaration, owner, noArguments, null);
+        // Private ordinary definitions are checked once regardless of reachability. The search has the unused ones too, and
+        // cannot tell which they are.
         const site = this.span(this.bindings.nameNode(declaration));
-        const charge = this.published === null;
-        return this.enter(key, site, charge, reports);
+        const charge = this.published === null && !this.searches;
+        return this.enter(key, site, site, charge, reports);
     }
 
     reserve(this: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
         const site = this.span(this.bindings.nameNode(key.declaration));
-        return this.enter(key, site, true, reports);
+        return this.enter(key, site, site, true, reports);
     }
 
-    requested(position: uint32): Span { return this.requests.at(new Id<InstanceKey>(position)); }
+    requested(position: uint32): Span { return this.followed.requests.at(new Id<InstanceKey>(position)).site; }
 
     request(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): InstanceId | null {
-        return this.enter(key, site, true, reports);
+        return this.enter(key, site, site, true, reports);
     }
 
-    private enter(this: mut<Demand>, key: InstanceKey, site: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
-        const previous = this.keys.lookup(key);
+    // A call in a generic body that this instance has.
+    requestAt(this: mut<Demand>, key: InstanceKey, site: Span, place: Span, reports: mut<Reports>): InstanceId | null {
+        return this.enter(key, site, place, true, reports);
+    }
+
+    // An application of the evaluation. The program checks it and does not have it.
+    review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, site, false, reports); }
+
+    private enter(this: mut<Demand>, key: InstanceKey, site: Span, place: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
+        const previous = this.followed.keys.lookup(key);
         if (previous !== null) return previous;
         // A private definition can still request an unbounded family of applications.
         if (charge && !this.symbolic && !reports.admitInstance(site)) return null;
-        this.requests.append(site);
-        return this.keys.intern(key);
+        this.followed.requests.append(new Reason(site, place, this.asker));
+        return this.followed.keys.intern(key);
     }
 
     // Fragments share the numbering of their group without becoming callable.
     fragment(this: mut<Demand>, id: DeclarationId, result: TypeId): InstanceId {
-        const key = new InstanceKey(id, null, noArguments);
+        const key = new InstanceKey(id, null, noArguments, null);
         const site = this.span(this.bindings.nameNode(id));
         return this.reserveFragment(key, result, site);
     }
 
     reserveFragment(this: mut<Demand>, key: InstanceKey, result: TypeId, site: Span): InstanceId {
-        this.requests.append(site);
-        const root = this.keys.fragment(key);
+        this.followed.requests.append(new Reason(site, site, null));
+        const root = this.followed.keys.fragment(key);
         this.results.insert(root.position, 0, result.position);
         return root;
     }
@@ -140,7 +211,7 @@ export class Demand {
         let types = headers.editTypes();
         const binding = types.ownedBinding();
         const signature = types.callable(new ParameterList(), result, binding);
-        this.signatures.append(new CallableHeader(signature, null, result, null));
+        this.signatures.append(new CallableHeader(signature, null, result, null, null));
         this.promises.fragment();
     }
 
@@ -174,23 +245,86 @@ export class Demand {
         this.methods.insert(callee.position, 0, method.position);
     }
 
-    private enlist(this: mut<Demand>, headers: Headers, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
-        if (target.header.external !== null) return this.external(headers, target, reports);
-        return this.request(selectedKey(target), site, reports);
+    private enlist(this: mut<Demand>, headers: mut<Headers>, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
+        if (target.header.external !== null) return this.external(headers, target, new Asked(site, null), reports);
+        return this.request(selectedKey(target, null), site, reports);
+    }
+
+    // A call that gives arrows to `ast` parameters.
+    private quote(this: mut<Demand>, headers: mut<Headers>, rows: TypedRows, row: TypedExpression, call: DirectCall, reports: mut<Reports>): boolean {
+        const quotes = call.quotes;
+        if (quotes === null) return true;
+        const key = selectedKey(call.target, quotes.place);
+        const site = this.asking(row.node, call);
+        let types = headers.editTypes();
+        types.quoted.keep(key.owner, key.actuals, rows.quotations, quotes);
+        if (this.request(key, site, reports) === null) return false;
+        // Every other set of instances builds this one.
+        if (this.symbolic) this.quoted(headers, key, site, reports);
+        return !reports.stopped();
     }
 
     // An external operation has an id here, and a contract instead of a body.
-    external(this: mut<Demand>, headers: Headers, target: Selected, reports: mut<Reports>): ExternalId | null {
+    external(this: mut<Demand>, headers: mut<Headers>, target: Selected, asked: Asked, reports: mut<Reports>): ExternalId | null {
         const header = target.header;
         if (header.external === null) throw new Error("Missing contract of an external operation");
         const count = this.externals.count();
-        const id = this.externals.intern(selectedKey(target), header, headers.rules(header.external));
+        const id = this.externals.intern(selectedKey(target, null), header, headers.rules(header.external));
         if (this.externals.count() === count) return id;
         this.layouts.signature(headers, header.signature);
         for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
             this.layouts.include(headers, headers.types().argument(target.actuals, slot));
         }
-        return this.promises.external(this.bindings, headers, target, reports) ? id : null;
+        if (!this.promises.external(this.bindings, headers, target, reports)) return null;
+        if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
+        return reports.stopped() ? null : id;
+    }
+
+    // The place that asks. For `ast<T>()` it is the written type.
+    private asking(node: NodeId, call: DirectCall): Span {
+        const data = this.bindings.syntax().production(node);
+        const written = is<Call>(data) && this.bindings.ofLanguage(call.target.declaration) ? data.typeArguments : null;
+        return this.span(written === null ? node : this.bindings.syntax().child(written.of(node), 0));
+    }
+
+    // Follows the types in the arrows of a call, because `ast(r)` can ask for each of them. An open one waits for the instance, where
+    // `site` is the call that asks for it. If the arrow is written in this call, its own place is enough.
+    quoted(this: mut<Demand>, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): void {
+        const first = key.quotes;
+        if (first === null || this.searches) return;
+        const quotes = headers.types().quoted.at(first, key.owner, key.actuals);
+        const bindings: borrow<Bindings> = this.bindings;
+        const syntax = bindings.syntax();
+        const arrow = syntax.span(first);
+        const direct = site.key().compare(arrow.key()) === 0 && site.start() <= arrow.start() && arrow.end() <= site.end();
+        let output: mut<Descriptions> = editRow(this.descriptions, 0);
+        for (let i: uint32 = 0; i < quotes.count; i += 1) {
+            const id = new Id<Quotation>(quotes.first.position + i);
+            const quotation = headers.types().quoted.rows.at(id);
+            let list = new IdList<TypeRow>();
+            headers.types().quoted.rows.collect(id, list);
+            const inputs = parameters(syntax, quotation.place);
+            for (let position: uint32 = 0; position < list.count(); position += 1) {
+                if (headers.types().open(list.at(position))) continue;
+                const own = inputs === null || position >= quotation.inputCount || position >= inputs.count ? quotation.place
+                    : syntax.child(quotation.place, inputs.first + position);
+                const place = syntax.span(own);
+                let search = new TypeSearch(bindings, direct ? new Asked(place, null) : new Asked(site, place));
+                if (!search.follow(headers, list.at(position), output, reports)) return;
+            }
+        }
+    }
+
+    // Follows the type whose AST the call gives. An open one waits for the instance. The rest is collected also after a finding.
+    private describe(this: mut<Demand>, headers: mut<Headers>, target: Selected, id: ExternalId, asked: Asked, reports: mut<Reports>): void {
+        const subject = target.actuals.count === 0 ? null : headers.types().argument(target.actuals, 0);
+        if (subject !== null && headers.types().open(subject)) return;
+        let output: mut<Descriptions> = editRow(this.descriptions, 0);
+        if (subject !== null) {
+            let search = new TypeSearch(this.bindings, asked);
+            if (!search.follow(headers, subject, output, reports)) return;
+        }
+        output.addCall(id.position, new DescribedCall(headers.types().resultType(target.header.signature), subject));
     }
 
     // Whoever sees the class through the interface can call every function of it. A template only lists the pair.
@@ -205,7 +339,7 @@ export class Demand {
         return id;
     }
 
-    references(this: mut<Demand>, headers: Headers, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
+    references(this: mut<Demand>, headers: mut<Headers>, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
         for (let i = range.first; i < range.end; i += 1) {
             if (rows.hasRequests) i = range.next(i);
             const row = rows.expressions.at(new Id<TypedExpression>(i));
@@ -221,12 +355,19 @@ export class Demand {
                 const key = new DeliveryKey(rows.expressions.at(meaning.source).type, row.type);
                 if (this.deliver(headers, key, meaning.head, site, reports) === null) return false;
             }
+            if (is<Required>(meaning) && meaning.made && !this.takesMade(row.node, site, reports)) return false;
             if (!is<DirectCall>(meaning)) continue;
             const owner = meaning.target.owner;
+            const quotes = meaning.quotes;
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
                 if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
-            } else if (this.enlist(headers, meaning.target, site, reports) === null) return false;
+            } else if (quotes !== null) {
+                if (!this.quote(headers, rows, row, meaning, reports)) return false;
+            } else {
+                const asking = this.asking(row.node, meaning);
+                if (this.enlist(headers, meaning.target, asking, reports) === null) return false;
+            }
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
         if (rowCount(rows.arrows) === 0) return true;
@@ -238,8 +379,18 @@ export class Demand {
         return true;
     }
 
+    // The function that `code` made for this place, if this set runs in the program.
+    private takesMade(this: mut<Demand>, node: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const found = this.answers.made.find(node, null);
+        if (found === null) return true;
+        const target = this.request(found.key, site, reports);
+        if (target === null) return false;
+        appendRow(this.conversions, new Conversion(target, found.form, site));
+        return true;
+    }
+
     // The types and the targets of one body and of the arrows inside.
-    private read(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
+    private read(this: mut<Demand>, headers: mut<Headers>, body: TypedBody, reports: mut<Reports>): boolean {
         this.layouts.include(headers, body.result.type);
         const rows: borrow<TypedRows> = body.rows;
         const range = new Range(rows, 0, rows.expressions.count());
@@ -277,7 +428,7 @@ export class Demand {
         const members = requirements(this.bindings, headers.types().nominalOwner(type));
         for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
             const member = members.at(slot);
-            const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments), site, reports);
+            const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
             if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
@@ -294,7 +445,7 @@ export class Demand {
         const hook = this.layouts.hook(headers, type);
         if (hook === null) return true;
         if (this.promises.loans.count(type) !== 0) this.layouts.markReader(type);
-        return this.reserve(new InstanceKey(hook, type, noArguments), reports) !== null;
+        return this.reserve(new InstanceKey(hook, type, noArguments, null), reports) !== null;
     }
 
     // Completes the layouts from this position on.
@@ -316,11 +467,13 @@ export class Demand {
         return true;
     }
 
-    publish(headers: Headers, rows: mut<ProgramRows>): void {
+    // The rows of the descriptions go with the program. What only a check asks for later is not a part of it.
+    publish(this: mut<Demand>, headers: Headers, rows: mut<ProgramRows>): void {
+        rows.descriptions = exchangeRow(this.descriptions, 0, new Descriptions());
         for (let i: uint32 = 0; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
-            const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments));
+            const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments, null));
             this.layouts.publish(headers, type, instance, rows);
             rows.addCopy(type, this.layouts.copies(type));
         }
@@ -338,10 +491,11 @@ export class Demand {
         }
     }
 
-    instance(target: Selected): InstanceId { return this.required(selectedKey(target)); }
+    // Null for the function of an operand that nothing has called.
+    instance(key: InstanceKey): InstanceId | null { return this.followed.keys.lookup(key); }
 
     required(key: InstanceKey): InstanceId {
-        const instance = this.keys.lookup(key);
+        const instance = this.instance(key);
         if (instance === null) throw new Error("Call was not reserved");
         return instance;
     }

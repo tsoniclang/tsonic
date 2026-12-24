@@ -13,6 +13,20 @@ export interface SiteRow {
     readonly column: number | null;
     readonly start: number;
     readonly end: number;
+    // For a place in a text of `code`. The others are the place of the `code`.
+    readonly text: TextRow | null;
+}
+
+export interface TextRow {
+    readonly text: string;
+    readonly start: number;
+    readonly end: number;
+}
+
+// An application of a generic function, with the call that asked for it first.
+export interface ApplicationRow {
+    readonly name: string;
+    readonly site: SiteRow;
 }
 
 export interface DiagnosticRow {
@@ -26,6 +40,8 @@ export interface DiagnosticRow {
     readonly actualSource: string | null;
     readonly reason: string | null;
     readonly related: readonly SiteRow[];
+    // For a finding in a text of `code`: what leads to the text, the innermost first.
+    readonly applications: readonly ApplicationRow[];
 }
 
 export interface IssueRow {
@@ -43,6 +59,7 @@ export interface TrailRow {
     readonly module: string | null;
     readonly start: number | null;
     readonly end: number | null;
+    readonly text: TextRow | null;
 }
 
 export interface LimitRow {
@@ -102,6 +119,7 @@ export function wantedModules(project: SourceProject): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];
 export function answerMissing(project: SourceProject, instance: string, path: string): void;
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
+export function answerSeveral(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
 export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
@@ -115,7 +133,7 @@ export function nameItems(project: SourceProject, instance: string, module: stri
 export function nameItem(project: SourceProject, name: string, id: string): void;
 export function stateFact(project: SourceProject, id: string, subject: string, position: number, fact: string, value: string): void;
 export function stateWrites(project: SourceProject, id: string, subject: string, position: number, success: string, error: string): void;
-export function stateCalls(project: SourceProject, id: string, subject: string, position: number, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateCalls(project: SourceProject, id: string, subject: string, position: number, how: string): void;
 export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
 export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
 export function stateContains(project: SourceProject, id: string, part: string, name: string | null, access: string | null): void;

@@ -271,9 +271,7 @@
         {
           "name": "all-five-operators-support-writing-3",
           "source": "class Cell { static [operators.add](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)+=cell;}",
-          "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 133, "end": 137, "related": [{ "at": "cell", "start": 126, "end": 130 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "all-five-operators-support-writing-4",
@@ -290,9 +288,7 @@
         {
           "name": "all-five-operators-support-writing-6",
           "source": "class Cell { static [operators.subtract](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)-=cell;}",
-          "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "cell", "start": 131, "end": 135 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "all-five-operators-support-writing-7",
@@ -309,9 +305,7 @@
         {
           "name": "all-five-operators-support-writing-9",
           "source": "class Cell { static [operators.multiply](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)*=cell;}",
-          "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "cell", "start": 131, "end": 135 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "all-five-operators-support-writing-10",
@@ -328,9 +322,7 @@
         {
           "name": "all-five-operators-support-writing-12",
           "source": "class Cell { static [operators.divide](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)/=cell;}",
-          "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 136, "end": 140, "related": [{ "at": "cell", "start": 129, "end": 133 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "all-five-operators-support-writing-13",
@@ -347,9 +339,7 @@
         {
           "name": "all-five-operators-support-writing-15",
           "source": "class Cell { static [operators.remainder](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)%=cell;}",
-          "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 139, "end": 143, "related": [{ "at": "cell", "start": 132, "end": 136 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "written-back-results",

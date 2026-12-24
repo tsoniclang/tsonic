@@ -4,6 +4,7 @@ import type { RefusalKind } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
 import type { Charge } from "./charge.js";
 import type { Budget } from "./dimensions.js";
+import type { MadeTexts } from "./made.js";
 
 export class Usage {
     readonly dimension: Budget;
@@ -30,9 +31,9 @@ export class LimitIssue {
         this.charge = move(charge);
     }
 
-    // `place` is named for one in the source of the language.
-    shown(this: owned<LimitIssue>, place: Span): LimitIssue {
-        const charge = this.charge.shown(place);
+    // `place` is named for one in the source of the language, and the `code` for one in its text.
+    shown(this: owned<LimitIssue>, place: Span | null, made: MadeTexts): LimitIssue {
+        const charge = this.charge.shown(place, made);
         return new LimitIssue(this.reason, new Usage(this.usage.dimension, this.usage.used, this.usage.ceiling), this.requested, move(charge));
     }
 

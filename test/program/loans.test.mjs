@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { nameAll } from "../../bootstrap/statements.mjs";
 import { compileClient } from "./build.mjs";
 
 let api;
@@ -7,12 +8,17 @@ before(async () => { api = await compileClient("test/program/loans.tsonic.ts", {
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 
-function compile(text) {
+function compile(text, native = null) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    if (native !== null) {
+        api.addModule(project, "app", "native.ts", Buffer.from(native));
+        const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
+        nameAll(api, project, "app", "native.ts", native, [{ id: "native#pass", name: "pass", facts }]);
+    }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
@@ -21,8 +27,8 @@ function compile(text) {
 }
 
 // The named nodes of a program: `f.x` a slot, `f` a result, `arrow 1` the first arrow, `Class#x` a field.
-function flowOf(text) {
-    const program = compile(text), flow = api.loanFlow(program), nodes = new Map();
+function flowOf(text, native = null) {
+    const program = compile(text, native), flow = api.loanFlow(program), nodes = new Map();
     assert.equal(api.sound(program, flow), true);
     let arrows = 0;
     for (const body of range(api.bodyCount(program))) {
@@ -43,6 +49,10 @@ function flowOf(text) {
         for (const [kind, node] of [["guard", api.guardNode(flow, type)], ["view", api.viewNode(flow, type)], ["released", api.releasedNode(flow, type)]]) {
             if (text !== null && node !== null) nodes.set(kind + " " + text, node);
         }
+        const count = text === null ? null : api.parameterCount(program, type);
+        if (count === null) continue;
+        if (count > 0) nodes.set("input " + text, api.functionNode(flow, type, 0));
+        nodes.set("result " + text, api.functionNode(flow, type, count));
     }
     nodes.set("outside", api.outsideNode(flow));
     const at = name => { assert.ok(nodes.has(name), name + " in " + [...nodes.keys()].join("; ")); return nodes.get(name); };
@@ -50,9 +60,22 @@ function flowOf(text) {
         const marks = api.reached(flow, at(name), origins, crossing);
         return [...nodes].filter(([other, node]) => other !== name && api.marked(marks, node)).map(([other]) => other).sort();
     };
+    const edges = node => { const found = api.edgesTo(flow, node); return range(api.size(found)).map(i => api.value(found, i)).map(edge => ({ kind: api.kindOf(flow, edge), from: api.beginning(flow, edge) })); };
     return {
         origins: (name, crossing = true) => list(name, true, crossing), uses: (name, crossing = true) => list(name, false, crossing),
         facts: name => ["replaced", "changed"].filter(key => api[key](flow, at(name))),
+        into: name => edges(at(name)).filter(row => row.kind !== "lends").map(row => `${row.kind} ${[...nodes].find(([, node]) => node === row.from)?.[0] ?? "a temporary"}`).sort(),
+        // How an element or a part is reached: through temporaries, up to the first node with a name.
+        through: name => {
+            const kinds = [], named = new Set(nodes.values());
+            for (let next = [at(name)]; next.length > 0;) {
+                const rows = edges(next.pop());
+                kinds.push(...rows.map(row => row.kind));
+                next.push(...rows.map(row => row.from).filter(node => !named.has(node)));
+            }
+            return kinds.filter(kind => kind !== "lends" && kind !== "same");
+        },
+                owned: name => api.owned(flow, at(name)),
         compared: name => api.comparedLater(flow, at(name)), changed: name => api.changedLater(flow, at(name)),
     };
 }
@@ -139,8 +162,9 @@ export function run(): void {
     direct(two);
 }
 `);
-    assert.deepEqual(flow.origins("named.p"), ["apply.q", "arrow 1.r", "run.one"]);
-    assert.deepEqual(flow.origins("arrow 1.r"), ["apply.q", "named.p", "run.one"]);
+    const type = "input (mut<Point>) => void";
+    assert.deepEqual(flow.origins("named.p"), ["apply.q", "arrow 1.r", type, "run.one"]);
+    assert.deepEqual(flow.origins("arrow 1.r"), ["apply.q", type, "named.p", "run.one"]);
     assert.deepEqual(flow.origins("direct.p"), ["run.two"]);
 });
 
@@ -248,6 +272,121 @@ export function run(): int32 {
     assert.equal(flow.changed("forget.items"), true);
     assert.ok(flow.origins("Item.close.this").includes("forget.items"));
     assert.ok(!flow.origins("Item.close.this", false).includes("forget.items"));
+});
+
+// One for each operation that makes an edge without a place (part 0, "Loans of a program"): the program, and the edges that go to a node.
+const file = "class File { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<File>): void { this.n = 0; } }\n";
+const sink = "interface Sink { put(p: mut<Point>): mut<Point, p>; }\nclass Left implements Sink { constructor() {} put(p: mut<Point>): mut<Point, p> { return p; } }\n";
+const edges = [
+    ["an input of a function",
+        "function set(p: mut<Point>): void { p.x = 1; } export function run(q: mut<Point>): void { set(q); }",
+        { "set.p": ["same a temporary"] }],
+    ["a result of a function",
+        "function pick(p: mut<Point>): mut<Point> { return p; } export function run(q: mut<Point>): void { let r: mut<Point> = pick(q); r.x = 1; }",
+        { pick: ["same a temporary"] }],
+    ["a move of a loan into a field",
+        "class Editor { p: mut<Point, p>; constructor(p: mut<Point>) { this.p = p; } } export function run(q: mut<Point>): void { const e = new Editor(q); }",
+        { "Editor#p": ["same a temporary"] }],
+    ["a copy of a loan from a field",
+        "class View { readonly text: borrow<Point, text>; constructor(text: Point) { this.text = text; } } function read(p: Point): int32 { return p.x; } export function run(q: Point): int32 { const v = new View(q); return read(v.text); }",
+        { "View#text": ["same a temporary"] }],
+    ["a function that is a value",
+        "function named(p: mut<Point>): mut<Point> { return p; } export function run(q: mut<Point>): void { const f = named; f(q).x = 1; }",
+        {
+        "input (mut<Point>) => mut<Point>": ["same a temporary", "same named.p"], "named.p": ["same input (mut<Point>) => mut<Point>"],
+        "result (mut<Point>) => mut<Point>": ["same named"], named: ["same a temporary", "same result (mut<Point>) => mut<Point>"] }],
+    ["a capture of a loan",
+        "function call(f: () => int32): int32 { return f(); } export function run(q: Point): int32 { return call(() => q.x); }",
+        { "arrow 1.q": ["same a temporary"] }],
+    ["a value of an interface that lends its object",
+        sink + "function use(s: Sink, p: mut<Point>): void { s.put(p).x = 1; } export function run(left: Left, q: mut<Point>): void { use(left, q); }",
+        { "view Sink": ["same a temporary"], "Left.put.this": ["same a temporary"] }],
+    ["a lock",
+        "export function run(m: Mutex<Point>): void { using g = m.lock(); g.value.x = 1; }",
+        { "guard Guard<Point>": ["same a temporary"] }],
+    ["an operation that releases elements",
+        file + "export function run(files: mut<File[]>): void { files.clear(); }",
+        { "released File[]": ["same a temporary"], "released File": ["crossing part released File[]"] }],
+    ["the hook of a type",
+        file + "export function run(): void { const f = new File(); }",
+        { "File.drop.this": ["same released File"] }],
+    ["a release of a field",
+        file + "class Box { readonly file: File; constructor() { this.file = new File(); } } export function run(): void { const b = new Box(); }",
+        { "released File": ["part released Box"] }],
+    ["a release of a field of a shared object",
+        file + "@reference class Far { readonly file: File; constructor() { this.file = new File(); } } export function run(): void { const b = new Far(); }",
+        { "released File": ["crossing part released Far"] }],
+    ["a release of the elements of an array",
+        file + "export function run(): void { const b: File[2] = [new File(), new File()]; }",
+        { "released File": ["part released File[2]"] }],
+    ["a release of an arm",
+        file + "export function run(c: boolean): void { const b: File | null = c ? new File() : null; }",
+        { "released File": ["part released File | null"] }],
+    ["a release of the content of a Shared",
+        file + "export function run(): void { const b = new Shared<File>(new File()); }",
+        { "released File": ["crossing part released Shared<File>"] }],
+    ["a release of a capture",
+        file + "function read(f: File): int32 { return f.n; } export function run(): int32 { const kept = new File(); const f = move((): int32 => read(kept)); return f(); }",
+        { "released File": ["part arrow 1.kept"] }],
+];
+for (const [name, text, expected] of edges) test("an edge without a place: " + name, () => {
+    const flow = flowOf(point + text);
+    assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.into(to)])), expected);
+});
+
+// The result of the operation goes through temporaries, so what counts is the only edge on the way that begins a new loan.
+const parts = [
+    ["a slice of a list",
+        "export function run(list: mut<int32[]>): void { let part: mut<Slice<int32>> = list.slice(1); part[0] = 1; }",
+        { "run.part": ["crossing part"] }],
+    ["a slice of an array",
+        "export function run(list: mut<int32[4]>): void { let part: mut<Slice<int32>> = list.slice(1); part[0] = 1; }",
+        { "run.part": ["part"] }],
+    ["the halves of a list",
+        "export function run(list: mut<int32[]>): void { let [low, high]: mut<Slice<int32>> = list.split(1); low[0] = high[0]; }",
+        { "run.low": ["crossing part"], "run.high": ["crossing part"] }],
+    ["the halves of an array",
+        "export function run(list: mut<int32[4]>): void { let [low, high]: mut<Slice<int32>> = list.split(1); low[0] = high[0]; }",
+        { "run.low": ["part"], "run.high": ["part"] }],
+];
+for (const [name, text, expected] of parts) test("an operation that lends a part: " + name, () => {
+    const flow = flowOf(text);
+    assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.through(to)])), expected);
+});
+
+test("code outside gets and gives the same loan", () => {
+    const flow = flowOf("import { pass } from \"./native.ts\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
+        "export declare function pass(n: mut<int32>): mut<int32>;");
+    assert.deepEqual(flow.into("outside"), ["same a temporary"]);
+    assert.ok(flow.origins("set.n").includes("outside"));
+});
+
+test("a value of an interface that has its object itself has a mark and no edge", () => {
+    const owner = flowOf(point + file + sink.replace("class Left implements Sink {", "class Left implements Sink { readonly file: File;").replace("constructor() {}", "constructor() { this.file = new File(); }")
+        + "export function run(q: mut<Point>): void { const s: Sink = new Left(); s.put(q).x = 1; }");
+    assert.equal(owner.owned("view Sink"), true);
+    assert.deepEqual(owner.origins("view Sink"), []);
+    assert.deepEqual(owner.into("released Left"), ["crossing part released Sink"]);
+    const lent = flowOf(point + sink + "function use(s: Sink): void {} export function run(left: Left): void { use(left); }");
+    assert.equal(lent.owned("view Sink"), false);
+});
+
+test("a view has the mark and an edge if one value lends its object and another one has it", () => {
+    const flow = flowOf(point + `
+interface Pick { pick(p: mut<Point>): mut<int32, p>; }
+class Reader implements Pick { constructor() {} pick(p: mut<Point>): mut<int32, p> { return p.y; } }
+function put(n: mut<int32>, v: int32): void { n = v; }
+function send(d: Pick, p: mut<Point>): void { put(d.pick(p), 8); }
+export function run(): int32 {
+    let p = new Point(1, 2); let q = new Point(3, 4); let d = new Reader();
+    const other: Pick = new Reader();
+    send(d, p); send(other, q);
+    return p.y * 10 + q.y;
+}
+`);
+    assert.equal(flow.owned("view Pick"), true);
+    assert.deepEqual(flow.origins("view Pick"), ["run.d"]);
+    assert.deepEqual(flow.origins("put.n").filter(name => name.startsWith("run.")), ["run.p", "run.q"]);
 });
 
 // `run` is looked at. Slots have their names, and a slot without one is left out.

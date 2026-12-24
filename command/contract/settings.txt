@@ -193,3 +193,36 @@ $ check
 ! tsonic.json:8:21 SET03 Only texts that are not empty can stand here.
 ! tsonic.json:9:5 SET03 A package has at least one target.
 = 1
+
+== the modules that only the package can import are there, each once
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "files": "{target}/{path}",
+  "internal": ["a", "deep/b", "a", "c", "x/b", "./a", "../a", "a.ts", "deep/", 1] }
+-- src/a.ts
+export function a(): void {}
+$ check
+! tsonic.json:2:31 SET03 The module a is there twice.
+! tsonic.json:2:48 SET03 A module is written as its path in the folder of the sources, without .ts.
+! tsonic.json:2:55 SET03 A module is written as its path in the folder of the sources, without .ts.
+! tsonic.json:2:71 SET03 A module is written as its path in the folder of the sources, without .ts.
+! tsonic.json:2:80 SET03 Only texts that are not empty can stand here.
+= 1
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "files": "{target}/{path}",
+  "internal": ["a", "deep/b", "c", "x/deep/b", "a.ts"] }
+-- src/y/deep/b.ts
+this is for the other target
+$ check
+! tsonic.json:2:31 SET03 There is no file for the module c.ts.
+! tsonic.json:2:36 SET03 There is no file for the module x/deep/b.ts.
+! tsonic.json:2:48 SET03 There is no file for the module a.ts.ts.
+= 1
+
+== a package without a name has no modules that others cannot import
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"], "internal": ["main"] }
+-- src/main.ts
+export function main(): void {}
+$ check
+! tsonic.json:1:44 SET03 Only a package with a name has modules that others cannot import.
+= 1

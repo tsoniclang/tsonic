@@ -1,4 +1,6 @@
 // Compares what two compilers do with one project. `released` and `current` are results of the worker.
+import { reasonOf } from "../cases/intended.mjs";
+
 const show = value => { const text = JSON.stringify(value) ?? "nothing"; return text.length > 300 ? text.slice(0, 300) + "…" : text; };
 const place = ({ module, start, end }) => [module, start, end];
 
@@ -29,12 +31,13 @@ function difference(one, other) {
     return null;
 }
 
-// `result` is "agree", "intended", "differ", "not comparable" or "no reference". `reason` is null without an entry.
-export function judge(released, current, reason, places = true) {
-    if (released.unknown) return current.failed === undefined ? { result: "no reference", text: null } : { result: "differ", text: current.failed };
-    if (released.failed !== undefined) return { result: "not comparable", text: released.failed };
-    const text = current.failed ?? difference(facts(released, places), facts(current, places));
-    if (text === null) return { result: "agree", text: reason === null ? null : "agrees and is still listed as intended" };
-    if (current.failed === undefined && reason !== null) return { result: "intended", text: reason };
-    return { result: "differ", text };
+// `result` is "agree", "intended", "differ", "not comparable" or "no reference". `listed` is the entry of the project, if it has one.
+export function judge(released, current, listed, places = true) {
+    if (current.failed !== undefined) return { result: "differ", text: current.failed };
+    if (released.unknown) return { result: "no reference", text: null };
+    const text = released.failed ?? difference(facts(released, places), facts(current, places));
+    if (text === null) return { result: "agree", text: listed === undefined ? null : "agrees and is still listed as intended" };
+    const reason = reasonOf(listed, released.failed);
+    if (reason !== null) return { result: "intended", text: reason };
+    return { result: released.failed === undefined ? "differ" : "not comparable", text };
 }

@@ -8,7 +8,7 @@ import type { Bindings } from "../names/scopes.js";
 import { TypeBinder, typeSource } from "../names/symbol.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { classRole, contractInterface } from "../syntax/declaration-roles.js";
+import { contractInterface } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Field, TypeAlias } from "../syntax/declaration.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -47,7 +47,8 @@ export class DeclaredUse implements ImplicitlyCopyable {
 
 export type Meeting = CertainLoan | ParameterUse | DeclaredUse;
 
-// What stands at this node of a type below a container. Adds the types inside of it to `parts`.
+// What stands at this node of a type below a container. Adds the types inside of it to `parts`. A parameter whose values are numbers
+// has no loan.
 export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
     const syntax = bindings.syntax();
     const data = syntax.production(node);
@@ -62,18 +63,20 @@ export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, p
         for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) {
             parts.append(syntax.child(syntax.child(node, position), 1));
         }
-    } else return named(bindings, node, parts);
+    } else return named(bindings, layouts, node, parts);
     return null;
 }
 
-function named(bindings: Bindings, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
+function named(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
     const syntax = bindings.syntax();
     const data = syntax.production(node);
     const applied = is<TypeApplication>(data);
     const head = is<TypeApplication>(data) ? data.head.of(node) : node;
     const target = bindings.sourceType(head);
     if (target !== null) {
-        if (is<TypeBinder>(target)) return new ParameterUse(target, applied);
+        if (is<TypeBinder>(target)) {
+            return layouts.loanless(target.declaration.owner, target.position) ? null : new ParameterUse(target, applied);
+        }
         const source = typeSource(target);
         const declaration = syntax.production(source.site);
         if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) return new CertainLoan(valueMode);
@@ -210,8 +213,7 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
         if (!is<Field>(data)) continue;
         const owner = bindings.parent(id);
         if (owner === null || bindings.hasReferenceDecorator(owner)) continue;
-        const parent = syntax.production(bindings.definition(owner));
-        if (is<Aggregate>(parent) && classRole(parent.role)) discovery.visit(owner, data.annotation.of(node));
+        discovery.visit(owner, data.annotation.of(node));
     }
     return discovery.finish(bindings, layouts, reports);
 }

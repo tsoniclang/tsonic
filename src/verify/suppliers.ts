@@ -1,88 +1,55 @@
 import { Id } from "../base/id.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Body } from "../core/body.js";
+import type { BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
+import { Call, EvaluationTarget } from "../core/call.js";
 import type { ConstantId } from "../core/constant.js";
-import type { OperationRow } from "../core/operation.js";
+import { behind, type Fillers, wholeSlot } from "../core/fillers.js";
 import { type PlaceId, type Step, type Taken, TargetStep } from "../core/place.js";
-import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
+import { Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import { type borrow, is, type uint32 } from "../platform/core.js";
-import { filled } from "./scopes.js";
-
-const several: uint32 = 0xffff_ffff;
-
-// The slot, if the place is the whole of it.
-export function wholeSlot(body: Body, id: PlaceId): SlotId | null {
-    const place = body.rows.places.at(id);
-    const root = place.root;
-    return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
-}
 
 // The slot in which the place lies. Null if the place is behind a loan, or if it is a constant.
-function holder(body: Body, id: PlaceId): SlotId | null {
-    const place = body.rows.places.at(id);
+function holder(rows: BodyRows, id: PlaceId): SlotId | null {
+    const place = rows.places.at(id);
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-        const step: Step = body.rows.steps.at(body.rows.pool.at(place.steps, position));
+        const step: Step = rows.steps.at(rows.pool.at(place.steps, position));
         if (is<TargetStep>(step)) return null;
     }
     const root = place.root;
     return is<Id<Slot>>(root) ? root : null;
 }
 
-// The slot of the loan, if the place is what this loan refers to or a part of it.
-function behind(body: Body, id: PlaceId): SlotId | null {
-    const place = body.rows.places.at(id);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count === 0) return null;
-    for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-        const step: Step = body.rows.steps.at(body.rows.pool.at(place.steps, position));
-        if (is<TargetStep>(step) !== (position === 0)) return null;
-    }
-    return root;
-}
-
 // The slot of the loan, if the place is the whole of what this loan refers to.
-function target(body: Body, id: PlaceId): SlotId | null {
-    return body.rows.places.at(id).steps.count === 1 ? behind(body, id) : null;
+function target(rows: BodyRows, id: PlaceId): SlotId | null {
+    return rows.places.at(id).steps.count === 1 ? behind(rows, id) : null;
 }
 
-// What a slot with a function is known to hold. Nothing is known about an input, about a slot that several operations fill,
-// and about one that was lent for change.
+// What a slot with a function is known to hold. Nothing is known about an input or a capture, because the caller has put a
+// value there, about a slot that gets a value more than once, and about one that was lent for change.
 export class Suppliers {
-    private readonly body: borrow<Body, body>;
-    // One more than the operation that fills each slot, `several`, or zero.
-    private sources: Uint32Vector;
+    private readonly rows: borrow<BodyRows, rows>;
+    readonly fillers: borrow<Fillers, fillers>;
 
-    constructor(body: Body) {
-        this.body = body;
-        this.sources = new Uint32Vector(body.rows.slots.count());
-        for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) this.sources.append(0);
-        for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
-            const id = new Id<OperationRow>(row);
-            const operation = body.rows.operations.at(id).operation;
-            const lent = is<Borrow>(operation) && operation.access.mutable() ? wholeSlot(body, operation.place) : null;
-            if (lent !== null) this.sources.replace(lent.position, several);
-            const slot = filled(body, id);
-            if (slot === null) continue;
-            const before = this.sources.at(slot.position);
-            this.sources.replace(slot.position, before === 0 ? row + 1 : several);
-        }
+    constructor(rows: BodyRows, fillers: Fillers) {
+        this.rows = rows;
+        this.fillers = fillers;
     }
 
-    // The closure or the constant in the slot, or in the slot that a loan in it refers to. Null if it is not known.
-    of(slot: SlotId): ClosureBuild | ConstantId | null {
+    // The closure, the constant or the function of a `code` in the slot, or in the slot that a loan in it refers to. Null if it is
+    // not known.
+    of(slot: SlotId): ClosureBuild | ConstantId | EvaluationTarget | null {
         let at = slot;
-        for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
-            const source = this.sources.at(at.position);
-            if (source === 0 || source === several) return null;
-            const operation = this.body.rows.operations.at(new Id<OperationRow>(source - 1)).operation;
+        for (let step: uint32 = 0; step < this.rows.slots.count(); step += 1) {
+            const operation = this.fillers.only(at);
+            if (operation === null) return null;
             if (is<ClosureBuild>(operation)) return operation;
+            if (is<Call>(operation) && is<EvaluationTarget>(operation.target)) return operation.target;
             let next: Taken | null = null;
             if (is<Write>(operation)) next = operation.value;
-            else if (is<Copy>(operation)) next = wholeSlot(this.body, operation.place);
-            else if (is<Move>(operation)) next = wholeSlot(this.body, operation.place);
-            else if (is<Borrow>(operation)) next = wholeSlot(this.body, operation.place) ?? target(this.body, operation.place);
+            else if (is<Copy>(operation)) next = wholeSlot(this.rows, operation.place);
+            else if (is<Move>(operation)) next = wholeSlot(this.rows, operation.place);
+            else if (is<Borrow>(operation)) next = wholeSlot(this.rows, operation.place) ?? target(this.rows, operation.place);
             if (next === null) return null;
             if (!is<Id<Slot>>(next)) return next;
             at = next;
@@ -93,16 +60,15 @@ export class Suppliers {
     // The owned slot without a name that the loan in this slot refers to. Null if it is something else, or not known.
     temporary(slot: SlotId): SlotId | null {
         let at = slot;
-        for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
-            const row: Slot = this.body.rows.slots.at(at);
+        for (let step: uint32 = 0; step < this.rows.slots.count(); step += 1) {
+            const row: Slot = this.rows.slots.at(at);
             const role = row.role;
             if (!is<SlotUse>(role) || !role.same(temporarySlot) || row.name !== null) return null;
             if (row.content.owned()) return at;
-            const source = this.sources.at(at.position);
-            if (source === 0 || source === several) return null;
-            const operation = this.body.rows.operations.at(new Id<OperationRow>(source - 1)).operation;
+            const operation = this.fillers.only(at);
+            if (operation === null) return null;
             if (!is<Borrow>(operation)) return null;
-            const next = holder(this.body, operation.place) ?? behind(this.body, operation.place);
+            const next = holder(this.rows, operation.place) ?? behind(this.rows, operation.place);
             if (next === null) return null;
             at = next;
         }

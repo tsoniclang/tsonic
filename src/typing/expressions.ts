@@ -5,7 +5,9 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
+import type { OpenNumber, OpenOperation } from "../types/open-numbers.js";
 import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
+import type { Quotes } from "../types/quotations.js";
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
@@ -26,14 +28,24 @@ export class ModuleRead implements ImplicitlyCopyable {
     }
 }
 
+// The `ast` parameter at this position among those of the function.
+export class QuotedRead implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 // The operand is checked in place and runs only as a private request.
 export class Required implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly operand: ExpressionId;
+    // `code<F>(…)`. The operand gives the text, and the expression is the function that is made from it.
+    readonly made: boolean;
 
-    constructor(first: uint32, operand: ExpressionId) {
+    constructor(first: uint32, operand: ExpressionId, made: boolean) {
         this.first = first;
         this.operand = operand;
+        this.made = made;
     }
 }
 
@@ -328,8 +340,15 @@ export class FunctionReference implements ImplicitlyCopyable {
     constructor(target: Selected) { this.target = target; }
 }
 
+// The function that `code` makes at this node.
+export class MadeBody implements ImplicitlyCopyable {
+    readonly node: NodeId;
+
+    constructor(node: NodeId) { this.node = node; }
+}
+
 // A declared function, or the node of an arrow.
-export type KnownBody = Selected | NodeId;
+export type KnownBody = Selected | NodeId | MadeBody;
 
 // `exclusive` says that the call changes what the function captured.
 export class ValueCall implements ImplicitlyCopyable {
@@ -382,11 +401,14 @@ export class DirectCall implements ImplicitlyCopyable {
     readonly target: Selected;
     readonly first: uint32;
     readonly count: uint32;
+    // The arrows of the `ast` parameters, in the quotations of the rows. They are no arguments. Null without such a parameter.
+    readonly quotes: Quotes | null;
 
-    constructor(target: Selected, first: uint32, count: uint32) {
+    constructor(target: Selected, first: uint32, count: uint32, quotes: Quotes | null) {
         this.target = target;
         this.first = first;
         this.count = count;
+        this.quotes = quotes;
     }
 }
 
@@ -398,6 +420,22 @@ export class Conversion implements ImplicitlyCopyable {
     constructor(operation: NumericConversion, operand: ExpressionId, fails: boolean) {
         this.operation = operation;
         this.operand = operand;
+        this.fails = fails;
+    }
+}
+
+// An operator, a comparison or a conversion on values of a type parameter whose bound is a union of numeric types. `right` is null
+// for one operand.
+export class OpenCalculation implements ImplicitlyCopyable {
+    readonly operation: OpenOperation;
+    readonly left: ExpressionId;
+    readonly right: ExpressionId | null;
+    readonly fails: boolean;
+
+    constructor(operation: OpenOperation, left: ExpressionId, right: ExpressionId | null, fails: boolean) {
+        this.operation = operation;
+        this.left = left;
+        this.right = right;
         this.fails = fails;
     }
 }
@@ -484,15 +522,26 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
-// `type` is what the operation works on, for example `Shared<Item>`. A receiver is the first input. `input` is the type that the last written input has to get.
+// The type that the last written input has to get. `view` is what is known of the type of the value that it replaces, or null.
+export class Arrival implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly view: TypeId | null;
+
+    constructor(type: TypeId, view: TypeId | null) {
+        this.type = type;
+        this.view = view;
+    }
+}
+
+// `type` is what the operation works on, for example `Shared<Item>`. A receiver is the first input.
 export class ResourceCall implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
     readonly first: uint32;
     readonly count: uint32;
-    readonly input: TypeId | null;
+    readonly input: Arrival | null;
 
-    constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: TypeId | null) {
+    constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: Arrival | null) {
         this.operation = operation;
         this.type = type;
         this.first = first;
@@ -528,8 +577,8 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
+export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
+    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

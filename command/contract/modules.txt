@@ -147,7 +147,29 @@ export function one(): int32 { return 1; }
 -- packages/b/src/index.ts
 export function one(): int32 { return 1; }
 $ check
-! src/main.ts:1:21 LINK02 "acme/one" More than one source matches this module path.
+! src/main.ts:1:21 LINK02 "acme/one" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
+= 1
+
+== two libraries cover the name, and one of them has the module
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+a@1 packages/a
+b@1 packages/b
+-- src/main.ts
+import { one } from "acme/db";
+import { two } from "acme/files";
+export function main(): void { one(); two(); }
+-- packages/a/tsonic.json
+{ "name": "acme", "targets": ["x"] }
+-- packages/a/src/files.ts
+export function two(): int32 { return 2; }
+-- packages/b/tsonic.json
+{ "name": "acme/db", "targets": ["x"] }
+-- packages/b/src/index.ts
+export function one(): int32 { return 1; }
+$ check
+! src/main.ts:1:21 LINK02 "acme/db" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
 = 1
 
 == a library for several targets has no file for one of them
@@ -166,6 +188,25 @@ $ check
 ! packages/words/src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
 = 1
 
+== it is told so in its own folder too, and an application can have such a file
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.x.ts
+export function one(): int32 { return 1; }
+$ check
+! src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
+= 1
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- src/index.ts
+export function one(): int32 { return 2; }
+-- src/main.ts
+import { one } from "./index";
+export function main(): void { one(); }
+$ check
+> Checked 2 modules
+= 0
+
 == a library for several targets has no rules for functions of one of them
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
@@ -183,6 +224,56 @@ export declare function one(): int32;
 $ check
 ! packages/words/src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
 = 1
+
+== its rules are refused in its own folder too
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.ts
+export declare function one(): int32;
+-- src/index.rules.json
+{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
+$ check
+! src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
+= 1
+
+== a library for several targets has no native file beside a module
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "native": "of-{target}/{path}" }
+-- packages/words/src/index.ts
+export function one(): int32 { return 1; }
+-- packages/words/src/of-x/other.native
+This belongs to no module.
+$ check
+> Checked 2 modules
+= 0
+-- packages/words/src/of-x/index.native
+half
+$ check
+! packages/words/src/of-x/index.native FILE02 The library is made for several targets and has a native file for one of them.
+= 1
+
+== the same in its own folder, and a library for one target can have one
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/index.native
+half
+$ check
+! src/index.native FILE02 The library is made for several targets and has a native file for one of them.
+= 1
+-- tsonic.json
+{ "name": "acme", "targets": ["x"] }
+$ check
+> Checked 1 modules
+= 0
 
 == the settings of a library have mistakes
 -- tsonic.json
@@ -498,4 +589,107 @@ $ check
 !   at src/main.ts:2:12, 255 times
 !   at src/main.ts:4:51
 !   at src/main.ts:4:42
+= 1
+
+== a limit in a text of code has the place in the text
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void { code<() => int32>({ text: "() => absent + missing", types: [] })(); }
+$ check --diagnostics 1
+! The budget for diagnostics is exceeded during BIND04: 1 used, 1 requested, 1 allowed.
+!   at src/main.ts:1:32
+!     in the text of this `code`, at 15:
+!     | () => absent + missing
+!     |                ^^^^^^^
+= 1
+
+== a module that only its own package can import
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { two, Kept } from "acme";
+function size(kept: Kept): int32 { return kept.size; }
+export function main(): void { two(); size(new Kept()); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["deep/secret"] }
+-- packages/words/src/index.ts
+import { one } from "./deep/secret";
+export { Kept } from "./deep/secret";
+export function two(): int32 { return one() + 1; }
+-- packages/words/src/deep/secret.ts
+export class Kept { readonly size: int32; constructor() { this.size = 1; } }
+export function one(): int32 { return 1; }
+$ check
+> Checked 3 modules
+= 0
+-- src/main.ts
+import { one } from "acme/deep/secret";
+export function main(): void { one(); }
+$ check
+! src/main.ts:1:21 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+-- src/main.ts
+import * as secret from "acme/deep/secret";
+export { one } from "acme/deep/secret";
+export function main(): void { secret.one(); }
+$ check
+! src/main.ts:1:25 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+! src/main.ts:2:21 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+-- src/main.ts
+export function main(): void { one(); }
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"],
+  "ambient": ["acme/deep/secret"] }
+$ check
+! tsonic.json:2:15 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+
+== another version of a package is another package for its modules
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@2 packages/new
+-- src/main.ts
+import { two } from "acme";
+export function main(): void { two(); }
+-- packages/new/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["deep/secret"] }
+-- packages/new/installed
+words@1 ../words
+-- packages/new/src/index.ts
+import { one } from "acme/deep/secret";
+export function two(): int32 { return one(); }
+-- packages/new/src/deep/secret.ts
+export function one(): int32 { return 1; }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["deep/secret"] }
+-- packages/words/src/index.ts
+import { one } from "./deep/secret";
+export { Kept } from "./deep/secret";
+export function two(): int32 { return one() + 1; }
+-- packages/words/src/deep/secret.ts
+export class Kept { readonly size: int32; constructor() { this.size = 1; } }
+export function one(): int32 { return 1; }
+$ check
+! packages/new/src/index.ts:1:21 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+= 1
+
+== a library names a module that it does not have as its own
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["secret"] }
+-- packages/words/src/index.ts
+export function one(): int32 { return 1; }
+$ check
+! packages/words/tsonic.json:1:50 SET03 There is no file for the module secret.ts.
 = 1

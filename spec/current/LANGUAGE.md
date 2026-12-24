@@ -8,8 +8,8 @@ rewriter stands between the author and these rules.
 ## One program
 
 ```ts
-import { Pixel } from "./pixel.js";
-import { print } from "./output.js";
+import { Pixel } from "./pixel.ts";
+import { print } from "./output.ts";
 
 function advance(value: mut<int32>): void {
     value += 1;
@@ -42,24 +42,26 @@ fixture with the named definitions in scope, not ambient globals.
    a file which happens to define `main`. A library and a concrete application
    use the same declaration and body rules.
 2. Project input supplies immutable sources, logical paths, selected package
-   instances, dependency and alias mappings, core declarations and external
-   binding contracts. The platform adapter reads files and configuration.
+   instances, dependency and alias mappings, and the descriptions of
+   external packages. The platform adapter reads files and configuration.
    **Only the portable compiler resolves authored imports and re-exports.**
-   Resolve a relative `.js` specifier from the importing module's logical
-   directory, removing `.` and cancelling `..` within that package. Use the
-   declared source corresponding to that logical path. Resolve package names
+   Resolve a relative path from the importing module's logical directory,
+   removing `.` and cancelling `..` within that package. `./b.ts`, `./b.js`
+   and `./b` name the same module, the source `b.ts`
+   ([part 13](lld/13-modules.md), rule N1). Resolve package names
    and configured aliases in the importing instance's declared inventory.
    Require one destination; no host-loader fallback or filesystem search.
    Identity is (package instance, module), not basename or text hash.
    Two paths to the same module share declarations; identical modules in
    independent package instances do not.
-3. Named ESM imports, aliases, type-only imports, direct exports and named
+3. Named ESM imports, aliases, type-only imports, imports of a whole module
+   (`import * as n`, `import type * as n`), direct exports and named
    re-exports are supported. A type-only edge cannot supply a runtime value
    or a decorator/operation value. It can supply a type constructor.
    Imports establish bindings, **never** application initialization. This
    includes the observable behavior of [external bindings](BOUNDARIES.md).
-   An instance field initializer is construction code, not import code.
-   For the core use explicit field initialization in a constructor.
+   A field has no initializer in its declaration (`SYN03`). The constructor
+   gives every field its value.
 4. Module scope permits imports/exports, type aliases, classes, interfaces,
    functions, contracted external declarations and immutable constants whose
    initializer must evaluate at compile time. No mutable globals, executable
@@ -82,9 +84,8 @@ fixture with the named definitions in scope, not ambient globals.
 
 ## Names of the language
 
-The names in the table below, and the library types after it, belong to the
-language. They need no import, no module declares them, and no option removes
-them. A name is looked up in its lexical scopes and in the declarations and
+The names in the table below belong to the language. They need no import, no
+module declares them, and no option removes them. A name is looked up in its lexical scopes and in the declarations and
 imports of its file first, then among the names of the language. So a
 declaration or an import with the same name shadows the name of the language
 in that file and namespace, and nowhere else. A local type called `uint32`
@@ -110,28 +111,36 @@ function clear(value: mut<Word>): void {
 }
 ```
 
-There is one list of these names, and it is closed. Each compiler role is
+This is the one list of these names, and it is closed. `test/names/language.test.mjs`
+compares it with the compiler. Each compiler role is
 bound once by declaration identity, valid positions, kind/arity and signature.
 Re-export chains preserve identity. A source package cannot add a name to the
 list or claim one of its roles.
 
 | Kind | Canonical spelling and meaning |
 | --- | --- |
-| Built-in source types | `boolean`, `string`, `void`, `never`, single absence using `null` or `undefined` |
-| Core scalar types and their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64` |
-| Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy` |
-| Selection and evaluation | `typefn`, `comptime`, `checked`, `is`, `_` in a type pattern, `unsafe`, `operators.add`, `operators.subtract`, `operators.multiply`, `operators.divide`, `operators.remainder` |
-| Compiler decorators | `@reference` on a class; `@drop` or `@finish` on a method as specified in Resources |
-| Fundamental capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64` |
+| Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
+| Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
+| Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |
+| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+| Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
+| Texts and patterns | `Position`, `RegExp`, `Match` |
+| Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
+| Suspension and errors | `Task`, `Sequence`, `AsyncSequence`, `Error` |
+| Libraries | `Unknown` |
+| [Code as data](lld/22-ast.md), only while the compiler runs code | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
+
+`boolean`, `string`, `void`, `never`, `null` and `undefined`, which means the
+same as `null`, are syntax. As a value, `string` has only members, such as
+`string.fromCode`.
 
 `_` is syntax **only** in a type pattern at the selected intrinsic; it is
 not a universal local discard convention. Compiler-defined convention names
 are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
-do not normalize them to detect compiler meanings. Examples of ordinary
-library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
-`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`, `Unknown`. Their operations require the corresponding
-definitions and contracts of the language, not spelling recognition. The
+do not normalize them to detect compiler meanings. The operations of a type
+require its definition and contract, not spelling recognition. The
 type of a held lock has no name (`BIND02`): a guard is a local that `using`
 introduces.
 
@@ -147,23 +156,211 @@ duplicates and incompatible placements. These annotations belong to the
 
 ## Syntax boundary
 
-The following is the positive syntax inventory. Standard TypeScript token
-boundaries, grouping, precedence, associativity, generic angle brackets,
+The language has the forms of this section and no others. Standard TypeScript
+token boundaries, grouping, precedence, associativity, generic angle brackets,
 comments and line-terminator restrictions apply. No TSX, new tokens or
 source prepass. Semicolons are optional at valid automatic termination
 boundaries, subject to the return rule below. A token that cannot continue
 an expression does not turn adjacent expressions into a new operator.
 
+### Every form
+
+These files show the syntax. They are not programs: names can be missing, and
+a form can have rules of its own, which the table below and the parts have.
+`test/syntax/inventory.test.ts` compares this section with the reader. It
+accepts every line here, and every kind of node that it can make is here.
+
+```ts
+// Modules
+import { print, open as openFile, type Handle } from "./files.ts";
+import type { Shape } from "shapes";
+import * as paths from "node:path";
+import type * as kinds from "./kinds.ts";
+export { print, type Handle, openFile as open };
+export { area } from "./area.ts";
+export type { Shape } from "shapes";
+export const limit: uint32 = 1_000;
+const { low, high: top } = bounds;
+type Table<T> = Map<string, T[]>;
+export type Row = { name: string, sizes: int32[2][], next: Row | null };
+export declare function open(path: string): Handle;
+declare class Handle { private constructor(); static make(): Handle; readonly id: int32; close(this: owned<Handle>): void; }
+```
+
+```ts
+// Functions, classes and interfaces
+export function first<T extends Shape & Named, N extends comptime<uint32>>(items: Slice<T>, { a, b: [c] }: Pair): borrow<T, items> { return items[0]; }
+function sum<T extends int32 | float64>(values: Slice<T>): T { return values[0]; }
+function shorter(n: int32) { return n; }
+async function load(): Task<void> { }
+function* numbers(): Sequence<int32> { yield 1; yield* more(); }
+async function* lines(): AsyncSequence<string> { }
+
+@reference
+export class Box<T> implements Shape, Table<T> {
+    item: T;
+    private readonly count: uint32;
+    constructor(item: owned<T>) { this.item = move(item); }
+    private static make(): int32 { return 1; }
+    public async wait(this: owned<Box<T>>): Task<void> { }
+    *items(): Sequence<int32> { }
+    static [operators.add](left: Box<int32>, right: Box<int32>): Box<int32> { return left; }
+    @drop end(this: mut<Box<T>>): void { }
+}
+
+interface Shape<T> { area(this: mut<this>, scale: float64): T; }
+```
+
+```ts
+// Types
+type Table = Map<string, files.Handle[]>;
+type Matrix = float64[4][4];
+type Entry = { name: string; inner: { size: int32 } };
+type Maybe = | (never) | undefined;
+type Change = (value: mut<int32>, other: borrow<string, value>) => void;
+type Joined = origins<View, { left: a; right: { inner: b } }>;
+type Fixed = Buffer<16, -1, true>;
+type Flag = boolean;
+```
+
+```ts
+// Statements
+function statements(x: Cat | Row | null): void {
+    let later: int32;
+    let n = 0;
+    const [head, , ...tail] = list;
+    const { name, size: { width = 1 }, ...others } = row;
+    { n = 1; }
+    if (n < 1) n = 2; else if (n > 2) { } else return;
+    while (true) { if (ready) break; continue; }
+    for (let i: uint32 = 0; i < 3; i += 1) { }
+    for (;;) { }
+    for (const { key, value } of map) print(key);
+    for await (const line of lines()) { }
+    try { using guard = lock.lock(); } catch (error) { throw move(error); } finally { }
+    try { } catch { }
+    switch (x) {
+        case is<Cat>:
+        case has<{ name: string }>: { }
+        case null: return;
+        default: n = 3;
+    }
+    n += 1; n -= 1; n *= 2; n /= 2; n %= 2; n &= 1; n |= 1; n ^= 1; n <<= 1; n >>= 1;
+    [a, b.c] = [b.c, a];
+    ({ name, size: b.c } = row);
+}
+```
+
+```ts
+// Expressions
+const values = f(1, 0xff, 0b1, 0o7, 1.5, 1e3, "text", 'text', true, false, null, undefined, this);
+const operators = (a + b - c) * d / e % f | g & ~h ^ -i << +j >> k;
+const tests = !(a < b) && c <= d || e > f && g >= h || i === j && k !== l;
+const choices = a ? b : c ?? d;
+const places = a.b[c].d<int32, -1, true, false, _>(e)[f];
+const objects = [new Box<int32>(1), new uint8[4](), new files.Handle(), []];
+const records = { name, size: 1, inner: { name } };
+const texts = `${name} has ${size}`;
+const pattern = /a+[b-z]/ims;
+const arrows = [() => 1, x => x, (x: int32, y): int32 => { return x; }, async () => await f(), move(() => a)];
+```
+
+### Forms that are not here
+
+A form of TypeScript that is not above is refused where it stands. These are
+the ones that a reader may look for. The message says what to write instead.
+
+```ts refused
+import a from "./a.ts";
+export default a;
+export * from "./a.ts";
+import "./a.ts";
+enum Color { Red }
+namespace N { }
+class A extends B { }
+abstract class A { }
+class A { size: int32 = 1; }
+class A { static size: int32; }
+class A { get size(): int32 { return 1; } }
+class A { size?: int32; }
+class A { #size: int32; }
+class A { protected size: int32; }
+class A { constructor(private size: int32) { } }
+class A { override f(): void { } }
+@a() class A { }
+interface A extends B { }
+interface A { size: int32; }
+function f(x?: int32): void { }
+function f(x: int32 = 1): void { }
+function f(...x: int32[]): void { }
+function f(x): void { }
+function f(x: A): x is B { }
+type A = [int32, string];
+type A = "a" | "b";
+type A = keyof B;
+type A = B extends C ? D : E;
+type A = B & C;
+type A = typeof b;
+type A = readonly int32[];
+type A = { };
+type A = { f(): void };
+type A = { readonly size: int32 };
+type A = { [name: string]: int32 };
+type A<T = int32> = T;
+let a = 1;
+f();
+function f(): void { var a = 1; }
+function f(): void { let a = 1, b = 2; }
+function f(): void { function g(): void { } }
+function f(): void { do { } while (a); }
+function f(): void { for (const a in b) { } }
+function f(): void { a: while (true) { } }
+function f(): void { for (let i = 0, j = 0; ; ) { } }
+function f(): void { let a; }
+function f(): void { ; }
+function f(): void { switch (a) { case 1: } }
+function f(): void { a++; }
+function f(): void { a &&= b; }
+function f(): void { a ??= b; }
+const a = b == c;
+const a = b ** c;
+const a = b >>> c;
+const a = b!;
+const a = b as C;
+const a = b satisfies C;
+const a = b?.c;
+const a = typeof b;
+const a = b instanceof C;
+const a = (b, c);
+const a = [...b];
+const a = [b, , c];
+const a = { ...b };
+const a = { "b": c };
+const a = { };
+const a = b?.[c];
+const a = b?.();
+const a = <T>(x: T) => x;
+const a = new A;
+const a = /b/g;
+const a = 1n;
+const a = void b;
+const a = (b = c);
+const a = tag`b`;
+const a = import("./a.ts");
+```
+
+### Rules of the forms
+
 | Position | Forms and restrictions |
 | --- | --- |
-| Files | The module forms above. Named exports only. External declarations, which are functions without a body and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
-| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, templates, and [regular expressions](lld/19-regular-expressions.md). No tagged templates or raw JS values. |
-| Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
-| Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
-| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
-| Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. No optional/rest/default arguments or implicit `this` binding to a detached method. |
-| Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, calls with optional type/static arguments, arrows, assignment, also to several places by a pattern, compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, whose item can be a pattern, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `for await (const item of source)`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
+| Files | The module forms above. Named exports only. An exported value is a `const`. Declarations without a body, which are `declare function` and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
+| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
+| Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
+| Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
+| Type | Named types, applications, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
+| Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
+| Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, records `{ name, size: 1 }`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
+| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, assignment, also to several places by a pattern, compound assignment, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null` ([part 20](lld/20-records-and-patterns.md)), `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
 | Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
@@ -174,10 +371,7 @@ one. It has no holes and no spread. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.
 `{ name: value }` makes a record: a value with exactly these fields, whose type
 is `{ name: string }`. The order of the fields is not a part of the type
-([part 20](lld/20-records-and-patterns.md)). `switch` chooses by the member of a
-union with `is<T>`, `has<{…}>` and `null`. No initializer lists and no object
-spread. A declaration-only example of an operation presupposes a typed
-contract or is a signature excerpt, not an additional ambient feature.
+([part 20](lld/20-records-and-patterns.md)).
 
 This is **not** a promise of every TypeScript form. Reject other forms at
 their narrowest source position; do not forward them to a target as untyped
@@ -191,7 +385,7 @@ A return value must start on the same line as `return`. A line terminator
 followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
-Expression starters are names, string and numeric literals, templates, `true`, `false`,
+Expression starters are names, string and numeric literals, templates, regular expressions, `true`, `false`,
 `null`, `this`, `new`, `await`, `(`, `[`, `{`, `!`, `~`, `+` and `-`. Apply the usual
 contextual declaration rule first. Plain `using` followed on the same line
 by a binding name begins a declaration, while `using(` starts an expression.
@@ -232,12 +426,24 @@ file has.
 
 - Evaluate in source order, once, including receiver, each argument and each
   index. For an assignment resolve the destination and validate the index
-  before the right side. For compound update read the old value once before
-  the right side, apply the selected operator and store only on success.
-  Reserve exclusive access from the old-value read through installation
-  for a compound update. Read of a separate place is legal; an overlapping
-  access through another path during that operation is not. A plain
-  assignment evaluates the RHS before
+  before the right side. For a compound update read the old value once, by
+  the input mode of the selected operator, evaluate the right side, apply
+  the operator and store only on success. From the read until the store the
+  destination is held: it and everything in it can be read, but not changed,
+  moved or lent for change. So `n += n` is legal and `n += change(n)` is an
+  error (`ACCESS03`).
+- The same holds for the inputs of a call that are lent for change, the
+  receiver included. The place is resolved in the order of the inputs, with
+  its indexes and their checks, and is held while the later inputs are
+  evaluated. When all inputs are there, the places are lent for change in
+  their order, and the call begins. If a later input fails, nothing is lent.
+  So `items.remove(items.count - 1)` is legal and `items.add(items.pop() ?? 0)`
+  is an error (`ACCESS03`). A loan of a held place that the call gets as well
+  conflicts with the call, as in `set(x, x)` with a loan as second input and
+  in `swap(a[i], a[j])` (`ACCESS03`). An input that is lent for change and is
+  no place, such as the result of a call, is a loan from the moment it is
+  evaluated.
+- A plain assignment evaluates the RHS before
   replacing initialized storage. Self-read for `n = n + 1` is legal; a held
   conflicting result loan at the write is not. A computed destination
   retains the necessary base storage until installation. Do not allow its

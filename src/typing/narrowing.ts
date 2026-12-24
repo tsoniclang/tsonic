@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
@@ -6,9 +7,10 @@ import { Facts } from "../flow/facts.js";
 import { Fork as Forked, type Merge, Paths } from "../flow/paths.js";
 import type { Passage } from "../flow/routes.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
 import { kindNever } from "../types/domains.js";
@@ -66,10 +68,20 @@ class Answer {
     }
 }
 
+// What a constant local has: its static term, or its type if the value is not known. Null if a move or a join has ended it.
+export class StaticFact implements ImplicitlyCopyable {
+    readonly term: TypeId | null;
+
+    constructor(term: TypeId | null) { this.term = term; }
+}
+
 export class Narrowing {
     facts: States;
-    // Only local declarations that also occur as possible static arguments.
+    // The declarations of the constant locals that a static argument or a request can read.
     inputs: PairIndex;
+    // The same for the bodies around an arrow, with what holds where the arrow stands.
+    private outsides: PairIndex;
+    private outside: List<StaticFact>;
     private latest: List<Answer>;
     // The places whose fact a change has removed while a finalizer is open, and where each open finalizer starts.
     written: IdList<Region>;
@@ -78,9 +90,34 @@ export class Narrowing {
     constructor() {
         this.facts = new Facts<Region, TypeRow>();
         this.inputs = new PairIndex();
+        this.outsides = new PairIndex();
+        this.outside = createList<StaticFact>();
         this.latest = createList<Answer>();
         this.written = new IdList<Region>();
         this.watches = createList<uint32>();
+    }
+
+    // Null if nobody has remembered the local.
+    staticFact(site: NodeId): StaticFact | null {
+        const region = this.inputs.lookup(site.position, 0);
+        if (region !== null) return new StaticFact(this.facts.get(new Id<Region>(region)));
+        const row = this.outsides.lookup(site.position, 0);
+        return row === null ? null : rowAt(this.outside, row);
+    }
+
+    private carry(this: mut<Narrowing>, site: uint32, fact: StaticFact | null): void {
+        if (fact === null) return;
+        this.outsides.insert(site, 0, rowCount(this.outside));
+        appendRow(this.outside, fact);
+    }
+
+    // `outer` belongs to the body around the arrow of this one.
+    enclose(this: mut<Narrowing>, outer: Narrowing): void {
+        for (let i: uint32 = 0; i < outer.outsides.count(); i += 1) this.carry(outer.outsides.leftAt(i), rowAt(outer.outside, i));
+        for (let i: uint32 = 0; i < outer.inputs.count(); i += 1) {
+            const site = outer.inputs.leftAt(i);
+            this.carry(site, outer.staticFact(new Id<Node>(site)));
+        }
     }
 
     watch(this: mut<Narrowing>): void { appendRow(this.watches, this.written.count()); }

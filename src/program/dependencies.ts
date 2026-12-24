@@ -1,9 +1,14 @@
 import { PairIndex } from "../base/pair-index.js";
 import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { HeaderTasks } from "../signatures/headers.js";
 import { NeedConstant, type NeedHeader, type Prerequisite } from "../signatures/inputs.js";
+import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Initializers } from "./initializers.js";
 
 // The checked body of a function, and everything that it calls.
 export class Helper implements ImplicitlyCopyable {
@@ -77,9 +82,20 @@ export class NeedResult implements ImplicitlyCopyable {
     }
 }
 
-export type Step = Prerequisite | Helper | Reach | NeedType | NeedResult | Useful | Question;
+// A type of a value in checked code, with everything that a release of the value can run.
+export class Named implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly type: TypeId;
 
-// A question has no use of its own to show.
+    constructor(site: NodeId, type: TypeId) {
+        this.site = site;
+        this.type = type;
+    }
+}
+
+export type Step = Prerequisite | Helper | Reach | Named | NeedType | NeedResult | Useful | Question;
+
+// A question has no use of its own to show, and a cleanup method that a type needs shows the place of the type.
 export function siteOf(step: Step): NodeId | null {
     if (is<NeedConstant>(step)) return step.site;
     if (is<NeedHeader>(step)) return step.site;
@@ -89,6 +105,18 @@ export function siteOf(step: Step): NodeId | null {
     if (is<NeedResult>(step)) return step.site;
     if (is<Useful>(step)) return step.site;
     return null;
+}
+
+// The place of a step that no use asked for.
+export function origin(bindings: Bindings, step: Step): Span {
+    const syntax = bindings.syntax();
+    if (is<Question>(step)) return syntax.span(step.node);
+    if (is<Named>(step)) return syntax.span(step.site);
+    if (is<Helper>(step)) return syntax.span(bindings.nameNode(step.id));
+    if (is<Reach>(step)) return syntax.span(bindings.nameNode(step.id));
+    if (is<NeedType>(step)) return syntax.span(bindings.nameNode(step.id));
+    if (is<NeedResult>(step)) return syntax.span(bindings.nameNode(step.id));
+    throw new Error("Step without a site");
 }
 
 // Without this step the check still gives an answer. A step without a site is the request itself.
@@ -223,5 +251,14 @@ export class Path {
         return null;
     }
 
-    constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }
+    // What waited for the failed step has no value either. It is not asked again.
+    refuse(first: uint32, tasks: mut<HeaderTasks>, inputs: mut<Initializers>): void {
+        for (let i = this.count(); i > first; i -= 1) {
+            const step = this.at(i - 1).step;
+            if (is<Helper>(step)) tasks.refuseBody(step.id);
+            if (is<NeedResult>(step) && tasks.waitsForResult(step.id)) tasks.refuseBody(step.id);
+            const id = constantOf(step);
+            if (id !== null) inputs.fail(id);
+        }
+    }
 }

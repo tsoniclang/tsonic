@@ -11,6 +11,7 @@ import { Local } from "../syntax/statement.js";
 import { ownedPassing } from "../types/type-rows.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
 import { settled } from "./callables.js";
+import { refuseMade } from "./computed.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
@@ -56,7 +57,9 @@ export function expressionBody(rows: mut<TypedRows>, source: NodeId, exit: State
 
 export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | Unresolved | null {
     const body = initial(context, node, data, reports);
-    return context.trials.unresolved(reports) ?? move(body);
+    const open = context.trials.unresolved(reports);
+    if (open !== null || body === null) return open;
+    return !context.bindings.makes() || refuseMade(context.bindings.syntax(), body.rows, 0, reports) ? move(body) : null;
 }
 
 function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
@@ -84,7 +87,7 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);
-    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }
 
 // The value of a pattern of a module has a field for each new name.
@@ -95,7 +98,7 @@ function divided(rows: owned<TypedRows>, node: NodeId, parts: Divided): TypedBod
     children.append(rows.statement(node, new Return(parts.value)));
     const group = rows.sequence(children);
     const root = rows.statement(node, group);
-    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }
 
 // An immutable local or a request of a function, by itself. Only a scalar that running code cannot change is an answer.
@@ -114,12 +117,12 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning) || !rows.known.settled(id)) return null;
     const type = expected ?? rows.expressions.at(id).type;
-    const kind = context.headers.types().kind(type);
-    if (!kind.numeric() && !kind.same(kindBoolean)) return null;
+    const types = context.headers.types();
+    if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped()) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);
-    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }

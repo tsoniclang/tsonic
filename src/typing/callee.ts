@@ -5,19 +5,20 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
-import { Error, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { permitsTransfer, ThreadInput } from "../signatures/applications.js";
-import type { CallableHeader } from "../signatures/publication.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
+import { type CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindVoid } from "../types/domains.js";
 import { sized } from "../types/requirements.js";
-import { noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
+import { ClassType, ConstructorType, noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
 import type { Context } from "./context.js";
 import { writtenType } from "./static.js";
 import { Selected } from "./targets.js";
+import { BinderValue, ClassValue, type ValueBinding } from "../names/symbol.js";
 
 // The type argument of an operation that has exactly one. `callee` is what stands before the list.
 export function onlyArgument(syntax: Syntax, callee: NodeId, list: NodeId | null, reports: mut<Reports>): NodeId | null {
@@ -59,7 +60,8 @@ export class Argument implements ImplicitlyCopyable {
             return null;
         }
         const permission = types.bounds.transferBound(this.declaration, this.index);
-        if (!permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
+        if (!permitsNumbers(types, types.bounds.numbers(this.declaration, this.index), actual)
+            || !permitsTransfer(types, permission, actual, reports, syntax.span(site))) {
             if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
             return null;
         }
@@ -130,6 +132,31 @@ export function constructed(context: mut<Context>, id: DeclarationId, type: Type
     const site = context.bindings.syntax().span(target);
     const projection = new Application(id, null).bind(context.headers, actuals, site, reports);
     return projection === null ? null : projection.project(context.headers, type, site, reports);
+}
+
+// The class behind the name in `new`. The type is that of the class, or a closed type that says the arguments already.
+export class NamedClass implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly type: TypeId;
+    readonly closed: boolean;
+
+    constructor(owner: DeclarationId, type: TypeId, closed: boolean) {
+        this.owner = owner;
+        this.type = type;
+        this.closed = closed;
+    }
+}
+
+// In a text of `code` a type parameter stands for a closed type. Null if there is no class.
+export function classNamed(context: Context, value: ValueBinding): NamedClass | null {
+    const type = is<BinderValue>(value) ? context.headers.typeAt(value.site) : null;
+    const shape = type === null ? null : context.headers.types().at(type).shape;
+    if (type !== null && is<ClassType>(shape)) return new NamedClass(shape.declaration, type, true);
+    const owner = is<ClassValue>(value) ? value.owner : is<ConstructorType>(shape) ? shape.declaration : null;
+    if (owner === null) return null;
+    const header = context.headers.at(owner);
+    if (!is<ClassHeader>(header)) throw new Error("Missing class header");
+    return new NamedClass(owner, header.type, false);
 }
 
 // The name belongs to the declaration. The arguments and receiver belong to this use.

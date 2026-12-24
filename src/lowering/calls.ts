@@ -1,13 +1,14 @@
 import { IdList } from "../base/id-list.js";
-import { Call, type EvaluationTarget, ValueTarget } from "../core/call.js";
+import { Call, EvaluationTarget, ValueTarget } from "../core/call.js";
 import { Origin, roleWritten } from "../core/origin.js";
+import { CallableConstant } from "../core/constant.js";
 import type { BodyId, ExternalId } from "../core/key.js";
 import type { Taken } from "../core/place.js";
 import { Run } from "../core/run.js";
 import type { SlotId } from "../core/slot.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import type { DirectCall, KnownBody, TypedExpression, ValueCall } from "../typing/expressions.js";
+import { type DirectCall, type KnownBody, MadeBody, type TypedExpression, type ValueCall } from "../typing/expressions.js";
 import { Selected } from "../typing/targets.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Frame } from "./frame.js";
@@ -37,20 +38,27 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
 export function invoke(frame: mut<Frame>, row: TypedExpression, call: DirectCall,
     values: mut<List<Taken | null>>): SlotId | null {
     const run = argumentsOf(frame, call.count, values);
-    return run === null ? null : directed(frame, row, call.target, run);
+    return run === null ? null : directed(frame, row, call, run);
 }
 
-export function directed(frame: mut<Frame>, row: TypedExpression, selected: Selected, run: Run<Taken>): SlotId | null {
+export function directed(frame: mut<Frame>, row: TypedExpression, call: DirectCall, run: Run<Taken>): SlotId | null {
+    const selected = call.target;
+    const quotes = call.quotes;
     const mode = frame.targets.resultAccess(selected);
     const scope = frame.scope();
     const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
-    const target = frame.targets.call(selected);
+    const target = frame.targets.call(selected, quotes === null ? null : quotes.place);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }
 
-function knownOf(frame: Frame, known: KnownBody | null): BodyId | ExternalId | null {
+function knownOf(frame: Frame, known: KnownBody | null): BodyId | ExternalId | EvaluationTarget | null {
     if (known === null) return null;
+    if (is<MadeBody>(known)) {
+        const made = frame.targets.required(known.node, true);
+        if (is<EvaluationTarget>(made)) return made;
+        return is<CallableConstant>(made) ? made.target : null;
+    }
     if (!is<Selected>(known)) return frame.closure(known);
     return frame.targets.target(known);
 }

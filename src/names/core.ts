@@ -16,6 +16,7 @@ class Operation implements ImplicitlyCopyable {
 }
 
 const comptimeOperation = new Operation("comptime");
+const codeOperation = new Operation("code");
 const overflowScope = new Operation("checked");
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
@@ -23,6 +24,7 @@ const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const copyOperation = new Operation("copy");
+const replaceOperation = new Operation("replace");
 // The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
 const textMembers = new Operation("string");
 
@@ -37,6 +39,7 @@ const mutableAccess = new Qualifier("mut");
 const originContract = new Qualifier("origins");
 const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
+const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 
 class Decoration implements ImplicitlyCopyable {
@@ -96,6 +99,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     }
 
     isComptimeOperation(): boolean { return this.operation(comptimeOperation); }
+    // `code`, which makes a function from a text.
+    isCodeOperation(): boolean { return this.operation(codeOperation); }
     isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
     isPatternOperation(): boolean { return this.operation(patternOperation); }
@@ -103,6 +108,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
+    isReplaceOperation(): boolean { return this.operation(replaceOperation); }
     // Whether a member can stand after the name.
     hasMembers(): boolean { return this.isScalar() || this.operation(textMembers) || this.denotes(libraryUnknown); }
 
@@ -115,6 +121,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOriginContract(): boolean { return this.qualifier(originContract); }
     isBorrowAccess(): boolean { return this.qualifier(borrowAccess); }
     isOwnedAccess(): boolean { return this.qualifier(ownedAccess); }
+    isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
 
     private decoration(expected: Decoration): boolean {
@@ -184,10 +191,13 @@ export class CoreCatalog {
         this.declare(constructorBound);
         this.declare(operatorTable);
         this.declare(comptimeOperation);
+        this.declare(codeOperation);
         this.declare(moveOperation);
+        this.declare(replaceOperation);
         this.declare(libraryIndex);
         this.declare(librarySlice);
         this.declare(ownedAccess);
+        this.declare(quotedAccess);
         this.declare(borrowAccess);
         this.declare(originContract);
         this.declare(unsafeOperation);

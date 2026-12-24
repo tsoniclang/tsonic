@@ -19,7 +19,7 @@ import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
 import type { Types } from "../../src/types/formation.js";
 import type { Input, TypeId } from "../../src/types/type-rows.js";
-import { solve, Summaries } from "../../src/verify/effects.js";
+import { Effects, Escaped } from "../../src/verify/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
     type OriginPromise, Placing } from "../../src/verify/evidence.js";
 import { Handover } from "../../src/verify/handover.js";
@@ -38,12 +38,12 @@ class Answers implements Evidence {
         this.types = types;
     }
 
-    span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
+    span(origin: Origin): Span { return new Span(new ModuleKey("app", "a", 0), origin.node.position, origin.node.position); }
     singleUseRoot(): boolean { return false; }
 
     truth(constant: ConstantId): boolean | null {
         const row: Constant = this.rows.constants.at(constant);
-        return is<ScalarConstant>(row) && row.value.bits.low === 1;
+        return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
     }
     index(constant: ConstantId): uint32 | null {
         const row: Constant = this.rows.constants.at(constant);
@@ -78,6 +78,7 @@ class Answers implements Evidence {
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
     loanCount(type: TypeId): uint32 { return 0; }
+    openLoans(type: TypeId): boolean { return false; }
     loan(type: TypeId, position: uint32): LoanPosition { throw new Error("The type has no loans"); }
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
     promiseCount(target: Target | null, callee: TypeId | null): uint32 { return 0; }
@@ -94,6 +95,7 @@ class Answers implements Evidence {
     inputCount(type: TypeId): uint32 { return this.known().parameterCount(type); }
     input(type: TypeId, position: uint32): Input { return this.known().input(type, position); }
     parameter(body: BodyId | ExternalId, position: uint32): Span { throw new Error("The body has no declaration"); }
+    named(body: InstanceId): Span { throw new Error("The body has no declaration"); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     ownPromiseCount(): uint32 { return 0; }
     ownPromise(position: uint32): OriginPromise { throw new Error("The body has no origins"); }
@@ -104,6 +106,7 @@ class Answers implements Evidence {
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
     element(type: TypeId): TypeId | null { return null; }
+    inside(type: TypeId): TypeId | null { return null; }
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
@@ -140,20 +143,24 @@ export function createReports(): Reports {
 // The facts that verify finds. A function can call one that is written later. Such a call may fail.
 export function checked(body: owned<Body>, rows: ProgramRows, types: Types | null): Verified {
     let reports = createReports();
-    let summaries = new Summaries(rows.instances.count() + 64);
+    let effects = new Effects(rows.instances.count() + 64);
     const known = rows.instances.count();
     for (let instance: uint32 = 0; instance < known + 64; instance += 1) {
-        summaries.declare(true, false);
-        if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.fail(new Id<InstanceKey>(instance));
+        effects.declare(true, false);
+        if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) {
+            const row = effects.row(new Id<InstanceKey>(instance));
+            effects.fail(row, new Escaped(true, true));
+        }
     }
     for (let closure: uint32 = 0; closure < rows.closures.count(); closure += 1) {
-        summaries.declare(true, false);
-        summaries.fail(new Id<ClosureKey>(closure));
+        effects.declare(true, false);
+        const row = effects.row(new Id<ClosureKey>(closure));
+        effects.fail(row, new Escaped(true, true));
     }
     let demands = new Demands();
     let threads = new Threads();
     let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads, null);
-    const verified = verify(move(body), solve(move(summaries)), new Answers(rows, types), handover, reports);
+    const verified = verify(move(body), effects, new Answers(rows, types), handover, reports);
     if (verified === null) throw new Error(refusal(reports));
     return move(verified);
 }

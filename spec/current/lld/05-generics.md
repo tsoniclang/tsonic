@@ -33,7 +33,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/interfaces | Select a required member or an interface conversion | Building a delivery table |
 | typing/slices | An array, a list or a part as the slice that a place asks for, and whether it can change | Checking the loan |
 | lowering/interfaces | Install the chosen conversion in core | Conformance |
-| instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
+| instances/keys | Intern a declaration, owner, ordered arguments and the place of an `ast` argument by value | Reachability |
 | instances/template | The verified bodies of a group with their `Ways`, and its ranges of constants, closures and conversions | Checking syntax |
 | instances/part | The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows | Which blocks run |
 | instances/active | Walk the blocks of a template with the closed types: which operations can run | Asking about a type, writing rows, joining paths |
@@ -53,14 +53,14 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
 | program/pending | Align unverified bodies with effects and constants, solve the call graph | Selecting an instance |
 | program/decisions | Divide the members that are left at a test with the types of one application | Demanding a layout or an instance |
-| program/instantiate | Reserve the projected calls of a template and materialize its closed rows | Typing its syntax |
+| program/instantiate | Reserve the projected calls of a template, and in a second step materialize its closed rows | Typing its syntax |
 | program/templates | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/deliveries | Pairs of a class and an interface, the order of the members and their implementations | Looking up a member by spelling |
 
 ## 2. Bindings and identity
 
 * `Arguments` is an ordered run of interned types. A constructor keeps its kind, a static value keeps its exact domain and bits. Store the existing `TypeRange` of the substitution. Equality uses its interned sequence domain, so two ranges at different offsets can be equal.
-* `InstanceKey { declaration, owner, actuals }` uses the applied owning type for an instance method, constructor or hook. A free function and a static method have no receiver. For example, a call to `Q.show()` from `V<U>` does not supply `Q` with an argument. The actuals are those of the callable itself. Thus `Box<int32>.get` differs from `Box<string>.get` even when neither method declares a binder.
+* `InstanceKey { declaration, owner, actuals, quotes }` has the place of an `ast` argument as its last field, or null ([part 23](23-code.md)). It uses the applied owning type for an instance method, constructor or hook. A free function and a static method have no receiver. For example, a call to `Q.show()` from `V<U>` does not supply `Q` with an argument. The actuals are those of the callable itself. Thus `Box<int32>.get` differs from `Box<string>.get` even when neither method declares a binder.
 * `specialize(headers, key, site, reports)` gives the signature, receiver mode and body result. Bind the receiver first, then the callable arguments in declaration order. Carry forward the published requirements on value positions, kinds, capabilities, origins and interface claims. Use the header's implementation evidence. Project member types, including fields, in that same environment. A constructor has a void source result. The binding of the constructed value names the field paths in the applied owner. Recompute those paths when forming its core signature, so `Box<int32>` has no loan for a field of type `int32` even if `Box<T>` could carry a loan there. Keep a mutable view of the type interner only during formation.
 * A direct target in typing holds this application and its signature. Other targets are a requirement on a type with its actuals, a slot of an interface or a previously evaluated callable. Each has just the data of that case. Bodies refer to these by id. `DirectCall` and a use as a function value share the selected application. The ordered runtime inputs include the receiver first when present.
 
@@ -81,7 +81,7 @@ An origin subtree may come from a field of type `F<T>`. Its field type is the re
 
 A declared operator is found from the types of its operands and has no way of its own through selection. The binary expression or the compound write becomes an invocation with two inputs and no type arguments, and takes the path of a call. A written number waits for the choice. A tree of literals such as `(1 + 2)` is typed on its own first. It gets the type of the parameter only if there is exactly one candidate and that one has no type parameters. If neither class declares the operator, the arithmetic operation applies.
 
-A compound write borrows its target exclusively before it reads the old value and holds it until the new value is installed. The old value is the first input. So `cell += cell` is ACCESS03 at the second `cell`. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
+A compound write lends its target for change before it reads the old value and holds it until the new value is installed. The old value is the first input. The loan [waits](03-ownership.md#a-loan-that-waits), so `cell += cell` is accepted, and an operator or a right side that changes `cell` is ACCESS03. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
 
 Arguments independent of context are a common prefix of the candidates' work. Schedule them once in source order. Keep pure numeric literals pending. For each declaration, mark the rows, annotation answers, requirements and findings before attempting to form a signature and fit those literals. Roll back these changes after comparing the types. Preserve all charges. Apply the winner to the common inputs and fit its literals once in the committed rows. On a numeric argument prefer the literal's default domain before comparing exact match with union inclusion. On other arguments prefer exact match to inclusion. Compare these grades pointwise. A candidate must beat every other applicable candidate. A grant never settles a tie.
 
@@ -106,7 +106,7 @@ An equation between a union with an open member and a type waits until the other
 
 With two bare parameters without a type, as in `T | U`, the rest says nothing. If two arguments leave different rests for one parameter, neither counts. In both cases the call is CALL06 unless something else gives the types. So the order of the arguments does not matter.
 
-A written number goes to a member that is a number type and can take it. If there is none, the one bare parameter without a type gets the default of the number, at the time of the other defaults. An array literal goes to the array in the union, and if there is none, to the bare parameter.
+A written number goes to a member that is a number type and can take it with its value and its sign: with `x: T | uint8`, `f(255)` goes to `uint8` and leaves `T` open (CALL06), and `f(256)` and `f(-1)` give `T = int32`. If there is none, the one bare parameter without a type gets the default of the number, at the time of the other defaults. An array literal goes to the array in the union, and if there is none, to the bare parameter.
 
 A function value and an arrow that waits have the rule of [arrows that wait](#arrows-that-wait), because a bare parameter can still become a function type there. If the bare parameter is the only member that fits a function value, it gets the type of the value.
 
@@ -166,7 +166,7 @@ A trial asks only about types. These findings are no reason against a candidate,
 
 A partial application keeps the original callee, receiver, written count and the signature after substituting the owner and supplied prefix. For example, `read<Box>(box)` where the parameter is `F<T>` first expands `Box<T>` and then matches the argument. A nominal argument alone cannot identify an unwritten `F`. A parameter that the call has to find is a type of its own (`Variable.asked`) and never the parameter of the declaration. In the body of `two<T, U>` a call `two<U>(y, 5)` has the known type `U` of the caller in the place of `T`, and asks for another `U`. The types found so far go into the pattern through an environment that replaces only what is asked for. Share a work list of pairs of types for one input. Visit a pair at most once and charge before expanding the children. A typed solution fixes the domain of every sibling literal. With only literal evidence, repeated binders must agree on the default domain. Once all equations are solved, form the signature from the original declaration and the complete vector. Fit the literals at their original argument positions.
 
-A local with a known immutable scalar has a flow fact on the root of its storage. A move invalidates that fact and an incoming path without the fact precludes static use at a join. A static use of a moved local gives LOCAL01 with the name at the declaration. A runtime parameter or an unknown scalar cannot supply a static argument and gives KIND03.
+A local with a known immutable scalar has a flow fact on the root of its storage. A move invalidates that fact and an incoming path without the fact precludes static use at a join. A static use of a moved local gives LOCAL01 with the name at the declaration. The operand of a `comptime(…)` takes the value of a constant local from its initializer, so it asks the same fact for each local that it names. In a function with requests the flow therefore keeps a fact for every local whose value is settled, also for a text, and also if the value is not known yet. A runtime parameter or an unknown scalar cannot supply a static argument and gives KIND03.
 
 An immutable scalar initializer supplies its known value on paths where the local is live. Its value ends at a move. Join by agreement on every incoming path. A moved static argument rules out that interpretation alone. Body annotations, constructor heads and patterns consult the same environment. A module constant or an open evaluation request uses the contract of [part 7](07-evaluation.md).
 
@@ -258,11 +258,35 @@ All these runs use the rows, marks and work account of ordinary rounds, and thei
 
 A definition without binders of its own or of its owner is already closed. Verify it once. For an open definition use the same effect scan and solver over declarations, with recursive groups together. The template evidence makes only claims that hold independently of the instance.
 
-- An open binder owes no cleanup and adds no hook or hidden loan to the open proof. Its bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
+- For a value of an open binder no cleanup method has been selected yet, so the open proof names none and adds no hidden loan. That does not say that the value owes nothing. Somebody might have to finish it, and its release can change where control goes: [open ownership](#open-ownership) has the duties, and [what an instance takes](#what-an-instance-takes-from-its-template) the ways. The bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
 - A completed evaluation supplies a value without a runtime call. A required method can fail or depend on its thread. Keep both possibilities in the proof and use the selected implementation's effects in the closed body. A handler around a required call must be checked even if one implementation cannot fail.
 - A check that depends on a missing value keeps the operation and its origin. When the information is absent from core, the template keeps the delayed check with its type, inputs and site.
 
+### What a definition lets out
+
+That a cleanup method lets out no error that the source makes is a property of its definition ([RESOURCES](../RESOURCES.md)). An error that comes only from a release does not count, for a definition as for an instance ([part 9](09-concurrency.md#4-closing-and-failing-releases)). So the class `Box<T>` there is DROP03 without an object, like the same class without `T`. Most rules need nothing for this, because the walk of the body has their findings. This one needs the effects of other bodies, so the proof asks for it after `solve`.
+
+The effects of a template are no answer: they count what only some types do. So if they say of a cleanup method that an error of the source leaves it, the proof solves the same bodies once more, for what happens with every type:
+
+| What fails | In the second solution |
+| --- | --- |
+| a `throw`, a call of a known body that fails for every type, an external function, a function value, an interface value, `await`, a step of a sequence | counts |
+| the call of a required method, or of a function that is an argument | does not count. The instance knows which function it is. It leads to the handler around it, because every call of a function does. |
+| the release of a value of an open type | does not count |
+| a number or a position, in a function in which nothing depends on a static argument, on `comptime`, on a test of an open type or on a calculation with a number of an open type | counts |
+| in any other function: a number, a position, and everything behind the first branch | does not count. The closed types can take another branch, or prove the operation: `this.x / 2` never fails, and `this.x + this.x` does not fail with `float64`. |
+
+What counts is right for every choice of the types. The rest, also what the last row leaves out although no type can avoid it, is found in the instance, with the request. So a definition can be accepted of which every instance is refused, but no definition is refused that has a right instance. If no cleanup method lets an error out, not even for some type, there is no second solution.
+
+The other rules that wait for all bodies ask definitions as well: what a callee does to an input (LOAN02, DROP03, FINISH03, ORIGIN02), a class behind an interface that has to be finished (FINISH02), and what ties a method to its thread (SEND01).
+
+**Tests.** `generics/cleanup-methods`.
+
+### What an instance uses
+
 Only a verified body can supply an instance. Use the body and discard the open proof's decisions about flags, releases and continuations. What an instance may use besides the body is listed [below](#what-an-instance-takes-from-its-template).
+
+**Every type gets its closed one.** `References` in `instances/part` collects the types that the bodies of a part have: those of slots, steps, places and operations, and the type of the old value of a `Write`. They get a layout, because release and duty are read from it. The types that a `Test` asks about, and the views of a `Test` and a `Borrow`, need none: their members are those of a place that has one. An instance is verified by itself, so a view that kept the type of the template would be compared with closed types and fit none of them. A type that is missing in this list, or whose duty is asked for without a layout, is an internal error. `test/evaluate/instances` goes over all operations that have a type.
 
 **What an instance contains.** The closed types can answer a test: `has<{ age: int32 }>(x)` is false for `x: int32`. Then only one side of the branch can ever run. The body of an instance contains only what can run and what that needs. All else follows from this body: the instances that it requests, the layouts, the cleanups, the constants, the values for `comptime` and the checks that waited for the closed types. No one asks a second time what can run.
 
@@ -270,9 +294,9 @@ Only a verified body can supply an instance. Use the body and discard the open p
 - `instances/active` walks the blocks of the template with the closed types. For each place that a test has asked about it keeps the members that are left, as a closed type. No entry means all members of the type of the place, and in doubt there is no entry. On the edge where a test is met the members that fit stay, on the other edge the rest. An edge on which no member is left is not taken. So for `A | B | C` nothing is left behind `(has<A>(x) || has<B>(x)) && has<C>(x)`, and with a fourth member `{ a, c }` that one is.
 - The walk has no way of its own to join. Entries are `Facts` of `flow`, two edges meet in `Paths`, and `Routes` has the edges out of loops, to a handler and through a finalizer, as in typing. Two entries join to the union of their members. The rounds of a loop go on until its head does not change. Only the operations of the last round are kept. A handler that no error can reach is left out, and with it the `Protect` if it has no finalizer. An error comes from an operation that can fail, a `throw`, or a release that can end with an error: of a scope on its way out, of a previous value or of an element. `Ways` says so for each operation, see [below](#what-an-instance-takes-from-its-template). The error from the release of a previous value leaves behind the store, because the new value is stored all the same.
 - A place is a region of `flow/regions`, as in typing. A field has its name, so it is one place as a common field and as a field of the member that is left. A step to an arm is no part of the place. An element with an index that is not known gets no entry, and a change there reaches every element that it can be.
-- **What ends an entry.** A `Write` ends the old entries of its place, a `Move` those of its source, and a `Borrow` for change those of the place that it lends, also for a capture. So do the slots that an operation takes or fills, which `core/inputs` lists for every operation: results, the parts of `Unpack` and `UnpackList`, the item of an `Advance`, the inputs of a call or a `Start`. A slot in a loop thus starts without an entry in each round. All that lies in the changed place ends with it. A change of the contents of a member does not end the entry of the union around it. A move out of a member does, because it empties the union.
+- **What ends an entry.** A `Write` ends the old entries of its place, a `Move` those of its source, and a loan for change those of the place that it lends, where the loan [begins](03-ownership.md#a-loan-that-waits): at its `Borrow`, also for a capture, or for a loan that waits at the operation that takes it or writes through it. The entries of before hold for the inputs in between. So do the slots that an operation takes or fills, which `core/inputs` lists for every operation: results, the parts of `Unpack` and `UnpackList`, the item of an `Advance`, the inputs of a call or a `Start`. A slot in a loop thus starts without an entry in each round. All that lies in the changed place ends with it. A change of the contents of a member does not end the entry of the union around it. A move out of a member does, because it empties the union.
 - An operation takes its inputs before it can fail, and fills its results only on the normal edge. The error edge, and the edge of an operation that is closed while it waits, have the entries in between.
-- **Nothing else can change such a place.** Other code gets a place of this body only through a loan for change. The entries ended when this loan was made, and a test of the place ends the loan: a later use of it is LOAN02, in the template, or in the instance if an open type hides the loan. So an answer never leaves out what shows that it is wrong. This holds for a call of any kind, a sequence that an `Advance` runs, an `await`, a `yield`, a closure that was made earlier, and for a hook that a release calls on any edge. A loan that the walk meets in a slot is a place of its own, and it starts without an entry. A test through this loan gives it one, which the next test through the same slot and path sees. The place that was lent and the place behind a loan with a name never share an entry, as in typing. The temporary that lowering makes to evaluate `x[0]` once is different, because the source has only the place `x[0]`. If one `Borrow` of an element fills it, it stands for this element until it is taken or gets another value.
+- **Nothing else can change such a place.** Other code gets a place of this body only through a loan for change. The entries ended when this loan began, and from then on a test of the place ends the loan: a later use of it is LOAN02, in the template, or in the instance if an open type hides the loan. So an answer never leaves out what shows that it is wrong. This holds for a call of any kind, a sequence that an `Advance` runs, an `await`, a `yield`, a closure that was made earlier, and for a hook that a release calls on any edge. A loan that the walk meets in a slot is a place of its own, and it starts without an entry. A test through this loan gives it one, which the next test through the same slot and path sees. The place that was lent and the place behind a loan with a name never share an entry, as in typing. A temporary that only one `Borrow` fills is different, because the source has only the place that was lent, as `x[0]` in `x[0] += 1`. It has no entries behind it and stands for this place.
 - A temporary with a truth value has two states, one for true and one for false, as a condition in typing has. `!` exchanges them, and `&&`, `||` and a conditional value collect the states of their sides. So their answers need no rule of their own. A name that keeps an answer has no such states, because typing takes no fact from it either. The two states belong to `flow`, and typing and instances use the same ones.
 - **A new value brings its own members.** The old entry ends, and what is known about the value begins, as in typing after `x = y`. A `Copy` or a `Move` gives the slot that it fills the entry of its source, a `Widen` that of its value, or else all members of the smaller type, and a `Write` gives the place the entry of the value. So `const z = y`, a field or an element that is assigned, a moved value and `p ? y : z` need nothing of their own: the sides of a choice meet like all paths. The result of a call has no entry. What a guard protects gets none either, because the next holder of the lock can store another member.
 - **Where an instance knows more than typing.** A value can bring members of which typing no longer knows, and an instance can then leave out more. This is right, because no other member can arrive, and a known answer in an instance is no finding. What comes before the edge that is left out, and its cleanup, stays. The ways are:
@@ -281,7 +305,7 @@ Only a verified body can supply an instance. Use the body and discard the open p
   - what a later write takes from one of these.
 - A template without a test whose answer is open is not walked.
 - A choice with an answer is replaced by the operations of its side. What only carried the answer is left out if nothing reads it any more.
-- **A test stays, also if its answer is known.** It is a read of its place. The verification of the instance has to see that the place has a value there, and that the read ends a loan for change, as in the same body with the written types. A loan inside an open type is visible only in the instance. A backend writes nothing for a test whose result nobody reads, because a test cannot fail and has no effect: in `has<S>(list[i])` the position is checked by a `Bound` before it, which is an operation of its own. The operations that make the operand stay too, so `has<S>(make())` calls `make` and releases its result.
+- **A test stays, also if its answer is known.** It is a read of its place. The verification of the instance has to see that the place has a value there, and that the read ends a loan for change that has [begun](03-ownership.md#a-loan-that-waits), as in the same body with the written types. A loan inside an open type is visible only in the instance. A backend writes nothing for a test whose result nobody reads, because a test cannot fail and has no effect: in `has<S>(list[i])` the position is checked by a `Bound` before it, which is an operation of its own. The operations that make the operand stay too, so `has<S>(make())` calls `make` and releases its result.
 - A block ends behind an operation that does not complete: a `Leave`, an operation that the template already knows not to complete, or one whose sides all end that way. The step of a loop is empty if neither the body completes nor a `continue` can run.
 - Answering a test forms the types that it asks about. It demands nothing: no layout, no instance, and nothing of the budget for instances. So `grow<T>` that calls `grow<T[]>` behind `has<{ v: int32 }>(x)` ends at `int32`.
 - `instances/tidy` writes the rows that are left. A slot is left if it is an input or a capture, or if an operation that is left names it. Places, taken values, captures, scopes and loops are left if an operation names them. An arrow is left if an operation builds it, and a constant if something names it. The rows of each kind keep their relative order and get new numbers without gaps, so there is no row that nothing uses. Closing a union can replace the list of members of a place, so the closed body is written once more if a row of it lost its last use.
@@ -295,10 +319,12 @@ Only a verified body can supply an instance. Use the body and discard the open p
 
 **What is kept is checked.** All that an instance has counts, also a handler that this instance never enters: it can request a further instance, use up a limit, and have a finding that comes only with the closed types. For example `try { x.clear(); } catch (e) { return v << N; }` with `N` = 32 is refused, also if the elements have nothing to release. The same body with written types is refused there too, because typing checks what cannot run.
 
-**`Ways`.** The verification of a template asks what is certain without the open types: a finding must hold for the source, so the release of a `T` is no error there. That answer must not cut anything. So `verify/ways` walks each accepted body of a template once more, with a `Course` that asks for what is *possible*. It is the same walk with the same rule for ownership and the same `outcome`. Only two answers differ:
+**`Ways`.** The verification of a template asks what is certain without the open types: a finding must hold for the source, so the release of a `T` is no error there. That answer must not cut anything. So `verify/ways` walks each accepted body of a template once more, with a `Course` that asks for what is *possible*. It is the same walk with the same rule for ownership and the same `outcome`. Only these answers differ:
 
 - the release of a value whose type is open, or has an open part, can fail;
-- a call of a body, or of a cleanup method, can fail if the body is in **doubt**.
+- a call of a body, or of a cleanup method, can fail if the body is in **doubt**;
+- a value of an open type that somebody would have to finish counts as one that is released. The template must refuse to lose it, but in an instance the type can be `int32` or a class with a `@drop`;
+- the release of an object that has lost a part counts as one that can fail. An object cannot end with a hole, but the way that leads there may exist only for some types.
 
 **What this walk covers.** For every choice of types that the bounds allow and for every operation: each state in which the instance gets there is covered by a state of this walk, and each way out of the operation in the instance (it ends, fails, is closed, has an element or the end, or jumps) is a way here. A state says for each place that it surely has no value, or that it can have one. Only "surely none" lets a release or a way go. So a state covers another one if each place that surely has no value in it surely has none in the other one either. This holds step by step:
 
@@ -306,7 +332,7 @@ Only a verified body can supply an instance. Use the body and discard the open p
 - An operation keeps this order between two states. Where ways meet, a place surely has no value only if it has none on each of them. So a way that only this walk takes can take away a "surely none" and never makes one.
 - A loop is walked until the state at its head no longer changes. So all rounds of the instance are covered, also a value that a later round finds in a place outside.
 - A finalizer is entered from each way that waits for it, and each one goes on from there by itself. The instance has the same ways or fewer.
-- A finding is thrown away, but nothing is concluded from it. An operation that is refused here can be right in an instance that takes fewer ways. So a store that is refused still counts as one that can replace a value, and its place can have a value afterwards. A move that is refused leaves the place as it was.
+- A finding is thrown away, but nothing is concluded from it. An operation that is refused here can be right in an instance that takes fewer ways. So a store that is refused still counts as one that can replace a value, and its place can have a value afterwards. A move that is refused leaves the place as it was. And a release that is refused still counts as one that can fail, so the handler around it is reached.
 
 So the walk also knows where a `Write` replaces a value and what a scope still owns. Its findings do not count, because an instance is verified in full by itself. `Ways` has the result: for each operation whether it is reached, whether it can fail and whether it completes, and for each scope the first exit whose release can fail. No other fact of the template about what can run goes to an instance.
 
@@ -314,14 +340,14 @@ So the walk also knows where a `Write` replaces a value and what a scope still o
 
 "Reached" is a fact of its own, and does not follow from the ways. A call of a function that neither fails nor returns is reached, and no way leads on from it. What stands behind it is not reached.
 
-**Doubt.** `Effects` keeps it beside `fails`, and `solve` gives it from callee to caller with the same table of calls. A body is in doubt if it can release a value of an open type, if it calls a body in doubt, or if it has a value whose cleanup method is in doubt. Which way leads to the call or to the release does not count, and neither does a handler around it. So it passes any number of generic functions, also in a circle. It does not pass the border of a task or a sequence: their errors stay inside until an `await`, a step or the closing, and those can always fail.
+**Doubt.** `Effects` keeps it beside `fails`, and `solve` gives it from callee to caller along the same links. A body is in doubt if it can release a value of an open type, if it calls a body in doubt, or if it has a value whose cleanup method is in doubt. Which way leads to the call or to the release does not count, and neither does a handler around it. So it passes any number of generic functions, also in a circle. It does not pass the border of a task or a sequence: their errors stay inside until an `await`, a step or the closing, and those can always fail.
 
     function clear<U>(x: mut<U[]>): void { x.clear(); }                       // in doubt: an element of U can fail
     function f<T>(x: mut<T[]>): int32 { try { clear(x); return 1; } catch (e) { return 2; } }    // the handler stays
 
 | Fact | Who says it | Does it hold for every type? | If it is not known |
 | --- | --- | --- | --- |
-| An operation fails by itself: numbers, `Bound`, `Find`, `Split`, `Compare` of positions | its field `fails`, which typing gives from closed constants and closed domains, or its kind | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
+| An operation fails by itself: numbers, `Bound`, `Find`, `Split`, `Compare` of positions | its field `fails`, which typing gives from closed constants and closed domains, or its kind. For a domain that is open it is true if the operation can fail for one [member of the bound](#9-bounds-of-numeric-types). | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
 | An operation of a type of the library fails | the constant of the operation in `types/operations`, for this number of inputs | yes, it does not depend on a type | |
 | An external function fails, or never returns | its contract | yes. A contract that leaves the end to an open result says nothing. | it can fail, and it returns |
 | `Await`, `Advance` and the closing of a task or a sequence fail. `Await`, `Yield`, `Start` and an `Advance` that waits can be closed. | the kind of the operation, and for the closing the type | yes | |
@@ -389,7 +415,9 @@ For a count mismatch that depends on specialization, CALL02 points at the constr
 
 ### Calculated operands
 
-For each body, walk the original operations in their stored order. A scalar operand, a closed static term or the unprojected result of a numeric calculation can give exact bits. Keep these facts only for fresh numeric temporaries. A conversion or arithmetic fault gives no value. Read an unknown place as unknown even if a nearby store wrote a literal. Use the same numeric domain operations as typing. A closed shift outside its width gives NUM04 at the count with the left operand and first requesting call as related sites. A computed index such as `N - 1` retains its source span. Keep the original operations and all operand evaluations. Clear an existing failure flag only when the shared fault rules or the checked bounds prove it safe.
+An instance has one map from the ids of the template to its own. What the walk below proves is kept under the number of the operation, and what a type test decides under the number of the slot. A function and each of its arrows count both from zero, so these two parts of the map are empty again before every body: a proof about operation 3 of the function says nothing about operation 3 of an arrow. The other parts have ids of the template or of the program, and stay for all bodies.
+
+For each body, walk the original operations in their stored order. A scalar operand, a closed static term or the unprojected result of a numeric calculation can give exact bits. Keep these facts for fresh numeric temporaries and for a `const` of the body, as section 9 says under "What an instance knows about a number". A conversion or arithmetic fault gives no value. Read an unknown place as unknown even if a nearby store wrote a literal. Use the same numeric domain operations as typing. A closed shift outside its width gives NUM04 at the count with the left operand and first requesting call as related sites. A computed index such as `N - 1` retains its source span. Keep the original operations and all operand evaluations. Clear an existing failure flag only when the shared fault rules or the checked bounds prove it safe.
 
 ## 6. Interface calls
 
@@ -458,9 +486,18 @@ Collect the origin promises of the projected signature with its receiver at inpu
 
 | Owner | Responsibility |
 | --- | --- |
-| program/activations | Follow the retained selections of ordinary sources, and what the instances of generic functions contain, to find the closed keys that request a value. The implementation of a requirement and the implementations of a delivery are selections too. A request in a branch that the instance does not have is not asked |
+| program/activations | Collect once, in an instance set of its own, what the group and the program will need, to find the closed keys that request a value |
 
-When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
+The search runs if a generic function of the project has a request of its own. It is the ordinary collection of a program with a separate `Demand` that nobody keeps. The constants, the question and the ordinary definitions of the group are its roots, including unused definitions. It lowers each of them as usual, takes from each application only what it needs, and answers the claims of threads if the program will. So the calls, function values, requirements, deliveries and layouts come from the same code as in the program, and with the layouts the cleanup methods that only a release calls. A list of its own that follows calls would have to be kept equal to the collection, and each difference would be an internal error. For example, the hook of a `Box<3>` has a request with `N`, and no expression names the hook:
+
+```ts
+class Box<N extends comptime<int32>> { @drop end(this: mut<Box<N>>): void { this.note(comptime(N + 1)); } }
+function use(): void { const box = new Box<3>(); }
+```
+
+A request has no answer yet, so a lowered body has an `EvaluationTarget` there, as in a proof. For each application the search takes the requests that its part of the template contains, then those inside of their operands, and reserves them in the order of the source, an inner request before the one around it. A request in a branch that the instance does not have is not asked. A proof alone cannot start a closed evaluation.
+
+The instances of the search count from zero against the limit, so a family without an end stops it. They are not added to those of the group and the program, which pay for the same instances themselves. The ordinary definitions that are roots of the search do not count in it: there is a fixed number of them, and the program does not pay for those that nothing uses. Every other instance of the search is one of the group or of the program, so no project reaches the limit earlier. The ids of the search are not executable. It publishes nothing, and its bodies are dropped at once.
 
 Reserve the projected result types in operand order. Expand each operand from its verified template and its own range, with the owner's applied key. A private reader copies the module value from its reserved position. A public reader installs the completed constant in the original result slot. Neither reader contains a call after substitution. An evaluation result promises no origin from inputs.
 
@@ -471,3 +508,50 @@ The instance walk receives an interface to projection, the argument ranges of th
 A header input may call a constrained function before all declarations can be published. Ask the conformance pass to prove available claims when it can first see their signatures. It retains each answer. A failed claim stops the dependent request. The final pass covers any remaining claims.
 
 At a completed call, project each bound of the callable in the receiver and callable environments. Match it against the supplied type's exact claims. If a claim is missing, report BOUND01 on the written type argument or the expression that inferred it and relate the head of the bound. A partial call still waiting for evidence cannot decide a bound that mentions the missing arguments.
+
+## 9. Bounds of numeric types
+
+[GENERICS.md](../GENERICS.md#bounds-of-numeric-types) has the rules. This section says who keeps which fact.
+
+**The set.** `types/open-numbers` has `NumberSet`, one bit for each of the ten numeric types in the order of the rules. `types/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
+
+**Forming it.** In the bound of a type parameter the parser takes `|` after a type. `signatures/kinds` lets a union and an alias pass. `signatures/numeric-bounds` reads the sets before any type is formed: a union of at least two numeric types that is the only bound of its parameter. The layouts come later and have to know that such a parameter has no loan inside (`signatures/loan-contents`, `signatures/origins`), and no type can be formed without the layouts. So it expands the aliases itself, over the written types. For each alias it has a frame with the node of the arguments and the frame in which they stand. A type parameter for a type constructor, as in `F<X>`, is followed to the name that was given for it. The order of the aliases (`names/type-order`) shows one that names itself, and nothing is expanded there. `signatures/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape and an interface as a claim, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
+
+**Checking an application.** A written application, a call and a construction ask the same question: is the argument a member, or a parameter whose set is contained? Otherwise it is BOUND01 at the argument, related to the bound. `signatures/interfaces` compares the set of a method with the one of its requirement, and `signatures/form` compares two forms of a module.
+
+**What else follows from the set.** A parameter with a set can be copied implicitly, has no cleanup, can be sent and shared, and has no loan inside. These answers come from the same functions that give them for other types, so no caller asks for a set to find them out.
+
+**Operations.** Typing asks each member whether it has the operator, and stores one `OpenOperation { form, type, checked }`. `form` is the operator, the relation, or the numeric type that a conversion goes to. `type` is the parameter. Core has one operation for all of them, `OpenCompute`. Substitution replaces it with the ordinary operation of the closed type, through the one function `OpenOperation.close`. A union of two parameters or of a parameter and a closed type never gets there, because both operands need the same type.
+
+**Failure.** `fails` in a definition is the answer for unknown operands, joined over all members. Only a known count of a shift is used. `instances/checks` asks again with the closed operation and with what the instance knows about its operands, and clears the field if it cannot fail. It never sets it.
+
+**What an instance knows about a number.** `instances/numbers` follows a closed value from a constant through the operations with numbers, and through a `const` of the body, which core marks as `constantSlot`. So a wrong index is INDEX01 in the instance also if a name stands between, as it is in a function that has no type parameter:
+
+```ts
+function pick<T extends int8 | int32>(x: T, xs: int32[4]): int32 { const b: T = 64; return xs[uint32(b * 4)]; }
+pick(int8(1), [5, 6, 7, 8]);   // 5, because 64 * 4 is 0 in an int8
+pick(int32(1), [5, 6, 7, 8]);  // INDEX01: 256 in an array of 4
+```
+
+The same holds for `const at: uint32 = N;` with `N extends comptime<uint32>`. The value of a constant of a module and of a `comptime` operand is known in the same way. A `let`, an input and the result of a call are not known.
+
+The place of a split and the ends of a slice of a fixed array are checked in the same way as an index: `x.slice(N)` with `x: int32[4]` and `N = 5` is INDEX01.
+
+An arrow knows what the function around it knows about a `const` that it uses. The bodies of an instance are in the order of the template: the function first, and every arrow behind the body that makes it. Where the walk meets the operation that makes an arrow, it keeps the values of the captures for the body of the arrow.
+
+```ts
+function f<N extends comptime<uint32>>(x: int32): int32 { const a = N * 8; const h: (v: int32) => int32 = v => v << a; return h(x); }
+f<3>(1);
+f<4>(1);   // NUM04 at a, as with 32 in the place of N * 8
+```
+
+**Written numbers.** The literal takes the type `T` where a closed numeric type would be taken: from the place, from the other operand, and from the parameter `T` of a call. It has to fit every member (NUM01 with the first one that it does not fit). It is one `OpenNumber` with the bits for all members, so nothing is rounded twice. `typing/known` says that it is fixed and has no value. A shift count is not affected.
+
+```ts
+function half<T extends float32 | float64>(x: T): T { return x / 2; }   // 2 is a T
+half(float32(3));                                                       // Arithmetic(divide, float32), constant 2 as float32
+```
+
+**In a `switch`.** The members of the set are the arms of `T` ([part 20](20-records-and-patterns.md#a-switch)).
+
+**No target sees it.** `OpenCompute` and `OpenNumber` are closed before an instance is verified. One that is left is an error of the compiler.

@@ -3,7 +3,7 @@ import { is, move, Error, type borrow, type mut, type owned, type uint32 } from 
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
-import { issueBIND05, issueCONST04, issueSYN06 } from "./codes.js";
+import { issueBIND05, issueCONST04, issueLINK02, issueSYN06 } from "./codes.js";
 import { Advice, Decorator, Difference, Wanted, ExpectedName, FaultReport, Missing, Reference, Unavailable, Unsupported, diagnosticCode,
     type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
 
@@ -25,13 +25,17 @@ function relatedSpan(evidence: Related): Span | null {
 }
 
 export class Finding {
+    // Where the check has found it.
     readonly span: Span;
+    // Where it is reported. For a place in a text this is the `code`.
+    site: Span;
     readonly detail: Detail;
     private readonly evidence: Related;
     private requests: uint32 | null;
 
     private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
         this.span = span;
+        this.site = span;
         this.detail = detail;
         this.evidence = move(evidence);
         this.requests = null;
@@ -40,10 +44,12 @@ export class Finding {
     code(): DiagnosticCode { return diagnosticCode(this.detail); }
     related(): Span | null { return relatedSpan(this.evidence); }
 
-    // Without a related place in the source of the language.
-    shown(this: owned<Finding>): Finding {
+    // With the place of the report, and without a related place in the source of the language.
+    shown(this: owned<Finding>, site: Span): Finding {
         const place = this.related();
-        return place !== null && place.key().language() ? new Finding(this.span, this.detail, null) : move(this);
+        let result = place !== null && place.key().language() ? new Finding(this.span, this.detail, null) : move(this);
+        result.site = site;
+        return move(result);
     }
 
     trailCount(): uint32 {
@@ -63,6 +69,11 @@ export class Finding {
 
     static unavailable(code: Code<Unavailable>, span: Span, spelling: string, reason: string | null): Finding {
         return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
+    }
+
+    // Several modules could be meant. `reason` comes from the caller that knows them.
+    static ambiguous(span: Span, spelling: string, reason: string | null, related: Span | null): Finding {
+        return new Finding(span, new Unavailable(issueLINK02.diagnostic, spelling, reason), related);
     }
 
     static named(code: Code<Reference>, span: Span, spelling: string, related: Span | null): Finding {

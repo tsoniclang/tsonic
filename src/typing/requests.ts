@@ -1,4 +1,5 @@
 import { PairIndex } from "../base/pair-index.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -49,4 +50,23 @@ export class Range {
         }
         return true;
     }
+}
+
+// The rows that the value of a request needs, with a 1 for each: its operand, and what this reads through the name of another
+// request or of a module constant. Such a name is declared before it is read.
+export function operandRows(rows: TypedRows, request: ExpressionId): Uint32Vector {
+    let needed = zeros(request.position + 1);
+    mark(needed, rows, request);
+    for (let i = request.position; i > 0; i -= 1) {
+        if (needed.at(i - 1) === 0) continue;
+        const source = rows.known.deferred(rows.expressions, rows.expressionAt(i - 1));
+        if (source !== null) mark(needed, rows, source);
+    }
+    return move(needed);
+}
+
+function mark(needed: mut<Uint32Vector>, rows: TypedRows, request: ExpressionId): void {
+    const form = rows.expressions.at(request).meaning;
+    const first = is<Required>(form) ? form.first : request.position;
+    for (let i = first; i <= request.position; i += 1) needed.replace(i, 1);
 }

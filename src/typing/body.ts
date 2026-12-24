@@ -5,16 +5,17 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { shift } from "../syntax/operators.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
+import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
+import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required,
     Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Combine, Sequence, Store, Update, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Combine, Sequence, Store, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
@@ -34,6 +35,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly lessons: uint32;
     readonly ways: uint32;
     readonly positions: uint32;
+    readonly quotations: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -51,6 +53,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
         this.positions = rows.positions.count();
+        this.quotations = rows.quotations.count();
     }
 }
 
@@ -83,7 +86,8 @@ export class TypedRows {
     arrows: List<TypedBody>;
     requirements: List<Requirement>;
     private captures: List<CapturedPlace>;
-    pendingBounds: boolean;
+    // Whether the body, or an arrow in it, reads a value that was not known yet.
+    awaiting: boolean;
     hasRequests: boolean;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
@@ -99,6 +103,8 @@ export class TypedRows {
     ways: List<Way>;
     // Of all lists that patterns take apart.
     positions: Uint32Vector;
+    // The arrows of all `ast` parameters.
+    quotations: Quotations;
     // The `return` statements that do not give the result, although their value is evaluated.
     private abandoned: PairIndex;
 
@@ -117,7 +123,7 @@ export class TypedRows {
         this.arrows = createList<TypedBody>();
         this.requirements = createList<Requirement>();
         this.captures = createList<CapturedPlace>();
-        this.pendingBounds = false;
+        this.awaiting = false;
         this.hasRequests = false;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
@@ -128,6 +134,7 @@ export class TypedRows {
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
         this.positions = new Uint32Vector(0xffff_ffff);
+        this.quotations = new Quotations();
         this.abandoned = new PairIndex();
     }
 
@@ -142,6 +149,7 @@ export class TypedRows {
         while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
         while (rowCount(this.ways) > mark.ways) popRow(this.ways);
         this.positions.truncate(mark.positions);
+        this.quotations.truncate(mark.quotations);
         discard(this.abandoned, mark.statements);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
@@ -159,8 +167,6 @@ export class TypedRows {
     }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
-        if (is<Calculation>(meaning) && shift(meaning.operation.operator)) this.pendingBounds = true;
-        if (is<Element>(meaning) && meaning.bound !== null) this.pendingBounds = true;
         if (is<Required>(meaning)) this.hasRequests = true;
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
@@ -229,6 +235,7 @@ export class TypedRows {
     arrow(this: mut<TypedRows>, body: owned<TypedBody>, places: List<CapturedPlace>, node: NodeId, moving: boolean): ArrowValue {
         const position = rowCount(this.arrows);
         const first = rowCount(this.captures);
+        if (body.rows.awaiting) this.awaiting = true;
         appendRow(this.arrows, move(body));
         for (let i: uint32 = 0; i < rowCount(places); i += 1) {
             const place = rowAt(places, i);
@@ -248,25 +255,24 @@ export class TypedRows {
     fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }
 
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
-        if (is<Update>(action) && shift(action.operation.operator)) this.pendingBounds = true;
         return this.statements.add(new TypedStatement(node, action));
     }
 
     call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
-        inputs: IdList<TypedExpression>): DirectCall {
+        inputs: IdList<TypedExpression>, quotes: Quotes | null): DirectCall {
         const first = this.arguments.count();
         if (receiver !== null) this.arguments.append(receiver);
         this.append(inputs);
-        return new DirectCall(target, first, this.arguments.count() - first);
+        return new DirectCall(target, first, this.arguments.count() - first, quotes);
     }
 
     private append(this: mut<TypedRows>, inputs: IdList<TypedExpression>): void {
         for (let i: uint32 = 0; i < inputs.count(); i += 1) this.arguments.append(inputs.at(i));
     }
 
-    // `given` is the type of the last input, if that is a value that the operation takes.
+    // `given` is about the last input, if that is a value that the operation takes.
     resource(this: mut<TypedRows>, operation: BuiltIn, type: TypeId, inputs: IdList<TypedExpression>,
-        given: TypeId | null): ResourceCall {
+        given: Arrival | null): ResourceCall {
         const first = this.arguments.count();
         this.append(inputs);
         return new ResourceCall(operation, type, first, inputs.count(), given);
@@ -328,10 +334,12 @@ export class BodyResult implements ImplicitlyCopyable {
 // How a body ends, and the declaration of a generator.
 export class BodyEnd implements ImplicitlyCopyable {
     readonly reached: boolean;
+    readonly suspension: FunctionModifier | null;
     readonly generator: NodeId | null;
 
-    constructor(reached: boolean, generator: NodeId | null) {
+    constructor(reached: boolean, suspension: FunctionModifier | null, generator: NodeId | null) {
         this.reached = reached;
+        this.suspension = suspension;
         this.generator = generator;
     }
 }
@@ -343,11 +351,14 @@ export class TypedBody {
     // How the body gives its type. Null if the source has the result.
     readonly returned: Returned | null;
     readonly fallsThrough: boolean;
+    // `async` and `*` before the function or the arrow.
+    readonly suspension: FunctionModifier | null;
     // The declaration of a generator, whose body waits before its first statement.
     readonly generator: NodeId | null;
 
     constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, returned: owned<Returned | null>, end: BodyEnd) {
         this.returned = move(returned);
+        this.suspension = end.suspension;
         this.generator = end.generator;
         this.rows = move(rows);
         this.root = root;

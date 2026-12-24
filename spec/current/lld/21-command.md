@@ -18,10 +18,10 @@ The folder in which the command runs is the package. No other folder can be name
 | Command | Does | Writes |
 | --- | --- | --- |
 | `new` | makes a project, or adds the files of this target to one (section 8) | files that do not exist yet |
-| `check` | everything that `build` does, without writing | nothing |
+| `check` | everything that `build` does, without writing. For a library without an entry, the check of its modules. | nothing |
 | `build` | checks the program and writes the output | the folder `output` |
 
-- `check` and `build` find the same, because `check` also makes the output, and looks at the place where it would go. It writes, moves and removes nothing. An error of the disk while writing can only happen in `build`.
+- For a package that can be built, `check` and `build` find the same, because `check` also makes the output, and looks at the place where it would go. It writes, moves and removes nothing. An error of the disk while writing can only happen in `build`.
 - `N` in `Checked N modules` is the number of modules with a source, those of libraries included.
 - There is no `run`. The last lines of `build` say what to start next. They come from the target.
 - `--diagnostics` is the greatest number of findings, 200 without it.
@@ -51,7 +51,7 @@ Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` 
 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. Then come the code, the details of the finding and one sentence. A type in the details is written as the source writes it, for example `expected Metres found Feet`, and a token as it stands there. If two types are written alike, a sentence says that they are two. The sentence belongs to the code. If the frontend knows more about the case, its reason follows as a second sentence, which says what to write there. The part that finds the mistake makes the reason from what it has decided, never from the spelling of a name. For the syntax it is the token at a place where the grammar asks for another one. The order is that of the frontend, or that of the places in a file of settings.
 
-A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count.
+A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count. A place in a text of `code` is shown as in a finding: the place of the `code`, and below it the text with a mark.
 
 **Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
 
@@ -111,7 +111,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
-| `package/files` | which file a module has, which module a file is, all modules of a package, FILE02 | library names |
+| `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package, FILE02 | library names |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the names that no Tsonic library covers | the answer |
@@ -163,6 +163,7 @@ So there is no second list of the known fields, and a target reads its settings 
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
 | `files`, `native`, `output` | only the placeholders that the field allows, each once |
 | `ambient` | a list of names of modules, each once |
+| `internal` | a list of modules of the package, each once: the path in `source` without `.ts`. Each of them has a file, for all targets or for one of `targets`. Only a package with a `name` has the field. |
 
 `output` of the target comes before the general `output`. Fields of another target are not looked at (B7).
 
@@ -189,10 +190,10 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
 | `installed` | once for each package that asks for a name | the direct dependencies as rows `Installed`: the text that identifies the installed instance, and its folder. The target reads the file of the platform for this, for example `package.json`. It does not say which of them are Tsonic libraries: the command finds a `tsonic.json` or none. |
 | `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-cil` reads here the metadata of the assembly that the author has built from the native files (B8), and compares it in `emit`. |
-| `emit` | once, if the check accepts | files, findings, and the lines that say what to start next |
+| `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `created` | in `new` | the files of the platform |
 
-`Plan` has the folder of the package, the folder of the output, the entries, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
+`Plan` has the folder of the package, the folder of the output, the entries, each with its logical module, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
@@ -213,15 +214,16 @@ The package of the command is the instance `project`. One round answers every op
 | | both | the file of the target as above without `restrictModule`, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
-| | the library has no such module or is not made for the target | `answerUnknown` with this reason |
-| | several libraries have it | `mapModule` for each, so the frontend reports LINK02 |
+| | the library has no such module, has it in `internal`, or is not made for the target | `answerUnknown` with this reason |
+| a name that several of them cover | | `answerSeveral` with their names, so the frontend reports LINK02. No module is looked for. |
 | another name | | none in this round |
 
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
+- **A library for several targets** has no file of a target (P6). For each of its modules the command looks for a rules file and for the native file, whose place is the pattern `native` with the ending of the target. FILE02 names the one that is there.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Then `describe` gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`.
 - The compiler asks again about nothing that is described, so this happens once.
-- `checkSource` follows in every case. It is the only place that reports findings in sources.
+- `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
 **The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. A row that gets no answer, or two, is a defect of the target.
 

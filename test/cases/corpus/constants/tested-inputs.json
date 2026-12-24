@@ -1,0 +1,189 @@
+{
+  "rules": [
+    {
+      "rule": "a constant has no value in a test of its own initializer or before its declaration",
+      "cases": [
+        {
+          "name": "own-value-in-a-choice",
+          "source": [
+            "export function run(): uint32 { const b: boolean = comptime(b ? true : false); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 60, "end": 61, "related": [{ "at": "b", "start": 38, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "own-value-before-and",
+          "source": [
+            "export function run(): uint32 { const b: boolean = comptime(b && true); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 60, "end": 61, "related": [{ "at": "b", "start": 38, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "own-value-before-or",
+          "source": [
+            "export function run(): uint32 { const b: boolean = comptime(b || false); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 60, "end": 61, "related": [{ "at": "b", "start": 38, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "own-value-in-a-while",
+          "source": [
+            "function each(f: () => uint32): uint32 { return f(); }",
+            "export function run(): uint32 { const n: uint32 = comptime(each(() => { while (n === 1) { return 1; } return 2; })); return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "n", "start": 134, "end": 135, "related": [{ "at": "n", "start": 93, "end": 94 }] }
+          ]
+        },
+        {
+          "name": "own-value-in-a-comparison",
+          "source": [
+            "export function run(): uint32 { const n: uint32 = comptime(n === 1 ? 2 : 3); return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "n", "start": 59, "end": 60, "related": [{ "at": "n", "start": 38, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "two-constants-in-a-circle",
+          "source": [
+            "export function run(): uint32 { const a: boolean = comptime(b ? true : false); const b: boolean = comptime(a ? false : true); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 60, "end": 61, "related": [{ "at": "b", "start": 85, "end": 86 }] }
+          ]
+        },
+        {
+          "name": "beside-another-request",
+          "source": [
+            "function t(b: boolean): boolean { return b; }",
+            "export function run(): uint32 { const b: boolean = b ? true : false; const d: boolean = comptime(t(true)); return d ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 97, "end": 98, "related": [{ "at": "b", "start": 84, "end": 85 }] }
+          ]
+        },
+        {
+          "name": "name-of-an-outer-constant",
+          "source": [
+            "export function run(): uint32 { const b: boolean = true; { const b: boolean = comptime(b ? false : true); return b ? 1 : 2; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 87, "end": 88, "related": [{ "at": "b", "start": 65, "end": 66 }] }
+          ]
+        },
+        {
+          "name": "declared-later",
+          "source": [
+            "export function run(): uint32 { const a: boolean = comptime(b ? true : false); const b: boolean = true; return a ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 60, "end": 61, "related": [{ "at": "b", "start": 85, "end": 86 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a request knows an earlier constant in a test",
+      "cases": [
+        {
+          "name": "choice",
+          "source": [
+            "export function run(): uint32 { const a: boolean = comptime(!false); const b: boolean = comptime(a ? false : true); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "and",
+          "source": [
+            "export function run(): uint32 { const a: boolean = comptime(!false); const b: boolean = comptime(a && true); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "or",
+          "source": [
+            "export function run(): uint32 { const a: boolean = comptime(!true); const b: boolean = comptime(a || false); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "while",
+          "source": [
+            "function each(f: () => uint32): uint32 { return f(); }",
+            "export function run(): uint32 { const m: uint32 = comptime(each(() => { const n: uint32 = 1; while (n === 1) { return 5; } return 2; })); return m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "comparison",
+          "source": [
+            "export function run(): uint32 { const n: uint32 = 1; const m: uint32 = comptime(n === 1 ? 2 : 3); return m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "two-constants-in-order",
+          "source": [
+            "export function run(): uint32 { const a: boolean = comptime(!false); const b: boolean = comptime(a ? false : true); const d: boolean = comptime(b ? false : true); return d ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "beside-a-request",
+          "source": [
+            "function t(b: boolean): boolean { return b; }",
+            "export function run(): uint32 { const a: boolean = true; const b: boolean = a ? false : true; const d: boolean = comptime(t(true)); return b ? 1 : d ? 2 : 3; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "outer-constant-in-a-block",
+          "source": [
+            "export function run(): uint32 { const b: boolean = true; { const d: boolean = comptime(b ? false : true); return d ? 1 : 2; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "declared-before",
+          "source": [
+            "export function run(): uint32 { const b: boolean = true; const a: boolean = comptime(b ? false : true); return a ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

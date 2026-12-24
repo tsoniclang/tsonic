@@ -11,9 +11,9 @@ test("a limit shows the place and the requests that led there, from the last to 
     const { trail, ...facts } = check.limit;
     assert.deepEqual(facts, { kind: "budget", dimension: "evaluationSteps", used: 7, requested: 4n, ceiling: 8, operation: "constant" });
     assert.deepEqual(trail.map(row => ({ ...row })), [
-        { instance: "app", module: "inner", start: 30, end: 31 },
-        { instance: "app", module: "middle", start: 20, end: 21 },
-        { instance: "app", module: "outer", start: 10, end: 11 },
+        { instance: "app", module: "inner", start: 30, end: 31, text: null },
+        { instance: "app", module: "middle", start: 20, end: 21, text: null },
+        { instance: "app", module: "outer", start: 10, end: 11, text: null },
     ]);
 });
 

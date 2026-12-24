@@ -45,7 +45,7 @@ export function waitingArrow(context: Context, node: NodeId): ArrowSite | null {
 
 export function waiting(context: Context, target: PartialCall | Overloads, invocation: Invocation, position: uint32): Waiting | null {
     const syntax = context.bindings.syntax();
-    const node = invocation.argument(syntax, position);
+    const node = invocation.argument(context.bindings, position);
     const number = writtenNumber(syntax, node);
     if (number !== null) return number;
     if (is<ArrayLiteral>(syntax.production(ungroup(syntax, node)))) {

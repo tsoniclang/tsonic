@@ -158,23 +158,21 @@
       ]
     },
     {
-      "rule": "The list is lent before the inputs are read",
+      "rule": "The inputs can read the list that the operation changes",
       "cases": [
         {
           "name": "its-own-count-as-an-input",
-          "source": "export function run(a: mut<uint32[]>): void { const n = a.count; a.add(n); a.add(a.count); }",
+          "source": "export function run(): uint32 { let a: uint32[] = [7, 8, 9]; a.add(a.count); return a[3]; }",
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "a", "start": 81, "end": 82, "related": [{ "at": "a", "start": 75, "end": 76 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
         },
         {
           "name": "one-of-its-elements",
-          "source": "export function run(a: mut<int32[]>): void { const first = a[0]; a.add(first); a.add(a[0]); }",
+          "source": "export function run(): int32 { let a: int32[] = [7]; a.add(a[0]); return a[1]; }",
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "a[0]", "start": 85, "end": 89, "related": [{ "at": "a", "start": 79, "end": 80 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":7}]
         },
         {
           "name": "what-another-list-gives",

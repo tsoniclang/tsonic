@@ -7,7 +7,6 @@ import { type AssignmentOperator, ampAssign, minusAssign, percentAssign, pipeAss
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opMultiply, opRemainder,
     opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
 import { kindUInt32 } from "../types/domains.js";
-import { arithmeticFails } from "../types/faults.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { operatorSite, OperatorUse } from "./calls.js";
@@ -18,7 +17,7 @@ import { Destination } from "./findings.js";
 import { joins, sound } from "./joining.js";
 import { writtenNumber } from "./literals.js";
 import { Request } from "./operands.js";
-import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
+import { arithmetic, ArithmeticRequest, canFail, shiftInRange } from "./operators.js";
 import { uncertain } from "./releases.js";
 import { fixedInput, operatorOverloads, type Overloads } from "./overloads.js";
 import { Peers } from "./peers.js";
@@ -63,7 +62,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
         }
         const types = context.headers.types();
         if (shift(this.operator)) return types.existingPrimitive(kindUInt32);
-        return types.kind(type).numeric() ? type : null;
+        return types.numbers(type) !== null ? type : null;
     }
 
     check(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Update | Extend | Combine | null {
@@ -96,7 +95,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return null;
         }
-        const fails = arithmeticFails(selected, null, rows.known.bits(rows.expressions, expression));
+        const fails = canFail(context.headers.types(), selected, null, rows.known.bits(rows.expressions, expression));
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(this.node);
             rows.fail(expression);

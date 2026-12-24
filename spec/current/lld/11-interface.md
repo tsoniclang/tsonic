@@ -12,7 +12,7 @@ File names are relative to `src` and omit `.ts`.
 | --- | --- | --- |
 | public/check | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
 | public/issue | `IssueRow` | checking an input |
-| public/diagnostic | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
+| public/diagnostic | `DiagnosticRow`, `SiteRow`, `TextRow`, `ApplicationRow` | choosing or sorting findings |
 | public/limit | `LimitRow`, `TrailRow` | charging |
 | public/program | `ModuleRow`, `EntryRow` | anything else about a program |
 | public/wanted | `Wanted`, `WantedRow` | collecting |
@@ -105,10 +105,12 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | Row | Fields |
 | --- | --- |
 | `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>` |
-| `SiteRow` | instance, module, path, line, column, start, end |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
+| `SiteRow` | instance, module, path, line, column, start, end, text: `TextRow` or null. For a place in a text of `code`, the others are the place of the `code` |
+| `TextRow` | text: the whole text of the `code`, start, end: the place in it, in units of UTF-16. `end` is the first position behind it. |
+| `ApplicationRow` | name: the function with its closed types, site: `SiteRow` of the call |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
-| `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |
+| `TrailRow` | instance, module, start, end, text, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. `text` is a `TextRow` as in `SiteRow`, for a place in a text of `code`. |
 
 Rows are made once, after the check. A check with 10000 diagnostics makes 10000 rows.
 
@@ -117,9 +119,9 @@ Rows are made once, after the check. A check with 10000 diagnostics makes 10000 
 | Function | Result |
 | --- | --- |
 | `programModules(program)` | `ModuleRow { instance, module, path }` in the order of `Program`. The position is what a backend takes as root. |
-| `programEntries(program)` | `EntryRow { root, name }`, with the position of the root |
+| `programEntries(program)` | `EntryRow { root, name }`, with the position of the root. The roots have the order of the modules, whatever the order is in which the caller names them |
 
-The entries of a library are the exported functions of its roots that have a body and no type parameters, each with every declaration of its family. A generic function has no instance of its own. An external operation has no body: it is what the library asks for and not what it offers. A module that exports it gives it to other modules, and a backend finds it in `externals()` where a body uses it.
+The entries of a library are the exported functions of its roots that have a body and no type parameters, each with every declaration of its family. A generic function has no instance of its own, and neither has one with an `ast` parameter. A function whose parameter or result leads to an AST is one of the compiler ([part 22](22-ast.md#7-where-an-ast-can-be)), so it is no entry either. An external operation has no body: it is what the library asks for and not what it offers. A module that exports it gives it to other modules, and a backend finds it in `externals()` where a body uses it.
 
 ## 5. Tests
 
@@ -134,7 +136,7 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
+Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`, and the facts `provided`, `open` and `copies`. `stateFact` with one of these facts is IN10. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
 
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
@@ -175,9 +177,10 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
     spelledMembers(project): readonly string[]
     answerMissing(project, instance, path)
     answerUnknown(project, instance, specifier, reason)
+    answerSeveral(project, instance, specifier, reason)
 
 - **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
-- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01) or by `answerUnknown` (LINK07). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02).
+- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01), by `answerUnknown` (LINK07) or by `answerSeveral` (LINK02). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02). `answerSeveral` says the same without a module, for a caller that knows the owners before it looks for one.
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
 - **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project do not depend on how often the caller has asked.
 - `checkSource` on an open project reports the open rows as LINK01 or LINK07. If a source has a finding, it reports that and not the open rows. `checkSource` ends the project; it cannot be used again.
@@ -218,10 +221,10 @@ A description brings no source, so it opens no row. A name of a described module
 
 | Function | Facts of part 14, section 4 |
 | --- | --- |
-| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, `provided`, `open`, and `sendable` and `shareable` with `no`, `yes` or `if` |
+| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
-| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | `calls`, for an input or a place of the result |
+| `stateCalls(project, id, subject, position, how)` | `calls`, for an input or a place of the result: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each word, or the one row `"never"` for a function that is never called. A place without a row states nothing. A word that is not known, the same word twice, and `"never"` beside another one are IN10. |
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
 | `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |
@@ -231,9 +234,9 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateSupplies(project, id, requirement, supplier)` | `satisfies`: in the class `id`, the function `supplier` supplies `requirement`. All three are ids. Every requirement of an interface in the head of the class needs one, unless it is `provided`. |
 | `stateNote(project, id, text)` | `note`: documentation for messages. It decides nothing. |
 
-In the compiler each of them is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
+In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 
-- A fact that the checker does not use yet leaves the declaration out with "not supported yet". It is never dropped.
+- A fact that needs a rule which the check does not have yet leaves the declaration out with "not supported yet". A fact on which no rule depends changes nothing ([part 14, section 4](14-descriptions.md)).
 - **`protocol` has no function yet.** On JavaScript every result arrives on the thread of the program, so an asynchronous function needs no statement about it. The function is added with the first target whose libraries settle on other threads, and changes none of these rows.
 
 **Links stay with the caller.** The compiler has no use for them. `Program` names by id: the external operation of each call and each function value, with its closed receiver, type and static arguments; the supplier of each requirement of an interface; the operation that releases a value; each conversion that can fail or copies; and the modules that are loaded because a value is imported from them, also if no call of them is left.

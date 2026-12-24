@@ -22,7 +22,7 @@ import type { TypeId } from "../types/type-rows.js";
 import type { BodyList } from "./body-list.js";
 import { inputCount, type LoanNodes } from "./loan-nodes.js";
 import { LoanPlaces } from "./loan-place.js";
-import { BodyPlace, LoanTable } from "./loan-table.js";
+import { LoanTable } from "./loan-table.js";
 import type { Program } from "./program.js";
 
 // One body, while its operations are read.
@@ -104,6 +104,10 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call): void {
         return;
     }
     if (!target.operation.inputs.at(0).mutable()) return;
+    if (target.operation.replaces()) {
+        table.replaced.replace(list, 1);
+        return;
+    }
     table.changed.replace(list, 1);
     // Elements that go away are released in their place.
     if (target.operation.effect.elements.releases) table.same(list, at.nodes.released(target.type));
@@ -126,6 +130,13 @@ function scanClosure(table: mut<LoanTable>, at: LoanBody, build: ClosureBuild): 
     }
 }
 
+function scanInterface(table: mut<LoanTable>, at: LoanBody, build: InterfaceBuild): void {
+    const view = at.nodes.view(at.type(build.result));
+    const loan = at.loan(build.value);
+    if (loan !== null) table.same(loan, view);
+    else if (view !== null) table.owned.replace(view, 1);
+}
+
 function identity(operation: Compare): boolean {
     const subject = operation.subject;
     return is<PlainSubject>(subject) && subject.same(compareIdentity);
@@ -141,7 +152,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, id: Id<OperationRow>
     const operation = at.body.rows.operations.at(id).operation;
     if (is<Borrow>(operation)) {
         const start = at.places.start(operation.place);
-        table.lend(start, at.nodes.slot(at.number, operation.result), new BodyPlace(at.number, operation.place));
+        table.lend(start, at.nodes.slot(at.number, operation.result), at.number, operation.place);
     } else if (is<Copy>(operation)) table.same(at.places.held(operation.place), at.nodes.slot(at.number, operation.result));
     else if (is<Move>(operation)) {
         const held = at.places.held(operation.place);
@@ -156,7 +167,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, id: Id<OperationRow>
     else if (is<ClosureBuild>(operation)) {
         scanClosure(table, at, operation);
     } else if (is<InterfaceBuild>(operation)) {
-        table.same(at.loan(operation.value), at.nodes.view(at.body.rows.slots.at(operation.result).type));
+        scanInterface(table, at, operation);
     } else if (is<Compare>(operation) && identity(operation)) {
         scanCompare(table, at, operation.left);
         scanCompare(table, at, operation.right);
@@ -169,7 +180,7 @@ function scanReleases(table: mut<LoanTable>, at: LoanBody): void {
         const step = at.facts.releases.at(new Id<ReleaseStep>(position));
         if (!is<Release>(step) || step.plain) continue;
         const released = at.nodes.released(step.type);
-        if (released !== null) table.lend(at.places.start(step.place), released, new BodyPlace(at.number, step.place));
+        if (released !== null) table.lend(at.places.start(step.place), released, at.number, step.place);
     }
 }
 

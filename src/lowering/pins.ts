@@ -9,6 +9,7 @@ import { Slot, type SlotId } from "../core/slot.js";
 import { Pin, Unpin } from "../core/transfer.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { readPassing } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
@@ -24,7 +25,7 @@ export function needsPin(rows: TypedRows, input: ExpressionId): boolean {
         if (is<Projection>(form)) current = form.base;
         else if (is<View>(form)) current = form.base;
         else if (is<Payload>(form)) current = form.base;
-        else return !is<Scalar | string | Building | Read>(form);
+        else return !is<Scalar | OpenNumber | string | Building | Read>(form);
     }
 }
 

@@ -1,0 +1,232 @@
+{
+  "rules": [
+    {
+      "rule": "a value that has to be finished is not lost for any type",
+      "cases": [
+        {
+          "name": "finished-before-the-division",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }",
+            "function f<T extends int32 | float64>(x: T, y: T): T { const t = new Tx(); move(t).end(); return x / y; }",
+            "export function run(): float64[] { return [f(3.0, 2.0), float64(f(int32(7), 2))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1.5, 3] }]
+        },
+        {
+          "name": "finished-behind-the-handler",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }",
+            "function f<T extends int32 | float64>(x: T, y: T): int32 { const t = new Tx(); let n = 0; try { const r = x / y; n = 1; } catch (e) { n = 2; } move(t).end(); return n; }",
+            "export function run(): int32[] { return [f(int32(1), 0), f(1.0, 0.0), f(int32(1), 1)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [2, 1, 1] }]
+        },
+        {
+          "name": "called-only-with-floats",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }",
+            "function f<T extends int32 | float64>(x: T, y: T): T { const t = new Tx(); const r = x / y; move(t).end(); return r; }",
+            "export function run(): float64 { return f(3.0, 2.0); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x / y", "start": 176, "end": 181, "related": [{ "at": "const t = new Tx();", "start": 146, "end": 165 }] }
+          ]
+        },
+        {
+          "name": "to-an-int64",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }",
+            "export function f<T extends int32 | float64>(x: T): int64 { const t = new Tx(); const r = int64(x); move(t).end(); return r; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "int64(x)", "start": 181, "end": 189, "related": [{ "at": "const t = new Tx();", "start": 151, "end": 170 }] }
+          ]
+        },
+        {
+          "name": "integers-to-an-int64",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }",
+            "function f<T extends int32 | uint8>(x: T): int64 { const t = new Tx(); const r = int64(x); move(t).end(); return r; }",
+            "export function run(): int32 { return int32(f(int32(-4))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -4 }]
+        },
+        {
+          "name": "the-other-type-can-fail",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void {} }",
+            "export function f<T extends float32 | uint8>(x: T): int8 { const t = new Tx(); const r = int8(x); move(t).end(); return r; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "int8(x)", "start": 180, "end": 187, "related": [{ "at": "const t = new Tx();", "start": 150, "end": 169 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an error that only some types let out of a cleanup method is found in the instance",
+      "cases": [
+        {
+          "name": "a-division",
+          "source": [
+            "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { const r = this.v / this.v; } }",
+            "export function run(): int32 { const b = new Box<float64>(1.0); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-division-that-nobody-uses",
+          "source": [
+            "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { const r = this.v / this.v; } }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "with-a-handler",
+          "source": [
+            "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { try { const r = this.v / this.v; } catch (e) { } } }",
+            "export function run(): int32 { const b = new Box<int32>(0); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-division-of-floats",
+          "source": [
+            "class Box<T extends float32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { const r = this.v / this.v; } }",
+            "export function run(): int32 { const b = new Box<float64>(0.0); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "a handler is reached if one type can fail",
+      "cases": [
+        {
+          "name": "without-a-result",
+          "source": [
+            "export function f<T extends int32 | float64>(x: T, y: T): T { try { return x / y; } catch (e) { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 98, "end": 99, "related": [{ "at": "T", "start": 58, "end": 59 }] }
+          ]
+        },
+        {
+          "name": "a-handler-that-nothing-reaches",
+          "source": [
+            "function f<T extends float32 | float64>(x: T, y: T): T { try { return x / y; } catch (e) { } }",
+            "export function run(): float64 { return f(1.0, 4.0); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0.25 }]
+        },
+        {
+          "name": "a-divisor-that-the-instance-knows",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { const two: T = 2; try { return x / two; } catch (e) { return 9; } }",
+            "export function run(): int32[] { return [f(int32(8)), int32(f(int8(-8)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [4, -4] }]
+        }
+      ]
+    },
+    {
+      "rule": "a conversion can fail like a division",
+      "cases": [
+        {
+          "name": "in-a-cleanup-method-that-nobody-uses",
+          "source": [
+            "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { const v = int64(this.v); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "in-a-cleanup-method-of-the-other-type",
+          "source": [
+            "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { const v = int64(this.v); } }",
+            "export function run(): int32 { const b = new Box<int32>(1); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "caught-in-a-cleanup-method",
+          "source": [
+            "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { try { const v = int64(this.v); } catch { } } }",
+            "export function run(): int32 { const b = new Box<float64>(1.0e30); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "behind-a-handler-without-a-result",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): int64 { try { return int64(x); } catch { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 88, "end": 89, "related": [{ "at": "int64", "start": 45, "end": 50 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is owned ends before the handler in the instance that fails, and at the end of the block in the other one",
+      "cases": [
+        {
+          "name": "a-division-by-zero",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "function trace<T extends int32 | float64>(x: T): int32 { const log = new Shared<Log>(new Log()); try { const k = new K(log, 1); const j = new K(log, 2); const y = x / x; log.value.n.store(3); } catch { add(log, 4); } return log.value.n.load(); }",
+            "export function run(): int32[] { return [trace(int32(0)), trace(0.0)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [214, 321] }]
+        },
+        {
+          "name": "a-conversion-out-of-range",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "function trace<T extends int32 | float64>(x: T): int32 { const log = new Shared<Log>(new Log()); try { const k = new K(log, 1); const j = new K(log, 2); const y = int64(x); log.value.n.store(3); } catch { add(log, 4); } return log.value.n.load(); }",
+            "export function run(): int32[] { return [trace(1.0e30), trace(int32(1))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [214, 321] }]
+        }
+      ]
+    }
+  ]
+}

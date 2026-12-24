@@ -143,6 +143,7 @@ The finding that a call can retain a loan belongs to the caller. When the caller
 A function **keeps** an input if loans inside it can get to a place that outlives the call without the result saying so. Those places are:
 
 - a field of a `@reference` object, and the content of `Shared`, `Mutex` and `Atomic`,
+- a place behind an input, if the loan comes from inside another input, or from inside the same one but from another place,
 - an owned argument of a function value or an interface method, unless the origins of its result name every loan of this argument,
 - an owned argument of an external function that is declared to keep it,
 - a task or a sequence, which holds its inputs while it is suspended (part 9),
@@ -156,15 +157,17 @@ A kept value must not depend on anything:
 
 The second error is needed because the type says that the result carries the loans of `v`, and a caller of `f` trusts that. If the result does not name them, the caller has to give an independent value anyway, and the conversion is allowed.
 
-**In one body.** `verify/loans` looks at each entry of a kept value. An entry in storage of this body, or in the storage of an input that is a loan, is ORIGIN02. An entry that comes from a loan inside an input makes this body keep that input. A capture counts as an input of the arrow.
+**In one body.** `verify/loans` looks at each entry of a kept value. An entry in storage of this body, or in the storage of an input that is a loan, is ORIGIN02. An entry that comes from a loan inside an input makes this body keep that input. A capture counts as an input of the arrow. For a place behind an input the function only keeps an input whose loans the declaration does not show: a function, an interface value or a value whose type is a type argument, as in [part 9](09-concurrency.md), section 9. A declared loan is ORIGIN02 in the body.
 
 The mode of the input does not matter. A function that gets a view by read can copy it into a `@reference` object. 0.2.0 looks only at owned inputs, so there a loan of a local can get out through such a function. What a function keeps of an input that is a loan is something inside of what it refers to. A caller of a function value gives such an input as a loan of anything and expects it back. So a conversion of a function that keeps an input of this kind is always ORIGIN02, whatever its result names.
 
 **Over all bodies.** The graph in `verify/demands` has one node for each input of a function or an arrow, in each instance. It never takes part in the choice of an overload. Bodies add to it in any order: this input is kept, this input is kept if that one is, or a finding if that input is kept. After the last body `solve` goes back from the kept inputs over the calls. The rule about replaced receivers (03, section 5) uses the same graph: a node is a share there and an input here. Findings are reported in the order of the source.
 
+A method that supplies a function of an interface is compared with it in the same way as a function that is converted, for each pair of a class and an interface that the program shows. The receiver is its first input. A method that keeps `f` cannot supply a function whose result names `f`: the result says where its loans come from, and does not say that nobody else has them. The position is where the class names the interface.
+
 The conversion of an arrow is its `ClosureBuild`. The conversion of a declared function is its `FunctionReference`: `program` notes each one with its position while it collects the calls of a group, and adds the waiting finding after the bodies. The related position is the parameter.
 
-`Evidence` gets the questions `reference(type)`, whether objects of the class are shared, `inputCount(type)` and `input(type, position)` for a function type, and `parameter(body, position)` for the related position. External functions and built-in operations answer with `keeps(target, input)` in part 9.
+`Evidence` gets the questions `lasting(type)`, whether what is in a value of the type can be there after every loan, `inputCount(type)` and `input(type, position)` for a function type, and `parameter(body, position)` for the related position. External functions and built-in operations answer with `keeps(target, input)` in part 9.
 
 ## 9. Core, facts and evaluation
 
@@ -188,7 +191,8 @@ A moving arrow keeps the loans that its captured values contain. Returning it ne
 | ARROW01 | an arrow has the parameters that its expected type gives, or writes their types | typing/captures |
 | ARROW02 | an arrow does not leave with a change of a local, and a moving arrow has each captured value at its end | typing/callables, typing/captures, verify/ownership |
 | LOOP01, LOCAL01 | jumps and uninitialized names stop at the arrow | typing |
-| ACCESS01, MOVE02, ORIGIN02 | a capture is an ordinary use of the place | verify/loans, verify/ownership |
+| ACCESS01 | a capture is an ordinary use of the place | typing/transfers |
+| MOVE02, ORIGIN02 | the same | verify/loans, verify/ownership |
 | ORIGIN02 | what a function or an object keeps must live long enough | verify/retention |
 
 Differences from 0.2.0: a function keeps inputs of every mode (section 8). Taking an unfinished value into a closure gives only ARROW02, without the FINISH02 that follows from it. Returning an arrow that changes a local gives ARROW02, not ORIGIN02, because both hold and typing comes first. A closure whose release uses a loan cannot be returned (section 9). For `const k = move(j)` with a changing function in `j`, the related position is the declaration of `j`, not the arrow that was stored in it. A missing value or a hole is related to the name or the field, as without an arrow; 0.2.0 names the whole declaration or the use in the arrow. What a function or an object keeps is related to the declaration of the storage, not to the place where it was borrowed. Two arguments of one call that cannot be kept are two findings. ACCESS01 in an arrow relates to the whole parameter, as in a function.

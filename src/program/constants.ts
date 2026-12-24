@@ -1,11 +1,12 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../core/constant.js";
-import type { InstanceId } from "../core/key.js";
+import { type InstanceId, InstanceKey } from "../core/key.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { type ComputedText, computedText } from "../evaluate/computed.js";
 import { codeOf } from "../evaluate/frame.js";
 import { Machine } from "../evaluate/machine.js";
 import { Escaped, NeededConstant, NeededInstance, Produced, Prohibited, Refused, Trail } from "../evaluate/outcome.js";
@@ -19,21 +20,23 @@ import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import type { TypeId } from "../types/type-rows.js";
+import { noArguments, type TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
+import type { Scalar } from "../types/value.js";
 import type { Bodies } from "./bodies.js";
-import { Demand } from "./demand.js";
+import { Demand, demandGroup } from "./demand.js";
+import { uncontained } from "./groups.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
-import { type Asked, PrivateGroup, Reached } from "./private.js";
+import { type Asked, CallsAndClaims, OnlyCalls, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
-import { generic } from "./translation.js";
-import { Bounds } from "../typing/bounds.js";
-import { Results } from "./bounds.js";
+import { check, generic, request, symbolic } from "./translation.js";
+import { textField, typesField } from "../typing/computed.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
+import type { Waiting } from "./waiting.js";
 
 const plainData = "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function.";
 
@@ -60,6 +63,9 @@ function current(machine: Machine, source: Evaluation): NodeId {
     return code.body.rows.operations.at(id).origin.node;
 }
 
+// The function itself, not one of its applications.
+function definitionOf(id: DeclarationId): InstanceKey { return new InstanceKey(id, null, noArguments, null); }
+
 // A suspended machine owns its frames. No borrow of code, a type or a value survives a call of run.
 export class Execution {
     // The constant that the machine reached although its initializer is not checked, and the calls that led there.
@@ -67,24 +73,30 @@ export class Execution {
     sites: List<Span>;
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly requests: borrow<PrivateGroup, requests>;
-    private readonly bodies: borrow<Bodies, bodies>;
+    private bodies: mut<Bodies, bodies>;
+    // What the evaluation needs, in the order of the code.
+    private calls: mut<Demand, calls>;
     private rows: ProgramRows;
     private results: Values;
     private failed: PairIndex;
     private active: PairIndex;
     private work: List<Running>;
+    // The texts of `code`, each null after a finding.
+    private computed: List<ComputedText | null>;
 
-    constructor(bindings: Bindings, requests: PrivateGroup, bodies: Bodies, rows: owned<ProgramRows>) {
+    constructor(bindings: Bindings, requests: PrivateGroup, bodies: mut<Bodies>, calls: mut<Demand>, rows: owned<ProgramRows>) {
         this.bodies = bodies;
         this.missing = null;
         this.sites = createList<Span>();
         this.bindings = bindings;
+        this.calls = calls;
         this.requests = requests;
         this.results = new Values(rows.constants.count());
         this.rows = move(rows);
         this.failed = new PairIndex();
         this.active = new PairIndex();
         this.work = createList<Running>();
+        this.computed = createList<ComputedText | null>();
     }
 
     // An earlier request already paid for this value.
@@ -99,11 +111,33 @@ export class Execution {
         return true;
     }
 
-    refused(position: uint32): boolean { return this.failed.lookup(this.requests.whole(position), 0) !== null; }
+    // Also what failed for another group. That one has the finding.
+    refused(headers: Headers, position: uint32): boolean {
+        if (this.failed.lookup(this.requests.whole(position), 0) !== null) return true;
+        return this.requests.single(position) && headers.unanswered(this.requests.site(this.bindings, position));
+    }
 
     private name(position: uint32): Span {
+        const syntax = this.bindings.syntax();
         const site = this.requests.site(this.bindings, position);
-        return this.bindings.syntax().span(site);
+        return this.requests.isText(position) ? syntax.calleeSpan(site) : syntax.span(site);
+    }
+
+    // Where a request that failed is named. An operand of an initializer that waits for it belongs to the constant.
+    private place(headers: Headers, position: uint32): Span {
+        const owner = this.requests.at(position);
+        if (rowCount(this.work) === 0 || headers.module(owner) === null) return this.name(position);
+        return this.bindings.syntax().span(this.bindings.nameNode(owner));
+    }
+
+    // This request has no value, also not for another group. The findings since `before` are its own.
+    private fail(this: mut<Execution>, headers: mut<Headers>, position: uint32, before: uint32, reports: mut<Reports>): void {
+        this.failed.insert(position, 0, 0);
+        if (this.requests.single(position) && !reports.trying()) headers.refuseAnswer(this.requests.site(this.bindings, position));
+        const application = this.requests.application(position);
+        if (application === null) return;
+        application.attach(before, reports);
+        this.bodies.blame(application.key, before, reports);
     }
 
     // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.
@@ -126,8 +160,8 @@ export class Execution {
         return true;
     }
 
-    private start(this: mut<Execution>, headers: Headers, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
-        if (this.refused(position)) return false;
+    private start(this: mut<Execution>, headers: mut<Headers>, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
+        if (this.refused(headers, position)) return false;
         if (this.supply(headers, position)) return true;
         const whole = this.requests.whole(position);
         if (whole !== position) return this.start(headers, whole, site, reports);
@@ -143,7 +177,7 @@ export class Execution {
             if (!this.trace(headers, prior, position, trail, reports)) return false;
             const before = reports.findingCount();
             reports.report(failure(this.bindings.syntax(), primary, trail, null));
-            if (application !== null) application.attach(before, reports);
+            this.fail(headers, position, before, reports);
             return false;
         }
         appendRow(this.work, new Running(position));
@@ -162,6 +196,7 @@ export class Execution {
         return false;
     }
 
+    // Those that waited have no value here. In another group they can have one, if only a constant was missing.
     private discard(this: mut<Execution>, evaluations: mut<Evaluations>): void {
         while (rowCount(this.work) !== 0) {
             const pending = popRow(this.work);
@@ -171,80 +206,77 @@ export class Execution {
         }
     }
 
-    private checked(headers: Headers, position: uint32, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
-        return this.requests.checked(position, bounds, reports);
-    }
-
-    // The function that failed can have a bound that is wrong for every call.
-    private helper(headers: Headers, done: Running, result: Escaped, reports: mut<Reports>): boolean {
+    // What failed can be wrong with the values that are there by now. Then this stands instead of the failure.
+    private again(this: mut<Execution>, headers: mut<Headers>, done: Running, result: Escaped, reports: mut<Reports>): boolean {
         const trail = done.machine.trail(result.trail);
         if (trail.count() === 0) return true;
         const node = trail.at(0).node;
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
+        const before = reports.findingCount();
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
-            if (node.position < this.bindings.definition(id).position || node.position >= this.bindings.extent(id)) continue;
-            if (!this.bodies.has(id) || generic(this.bindings, headers, id)) continue;
-            return bounds.check(this.bodies.source(id).rows(), reports);
+            if (!this.contains(id, node)) continue;
+            const definition = definitionOf(id);
+            if (this.bodies.blamed(definition)) return false;
+            const start = reports.findingCount();
+            if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
+            else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
+            this.bodies.blame(definition, start, reports);
         }
-        return true;
+        const failed = trail.instance ?? rootAt(this.requests, done.position);
+        if (reports.findingCount() === before && this.application(headers, failed, reports)) return false;
+        // The code of an operand in a cleanup method is not a part of the method.
+        const calls = done.position < this.requests.count() ? trail.count() : trail.count() - 1;
+        for (let i: uint32 = 0; i < calls && reports.findingCount() === before; i += 1) {
+            if (this.uncontained(trail.at(i).node, reports)) return false;
+        }
+        return !reports.stopped() && reports.findingCount() === before;
     }
 
-    bounds(headers: Headers, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const syntax = this.bindings.syntax();
-        if (!this.bodies.bounds(new Bounds(syntax, headers.types(), results), reports)) return false;
-        for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
-            const owner = this.requests.application(i);
-            if (owner === null || owner.first !== i) continue;
-            const applied = new Results(this.requests, this.rows, this.results, i + 1);
-            const bounds = new Bounds(syntax, headers.types(), applied);
-            const before = reports.findingCount();
-            if (bounds.check(this.bodies.source(owner.key.declaration).rows(), reports)) continue;
-            owner.attach(before, reports);
+    private contains(id: DeclarationId, node: NodeId): boolean {
+        return node.position >= this.bindings.definition(id).position && node.position < this.bindings.extent(id);
+    }
+
+    // An instance can say what is wrong where its definition cannot. True if this one has said it before.
+    private application(this: mut<Execution>, headers: mut<Headers>, failed: InstanceId, reports: mut<Reports>): boolean {
+        // The operands of a function have its key.
+        const key = this.calls.key(failed.position);
+        const id = this.calls.instance(key);
+        if (id === null || !generic(this.bindings, headers, key.declaration) || symbolic(this.bindings, headers, key)) return false;
+        if (this.bodies.blamed(key)) return true;
+        const start = reports.findingCount();
+        this.bodies.review(headers, this.calls, id.position, reports);
+        this.bodies.blame(key, start, reports);
+        return false;
+    }
+
+    // The error came out of this cleanup method. True if it was said before.
+    private uncontained(this: mut<Execution>, node: NodeId, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < this.calls.count(); i += 1) {
+            const id = this.calls.at(i);
+            if (!this.calls.layouts.hooked(id) || !this.contains(id, node)) continue;
+            const definition = definitionOf(id);
+            if (this.bodies.blamed(definition)) return true;
+            const start = reports.findingCount();
+            reports.report(uncontained(this.calls, id));
+            this.bodies.blame(definition, start, reports);
             return false;
         }
-        return true;
+        return false;
     }
 
-    // A module that supplies a required generic operand is responsible for its own faults.
-    private boundary(position: uint32): uint32 {
-        if (this.requests.application(position) !== null) return rowCount(this.work);
-        for (let i = rowCount(this.work); i > 0; i -= 1) {
-            if (this.requests.application(rowAt(this.work, i - 1).position) !== null) return i;
-        }
-        return 0;
-    }
-
-    private stopped(this: mut<Execution>, headers: Headers, evaluations: Evaluations, done: Running,
-        result: Prohibited | Escaped | Refused, reports: mut<Reports>): boolean {
+    private stopped(this: mut<Execution>, headers: mut<Headers>, evaluations: Evaluations, done: Running,
+        result: Prohibited | Escaped | Refused, reports: mut<Reports>): void {
         const position = done.position;
-        this.failed.insert(position, 0, 0);
-        if (is<Escaped>(result) && !(this.checked(headers, position, reports) && this.helper(headers, done, result, reports))) return false;
-        const application = this.requests.application(position);
+        const named = !is<Escaped>(result) || this.again(headers, done, result, reports);
         const before = reports.findingCount();
-        const first = this.boundary(position);
-        if (is<Escaped>(result) && first < rowCount(this.work)) {
-            const primary = this.name(rowAt(this.work, first).position);
-            let trail = new Trail();
-            const here = done.machine.trail(result.trail);
-            for (let i: uint32 = 0; i < here.count(); i += 1) trail.add(here.at(i));
-            if (!this.trace(headers, first, position, trail, reports)) return false;
-            reports.report(failure(this.bindings.syntax(), primary, trail, result));
-        } else {
+        if (named) {
             const syntax = this.bindings.syntax();
-            const owner = this.requests.at(position);
-            const demanded = rowCount(this.work) !== 0 && headers.module(owner) !== null;
-            const site = demanded ? syntax.span(this.bindings.nameNode(owner)) : this.name(position);
+            const site = this.place(headers, position);
             const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
             if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
             else reports.report(move(blocked));
         }
-        if (application !== null) application.attach(before, reports);
-        return false;
+        this.fail(headers, position, before, reports);
     }
 
     private step(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
@@ -261,14 +293,23 @@ export class Execution {
             const read = current(active.machine, input);
             return this.start(headers, result.constant.position, read, reports);
         }
-        const primary = this.name(rowAt(this.work, 0).position);
         const done = popRow(this.work);
         this.active.pop();
-        if (!is<Produced>(result)) return this.stopped(headers, evaluations, done, result, reports);
-        if (result.type === null) {
-            reports.report(Finding.plain(issueCONST03, site, null));
-            this.failed.insert(position, 0, 0);
+        const before = reports.findingCount();
+        if (!is<Produced>(result)) {
+            this.stopped(headers, evaluations, done, result, reports);
             return false;
+        }
+        // Nothing of an AST leaves the compiler, also not a reference to a type.
+        const text = this.requests.isText(position);
+        if (result.type === null || (!text && headers.leadsToAst(this.bindings, result.type))) {
+            reports.report(Finding.plain(issueCONST03, site, null));
+            this.fail(headers, position, before, reports);
+            return false;
+        }
+        if (text) {
+            appendRow<ComputedText | null>(this.computed, computedText(done.machine, headers.types(), result, textField, typesField));
+            return true;
         }
         const first = this.rows.constants.count();
         let output = new Writer(this.rows, headers.types());
@@ -277,13 +318,14 @@ export class Execution {
             const node = this.bindings.definition(id);
             const data = syntax.production(node);
             if (is<Prohibited>(value) && value.trail === null && is<ModuleConstant>(data)) {
-                reports.report(Finding.hinted(issueCONST03, primary, syntax.span(data.value.of(node)), plainData));
+                reports.report(Finding.hinted(issueCONST03, this.place(headers, position), syntax.span(data.value.of(node)), plainData));
             } else evaluations.failed(syntax, site, done.machine, value, reports);
-            this.failed.insert(position, 0, 0);
+            this.fail(headers, position, before, reports);
             return false;
         }
         this.results.ready.insert(position, 0, value.position);
         if (position >= this.requests.count()) {
+            this.note(headers, position, value);
             // The parts of an object or an array need rows in the program.
             if (!is<AggregateConstant | FilledConstant>(this.rows.constants.at(value))) {
                 this.results.hide(first, this.rows.constants.count());
@@ -295,13 +337,30 @@ export class Execution {
         return true;
     }
 
+    private scalar(value: ConstantId): Scalar | null {
+        const row = this.rows.constants.at(value);
+        return is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean)) ? row.value : null;
+    }
+
+    // An operand of a generic function has a value for each application. Every other one has this one value.
+    private note(this: mut<Execution>, headers: mut<Headers>, position: uint32, value: ConstantId): void {
+        const scalar = position === this.requests.end() ? null : this.scalar(value);
+        if (scalar === null) return;
+        if (this.requests.application(position) !== null) {
+            this.calls.answers.learn(position, scalar.bits);
+            return;
+        }
+        const term = headers.editTypes().constant(scalar);
+        headers.learn(this.requests.site(this.bindings, position), term);
+    }
+
     // A scalar is an answer for every later request.
     private answer(headers: mut<Headers>, id: DeclarationId, value: ConstantId): void {
-        const row = this.rows.constants.at(value);
-        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return;
+        const scalar = this.scalar(value);
+        if (scalar === null) return;
         // A pattern without a scalar for each name is evaluated for each request that comes to it.
         if (headers.term(id) !== null) return;
-        const term = headers.editTypes().constant(row.value);
+        const term = headers.editTypes().constant(scalar);
         headers.answer(id, term);
     }
 
@@ -326,7 +385,7 @@ export class Execution {
     // Runs one request, and everything that it reads.
     private request(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): boolean {
-        if (this.results.ready.lookup(position, 0) !== null || this.refused(position)) return true;
+        if (this.results.ready.lookup(position, 0) !== null || this.refused(headers, position)) return true;
         const name = this.requests.site(this.bindings, position);
         if (!this.start(headers, position, name, reports)) return false;
         while (rowCount(this.work) !== 0) {
@@ -336,14 +395,31 @@ export class Execution {
         return true;
     }
 
+    // Computes the texts of a round in their order. False if the work is refused.
+    texts(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, count: uint32, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const position = this.requests.text(i);
+            this.request(headers, evaluations, position, reports);
+            if (reports.stopped()) return false;
+            if (this.missing !== null) throw new Error("Missing constant of a text");
+            if (rowCount(this.computed) === i) appendRow<ComputedText | null>(this.computed, null);
+        }
+        return true;
+    }
+
+    takeTexts(this: owned<Execution>): List<ComputedText | null> {
+        const empty = createList<ComputedText | null>();
+        const found = move(this.computed);
+        this.computed = move(empty);
+        return move(found);
+    }
+
     // The scalar of one request. Null if it has none, was refused, or reached a constant that is missing here.
     ask(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): TypeId | null {
-        if (!this.request(headers, evaluations, position, reports) || this.refused(position)
-            || !this.checked(headers, position, reports)) return null;
-        const row = this.rows.constants.at(this.results.value(position));
-        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return null;
-        return headers.editTypes().constant(row.value);
+        if (!this.request(headers, evaluations, position, reports) || this.refused(headers, position)) return null;
+        const scalar = this.scalar(this.results.value(position));
+        return scalar === null ? null : headers.editTypes().constant(scalar);
     }
 
     private outlined(position: uint32): boolean {
@@ -373,9 +449,6 @@ export class Execution {
         if (!this.requested(headers, evaluations, false, reports)) return false;
         this.results.close(this.rows.constants.count());
         if (!this.requested(headers, evaluations, true, reports)) return false;
-        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            if (!this.refused(i) && !this.checked(headers, i, reports)) return false;
-        }
         return !reports.hasErrors();
     }
 
@@ -399,6 +472,17 @@ export class Execution {
     }
 }
 
+// What a refused project still has: the functions that its constants can run, and whether the forms of its modules were compared.
+export class Remains {
+    readonly helpers: IdList<Declaration>;
+    readonly formed: boolean;
+
+    constructor(helpers: owned<IdList<Declaration>>, formed: boolean) {
+        this.helpers = move(helpers);
+        this.formed = formed;
+    }
+}
+
 export class Constants {
     requests: Initializers;
     evaluations: Evaluations;
@@ -408,34 +492,54 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
-    // What the constants of a refused project say for themselves. `formed`: the forms of its modules were compared.
-    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, formed: boolean,
-        reports: mut<Reports>): void {
-        let demand = new Demand(bindings, false);
+    // The texts of one round of `code`, each null after a finding. Null if none of them can run.
+    texts(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reached: Reached,
+        reports: mut<Reports>): List<ComputedText | null> | null {
+        let demand = new Demand(bindings, demandGroup);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), new IdList<Declaration>(), bodies.applied());
         const nothing: Asked | null = null;
-        let group = new PrivateGroup(this.requests, reached, nothing);
+        let group = new PrivateGroup(bindings, this.requests, reached, nothing);
+        if (!group.verify(headers, bodies, demand, code, reports)) return null;
+        let execution = new Execution(bindings, group, bodies, demand, move(code));
+        return execution.texts(headers, this.evaluations, group.textCount(), reports) ? move(execution).takeTexts() : null;
+    }
+
+    // What the constants of a refused project say for themselves.
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, left: Remains,
+        reports: mut<Reports>): void {
+        let demand = new Demand(bindings, demandGroup);
+        let code = new ProgramRows();
+        let helpers = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
+        const applied = requestsIn(bindings, headers, helpers);
+        const reached = new Reached(this.requests.ready(), move(helpers), applied, createList<Waiting>(), new OnlyCalls());
+        const nothing: Asked | null = null;
+        let group = new PrivateGroup(bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return;
-        let execution = new Execution(bindings, group, bodies, move(code));
+        let execution = new Execution(bindings, group, bodies, demand, move(code));
         execution.evaluate(headers, this.evaluations, reports);
-        if (formed && !reports.stopped()) execution.forms(headers, reports);
+        if (left.formed && !reports.stopped()) execution.forms(headers, reports);
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
-        let calls = new Demand(demand.bindings, false);
+        let calls = new Demand(demand.bindings, demandGroup);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied());
+        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), createList<Waiting>(), new CallsAndClaims());
         const nothing: Asked | null = null;
-        let group = new PrivateGroup(this.requests, reached, nothing);
+        let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, calls, code, reports)) return false;
-        if (group.end() === 0) return true;
-        let execution = new Execution(demand.bindings, group, bodies, move(code));
+        if (group.end() === 0) {
+            bodies.settle();
+            return true;
+        }
+        let execution = new Execution(demand.bindings, group, bodies, calls, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
-        if (!execution.bounds(headers, reports) || !execution.forms(headers, reports)) return false;
+        if (!execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers, rows);
+        if (!this.requests.review(demand.bindings, headers, reports)) return false;
+        bodies.settle();
         return true;
     }
 }

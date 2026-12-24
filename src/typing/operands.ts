@@ -1,9 +1,10 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue } from "../names/symbol.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue, QuotedValue } from "../names/symbol.js";
 import { PatternText } from "../patterns/pattern.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
@@ -14,7 +15,8 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
 import { opAdd } from "../syntax/operators.js";
 import { TextLiteral } from "../syntax/production.js";
 import { Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../types/domains.js";
-import { arithmeticFails, unaryFails } from "../types/faults.js";
+import { unaryFails } from "../types/faults.js";
+import { OpenNumber, OpenOperation } from "../types/open-numbers.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -22,7 +24,7 @@ import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, OpenCalculation, Present, QuotedRead, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
 import { faulty, invalidOperand, term } from "./findings.js";
 import { join, joins, sound } from "./joining.js";
@@ -31,9 +33,13 @@ import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
 import { noArguments, type TypeRow } from "../types/type-rows.js";
-import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
+import { decisive } from "./static.js";
+import { CallableHeader, ClassHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
-import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+import { arithmetic, ArithmeticRequest, binaryOperator, canFail, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+
+const onlyCalled = "A function with an ast parameter can only be called. Each call gives it another body.";
+const calledOnly = "`code` is not a value. It can only be called.";
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -57,14 +63,16 @@ export class Request implements ImplicitlyCopyable {
     number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const types = context.headers.types();
         const expected = this.expected;
-        const target = expected !== null && (types.kind(expected).numeric() || types.kind(expected).same(kindUnion))
+        const target = expected !== null && (types.numbers(expected) !== null || types.kind(expected).same(kindUnion))
             ? expected : null;
         const syntax = context.bindings.syntax();
         const scalar = fitNumber(syntax, types, this.node, target, reports);
         if (is<Unfit>(scalar)) {
-            const place = target ?? types.existingPrimitive(scalar.spelling === "Float" ? kindFloat64 : kindInt32);
+            const member = scalar.member;
+            const place = member !== null ? types.existingPrimitive(new Kind(member)) : target ?? types.existingPrimitive(scalar.spelling === "Float" ? kindFloat64 : kindInt32);
             reports.report(Finding.difference(scalar.code, syntax.span(this.node), null, term(context, place), scalar.spelling));
         }
+        if (is<OpenNumber>(scalar)) return rows.expression(this.node, scalar.type, scalar);
         if (!is<Scalar>(scalar)) return faulty(context, rows, this.node);
         return rows.expression(this.node, types.existingPrimitive(scalar.kind), scalar);
     }
@@ -76,7 +84,6 @@ export class Request implements ImplicitlyCopyable {
             return rows.expression(this.node, type, data);
         }
         const types = context.headers.types();
-        const syntax = context.bindings.syntax();
         if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
             return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
@@ -88,9 +95,19 @@ export class Request implements ImplicitlyCopyable {
             const self = receiver(context, rows, this.node, reports);
             return self === null ? faulty(context, rows, this.node) : self;
         }
+        return this.name(context, rows, reports);
+    }
+
+    private name(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         if (!context.bindings.named(this.node)) throw new Error("Expected a name");
+        const types = context.headers.types();
+        const syntax = context.bindings.syntax();
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
+        if (is<CoreDeclaration>(value) && value.isCodeOperation()) {
+            reports.report(Finding.hinted(issueCODE01, syntax.span(this.node), null, calledOnly));
+            return faulty(context, rows, this.node);
+        }
         if (is<CoreDeclaration | NamespaceValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);
@@ -109,6 +126,12 @@ export class Request implements ImplicitlyCopyable {
             const name = syntax.span(context.bindings.nameNode(value.owner));
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
             return faulty(context, rows, this.node);
+        }
+        if (is<QuotedValue>(value)) {
+            const quoted = context.bindings.quotedClass();
+            const header = quoted === null ? null : context.headers.at(quoted);
+            if (!is<ClassHeader>(header)) throw new Error("Missing class of a quoted arrow");
+            return rows.expression(this.node, header.type, new QuotedRead(value.position));
         }
         const local = rows.locals.resolve(value);
         if (local === null) {
@@ -132,6 +155,7 @@ export class Request implements ImplicitlyCopyable {
         const header = context.headers.at(value.owner);
         if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
         const known = term === null ? null : context.headers.types().staticValue(term);
+        if (term === null && decisive(context.headers.types(), header.type)) rows.awaiting = true;
         const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
         return rows.expression(this.node, header.type, read);
     }
@@ -145,6 +169,11 @@ export class Request implements ImplicitlyCopyable {
         const header = context.headers.at(family.first);
         if (!is<CallableHeader>(header)) return faulty(context, rows, this.node);
         const syntax = context.bindings.syntax();
+        if (family.count() === 1 && context.bindings.quotedCount(family.first) !== 0) {
+            const name = syntax.span(context.bindings.nameNode(family.first));
+            reports.report(Finding.hinted(issueAST05, syntax.span(this.node), name, onlyCalled));
+            return faulty(context, rows, this.node);
+        }
         // Only one declaration without type parameters is a value.
         if (family.count() !== 1 || typeParameterCount(syntax, context.bindings.definition(family.first)) !== 0) {
             const name = syntax.span(context.bindings.nameNode(family.first));
@@ -178,6 +207,10 @@ export class Request implements ImplicitlyCopyable {
         const request = new ArithmeticRequest(this.node, operator, this.expected, this.checked);
         const operation = arithmetic(context, request, operand, null, reports);
         if (operation === null) return faulty(context, rows, this.node);
+        if (is<OpenOperation>(operation)) {
+            const open = new OpenCalculation(operation, input, null, canFail(types, operation, null, null));
+            return rows.expression(this.node, operation.type, open);
+        }
         const result = types.existingPrimitive(new Kind(operation.domain));
         const fails = unaryFails(operation, rows.known.bits(rows.expressions, input));
         return rows.expression(this.node, result, new UnaryCalculation(operation, input, fails));
@@ -215,6 +248,10 @@ export class Operands implements ImplicitlyCopyable {
         const subject = equality(context, first, second, reports);
         if (subject === null) return faulty(context, rows, node);
         const relation = equal ? relationEqual : relationNotEqual;
+        if (is<Id<TypeRow>>(subject)) {
+            const operation = new OpenOperation(relation, subject, false);
+            return rows.expression(node, logical, new OpenCalculation(operation, this.left, this.right, false));
+        }
         return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
     }
 
@@ -256,13 +293,19 @@ export class Operands implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return faulty(context, rows, node);
         }
+        const left = rows.known.bits(rows.expressions, this.left);
+        const right = rows.known.bits(rows.expressions, this.right);
+        // A comparison cannot fail.
+        const fails = relation === null && canFail(types, operation, left, right);
+        if (is<OpenOperation>(operation)) {
+            const open = relation === null ? operation : new OpenOperation(relation, operation.type, false);
+            const type = relation === null ? operation.type : logical;
+            return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, fails));
+        }
         if (relation !== null) {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
         const result = types.existingPrimitive(new Kind(operation.domain));
-        const left = rows.known.bits(rows.expressions, this.left);
-        const right = rows.known.bits(rows.expressions, this.right);
-        const fails = arithmeticFails(operation, left, right);
         return rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
     }
 

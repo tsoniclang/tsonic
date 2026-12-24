@@ -1,5 +1,5 @@
 import { RoutineRole, ContractRole, ParameterRole, ModuleAction, LinkRole, routineRequirement } from "./declaration-roles.js";
-import { Error, type ImplicitlyCopyable, is } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
 import type { FunctionModifier } from "./modifier.js";
 
@@ -110,6 +110,25 @@ export class ModuleConstant implements ImplicitlyCopyable {
     }
 }
 
+// The arrow of a text of `code`. It is a definition without a name. `names` has the type parameters that the text writes, and
+// behind these `own` ones those of the function around.
+export class ComputedFunction implements ImplicitlyCopyable {
+    readonly names: Child | null;
+    readonly own: uint32;
+    readonly parameters: Siblings;
+    readonly annotation: Child | null;
+    // An expression or a block.
+    readonly body: Child;
+
+    constructor(names: Child | null, own: uint32, parameters: Siblings, annotation: Child | null, body: Child) {
+        this.names = names;
+        this.own = own;
+        this.parameters = parameters;
+        this.annotation = annotation;
+        this.body = body;
+    }
+}
+
 export class Constructor implements ImplicitlyCopyable {
     readonly name: Child;
     readonly parameters: Siblings;
@@ -200,4 +219,4 @@ export function externalOperation(data: Routine | Constructor): boolean {
 }
 
 export type Declaration = Routine | Contract | TypeAlias | ModuleConstant | Constructor | Field | Parameter
-    | ModuleList | Link | OperatorKey | Decorator;
+    | ModuleList | Link | OperatorKey | Decorator | ComputedFunction;

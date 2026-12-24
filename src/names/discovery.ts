@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { issueLINK01, issueLINK07, issueLINK09 } from "../diagnostics/codes.js";
 import { Counter } from "../diagnostics/counter.js";
 import { budgetWork, chargeResolution } from "../diagnostics/dimensions.js";
@@ -20,7 +20,7 @@ import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
 import { compareUnits, Syntax } from "../syntax/tree.js";
 import { AmbientModule } from "./ambient.js";
 import type { Closure, ModuleTarget } from "./closure.js";
-import { indexedName, languageModule } from "./language.js";
+import { languageModule, type LanguageParts, mentionedParts } from "./language.js";
 import { Outline } from "./outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
@@ -219,11 +219,19 @@ export class Discovery {
             const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
             closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)));
         }
+        // The numbers of a program follow from the order of its roots, so the order in which the caller names them does not count.
+        let chosen = zeros(count);
         for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
-            closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
+            const position = ranks.at(this.visits.at(this.roots.at(index).position) - 1);
+            const times = chosen.at(position) + 1;
+            chosen.replace(position, times);
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            for (let time: uint32 = 0; time < chosen.at(position); time += 1) closure.roots.append(position);
         }
         let files = ordered(this.files, order);
-        if (mentionsIndexed(files)) appendRow(files, languageFile(catalog.count()));
+        const parts = mentionedParts(files);
+        if (!parts.empty()) appendRow(files, languageFile(parts, catalog.count()));
         return new Syntax(move(files), move(items));
     }
 
@@ -257,21 +265,13 @@ export class Discovery {
     }
 }
 
-// Whether a name can lead to `Indexed` of the language. The resolver decides whether one does.
-function mentionsIndexed(files: List<ParsedFile>): boolean {
-    for (let position: uint32 = 0; position < rowCount(files); position += 1) {
-        if (rowAt(files, position).rows.words.lookup(indexedName) !== null) return true;
-    }
-    return false;
-}
-
 // The limits of the project are about its own sources, and this one never changes.
-function languageFile(position: uint32): ParsedFile {
-    const most: uint32 = 1000;
+function languageFile(parts: LanguageParts, position: uint32): ParsedFile {
+    const most: uint32 = 10_000;
     const limits = new ProjectLimits(new SourceLimits(1, 0xffff_ffff, most, 0), new AnalysisLimits(maximumNesting, most, 0),
         new EvaluationLimits(0, 0, 0));
     let reports = new Reports(limits, new Counter(budgetWork, most));
-    const file = parseModule(languageModule(position), reports);
+    const file = parseModule(languageModule(parts, position), reports);
     if (file === null || !file.complete()) throw new Error("Invalid source of the language");
     return move(file);
 }

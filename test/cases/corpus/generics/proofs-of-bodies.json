@@ -1,0 +1,394 @@
+{
+  "rules": [
+    {
+      "rule": "what is proved in one body says nothing about another one: the function comes before its arrow",
+      "cases": [
+        {
+          "name": "division-the-function-comes-before-its-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const y = x / N; const g: (v: int32) => int32 = v => 1 / v; try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const y = x / m; const g: (v: int32) => int32 = v => 1 / v; try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "remainder-the-function-comes-before-its-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const y = x % N; const g: (v: int32) => int32 = v => 1 % v; try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const y = x % m; const g: (v: int32) => int32 = v => 1 % v; try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "checked-sum-the-function-comes-before-its-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const y = checked(N + 1); const g: (v: int32) => int32 = v => checked(v + 1); try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const y = checked(m + 1); const g: (v: int32) => int32 = v => checked(v + 1); try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(2147483647); }",
+            "export function plain(): int32 { return ordinary(2147483647); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "conversion-the-function-comes-before-its-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const y = int32(checked(int8(N))); const g: (v: int32) => int32 = v => int32(checked(int8(v))); try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const y = int32(checked(int8(m))); const g: (v: int32) => int32 = v => int32(checked(int8(v))); try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(300); }",
+            "export function plain(): int32 { return ordinary(300); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "negation-the-function-comes-before-its-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const y = checked(-N); const g: (v: int32) => int32 = v => checked(-v); try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const y = checked(-m); const g: (v: int32) => int32 = v => checked(-v); try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(-2147483648); }",
+            "export function plain(): int32 { return ordinary(-2147483648); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: the arrow stands before the operation of the function",
+      "cases": [
+        {
+          "name": "division-the-arrow-stands-before-the-operation-of-the-function",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => 1 / v; const y = x / N; try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => 1 / v; const y = x / m; try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "remainder-the-arrow-stands-before-the-operation-of-the-function",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => 1 % v; const y = x % N; try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => 1 % v; const y = x % m; try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "checked-sum-the-arrow-stands-before-the-operation-of-the-function",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => checked(v + 1); const y = checked(N + 1); try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => checked(v + 1); const y = checked(m + 1); try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(2147483647); }",
+            "export function plain(): int32 { return ordinary(2147483647); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "conversion-the-arrow-stands-before-the-operation-of-the-function",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => int32(checked(int8(v))); const y = int32(checked(int8(N))); try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => int32(checked(int8(v))); const y = int32(checked(int8(m))); try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(300); }",
+            "export function plain(): int32 { return ordinary(300); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "negation-the-arrow-stands-before-the-operation-of-the-function",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => checked(-v); const y = checked(-N); try { return g(x) + y; } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => checked(-v); const y = checked(-m); try { return g(x) + y; } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(-2147483648); }",
+            "export function plain(): int32 { return ordinary(-2147483648); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow after an arrow",
+      "cases": [
+        {
+          "name": "division-an-arrow-after-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => v / N; const g: (v: int32) => int32 = v => 1 / v; try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => v / m; const g: (v: int32) => int32 = v => 1 / v; try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "remainder-an-arrow-after-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => v % N; const g: (v: int32) => int32 = v => 1 % v; try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => v % m; const g: (v: int32) => int32 = v => 1 % v; try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "checked-sum-an-arrow-after-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => checked(N + 1); const g: (v: int32) => int32 = v => checked(v + 1); try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => checked(m + 1); const g: (v: int32) => int32 = v => checked(v + 1); try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(2147483647); }",
+            "export function plain(): int32 { return ordinary(2147483647); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "conversion-an-arrow-after-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => int32(checked(int8(N))); const g: (v: int32) => int32 = v => int32(checked(int8(v))); try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => int32(checked(int8(m))); const g: (v: int32) => int32 = v => int32(checked(int8(v))); try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(300); }",
+            "export function plain(): int32 { return ordinary(300); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "negation-an-arrow-after-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => checked(-N); const g: (v: int32) => int32 = v => checked(-v); try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => checked(-m); const g: (v: int32) => int32 = v => checked(-v); try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(-2147483648); }",
+            "export function plain(): int32 { return ordinary(-2147483648); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow before an arrow",
+      "cases": [
+        {
+          "name": "division-an-arrow-before-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => 1 / v; const h: (v: int32) => int32 = v => v / N; try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => 1 / v; const h: (v: int32) => int32 = v => v / m; try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "remainder-an-arrow-before-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => 1 % v; const h: (v: int32) => int32 = v => v % N; try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => 1 % v; const h: (v: int32) => int32 = v => v % m; try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "checked-sum-an-arrow-before-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => checked(v + 1); const h: (v: int32) => int32 = v => checked(N + 1); try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => checked(v + 1); const h: (v: int32) => int32 = v => checked(m + 1); try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(2147483647); }",
+            "export function plain(): int32 { return ordinary(2147483647); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "conversion-an-arrow-before-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => int32(checked(int8(v))); const h: (v: int32) => int32 = v => int32(checked(int8(N))); try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => int32(checked(int8(v))); const h: (v: int32) => int32 = v => int32(checked(int8(m))); try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(300); }",
+            "export function plain(): int32 { return ordinary(300); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "negation-an-arrow-before-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const g: (v: int32) => int32 = v => checked(-v); const h: (v: int32) => int32 = v => checked(-N); try { return g(x) + h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const g: (v: int32) => int32 = v => checked(-v); const h: (v: int32) => int32 = v => checked(-m); try { return g(x) + h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(-2147483648); }",
+            "export function plain(): int32 { return ordinary(-2147483648); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow in an arrow",
+      "cases": [
+        {
+          "name": "division-an-arrow-in-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const y = v / N; const g: (w: int32) => int32 = w => 1 / w; return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const y = v / m; const g: (w: int32) => int32 = w => 1 / w; return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "remainder-an-arrow-in-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const y = v % N; const g: (w: int32) => int32 = w => 1 % w; return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const y = v % m; const g: (w: int32) => int32 = w => 1 % w; return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "checked-sum-an-arrow-in-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const y = checked(N + 1); const g: (w: int32) => int32 = w => checked(w + 1); return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const y = checked(m + 1); const g: (w: int32) => int32 = w => checked(w + 1); return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(2147483647); }",
+            "export function plain(): int32 { return ordinary(2147483647); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "conversion-an-arrow-in-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const y = int32(checked(int8(N))); const g: (w: int32) => int32 = w => int32(checked(int8(w))); return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const y = int32(checked(int8(m))); const g: (w: int32) => int32 = w => int32(checked(int8(w))); return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(300); }",
+            "export function plain(): int32 { return ordinary(300); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "negation-an-arrow-in-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const y = checked(-N); const g: (w: int32) => int32 = w => checked(-w); return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const y = checked(-m); const g: (w: int32) => int32 = w => checked(-w); return g(v) + y; }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(-2147483648); }",
+            "export function plain(): int32 { return ordinary(-2147483648); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        }
+      ]
+    },
+    {
+      "rule": "what is proved in one body says nothing about another one: an arrow around an arrow",
+      "cases": [
+        {
+          "name": "division-an-arrow-around-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w / N; return 1 / v + g(v); }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w / m; return 1 / v + g(v); }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "remainder-an-arrow-around-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w % N; return 1 % v + g(v); }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w % m; return 1 % v + g(v); }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(0); }",
+            "export function plain(): int32 { return ordinary(0); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "checked-sum-an-arrow-around-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => checked(N + 1); return checked(v + 1) + g(v); }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => checked(m + 1); return checked(v + 1) + g(v); }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(2147483647); }",
+            "export function plain(): int32 { return ordinary(2147483647); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "conversion-an-arrow-around-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => int32(checked(int8(N))); return int32(checked(int8(v))) + g(v); }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => int32(checked(int8(m))); return int32(checked(int8(v))) + g(v); }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(300); }",
+            "export function plain(): int32 { return ordinary(300); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        },
+        {
+          "name": "negation-an-arrow-around-an-arrow",
+          "source": [
+            "function generic<N extends comptime<int32>>(x: int32): int32 { const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => checked(-N); return checked(-v) + g(v); }; try { return h(x); } catch { return 77; } }",
+            "function ordinary(x: int32): int32 { const m: int32 = 2; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => checked(-m); return checked(-v) + g(v); }; try { return h(x); } catch { return 77; } }",
+            "export function run(): int32 { return generic<2>(-2147483648); }",
+            "export function plain(): int32 { return ordinary(-2147483648); }"
+          ],
+          "library": true,
+          "accepted": ["run", "plain"],
+          "calls": [{ "call": "run", "gives": 77 }, { "call": "plain", "gives": 77 }]
+        }
+      ]
+    }
+  ]
+}

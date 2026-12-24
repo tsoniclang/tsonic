@@ -126,27 +126,7 @@ The name stays at this place. `cell = 5` changes the number there, and nothing m
 
 ## A place that may be missing
 
-A place is always there. There is no `borrow<T> | null`.
-
-```ts fails SIG08
-class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
-
-export class People {
-    private byName: Map<string, Address>;
-    constructor() { this.byName = new Map<string, Address>(); }
-
-    find(name: string): borrow<Address, this> | null {
-        return this.byName.has(name) ? this.byName[name] : null;
-    }
-}
-```
-
-```errors
-find(name: string): borrow<Address, this> | null {
-                    ^ SIG08 This access convention is invalid in this position.
-```
-
-Give the test and the place in two methods.
+A loan for reading can be `null`. The type is `borrow<T | null>`.
 
 ```ts run example() = [7, 0]
 class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
@@ -156,12 +136,16 @@ class People {
     constructor() { this.byName = new Map<string, Address>(); }
 
     add(this: mut<People>, name: string, address: owned<Address>): void { this.byName.set(name, move(address)); }
-    has(name: string): boolean { return this.byName.has(name); }
-    of(name: string): borrow<Address, this> { return this.byName[name]; }    // throws if there is none
+    find(name: string): borrow<Address | null> { return this.byName.get(name); }
+    home(): borrow<Address | null> {
+        if (this.byName.has("home")) return this.byName["home"];
+        return null;
+    }
 }
 
 function numberOf(people: People, name: string): int32 {
-    return people.has(name) ? people.of(name).number : 0;
+    const address = people.find(name);
+    return address === null ? 0 : address.number;
 }
 
 export function example(): int32[] {
@@ -170,6 +154,23 @@ export function example(): int32[] {
     return [numberOf(people, "Mira"), numberOf(people, "Tom")];
 }
 ```
+
+Only `null` itself is lent in this way. Another value that is made in the function is gone when it ends. `people` cannot change while the result is used, also if it is `null`.
+
+`borrow<T> | null` is refused, because a loan is no part of another type.
+
+```ts fails SIG08
+class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
+
+export function first(all: Address[]): borrow<Address, all> | null { return all[0]; }
+```
+
+```errors
+export function first(all: Address[]): borrow<Address, all> | null { return all[0]; }
+                                       ^ SIG08 This access convention is invalid in this position. A loan is no part of another type. If it can be missing, write borrow<V | null>.
+```
+
+A place that can be changed is always there. Give the test and the place in two methods, such as `has(name)` and `of(name): mut<Address, this>`.
 
 For a list, a method can give the position as `uint32 | null`. If the value is small, a copy of it can be `null`.
 

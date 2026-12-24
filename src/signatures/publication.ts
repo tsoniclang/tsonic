@@ -5,6 +5,7 @@ import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
 import type { ClassRule } from "./categories.js";
@@ -17,12 +18,16 @@ export class CallableHeader implements ImplicitlyCopyable {
     readonly bodyResult: TypeId;
     // The contract of a function without a body.
     readonly external: RulesId | null;
+    // `async` and `*` before the function.
+    readonly suspension: FunctionModifier | null;
 
-    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: RulesId | null) {
+    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: RulesId | null,
+        suspension: FunctionModifier | null) {
         this.signature = signature;
         this.receiver = receiver;
         this.bodyResult = bodyResult;
         this.external = external;
+        this.suspension = suspension;
     }
 }
 
@@ -67,11 +72,14 @@ export class FieldHeader implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly type: TypeId;
     readonly access: ResultMode;
+    // It is `readonly`.
+    readonly frozen: boolean;
 
-    constructor(owner: DeclarationId, type: TypeId, access: ResultMode) {
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean) {
         this.owner = owner;
         this.type = type;
         this.access = access;
+        this.frozen = frozen;
     }
 }
 
@@ -147,6 +155,10 @@ export class Declarations {
         this.answers = new PairIndex();
         this.hooks = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
+    }
+
+    extend(this: mut<Declarations>, count: uint32): void {
+        while (this.headers.count() < count) this.headers.append(null);
     }
 
     count(): uint32 { return this.headers.count(); }
@@ -238,14 +250,20 @@ export class Declarations {
         return rowAt(this.openings, row);
     }
 
-    // The body gives no result.
-    refuseResult(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
+    // The body gives no result, or it cannot run. There is a finding for that.
+    refuseBody(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
+    refusedBody(id: DeclarationId): boolean { return this.refused.lookup(id.position, 0) !== null; }
 
     number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
         if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");
     }
 
     module(id: DeclarationId): uint32 | null { return this.modules.lookup(id.position, 0); }
+
+    // The numbers were given in order.
+    numbered(position: uint32): DeclarationId | null {
+        return position < this.modules.count() ? new Id<Declaration>(this.modules.leftAt(position)) : null;
+    }
 
     term(id: DeclarationId): TypeId | null {
         const position = this.terms.lookup(id.position, 0);
@@ -262,6 +280,10 @@ export class Declarations {
         const position = this.answers.lookup(node.position, 0);
         return position === null ? null : new Id<TypeRow>(position);
     }
+
+    // The request or question at the node has no value: it failed, or the project was refused before.
+    refuseAnswer(this: mut<Declarations>, node: NodeId): void { this.answers.insert(node.position, 1, 0); }
+    unanswered(node: NodeId): boolean { return this.answers.lookup(node.position, 1) !== null; }
 
     dropHook(id: DeclarationId): DeclarationId | null {
         const hook = this.hooks.lookup(id.position, 0);

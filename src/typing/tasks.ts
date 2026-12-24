@@ -128,6 +128,17 @@ export class Through implements ImplicitlyCopyable {
     }
 }
 
+// `replace(place, value)` whose place comes first. `type` is the written type argument, or null.
+export class Replacing implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly type: TypeId | null;
+
+    constructor(invocation: Invocation, type: TypeId | null) {
+        this.invocation = invocation;
+        this.type = type;
+    }
+}
+
 export class Then implements ImplicitlyCopyable {
     readonly yes: Request;
     readonly no: Request;
@@ -202,13 +213,27 @@ export class Arms {
     }
 }
 
+// `code<F>(…)`: the function type, and the type of the argument.
+export class MadeForm implements ImplicitlyCopyable {
+    readonly form: TypeId;
+    readonly argument: TypeId;
+
+    constructor(form: TypeId, argument: TypeId) {
+        this.form = form;
+        this.argument = argument;
+    }
+}
+
 export class Require implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly first: uint32;
+    // Null for `comptime(…)`.
+    readonly made: MadeForm | null;
 
-    constructor(node: NodeId, first: uint32) {
+    constructor(node: NodeId, first: uint32, made: MadeForm | null) {
         this.node = node;
         this.first = first;
+        this.made = made;
     }
 }
 
@@ -254,4 +279,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

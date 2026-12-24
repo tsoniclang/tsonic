@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current } from "./current.mjs";
 import { formOf } from "./forms.mjs";
-import { intended } from "./intended.mjs";
+import { intended, reasonOf } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { readCases } from "./read.mjs";
 
@@ -10,6 +10,14 @@ const cases = new Map((await readCases()).map(({ name, content }) => [name, cont
 
 test("the differences of 0.2.0 are those of cases that exist", () => {
     assert.deepEqual([...intended.keys()].filter(name => !cases.has(name)), []);
+});
+
+test("an entry explains only the outcome of 0.2.0 that it lists", async () => {
+    const name = "constants/later-instances:in-an-arrow-that-another-function-calls", entry = intended.get(name);
+    const stopped = async text => (await judge({ check() { throw new Error(text); } }, cases.get(name))).failed;
+    assert.equal(reasonOf(entry, await stopped("Expired activation")), entry.reason);
+    assert.deepEqual([reasonOf(entry, await stopped("Unrelated error")), reasonOf(entry, undefined)], [null, null]);
+    assert.deepEqual([reasonOf("known", undefined), reasonOf("known", await stopped("Unrelated error")), reasonOf(undefined, undefined)], ["known", null, null]);
 });
 
 test("a form is the reason only where it stands, and with the code that 0.2.0 gives there", () => {
@@ -23,6 +31,19 @@ test("a form is the reason only where it stands, and with the code that 0.2.0 gi
         assert.equal(of([other]), null);
     }
     assert.equal(of([finding("BODY02", "b"), finding("SYN06", "switch")]), null);
+    // The bar of a union in a bound, and not one in another type.
+    const union = "function f<T extends int8 | int16>(x: T, y: int8 | null): T { return x; }", bar = at => ({ code: "SYN03", module: key, start: at, end: at + 1 });
+    const from = at => formOf([{ instance: "app", module: "entry", text: union }], { refused: [bar(at)] }, { accepted: [] });
+    assert.match(from(union.indexOf("|")), /section 9/);
+    assert.equal(from(union.lastIndexOf("|")), null);
+    // A name that 0.2.0 does not know, as a type and as a value, and not a name that nobody has.
+    const named = "function f(m: Map<string, int32>, x: mut<int32>): void { replace(x, repeat(1)); }";
+    const unknown = (code, word) => formOf([{ instance: "app", module: "entry", text: named }],
+        { refused: [{ code, module: key, start: named.indexOf(word), end: named.indexOf(word) + word.length }] }, { accepted: [] });
+    assert.match(unknown("BIND02", "Map"), /`Map`/);
+    assert.match(unknown("BIND04", "replace"), /section 11/);
+    assert.equal(unknown("BIND04", "repeat"), null);
+    assert.equal(unknown("LOCAL01", "replace"), null);
     assert.equal(formOf(modules, { accepted: ["run"] }, { refused: [] }), null);
 });
 

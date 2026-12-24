@@ -12,6 +12,7 @@ import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
+import { Withheld } from "../diagnostics/withheld.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -128,6 +129,7 @@ export class Storage {
     private schemas: List<Schema>;
     private visited: PairIndex;
     private substitutions: Substitutions;
+    private withheld: Withheld;
     // All fields have a type. From then on a body can bring new instances.
     complete: boolean;
 
@@ -137,6 +139,7 @@ export class Storage {
         this.schemas = createList<Schema>();
         this.visited = new PairIndex();
         this.substitutions = new Substitutions(null);
+        this.withheld = new Withheld();
     }
 
     private project(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
@@ -241,11 +244,14 @@ export class Storage {
 
     close(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
         while (true) {
             const instance = types.nextStorageInstance();
-            if (instance === null) return true;
+            if (instance === null) break;
             if (!this.check(bindings, types, annotations, instance, reports)) return false;
         }
+        // Code with such a type has no layout, so a trial cannot run it.
+        return this.withheld.settle(before, reports) && this.withheld.none();
     }
 
     private stored(this: mut<Storage>, types: mut<Types>, current: TypeId, item: Projection,

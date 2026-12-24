@@ -130,7 +130,7 @@ IN10 text native.ts
 | `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `identity`, `sendable`, `shareable`. |
 | `stateContains(project, id, part, name, access)` | What a class has inside. A `handle` states `"nothing"`, `null`, `null`. |
 | `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |
-| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | When a function that is passed can be called. The subject is `"input"`, or `"result"` for an input of a function that the operation gives. These are counted from 0 in the order of the declaration. |
+| `stateCalls(project, id, subject, position, how)` | When a function that is passed can be called: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each, or one row `"never"`. The subject is `"input"`, or `"result"` for an input of a function that the operation gives. These are counted from 0 in the order of the declaration. |
 | `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. Without such a row it can have every value. |
 
 `subject` is `"whole"`, `"receiver"` or `"input"`, and `position` is the number of the input, or 0. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
@@ -280,7 +280,7 @@ Lines and columns begin at 0. `start` and `end` are positions in the text in uni
 | `dimension` | `modules`, `bytes`, `nodes`, `diagnostics`, `depth`, `work`, `instances`, `evaluationSteps`, `evaluationFrames` or `evaluationBytes` |
 | `used`, `requested`, `ceiling` | What was used before, what was asked for in addition, and the limit. `requested` is a `bigint`. |
 | `operation` | What the compiler was doing |
-| `trail` | The place where it stopped, and then the requests that led there. The fields are `null` where no place was known. |
+| `trail` | The place where it stopped, and then the requests that led there. The fields are `null` where no place was known. `text` is the place in the text of a `code`, or `null`. |
 
 ### Issues
 

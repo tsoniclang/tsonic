@@ -12,7 +12,7 @@ function checked(compiler, project, content, outcome) {
     return differences;
 }
 
-// `result` is "agrees" or "differs". `called` says whether the calls ran.
+// `result` is "agrees" or "differs". `failed` is the text of an internal error of the compiler. `called` says whether the calls ran.
 export async function judge(compiler, content) {
     const project = projectOf(content);
     let differences, outcome, called = false;
@@ -20,7 +20,8 @@ export async function judge(compiler, content) {
         outcome = compiler.check(project);
         differences = checked(compiler, project, content, outcome);
     } catch (error) {
-        return { result: "differs", differences: ["failed: " + (error instanceof Error ? error.stack.split("\n").slice(0, 2).join(" ") : String(error))], called };
+        const failed = error instanceof Error ? error.stack.split("\n").slice(0, 2).join(" ") : String(error);
+        return { result: "differs", differences: ["failed: " + failed], failed, called };
     }
     if (differences.length === 0 && content.calls !== undefined) {
         const found = await compiler.call(project, content.calls);

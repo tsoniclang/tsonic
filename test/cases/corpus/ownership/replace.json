@@ -1,0 +1,479 @@
+{
+  "rules": [
+    {
+      "rule": "Failure while preparing the replacement leaves the old owner intact. The result carries its own obligation.",
+      "cases": [
+        {
+          "name": "cannot-replace-a-constant",
+          "library": true,
+          "source": ["export function run():int32{const n:int32=2;return replace(n,4);}"],
+          "refused": [{ "code": "ACCESS01", "at": "n", "start": 59, "end": 60, "related": [] }]
+        },
+        {
+          "name": "change-and-throw-is-a-conflict",
+          "library": true,
+          "source": ["function bad(n:mut<int32>):int32{n=7;throw new Error(\"bad\");}", "export function run():int32{let n:int32=3;return replace(n,bad(n));}"],
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "n",
+              "start": 125,
+              "end": 126,
+              "reason": "Get this value in a statement before, and put it into a const.",
+              "related": [{ "at": "n", "start": 119, "end": 120 }]
+            }
+          ]
+        },
+        {
+          "name": "overlapping-replacement",
+          "library": true,
+          "source": ["export function run():int32{let n:int32=3;return replace(n,replace(n,5));}"],
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "n",
+              "start": 67,
+              "end": 68,
+              "reason": "Get this value in a statement before, and put it into a const.",
+              "related": [{ "at": "n", "start": 57, "end": 58 }]
+            }
+          ]
+        },
+        {
+          "name": "cannot-change-a-descendant",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function side(n:mut<int32>):Box{n=7;return new Box(2);}",
+            "export function run():int32{let b=new Box(3);return replace(b,side(b.n)).n;}"
+          ],
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "b.n",
+              "start": 174,
+              "end": 177,
+              "reason": "Get this value in a statement before, and put it into a const.",
+              "related": [{ "at": "b", "start": 167, "end": 168 }]
+            }
+          ]
+        },
+        {
+          "name": "cannot-move-the-old-owner-first",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function id(x:owned<Box>):Box{return move(x);}",
+            "export function run():int32{let b=new Box(3);return replace(b,id(move(b))).n;}"
+          ],
+          "refused": [{ "code": "ACCESS03", "at": "b", "start": 168, "end": 169, "related": [{ "at": "b", "start": 158, "end": 159 }] }]
+        },
+        {
+          "name": "cannot-read-a-moved-place",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let b=new Box(3);const x=move(b);return replace(b,new Box(7)).n;}"
+          ],
+          "refused": [{ "code": "LOCAL01", "at": "b", "start": 127, "end": 128, "related": [{ "at": "b", "start": 83, "end": 84 }] }]
+        },
+        {
+          "name": "both-obligations-survive",
+          "library": true,
+          "source": [
+            "class Tx{n:int32;constructor(n:int32){this.n=n;}@finish close(this:owned<Tx>):void{}}",
+            "export function run():int32{let x=new Tx(3);const old=replace(x,new Tx(7));const n=old.n*10+x.n;move(old).close();move(x).close();return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "old-owner-still-needs-finishing",
+          "library": true,
+          "source": [
+            "class Tx{n:int32;constructor(n:int32){this.n=n;}@finish close(this:owned<Tx>):void{}}",
+            "export function run():int32{let x=new Tx(3);replace(x,new Tx(7));move(x).close();return 0;}"
+          ],
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "replace(x,new Tx(7))",
+              "start": 130,
+              "end": 150,
+              "related": [{ "at": "replace(x,new Tx(7))", "start": 130, "end": 150 }]
+            }
+          ]
+        },
+        {
+          "name": "two-independent-loan-paths",
+          "library": true,
+          "source": [
+            "class View{n:borrow<int32,v>;constructor(v:int32){this.n=v;}}",
+            "export function run():int32{const a:int32=3;const b:int32=8;let held=new View(a);const old=replace(held,new View(b));return old.n*10+held.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 38 }]
+        },
+        {
+          "name": "replacement-defers-release-to-the-result",
+          "library": true,
+          "source": [
+            "class Log{n:Atomic<int32>;constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Item{log:Shared<Log>;n:int32;constructor(log:owned<Shared<Log>>,n:int32){this.log=move(log);this.n=n;}@drop close(this:mut<Item>):void{this.log.value.n.store(this.n);}}",
+            "export function run():int32{const log=new Shared<Log>(new Log());let n:int32=0;{let x=new Item(copy(log),3);{const old=replace(x,new Item(copy(log),7));n=log.value.n.load();}n=n*10+log.value.n.load();}return n*10+log.value.n.load();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        }
+      ]
+    },
+    {
+      "rule": "Prepare the declared place once. A successful replacement moves its previous value to the result and installs the new one.",
+      "cases": [
+        {
+          "name": "name-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let x:int32=3;try{replace(x,fail());}catch(e){return x;}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "loan-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let v:int32=3;let x:mut<int32>=v;try{replace(x,fail());}catch(e){return x;}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "field-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let x=new Box(3);try{replace(x.n,fail());}catch(e){return x.n;}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "array-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let x:int32[1]=[3];try{replace(x[0],fail());}catch(e){return x[0];}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "list-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let x:int32[]=[3];try{replace(x[0],fail());}catch(e){return x[0];}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "slice-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let a:int32[]=[3];let x:mut<Slice<int32>>=a.slice(0);try{replace(x[0],fail());}catch(e){return x[0];}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "map-replace-and-throw",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "function fail():int32{throw new Error(\"value\");}",
+            "export function run():int32{let x=new Map<int32,int32>();x.set(1,3);try{replace(x[1],fail());}catch(e){return x[1];}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "replacement-behind-a-borrow",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "class Slot{b:Box;constructor(){this.b=new Box(3);}take(this:mut<this>,n:owned<Box>):Box{return replace(this.b,move(n));}}",
+            "export function run():int32{let x=new Slot();const old=x.take(new Box(9));return old.n*10+x.b.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 39 }]
+        },
+        {
+          "name": "explicit-place-type",
+          "library": true,
+          "source": ["export function run():int32{let x:int32=4;const old=replace<int32>(x,3);return old*10+x;}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 43 }]
+        },
+        {
+          "name": "narrowed-place-still-accepts-null",
+          "library": true,
+          "source": ["export function run():int32{let x:int32|null=4;if(x!==null){const old:int32|null=replace(x,null);if(x===null)return old??0;}return 0;}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "map-key-must-exist",
+          "library": true,
+          "source": [
+            "function next(n:mut<int32>):int32{n=1;return 7;}",
+            "export function run():int32{let x=new Map<int32,int32>();let n:int32=0;try{replace(x[2],next(n));}catch(e){return n*10+int32(x.count);}return 9;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "index-before-replacement-0",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function next(n:mut<int32>):int32{n=n*10+2;return 7;}",
+            "export function run():int32{let a:int32[]=[3];let n:int32=0;try{const old=replace(a[first(n,0)],next(n));return n*100+old*10+a[0];}catch(e){return n*10+a[0];}}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1237 }]
+        },
+        {
+          "name": "index-before-replacement-2",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function next(n:mut<int32>):int32{n=n*10+2;return 7;}",
+            "export function run():int32{let a:int32[]=[3];let n:int32=0;try{const old=replace(a[first(n,2)],next(n));return n*100+old*10+a[0];}catch(e){return n*10+a[0];}}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 13 }]
+        },
+        {
+          "name": "a-user-declaration-wins",
+          "library": true,
+          "source": ["function replace(x:int32,y:int32):int32{return x*10+y;}", "export function run():int32{return replace(3,4);}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 34 }]
+        }
+      ]
+    },
+    {
+      "rule": "`replace` gives back exactly what was there, and its place is any place that can change.",
+      "cases": [
+        {
+          "name": "a-value-with-an-owner",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } export function run(): int32 { let x = new Box(1); const old = replace(x, new Box(2)); return old.n * 10 + x.n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-field-of-the-object",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class Slot { box: Box; constructor() { this.box = new Box(1); } next(this: mut<Slot>): Box { return replace(this.box, new Box(2)); } } export function run(): int32 { let slot = new Slot(); return slot.next().n * 10 + slot.box.n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "an-element",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } export function run(): int32 { let a = [new Box(1), new Box(2)]; const old = replace(a[1], new Box(3)); return old.n * 100 + a[0].n * 10 + a[1].n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 213 }]
+        },
+        {
+          "name": "the-entry-of-a-map",
+          "source": "export function run(): int32 { let m = new Map<string, int32>(); m.set(\"a\", 4); const old = replace(m[\"a\"], 5); return old * 10 + m[\"a\"]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 45 }]
+        },
+        {
+          "name": "a-number-from-outside",
+          "source": "function next(x: mut<int32>): int32 { return replace(x, 0); } export function run(): int32 { let n: int32 = 7; const old = next(n); return old * 10 + n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 70 }]
+        },
+        {
+          "name": "a-class-from-outside",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } function next(x: mut<Box>): Box { return replace(x, new Box(0)); } export function run(): int32 { let b = new Box(7); const old = next(b); return old.n * 10 + b.n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 70 }]
+        },
+        {
+          "name": "a-type-parameter",
+          "source": "function swap<T>(x: mut<T>, value: owned<T>): origins<T, x> { return replace(x, move(value)); } export function run(): int32 { let n: int32 = 7; const old = swap(n, 3); return old * 10 + n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 73 }]
+        },
+        {
+          "name": "the-value-becomes-a-member-of-the-union",
+          "source": "export function run(): int32 { let x: int32 | string = 4; const old = replace(x, \"abc\"); return is<int32>(old) && is<string>(x) ? old * 10 : 0; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 40 }]
+        },
+        {
+          "name": "a-test-before-it-does-not-narrow-the-place",
+          "source": "export function run(): int32 { let x: int32 | string = 4; if (is<int32>(x)) { const old = replace(x, \"abc\"); return is<int32>(old) && is<string>(x) ? old * 10 : 0; } return 1; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 40 }]
+        },
+        {
+          "name": "a-test-after-it-is-needed-again",
+          "source": "export function run(): int32 { let x: int32 | null = 4; if (x !== null) { replace(x, null); return x; } return 1; }",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "x",
+              "start": 99,
+              "end": 100,
+              "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead.",
+              "related": [{ "at": "int32", "start": 23, "end": 28 }]
+            }
+          ]
+        },
+        {
+          "name": "a-number-gets-the-type-of-the-place",
+          "source": "export function run(): int32 { let x: uint8 = 1; const old = replace(x, 200); return int32(old) + int32(x); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 201 }]
+        },
+        {
+          "name": "a-number-that-does-not-fit",
+          "source": "export function run(): int32 { let x: uint8 = 1; replace(x, 300); return 0; }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "300", "start": 60, "end": 63, "related": [] }]
+        },
+        {
+          "name": "a-text-into-a-number",
+          "source": "export function run(): int32 { let x: int32 = 1; replace(x, \"a\"); return 0; }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 60, "end": 63, "related": [] }]
+        },
+        {
+          "name": "the-result-is-not-used",
+          "source": "export function run(): int32 { let x: int32 = 1; replace(x, 2); return x; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "inside-of-an-expression",
+          "source": "export function run(): int32 { let x: int32 = 1; const all = x * 100 + replace(x, 2) * 10 + x; return all; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 112 }]
+        },
+        {
+          "name": "in-a-loop",
+          "source": "export function run(): int32 { let before: int32 = 0; let now: int32 = 1; for (let i: int32 = 0; i < 5; i += 1) { const next = before + now; before = replace(now, next); } return now; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "a-function-of-the-program-with-this-name",
+          "source": "function replace(a: int32, b: int32): int32 { return a - b; } export function run(): int32 { return replace(7, 3); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "when-the-program-is-built",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } function both(): int32 { let x = new Box(1); const old = replace(x, new Box(2)); return old.n * 10 + x.n; } export function run(): int32 { return comptime(both()); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "`replace` needs a place that can change, one value and at most one type.",
+      "cases": [
+        {
+          "name": "the-element-of-a-list-for-reading",
+          "source": "export function f(a: int32[]): int32 { return replace(a[0], 1); }",
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "a[0]", "start": 54, "end": 58, "related": [] }]
+        },
+        {
+          "name": "a-field-for-reading",
+          "source": "class P { readonly n: int32; constructor() { this.n = 1; } } export function f(p: mut<P>): int32 { return replace(p.n, 1); }",
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "p.n", "start": 114, "end": 117, "related": [] }]
+        },
+        {
+          "name": "a-new-value",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } export function f(): Box { return replace(new Box(1), new Box(2)); }",
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "new Box(1)", "start": 104, "end": 114, "related": [] }]
+        },
+        {
+          "name": "no-value",
+          "source": "export function f(x: mut<int32>): int32 { return replace(x); }",
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "replace(x)", "start": 49, "end": 59, "related": [{ "at": "replace", "start": 49, "end": 56 }] }]
+        },
+        {
+          "name": "two-types",
+          "source": "export function f(x: mut<int32>): int32 { return replace<int32, int32>(x, 1); }",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "<int32, int32>", "start": 56, "end": 70, "related": [{ "at": "replace", "start": 49, "end": 56 }] }]
+        },
+        {
+          "name": "another-type",
+          "source": "export function f(x: mut<int32>): int64 { return replace<int64>(x, 1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "x", "start": 64, "end": 65, "related": [] }]
+        },
+        {
+          "name": "as-a-value",
+          "source": "export function f(): void { const g = replace; }",
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "replace", "start": 38, "end": 45, "related": [] }]
+        },
+        {
+          "name": "inside-of-unsafe",
+          "source": "export function f(x: mut<int32>): int32 { return unsafe(() => replace(x, 1)); }",
+          "library": true,
+          "refused": [{ "code": "UNSAFE02", "at": "replace(x, 1)", "start": 62, "end": 75, "related": [{ "at": "unsafe(() => replace(x, 1))", "start": 49, "end": 76 }] }]
+        },
+        {
+          "name": "the-owner-is-the-value",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } export function f(b: owned<Box>): void { let x = move(b); replace(x, move(x)); }",
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 136, "end": 137, "related": [{ "at": "x", "start": 128, "end": 129 }] }]
+        },
+        {
+          "name": "a-length",
+          "source": "export function f(a: mut<int32[]>): uint32 { return replace(a.count, 1); }",
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "a.count", "start": 60, "end": 67, "related": [] }]
+        }
+      ]
+    }
+  ]
+}

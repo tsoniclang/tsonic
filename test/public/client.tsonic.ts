@@ -12,7 +12,7 @@ import { Check } from "../../src/public/check.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
 
-function span(module: string, start: uint32): Span { return new Span(new ModuleKey("app", module), start, start + 1); }
+function span(module: string, start: uint32): Span { return new Span(new ModuleKey("app", module, 0), start, start + 1); }
 
 // A constant of `inner` needs one of `middle`, and that is needed by one of `outer`.
 export function nested(): Check {

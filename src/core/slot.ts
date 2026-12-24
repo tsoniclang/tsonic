@@ -25,6 +25,8 @@ export class SlotUse implements ImplicitlyCopyable {
 }
 
 export const localSlot = new SlotUse("local");
+// A name that gets its value once, where it is declared.
+export const constantSlot = new SlotUse("constant");
 export const temporarySlot = new SlotUse("temporary");
 export const resultSlot = new SlotUse("result");
 // What a loop over values keeps from round to round. A loan in it is certain until its scope ends.
@@ -70,7 +72,7 @@ export function isLoop(slot: Slot): boolean {
 
 export function isLocal(slot: Slot): boolean {
     const role = slot.role;
-    return is<SlotUse>(role) && role.same(localSlot);
+    return is<SlotUse>(role) && (role.same(localSlot) || role.same(constantSlot));
 }
 
 // Whether a return can name the slot.

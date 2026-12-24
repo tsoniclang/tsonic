@@ -35,6 +35,17 @@ type Atom = Primitive | StaticAtom | Negative;
 
 type AtomReader = (scanner: Scanner) => Atom | null;
 
+// Where a union starts: its first row and its place in the text.
+class Beginning implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly start: uint32;
+
+    constructor(first: uint32, start: uint32) {
+        this.first = first;
+        this.start = start;
+    }
+}
+
 function argumentForm(scanner: Scanner): Atom | null {
     if (scanner.kind().same(tokenMinus)) return new Negative();
     if (scanner.kind().same(tokenInteger)) return staticIntegerArgument;
@@ -49,6 +60,8 @@ class TypeParser {
     private reports: mut<Reports, reports>;
     private readonly production: TypeProduction;
     private readonly expected: Expectation;
+    // A member of a bound at this depth has no parentheses.
+    private bare: uint32 | null;
 
     constructor(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
         production: TypeProduction, expected: Expectation) {
@@ -57,6 +70,7 @@ class TypeParser {
         this.reports = reports;
         this.production = production;
         this.expected = expected;
+        this.bare = null;
     }
 
     private next(this: mut<TypeParser>): boolean { return this.scanner.scan(this.reports); }
@@ -162,7 +176,9 @@ class TypeParser {
             this.events.text(typeHeadName, span, decoded);
             return this.application(first, span.start(), depth);
         }
-        this.events.text(role, span, decoded);
+        // The first member of a union in a bound is a type like the others.
+        const member = this.scanner.kind().same(tokenPipe);
+        this.events.text(member ? typeNameRole : role, span, decoded);
         return true;
     }
 
@@ -170,10 +186,23 @@ class TypeParser {
         return this.scanner.kind().same(tokenLBrace) ? this.record(depth) : this.named(typeHeadName, depth);
     }
 
+    // The bound of a type parameter. A union can begin with `|`, and its first member is written like a bound alone.
+    limit(this: mut<TypeParser>, depth: uint32): boolean {
+        this.bare = depth;
+        if (this.scanner.kind().same(tokenPipe)) return this.read(depth);
+        const first = this.events.count();
+        const start = this.scanner.start();
+        if (!this.bound(depth)) return false;
+        if (!this.scanner.kind().same(tokenPipe)) return true;
+        return this.reports.admitNodes(chargeType, 2, this.scanner.span()) && this.next()
+            && this.arms(new Beginning(first, start), depth, scanner => builtin(scanner), true);
+    }
+
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
         const token = this.scanner.kind();
         if (token.same(tokenLBrace)) return this.record(depth);
-        if (token.same(tokenLParen)) return this.parentheses(depth);
+        const bare = this.bare;
+        if (token.same(tokenLParen) && (bare === null || bare !== depth)) return this.parentheses(depth);
         if (primitive === null) {
             if (!token.same(tokenWord) || reserved(this.scanner)) {
                 if (word(token)) return unsupported(this.scanner, this.reports, this.production);
@@ -237,10 +266,15 @@ class TypeParser {
     }
 
     private alternatives(this: mut<TypeParser>, depth: uint32, read: AtomReader): boolean {
-        const first = this.events.count();
-        const start = this.scanner.start();
-        let union = this.scanner.kind().same(tokenPipe);
+        const beginning = new Beginning(this.events.count(), this.scanner.start());
+        const union = this.scanner.kind().same(tokenPipe);
         if (union && (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.next())) return false;
+        return this.arms(beginning, depth, read, union);
+    }
+
+    // The members from here on. `begun` says whether it is a union already.
+    private arms(this: mut<TypeParser>, beginning: Beginning, depth: uint32, read: AtomReader, begun: boolean): boolean {
+        let union = begun;
         while (true) {
             const head = this.scanner.span();
             const primitive = read(this.scanner);
@@ -256,8 +290,8 @@ class TypeParser {
         }
         if (union) {
             const end = this.events.lastEnd();
-            const data = unionType(new Children(this.events, first));
-            this.events.close(data, this.scanner.range(start, end), first);
+            const data = unionType(new Children(this.events, beginning.first));
+            this.events.close(data, this.scanner.range(beginning.start, end), beginning.first);
         }
         return true;
     }
@@ -305,13 +339,18 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
             if (!scanner.scan(reports)) return false;
-            if (scanner.kind().same(tokenAmp) && !scanner.scan(reports)) return false;
+            const joined = scanner.kind().same(tokenAmp);
+            if (joined && !scanner.scan(reports)) return false;
+            let free = !joined && scanner.kind().same(tokenPipe);
             while (true) {
-                const shape = scanner.kind().same(tokenLBrace);
-                if (!shape && (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null)) {
+                if (scanner.kind().same(tokenLBrace)) free = true;
+                if (!free && (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null)) {
                     return failure(scanner, reports, "Type", "Constraint");
                 }
-                if (!reports.admitNodes(chargeType, 1, scanner.span()) || !readBound(scanner, events, reports, "Bound", 1)) return false;
+                if (!reports.admitNodes(chargeType, 1, scanner.span())) return false;
+                let limit = new TypeParser(scanner, events, reports, "Bound", "Type");
+                if (!limit.limit(1)) return false;
+                free = false;
                 if (!scanner.kind().same(tokenAmp)) break;
                 if (!scanner.scan(reports)) return false;
             }

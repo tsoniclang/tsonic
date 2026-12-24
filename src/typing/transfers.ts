@@ -7,10 +7,10 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindApplication, kindNever, kindVariable } from "../types/domains.js";
-import { includes } from "../types/patterns.js";
+import { kindAbsence, kindNever, kindVariable } from "../types/domains.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read,
@@ -23,7 +23,7 @@ const moveOrCopy = "Write move(…) to give it away, or copy(…) to keep it. A 
 const onlyCopy = "It cannot be given away from here. Write copy(…).";
 const openType = "T can be a type that is not copied. Write <T extends Copyable> and copy(…), lend it with borrow<T>, or take it as owned<T>.";
 const made = "The value is made here, and only a place that exists longer can be lent. Give the value itself.";
-const maybePlace = "A place that may be missing cannot be lent. Give the test and the place in two functions, or give the position of the item or null.";
+const maybePlace = "A place that may be missing cannot be lent for change. Give the test and the place in two functions, or give the position of the item or null.";
 const neither = "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -114,6 +114,9 @@ function within(form: Meaning): ExpressionId | null {
     return is<Payload>(form) ? form.base : null;
 }
 
+// A written `null` can be lent for reading. Nobody owns it, and it is there as long as the program.
+function writtenNull(form: Meaning): boolean { return is<Scalar>(form) && form.kind.same(kindAbsence); }
+
 // Only a direct origin needs the input's own storage. A carried origin refers to a loan inside it.
 export function lasting(context: Context, rows: TypedRows, source: ExpressionId, reports: mut<Reports>): boolean {
     let pending = new IdList<TypedExpression>();
@@ -126,7 +129,7 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
         const site = context.bindings.syntax().span(value.node);
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const form = value.meaning;
-        if (is<Read | ModuleRead | Building>(form)) continue;
+        if (is<Read | ModuleRead | Building>(form) || writtenNull(form)) continue;
         const base = within(form);
         if (base !== null) {
             pending.append(base);
@@ -237,7 +240,7 @@ export class Grant implements ImplicitlyCopyable {
         const related = parameter === null ? null : syntax.span(parameter);
         const kind = context.headers.types().kind(value.type);
         // A type parameter can be a union with a tag of its own, or absence.
-        const divided = kind.same(kindAbsence) || kind.same(kindVariable) || kind.same(kindApplication);
+        const divided = kind.same(kindAbsence) || context.headers.types().arbitrary(value.type);
         const view = is<View>(meaning) && (!meaning.payload || divided);
         if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || view)) {
             reports.report(Finding.plain(issueACCESS02, site, related));
@@ -245,10 +248,9 @@ export class Grant implements ImplicitlyCopyable {
         }
         if (!this.argument) {
             if (this.mode.mutable() ? access.writable
-                : is<Read | Projection | Element | Building | View | Present | Payload>(value.meaning) || !access.content.owned()) return true;
-            const types = context.headers.types();
-            const optional = includes(types, this.type, types.existingPrimitive(kindAbsence));
-            reports.report(Finding.hinted(issueLOAN01, site, null, optional ? maybePlace : made));
+                : is<Read | Projection | Element | Building | View | Present | Payload>(meaning) || writtenNull(meaning)
+                    || !access.content.owned()) return true;
+            reports.report(Finding.hinted(issueLOAN01, site, null, writtenNull(meaning) ? maybePlace : made));
             return false;
         }
         if (this.mode.read()) return true;

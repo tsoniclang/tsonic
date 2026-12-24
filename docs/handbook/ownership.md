@@ -210,6 +210,33 @@ return account.balance;
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
+### Putting a new value in its place
+
+A method that only changes its object cannot move a field away, because the object stays and needs a value there. `replace(place, value)` puts a new value into the place and gives back the old one.
+
+```ts run example() = 21
+class Writer {
+    private lines: string[];
+
+    constructor() { this.lines = []; }
+
+    add(this: mut<this>, line: string): void { this.lines.add(copy(line)); }
+
+    take(this: mut<this>): string[] { return replace(this.lines, []); }
+}
+
+export function example(): uint32 {
+    let writer = new Writer();
+    writer.add("a");
+    writer.add("b");
+    const first = writer.take();
+    writer.add("c");
+    return first.count * 10 + writer.take().count;
+}
+```
+
+The place is any place that can be changed: a variable, a field, an element or the entry of a map. It is found before the value is worked out. If the value fails, the place keeps what it has.
+
 ## Giving a result back
 
 A `return` needs a value of its own, as an `owned<T>` parameter does. A local variable is given back with `move`.
@@ -290,25 +317,11 @@ both(pair, pair.a);
 
 ### Inside one statement
 
-A call takes its access before it works out the inputs. A method that changes its object has the object from the beginning, so an input cannot read it.
-
-```ts fails ACCESS03
-export function example(words: mut<Map<string, int32>>, word: string): void {
-    words.set(word, (words.get(word) ?? 0) + 1);
-}
-```
-
-```errors
-words.set(word, (words.get(word) ?? 0) + 1);
-                 ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
-```
-
-Work out the value in a statement before.
+A method that changes its object can have inputs that read this object. The inputs are worked out first, and then the call changes it.
 
 ```ts run example() = 2
 function count(words: mut<Map<string, int32>>, word: string): void {
-    const before = words.get(word) ?? 0;
-    words.set(word, before + 1);
+    words.set(word, (words.get(word) ?? 0) + 1);
 }
 
 export function example(): int32 {
@@ -320,6 +333,19 @@ export function example(): int32 {
 ```
 
 The same goes for `list.remove(list.count - 1)`, `list.add(list[0])` and `total += total`.
+
+An input cannot change the object, move it, or give the call a borrow of it. An `int32` that is passed by read is a borrow too: `pair.set(pair.a)` is refused, and `pair.set(pair.a + 1)` is not.
+
+```ts fails ACCESS03
+export function example(list: mut<int32[]>): void {
+    list.add(list.pop() ?? 0);
+}
+```
+
+```errors
+list.add(list.pop() ?? 0);
+         ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
+```
 
 ## Methods
 
@@ -351,4 +377,4 @@ export function example(): int64 {
 - A `mut` parameter must hold a complete value when the function ends, including when it throws.
 - Two arguments of one call cannot change overlapping places.
 - The type of a `mut` argument must match exactly. An `int32` variable cannot be passed as `mut<int32 | null>`, because the function could store `null` in it.
-- A function cannot return access to its own local variables. See Returning a place.
+- A function cannot return access to its own local variables. See [Returning a place](places.md).

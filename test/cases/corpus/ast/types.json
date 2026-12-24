@@ -1,0 +1,297 @@
+{
+  "rules": [
+    {
+      "rule": "the kinds of types that an AST shows",
+      "cases": [
+        {
+          "name": "every-basic-type",
+          "library": true,
+          "source": [
+            "type All = { a: boolean, b: int8, c: uint8, d: int16, e: uint16, f: int32, g: uint32, h: int64, i: uint64, j: float32, k: float64, l: string };",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<All>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ a: boolean, b: int8, c: uint8, d: int16, e: uint16, f: int32, g: uint32, h: int64, i: uint64, j: float32, k: float64, l: string, }"
+            }
+          ]
+        },
+        {
+          "name": "null-alone",
+          "library": true,
+          "source": [
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<null>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "null" }]
+        },
+        {
+          "name": "lists-and-arrays",
+          "library": true,
+          "source": [
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<{ a: int32[], b: int32[0], c: int32[3], d: string[2][][1] }>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "{ a: [int32], b: [int32 * 0], c: [int32 * 3], d: [[[string * 1]] * 2], }" }]
+        },
+        {
+          "name": "maps",
+          "library": true,
+          "source": [
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<{ a: Map<string, int32>, b: Map<boolean, string[]>, c: Map<uint64, Map<int8, null>> }>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "{ a: map string to int32, b: map boolean to [string], c: map uint64 to map int8 to null, }" }]
+        },
+        {
+          "name": "unions-with-and-without-null",
+          "library": true,
+          "source": [
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<{ a: string | null, b: int32 | string, c: boolean | int32 | null }>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "{ a: (string | null), b: (int32 | string | ), c: (boolean | int32 | null), }" }]
+        },
+        {
+          "name": "class-of-the-program-with-static-arguments",
+          "library": true,
+          "source": [
+            "class Vec<N extends comptime<uint32>> { items: float64[N]; constructor(items: owned<float64[N]>) { this.items = move(items); } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<Vec<3>>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "class { items: [float64 * 3], }" }]
+        },
+        {
+          "name": "argument-that-no-public-field-uses",
+          "library": true,
+          "source": [
+            "class Box<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<Box<Task<int32>>>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "class { n: int32, }" }]
+        },
+        {
+          "name": "equal-members-are-joined",
+          "library": true,
+          "source": [
+            "type R<T> = { n: int32 };",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<R<string> | R<boolean>>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "{ n: int32, }" }]
+        }
+      ]
+    },
+    {
+      "rule": "what a class says about its fields and its constructor",
+      "cases": [
+        {
+          "name": "constructions",
+          "library": true,
+          "source": [
+            "class Plain { a: int32; constructor(a: int32) { this.a = a; } }",
+            "class Rest { a: int32; b: string; constructor(b: string) { this.a = 1; this.b = b; } }",
+            "class Closed { a: int32; private constructor(a: int32) { this.a = a; } }",
+            "class OtherName { a: int32; constructor(b: int32) { this.a = b; } }",
+            "class OtherType { a: int32; constructor(a: int64) { this.a = int32(a); } }",
+            "class Taken { a: int32[]; constructor(a: owned<int32[]>) { this.a = move(a); } }",
+            "class Changed { a: int32[]; constructor(a: mut<int32[]>) { a.add(1); this.a = [1]; } }",
+            "class Turned { a: int32; b: string; constructor(b: string, a: int32) { this.a = a; this.b = b; } }",
+            "class Nothing { constructor() {} }",
+            "class Bare { }",
+            "class Parts { x: int32; constructor({ x }: { x: int32 }) { this.x = x; } }",
+            "class More { x: int32; constructor(x: int32, y: int32) { this.x = x + y; } }",
+            "function show(type: TypeAst): string {",
+            "    if (!is<ClassType>(type)) return \"?\";",
+            "    const construction: borrow<ConstructorAst | null> = type.construction;",
+            "    if (construction === null) return \"no;\";",
+            "    let all = \"\";",
+            "    for (const input of construction.inputs) all += (input.owned ? \"owned \" : \"\") + input.name + \",\";",
+            "    for (const field of construction.missing) all += \"-\" + field.name;",
+            "    return all + \";\";",
+            "}",
+            "const one: string = comptime(show(ast<Plain>()) + show(ast<Rest>()) + show(ast<Closed>()) + show(ast<OtherName>()) + show(ast<OtherType>()) + show(ast<Taken>()));",
+            "const two: string = comptime(show(ast<Changed>()) + show(ast<Turned>()) + show(ast<Nothing>()) + show(ast<Bare>()) + show(ast<Parts>()) + show(ast<More>()));",
+            "export function run(): string { return one + two; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a,;b,-a;no;no;no;owned a,;no;b,a,;;;no;no;" }]
+        },
+        {
+          "name": "construction-of-an-instance",
+          "library": true,
+          "source": [
+            "class Two<T> { a: int32[]; b: T[]; constructor(b: owned<T[]>, a: owned<int32[]>) { this.a = move(a); this.b = move(b); } }",
+            "class Wrong<T> { a: int32[]; b: T[]; constructor(a: owned<T[]>, b: owned<int32[]>) { this.a = move(b); this.b = move(a); } }",
+            "function built(type: TypeAst): boolean {",
+            "    if (!is<ClassType>(type)) return false;",
+            "    const construction: borrow<ConstructorAst | null> = type.construction;",
+            "    return construction !== null;",
+            "}",
+            "const answers: boolean[] = comptime([built(ast<Two<string>>()), built(ast<Wrong<string>>()), built(ast<Wrong<int32>>())]);",
+            "export function run(): string { return `${answers[0]} ${answers[1]} ${answers[2]}`; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "true false true" }]
+        },
+        {
+          "name": "hidden-drop-and-finish",
+          "library": true,
+          "source": [
+            "class Secret { a: int32; private key: string; constructor(a: int32) { this.a = a; this.key = \"k\"; } }",
+            "class Dropped { a: int32; constructor(a: int32) { this.a = a; } @drop end(this: mut<Dropped>): void {} }",
+            "class Finished { a: int32; constructor(a: int32) { this.a = a; } @finish end(this: owned<Finished>): void {} }",
+            "function flags(type: TypeAst): string {",
+            "    if (!is<ClassType>(type)) return \"?\";",
+            "    return `${type.fields.count}` + (type.hidden ? \" hidden\" : \"\") + (type.drop ? \" drop\" : \"\") + (type.finish ? \" finish\" : \"\") + \";\";",
+            "}",
+            "const answer: string = comptime(flags(ast<Secret>()) + flags(ast<Dropped>()) + flags(ast<Finished>()));",
+            "export function run(): string { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "1 hidden;1 drop;1 finish;" }]
+        }
+      ]
+    }
+  ]
+}

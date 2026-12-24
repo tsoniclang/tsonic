@@ -1,0 +1,160 @@
+{
+  "rules": [
+    { "rule": "an arrow writes the size of an array as a constant", "cases": [
+      { "name": "parameter", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "export function run(): uint8 { const z = (x: uint8[size]): uint8 => x[3]; return z([1, 2, 3, 4]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "constant-of-the-function", "library": true, "source": [
+        "export function run(): uint8 { const size: uint32 = 4; const z = (x: uint8[size]): uint8 => x[3]; return z([1, 2, 3, 4]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "whole-arrow-as-argument", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "export function run(): uint8 { return each((x: uint8[size]): uint8 => x[3]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "argument", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "export function run(): uint8 { return each((x: uint8[size]) => x[3]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "result", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function made(f: () => uint8[4]): uint8 { return f()[1]; }",
+        "export function run(): uint8 { return made((): uint8[size] => [1, 2, 3, 4]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "result-alone", "library": true, "source": [
+        "export function run(): uint8 { const n: uint32 = 2; const f = (): uint8[n] => [1, 2]; return f()[1]; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "class-with-a-number", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "class Dim<N extends comptime<uint32>> { n: uint32; constructor(n: uint32) { this.n = n; } size(): uint32 { return N; } }",
+        "export function run(): uint32 { const z = (x: Dim<size>): uint32 => x.size() + x.n; return z(new Dim<4>(3)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+      { "name": "list-of-arrays", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "export function run(): uint32 { const f = (xs: uint8[][size], n: int32): uint32 => uint32(xs[1][3]); const all: uint8[][4] = [[1, 2, 3, 4], [5, 6, 7, 8]]; return f(all, 1); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
+      { "name": "record-with-parts", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "export function run(): uint32 { const f = ({ n }: { n: uint8[size] }): uint32 => uint32(n[3]); return f({ n: [1, 2, 3, 4] }); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "function-or-nothing", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "export function run(): uint32 { const f: ((x: uint8[4]) => uint32) | null = (x: uint8[size]): uint32 => 5; return f === null ? 0 : f([1, 2, 3, 4]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
+      { "name": "moved", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "export function run(): uint8 { return each(move((x: uint8[size]) => x[3])); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "inside-an-arrow", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "export function run(): uint8 { const z = (): uint8 => { const y = (x: uint8[size]): uint8 => x[3]; return y([1, 2, 3, 4]); }; return z(); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "in-a-loop", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "export function run(): uint8 { let n: uint8 = 0; for (let i: uint32 = 0; i < 3; i += 1) { n += each((x: uint8[size]) => x[3]); } return n; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
+    ] },
+    { "rule": "the choice of a call sees the size that an arrow writes", "cases": [
+      { "name": "overloads", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "function each(f: (x: string) => uint8): uint8 { return f(\"a\"); }",
+        "export function run(): uint8 { return each((x: uint8[size]) => x[3]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "type-argument-of-the-call", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function first<T>(value: T, f: (x: T) => uint8): uint8 { return f(value); }",
+        "export function run(): uint8 { return first<uint8[4]>([1, 2, 3, 4], (x: uint8[size]) => x[3]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "type-argument-from-the-arrow", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function apply<T>(f: (x: T) => uint8, value: T): uint8 { return f(value); }",
+        "export function run(): uint8 { const xs: uint8[4] = [1, 2, 3, 4]; return apply((x: uint8[size]) => x[3], xs); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "type-argument-from-the-result", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function made<T>(f: (n: uint8) => T): T { return f(3); }",
+        "export function run(): uint8 { return made((n): uint8[size] => [1, 2, 3, n])[3]; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "quoted-arrow", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function q(f: ast<(x: uint8[4]) => uint8>): uint32 { return 1; }",
+        "export function run(): uint32 { return q((x: uint8[size]) => 1); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+      { "name": "quoted-arrow-of-a-generic-function", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function q<T>(value: T, f: ast<(x: T) => uint8>): uint32 { return 1; }",
+        "export function run(): uint32 { const xs: uint8[4] = [1, 2, 3, 4]; return q(xs, (x: uint8[size]) => 1); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
+    ] },
+    { "rule": "the size that an arrow writes can be computed", "cases": [
+      { "name": "constant", "library": true, "source": [
+        "function four(): uint32 { return 4; }",
+        "const size: uint32 = four();",
+        "export function run(): uint8 { const z = (x: uint8[size]): uint8 => x[3]; return z([1, 2, 3, 4]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "constant-below", "library": true, "source": [
+        "export function run(): uint8 { const z = (x: uint8[size]): uint8 => x[3]; return z([1, 2, 3, 4]); }",
+        "const size: uint32 = four();",
+        "function four(): uint32 { return 4; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "constant-of-a-function", "library": true, "source": [
+        "function four(): uint32 { return 4; }",
+        "export function run(): uint8 { const size: uint32 = comptime(four()); const z = (x: uint8[size]): uint8 => x[3]; return z([1, 2, 3, 4]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "argument-with-a-computed-size", "library": true, "source": [
+        "function four(): uint32 { return 4; }",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "export function run(): uint8 { const size: uint32 = comptime(four()); return each((x: uint8[size]) => x[3]); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "in-the-test-of-a-choice", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "function f(): uint32 { return uint32(each((x: uint8[size]) => x[3])); }",
+        "export function run(): uint32 { return comptime(f()) === 4 ? 1 : 2; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
+    ] },
+    { "rule": "a size that is not known is refused at its name", "cases": [
+      { "name": "unknown-size-of-a-parameter", "library": true, "source": [
+        "export function run(n: uint32): void { const f = (x: uint8[n]): void => {}; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":59,"end":60}] },
+      { "name": "unknown-size-of-a-result", "library": true, "source": [
+        "export function run(n: uint32): void { const f = (): uint8[n] => [1, 2]; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":59,"end":60}] },
+      { "name": "size-from-a-variable", "library": true, "source": [
+        "export function run(): void { let n: uint32 = 2; const f = (): uint8[n] => [1, 2]; }"
+      ], "refused": [{"code":"KIND03","at":"n","start":69,"end":70}] },
+      { "name": "size-of-another-type", "library": true, "source": [
+        "const size: int32 = 4;",
+        "export function run(): void { const z = (x: uint8[size]): void => { }; }"
+      ], "refused": [{"code":"KIND03","at":"size","start":73,"end":77}] },
+      { "name": "unknown-size-in-an-argument", "library": true, "source": [
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "export function run(n: uint32): uint8 { return each((x: uint8[n]) => x[3]); }"
+      ], "refused": [{"code":"KIND03","at":"n","start":138,"end":139}] },
+      { "name": "unknown-size-for-overloads", "library": true, "source": [
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return f([1, 2, 3, 4]); }",
+        "function each(f: (x: string) => uint8): uint8 { return f(\"a\"); }",
+        "export function run(n: uint32): uint8 { return each((x: uint8[n]) => x[3]); }"
+      ], "refused": [{"code":"KIND03","at":"n","start":203,"end":204}] },
+      { "name": "unknown-size-in-a-loop", "library": true, "source": [
+        "function each(f: (x: uint8[4]) => uint8): uint8 { return 1; }",
+        "function each(f: (x: string) => uint8): uint8 { return 1; }",
+        "export function run(n: uint32): void { while (true) { each((x: uint8[n]) => 1); } }"
+      ], "refused": [{"code":"KIND03","at":"n","start":191,"end":192}] },
+      { "name": "unknown-size-for-a-generic-function", "library": true, "source": [
+        "function apply<T>(f: (x: T) => uint8, value: T): uint8 { return f(value); }",
+        "export function run(n: uint32): uint8 { const xs: uint8[4] = [1, 2, 3, 4]; return apply((x: uint8[n]) => x[3], xs); }"
+      ], "refused": [{"code":"KIND03","at":"n","start":174,"end":175}] },
+      { "name": "unknown-size-in-a-quoted-arrow", "library": true, "source": [
+        "const size: uint32 = 4;",
+        "function q<T>(value: T, f: ast<(x: T) => uint8>): uint32 { return 1; }",
+        "export function run(n: uint32): uint32 { const xs: uint8[4] = [1, 2, 3, 4]; return q(xs, (x: uint8[n]) => 1); }"
+      ], "refused": [{"code":"KIND03","at":"n","start":194,"end":195}] }
+    ] }
+  ]
+}

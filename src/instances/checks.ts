@@ -2,27 +2,30 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
-import { ArrayBuild } from "../core/build.js";
+import { ArrayBuild, ClosureBuild } from "../core/build.js";
 import { BuiltInTarget, Call } from "../core/call.js";
 import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import type { Slot } from "../core/slot.js";
-import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
 import { Split } from "../core/split.js";
+import { Copy, Write } from "../core/transfer.js";
 import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { kindArray, kindList } from "../types/domains.js";
+import { kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import type { NumericBits } from "../platform/bits.js";
 import { allowed } from "../types/keys.js";
+import { builtLook, builtPart, builtPartToChange } from "../types/operations.js";
 import { partition } from "../types/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/type-rows.js";
-import { type InvalidShift, Numbers } from "./numbers.js";
+import { closed, type InvalidShift, length, Numbers } from "./numbers.js";
 import type { Relocation } from "./relocate.js";
 
 export class Locations implements ImplicitlyCopyable {
@@ -38,8 +41,8 @@ export class Locations implements ImplicitlyCopyable {
 export interface Sites {
     shift(origin: Origin): Locations;
     index(row: Bound, origin: Origin): Locations;
-    // The position and the source of a split.
-    split(origin: Origin): Locations;
+    // The place of a split or an end of a slice, by its position among the inputs, and the whole call.
+    part(origin: Origin, input: uint32): Locations;
     array(origin: Origin): Span;
     // The type has no member with the name that is called here.
     lacking(origin: Origin): Finding;
@@ -70,13 +73,27 @@ export class Dimensions {
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
     }
 
-    split(at: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
-        const sites = this.sites.split(origin);
-        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at));
+    // Whether the place of a split or an end of a slice is right or not known.
+    part(at: NumericBits | null, size: uint32 | null, origin: Origin, input: uint32, reports: mut<Reports>): boolean {
+        if (at === null || size === null || at.low <= size) return true;
+        const sites = this.sites.part(origin, input);
+        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at.low));
+        return false;
+    }
+
+    // The ends of a slice of an array with a known length.
+    private ends(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
+        const op = row.operation;
+        if (!is<Call>(op) || op.inputs.count === 0) return true;
+        const size = numbers.extent(types, map, op);
+        for (let i: uint32 = 1; i < op.inputs.count; i += 1) {
+            if (!this.part(numbers.input(types, map, op, i), size, row.origin, i - 1, reports)) return false;
+        }
+        return true;
     }
 
     // An open type did not say whether it has the operation.
-    private builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
+    builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
         reports.report(this.sites.lacking(origin));
         return false;
@@ -87,7 +104,11 @@ export class Dimensions {
         const op = row.operation;
         if (!is<Call>(op)) return true;
         const called = op.target;
-        if (is<BuiltInTarget>(called)) return this.builtIn(types, map, called, row.origin, reports);
+        if (is<BuiltInTarget>(called)) {
+            const operation = called.operation;
+            if (!this.builtIn(types, map, called, row.origin, reports)) return false;
+            return !operation.same(builtPart) && !operation.same(builtPartToChange) || this.ends(types, map, numbers, row, reports);
+        }
         if (!is<Id<ExternalKey>>(called)) return true;
         const target = map.external(called);
         if (this.sites.refused(target, row.origin, reports)) return false;
@@ -118,11 +139,6 @@ export function divide(types: mut<Types>, source: TypeId, arms: IdList<TypeRow>,
     return pattern === null ? null : partition(types, source, pattern, reports, site);
 }
 
-// The number of elements of an array, if the type says it.
-function length(types: Types, type: TypeId): uint32 | null {
-    return types.kind(type).same(kindArray) ? types.size(types.extent(type)) : null;
-}
-
 // The open partition says what could match. Only the applied pattern decides what does match.
 export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, dimensions: Dimensions,
     reports: mut<Reports>): boolean {
@@ -133,7 +149,8 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         if (reports.stopped()) return false;
         const row = rows.operations.at(new Id<OperationRow>(i));
-        const op = row.operation;
+        const written = row.operation;
+        const op = is<OpenCompute>(written) ? closed(types, map, written) : written;
         if (is<Arithmetic>(op)) {
             const issue = numbers.pair(types, map, op, i);
             if (issue !== null) {
@@ -141,6 +158,9 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
                 valid = false;
             }
         } else if (is<Unary | Convert>(op)) numbers.single(types, map, op, i);
+        else if (is<Copy | Write>(op)) numbers.transferred(types, map, op);
+        else if (is<Call>(op)) numbers.called(map, op);
+        else if (is<ClosureBuild>(op)) numbers.enclosed(types, map, op);
         else if (is<Bound>(op)) {
             const index = numbers.value(types, map, op.index);
             const size = numbers.value(types, map, op.length);
@@ -154,12 +174,12 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             const source = op.source;
             const size = is<Id<Slot>>(source) ? length(types, map.type(rows.slots.at(source).type)) : null;
             const at = numbers.value(types, map, op.at);
-            if (size === null || at === null) continue;
-            if (at.low <= size) map.prove(i);
-            else {
-                dimensions.split(at.low, size, row.origin, reports);
-                valid = false;
-            }
+            if (!dimensions.part(at, size, row.origin, 0, reports)) valid = false;
+            else if (size !== null && at !== null) map.prove(i);
+        }
+        if (is<Find>(op) && op.misses) {
+            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type, null);
+            if (!dimensions.builtIn(types, map, target, row.origin, reports)) valid = false;
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
         if (!dimensions.called(types, map, numbers, row, reports)) valid = false;

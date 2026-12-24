@@ -15,7 +15,7 @@ All of the low-level design is built, except for these parts:
       -> syntax tree        what is written
       -> names              what each name refers to
       -> signatures         types of declarations
-      -> typed bodies       what each expression means (exists per body, dropped after lowering)
+      -> typed bodies       what each expression means (per body, kept only while a stage can ask for it again)
       -> core bodies        what happens, in order, with every ownership event
       -> verified bodies    rules proved, every release decided
       -> program            closed instances and constants, read by backends
@@ -31,9 +31,14 @@ Before the first stage, the sources are collected:
 
 The modules that a package makes ambient are wanted like imports.
 
-The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md))
+The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md)) A text of `code` adds no module: it becomes a function in the module where the `code` stands.
 
-Each stage has one input type and one output type. An output never changes after its stage has ended. Later stages do not look back at the syntax, except for the position of a diagnostic.
+Each stage has one input type and one output type. What a stage has said about a declaration or a body does not change after it. Later stages do not look back at the syntax, except for the position of a diagnostic.
+
+Two things make the driver go through the stages again. Each has one way, and both use the same stages:
+
+- A text of `code` exists only after the evaluation. Its function is appended to the syntax, the names and the headers, behind everything that is there, and then goes through the stages. This happens in rounds. ([Rounds](lld/23-code.md#7-rounds))
+- A body that was checked before a value was known is checked again when the values are there. Only the last check of a body reaches the program. ([Evaluation](lld/07-evaluation.md#bodies-that-were-checked-before-a-value-was-known))
 
 ## 2. Folders of tsonic/src
 
@@ -45,6 +50,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | --- | --- | --- |
 | platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
+| patterns | reading a regular expression: characters, flags, properties of Unicode | - |
 | source | files, spans, line positions, the ids of functions without a body and what is stated about them | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
 | syntax | tokens, scanner, trees, parser | grammar area |
@@ -73,7 +79,7 @@ Beside `src`, in the same repository:
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
-`typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `typing` declares the interface `Constants`; `program` implements it.
+`typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `program` stands between them: it takes the requests from a checked body, has them evaluated, and gives closed values to the headers and to `lowering`.
 
 ## 3. Data
 
@@ -101,7 +107,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **Diagnostics.** The type of a code says which data a finding needs: nothing, a name, an expected and an actual value, or a fault. There is one constructor per shape and no class per area of the language.
 
-**Questions about a closed type** have one place in `types`: does it contain a borrow, can it be copied bit by bit, can it move to another thread. A copy hook does not make a type copyable bit by bit.
+**Questions about a type** have one place each in `signatures`, because the answer needs the declared fields, the bounds and the contracts of a library, which `types` does not know: does it hold a loan (`storage`), can it be copied (`capabilities`), can it go to another thread (`threads`). What methods do about threads is asked when the bodies are there ([part 9](lld/09-concurrency.md)). A backend decides only how a copy that the language allows is made. A copy hook does not make a type copyable by itself.
 
 **Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
 
@@ -121,7 +127,7 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expre
 - **Loops.** Each fact that enters a loop is provisional. The body is checked again with weaker facts until they are stable. If the candidates of a selection in the loop have different effects, the loop is also checked under two bounds: once with only the effects that all open selections have in common, and once with all effects that they can have. A selection that is the same under both is settled. Selections that stay open depend on themselves and are LOOP02, each related to the call that caused it. A stable answer that a left-to-right pass happens to find does not count, because another order would give another program. ([Generics](lld/05-generics.md), section 4)
 - **Known values.** Typing keeps the value of a `const` whose initializer is a closed scalar form. `const size = uint32(3); const d: Dim<size>` needs no evaluation. Proven indices use the same facts. A known value is a flow fact like an arm: `move(size)` ends it, and after a join it holds only if it holds on every path. A static input whose value has ended is not a candidate; if no other candidate remains, typing reports LOCAL01 at the input.
 - **Type errors** put `Faulty` in the typed tree. A body with a `Faulty` node is not lowered. Other bodies continue.
-- **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `Constants.value(fragment)` lowers, verifies and evaluates it. Module constants are fragments too.
+- **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `program` lowers, verifies and evaluates it in a private group, and `lowering` finds the closed answer in the table of requests. Module constants are fragments too. ([Evaluation](lld/07-evaluation.md))
 - **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
 - **Inferred results**. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](lld/20-records-and-patterns.md#8-inferred-results))
 - **Shapes**. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
@@ -207,17 +213,21 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 
 The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
 
+The sketch shows three of the functions. The interface in `verify/rule` also has those for an edge that waits for a finalizer, for a result that is given up or lost, and for what a round of a loop has recorded. [Part 8](lld/08-failure.md) says when they are called.
+
 One driver, `Forward`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. What lives across a suspension is found at its use, so no walk goes against control. The drivers know control; the rules do not.
 
-| Rule file | Decides | Codes |
+| Owner | Decides | Codes |
 | --- | --- | --- |
-| initialization | ready, empty, holes, constructor fields | LOCAL01, MOVE*, FIELD01 |
-| loans | overlapping access while a borrow is live | LOAN*, ACCESS* |
-| origins | what a result or stored view may refer to | ORIGIN* |
-| completion | values that must be finished | FINISH*, DROP* |
-| suspension | what may live across await and yield | SUSPEND*, LOCK* |
-| transfer | what may cross threads | SEND*, CAP* |
-| releases | the final decision for each Release | - |
+| `verify/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
+| `verify/loans`, a rule, with `verify/retention` and `verify/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
+| `verify/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
+| `verify/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
+| `verify/unfinished`, `verify/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
+| `verify/threads` | what may cross threads | SEND01 |
+| `program/groups` | whether a cleanup method lets an error out, after the effects of all functions are known | DROP03 |
+
+`typing` and `signatures` report the codes of these groups that need only one expression or one header, such as LOAN01, ACCESS01, CAP01 or ORIGIN01.
 
 The low-level design of each part assigns the codes. Facts that need called functions (can fail, replaces its receiver, keeps an input, thread bound) are `effects`: one summary per function, fixed point per recursive group.
 
@@ -269,7 +279,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
-5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Constants). Nowhere else.
+5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Merge). Nowhere else.
 6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
@@ -286,7 +296,7 @@ Example of the intended style (lowering/coalesce.ts):
 
 ## 11. Differences from the released compiler 0.2.0
 
-Parts 13 to 18 also change the language. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md#11-the-first-build)).
+Parts 13 to 23 also change the language. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md#11-the-first-build)).
 
 The other differences:
 
@@ -298,6 +308,10 @@ The other differences:
 - A function with a type error no longer reports ownership errors at the same time.
 - Work limits count language events (nodes, selections, facts, operations, instances), not internal rows. Each limit keeps its meaning, dimension, place and trail and has an exact boundary test, with new numbers.
 - References from another program are no longer detected (REF01 to REF04).
+- An input of a call can read what the call changes, as in `items.remove(items.count - 1)`, and so can the right side of a compound assignment, as in `x += x`. The previous compiler reported ACCESS03. ([Loans that wait](lld/03-ownership.md#a-loan-that-waits))
+- `replace(place, value)` is new. The previous compiler does not know the name. ([Ownership](OWNERSHIP.md))
+- Of several inputs that a result can come from, a number, a truth value or a text that is only read does not count. The result of `cell(row: Row, index: uint32): borrow<Cell>` comes from `row`. The same holds for a field that is a loan, for a function type, and for a result that holds a loan. The previous compiler asked for the origin (ORIGIN01). ([Ownership](OWNERSHIP.md))
+- A written `null` can be lent for reading, as in `const p: borrow<Item | null> = null;` or `return null;` for such a result. The previous compiler reported LOAN01. ([Ownership and exits](lld/03-ownership.md))
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
 - A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. A missing argument is an error of the caller. ([Interface](lld/11-interface.md))
@@ -309,17 +323,27 @@ The other differences:
 - An owner declared in the header of a `for` ends once, after the loop. A hole in it is reported there, and not also at a `break` before it.
 - If the value of an assignment moves the owner of its destination, as in `s.n = take(move(s))`, there is a MOVE02 at the destination in addition to the ACCESS03.
 - If one call has two independent access conflicts, each gets its own finding. The previous compiler stopped at the first.
-- When a loan escapes through a store or is kept by a call, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
+- When a loan escapes through a store or is kept by a call, ORIGIN02 relates the rejected value to its backing declaration. If the loan was made through the destination itself, as in `v = new V(v.n)`, that is the destination. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
 - Source nesting is at most 128 levels, also if the project allows more. A deeper program ends with the limit `depth`. The previous compiler used the stack of the host and accepted deeper programs. ([Source to signatures](lld/01-source-to-signatures.md))
 - An arithmetic operation, conversion or shift that cannot fail with what is known about its operands is no edge of failure, for example `n / 2`. The previous compiler took each one as an edge and could report FINISH02, FIELD01, DROP03 or BODY01 for it. ([Failure](lld/08-failure.md))
 - Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`. The previous compiler reported FIELD06 and CALL03 for them.
 - A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer. If only one path of the finalizer changes the place, it has afterwards what it can have in the finalizer, also after a `try` that ended normally.
 - `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. The previous compiler read `return` without the value and accepted the escape.
+- A method such as `on(this: mut<Events>, f: owned<() => void>): void { this.all.add(move(f)); }` is accepted, and a caller has to give a function that holds no loan (ORIGIN02 at the argument). The previous compiler refused the method. ([Retention](lld/06-closures.md#8-retention))
+- A method that keeps an input cannot supply a function of an interface whose result names this input (ORIGIN02 where the class names the interface). The previous compiler accepted it.
 - A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
 - While a sequence or a task is being closed, no further `yield` or `await` may be reached, also after a `break` that leaves the finalizer (CLOSE01). The previous compiler accepted that.
 - A value that a generator yields must not depend on the generator's own storage (ORIGIN02). The previous compiler accepted it, although the value can outlive the sequence.
-- Closing a task or a sequence can fail, and so can the release of a function or an interface value. A value that has to be finished must not be lost then either (FINISH02). The previous compiler did not follow this path.
+- Closing a task or a sequence can fail, and so can the release of a function, of an interface value and of everything that holds one of them or has a release that does. A value that has to be finished must not be lost then either (FINISH02). The error enters the handler or the finalizer around it, so what that code does counts as well, for its function (FINISH02 at a call of it) and for a hook (DROP03). For a union the arms count that the value can have there. The previous compiler did not follow this path. ([Failure](lld/08-failure.md))
+- If a release fails after a `return` has its result, the result is released before the next handler or finalizer runs, and before an error leaves the function. If this happens several times, each result is released once. The previous compiler lost such a result, or released it after a finalizer. ([Ownership and exits](lld/03-ownership.md))
+- What a definition does only for some types is decided in the instance. With `const one = this.n / N` in the hook of `Box<N extends comptime<int32>>`, `Box<2>` is accepted and `Box<0>` is DROP03. The same holds for a method that a bound promises, for a test that the type answers and for the release of a `T`. The previous compiler refused the definition.
+- An assignment knows what the tests before it say about the old value, also for a field and for an input that is a loan. After `if (this.w === null)`, `this.w = new Tx()` loses nothing. The previous compiler reported FINISH02. ([Ownership and exits](lld/03-ownership.md))
+- A part of a condition that never returns is a way out of its own: with `if (a || fail()) { return; }` an owner that nobody finishes is FINISH02 at `fail()` and at `return;`. The previous compiler reported only the second.
+- A local of a function type that only gets one arrow is this arrow for the rule about threads. A class whose method makes and calls such a local can be `Sendable`. The previous compiler took it as a function that nobody knows, and reported SEND01. ([Concurrency](lld/09-concurrency.md))
+- `ast<T>()`, `ast(r)`, an input of the type `ast<F>`, and `code<F>({ text, types })` are new. The previous compiler does not know the names. ([Part 22](lld/22-ast.md), [part 23](lld/23-code.md))
+- A bound can be a union of numeric types, as in `T extends int32 | float64`. The previous compiler refused the bar. An alias in a bound can also stand for such a union or for an interface. ([Generics](lld/05-generics.md), section 9)
+- A generic method can have a result such as `F<B>`, where `F` is a type parameter of its interface for a type constructor: `Box<B>` satisfies it with `F = Box`. The previous compiler reported IMPL02.
 - A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
 - A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
 - If the value of a local was refused, the uses of its name give no LOCAL01.
@@ -336,6 +360,7 @@ The other differences:
 - An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
 - The thread rule decides a closed type by its closed methods. If `A<T>` calls a method of `T` that is tied to its thread for one `T` and not for another, only the first `A` is refused. The previous compiler refused both. ([Concurrency](lld/09-concurrency.md))
 - Each type argument that relies on a method tied to its thread has its own SEND01. The previous compiler reported only the first of a program.
+- SEND01 is related to the first reason in the source, whether an operation or a release gives it. If a method releases an input that is a function and then calls a function, it is the declaration of the input. The previous compiler related the call. ([Concurrency](lld/09-concurrency.md))
 - A value that has to be finished and lives across several points where a sequence can be closed has a finding at each of them, as in an async function. The previous compiler reported a generator once.
 - A task whose result has to be finished cannot be dropped: `load();` is FINISH02 if `load` is `async` and returns such a value. The previous compiler accepted it, and the result was lost. For a `Task<T>` in a generic function the instance decides.
 - A moving arrow that uses the payload of an owned `Shared` takes the `Shared`. The previous compiler tried to move the payload and reported ARROW02.
@@ -359,9 +384,12 @@ The other differences:
 - Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`. The previous compiler reported SIG03 at the type arguments.
 - The message of an error that the language makes is a text, for example `Division by zero`. In 0.2.0 it was the name of the fault, `ZeroDivisor`. ([Failure](lld/08-failure.md))
 - A value of an open type that can be copied never has to be finished, so `function f<T extends Copyable>(value: owned<T>): void {}` is accepted. The previous compiler reported FINISH02. ([Generics](lld/05-generics.md#open-ownership))
-- A test of a union ends the duty to finish only for the choice that it decides, and only if no arm that is left has a release. After `if (w === null && b) return;`, and where a test leaves an arm with a `@drop` hook, FINISH02 stays. The previous compiler accepted both. ([Ownership](lld/03-ownership.md), section 2)
+- A value that has to be finished and is overwritten with `null` on some paths is one FINISH02, at the assignment. The previous compiler reported the end of the block too, although nothing is there any more. ([Ownership and exits](lld/03-ownership.md))
 - Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected. The previous compiler reported both together. ([Evaluation](lld/07-evaluation.md))
+- A shift width or an index that only the evaluation gives is checked in every body: in an arrow, in a generic function and its instances, and behind a `catch`. What can fail is decided with the same values, so a function has one answer, whether a constant of a module calls it or not. The previous compiler missed some of these places. ([Evaluation](lld/07-evaluation.md))
 - If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
+- If an evaluation fails with an error that a cleanup method lets out, the finding is DROP03 at the method, as without the evaluation. The previous compiler reported only CONST04 at the constant. ([Evaluation](lld/07-evaluation.md))
+- A finding that depends on the type arguments is related to the application that names them, also if a generic function passes them on: with `g<N>` calling `f<N>`, it is `g<32>(1)`. The previous compiler also related the call `f<N>(x)` in between. ([Generics](lld/05-generics.md))
 - The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`. The previous compiler gave them the default type. ([Values](VALUES.md))
 - A loan that is made from the payload of a place does not depend on a place that is known to have no such arm. After `if (x === null)` the statements `const p: borrow<int32> = (flag ? x : other) ?? other; x = 1; use(p);` are accepted, because `p` cannot refer to `x`. The previous compiler accepted that only for an argument of a call and reported LOAN02 for a loan with a name. ([Ownership](lld/03-ownership.md))
 - Any other difference in acceptance, code or position is a defect until it is listed here.
@@ -370,7 +398,7 @@ The other differences:
 
 The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
-1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 18 add have no reference. Their expected outcome is written by hand.
+1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 23 add have no reference. Their expected outcome is written by hand.
 2. The comparison of whole projects agrees: cases, recorded programs, handbook, and the compiler itself. Tsumo uses what 0.2.0 does not have. Its own tests build it and compare each file of its sites with that of Hugo.
 3. Every rule of the language has an owner and a case.
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).

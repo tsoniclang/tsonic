@@ -138,6 +138,8 @@ export class Handover {
     keepsInput(this: mut<Handover>, evidence: Evidence, input: uint32, type: TypeId): boolean {
         for (let next: uint32 = 0; next < evidence.loanCount(type); next += 1) {
             if (!evidence.loan(type, next).access.owned() && this.request === null) return false;
+        }
+        if (this.active && evidence.loanCount(type) !== 0) {
             const own = this.demands.node(this.owner, input, partKept);
             this.demands.mark(own);
         }

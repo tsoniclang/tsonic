@@ -1,0 +1,461 @@
+{
+  "rules": [
+    {
+      "rule": "The map keeps supporting the result until its last use, including the absent branch and after a join.",
+      "cases": [
+        {
+          "name": "live-before-clear",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");m.clear();return p===null?0:1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 168,
+              "end": 169,
+              "related": [{ "at": "const p=m.get(\"a\");", "start": 132, "end": 151 }]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-clear",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const n=p===null?0:p.n+0;m.clear();return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "live-before-reserve",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");m.reserve(16);return p===null?0:1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 172,
+              "end": 173,
+              "related": [{ "at": "const p=m.get(\"a\");", "start": 132, "end": 151 }]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-reserve",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const n=p===null?0:p.n+0;m.reserve(16);return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "live-before-other-key",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");m.set(\"b\",new Item(1));return p===null?0:1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 181,
+              "end": 182,
+              "related": [{ "at": "const p=m.get(\"a\");", "start": 132, "end": 151 }]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-other-key",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const n=p===null?0:p.n+0;m.set(\"b\",new Item(1));return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "live-before-remove",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");m.remove(\"a\");return p===null?0:1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 172,
+              "end": 173,
+              "related": [{ "at": "const p=m.get(\"a\");", "start": 132, "end": 151 }]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-remove",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const n=p===null?0:p.n+0;m.remove(\"a\");return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "live-before-overwrite",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");m[\"a\"]=new Item(2);return p===null?0:1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 177,
+              "end": 178,
+              "related": [{ "at": "const p=m.get(\"a\");", "start": 132, "end": 151 }]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-overwrite",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const n=p===null?0:p.n+0;m[\"a\"]=new Item(2);return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "live-before-move",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const moved=move(m);return p===null?0:1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 178,
+              "end": 179,
+              "related": [{ "at": "const p=m.get(\"a\");", "start": 132, "end": 151 }]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-move",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");const n=p===null?0:p.n+0;const moved=move(m);return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "missing-entry-still-depends-on-map",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"none\");m.clear();return p===null?1:0;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 171,
+              "end": 172,
+              "related": [{ "at": "const p=m.get(\"none\");", "start": 132, "end": 154 }]
+            }
+          ]
+        },
+        {
+          "name": "join-of-two-map-loans",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function f(flag:boolean):boolean{let m=new Map<string,Item>();m.set(\"a\",new Item(7));let other=new Map<string,Item>();const p:borrow<Item|null>=flag?m.get(\"a\"):other.get(\"b\");other.clear();return p===null;}",
+            "export function run():int32{return f(true)?1:0;}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 248,
+              "end": 249,
+              "related": [{ "at": "const p:borrow<Item|null>=flag?m.get(\"a\"…", "start": 170, "end": 227 }]
+            }
+          ]
+        },
+        {
+          "name": "test-and-change-a-real-entry",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function change(x:mut<Item>):void{x.n=9;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));if(m.has(\"a\"))change(m[\"a\"]);return m[\"a\"].n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "an-ordinary-constant-owner",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let x=new Map<string,Item>();x.set(\"v\",new Item(4));const a=move(x);const p=a.get(\"v\");if(p===null)return 0;return p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "an-ordinary-object-is-read-during-evaluation",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function see():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");if(p===null)return 0;return p.n;}",
+            "const value:int32=see();",
+            "export function run():int32{return value;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "a-read-result-is-no-writable-entry",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function change(x:mut<Item>):void{x.n=9;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=m.get(\"a\");if(p!==null)change(p);return 0;}"
+          ],
+          "refused": [{ "code": "ACCESS01", "at": "p", "start": 212, "end": 213, "related": [{ "at": "x:mut<Item>", "start": 68, "end": 79 }] }]
+        },
+        {
+          "name": "a-choice-of-a-map-and-null",
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function get(m:Map<string,Item>):borrow<Item|null,m>{return m['a'];}",
+            "function f(flag:boolean):boolean{let m=new Map<string,Item>();m.set('a',new Item(7));let other=new Map<string,Item>();const p:borrow<Item|null>=flag?m.get('a'):null;return p===null;}",
+            "export function run():int32{return f(true)?1:0;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        }
+      ]
+    },
+    {
+      "rule": "The definition decides whether get copies, even when an open argument later closes to a number.",
+      "cases": [
+        {
+          "name": "copied-int32",
+          "library": true,
+          "source": [
+            "export function run():int32|null{let m=new Map<string,int32>();m.set(\"a\",7);const value=m.get(\"a\");m.clear();return value; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "copied-boolean",
+          "library": true,
+          "source": [
+            "export function run():boolean|null{let m=new Map<string,boolean>();m.set(\"a\",false);const value=m.get(\"a\");m.clear();return value; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": false }]
+        },
+        {
+          "name": "copied-string",
+          "library": true,
+          "source": [
+            "export function run():string|null{let m=new Map<string,string>();m.set(\"a\",\"\");const value=m.get(\"a\");m.clear();return value; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "" }]
+        },
+        {
+          "name": "generic-open",
+          "library": true,
+          "source": [
+            "function check<T>(m:mut<Map<string,T>>):boolean{const v=m.get(\"key\");m.clear();return v!==null;}",
+            "export function run():boolean{let m=new Map<string,int32>();m.set(\"key\",7);return check<int32>(m);}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "v",
+              "start": 86,
+              "end": 87,
+              "related": [{ "at": "const v=m.get(\"key\");", "start": 48, "end": 69 }]
+            }
+          ]
+        },
+        {
+          "name": "generic-explicit-copy",
+          "library": true,
+          "source": [
+            "function check<T extends Copyable>(m:mut<Map<string,T>>):boolean{const v=m.get(\"key\");m.clear();return v!==null;}",
+            "export function run():boolean{let m=new Map<string,int32>();m.set(\"key\",7);return check<int32>(m);}"
+          ],
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "v",
+              "start": 103,
+              "end": 104,
+              "related": [{ "at": "const v=m.get(\"key\");", "start": 65, "end": 86 }]
+            }
+          ]
+        },
+        {
+          "name": "generic-implicit-copy",
+          "library": true,
+          "source": [
+            "function check<T extends ImplicitlyCopyable>(m:mut<Map<string,T>>):boolean{const v=m.get(\"key\");m.clear();return v!==null;}",
+            "export function run():boolean{let m=new Map<string,int32>();m.set(\"key\",7);return check<int32>(m);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
+          "name": "open-returns-loan-at-two-types",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function obtain<T>(m:Map<string,T>):borrow<T|null,m>{return m.get(\"a\");}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));let ns=new Map<string,int32>();ns.set(\"a\",4);const a=obtain<Item>(m);const b=obtain<int32>(ns);return a===null?0:a.n+(b??0);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        }
+      ]
+    },
+    {
+      "rule": "A nullable payload keeps the distinction between a missing entry and a present null through has and indexing.",
+      "cases": [
+        {
+          "name": "nullable-entry-has-no-get",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item|null>();const p=m.get(\"x\");return 0;}"
+          ],
+          "refused": [{ "code": "FIELD04", "at": "get", "start": 124, "end": 127, "related": [] }]
+        },
+        {
+          "name": "nullable-entry-has-no-replace",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item|null>();const p=m.replace(\"x\",null);return 0;}"
+          ],
+          "refused": [{ "code": "FIELD04", "at": "replace", "start": 124, "end": 131, "related": [] }]
+        },
+        {
+          "name": "nullable-entry-has-no-remove",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item|null>();const p=m.remove(\"x\");return 0;}"
+          ],
+          "refused": [{ "code": "FIELD04", "at": "remove", "start": 124, "end": 130, "related": [] }]
+        },
+        {
+          "name": "an-alias-does-not-hide-null",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "type Maybe=Item|null;",
+            "export function run():int32{let m=new Map<string,Maybe>();const p=m.get(\"x\");return 0;}"
+          ],
+          "refused": [{ "code": "FIELD04", "at": "get", "start": 142, "end": 145, "related": [] }]
+        },
+        {
+          "name": "a-closed-nullable-value",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function get<T>(m:Map<string,T>):boolean{return m.get(\"k\")===null;}",
+            "export function run():int32{let m=new Map<string,Item|null>();return get<Item|null>(m)?1:0;}"
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 102,
+              "end": 105,
+              "related": [{ "at": "get<Item|null>(m)", "start": 189, "end": 206 }]
+            }
+          ]
+        },
+        {
+          "name": "present-null-and-absent",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let m=new Map<string,Item|null>();m.set(\"a\",null);return m.has(\"a\")&&m[\"a\"]===null&&!m.has(\"b\")?5:0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "a list, a map and a function are lent by get, and a loop can ask again",
+      "cases": [
+        {
+          "name": "a-list-as-the-value",
+          "source": [
+            "export function run():uint32{let m=new Map<string,int32[]>();m.set('a',[1,2]);const v=m.get('a');return v===null?0:v.count;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "a-map-in-a-map",
+          "source": [
+            "export function run():int32{let m=new Map<string,Map<string,int32>>();m.set('a',new Map<string,int32>());const x=m.get('a');return x===null?1:x.get('b')??2;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "a-function-as-the-value",
+          "source": [
+            "export function run():int32{let m=new Map<string,()=>int32>();m.set('a',()=>4);const f=m.get('a');return f===null?0:f();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "in-a-loop",
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function get(m:Map<string,Item>):borrow<Item|null,m>{return m['a'];}",
+            "export function run():int32{let m=new Map<string,Item>();m.set('a',new Item(7));let other=new Map<string,Item>();let s=0;for(const k of ['a','b']){const i=m.get(k);if(i===null)continue;s+=i.n;}return s;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        }
+      ]
+    }
+  ]
+}

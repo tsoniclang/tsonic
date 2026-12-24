@@ -1,5 +1,5 @@
 import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { TypeApplication, TypeSequence, UnionType } from "../syntax/type-syntax.js";
 import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
@@ -14,6 +14,7 @@ import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -98,11 +99,18 @@ function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation,
 function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
     const syntax = bindings.syntax();
     const form = syntax.production(bound);
+    if (is<UnionType>(form)) return true;
     if (is<TypeSequence>(form)) return form.role.same(sequenceRecord);
     const head = headOf(syntax, bound);
     if (bindings.coreType(head) !== null) return false;
     const source = bindings.sourceType(head);
     return source !== null && is<TypeAlias>(syntax.production(typeSource(source).site));
+}
+
+function headerOf(formation: SignatureFormation, declaration: NodeId): TypeId {
+    const contract = formation.annotations.get(declaration);
+    if (contract === null) throw new Error("Missing interface header");
+    return contract;
 }
 
 // Adds the fields of a record type. False if one of them is there with another type.
@@ -175,6 +183,7 @@ export class Contracts {
         const syntax = bindings.syntax();
         const receiver = written.receiver;
         const claim = written.site;
+        if (types.kind(receiver).same(kindVariable) && writtenAsType(bindings, claim)) return this.formed(bindings, types, formation, written, reports);
         const head = headOf(syntax, claim);
         const role = bindings.sourceType(head);
         if (role === null) return true;
@@ -190,14 +199,31 @@ export class Contracts {
         const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
-        const contract = formation.annotations.get(typeSource(role).site);
-        if (contract === null) throw new Error("Missing interface header");
-        const match = new Implementation(contract, receiver);
+        const match = new Implementation(headerOf(formation, typeSource(role).site), receiver);
         const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
-        if (environment === null) return !reports.stopped();
+        return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
+    }
+
+    // The claim of a bound that is an interface only after its aliases and its equal members are gone.
+    private formed(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
+        const type = formation.formedBound(bindings, written.site);
+        if (type === null || !types.kind(type).same(kindInterface)) return true;
+        let argumentsList = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) argumentsList.append(types.argument(type, slot));
+        const match = new Implementation(headerOf(formation, bindings.definition(types.nominalOwner(type))), written.receiver);
+        const syntax = bindings.syntax();
+        const environment = formation.substitutions.implementation(types, match, argumentsList, reports, syntax.span(written.site));
+        return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
+    }
+
+    private add(this: mut<Contracts>, syntax: Syntax, written: WrittenClaim, environment: Environment, reports: mut<Reports>): boolean {
+        const receiver = written.receiver;
+        const claim = written.site;
+        const head = headOf(syntax, claim);
         const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
         if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
-            site, syntax.span(new Id<Node>(duplicate))));
+            syntax.span(claim), syntax.span(new Id<Node>(duplicate))));
         const position = rowCount(this.claims);
         if (this.heads.insert(head.position, 0, position) !== null) throw new Error("Duplicate contract head");
         appendRow(this.claims, new Contract(claim, head, receiver, environment));
@@ -214,6 +240,7 @@ export class Contracts {
         const variable = formation.annotations.get(binder);
         if (variable === null) throw new Error("Missing parameter declaration");
         const self = selfOf(bindings, types, formation, variable);
+        const numbers = types.numbers(variable) !== null;
         let fields = new RecordFields();
         let first: NodeId | null = null;
         for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
@@ -221,7 +248,8 @@ export class Contracts {
             if (!writtenAsType(bindings, bound)) continue;
             const type = formation.boundType(bindings, types, bound, self, reports);
             if (reports.stopped()) return false;
-            if (type === null) continue;
+            // `signatures/numeric-bounds` has the set already.
+            if (type === null || numbers || types.kind(type).same(kindInterface)) continue;
             if (!types.kind(type).same(kindRecord)) {
                 if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                 continue;

@@ -78,6 +78,9 @@ export class Account {
         return true;
     }
 
+    // Somebody goes through so many units of a text.
+    takeRead(this: mut<Account>, units: uint32): boolean { return this.takeSteps(units >> 6); }
+
     private takeBytes(this: mut<Account>, count: uint32): boolean {
         if (this.missing !== null) return false;
         const used = this.bytes.used;
@@ -100,7 +103,7 @@ export class Account {
 
     takeObject(this: mut<Account>, cells: uint32): boolean { return this.takeBytes(amount(32, 16, cells)); }
     // A new text. Its units are counted as steps too, because somebody writes them.
-    takeText(this: mut<Account>, units: uint32): boolean { return this.takeSteps(units >> 6) && this.takeBytes(amount(32, 2, units)); }
+    takeText(this: mut<Account>, units: uint32): boolean { return this.takeRead(units) && this.takeBytes(amount(32, 2, units)); }
     takeFilled(this: mut<Account>): boolean { return this.takeBytes(48); }
     // Elements of a filled array that get a cell.
     takeElements(this: mut<Account>, count: uint32): boolean { return this.takeBytes(amount(0, 32, count)); }

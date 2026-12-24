@@ -16,7 +16,9 @@ import { outcome } from "../signatures/results.js";
 import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { kindUnion } from "../types/domains.js";
 import { Scalar } from "../types/value.js";
-import { BodyCheck, hasLonger, leftOut, longerArm, parameterCount, type Signature, signature } from "./arrows.js";
+import {
+    BodyCheck, hasLonger, leftOut, longerArm, parameterCount, resolveWritten, ResultMissing, type Signature, signature,
+} from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
@@ -278,6 +280,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
         inner.tried = tried || context.tried;
         inner.asked = context.asked;
+        inner.flow.enclose(context.flow);
         for (let i: uint32 = 0; i < readers.count(); i += 1) startReader(inner, inputs, readers.at(i));
         return bodies.arrow(inner, move(inputs), output, reports);
     }
@@ -357,20 +360,33 @@ export class ArrowSite implements ImplicitlyCopyable {
         return longerArm(context, this.arrow, expected, first, reports);
     }
 
+    // Null after a finding.
+    expect(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): TypeId | ResultMissing | null {
+        if (!resolveWritten(context, this.arrow, reports)) return null;
+        const own = this.signature(context, rows, expected, reports);
+        if (!is<Id<Node>>(own)) return own;
+        reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(own), null));
+        return null;
+    }
+
+    // The outer body stays as it is. Null after a finding.
+    checked(context: mut<Context>, rows: TypedRows, own: TypeId | ResultMissing, reports: mut<Reports>): TypedBody | null {
+        const check = is<Id<TypeRow>>(own) ? BodyCheck.signature(context, this.arrow, own) : BodyCheck.written(context, this.arrow);
+        return this.body(context, rows, check, false, reports);
+    }
+
+    typeOf(context: mut<Context>, own: TypeId | ResultMissing, body: TypedBody, reports: mut<Reports>): TypeId | null {
+        if (is<Id<TypeRow>>(own)) return own;
+        const check = BodyCheck.written(context, this.arrow);
+        return this.typed(context, check.inputs, body.result.type, reports);
+    }
+
     // Checks the body, then uses each captured place once in the outer body.
     check(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): ExpressionId {
-        const own = this.signature(context, rows, expected, reports);
-        if (own === null) return faulty(context, rows, this.node);
-        if (is<Id<Node>>(own)) {
-            reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(own), null));
-            return faulty(context, rows, this.node);
-        }
-        const known = is<Id<TypeRow>>(own) ? own : null;
-        const check = known === null ? BodyCheck.written(context, this.arrow) : BodyCheck.signature(context, this.arrow, known);
-        const body = this.body(context, rows, check, false, reports);
-        if (body === null) return faulty(context, rows, this.node);
-        const type = known ?? this.typed(context, check.inputs, body.result.type, reports);
-        if (type === null) return faulty(context, rows, this.node);
+        const own = this.expect(context, rows, expected, reports);
+        const body = own === null ? null : this.checked(context, rows, own, reports);
+        const type = own === null || body === null ? null : this.typeOf(context, own, body, reports);
+        if (body === null || type === null) return faulty(context, rows, this.node);
         let uses = new Uses();
         uses.collect(body.rows);
         const places = uses.merged(body.rows, this.arrow, context, reports);

@@ -204,6 +204,98 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "a method has the result F<B> of a type constructor",
+      "cases": [
+        {
+          "name": "a-class",
+          "source": [
+            "class Box<T> { readonly item: origins<T, item>; constructor(item: owned<T>) { this.item = move(item); } }",
+            "interface Functor<F extends typefn<1>> { map<A, B>(from: F<A>, change: (a: A) => B): origins<F<B>, from | change>; }",
+            "class BoxFunctor implements Functor<Box> { constructor() {} map<A, B>(from: Box<A>, change: (a: A) => B): origins<Box<B>, from | change> { return new Box<B>(change(from.item)); } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return new BoxFunctor().map<int32, int32>(b, n => n + 1).item; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "a-list",
+          "source": [
+            "type List<T> = T[];",
+            "interface Functor<F extends typefn<1>> { map<A, B>(from: F<A>, change: (a: A) => B): origins<F<B>, from | change>; }",
+            "class ListFunctor implements Functor<List> { constructor() {} map<A, B>(from: List<A>, change: (a: A) => B): origins<List<B>, from | change> { let out: B[] = []; for (const x of from) out.add(change(x)); return move(out); } }",
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const ys = new ListFunctor().map<int32, int32>(xs, n => n * 2); return ys[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "an-alias-of-a-class",
+          "source": [
+            "class Box<T> { readonly item: origins<T, item>; constructor(item: owned<T>) { this.item = move(item); } }",
+            "type Boxed<T> = Box<T>;",
+            "interface Functor<F extends typefn<1>> { map<A, B>(from: F<A>, change: (a: A) => B): origins<F<B>, from | change>; }",
+            "class BoxFunctor implements Functor<Boxed> { constructor() {} map<A, B>(from: Box<A>, change: (a: A) => B): origins<Boxed<B>, from | change> { return new Box<B>(change(from.item)); } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return new BoxFunctor().map<int32, int32>(b, n => n + 1).item; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "a-record",
+          "source": [
+            "type Named<T> = { item: T, name: string };",
+            "interface Functor<F extends typefn<1>> { map<A, B>(from: F<A>, change: (a: A) => B): origins<F<B>, from | change>; }",
+            "class NamedFunctor implements Functor<Named> { constructor() {} map<A, B>(from: Named<A>, change: (a: A) => B): origins<Named<B>, from | change> { return { item: change(from.item), name: from.name }; } }",
+            "export function run(): int32 { const b: Named<int32> = { item: 4, name: \"x\" }; return new NamedFunctor().map<int32, int32>(b, n => n + 1).item; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "through-a-bound",
+          "source": [
+            "class Box<T> { readonly item: origins<T, item>; constructor(item: owned<T>) { this.item = move(item); } }",
+            "interface Functor<F extends typefn<1>> { map<A, B>(from: F<A>, change: (a: A) => B): origins<F<B>, from | change>; }",
+            "class BoxFunctor implements Functor<Box> { constructor() {} map<A, B>(from: Box<A>, change: (a: A) => B): origins<Box<B>, from | change> { return new Box<B>(change(from.item)); } }",
+            "function bump<F extends typefn<1>, M extends Functor<F>>(m: M, x: F<int32>): origins<F<int32>, x> { return m.map<int32, int32>(x, n => n + 1); }",
+            "export function run(): int32 { const b = new Box<int32>(4); return bump<Box, BoxFunctor>(new BoxFunctor(), b).item; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "from-an-owned-value",
+          "source": [
+            "class Box<T> { readonly item: origins<T, item>; constructor(item: owned<T>) { this.item = move(item); } }",
+            "interface Point<F extends typefn<1>> { of<A>(value: owned<A>): origins<F<A>, value>; }",
+            "class BoxPoint implements Point<Box> { constructor() {} of<A>(value: owned<A>): origins<Box<A>, value> { return new Box<A>(move(value)); } }",
+            "export function run(): int32 { return new BoxPoint().of<int32>(4).item; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "another-origin",
+          "source": [
+            "class Box<T> { readonly item: origins<T, item>; constructor(item: owned<T>) { this.item = move(item); } }",
+            "interface Pick<F extends typefn<1>> { pick<A extends Copyable>(first: A, second: A): origins<F<A>, first>; }",
+            "class BoxPick implements Pick<Box> { constructor() {} pick<A extends Copyable>(first: A, second: A): origins<Box<A>, second> { return new Box<A>(copy(second)); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "IMPL02", "at": "pick", "start": 269, "end": 273, "related": [{ "at": "pick", "start": 144, "end": 148 }] }
+          ]
+        }
+      ]
     }
   ]
 }

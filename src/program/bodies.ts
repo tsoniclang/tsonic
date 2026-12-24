@@ -1,31 +1,28 @@
 import type { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import type { Bounds } from "../typing/bounds.js";
 import type { Activations } from "./activations.js";
-import type { Operand, Requests } from "./requests.js";
+import { Applied, type AppliedOperand } from "./requests.js";
 import type { Body } from "../core/body.js";
-import { type List } from "../platform/list.js";
-import { type Source, symbolic, written } from "./translation.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { generic, type Source, symbolic } from "./translation.js";
+import { type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
 import { InstanceKey } from "../core/key.js";
-import { issueDROP03 } from "../diagnostics/codes.js";
-import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { GroupCode } from "../instances/template.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import { Routine } from "../syntax/declaration.js";
 import type { Selected } from "../typing/targets.js";
-import type { Effects } from "../verify/effects.js";
+import { Keys } from "../instances/keys.js";
 import { Demands } from "../verify/demands.js";
 import { Threads } from "../verify/threads.js";
-import { publish, publishClosure } from "./declarations.js";
+import { publish, publishClosure, settled } from "./declarations.js";
 import { Bonds } from "./bonds.js";
 import { Demand } from "./demand.js";
-import { Groups } from "./groups.js";
+import { contained, Groups } from "./groups.js";
 import { ProgramRows } from "./program.js";
 import { Facts, Pending } from "./pending.js";
 import { Expansion } from "./instantiate.js";
@@ -34,9 +31,13 @@ import { Templates } from "./templates.js";
 // The function, then its arrows in the order of their numbers.
 function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
     let rest = move(code);
-    publish(bindings, facts.headers, target, rest.take(), rows);
+    const body = rest.take();
+    settled(body.body, facts.demand.early);
+    publish(bindings, facts.headers, target, move(body), rows);
     while (rest.count() !== 0) {
-        publishClosure(bindings, facts.headers, facts.demand.arrows, rest.take(), rows);
+        const arrow = rest.take();
+        settled(arrow.body, facts.demand.early);
+        publishClosure(facts.headers, facts.demand.arrows, move(arrow), rows);
     }
 }
 
@@ -46,16 +47,23 @@ export class Bodies {
     private hidden: Arena<Constant>;
     private templates: Templates;
     private bonds: Bonds;
+    // The applications that the groups of the evaluation had without a value.
+    private evaluated: List<Applied>;
+    // The functions and applications that were found wrong. Another group says nothing more about them.
+    private wrong: Keys;
 
     constructor() {
         this.pending = new Pending();
         this.hidden = new Arena<Constant>();
         this.templates = new Templates();
         this.bonds = new Bonds();
+        this.evaluated = createList<Applied>();
+        this.wrong = new Keys();
     }
 
     private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): boolean {
+        let sound = true;
         while (this.pending.count() < demand.count()) {
             const first = demand.arrows.count();
             const key = demand.key(this.pending.count());
@@ -66,11 +74,25 @@ export class Bodies {
                 this.pending.add(first, null);
                 continue;
             }
+            if (this.blamed(key)) {
+                this.pending.add(first, null);
+                sound = false;
+                continue;
+            }
+            const before = reports.findingCount();
             const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
             if (reports.stopped()) return false;
+            this.blame(key, before, reports);
             this.pending.add(first, move(bodies));
         }
-        return true;
+        return sound;
+    }
+
+    blamed(key: InstanceKey): boolean { return this.wrong.lookup(key) !== null; }
+
+    // Notes that this one is wrong, if there is a finding since `before`. One that is dropped comes again.
+    blame(this: mut<Bodies>, key: InstanceKey, before: uint32, reports: Reports): void {
+        if (reports.findingCount() !== before && !reports.trying()) this.wrong.intern(key);
     }
 
     prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
@@ -98,16 +120,41 @@ export class Bodies {
         this.bonds = new Bonds();
     }
 
-    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>,
-        keys: mut<Activations>, reports: mut<Reports>): boolean {
-        return keys.expand(headers, group, inputs, this.templates, reports);
+    // The texts of a round, in this order. False if the work is refused, here and in the next two.
+    texts(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, waiting: List<Waiting>,
+        reports: mut<Reports>): boolean {
+        return search.texts(headers, group, this.templates, waiting, reports);
     }
 
-    appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: Operand,
+    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+        return search.expand(headers, group, this.templates, reports);
+    }
+
+    expandAll(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+        return search.expandAll(headers, group, this.templates, this.evaluated, reports);
+    }
+
+    // The places of `code` without a function. The findings of this search come again from the program.
+    waiting(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, progress: mut<Progress>, reports: mut<Reports>): List<Waiting> {
+        this.templates.retain(true);
+        reports.beginSearch();
+        const quiet = reports.beginTrial();
+        const found = waitingIn(bindings, headers, this.templates, progress, reports);
+        reports.discardTrial(quiet);
+        reports.endSearch();
+        this.templates.sources.forgetRefused();
+        this.templates.retain(false);
+        return move(found);
+    }
+
+    // A function that `code` made. It is checked, and what it calls can have requests.
+    add(this: mut<Bodies>, id: DeclarationId): void { this.templates.sources.mark(id); }
+
+    appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: AppliedOperand,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         const first = group.arrows.count();
-        const proof = this.templates.at(input.owner);
-        const closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
+        const proof = this.templates.at(input.application.key.declaration);
+        let closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
         const key = group.key(input.root.position);
         const body = closed.build(headers, key, group, rows.constants, reports);
         if (body === null) return false;
@@ -115,7 +162,26 @@ export class Bodies {
         return true;
     }
 
-    bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
+    // The evaluation is over.
+    settle(this: mut<Bodies>): void {
+        this.templates.forget();
+        this.templates.sources.settled = true;
+    }
+
+    // What a group had to check without a value is checked again for the program.
+    private note(this: mut<Bodies>, headers: Headers, group: Demand): void {
+        for (let i: uint32 = 0; i < group.count(); i += 1) {
+            const key = group.key(i);
+            if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
+            const hook = group.layouts.hooked(key.declaration);
+            if (!hook && (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting)) continue;
+            appendRow(this.evaluated, new Applied(key, group.requested(i)));
+        }
+    }
+
+    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+        this.templates.review(headers, demand, index, reports);
+    }
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
@@ -138,7 +204,9 @@ export class Bodies {
         this.finish(before, headers, demand, rows, reports);
         this.pending = new Pending();
         this.bonds = new Bonds();
-        return !reports.stopped() && reports.findingCount() === before;
+        if (reports.stopped() || reports.findingCount() !== before) return false;
+        this.note(headers, demand);
+        return true;
     }
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
@@ -154,8 +222,12 @@ export class Bodies {
         if (!this.publish(headers, demand, rows, reports)) return false;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!written(bindings, headers, id) || this.templates.has(id)) continue;
+            if (!headers.hasBody(bindings, id) || this.templates.has(id)) continue;
             if (demand.reserveDefinition(headers, id, reports) === null) return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(this.evaluated); i += 1) {
+            const row = rowAt(this.evaluated, i);
+            demand.review(row.key, row.site, reports);
         }
         return this.complete(headers, demand, true, reports);
     }
@@ -177,7 +249,7 @@ export class Bodies {
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
         const bindings: borrow<Bindings> = demand.bindings;
         const facts = new Facts(headers, demand);
-        const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);
+        const effects = this.pending.effects(facts, rows.constants, this.hidden, false, reports);
         if (effects === null) return;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
@@ -194,21 +266,9 @@ export class Bodies {
         }
         groups.convert(rows.constants, demands);
         this.bonds.apply(threads);
-        if (this.hooks(bindings, demand, effects, reports) && demands.solve(reports)) threads.solve(reports);
-    }
-
-    // A cleanup method lets no error out. Nobody could catch it.
-    private hooks(bindings: Bindings, demand: Demand, effects: Effects, reports: mut<Reports>): boolean {
-        const syntax = bindings.syntax();
-        for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const id = demand.at(i);
-            if (!demand.layouts.hooked(id) || !effects.written(effects.row(new Id<InstanceKey>(i)))) continue;
-            const node = bindings.definition(id);
-            const data = syntax.production(node);
-            if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
-            const block = syntax.span(data.body.of(node));
-            if (!reports.report(Finding.plain(issueDROP03, block, demand.layouts.definition(id)))) return false;
-        }
-        return true;
+        // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.
+        const last = this.templates.sources.settled;
+        for (let i: uint32 = 0; i < demand.count(); i += 1) if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) return;
+        if (demands.solve(reports)) threads.solve(reports);
     }
 }

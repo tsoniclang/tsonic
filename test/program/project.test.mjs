@@ -107,7 +107,7 @@ test("two roots re-exporting a function keep their own names and share the body"
     const program = accepted(check(files, { roots: ["z.ts", "a.ts"] }));
     assert.equal(api.instanceCount(program), 1);
     assert.deepEqual(api.programModules(program).map(m => m.module), ["a.ts", "lib.ts", "z.ts"]);
-    assert.deepEqual(api.programEntries(program), [{ root: 2, name: "second" }, { root: 0, name: "first" }]);
+    assert.deepEqual(api.programEntries(program), [{ root: 0, name: "first" }, { root: 2, name: "second" }], "in the order of the modules");
 });
 
 test("private classes and their hooks are checked but stay out of the public closure", () => {

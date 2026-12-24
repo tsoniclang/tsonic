@@ -91,10 +91,18 @@ export class LocalValue implements ImplicitlyCopyable {
     constructor(site: NodeId) { this.site = site; }
 }
 
+// `slot` is the position in the signature.
 export class ParameterValue implements ImplicitlyCopyable {
     readonly slot: uint32;
 
     constructor(slot: uint32) { this.slot = slot; }
+}
+
+// An `ast` parameter, by its position among those of the function. It is no local and is never captured.
+export class QuotedValue implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
 }
 
 export class BinderValue implements ImplicitlyCopyable {
@@ -119,7 +127,7 @@ export class NamespaceValue implements ImplicitlyCopyable {
 }
 
 export type SourceValue = Family | ClassValue | ConstantValue;
-export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | BinderValue
+export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | QuotedValue | BinderValue
     | NamespaceValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {

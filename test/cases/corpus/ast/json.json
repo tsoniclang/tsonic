@@ -1,0 +1,579 @@
+{
+  "rules": [
+    {
+      "rule": "each scalar type is written and read",
+      "cases": [
+        {
+          "name": "scalars",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "export function scalarBoolean(): string {",
+                "    const v = parse<boolean>(\"true\");",
+                "    return stringify<boolean>(v);",
+                "}",
+                "export function scalarInt8(): string {",
+                "    const v = parse<int8>(\"-128\");",
+                "    return stringify<int8>(v);",
+                "}",
+                "export function scalarUint8(): string {",
+                "    const v = parse<uint8>(\"255\");",
+                "    return stringify<uint8>(v);",
+                "}",
+                "export function scalarInt16(): string {",
+                "    const v = parse<int16>(\"-32768\");",
+                "    return stringify<int16>(v);",
+                "}",
+                "export function scalarUint16(): string {",
+                "    const v = parse<uint16>(\"65535\");",
+                "    return stringify<uint16>(v);",
+                "}",
+                "export function scalarInt32(): string {",
+                "    const v = parse<int32>(\"-2147483648\");",
+                "    return stringify<int32>(v);",
+                "}",
+                "export function scalarUint32(): string {",
+                "    const v = parse<uint32>(\"4294967295\");",
+                "    return stringify<uint32>(v);",
+                "}",
+                "export function scalarInt64(): string {",
+                "    const v = parse<int64>(\"9007199254740993\");",
+                "    return stringify<int64>(v);",
+                "}",
+                "export function scalarUint64(): string {",
+                "    const v = parse<uint64>(\"18446744073709551615\");",
+                "    return stringify<uint64>(v);",
+                "}",
+                "export function scalarFloat32(): string {",
+                "    const v = parse<float32>(\"0.1\");",
+                "    return stringify<float32>(v);",
+                "}",
+                "export function scalarFloat64(): string {",
+                "    const v = parse<float64>(\"-0\");",
+                "    return stringify<float64>(v);",
+                "}",
+                "export function scalarString(): string {",
+                "    const v = parse<string>(\"\\\"bird\\\"\");",
+                "    return stringify<string>(v);",
+                "}",
+                "export function scalarNull(): string {",
+                "    const v = parse<null>(\"null\");",
+                "    return stringify<null>(v);",
+                "}",
+                "export function escaped(): string {",
+                "    const v = parse<string>(\"\\\"say \\\\\\\"hi\\\\\\\" \\\\\\\\ \\\\t\\\\n\\\\r\\\\u0001\\\\uD83D\\\\uDE00\\\\/\\\"\");",
+                "    return stringify<string>(v);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": [
+            "scalarBoolean",
+            "scalarInt8",
+            "scalarUint8",
+            "scalarInt16",
+            "scalarUint16",
+            "scalarInt32",
+            "scalarUint32",
+            "scalarInt64",
+            "scalarUint64",
+            "scalarFloat32",
+            "scalarFloat64",
+            "scalarString",
+            "scalarNull",
+            "escaped"
+          ],
+          "calls": [
+            { "call": "scalarBoolean", "gives": "true" },
+            { "call": "scalarInt8", "gives": "-128" },
+            { "call": "scalarUint8", "gives": "255" },
+            { "call": "scalarInt16", "gives": "-32768" },
+            { "call": "scalarUint16", "gives": "65535" },
+            { "call": "scalarInt32", "gives": "-2147483648" },
+            { "call": "scalarUint32", "gives": "4294967295" },
+            { "call": "scalarInt64", "gives": "9007199254740993" },
+            { "call": "scalarUint64", "gives": "18446744073709551615" },
+            { "call": "scalarFloat32", "gives": "0.1" },
+            { "call": "scalarFloat64", "gives": "-0" },
+            { "call": "scalarString", "gives": "\"bird\"" },
+            { "call": "scalarNull", "gives": "null" },
+            { "call": "escaped", "gives": "\"say \\\"hi\\\" \\\\ \\t\\n\\r\\u0001😀/\"" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "records, arrays and maps are written and read",
+      "cases": [
+        {
+          "name": "containers",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "type Person = { name: string, age: int32 | null };",
+                "type Place = { visits: int32[], person: Person };",
+                "export function spaceAndOrder(): string {",
+                "    const v = parse<Person>(\" \\n { \\\"name\\\" : \\\"Ada\\\", \\\"age\\\": null } \\t\");",
+                "    return stringify<Person>(v);",
+                "}",
+                "export function nested(): string {",
+                "    const v = parse<Place>(\"{\\\"person\\\":{\\\"age\\\":9,\\\"name\\\":\\\"B\\\"},\\\"visits\\\":[1,2]}\");",
+                "    return stringify<Place>(v);",
+                "}",
+                "export function emptyArray(): string {",
+                "    const v = parse<int32[0]>(\"[]\");",
+                "    return stringify<int32[0]>(v);",
+                "}",
+                "export function fixedArray(): string {",
+                "    const v = parse<int32[3]>(\"[1,2,3]\");",
+                "    return stringify<int32[3]>(v);",
+                "}",
+                "export function stringMap(): string {",
+                "    const v = parse<Map<string, int64>>(\"[[\\\"a\\\",9007199254740993],[\\\"b\\\",2]]\");",
+                "    return stringify<Map<string, int64>>(v);",
+                "}",
+                "export function booleanMap(): string {",
+                "    const v = parse<Map<boolean, int32>>(\"[[false,1],[true,2]]\");",
+                "    return stringify<Map<boolean, int32>>(v);",
+                "}",
+                "export function integerMap(): string {",
+                "    const v = parse<Map<uint64, string>>(\"[[18446744073709551615,\\\"a\\\"]]\");",
+                "    return stringify<Map<uint64, string>>(v);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["spaceAndOrder", "nested", "emptyArray", "fixedArray", "stringMap", "booleanMap", "integerMap"],
+          "calls": [
+            { "call": "spaceAndOrder", "gives": "{\"age\":null,\"name\":\"Ada\"}" },
+            { "call": "nested", "gives": "{\"person\":{\"age\":9,\"name\":\"B\"},\"visits\":[1,2]}" },
+            { "call": "emptyArray", "gives": "[]" },
+            { "call": "fixedArray", "gives": "[1,2,3]" },
+            { "call": "stringMap", "gives": "[[\"a\",9007199254740993],[\"b\",2]]" },
+            { "call": "booleanMap", "gives": "[[false,1],[true,2]]" },
+            { "call": "integerMap", "gives": "[[18446744073709551615,\"a\"]]" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a class is made with its constructor",
+      "cases": [
+        {
+          "name": "classes",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "class Vec<N extends comptime<uint32>> {",
+                "    items: int32[N];",
+                "    constructor(items: owned<int32[N]>) { this.items = move(items); }",
+                "}",
+                "class Menu {",
+                "    title: string;",
+                "    children: Menu[];",
+                "    constructor(children: owned<Menu[]>, title: string) {",
+                "        this.title = title;",
+                "        this.children = move(children);",
+                "    }",
+                "}",
+                "class Point { x: int32; constructor(x: int32) { this.x = x; } }",
+                "class Adjust { x: int32; constructor(x: int32) { this.x = x + 1; } }",
+                "export function staticArgument(): string {",
+                "    const v = parse<Vec<3>>(\"{\\\"items\\\":[1,2,3]}\");",
+                "    return stringify<Vec<3>>(v);",
+                "}",
+                "export function menu(): string {",
+                "    const v = parse<Menu>(\"{\\\"title\\\":\\\"File\\\",\\\"children\\\":[{\\\"title\\\":\\\"Open\\\",\\\"children\\\":[]}]}\");",
+                "    return stringify<Menu>(v);",
+                "}",
+                "export function sourceClass(): string {",
+                "    const v = parse<Point>(\"{\\\"x\\\":8}\");",
+                "    return stringify<Point>(v);",
+                "}",
+                "export function transformingConstructor(): string {",
+                "    const v = parse<Adjust>(\"{\\\"x\\\":1}\");",
+                "    return stringify<Adjust>(v);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["staticArgument", "menu", "sourceClass", "transformingConstructor"],
+          "calls": [
+            { "call": "staticArgument", "gives": "{\"items\":[1,2,3]}" },
+            { "call": "menu", "gives": "{\"title\":\"File\",\"children\":[{\"title\":\"Open\",\"children\":[]}]}" },
+            { "call": "sourceClass", "gives": "{\"x\":8}" },
+            { "call": "transformingConstructor", "gives": "{\"x\":2}" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a class of another package",
+      "cases": [
+        {
+          "name": "class-of-a-package",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "import { Point } from \"models/point.js\";",
+                "export function packageClass(): string { return stringify<Point>(parse<Point>('{\"x\":8}')); }"
+              ]
+            },
+            {
+              "instance": "models",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "models/point.ts",
+              "text": "export class Point { x: int32; constructor(x: int32) { this.x = x; } }"
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "maps": [["app", "models/point.js", ["models", "point"]]],
+          "accepted": ["packageClass"],
+          "calls": [{ "call": "packageClass", "gives": "{\"x\":8}" }]
+        }
+      ]
+    },
+    {
+      "rule": "a union is read by the fields of its members",
+      "cases": [
+        {
+          "name": "unions",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "type Age = { age: int32 };",
+                "type Label = { label: string };",
+                "type TextAge = { age: string };",
+                "export function union25(): string {",
+                "    const v = parse<Age | Label>(\"{\\\"label\\\":\\\"A\\\"}\");",
+                "    return stringify<Age | Label>(v);",
+                "}",
+                "export function union26(): string {",
+                "    const v = parse<Age | Label>(\"{\\\"age\\\":9}\");",
+                "    return stringify<Age | Label>(v);",
+                "}",
+                "export function union27(): string {",
+                "    const v = parse<Age | TextAge>(\"{\\\"age\\\":\\\"9\\\"}\");",
+                "    return stringify<Age | TextAge>(v);",
+                "}",
+                "export function union28(): string {",
+                "    const v = parse<Age | TextAge>(\"{\\\"age\\\":9}\");",
+                "    return stringify<Age | TextAge>(v);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["union25", "union26", "union27", "union28"],
+          "calls": [
+            { "call": "union25", "gives": "{\"label\":\"A\"}" },
+            { "call": "union26", "gives": "{\"age\":9}" },
+            { "call": "union27", "gives": "{\"age\":\"9\"}" },
+            { "call": "union28", "gives": "{\"age\":9}" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the reader and the writer refuse a value when the program runs",
+      "cases": [
+        {
+          "name": "refused-values",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "type Person = { name: string, age: int32 | null };",
+                "type Age = { age: int32 };",
+                "type TextAge = { age: string };",
+                "export function missingField(): string {",
+                "    try { const x = parse<Person>(\"{\\\"name\\\":\\\"A\\\"}\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function unknownField(): string {",
+                "    try { const x = parse<Person>(\"{\\\"name\\\":\\\"A\\\",\\\"age\\\":null,\\\"x\\\":1}\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function duplicateField(): string {",
+                "    try { const x = parse<Person>(\"{\\\"age\\\":2,\\\"name\\\":\\\"A\\\",\\\"age\\\":3}\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function wrongArm(): string {",
+                "    try { const x = parse<Age | TextAge>(\"{\\\"age\\\":false}\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function wrongArray(): string {",
+                "    try { const x = parse<int32[3]>(\"[1,2]\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function duplicateKey(): string {",
+                "    try { const x = parse<Map<boolean, int32>>(\"[[true,1],[true,2]]\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function badSurrogate(): string {",
+                "    try { const x = parse<string>(\"\\\"\\\\uDE00\\\"\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function leadingZero(): string {",
+                "    try { const x = parse<int32>(\"01\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function badExponent(): string {",
+                "    try { const x = parse<float64>(\"1e+\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function overflow(): string {",
+                "    try { const x = parse<int64>(\"9223372036854775808\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function trailing(): string {",
+                "    try { const x = parse<string>(\"\\\"a\\\" \\\"b\\\"\"); return \"accepted\"; } catch(e) { return e.message; }",
+                "}",
+                "export function nan(): string {",
+                "    try { return stringify<float64>(0.0 / 0.0); } catch(e) { return e.message; }",
+                "}",
+                "export function infinity(): string {",
+                "    try { return stringify<float64>(1.0 / 0.0); } catch(e) { return e.message; }",
+                "}",
+                "export function negativeInfinity(): string {",
+                "    try { return stringify<float64>(-1.0 / 0.0); } catch(e) { return e.message; }",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": [
+            "missingField",
+            "unknownField",
+            "duplicateField",
+            "wrongArm",
+            "wrongArray",
+            "duplicateKey",
+            "badSurrogate",
+            "leadingZero",
+            "badExponent",
+            "overflow",
+            "trailing",
+            "nan",
+            "infinity",
+            "negativeInfinity"
+          ],
+          "calls": [
+            { "call": "missingField", "gives": "missing field" },
+            { "call": "unknownField", "gives": "unknown field" },
+            { "call": "duplicateField", "gives": "duplicate field" },
+            { "call": "wrongArm", "gives": "no union member" },
+            { "call": "wrongArray", "gives": "array length" },
+            { "call": "duplicateKey", "gives": "duplicate key" },
+            { "call": "badSurrogate", "gives": "bad surrogate" },
+            { "call": "leadingZero", "gives": "trailing input" },
+            { "call": "badExponent", "gives": "expected digit" },
+            { "call": "overflow", "gives": "expected int64" },
+            { "call": "trailing", "gives": "trailing input" },
+            { "call": "nan", "gives": "nonfinite number" },
+            { "call": "infinity", "gives": "nonfinite number" },
+            { "call": "negativeInfinity", "gives": "nonfinite number" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the library refuses a class when the program is compiled",
+      "cases": [
+        {
+          "name": "refused-classes",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "json.ts", "path": "src/json.ts", "text": { "file": "ast/json.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { parse, stringify } from \"./json.ts\";",
+                "class Missing { x: int32; y: int32; constructor(x: int32) { this.x = x; this.y = 2; } }",
+                "class Hidden { private z: int32; x: int32; constructor(x: int32) { this.z = 2; this.x = x; } }",
+                "class Finish { x: int32; constructor(x: int32) { this.x = x; } @finish end(this: owned<Finish>): void {} }",
+                "class BadCtor { x: int32; constructor(other: int32) { this.x = other; } }",
+                "export function parseMissing(): string {",
+                "    const v = parse<Missing>(\"{\\\"x\\\":1}\"); return \"accepted\";",
+                "}",
+                "export function writeMissing(): string {",
+                "    return stringify<Missing>(new Missing(1));",
+                "}",
+                "export function parseHidden(): string {",
+                "    const v = parse<Hidden>(\"{\\\"x\\\":1}\"); return \"accepted\";",
+                "}",
+                "export function writeHidden(): string {",
+                "    return stringify<Hidden>(new Hidden(1));",
+                "}",
+                "export function parseFinish(): string {",
+                "    const v = parse<Finish>(\"{\\\"x\\\":1}\"); move(v).end(); return \"accepted\";",
+                "}",
+                "export function parseBadCtor(): string {",
+                "    const v = parse<BadCtor>(\"{\\\"x\\\":1}\"); return \"accepted\";",
+                "}",
+                "export function writeBadCtor(): string {",
+                "    return stringify<BadCtor>(new BadCtor(1));",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11767,
+              "end": 11771,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), false)", "start": 11790, "end": 11815 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"missing constructor inp…", "start": 9024, "end": 9069 },
+                { "module": ["app", "a.ts"], "at": "stringify<Missing>(new Missing(1))", "start": 567, "end": 601 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11767,
+              "end": 11771,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), false)", "start": 11790, "end": 11815 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"hidden fields\");", "start": 8814, "end": 8847 },
+                { "module": ["app", "a.ts"], "at": "stringify<Hidden>(new Hidden(1))", "start": 759, "end": 791 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11767,
+              "end": 11771,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), false)", "start": 11790, "end": 11815 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"no public construction\"…", "start": 8943, "end": 8985 },
+                { "module": ["app", "a.ts"], "at": "stringify<BadCtor>(new BadCtor(1))", "start": 1070, "end": 1104 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11905,
+              "end": 11909,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"missing constructor inp…", "start": 9024, "end": 9069 },
+                { "module": ["app", "a.ts"], "at": "parse<Missing>(\"{\\\"x\\\":1}\")", "start": 465, "end": 492 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11905,
+              "end": 11909,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"hidden fields\");", "start": 8814, "end": 8847 },
+                { "module": ["app", "a.ts"], "at": "parse<Hidden>(\"{\\\"x\\\":1}\")", "start": 659, "end": 685 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11905,
+              "end": 11909,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"finish obligation\");", "start": 9103, "end": 9140 },
+                { "module": ["app", "a.ts"], "at": "parse<Finish>(\"{\\\"x\\\":1}\")", "start": 849, "end": 875 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "json.ts"],
+              "at": "code",
+              "start": 11905,
+              "end": 11909,
+              "related": [
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"no public construction\"…", "start": 8943, "end": 8985 },
+                { "module": ["app", "a.ts"], "at": "parse<BadCtor>(\"{\\\"x\\\":1}\")", "start": 968, "end": 995 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "names for types need parentheses around the inputs of the arrow",
+      "cases": [
+        {
+          "name": "missing-arrow-parentheses",
+          "source": [
+            "function malformed(t: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (!is<ListType>(t)) throw new Error(\"expected list\");",
+            "    return { text: \"<J0>x => 1\", types: [t.element] };",
+            "}",
+            "export function run(): int32 {",
+            "    const f = code<(x:int32)=>int32>(malformed(ast<int32[]>()));",
+            "    return f(0);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 237,
+              "end": 241,
+              "text": { "at": "x", "start": 4, "end": 5 },
+              "related": [],
+              "reason": "Behind the names in < and > the inputs of the arrow stand in parentheses: `<A>(x) => …`."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

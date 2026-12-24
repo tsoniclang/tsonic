@@ -1,5 +1,6 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
+import { Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
 import type { Body } from "../../src/core/body.js";
 import { type BodyId, ClosureKey, InstanceKey } from "../../src/core/key.js";
 import type { ScopeMark } from "../../src/core/marks.js";
@@ -17,12 +18,13 @@ import { budgetWork } from "../../src/diagnostics/dimensions.js";
 import { Location } from "../../src/diagnostics/location.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../src/platform/core.js";
-import { type List, rowAt, rowCount } from "../../src/platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
-import { type Effects, solve, Summaries } from "../../src/verify/effects.js";
+import { askEffects, Course } from "../../src/verify/course.js";
+import { type Bodies, type EffectId, type Effects, Escaped, solve, Summaries } from "../../src/verify/effects.js";
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner, ownerOf } from "../../src/verify/demands.js";
-import { scan } from "../../src/verify/scan.js";
+import { link, scan } from "../../src/verify/scan.js";
 import { Threads } from "../../src/verify/threads.js";
 import { verify } from "../../src/verify/verify.js";
 import { Answers, type Types } from "./model.tsonic.js";
@@ -35,16 +37,47 @@ function createReports(work: uint32): Reports {
     return new Reports(limits, new Counter(budgetWork, work));
 }
 
-// Effects.
-export function createSummaries(instances: uint32): Summaries { return new Summaries(instances); }
-export function declare(summaries: mut<Summaries>, completes: boolean, contained: boolean): void { summaries.declare(completes, contained); }
+// Effects. Each instance is declared, and then gets its body. One without a body does nothing.
+class Given implements Bodies {
+    summaries: Summaries;
+    bodies: List<Body>;
+    rows: Uint32Vector;
+    private readonly types: borrow<Types, types>;
 
-export function scanBody(summaries: mut<Summaries>, instance: uint32, body: Body, types: Types): boolean {
-    let reports = createReports(0xffff_ffff);
-    return scan(summaries, new Id<InstanceKey>(instance), body, new Answers("", types, ""), reports);
+    constructor(instances: uint32, types: Types) {
+        this.summaries = new Summaries(instances);
+        this.bodies = createList<Body>();
+        this.rows = zeros(instances);
+        this.types = types;
+    }
+
+    walk(effects: Effects, row: EffectId, reports: mut<Reports>): Escaped | null {
+        const number: uint32 = row.position < this.rows.count() ? this.rows.at(row.position) : 0;
+        if (number === 0) return new Escaped(false, false);
+        const evidence = new Answers("", this.types, "");
+        return scan(new Course(rowAt(this.bodies, number - 1), effects, evidence, askEffects), reports);
+    }
 }
 
-export function solveAll(summaries: owned<Summaries>): Effects { return solve(move(summaries)); }
+export function createSummaries(instances: uint32, types: Types): origins<Given, types> { return new Given(instances, types); }
+export function declare(given: mut<Given>, completes: boolean, contained: boolean): void { given.summaries.effects.declare(completes, contained); }
+
+export function giveBody(given: mut<Given>, instance: uint32, body: owned<Body>, types: Types): void {
+    link(given.summaries, new Id<InstanceKey>(instance), body, new Answers("", types, ""));
+    appendRow(given.bodies, move(body));
+    given.rows.replace(instance, rowCount(given.bodies));
+}
+
+export function solveAll(given: owned<Given>): Effects {
+    let reports = createReports(0xffff_ffff);
+    const spent = new Summaries(0);
+    const known = move(given.summaries);
+    given.summaries = move(spent);
+    const effects = solve(move(known), given, reports);
+    if (effects === null) throw new Error("Stopped during the effects");
+    return move(effects);
+}
+
 export function instanceFails(effects: Effects, instance: uint32): boolean { return effects.fails(new Id<InstanceKey>(instance)); }
 
 // The result of one body.

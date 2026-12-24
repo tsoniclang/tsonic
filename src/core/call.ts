@@ -16,25 +16,29 @@ export class SlotTarget implements ImplicitlyCopyable {
     constructor(position: uint32) { this.position = position; }
 }
 
-// A function value. It was read before the inputs were evaluated. `known` is the function that it is known to be.
+// A function value. It was read before the inputs were evaluated. `known` is the function that it is known to be, or the place of
+// the `code` that makes it.
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
-    readonly known: BodyId | ExternalId | null;
+    readonly known: BodyId | ExternalId | EvaluationTarget | null;
 
-    constructor(callee: Taken, known: BodyId | ExternalId | null) {
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null) {
         this.callee = callee;
         this.known = known;
     }
 }
 
-// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`.
+// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`. `view` is what is known of the value
+// that is replaced, or null. Only verify reads it.
 export class BuiltInTarget implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
+    readonly view: TypeId | null;
 
-    constructor(operation: BuiltIn, type: TypeId) {
+    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null) {
         this.operation = operation;
         this.type = type;
+        this.view = view;
     }
 }
 
@@ -58,20 +62,34 @@ export class RequirementTarget implements ImplicitlyCopyable {
 // A compile-time request whose answer depends on open types.
 export class EvaluationTarget implements ImplicitlyCopyable {
     readonly fragment: NodeId;
+    // The value is the function that `code` makes.
+    readonly made: boolean;
 
-    constructor(fragment: NodeId) { this.fragment = fragment; }
+    constructor(fragment: NodeId, made: boolean) {
+        this.fragment = fragment;
+        this.made = made;
+    }
 }
 
-// Only templates contain an open target. `instances` replaces it.
+// Only templates contain an open target. `instances` replaces it. That of `code` also stands in a body that runs while the
+// compiler runs, because no function is made there.
 export type OpenTarget = RequirementTarget | EvaluationTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | BuiltInTarget | OpenTarget;
+
+// What an instance or an answer still has to decide about the call: its target, or the function that its value is known to be.
+export function openTarget(target: Target): OpenTarget | null {
+    if (is<OpenTarget>(target)) return target;
+    if (!is<ValueTarget>(target)) return null;
+    const known = target.known;
+    return is<EvaluationTarget>(known) ? known : null;
+}
 
 // The body that the call surely runs. Null if it is not known, or if the function has none.
 export function bodyOfTarget(target: Target): BodyId | null {
     if (is<Id<InstanceKey>>(target)) return target;
     if (!is<ValueTarget>(target)) return null;
     const known = target.known;
-    return is<Id<ExternalKey>>(known) ? null : known;
+    return is<Id<ExternalKey> | EvaluationTarget>(known) ? null : known;
 }
 
 // The external operation that the call surely runs.
@@ -95,9 +113,9 @@ export class Call implements ImplicitlyCopyable {
     }
 }
 
-// The operation, if it does something with the elements of a list. Its first input is the loan of the list.
+// The operation, if it does something with the elements of a list, or of an array or a slice. Its first input is their loan.
 export function elementUse(target: Target): BuiltInTarget | null {
     if (!is<BuiltInTarget>(target)) return null;
     const use = target.operation.effect.elements;
-    return use.adds || use.takes || use.releases ? target : null;
+    return use.adds || use.takes || use.releases || use.mixes ? target : null;
 }

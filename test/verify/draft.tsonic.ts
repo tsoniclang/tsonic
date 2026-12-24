@@ -92,7 +92,7 @@ export function result(draft: mut<Draft>, type: uint32, content: string): void {
 
 export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
     const name = draft.name();
-    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope));
+    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope), true);
 }
 
 export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {
@@ -201,12 +201,12 @@ export function receives(draft: mut<Draft>, result: uint32, content: string): vo
 
 export function write(draft: mut<Draft>, value: uint32): void {
     const to = current(draft);
-    draft.add(new Write(to, slotAt(value)));
+    draft.add(new Write(to, slotAt(value), null));
 }
 
 export function setConstant(draft: mut<Draft>, constant: uint32): void {
     const to = current(draft);
-    draft.add(new Write(to, new Id<Constant>(constant)));
+    draft.add(new Write(to, new Id<Constant>(constant), null));
 }
 
 export function begin(draft: mut<Draft>, object: uint32): void {
@@ -225,7 +225,8 @@ export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint
 
 export function tests(draft: mut<Draft>, result: uint32): void {
     const from = current(draft);
-    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null));
+    const view = draft.builder.rows.places.at(from).type;
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null, view));
 }
 
 export function pass(draft: mut<Draft>, slot: uint32): void {
@@ -278,7 +279,7 @@ export function callExternal(draft: mut<Draft>, result: uint32 | null, external:
 
 export function callBuiltIn(draft: mut<Draft>, result: uint32, lock: boolean): void {
     const type = draft.builder.rows.slots.at(slotAt(result)).type;
-    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type));
+    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type, null));
 }
 
 export function starts(draft: mut<Draft>): void { draft.add(new Start()); }

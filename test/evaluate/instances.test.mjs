@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
+import ts from "typescript";
 import { field, load, Program, shared, target } from "./build.mjs";
 
-before(load);
+let client;
+before(async () => { client = await load(); });
 
 // Three classes: `age` is at another position in each of the first two, and the third one has a field of another type.
 class Zoo {
@@ -93,4 +96,28 @@ test("the common field of a constant is read in place", () => {
     const code = program.code(), out = code.output(int32);
     code.leave(out, code.copy(code.temporary(int32), code.constantPlace(row, either, shared("age", int32, [[cat, 0], [person, 1]]))));
     assert.equal(program.value(code.done("constant", out)), 40);
+});
+
+test("an instance has the closed one for each type of an operation", () => {
+    // The fields with a type, their numbers in the instance, and whether the first one gets a layout. A number 9 is a type of the template.
+    const types = {
+        Begin: ["type", 1, true], ArrayBuild: ["type", 1, true], ArrayFill: ["type", 1, true], Widen: ["from to", 12, true],
+        Write: ["view", 1, true], BuiltInTarget: ["type view", 12, true], Test: ["arms shape view", 12, false], Borrow: ["view", 1, false],
+        OpenCompute: ["operation", 1, true],
+    };
+    for (const [name, [, numbers, layout]] of Object.entries(types)) {
+        assert.equal(client.closedTypes(name), numbers, name);
+        assert.equal(client.hasLayout(name), layout, name);
+    }
+    // The arms are the members of the place that have the shape.
+    assert.equal(client.closedTypes("Test with a shape"), 52);
+    // `instances/activations` asks for the method of a constraint, with these types.
+    // The type of an `ast` parameter is always `FunctionAst`, which no type argument changes.
+    const known = { ...types, RequirementTarget: ["owner actuals signature"], Quoted: ["type"] };
+    const found = ["build", "call", "compute", "control", "parts", "transfer"].flatMap(name => {
+        const file = ts.createSourceFile(name, readFileSync(`src/core/${name}.ts`, "utf8"), ts.ScriptTarget.Latest, true);
+        return file.statements.filter(ts.isClassDeclaration).map(row => [row.name.text, row.members.filter(ts.isPropertyDeclaration)
+            .filter(field => /Type(Id|Row|Range)|OpenOperation/.test(field.type.getText())).map(field => field.name.getText()).join(" ")]);
+    }).filter(([, fields]) => fields !== "");
+    assert.deepEqual(Object.fromEntries(found), Object.fromEntries(Object.entries(known).map(([name, [fields]]) => [name, fields])));
 });

@@ -4,19 +4,20 @@ import { compareSpans, type Span } from "../source/span.js";
 import type { Detail } from "./detail.js";
 import type { Finding } from "./finding.js";
 import type { Location, SourceIndex } from "./location.js";
+import type { LocatedApplication, MadeTexts } from "./made.js";
 
 // The related span, then the trail, then the requests that led to this instance.
-function relatedLocations(finding: Finding, lines: SourceIndex, requests: List<Span> | null): List<Location> {
+function relatedLocations(finding: Finding, lines: SourceIndex, made: MadeTexts, requests: List<Span> | null): List<Location> {
     let result = createList<Location>();
     const related = finding.related();
-    if (related !== null) appendRow(result, lines.location(related));
+    if (related !== null) appendRow(result, made.locate(related, lines));
     for (let position: uint32 = 0; position < finding.trailCount(); position += 1) {
-        appendRow(result, lines.location(finding.trailAt(position)));
+        appendRow(result, made.locate(finding.trailAt(position), lines));
     }
     if (requests === null) return move(result);
     const first: uint32 = related !== null && compareSpans(related, rowAt(requests, 0)) === 0 ? 1 : 0;
     for (let position: uint32 = first; position < rowCount(requests); position += 1) {
-        appendRow(result, lines.location(rowAt(requests, position)));
+        appendRow(result, made.locate(rowAt(requests, position), lines));
     }
     return move(result);
 }
@@ -25,11 +26,14 @@ export class Diagnostic {
     readonly detail: Detail;
     readonly primary: Location;
     readonly related: List<Location>;
+    // Those that lead to the text with the finding. Empty for a finding in a source.
+    readonly applications: List<LocatedApplication>;
 
-    constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
+    constructor(finding: Finding, lines: SourceIndex, made: MadeTexts, requests: List<Span> | null) {
         this.detail = finding.detail;
-        this.primary = lines.location(finding.span);
-        this.related = relatedLocations(finding, lines, requests);
+        this.primary = made.locate(finding.span, lines);
+        this.related = relatedLocations(finding, lines, made, requests);
+        this.applications = made.applications(finding.span, lines);
     }
 }
 

@@ -14,11 +14,11 @@ before(async () => {
 
 // The findings of a body, as `repair` reads them: a slot is its number behind `s`, and field 1 of type 4 is `t4.1`.
 function findings(body) {
-    const summaries = client.createSummaries(), text = " ".repeat(20000);
+    const summaries = client.createSummaries(2, known), text = " ".repeat(20000);
     for (const fails of [false, true]) {
         client.declare(summaries, true);
         const operations = [{ kind: "set", to: 0 }, ...fails ? [{ kind: "throw", error: 0 }] : []];
-        client.scanBody(summaries, fails ? 1 : 0, build(client, known, { slots: [{ kind: "temporary" }], operations }), known);
+        client.giveBody(summaries, fails ? 1 : 0, build(client, known, { slots: [{ kind: "temporary" }], operations }), known);
     }
     const answer = client.check(build(client, known, body), client.solveAll(summaries), known, false, 0xffff_ffff, text);
     const label = at => at < 10000 ? String(at) : at < 15000 ? "s" + (at - 10000) : "t" + Math.floor((at - 15000) / 20) + "." + (at - 15000) % 20;

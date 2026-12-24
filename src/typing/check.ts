@@ -6,10 +6,12 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeBreak, routeClosed, routeError, routeReturn } from "../flow/routes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
+import { compilerPlaces } from "./compiling.js";
 import { hasParts } from "../names/destructuring.js";
+import { parameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Siblings } from "../syntax/children.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { exitBreak, LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
@@ -240,11 +242,14 @@ class Checker {
         if (!divided) return this.start(context, owner, body, reports);
         let children = new IdList<TypedStatement>();
         context.exits.openScope();
+        let position: uint32 = 0;
         for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
             const site = context.bindings.syntax().child(owner, inputs.first + slot);
+            if (context.bindings.quoted(site)) continue;
+            position += 1;
             const pattern = context.bindings.syntax().child(site, 0);
             if (!hasParts(context.bindings.syntax(), pattern)) continue;
-            const whole = new Whole(this.rows.locals.written(slot), site);
+            const whole = new Whole(this.rows.locals.written(position - 1), site);
             const id = this.divided(context, pattern, whole, reports);
             if (id !== null) children.append(id);
         }
@@ -541,7 +546,7 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
     checker.rows = move(empty);
     const modifier = suspension(context);
     const generator = modifier === null || !modifier.yields() ? null : context.bindings.definition(context.declaration);
-    const end = new BodyEnd(context.exits.active, generator);
+    const end = new BodyEnd(context.exits.active, modifier, generator);
     if (is<BodyResult>(given)) return new TypedBody(move(rows), root, given, null, end);
     const result = new BodyResult(given.type, is<PassingMode>(checker.output) ? checker.output : ownedPassing, false);
     return new TypedBody(move(rows), root, result, move(given), end);
@@ -566,21 +571,26 @@ export class ArrowBodies implements Bodies {
 // The body of a declaration. `Unresolved` if it needs the result of another function first.
 export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | Unresolved | null {
     const body = declared(context, reports);
-    return context.trials.unresolved(reports) ?? move(body);
+    const open = context.trials.unresolved(reports);
+    if (open !== null) return open;
+    if (body !== null) compilerPlaces(context, body, reports);
+    return move(body);
 }
 
 function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | null {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
-    if (!is<Routine>(data) && !is<Constructor>(data)) throw new Error("Expected a function with a body");
+    if (!is<Routine>(data) && !is<Constructor>(data) && !is<ComputedFunction>(data)) throw new Error("Expected a function with a body");
     const body = bodyOf(syntax, definition);
     if (body === null) throw new Error("Expected a function with a body");
-    const annotation = is<Routine>(data) && data.result !== null ? data.result.of(definition) : context.bindings.nameNode(context.declaration);
+    const result = is<Routine>(data) ? data.result : is<ComputedFunction>(data) ? data.annotation : null;
+    const annotation = result !== null ? result.of(definition) : context.bindings.nameNode(context.declaration);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
     let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
-    const written = is<Routine>(data) ? data.parameters.inputs : data.parameters;
+    const written = parameters(syntax, definition);
+    if (written === null) throw new Error("Missing inputs");
     const root = checker.whole(context, definition, written, body, reports);
     return completed(context, move(checker), body, root, reports);
 }

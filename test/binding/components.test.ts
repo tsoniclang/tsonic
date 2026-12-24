@@ -5,7 +5,7 @@ import { discovered } from "../fixtures/declarations.ts";
 import { projectOf } from "../fixtures/project.ts";
 
 test("all three-unit dependency graphs group exactly the mutually reachable modules, prerequisites first", () => {
-    const keys = ["a", "b", "c"].map(name => new ModuleKey("app", name));
+    const keys = ["a", "b", "c"].map(name => new ModuleKey("app", name, 0));
     for (let mask = 0; mask < 512; mask += 1) {
         const edge = (from: number, to: number) => (mask & (1 << (from * 3 + to))) !== 0;
         const reaches = (from: number, to: number) =>

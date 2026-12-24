@@ -18,6 +18,8 @@ export class Counter {
         this.consumed = 0;
     }
 
+    most(): uint32 { return this.ceiling; }
+
     used(): uint32 {
         return this.consumed;
     }
@@ -31,6 +33,8 @@ export class Counter {
             || count > this.consumed) throw new Error("Invalid trial prefix");
         this.consumed = count;
     }
+
+    clear(this: mut<Counter>): void { this.consumed = 0; }
 
     // False if the request does not fit. Then nothing is taken.
     take(this: mut<Counter>, request: uint32): boolean {

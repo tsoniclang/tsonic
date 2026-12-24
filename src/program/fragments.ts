@@ -9,7 +9,7 @@ import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Bodies } from "./bodies.js";
 import { Execution } from "./constants.js";
-import { Demand } from "./demand.js";
+import { Demand, demandGroup } from "./demand.js";
 import type { Initializers } from "./initializers.js";
 import type { Evaluations } from "./outcomes.js";
 import { type Asked, PrivateGroup, type Reached } from "./private.js";
@@ -44,23 +44,23 @@ export class Early {
     // Null if there is no scalar.
     value(this: mut<Early>, headers: mut<Headers>, bodies: mut<Bodies>, inputs: Initializers, evaluations: mut<Evaluations>,
         reports: mut<Reports>): TypeId | null {
-        let demand = new Demand(this.bindings, false);
+        let demand = new Demand(this.bindings, demandGroup);
         let code = new ProgramRows();
-        let group = new PrivateGroup(inputs, this.reached, this.asked);
+        let group = new PrivateGroup(this.bindings, inputs, this.reached, this.asked);
         if (!group.verify(headers, bodies, demand, code, reports)) {
             this.sound = false;
             return null;
         }
         const position = this.constant === null ? group.end() : headers.module(this.constant);
         if (position === null) throw new Error("Constant without a number");
-        let execution = new Execution(this.bindings, group, bodies, move(code));
+        let execution = new Execution(this.bindings, group, bodies, demand, move(code));
         const term = execution.ask(headers, evaluations, position, reports);
         this.missing = execution.missing;
         for (let i: uint32 = 0; i < rowCount(execution.sites); i += 1) appendRow(this.sites, rowAt(execution.sites, i));
         for (let i: uint32 = 0; i < this.reached.constants.count(); i += 1) {
             const id = this.reached.constants.at(i);
             const number = headers.module(id);
-            if (number !== null && execution.refused(number)) this.failed.append(id);
+            if (number !== null && execution.refused(headers, number)) this.failed.append(id);
         }
         return term;
     }

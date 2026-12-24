@@ -2,6 +2,7 @@ import type { Id } from "../base/id.js";
 import type { PatternText } from "../patterns/pattern.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { OpenNumber } from "../types/open-numbers.js";
 import type { Scalar } from "../types/value.js";
 import type { ExternalId, InstanceId } from "./key.js";
 import type { Run } from "./run.js";
@@ -93,5 +94,6 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = StaticConstant | ScalarConstant | TextConstant | PatternConstant | AbsentConstant | AggregateConstant | FilledConstant | CallableConstant;
+export type Constant = StaticConstant | OpenNumber | ScalarConstant | TextConstant | PatternConstant | AbsentConstant
+    | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;

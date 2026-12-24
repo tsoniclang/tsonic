@@ -27,16 +27,16 @@ export const promises = {
     1: [[0, 0, null, "mut"]],
     2: [[0, 0, null, "read"], [1, 1, null, "read"]],
     3: [[0, 0, null, "mut"]],
-    4: [[null, 0, null, "mut"]],
-    5: [[null, 0, 0, "read"], [null, 0, 1, "read"]],
-    6: [[null, 0, null, "mut"], [null, 1, null, "mut"]],
-    7: [[null, 0, 0, "mut"]],
+    4: [[0, 0, null, "mut"]],
+    5: [[0, 0, 0, "read"], [0, 0, 1, "read"]],
+    6: [[0, 0, null, "mut"], [0, 1, null, "mut"]],
+    7: [[0, 0, 0, "mut"]],
     8: [[0, 0, 0, "mut"]],
     // The body itself, if it returns a loan.
-    9: [[null, 0, null, "mut"]],
+    9: [[0, 0, null, "mut"]],
     10: [[0, 0, null, "mut"]],
     // Takes the object and gives what it keeps.
-    11: [[null, 0, 0, "mut"]],
+    11: [[0, 0, 0, "mut"]],
 };
 const signatures = {
     1: { inputs: [[int, "mut"]], result: [editor, "owned"] },

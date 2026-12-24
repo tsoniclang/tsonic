@@ -28,7 +28,12 @@ State: built for JavaScript.
 
 **Exact rules**
 - `find("")` gives the place where the search begins. `split("")` fails. `slice(p, q)` with `q` before `p` fails.
-- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized. One version of Unicode is fixed for all platforms with each version of Tsonic. A platform that has another one, or other rules, brings its own table for the difference.
+- **Upper and lower case.** `upper` and `lower` give what Unicode 17.0 says, on every target and in the compiler. This is a rule of the language and not of a platform.
+  - They follow the full default mapping, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized.
+  - The result does not depend on a locale, a language or a setting of the computer.
+  - Another version of Unicode comes only with a new version of the language.
+  - The platform of a target can have an older or a newer version, or other rules. The target corrects the difference, and the result stays that of 17.0. A program contains the correction only if it uses `upper` or `lower`.
+- `trim` does not depend on the version of a platform: the compiler and each runtime have the 25 characters written down. A pattern has the same version, with JavaScript as an exception ([part 19](19-regular-expressions.md), section 2).
 - `compare` goes by scalar values, also where the platform stores UTF-16.
 - `parse` reads the whole text: a sign, digits, and for `float32` and `float64` a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
 - Numbers as text: whole numbers are exact, also with 64 bits. `float32` uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
@@ -36,7 +41,7 @@ State: built for JavaScript.
 
 A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
 
-**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again, in the notation that JavaScript has.
+**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again, in the notation that JavaScript has. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or has no `float32` of its own, brings its own code for it.
 
 **Building a long text.** `+=` in a loop can copy the text again and again on some platforms. A `string[]` with `join` adds up the sizes before it copies. There is no builder.
 
@@ -83,7 +88,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | `m.set(k, v)` | adds, or replaces and releases the old value |
 | `m.replace(k, v)` | the same, and gives the old value or `null` |
 | `m.has(k)` | |
-| `m.get(k)` | the value or `null`, for a value that is copied by itself |
+| `m.get(k)` | the value or `null`: a copy if the type of the value is copied by itself, otherwise a loan for reading, `borrow<V \| null>`, that comes from `m` |
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
 | `m.remove(k)` | the value or `null` |
 | `m.count`, `m.clear()`, `m.reserve(n)` | |
@@ -94,12 +99,15 @@ The compiler does not use this type for its own source positions. They stay in U
 - **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
 - While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
-- `if (m.has(k))` and then `m[k]` with the same map and key looks the entry up once, if nothing in between can change either.
-- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. In generic code this counts for the type that is known in the end: `m.remove(k)` is allowed for `Map<string, T>`, and an instance where `T` can be `null` is refused. `get` gives a copy, so it exists only for a value that is copied by itself. For another one `m[k]` lends it.
+- `if (m.has(k))` and then `m[k]` are two searches. `m.get(k)` is one.
+- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. In generic code this counts for the type that is known in the end: `m.remove(k)` is allowed for `Map<string, T>`, and an instance where `T` can be `null` is refused.
+- Whether `get` gives a copy or a loan is decided once, where it is written, by the question that decides everywhere whether a value is copied by itself. For a type parameter its bounds answer it: with `T extends ImplicitlyCopyable` it is a copy, without a bound a loan, also in an instance with `int32`. Neither the evaluation nor a backend decides it again.
 - Values that must be finished cannot be stored. An owner that can be dropped can.
 - A map and a set have one owner, like a list. They are moved or lent, never copied, and have no `===`.
 - `m.set(k, v)`, `m.replace(k, v)` and `s.add(k)` take a key that they keep, so a text is given as in every other place that stores it. `has`, `get`, `m[k]` and `remove` only read the key.
 - `Map` and `Set` are names of the language and need no import. `new Map<K, V>()` and `new Set<K>()` have no arguments and always their type arguments.
+
+## 4. The map of each platform
 
 | | Form |
 | --- | --- |
@@ -107,7 +115,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
 | Mojo | `Dict` if it keeps the order after removals, else the same |
 
-**A lent value that may be missing**, such as a loan or `null` as the result of `get`, does not exist in the language. It would be large work in types, places, origins and cleanup, and `has` with `m[k]` does the same with a second search.
+**A loan for change that may be missing** does not exist. `mut<V | null>` is something else: through it a caller could store `null` in an entry, or a value where there is no entry. What would be needed is a loan inside an arm of a union, with work in types, origins, cleanup and every backend, and `if (m.has(k)) change(m[k]);` does the same with a second search.
 
 ## 5. How the frontend does it
 
@@ -117,7 +125,7 @@ The compiler does not use this type for its own source positions. They stay in U
 - whether the operation can fail,
 - whether it stores its inputs in shared storage, and what it does with elements ([part 17](17-arrays.md#7-the-frontend)),
 - whether `null` as the result says that there was no element: `pop`, `get`, `replace` and `take`,
-- its family: resource, list or text. The evaluator uses it to find the code.
+- its family: resource, list, text, map, pattern, unknown or place. The evaluator uses it to find the code. `replace value` is the only one of the family `place`.
 
 An operation with a second input that can be left out, such as `find(b, from)`, is one constant. The number of inputs of the `Call` says which form it is.
 
@@ -148,7 +156,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **`"a".code`** is a constant. The text has to be known in the checked body: a literal, or a `const` of the body with one. A constant of a module is not known there. Otherwise, and with another number of characters, the report is TEXT01.
 
-**Evaluation.** The compiler does all operations of this part, with two exceptions: `upper` and `lower` need the tables of Unicode, which are part of a platform, so a constant that needs them is CONST03. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in UTF-16. It cannot be a constant of a module, because its number would differ between platforms.
+**Evaluation.** The compiler does all operations of this part. `evaluate/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in UTF-16. It cannot be a constant of a module, because its number would differ between platforms.
 
 **A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
 
@@ -156,7 +164,11 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
     m.has(k)          entry = Find(m, k); result = Call found(entry)
     m[k]              entry = Find(m, k, fails); then the place m, EntryStep(entry)
-    m.get(k)          Call get(m, k), and the same for the other members
+    m.get(k)          a copy: Call get(m, k), and the same for the other members
+                      a loan: entry = Find(m, k, misses); valid = Call found(entry)
+                              Choose valid { a loan of m, EntryStep(entry), as V | null } { a loan of null }
+
+In typing the `get` with a loan is the operation `look`. A call of it is never in core: there it is this `Find`, and an instance uses the constant only for its check. `Find.misses` says that a missing entry becomes `null`. A backend can use the search of its platform that gives the value or nothing. An instance whose values can be `null` is refused by it, as by the other members.
 
 In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown index, whose bound is the type of the map. So a loan of a value excludes the whole map, and two values can never be shown to be separate. In verify the key and the value of an entry are two parts of the map that do not overlap.
 
@@ -176,7 +188,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 **Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
 
-**`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one, for a value that is copied by itself.
+**`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one.
 
 **Open:** one search for `m.has(k)` and `m[k]`, if nothing between them changes the map or the key; it would only make a program faster. And the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
 
@@ -188,7 +200,6 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 | `text.length`, `text[0]` | FIELD04, INDEX02 |
 | `Map<float64, V>`, `Set<Point>`, `Map<K, V>` with an open `K` | MAP01 at the key |
 | `entry` without `.key` or `.value` | MAP02 at the name |
-| `m.get(k)` for a value that is not copied by itself | CAP04 at the map |
 | `m.get(k)`, `m.remove(k)`, `m.replace(k, v)` for a value that can be `null` | FIELD04, as for `pop` of a list. In an instance of generic code it stands at the name of the member too, with the place that asks for the instance. |
 | `m[k]` with another type | INDEX02 at the key |
 
@@ -238,13 +249,13 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 
 - None of them fails by itself. `builtPut` and `builtClear` have an error edge `released` if the release of a value can fail. Everything is complete then: the new value is stored, or the map is empty.
 - `Find` with `fails` fails with `faultKey`.
-- `EntryStep(entry, key)` is a place in the map. With `key` it can only be read. Without it a `Write`, a `Move` of a part and a loan for change are possible, and none of them changes which entries there are.
+- `EntryStep(entry, key)` is a place in the map. With `key` it can only be read. Without it a `Write` and a loan for change are possible, and `replace` through such a loan. A `Move` of the value or of a part of it is MOVE01, because it would leave a hole in the map. None of them changes which entries there are.
 - `for…of` is a `Loop` with an entry slot of the role `loop`. The map does not change in it, so a backend can use an iterator of its platform for the two calls.
 - The order is that of the first insertion. `builtPut` and `builtReplace` for a key that is there keep its place.
 - For a `Set`, `EntryStep` has always `key`.
 
 ## 8. Proof
 
-1. The same programs with `é`, `😀` and combined characters on every platform give the same output, also for `upper`, `lower`, numbers as text and the order of a map.
+1. The same programs with `é`, `😀` and combined characters on every platform give the same output, also for `upper`, `lower`, numbers as text and the order of a map. For `upper` and `lower` there is one digest of what every character becomes, alone and beside a `Σ`. The evaluation and each runtime must have it, on the oldest and on the newest version of the platform.
 2. A refused case for each operation with two texts.
 3. A program written by hand for the platform for each of: searching a text, a parser with positions, joining 100,000 parts, counting words with a map, a map with many removals. Ours has to come close, and the numbers are recorded. What is allowed is in the workspace policy.

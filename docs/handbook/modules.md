@@ -13,7 +13,7 @@ export function apply(pixel: mut<Pixel>, palette: Palette): void {
 }
 ```
 
-A path starts with `./` or `../` and names the file, with its ending `.ts`. `./pixel.js` and `./pixel` mean the same file. This handbook always writes `.ts`. A path to a folder is an error. Any other name, such as `"node:fs"`, belongs to a [library](packages.md).
+A path starts with `./` or `../` and names the file, with its ending `.ts`. `./pixel.js` and `./pixel` mean the same file. This handbook always writes `.ts`. A path to a folder is an error. Any other name, such as `"node:fs"`, belongs to a [library](packages.md). The library `acme` has all names that begin with `acme/` too, and `node:` all that begin with `node:`. If two libraries that the package uses cover the same name in this way, such as `acme` and `acme/db`, an import of it is `LINK02`. Remove one of them.
 
 - `import type` brings in a name that can only be used as a type.
 - `export { X } from` passes on a name from another module.
@@ -137,6 +137,19 @@ A package can choose libraries whose names can be used in all its files without 
 - If two of the libraries have the same name, `LINK02` is reported where it is used. An import in the file decides.
 - An entry with a name of the language, such as `Map`, is an error in `tsonic.json`.
 - The list is for this package only. A library cannot add names to your program.
+
+## Modules that only the package can import
+
+Every module of a library can be imported from outside, except those under `internal` in its `tsonic.json`:
+
+```json
+{ "name": "acme", "targets": ["js"], "internal": ["files/table"] }
+```
+
+- An entry is the path in the folder of the sources without `.ts`. For this library `import { find } from "acme/files/table"` is `LINK07` in another package.
+- Inside of the package nothing changes. `./files/table.ts` is imported by its path.
+- Another module can pass on what a private one declares: `export { Table } from "./files/table.ts"`.
+- If a public function has a type that is not passed on, a program can use the value but cannot name its type.
 
 ## Restrictions
 

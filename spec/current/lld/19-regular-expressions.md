@@ -40,7 +40,12 @@ State: built for JavaScript. Not built: an engine for another platform. This par
 - **`find(text, from)`** looks from a position of this text, and what stands in front of it can still be seen by `^`, `\b` and looking behind. A position of another text is an `Error`, as everywhere (part 18).
 - **The type.** `RegExp` and `Match` belong to the language, without an import. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
 - **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
-- **The Unicode version** is that of the platform. It decides what `\p{…}`, and with `i` also letters, `\w` and `\b`, match for characters that are new. This is the one exception to the same behaviour on every platform. The documents name the version for each target.
+- **The Unicode version** is 17.0 on every target, as for `upper` and `lower` ([part 18](18-text-and-maps.md), section 1). It decides what `\p{…}`, and with `i` also a letter, matches. Another version comes only with a new version of the language.
+- **JavaScript is the exception.** Its target uses the engine of the platform, and that one has its own version: 16.0 in Node 22.18.0, 17.0 in Node 24.24.0 and 26.13.1. Nothing corrects the difference, neither for an older nor for a later version. These answers differ with 16.0:
+  - `\p{…}` for the 4803 characters that are new in 17.0. `/^\p{L}$/` does not match `𖺠` (U+16EA0).
+  - `\p{…}` for some characters that both versions know. In 16.0, `Extended_Pictographic` has 672 characters more, for example `★`. `ʕ` (U+0295) is a lower case letter. 39 marks are not `Diacritic`, and some marks have other values of `Script_Extensions`.
+  - A letter with `i`, if its other case is new. `/^𖺠$/i` does not match `𖺻`.
+  - A new letter in the name of a group.
 - **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
 
 ## 3. The frontend
@@ -105,7 +110,7 @@ All inputs are lent for reading, except the number of a group, which is given. T
 
 ## 5. Other platforms
 
-One engine, written in Tsonic, for .NET, Mojo and Rust. It has the same reader for the grammar. Its tests run each pattern of a common list, and random ones, on JavaScript and on the platform, and compare matches, groups and positions. A program without patterns does not contain it. Until it exists, a target reports the first pattern of a program as not supported, with its place.
+One engine, written in Tsonic, for .NET, Mojo and Rust. It has the same reader for the grammar. It has the tables of Unicode 17.0 itself and asks no platform for them. Its tests run each pattern of a common list, and random ones, on JavaScript and on the platform, and compare matches, groups and positions. A program without patterns does not contain it. Until it exists, a target reports the first pattern of a program as not supported, with its place.
 
 ## 6. Proof
 

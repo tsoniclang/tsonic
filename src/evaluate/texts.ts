@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { compareScalars } from "../base/text-order.js";
+import { commonUnits, orderAt } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Join } from "../core/build.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
@@ -9,7 +9,7 @@ import type { Verified } from "../core/verified.js";
 import { domainInt32, domainUInt8, domainUInt32, type NumericDomain } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { findUnits, lastUnits, scalarAt, sliceUnits, startsAt, unitLength } from "../platform/strings.js";
+import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../platform/strings.js";
 import { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../types/domains.js";
@@ -23,20 +23,18 @@ import { Scalar, truth } from "../types/value.js";
 import type { Account } from "./account.js";
 import { isUnion, valueOf, zeroOf } from "./constants.js";
 import { numberIn, numberText } from "./digits.js";
+import { before, lowerText, upperText, width } from "./letters.js";
 import { give, present, Spot, take, elementAt, lentConstant, inputOf, resultOf } from "./location.js";
 import { countAt, location } from "./lists.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { Cell, ConstantPlace, plainCell, PositionValue, TextValue, type Value, placeOf, type Location } from "./value.js";
 
-// Whether the call is an operation that this file has. The other two need tables of a platform.
+// Whether the call is an operation that this file has.
 export function ofText(call: Call): boolean {
     const target = call.target;
-    if (!is<BuiltInTarget>(target) || !target.operation.family.same(familyText)) return false;
-    return !target.operation.same(builtUpper) && !target.operation.same(builtLower);
+    return is<BuiltInTarget>(target) && target.operation.family.same(familyText);
 }
-
-function width(scalar: uint32): uint32 { return scalar < 0x10000 ? 1 : 2; }
 
 function byteWidth(scalar: uint32): uint32 { return scalar < 0x80 ? 1 : scalar < 0x800 ? 2 : scalar < 0x10000 ? 3 : 4; }
 
@@ -44,10 +42,6 @@ function part(text: string, start: uint32, end: uint32): string {
     const result = sliceUnits(text, start, end);
     if (result === null) throw new Error("A position inside of a character");
     return result;
-}
-
-function before(text: string, offset: uint32): uint32 {
-    return scalarAt(text, offset - 1) === null ? offset - 2 : offset - 1;
 }
 
 // Characters with the property White_Space.
@@ -150,19 +144,19 @@ class TextCall {
         return made === null ? null : made.value;
     }
 
-    // An operation that goes through a text costs steps by its length.
+    // The operation pays for the units that it looks at, not for taking the text.
     private text(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): string | null {
         const value = this.value(machine, source, account, position);
         if (value === null) return null;
         if (!is<TextValue>(value)) throw new Error("Expected a text");
-        return account.takeSteps(unitLength(value.text) >> 6) ? value.text : null;
+        return value.text;
     }
 
     private place(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): PositionValue | null {
         const value = this.value(machine, source, account, position);
         if (value === null) return null;
         if (!is<PositionValue>(value)) throw new Error("Expected a position");
-        return account.takeSteps(unitLength(value.text) >> 6) ? value : null;
+        return value;
     }
 
     private number(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): uint32 {
@@ -201,6 +195,7 @@ class TextCall {
     }
 
     private bytes(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): null {
+        if (!account.takeRead(unitLength(text))) return null;
         const bytes = encoded(text);
         const count = bytes.count();
         if (!account.takeSteps(count) || !account.takeObject(count)) return null;
@@ -266,9 +261,10 @@ class TextCall {
         for (let position: uint32 = 0; position < count; position += 1) {
             const value = this.element(machine, source, list, position, kindString);
             if (!is<TextValue>(value)) throw new Error("Expected a text");
-            if (position !== 0) appendText(output, separator);
+            const between = position === 0 ? "" : separator;
+            if (!account.takeText(unitLength(between) + unitLength(value.text))) return null;
+            appendText(output, between);
             appendText(output, value.text);
-            if (!account.takeText(unitLength(value.text) + unitLength(separator))) return null;
         }
         return this.give(machine, source, new TextValue(finishText(output)));
     }
@@ -282,6 +278,21 @@ class TextCall {
         return to.offset < from.offset ? faultOrder : this.words(machine, source, account, part(text, from.offset, to.offset));
     }
 
+    // How many units both have in common from this place on, in whole characters. One more is charged if both texts go on.
+    private common(account: mut<Account>, text: string, start: uint32, other: string): uint32 | null {
+        const count = commonUnits(text, start, other);
+        const ends = count === unitLength(other) || start + count === unitLength(text);
+        return account.takeRead(ends ? count : count + 1) ? count : null;
+    }
+
+    // Where the searched text begins, behind the start or at it. Null also if the account does not have enough: nothing of the
+    // evaluation goes on then.
+    private first(account: mut<Account>, text: string, searched: string, start: uint32): uint32 | null {
+        const found = searched === "" ? start : findUnits(text, searched, start);
+        const end = found === null ? unitLength(text) : found + unitLength(searched);
+        return account.takeRead(end - start) ? found : null;
+    }
+
     private find(machine: mut<Machine>, source: Source, account: mut<Account>, text: string, searched: string): Fault | null {
         let start: uint32 = 0;
         if (this.call.inputs.count === 3) {
@@ -290,7 +301,7 @@ class TextCall {
             if (from.text !== text) return faultForeign;
             start = from.offset;
         }
-        return this.at(machine, source, text, searched === "" ? start : findUnits(text, searched, start));
+        return this.at(machine, source, text, this.first(account, text, searched, start));
     }
 
     // Operations with two texts.
@@ -300,17 +311,19 @@ class TextCall {
         if (other === null) return null;
         const size = unitLength(text);
         const length = unitLength(other);
-        if (operation.same(builtSplit)) return this.split(machine, source, account, text, other);
         if (operation.same(builtFind)) return this.find(machine, source, account, text, other);
-        if (operation.same(builtFindLast)) return this.at(machine, source, text, other === "" ? size : lastUnits(text, other));
-        if (operation.same(builtContains)) {
-            return this.give(machine, source, truth(other === "" || findUnits(text, other, 0) !== null));
+        if (operation.same(builtContains)) return this.give(machine, source, truth(this.first(account, text, other, 0) !== null));
+        if (operation.same(builtSplit) || operation.same(builtFindLast)) {
+            if (!account.takeRead(size)) return null;
+            if (operation.same(builtSplit)) return this.split(machine, source, account, text, other);
+            return this.at(machine, source, text, other === "" ? size : lastUnits(text, other));
         }
-        if (operation.same(builtStartsWith)) return this.give(machine, source, truth(startsAt(text, 0, other)));
-        if (operation.same(builtEndsWith)) {
-            return this.give(machine, source, truth(length <= size && startsAt(text, size - length, other)));
-        }
-        const relation = compareScalars(text, other);
+        const behind = operation.same(builtEndsWith);
+        if (behind && length > size) return this.give(machine, source, truth(false));
+        const common = this.common(account, text, behind ? size - length : 0, other);
+        if (common === null) return null;
+        if (!operation.same(builtCompare)) return this.give(machine, source, truth(common === length));
+        const relation = orderAt(text, other, common);
         const sign = relation === 0 ? new NumericBits(0, 0) : relation > 0 ? new NumericBits(0, 1) : new NumericBits(0, 0xffff_ffff);
         return this.give(machine, source, Scalar.number(domainInt32, sign));
     }
@@ -328,7 +341,9 @@ class TextCall {
         if (operation.same(builtPrevious)) return this.at(machine, source, text, place.offset === 0 ? null : before(text, place.offset));
         const other = this.text(machine, source, account, 1);
         if (other === null) return null;
-        return this.at(machine, source, text, startsAt(text, place.offset, other) ? place.offset + unitLength(other) : null);
+        const common = this.common(account, text, place.offset, other);
+        if (common === null) return null;
+        return this.at(machine, source, text, common === unitLength(other) ? place.offset + common : null);
     }
 
     private numbered(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): null {
@@ -343,19 +358,28 @@ class TextCall {
         return this.give(machine, source, bits === null ? null : Scalar.number(domain, bits));
     }
 
-    // Operations with a text and at most one number or position.
+    // Operations that go through the whole text.
+    private through(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): null {
+        const operation = this.operation;
+        if (operation.same(builtToBytes)) return this.bytes(machine, source, account, text);
+        if (operation.same(builtParse)) return this.numbered(machine, source, account, text);
+        if (!account.takeRead(unitLength(text))) return null;
+        if (operation.same(builtByteCount)) return this.count(machine, source, counted(text, true));
+        if (operation.same(builtCharacterCount)) return this.count(machine, source, counted(text, false));
+        if (operation.same(builtTrim)) return this.words(machine, source, account, trimmed(text));
+        if (operation.same(builtUpper)) return this.words(machine, source, account, upperText(text));
+        if (operation.same(builtLower)) return this.words(machine, source, account, lowerText(text));
+        throw new Error("Unknown operation of a text");
+    }
+
+    // Operations that look at one place of the text.
     private single(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): Fault | null {
         const operation = this.operation;
         const size = unitLength(text);
         if (operation.same(builtIsEmpty)) return this.give(machine, source, truth(size === 0));
         if (operation.same(builtUnits)) return this.count(machine, source, size);
-        if (operation.same(builtByteCount)) return this.count(machine, source, counted(text, true));
-        if (operation.same(builtCharacterCount)) return this.count(machine, source, counted(text, false));
         if (operation.same(builtStart)) return this.at(machine, source, text, 0);
         if (operation.same(builtEnd)) return this.at(machine, source, text, size);
-        if (operation.same(builtTrim)) return this.words(machine, source, account, trimmed(text));
-        if (operation.same(builtToBytes)) return this.bytes(machine, source, account, text);
-        if (operation.same(builtParse)) return this.numbered(machine, source, account, text);
         if (operation.same(builtSlice)) return this.slice(machine, source, account, text);
         if (operation.same(builtOffset16)) {
             const place = this.place(machine, source, account, 1);
@@ -368,11 +392,9 @@ class TextCall {
             if (scalar === null) throw new Error("No character begins here");
             return this.count(machine, source, scalar);
         }
-        if (!operation.same(builtAt16)) return this.missing();
+        if (!operation.same(builtAt16)) throw new Error("Unknown operation of a text");
         return this.at(machine, source, text, offset === size || scalarAt(text, offset) !== null ? offset : null);
     }
-
-    private missing(): never { throw new Error("Unknown operation of a text"); }
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
         const operation = this.operation;
@@ -396,7 +418,10 @@ class TextCall {
         if (text === null) return null;
         const pair = operation.same(builtSplit) || operation.same(builtFind) || operation.same(builtFindLast) || operation.same(builtContains)
             || operation.same(builtStartsWith) || operation.same(builtEndsWith) || operation.same(builtCompare);
-        return pair ? this.both(machine, source, account, text) : this.single(machine, source, account, text);
+        if (pair) return this.both(machine, source, account, text);
+        const all = operation.same(builtByteCount) || operation.same(builtCharacterCount) || operation.same(builtTrim) || operation.same(builtUpper)
+            || operation.same(builtLower) || operation.same(builtToBytes) || operation.same(builtParse);
+        return all ? this.through(machine, source, account, text) : this.single(machine, source, account, text);
     }
 }
 
@@ -407,14 +432,19 @@ export function answer(machine: mut<Machine>, source: Source, account: mut<Accou
     return new TextCall(code, call, target).run(machine, source, account);
 }
 
-function shown(value: Value | null): string {
-    if (is<TextValue>(value)) return value.text;
-    if (!is<Scalar>(value)) throw new Error("Expected a text, a number or a truth value");
+// What `${x}` gives for the value.
+export function scalarText(value: Scalar): string {
     const domain = numeric(value.kind);
     if (domain !== null) return numberText(value.bits, domain);
     const holds = value.booleanValue();
-    if (holds !== null && holds) return "true";
-    return "false";
+    if (holds === null) return "null";
+    return holds ? "true" : "false";
+}
+
+function shown(value: Value | null): string {
+    if (is<TextValue>(value)) return value.text;
+    if (!is<Scalar>(value)) throw new Error("Expected a text, a number or a truth value");
+    return scalarText(value);
 }
 
 export function join(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Join): null {

@@ -1,0 +1,484 @@
+{
+  "rules": [
+    {
+      "rule": "a text of code is one plain arrow",
+      "cases": [
+        {
+          "name": "no-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "", "start": 0, "end": 0 },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "no-arrow",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"1 + 2\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "1 + 2", "start": 0, "end": 5 },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "a-statement",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"let y = 1;\", types: [] }); }"
+          ],
+          "refused": [{ "code": "SYN06", "at": "code", "start": 40, "end": 44, "text": { "at": "let", "start": 0, "end": 3 }, "related": [] }]
+        },
+        {
+          "name": "a-semicolon",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => x;\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": ";", "start": 6, "end": 7 },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "a-second-arrow",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => x, x => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": ",", "start": 6, "end": 7 },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "a-function",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"function f(x: int32): int32 { return x; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "SYN06",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "function", "start": 0, "end": 8 },
+              "related": [],
+              "reason": "A function inside a function is an arrow function, as in const name = (n: int32) => n * 2;"
+            }
+          ]
+        },
+        {
+          "name": "in-parentheses",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x => x)\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "(x => x)", "start": 0, "end": 8 },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "an-async-arrow",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"async x => x\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "async", "start": 0, "end": 5 },
+              "related": [],
+              "reason": "The arrow of a text of `code` has no `async`, no `await` and no `yield`."
+            }
+          ]
+        },
+        {
+          "name": "names-without-parentheses",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A>x => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": { "at": "x", "start": 3, "end": 4 },
+              "related": [],
+              "reason": "Behind the names in < and > the inputs of the arrow stand in parentheses: `<A>(x) => …`."
+            }
+          ]
+        },
+        {
+          "name": "an-arrow-inside",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const f = (y: int32) => y; return f(x); }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "(y: int32) => y", "start": 17, "end": 32 },
+              "related": [],
+              "reason": "There is no other arrow in the text of `code`. Write a function in the module and call it."
+            }
+          ]
+        },
+        {
+          "name": "an-open-block",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { return x;\", types: [] }); }"
+          ],
+          "refused": [{ "code": "SYN03", "at": "code", "start": 40, "end": 44, "text": { "at": "", "start": 16, "end": 16 }, "related": [] }]
+        },
+        {
+          "name": "an-open-string",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const s = 'a; return x; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "SYN09",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "'a; return x; }", "start": 17, "end": 32 },
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code asks the compiler for nothing",
+      "cases": [
+        {
+          "name": "comptime-in-a-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => comptime(3)\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "comptime", "start": 5, "end": 13 },
+              "related": [],
+              "reason": "A text of `code` cannot name this."
+            }
+          ]
+        },
+        {
+          "name": "ast-in-a-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const t = ast<int32>(); return x; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "ast", "start": 17, "end": 20 },
+              "related": [],
+              "reason": "A text of `code` cannot name this."
+            }
+          ]
+        },
+        {
+          "name": "code-in-a-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => code<() => int32>({ text: '() => 1', types: [] })()\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "code", "start": 5, "end": 9 },
+              "related": [],
+              "reason": "A text of `code` cannot name this."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code has one new name for each type",
+      "cases": [
+        {
+          "name": "no-names",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": { "at": "x => x", "start": 0, "end": 6 },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "names-without-types",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A>(x) => x\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "<A>", "start": 0, "end": 3 },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "too-many-names",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A, B>(x) => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": { "at": "<A, B>", "start": 0, "end": 6 },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "one-name-twice",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A, A>(x) => x\", types: [refer(ast<Pair>(), 0), refer(ast<Pair>(), 1)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": { "at": "A", "start": 4, "end": 5 },
+              "related": [{ "at": "code", "start": 235, "end": 239, "text": { "at": "A", "start": 1, "end": 2 } }],
+              "reason": "This name stands twice."
+            }
+          ]
+        },
+        {
+          "name": "a-name-of-the-file",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<Pair>(x) => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": { "at": "Pair", "start": 1, "end": 5 },
+              "related": [],
+              "reason": "This name has a meaning at this place already."
+            }
+          ]
+        },
+        {
+          "name": "a-type-parameter-around",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "function f<A>(): int32 { return code<() => int32>({ text: \"<A>() => 1\", types: [refer(ast<Pair>(), 0)] })(); }",
+            "export function run(): int32 { return f<string>(); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 227,
+              "end": 231,
+              "text": { "at": "A", "start": 1, "end": 2 },
+              "related": [{ "at": "A", "start": 206, "end": 207 }],
+              "applications": [{ "name": "f<string>", "at": "f<string>()", "start": 344, "end": 355 }],
+              "reason": "This name has a meaning at this place already."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the arrow of a text fits the function type",
+      "cases": [
+        {
+          "name": "another-count",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x, y) => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "y", "start": 4, "end": 5 },
+              "related": [],
+              "reason": "The arrow has another number of inputs than the function type of `code`."
+            }
+          ]
+        },
+        {
+          "name": "another-type-of-an-input",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x: string) => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "string", "start": 4, "end": 10 },
+              "related": [],
+              "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out."
+            }
+          ]
+        },
+        {
+          "name": "another-way-of-passing",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32[]) => int32>({ text: \"(x: mut<int32[]>) => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "mut<int32[]>", "start": 4, "end": 16 },
+              "related": [],
+              "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out."
+            }
+          ]
+        },
+        {
+          "name": "another-result",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x): string => \\\"a\\\"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "string", "start": 5, "end": 11 },
+              "related": [],
+              "reason": "This result is another one than in the function type of `code`. Leave the type out."
+            }
+          ]
+        },
+        {
+          "name": "another-value",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => \\\"a\\\"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": { "at": "\"a\"", "start": 5, "end": 8 },
+              "related": [{ "at": "code", "start": 40, "end": 44, "text": { "at": "x => \"a\"", "start": 0, "end": 8 } }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

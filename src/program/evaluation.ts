@@ -9,7 +9,9 @@ import type { Run } from "../core/run.js";
 import type { Verified } from "../core/verified.js";
 import type { Source } from "../evaluate/source.js";
 import type { borrow, uint32 } from "../platform/core.js";
+import type { Descriptions } from "../types/described.js";
 import type { Types } from "../types/formation.js";
+import type { Quotations } from "../types/quotations.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { ProgramRows } from "./program.js";
 
@@ -58,5 +60,8 @@ export class Evaluation implements Source {
     }
 
     target(delivery: Delivery, position: uint32): InstanceId { return this.rows.pool.at(delivery.functions, position); }
+    className(type: TypeId): string { return this.rows.className(type); }
+    descriptions(): borrow<Descriptions> { return this.rows.descriptions; }
+    quotations(): borrow<Quotations> { return this.table.quoted.rows; }
     types(): borrow<Types> { return this.table; }
 }

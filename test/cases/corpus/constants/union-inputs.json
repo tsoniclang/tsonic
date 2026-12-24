@@ -1,0 +1,103 @@
+{
+  "rules": [
+    { "rule": "a request reads a constant local with the type that it declares", "cases": [
+      { "name": "number", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; return comptime(un(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "no-number", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = null; return comptime(un(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+      { "name": "boolean", "library": true, "source": [
+        "function bo(x: boolean | null): uint32 { return x === null ? 7 : x ? 1 : 0; }",
+        "export function run(): uint32 { const x: boolean | null = true; return comptime(bo(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+      { "name": "no-boolean", "library": true, "source": [
+        "function bo(x: boolean | null): uint32 { return x === null ? 7 : x ? 1 : 0; }",
+        "export function run(): uint32 { const x: boolean | null = null; return comptime(bo(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+      { "name": "text", "library": true, "source": [
+        "function tx(x: string | null): uint32 { return x === null ? 7 : x.byteCount; }",
+        "export function run(): uint32 { const x: string | null = \"ab\"; return comptime(tx(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+      { "name": "no-text", "library": true, "source": [
+        "function tx(x: string | null): uint32 { return x === null ? 7 : x.byteCount; }",
+        "export function run(): uint32 { const x: string | null = null; return comptime(tx(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+      { "name": "first-number-type", "library": true, "source": [
+        "function two(x: uint32 | float64): uint32 { return is<uint32>(x) ? x : 9; }",
+        "export function run(): uint32 { const x: uint32 | float64 = uint32(3); return comptime(two(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "second-number-type", "library": true, "source": [
+        "function two(x: uint32 | float64): uint32 { return is<uint32>(x) ? x : 9; }",
+        "export function run(): uint32 { const x: uint32 | float64 = 1.5; return comptime(two(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
+      { "name": "from-another-local", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const y: uint32 | null = x; return comptime(un(y)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "from-a-local-with-a-smaller-type", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 = 3; const y: uint32 | null = x; return comptime(un(y)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "from-a-choice", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const b: boolean = false; const x: uint32 | null = b ? 3 : null; return comptime(un(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
+      { "name": "for-an-owner", "library": true, "source": [
+        "function own(x: owned<uint32 | null>): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; return comptime(own(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "in-an-operator", "library": true, "source": [
+        "export function run(): uint32 { const x: uint32 | null = 3; return comptime(x ?? 7); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "the-name-alone", "library": true, "source": [
+        "export function run(): uint32 { const x: uint32 | null = 3; const y: uint32 | null = comptime(x); return y ?? 9; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "beside-the-running-value", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; return comptime(un(x)) * 10 + un(x); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 33 }] }
+    ] },
+    { "rule": "the same holds if the value comes from a request or a constant of the module", "cases": [
+      { "name": "from-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = comptime(p(1)); return comptime(un(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+      { "name": "from-a-request-with-a-union", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function same(x: uint32 | null): uint32 | null { return x; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const y: uint32 | null = comptime(same(x)); return comptime(un(y)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "from-a-request-beside-the-running-value", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = comptime(p(1)); return comptime(un(x)) * 10 + un(x); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+      { "name": "from-a-constant", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "const g: uint32 = p(4);",
+        "export function run(): uint32 { const x: uint32 | null = g; return comptime(un(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "from-a-constant-with-a-union", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "const g: uint32 | null = 4;",
+        "export function run(): uint32 { const x: uint32 | null = g; return comptime(un(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+      { "name": "text-from-a-constant", "library": true, "source": [
+        "function tx(x: string | null): uint32 { return x === null ? 7 : x.byteCount; }",
+        "const g: string = \"abc\";",
+        "export function run(): uint32 { const x: string | null = g; return comptime(tx(x)); }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] }
+    ] },
+    { "rule": "a union with a value of running code is not known", "cases": [
+      { "name": "running-value", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(k: uint32): uint32 { const x: uint32 | null = k; return comptime(un(x)); }"
+      ], "refused": [{"code":"CONST03","at":"comptime(un(x))","start":133,"end":148,"related":[{"at":"k","start":123,"end":124}],"reason":"It uses a value that is known only when the program runs."}] }
+    ] }
+  ]
+}

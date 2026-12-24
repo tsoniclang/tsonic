@@ -115,7 +115,7 @@ function shortest(interval: mut<Interval>): Shortest {
     let point = shift;
     const bits = wideLength(interval.value);
     const wide = wideLength(interval.unit);
-    // 1233 / 4096 is a little more than the logarithm of 2. The loops correct what is left.
+    // 1233 / 4096 is a little less than the logarithm of 2. The loops correct what is left.
     if (bits > wide) {
         const jump = ((bits - wide) * 1233) >> 12;
         const factor = powerOfTen(jump);
@@ -144,7 +144,9 @@ function shortest(interval: mut<Interval>): Shortest {
             digits.append(digit);
             continue;
         }
-        const up = high && (!low || compareWide(shiftLeftWide(interval.value, 1), interval.unit) >= 0);
+        // The nearer one of the two, and in the middle between them the even one.
+        const order = compareWide(shiftLeftWide(interval.value, 1), interval.unit);
+        const up = high && (!low || order > 0 || (order === 0 && (digit & 1) !== 0));
         digits.append(up ? digit + 1 : digit);
         return new Shortest(move(digits), point);
     }

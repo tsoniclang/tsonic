@@ -1,0 +1,296 @@
+{
+  "rules": [
+    {
+      "rule": "Choose among eligible inputs at the signature. A number, text or boolean read by the function only counts when no other candidate remains.",
+      "cases": [
+        {
+          "name": "index-and-receiver",
+          "library": true,
+          "source": [
+            "class K{n:int32;constructor(n:int32){this.n=n;}}",
+            "class Row{data:K[];constructor(){this.data=[new K(7)];} get(i:uint32):borrow<K>{return this.data[i];}}",
+            "export function run():int32{const r=new Row();return r.get(0).n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "map-and-text-key",
+          "library": true,
+          "source": [
+            "class K{n:int32;constructor(n:int32){this.n=n;}}",
+            "function find(m:Map<string,K>,key:string):borrow<K>{return m[key];}",
+            "export function run():int32{let m=new Map<string,K>();m.set(\"x\",new K(8));return find(m,\"x\").n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "three-kinds-of-read-scalar",
+          "library": true,
+          "source": [
+            "class K{n:int32;constructor(n:int32){this.n=n;}}",
+            "function pick(flag:boolean,x:K,key:string,i:int32):borrow<K>{return x;}",
+            "export function run():int32{const k=new K(11);return pick(false,k,\"y\",3).n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "alias-of-a-number",
+          "library": true,
+          "source": [
+            "class K{n:int32;constructor(n:int32){this.n=n;}}",
+            "type Index = uint32;",
+            "function pick(i:Index,x:K):borrow<K>{return x;}",
+            "export function run():int32{const k=new K(13);return pick(0,k).n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 13 }]
+        },
+        {
+          "name": "mutable-scalar-is-still-a-source",
+          "library": true,
+          "source": ["class K{n:int32;constructor(n:int32){this.n=n;}}", "function pick(key:mut<int32>,x:K):borrow<K>{return x;}"],
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<K>", "start": 83, "end": 92, "related": [] }]
+        },
+        {
+          "name": "two-objects-and-a-text",
+          "library": true,
+          "source": ["class K{n:int32;constructor(n:int32){this.n=n;}}", "function pick(a:K,key:string,b:K):borrow<K>{return a;}"],
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<K>", "start": 83, "end": 92, "related": [] }]
+        },
+        {
+          "name": "writable-result-needs-writable-source",
+          "library": true,
+          "source": [
+            "class K{n:int32;constructor(n:int32){this.n=n;}}",
+            "function pick(x:K,y:mut<int32>,key:string):mut<int32>{return y;}",
+            "export function run():int32{const k=new K(13);let y=3;let z:mut<int32>=pick(k,y,\"z\");z=5;return y;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "The body must respect the inferred origin. An explicit origin takes precedence over the preference.",
+      "cases": [
+        {
+          "name": "the-key-is-not-the-map",
+          "library": true,
+          "source": ["function find(m:Map<string,string>,k:string):borrow<string>{return k;}"],
+          "refused": [{ "code": "ORIGIN02", "at": "k", "start": 67, "end": 68, "related": [{ "at": "k:string", "start": 35, "end": 43 }] }]
+        },
+        {
+          "name": "the-key-is-not-the-map-explicit",
+          "library": true,
+          "source": ["function find(m:Map<string,string>,k:string):borrow<string,m>{return k;}"],
+          "refused": [{ "code": "ORIGIN02", "at": "k", "start": 69, "end": 70, "related": [{ "at": "k:string", "start": 35, "end": 43 }] }]
+        },
+        {
+          "name": "explicit-key-wins",
+          "library": true,
+          "source": [
+            "function find(m:Map<string,string>,k:string):borrow<string,k>{return k;}",
+            "export function run():string{let m=new Map<string,string>();const key=\"other\";return find(m,key);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "other" }]
+        },
+        {
+          "name": "written-set-includes-the-key",
+          "library": true,
+          "source": [
+            "function find(m:Map<string,string>,k:string):borrow<string,m|k>{if(m.has(k))return m[k];return k;}",
+            "export function run():string{let m=new Map<string,string>();const key=\"missing\";return find(m,key);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "missing" }]
+        },
+        {
+          "name": "a-sole-read-scalar-can-feed-a-closure",
+          "library": true,
+          "source": ["function adder(n:int32):(x:int32)=>int32{return (x)=>x+n;}", "export function run():int32{const n:int32=8;const f=adder(n);return f(4);}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-sole-text-can-feed-a-closure",
+          "library": true,
+          "source": ["function make(s:string):()=>string{return ()=>s;}", "export function run():string{const name=\"ok\";const f=make(name);return f();}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "ok" }]
+        },
+        {
+          "name": "two-read-scalars-remain-ambiguous",
+          "library": true,
+          "source": ["function choose(x:int32,y:boolean):borrow<int32>{return x;}"],
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<int32>", "start": 35, "end": 48, "related": [] }]
+        },
+        {
+          "name": "no-input-eligible",
+          "library": true,
+          "source": ["function none(x:owned<string>):borrow<string>{return x;}"],
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<string>", "start": 31, "end": 45, "related": [] }]
+        }
+      ]
+    },
+    {
+      "rule": "An open type stays eligible when it is later instantiated as a number or a text.",
+      "cases": [
+        {
+          "name": "one-definition-two-scalar-instances",
+          "library": true,
+          "source": [
+            "function pick<T>(x:T,i:uint32):borrow<T>{return x;}",
+            "export function run():int32{const n:int32=4;const s=\"x\";return pick<int32>(n,0)+(pick<string>(s,1)===\"x\"?1:0);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "closed-input-does-not-rescue-the-body",
+          "library": true,
+          "source": ["function pick<T>(x:T,i:int32):borrow<int32>{return i;}", "export function run():int32{const n:int32=4;return pick<int32>(n,0);}"],
+          "refused": [{ "code": "ORIGIN02", "at": "i", "start": 51, "end": 52, "related": [{ "at": "i:int32", "start": 21, "end": 28 }] }]
+        },
+        {
+          "name": "two-open-types-are-two-candidates",
+          "library": true,
+          "source": ["function pick<T,U>(x:T,y:U):borrow<T>{return x;}", "export function run():int32{const n:int32=4;return pick<int32,string>(n,\"key\");}"],
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<T>", "start": 28, "end": 37, "related": [] }]
+        },
+        {
+          "name": "a-call-cannot-change-the-written-choice",
+          "library": true,
+          "source": ["function pick<T>(x:T,i:int32):borrow<int32,i>{return i;}", "export function run():int32{const n:int32=4;const i:int32=7;return pick<int32>(n,i);}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        }
+      ]
+    },
+    {
+      "rule": "the caller has only what the origin names in use",
+      "cases": [
+        {
+          "name": "the-index-is-free-again",
+          "source": "class Grid { private cells: int32[]; constructor() { this.cells = [5, 7]; } set(this: mut<Grid>, value: int32): void { this.cells[0] = value; } cell(index: uint32): borrow<int32> { return this.cells[index]; } } export function run(): int32 { const grid = new Grid(); let index: uint32 = 0; const cell: borrow<int32> = grid.cell(index); index = 1; return cell + int32(index); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "the-object-is-in-use",
+          "source": "class Grid { private cells: int32[]; constructor() { this.cells = [5, 7]; } set(this: mut<Grid>, value: int32): void { this.cells[0] = value; } cell(index: uint32): borrow<int32> { return this.cells[index]; } } export function run(): int32 { let grid = new Grid(); const cell: borrow<int32> = grid.cell(0); grid.set(3); return cell; }",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "cell",
+              "start": 327,
+              "end": 331,
+              "related": [{ "at": "const cell: borrow<int32> = grid.cell(0)…", "start": 265, "end": 306 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "values that hold a loan follow the same choice",
+      "cases": [
+        {
+          "name": "interface-value-that-holds-the-object",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } interface Shape { size(): int32; } class Square implements Shape { row: borrow<Row, row>; constructor(row: Row) { this.row = row; } size(): int32 { return this.row.size; } } class Named implements Shape { kind: borrow<string, kind>; constructor(kind: string) { this.kind = kind; } size(): int32 { return 1; } } class Plain implements Shape { constructor() {} size(): int32 { return 2; } } function make(kind: string, row: Row): Shape { if (kind === \"plain\") return new Plain(); return new Square(row); } export function run(): int32 { const row = new Row(4); return make(\"square\", row).size(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "interface-value-that-holds-the-text",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } interface Shape { size(): int32; } class Square implements Shape { row: borrow<Row, row>; constructor(row: Row) { this.row = row; } size(): int32 { return this.row.size; } } class Named implements Shape { kind: borrow<string, kind>; constructor(kind: string) { this.kind = kind; } size(): int32 { return 1; } } class Plain implements Shape { constructor() {} size(): int32 { return 2; } } function make(kind: string, row: Row): Shape { return new Named(kind); } export function f(): void {}",
+          "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new Named(kind)", "start": 517, "end": 532, "related": [{ "at": "kind: string", "start": 477, "end": 489 }] }]
+        },
+        {
+          "name": "interface-value-with-only-a-text",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } interface Shape { size(): int32; } class Square implements Shape { row: borrow<Row, row>; constructor(row: Row) { this.row = row; } size(): int32 { return this.row.size; } } class Named implements Shape { kind: borrow<string, kind>; constructor(kind: string) { this.kind = kind; } size(): int32 { return 1; } } class Plain implements Shape { constructor() {} size(): int32 { return 2; } } function make(kind: string): Shape { return new Plain(); } export function f(): Shape { const kind = \"plain\"; return make(kind); }",
+          "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "make(kind)", "start": 580, "end": 590, "related": [{ "at": "const kind = \"plain\";", "start": 551, "end": 572 }] }]
+        },
+        {
+          "name": "interface-value-with-a-text-that-is-taken",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } interface Shape { size(): int32; } class Square implements Shape { row: borrow<Row, row>; constructor(row: Row) { this.row = row; } size(): int32 { return this.row.size; } } class Named implements Shape { kind: borrow<string, kind>; constructor(kind: string) { this.kind = kind; } size(): int32 { return 1; } } class Plain implements Shape { constructor() {} size(): int32 { return 2; } } function make(kind: owned<string>): Shape { return new Plain(); } function plain(): Shape { const kind = \"plain\"; return make(kind); } export function run(): int32 { return plain().size(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "function-that-holds-the-object",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } function sum(row: Row, more: int32): () => int32 { return () => row.size; } export function run(): int32 { const row = new Row(4); return sum(row, 1)(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "field-of-a-constructor",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } class View { row: borrow<Row>; first: uint32; constructor(row: Row, first: uint32) { this.row = row; this.first = first; } } export function run(): int32 { const row = new Row(4); return new View(row, 1).row.size; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "type-of-a-function",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } type Find = (row: Row, index: uint32) => borrow<int32>; function use(find: Find, row: Row): int32 { return find(row, 1); } export function run(): int32 { const row = new Row(4); return use((row, index) => row.size, row); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "each loan of a result has the inputs that are possible for it",
+      "cases": [
+        {
+          "name": "one-to-read-and-one-to-write",
+          "source": "class Both { read: borrow<int32, a>; write: mut<int32, b>; constructor(a: int32, b: mut<int32>) { this.read = a; this.write = b; } } function join(place: mut<int32>, value: int32): Both { while (true) {} } export function f(): void {}",
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "two-to-read-and-one-to-write",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } class Both { read: borrow<int32, a>; write: mut<int32, b>; constructor(a: int32, b: mut<int32>) { this.read = a; this.write = b; } } function join(row: Row, place: mut<int32>, value: int32): Both { while (true) {} } export function f(): void {}",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "Both",
+              "start": 265,
+              "end": 269,
+              "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type that can hold more than a number, a truth value or a text counts",
+      "cases": [
+        {
+          "name": "number-or-null",
+          "source": "class Row { size: int32; constructor(size: int32) { this.size = size; } } function at(row: Row, other: int32 | null): borrow<int32> { return row.size; } export function f(): void {}",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<int32>",
+              "start": 118,
+              "end": 131,
+              "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

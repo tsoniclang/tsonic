@@ -1,8 +1,8 @@
 import { Id } from "../base/id.js";
 import { Body, BodyRows, Result } from "../core/body.js";
-import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { type Operation, OperationRow } from "../core/operation.js";
@@ -12,9 +12,10 @@ import { Run } from "../core/run.js";
 import { ModuleConstantKey } from "../core/key.js";
 import { Slot } from "../core/slot.js";
 import { Split } from "../core/split.js";
-import { Copy, Write } from "../core/transfer.js";
+import { Borrow, Copy, Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
+import { closed } from "./numbers.js";
 import { build, place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
@@ -34,16 +35,19 @@ function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
     if (!is<EvaluationTarget>(target)) return new Call(op.result, map.target(target), op.inputs);
     const value = map.answer(target);
+    if (value === null) return op;
     const result = op.result;
     if (result === null) throw new Error("A required expression must have a value");
     const type = rows.slots.at(result).type;
     const steps = new Run<Step>(0, 0);
     if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)), false);
-    return new Write(rows.places.add(new Place(result, steps, type)), value);
+    return new Write(rows.places.add(new Place(result, steps, type)), value, null);
 }
 
-function operation(fields: SharedFields, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
-    if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
+function operation(fields: SharedFields, map: Relocation, written: Operation, rows: mut<BodyRows>, position: uint32): Operation {
+    const op = is<OpenCompute>(written) ? closed(fields.types, map, written) : written;
+    if (is<Write>(op)) return new Write(op.place, map.taken(op.value), op.view === null ? null : map.type(op.view));
+    if (is<Borrow>(op)) return new Borrow(op.result, op.place, op.access, map.type(op.view));
     if (is<Call>(op)) return call(map, op, rows);
     if (is<Arithmetic>(op)) {
         const pair = new NumericOperation(op.operator, op.domain, op.policy);
@@ -62,11 +66,12 @@ function operation(fields: SharedFields, map: Relocation, op: Operation, rows: m
     if (is<Bound>(op)) {
         return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails));
     }
-    if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails);
+    if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
+    if (is<Quoted>(op)) return new Quoted(op.result, map.type(op.type), map.quotation(op.quotation));
     if (is<Widen>(op)) return widen(map, op, rows);
     if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures);
     if (is<InterfaceBuild>(op)) return build(map, op, rows);
@@ -109,12 +114,12 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
     for (let i: uint32 = 0; i < rows.elements.count(); i += 1) result.elements.add(rows.elements.at(new Id<NamedElement>(i)));
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));
-        const closed = operation(fields, map, row.operation, result, i);
-        result.operations.add(new OperationRow(row.origin, closed));
+        const own = operation(fields, map, row.operation, result, i);
+        result.operations.add(new OperationRow(row.origin, own));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
     for (let i: uint32 = 0; i < rows.loops.count(); i += 1) result.loops.add(new LoopMark());
     const given = body.result;
-    const closed = given === null ? null : new Result(map.type(given.type), given.content);
-    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, closed, body.root));
+    const output = given === null ? null : new Result(map.type(given.type), given.content);
+    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, output, body.root));
 }

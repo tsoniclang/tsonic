@@ -1,8 +1,8 @@
 import { CaptureSlot } from "../core/slot.js";
 import type { Id } from "../base/id.js";
-import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
@@ -28,7 +28,7 @@ import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused 
 import { capture, discard, element, release } from "./release.js";
 import { divide } from "./parts.js";
 import type { Source } from "./source.js";
-import { store, transfer } from "./transfer.js";
+import { ofPlace, replace, store, transfer } from "./transfer.js";
 
 // Only an access to a capture can need an environment. A private root has none.
 function unready(machine: mut<Machine>, source: Source, code: Verified,
@@ -39,7 +39,7 @@ function unready(machine: mut<Machine>, source: Source, code: Verified,
         return source.constant(root) === null ? new NeededConstant(root) : null;
     }
     if (is<CaptureSlot>(code.body.rows.slots.at(root).role) && machine.frame().environment === null) {
-        return new Prohibited(machine.keepTrail(source));
+        return new Prohibited(machine.keepTrail(source), false);
     }
     return null;
 }
@@ -59,6 +59,7 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Split>(operation)) return unready(machine, source, code, operation.at);
     if (is<Convert>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
     if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
     if (is<Arithmetic>(operation)) {
         return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
@@ -87,7 +88,7 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
     }
     if (is<Begin>(operation) || is<Complete>(operation) || is<ArrayBuild>(operation) || is<ArrayFill>(operation)
         || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)
-        || is<Join>(operation)) {
+        || is<Join>(operation) || is<Quoted>(operation)) {
         build(machine, source, account, code, operation);
         return null;
     }
@@ -118,6 +119,11 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
             enter(machine, source, account, code, operation);
             return null;
         }
+        if (ofPlace(operation)) {
+            replace(machine, source, account, code, operation);
+            machine.advance(source);
+            return null;
+        }
         if (!ofList(operation)) return call(machine, source, account, code, operation);
         const fault = change(machine, source, account, code, operation);
         if (fault !== null) fail(machine, source, account, id, fault);
@@ -128,7 +134,7 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
     else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
-        return new Prohibited(machine.keepTrail(source));
+        return new Prohibited(machine.keepTrail(source), false);
     } else {
         const fault = simple(machine, source, account, code, operation);
         if (fault === null) machine.advance(source);

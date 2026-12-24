@@ -56,12 +56,12 @@ See [modules and programs](modules.md).
 | `BIND04` | No value with this name is visible here. |
 | `BIND05` | Check the decorator identity and where it is allowed. |
 | `LINK01` | The module path does not resolve to an available source. |
-| `LINK02` | More than one source matches this module path, or this name in the ambient modules. Import the name from the module that you want. In `tsonic.json`: an ambient module cannot have a name of the language. |
+| `LINK02` | More than one source matches this module path, or this name in the ambient modules. For a path, two [installed libraries](modules.md) have the name: remove one. For a name, import it from the module that you want. In `tsonic.json`: an ambient module cannot have a name of the language. |
 | `LINK03` | The selected module does not export this name. |
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
-| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. |
+| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. It is also reported for a module that [only its own package can import](modules.md#modules-that-only-the-package-can-import). |
 | `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
@@ -139,6 +139,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
 | `SWITCH03` | `break` does not end a case. Each case ends by itself. |
 | `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
+| `TEXT01` | `.code` needs a text with exactly one character that is known here, as in `"a".code`. |
 | `MAP01` | A key is a string, a boolean or an integer. |
 | `MAP02` | Write `.key` or `.value` after the name of an entry. |
 
@@ -152,6 +153,19 @@ See [running code in the compiler](comptime.md).
 | `CONST02` | Evaluating this constant requires its own unfinished value. |
 | `CONST03` | This cannot be worked out while the program is compiled, or the result cannot be a constant. |
 | `CONST04` | A required compile-time evaluation failed. |
+| `CODE01` | `code` needs a function type and one argument with the text and the types, as in `code<(x: User) => string>({ text, types: [] })`. It is no value. |
+| `CODE02` | The text of this `code` is not one plain arrow. Nothing stands around it, and it has no second arrow in it. |
+| `CODE03` | What runs in the compiler comes to a `code`, which has no function yet. No constant, `comptime`, size or text can call a function that `code` makes. |
+| `CODE04` | `comptime`, `ast` and `code` cannot stand in the text of a `code`. Do that work in the function that writes the text. |
+| `CODE05` | The names in `<` and `>` do not fit the types of this `code`: there is one for each type, each once, and none that is known at this place already. |
+| `CODE06` | The package was not asked for this name, because no source has it. Use the name in a function of the module, and call this function in the text. |
+| `CODE07` | The arrow in the text does not fit the function type of this `code`: the number of inputs, a type or the result. |
+| `AST01` | This can stand only where the compiler runs code: in `comptime`, in `code`, in a constant of a module, or in a function whose parameters or result have a type of an AST. |
+| `AST02` | An AST cannot show this type. The message says why, and how `ast` came to it. |
+| `AST03` | An `ast` parameter takes an arrow that is written at the call and has one expression. |
+| `AST04` | The code for an `ast` parameter cannot have this. It knows only the inputs of the arrow, and only the operations that an AST has. |
+| `AST05` | An `ast` parameter cannot stand here, or the function cannot be used in this way because it has one. |
+| `AST06` | The limit for types was reached while following this class for an AST. The class leads to more types than the project can have instances. |
 
 ## Fields and variables
 
@@ -233,4 +247,12 @@ See [external functions and unsafe](external.md).
 | `UNSAFE02` | The unsafe acknowledgement must cover an eligible operation directly. |
 | `UNSAFE03` | A known argument violates the unsafe operation's precondition. |
 
-Codes that start with `JS_` come from the JavaScript target. See [Targets](targets.md).
+## Other codes
+
+- `SET` and a number: something in [`tsonic.json`](install.md#settings) or in a file with [rules](external.md#the-rules) is wrong.
+- `FILE` and a number: the files of the package do not fit its settings, or the output cannot be written. `FILE02` is about a [file for one target](targets.md#a-file-for-one-target).
+- `JS_` and a name: the JavaScript target cannot do this. See [Targets](targets.md#what-a-target-may-refuse).
+
+## Limits
+
+The work, the nesting and the number of types of a check are limited. If a limit is reached, there is no code. The message says which limit it was, and shows the place and the calls that led there. The compiler then knows nothing about the rest of the program.

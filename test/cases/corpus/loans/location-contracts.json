@@ -366,6 +366,34 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a loan that was made through the place itself cannot be put there",
+      "cases": [
+        {
+          "name": "loan-of-the-old-value-in-the-new-one",
+          "source": [
+            "class V { readonly n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const x: int32 = 4; let v = new V(x); v = new V(v.n); return v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(v.n)", "start": 150, "end": 160, "related": [{ "at": "let v = new V(x);", "start": 128, "end": 145 }] }
+          ]
+        },
+        {
+          "name": "loan-of-something-that-ends-first",
+          "source": [
+            "class V { readonly n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function put(v: mut<V>): void { const y: int32 = 3; v = new V(y); }",
+            "export function run(): int32 { const x: int32 = 4; let v = new V(x); put(v); return v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(y)", "start": 133, "end": 141, "related": [{ "at": "const y: int32 = 3;", "start": 109, "end": 128 }] }
+          ]
+        }
+      ]
     }
   ]
 }

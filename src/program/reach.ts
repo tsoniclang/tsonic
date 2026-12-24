@@ -4,7 +4,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
 import { ClosureBuild, InterfaceBuild } from "../core/build.js";
-import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
+import { BuiltInTarget, Call, openTarget } from "../core/call.js";
 import { AggregateConstant, CallableConstant, FilledConstant, type Constant, type ConstantId } from "../core/constant.js";
 import { Yield } from "../core/control.js";
 import type { DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId } from "../core/key.js";
@@ -193,7 +193,7 @@ export class Reach {
             if (is<Id<InstanceKey>>(target)) this.instance(program, from, target);
             else if (is<Id<ExternalKey>>(target)) this.external(target, row.origin);
             else if (is<BuiltInTarget>(target)) this.resource(target, row.origin);
-            else if (is<RequirementTarget>(target) || is<EvaluationTarget>(target)) throw new Error("An open call in a program");
+            else if (openTarget(target) !== null) throw new Error("An open call in a program");
         } else if (is<ClosureBuild>(operation)) this.closure(program, rows, from, operation);
         else if (is<InterfaceBuild>(operation)) this.delivery(program, from, operation.delivery);
         this.operands.read(rows, operation);

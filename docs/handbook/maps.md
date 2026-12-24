@@ -30,7 +30,7 @@ export function example(weights: Map<float64, string>): void {}
 | `m.count` | the number of entries, a `uint32` |
 | `m.has(k)` | whether there is an entry with this key |
 | `m[k]` | the value of the key. A key that is not there throws. |
-| `m.get(k)` | a copy of the value, or `null` |
+| `m.get(k)` | the value, or `null`. A value that is [copied without `copy`](copying.md) is a copy, and another one is lent for reading. |
 | `m.set(k, value)` | adds an entry, or replaces its value |
 | `m.replace(k, value)` | the same, and gives the old value or `null` |
 | `m.remove(k)` | takes the entry out and gives its value or `null` |
@@ -41,13 +41,28 @@ export function example(weights: Map<float64, string>): void {}
 
 A set has `count`, `has`, `clear` and `reserve` too. `s.add(k)` gives `true` if the key is new, and `s.remove(k)` gives `true` if it was there.
 
-`get` is only there for values that are copied without `copy`. `get`, `replace` and `remove` are not there for values that can be `null`, because the result would not say whether there was an entry.
+`get`, `replace` and `remove` are not there for values that can be `null`, because the result would not say whether there was an entry.
 
-`m.set(k, (m.get(k) ?? 0) + 1)` is refused, because the input reads the map that the call changes. [Read the old value first](ownership.md#inside-one-statement).
+`m.set(k, (m.get(k) ?? 0) + 1)` counts. [Inside one statement](ownership.md#inside-one-statement) says when an input can read the map that the call changes.
 
 ## Values that are not copied
 
-Test with `has`, and then use the place `m[k]`. It can be read, changed and lent.
+`get` lends the value for reading, or gives `null`. The map cannot change while the result is used, also if it is `null`.
+
+```ts run example() = [2, 0]
+function lines(groups: Map<string, string[]>, name: string): uint32 {
+    const group = groups.get(name);
+    return group === null ? 0 : group.count;
+}
+
+export function example(): uint32[] {
+    let groups = new Map<string, string[]>();
+    groups.set("a", ["one", "two"]);
+    return [lines(groups, "a"), lines(groups, "b")];
+}
+```
+
+To change a value, test with `has`, and then use the place `m[k]`. It can be read, changed and lent.
 
 ```ts run example() = 3
 export function example(): uint32 {

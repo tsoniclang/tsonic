@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 test("IDs are nominal and spans may end at the last address", () => {
-    const key = new ModuleKey("app", "entry");
+    const key = new ModuleKey("app", "entry", 0);
     const node = new NodeId(0);
     const type = new TypeId(0);
     const sameDomain: typeof type extends typeof node ? true : false = false;
@@ -18,14 +18,14 @@ test("IDs are nominal and spans may end at the last address", () => {
 });
 
 test("module lookup uses two scalar strings in UTF-16 order, not display names", () => {
-    const key = new ModuleKey("ab", "c");
+    const key = new ModuleKey("ab", "c", 0);
     assert.equal(key.valid(), true);
-    assert.equal(new ModuleKey("", "c").valid(), false);
-    assert.equal(new ModuleKey("ab", "\ud800").valid(), false);
-    assert.equal(key.compare(new ModuleKey("ab", "c")), 0);
-    assert.equal(key.compare(new ModuleKey("a", "bc")), 1);
-    assert.equal(key.compare(new ModuleKey("ac", "c")), -1);
-    assert.equal(new ModuleKey("a", "😃").compare(new ModuleKey("a", "\ue000")), -1);
+    assert.equal(new ModuleKey("", "c", 0).valid(), false);
+    assert.equal(new ModuleKey("ab", "\ud800", 0).valid(), false);
+    assert.equal(key.compare(new ModuleKey("ab", "c", 0)), 0);
+    assert.equal(key.compare(new ModuleKey("a", "bc", 0)), 1);
+    assert.equal(key.compare(new ModuleKey("ac", "c", 0)), -1);
+    assert.equal(new ModuleKey("a", "😃", 0).compare(new ModuleKey("a", "\ue000", 0)), -1);
     const text = leftValue(decodeSource(new TextEncoder().encode("ok"), 2));
     const unit = new UnitSource(new ModuleId(7), key, "a.ts", "p/a.ts", text, null);
     assert.equal(unit.id().position, 7);

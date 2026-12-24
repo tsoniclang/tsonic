@@ -1,0 +1,293 @@
+{
+  "rules": [
+    {
+      "rule": "A class that contains itself is refused, also if only a test has met it, whose own findings are dropped.",
+      "cases": [
+        {
+          "name": "in-a-test",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "in-a-test-and-directly",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { const l = new Self<Id>(); return l.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "directly-and-in-a-test",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "export function next(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "beside-a-test",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { const l = new Self<Id>(); return l.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "in-two-tests",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function next(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "behind-and",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 && true ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "in-an-if",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { if (comptime(t()) === 1) return 1; return 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "in-another-class",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "class Outer<F extends typefn<1>> { part: Self<F>; n: uint32; constructor() { this.part = new Self<F>(); this.n = 1; } }",
+            "function t(): uint32 { const l = new Outer<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "another-class-in-the-test",
+          "source": [
+            "type Id<T> = T;",
+            "type List<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "export function next(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "function t(): uint32 { const l = new Self<List>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 76, "end": 93, "related": [{ "at": "Self", "start": 42, "end": 46 }] }
+          ]
+        },
+        {
+          "name": "two-classes",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "class Other<F extends typefn<1>> { data: F<Other<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "export function next(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "function t(): uint32 { const l = new Other<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] },
+            { "code": "SIG06", "at": "F<Other<F>> | null", "start": 177, "end": 195, "related": [{ "at": "Other", "start": 142, "end": 147 }] }
+          ]
+        },
+        {
+          "name": "in-a-record",
+          "source": [
+            "type Id<T> = { value: T };",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 67, "end": 84, "related": [{ "at": "Self", "start": 33, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "in-an-array-with-one-element",
+          "source": [
+            "type Id<T> = T[1];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 59, "end": 76, "related": [{ "at": "Self", "start": 25, "end": 29 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The same class with a list, or with an array without elements, is right.",
+      "cases": [
+        {
+          "name": "list-in-a-test",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-in-a-test-and-directly",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { const l = new Self<Id>(); return l.n; }"
+          ],
+          "library": true,
+          "accepted": ["run","then"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-directly-and-in-a-test",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "export function next(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["next","run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-beside-a-test",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { const l = new Self<Id>(); return l.n; }"
+          ],
+          "library": true,
+          "accepted": ["run","then"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-in-two-tests",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function next(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["next","run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-behind-and",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 && true ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-in-an-if",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { if (comptime(t()) === 1) return 1; return 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "list-in-another-class",
+          "source": [
+            "type Id<T> = T[];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "class Outer<F extends typefn<1>> { part: Self<F>; n: uint32; constructor() { this.part = new Self<F>(); this.n = 1; } }",
+            "function t(): uint32 { const l = new Outer<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "no-elements",
+          "source": [
+            "type Id<T> = T[0];",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

@@ -50,7 +50,7 @@ class Grades {
                 if (!inputs.array(listed).fits(context, rows, parameter, this.values, reports)) return false;
                 continue;
             }
-            const site = context.bindings.syntax().span(inputs.invocation.argument(context.bindings.syntax(), i));
+            const site = context.bindings.syntax().span(inputs.invocation.argument(context.bindings, i));
             const value = inputs.value(i);
             const takes = value === null ? accepts(context.headers.types(), parameter, type, reports, site)
                 : misfit(context, rows, parameter, value, reports) === null;
@@ -101,6 +101,7 @@ class Candidates {
     consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, candidate: Candidate,
         reports: mut<Reports>): void {
         const invocation = inputs.invocation;
+        if (!invocation.suits(context.bindings, candidate.declaration)) return;
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
@@ -170,10 +171,13 @@ class Candidates {
         return move(result);
     }
 
+    // The candidate whose finding the call gets if none is applicable.
+    refused(): Candidate | null { return this.next(0) === null ? this.reason : null; }
+
     // If a winner exists it defeats every earlier candidate, then remains unbeaten.
     winner(context: Context, inputs: Solution, reports: mut<Reports>): Candidate | null {
         const start = this.next(0);
-        if (start === null) return this.reason;
+        if (start === null) throw new Error("Expected an applicable candidate");
         let best = start;
         for (let i = this.next(start + 1); i !== null; i = this.next(i + 1)) {
             if (rowAt(this.applicable, i).beats(rowAt(this.applicable, best))) best = i;
@@ -199,11 +203,20 @@ function noOperator(context: Context, rows: TypedRows, inputs: Solution, reports
         if (value === null) continue;
         const type = rows.expressions.at(value).type;
         if (!is<ClassType>(types.at(type).shape)) continue;
-        const site = inputs.invocation.argument(context.bindings.syntax(), position);
+        const site = inputs.invocation.argument(context.bindings, position);
         reports.report(operandMismatch(context, site, type, "Numeric", null));
         return;
     }
     throw new Error("Expected an operand of a class");
+}
+
+// The first one that has its `ast` parameters where the call has arrows. If none has as many parameters, that is what is wrong.
+function start(context: Context, rows: TypedRows, inputs: Solution, overloads: Overloads): Candidate {
+    for (let i: uint32 = 0; i < overloads.count(); i += 1) {
+        const candidate = overloads.choice(context.bindings, rows, i);
+        if (inputs.invocation.suits(context.bindings, candidate.declaration)) return candidate;
+    }
+    return overloads.choice(context.bindings, rows, 0);
 }
 
 export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
@@ -212,7 +225,7 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
         noOperator(context, rows, inputs, reports);
         return null;
     }
-    const first = overloads.choice(context.bindings, rows, 0);
+    const first = start(context, rows, inputs, overloads);
     if (overloads.count() === 1) return inputs.invocation.candidate(context, first.declaration, first.receiver, first.constructed, reports);
     let choices = new Candidates(first);
     for (let i: uint32 = 0; i < overloads.count(); i += 1) {
@@ -221,6 +234,8 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
         if (reports.stopped()) return null;
     }
     if (!choices.bodies(context, rows, inputs, reports)) return null;
+    const refused = choices.refused();
+    if (refused !== null) return inputs.invocation.candidate(context, refused.declaration, refused.receiver, refused.constructed, reports);
     const choice = choices.winner(context, inputs, reports);
     if (choice === null) return null;
     if (context.choices.active()) note(context, rows, inputs, choices.calls(), choice);

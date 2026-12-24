@@ -1,7 +1,7 @@
 import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
     opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
-import { floating } from "./domains.js";
+import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
 import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
@@ -30,8 +30,9 @@ export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultSeparator = new Fault("Separator", "The separator is empty");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
-// No evaluation takes a lock, so this is no fault of one. A backend uses the text.
-export const reentryText = "The lock is already held";
+// No evaluation takes a lock or asks a match, so only a backend uses these two.
+export const faultReentry = new Fault("LockReentry", "The lock is already held");
+export const faultGroup = new Fault("Group", "The pattern has no such group");
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
@@ -78,6 +79,14 @@ export class NumericConversion implements ImplicitlyCopyable {
         this.to = to;
         this.policy = policy;
     }
+}
+
+// The conversion that `D(x)` selects.
+export function convertingTo(from: NumericDomain, to: NumericDomain, checked: boolean): NumericConversion {
+    const rule = conversionRule(from, to);
+    const policy = rule.same(convertIntegerModulo) ? (checked ? modeChecked : modeWrapping)
+        : rule.same(convertPreserve) ? modeExact : modeIEEE;
+    return new NumericConversion(from, to, policy);
 }
 
 class Relation implements ImplicitlyCopyable {

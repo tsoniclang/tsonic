@@ -226,7 +226,7 @@ function asked(frame: mut<Frame>, origin: Origin, operation: BuiltIn, one: Taken
     const run = frame.builder.rows.pool.run(inputs);
     const type = frame.targets.primitive(kindUInt32);
     const result = frame.temporary(type);
-    const target = new BuiltInTarget(operation, frame.targets.primitive(kindString));
+    const target = new BuiltInTarget(operation, frame.targets.primitive(kindString), null);
     frame.emit(origin, new Call(result, target, run));
     return result;
 }
@@ -245,7 +245,7 @@ function entry(frame: mut<Frame>, origin: Origin, source: SlotId, before: SlotId
     const run = frame.builder.rows.pool.run(inputs);
     const type = frame.targets.primitive(kindEntry);
     const result = frame.temporary(type);
-    const target = new BuiltInTarget(before === null ? builtFirst : builtFollowing, frame.builder.rows.slots.at(source).type);
+    const target = new BuiltInTarget(before === null ? builtFirst : builtFollowing, frame.builder.rows.slots.at(source).type, null);
     frame.emit(origin, new Call(result, target, run));
     if (before !== null) return result;
     const scope = frame.scope();
@@ -278,7 +278,7 @@ function called(frame: mut<Frame>, rows: TypedRows, source: SlotId, id: Expressi
         inputs.append(frame.builder.rows.taken.add(at));
     }
     const run = frame.builder.rows.pool.run(inputs);
-    return directed(frame, row, call.target, run);
+    return directed(frame, row, call, run);
 }
 
 // The number that the source says before the first round.

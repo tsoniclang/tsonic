@@ -69,7 +69,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | choice | one of two values, for the result of `utf8` |
 | utf8 | decoding a source, or the reason why it cannot be decoded |
 
-`src/platform` has four files. `catalog` has the declarations of the modules above. `bits` is for the two halves of a 64-bit number, `text` for a source text, and `vocabulary` for the names of the texts in a result.
+`src/platform` has four files. `platform/catalog` has the declarations of the modules above. `platform/bits` owns `NumericBits`, the two `uint32` halves of a 64-bit number: `platform/ieee` gives the bits of a float in it, and a scalar keeps its value in it. `platform/text` is for a source text, and `platform/vocabulary` for the names of the texts in a result.
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
 
@@ -87,6 +87,7 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax, missing member, fault, or advice: what to write in this case, with the expected and the actual value if the code has them. `Term` is a type or a token there: the word of its kind for programs, and how the source writes it | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
 | diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
+| diagnostics/withheld | Findings of a check that is made once and was made in a trial. Keep them there, and report them outside of one | deciding what is checked again |
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
 | diagnostics/diagnostics | Public collection of detail, primary location and related sites | mutable analysis state |
 
@@ -146,7 +147,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | --- | --- | --- |
 | names/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
 | names/relative | Logical segments and relative source suffix | crossing a package root |
-| names/language | The text of the inner source with `Indexed`, and its module | which programs have it |
+| names/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
 | names/standard | The number types, library types and capabilities of the language | type interning |
 | names/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
 | names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
@@ -190,12 +191,13 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
 | types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
 | types/bounds | Binder constraints and implication | collecting source claims |
+| types/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
 | types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
 | types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
-| types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
+| types/numbers | Encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
 | types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/value | Exact scalar values and their domains | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
 
@@ -265,11 +267,12 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
 | signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
-| signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
+| signatures/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
 | signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
@@ -308,9 +311,9 @@ complete(tasks: mut<HeaderTasks>, id: HeaderId, answer: PrerequisiteAnswer,
          reports: mut<Reports>) -> HeaderState
 ```
 
-Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. Completed records are published once. `Headers` is the immutable completed set. The driver owns the remaining tasks and publishes an extended set after new results, without changing a previously published record. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
+Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. A completed record is made once and never changes. `Headers` is a loan of the set of these records. The driver owns the remaining tasks and takes the next loan after new results. The working data beside the records, such as substitutions, delayed requests and claims, belongs to the tasks, can change through a mutable loan, and lives as long as the tasks. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
 
-The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. Component lookup checks that the field belongs to the receiver before reading a type. Supplying a non-class receiver, a non-field declaration or a field of another class is an internal caller error. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
+The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. The header of a field says whether the field is `readonly`; typing and `program/layouts` read it there. The header of a function has the marks `async` and `*` that its result was checked with, and `program` makes the `BodyForm` from them. Component lookup checks that the field belongs to the receiver before reading a type. Supplying a non-class receiver, a non-field declaration or a field of another class is an internal caller error. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
 
 First form the headers and their origin layouts. Check applications and inline storage under substitution. Check the public requirement against the complete candidate set. Reject duplicate domains after binder renaming, invalid operator ownership and incompatible hooks. Validate `Task` and `Sequence` returns and the input ownership required by a generator. Resolve each external against the exact admitted operation.
 
@@ -393,6 +396,6 @@ The written nesting ceiling is 128. A smaller project depth wins. On default Nod
 
 ## 11. Origins and restrictions after substitution
 
-A shared origin of a union or fixed array can come from an open type. Project it when the result closes. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
+A shared origin of a union or fixed array can come from an open type. Project it when the result gets a type that is not a type parameter itself. If this type is still open, as `Box<T>` for `U`, its open parts keep the origin, and the next application projects them. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
 
 Retain each pair of a generic requirement and its implementation. Check the relation between their value domains once the headers are complete and again when the proofs have propagated restrictions through calls. An implementation that now needs a value where the requirement permits `void` receives IMPL02 at its method name, related to the interface method.

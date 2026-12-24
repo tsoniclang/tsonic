@@ -1,7 +1,7 @@
 import { roleArgument } from "../core/origin.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../diagnostics/charge.js";
-import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
+import { issueCODE03, issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { Advice } from "../diagnostics/detail.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -29,11 +29,11 @@ function usage(limits: EvaluationLimits, shortage: Shortage): Usage {
 // Interpreter trails start with the failing operation. Source requests start with the outermost declaration.
 function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null): Charge {
     let requests = createList<Span>();
-    if (id === null || machine.trail(id).count() === 0) return Charge.evaluation(site, move(requests), 0);
+    if (id === null || machine.trail(id).count() === 0) return Charge.evaluation(site, requests, 0);
     const trail = machine.trail(id);
     appendRow(requests, site);
     for (let i = trail.count(); i > 1; i -= 1) appendRow(requests, syntax.span(trail.at(i - 1).node));
-    return Charge.evaluation(syntax.span(trail.at(0).node), move(requests), trail.count());
+    return Charge.evaluation(syntax.span(trail.at(0).node), requests, trail.count());
 }
 
 export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {
@@ -44,7 +44,8 @@ export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohib
         if (!span.key().language()) appendRow(rest, span);
     }
     if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
-    return Finding.traced(result === null ? issueCONST02 : issueCONST03, site, first, move(rest));
+    const refused = result !== null && result.made ? issueCODE03 : issueCONST03;
+    return Finding.traced(result === null ? issueCONST02 : refused, site, first, move(rest));
 }
 
 // The missing runtime place is the cause. Its call has no frame yet.

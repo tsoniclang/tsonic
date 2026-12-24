@@ -40,3 +40,9 @@ export function codeOf(source: Source, code: CodeId): borrow<Verified, source> {
     if (is<RequestCode>(code)) return source.request();
     return is<Id<InstanceKey>>(code) ? source.instance(code).code : source.closure(code).code;
 }
+
+// The instance that the code is a part of. Null for the body of the request.
+export function instanceOf(source: Source, code: CodeId): InstanceId | null {
+    if (is<RequestCode>(code)) return null;
+    return is<Id<InstanceKey>>(code) ? code : source.closure(code).owner;
+}

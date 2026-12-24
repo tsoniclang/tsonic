@@ -1,0 +1,197 @@
+{
+  "rules": [
+    {
+      "rule": "a text knows the value of a constant that is evaluated",
+      "cases": [
+        {
+          "name": "shift-31",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "export function run(): int32 {",
+            "    return code<(x: int32) => int32>({ text: \"x => x << k\", types: [] })(1);",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": -2147483648
+            }
+          ]
+        },
+        {
+          "name": "index-31",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "export function run(): int32 {",
+            "    const f = code<(x: int32[32]) => int32>({ text: \"x => x[k]\", types: [] });",
+            "    return f(new int32[32]());",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "shift-31-read-elsewhere",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function unused(): uint32 { return k; }",
+            "export function run(): int32 {",
+            "    return code<(x: int32) => int32>({ text: \"x => x << k\", types: [] })(1);",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": -2147483648
+            }
+          ]
+        },
+        {
+          "name": "index-31-read-elsewhere",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function unused(): uint32 { return k; }",
+            "export function run(): int32 {",
+            "    const f = code<(x: int32[32]) => int32>({ text: \"x => x[k]\", types: [] });",
+            "    return f(new int32[32]());",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what a text calls knows it too",
+      "cases": [
+        {
+          "name": "shift-31-called",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function shift(x: int32): int32 { return x << comptime(size()); }",
+            "export function run(): int32 {",
+            "    return code<(x: int32) => int32>({ text: \"x => shift(x)\", types: [] })(1);",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": -2147483648
+            }
+          ]
+        },
+        {
+          "name": "index-31-called",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function pick(x: int32[32]): int32 { return x[comptime(size())]; }",
+            "export function run(): int32 {",
+            "    const f = code<(x: int32[32]) => int32>({ text: \"x => pick(x)\", types: [] });",
+            "    return f(new int32[32]());",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a width or a position that this value makes wrong is a finding",
+      "cases": [
+        {
+          "name": "shift-32-called",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function shift(x: int32): int32 { return x << comptime(size()); }",
+            "export function run(): int32 {",
+            "    return code<(x: int32) => int32>({ text: \"x => shift(x)\", types: [] })(1);",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "comptime(size())",
+              "start": 85,
+              "end": 101,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 80,
+                  "end": 81
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "index-32-called",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function pick(x: int32[32]): int32 { return x[comptime(size())]; }",
+            "export function run(): int32 {",
+            "    const f = code<(x: int32[32]) => int32>({ text: \"x => pick(x)\", types: [] });",
+            "    return f(new int32[32]());",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "comptime(size())",
+              "start": 85,
+              "end": 101,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 83,
+                  "end": 84
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

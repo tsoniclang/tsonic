@@ -1,0 +1,195 @@
+{
+  "rules": [
+    {
+      "rule": "A read loan may refer to null itself or to a real place. Its written origin applies on every return path.",
+      "cases": [
+        {
+          "name": "branch-present",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null,m>{if(m.has(k))return m[k];return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"a\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "inferred-present",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null>{if(m.has(k))return m[k];return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"a\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "conditional-present",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null,m>{return m.has(k)?m[k]:null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"a\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "alias-present",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "type Maybe = Item|null;",
+            "function read(m:Map<string,Item>,k:string):borrow<Maybe,m>{if(m.has(k))return m[k];return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"a\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "builtin-present",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null,m>{return m.get(k);}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"a\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "branch-missing",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null,m>{if(m.has(k))return m[k];return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"b\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "inferred-missing",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null>{if(m.has(k))return m[k];return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"b\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "conditional-missing",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null,m>{return m.has(k)?m[k]:null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"b\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "alias-missing",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "type Maybe = Item|null;",
+            "function read(m:Map<string,Item>,k:string):borrow<Maybe,m>{if(m.has(k))return m[k];return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"b\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "builtin-missing",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function read(m:Map<string,Item>,k:string):borrow<Item|null,m>{return m.get(k);}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=read(m,\"b\");return p===null?0:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "a-local-loan-of-null",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{const p:borrow<Item|null>=null;return p===null?3:p.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "nothing-lent-but-its-declared-origin",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function none(m:Map<string,Item>):borrow<Item|null,m>{return null;}",
+            "export function run():int32{let m=new Map<string,Item>();m.set(\"a\",new Item(7));const p=none(m);m.clear();return p===null?1:2;}"
+          ],
+          "refused": [{ "code": "LOAN02", "at": "p", "start": 233, "end": 234, "related": [{ "at": "const p=none(m);", "start": 200, "end": 216 }] }]
+        },
+        {
+          "name": "null-does-not-grant-write-access",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function f(m:mut<Item|null>):mut<Item|null,m>{return null;}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "null", "start": 105, "end": 109, "related": [] }]
+        },
+        {
+          "name": "other-temporary-still-cannot-be-lent",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function f(x:Item):borrow<Item|null,x>{return new Item(9);}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "new Item(9)", "start": 98, "end": 109, "related": [] }]
+        },
+        {
+          "name": "wrong-origin-even-with-null-branch",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function f(a:Item,b:Item,flag:boolean):borrow<Item|null,a>{if(flag)return null;return b;}"
+          ],
+          "refused": [{ "code": "ORIGIN02", "at": "b", "start": 138, "end": 139, "related": [{ "at": "b:Item", "start": 70, "end": 76 }] }]
+        },
+        {
+          "name": "borrow-cannot-be-a-member",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function f(x:mut<Item>):borrow<Item>|null{return null;}"
+          ],
+          "refused": [{ "code": "SIG08", "at": "borrow<Item>", "start": 76, "end": 88, "related": [] }]
+        },
+        {
+          "name": "mut-cannot-be-a-member",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "function f(x:mut<Item>):mut<Item>|null{return null;}"
+          ],
+          "refused": [{ "code": "SIG08", "at": "mut<Item>", "start": 76, "end": 85, "related": [] }]
+        },
+        {
+          "name": "loan-from-a-temporary-map",
+          "library": true,
+          "source": [
+            "class Item{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{const p=new Map<string,Item>().get(\"x\");return p===null?1:0;}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "new Map<string,Item>()", "start": 88, "end": 110, "related": [] }]
+        }
+      ]
+    }
+  ]
+}

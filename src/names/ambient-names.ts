@@ -1,9 +1,9 @@
 // Names that a file neither declares nor imports and that the language does not have.
-import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
+import { issueBIND04, issueCODE06, issueLINK06 } from "../diagnostics/codes.js";
 import type { Code, Reference } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ambientFinding, type AmbientMatch } from "./ambient.js";
@@ -13,8 +13,7 @@ import type { Links } from "./links.js";
 import { Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 function matched(syntax: Syntax, links: Links, heads: Heads, site: NodeId): AmbientMatch | null {
-    const file: uint32 = syntax.unitOf(site);
-    return links.ambient(syntax, heads, file, spelling(syntax, site));
+    return links.ambient(syntax, heads, syntax.homeOf(site), spelling(syntax, site));
 }
 
 export function ambientType(syntax: Syntax, links: Links, heads: Heads, site: NodeId): TypeTarget | null {
@@ -32,7 +31,9 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
     const match = matched(syntax, links, heads, site);
     const span = syntax.span(site);
     const name = spelling(syntax, site);
-    return match === null || is<Targets>(match) ? Finding.named(code, span, name, null) : ambientFinding(match, span, name);
+    if (match !== null && !is<Targets>(match)) return ambientFinding(match, span, name);
+    const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
+    return Finding.named(later ? issueCODE06 : code, span, name, null);
 }
 
 export function missingValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId, reports: mut<Reports>): null {

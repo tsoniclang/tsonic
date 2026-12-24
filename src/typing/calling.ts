@@ -19,6 +19,7 @@ import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
+import { madeForm } from "./computed.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
@@ -26,23 +27,25 @@ import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { acknowledged, refused } from "./externals.js";
 import { misplacedLock } from "./guards.js";
-import { DefaultObject, type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
-import { faulty } from "./findings.js";
+import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "./expressions.js";
+import { Destination, faulty } from "./findings.js";
 import { refine } from "./places.js";
+import { present } from "./static.js";
 import { Explicit } from "./transfers.js";
 import { LeftOut, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply, type Solving } from "./application.js";
-import { Elements, FirstElement, Listed, Method, Ready, Require, Settle, Through } from "./tasks.js";
+import { Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
 import { sharedField, WrittenField } from "./shared-fields.js";
 import { inRecord, instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
-import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
+import { argumentAt, hasPayload, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
+import { quoting } from "./quoting.js";
 import { Stack } from "./stack.js";
 
 const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
@@ -121,11 +124,12 @@ export class Calls {
                 this.acknowledge(context, rows, invocation, reports);
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isComptimeOperation()) {
-                if (invocation.arity(syntax, callee, 1, reports)) {
-                    this.stack.push(new Require(invocation.node, rows.expressions.count()));
-                    this.stack.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
-                } else this.stack.results.append(faulty(context, rows, invocation.node));
+            if (is<CoreDeclaration>(name) && (name.isComptimeOperation() || name.isCodeOperation())) {
+                this.request(context, rows, invocation, name.isCodeOperation(), reports);
+                return;
+            }
+            if (is<CoreDeclaration>(name) && name.isReplaceOperation()) {
+                this.replace(context, rows, invocation, reports);
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -153,6 +157,67 @@ export class Calls {
             this.stack.push(new Method(invocation, site, name));
             this.stack.push(new Request(receiver, null, invocation.checked,false));
         }
+    }
+
+    // `comptime(…)` and `code<F>(…)`, whose operand runs while the compiler runs.
+    private request(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, making: boolean,
+        reports: mut<Reports>): void {
+        const callee = invocation.callee(context.bindings.syntax());
+        const made = making ? madeForm(context, invocation, callee, reports) : null;
+        const syntax = context.bindings.syntax();
+        if (making ? made === null : !invocation.arity(syntax, callee, 1, reports)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const operand = invocation.argument(context.bindings, 0);
+        if (!present(context, operand, reports)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const expected = made === null ? invocation.expected : made.argument;
+        this.stack.push(new Require(invocation.node, rows.expressions.count(), made));
+        this.stack.push(new Request(operand, expected, invocation.checked, false));
+    }
+
+    // `replace(place, value)`. The place comes first, because the value gets its type.
+    private replace(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const written = invocation.typeArgument(syntax);
+        if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
+        else if (invocation.replacing(syntax, invocation.callee(syntax), reports)) {
+            const type = written === null ? null : argumentAt(context, written, reports);
+            if (written === null || type !== null) {
+                this.stack.push(new Replacing(invocation, type));
+                this.stack.push(new Request(invocation.argument(context.bindings, 0), null, invocation.checked, false));
+                return;
+            }
+        }
+        this.stack.results.append(faulty(context, rows, invocation.node));
+    }
+
+    // The place is there. It has its declared type here, also if a test has shown more of its value.
+    replacing(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Replacing, reports: mut<Reports>): void {
+        const invocation = task.invocation;
+        const given = this.stack.results.pop();
+        const form = rows.expressions.at(given).meaning;
+        if (is<Faulty>(form)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const place = is<View>(form) ? form.base : given;
+        const type = task.type ?? rows.expressions.at(place).type;
+        const prior = this.stack.checks;
+        this.stack.push(new Apply(invocation, ResourceUse.replacing(type), prior));
+        this.input(context, invocation, 1, Destination.builtIn(type));
+        this.stack.push(new Ready(place));
+    }
+
+    // Asks for the value of an input whose type is known.
+    private input(this: mut<Calls>, context: Context, invocation: Invocation, position: uint32, input: Destination): void {
+        const node = invocation.argument(context.bindings, position);
+        const literal = writtenNumber(context.bindings.syntax(), node);
+        if (literal === null) this.stack.push(new Request(node, input.type, invocation.checked, false));
+        else this.stack.push(new LiteralInput(node, input, literal));
     }
 
     // `unsafe(() => call)` is the call itself, at this place.
@@ -249,11 +314,10 @@ export class Calls {
             return;
         }
         this.stack.push(new Settle());
-        const syntax = context.bindings.syntax();
         for (let i: uint32 = 0; i < found.solution.arrayCount(); i += 1) {
             const position = found.solution.placeOf(i);
             const place = found.call.input(context, position).type;
-            this.stack.push(new Request(apply.invocation.argument(syntax, position), place, apply.invocation.checked, false));
+            this.stack.push(new Request(apply.invocation.argument(context.bindings, position), place, apply.invocation.checked, false));
         }
         appendRow(this.solving, move(found));
     }
@@ -280,7 +344,7 @@ export class Calls {
         for (let i = data.elements.count; i > 0; i -= 1) {
             if (known !== null && known.position === i - 1) this.stack.push(new Ready(known.id));
             else {
-                const element = invocation.argument(context.bindings.syntax(), i - 1);
+                const element = invocation.argument(context.bindings, i - 1);
                 this.stack.push(request.child(element, target.input.type));
             }
         }
@@ -368,8 +432,13 @@ export class Calls {
         return true;
     }
 
-    private arguments(this: mut<Calls>, context: Context, rows: mut<TypedRows>, invocation: Invocation,
+    private arguments(this: mut<Calls>, context: Context, rows: mut<TypedRows>, call: Invocation,
         target: Selection | null, reports: mut<Reports>): void {
+        const invocation = target === null ? call : quoting(context, rows, call, target, reports);
+        if (invocation === null) {
+            this.stack.results.append(faulty(context, rows, call.node));
+            return;
+        }
         const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
         if (wrong) {
             const syntax = context.bindings.syntax();
@@ -382,7 +451,7 @@ export class Calls {
         const prior = this.stack.checks;
         this.stack.push(new Apply(invocation, target, prior));
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
-            const node = invocation.argument(context.bindings.syntax(), remaining - 1);
+            const node = invocation.argument(context.bindings, remaining - 1);
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {
                 const waits = waiting(context, target, invocation, position);
@@ -396,9 +465,7 @@ export class Calls {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
                     : is<DeclaredCall>(target) ? target.input(context, position)
                     : is<OpenCall>(target) ? target.input(context, position) : target.input(context, position);
-                const literal = writtenNumber(context.bindings.syntax(), node);
-                if (literal === null) this.stack.push(new Request(node, input.type, invocation.checked,false));
-                else this.stack.push(new LiteralInput(node, input, literal));
+                this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
             else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked,false));
             else {

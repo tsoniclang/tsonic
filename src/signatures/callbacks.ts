@@ -188,7 +188,7 @@ class Search {
         let owner = editRow(this.owners, part.owner);
         const declaration = owner.declaration;
         if (declaration === null || !declaration.same(variable.declaration)) {
-            this.answer.open = true;
+            if (types.arbitrary(part.type)) this.answer.open = true;
             return;
         }
         if (owner.reached.insert(variable.position, part.way.code(), 0) !== null) return;

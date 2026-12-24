@@ -19,7 +19,7 @@ import { type ForkStep, type ListId, type ListRow, type ListStep, OwnerStep, Par
 import type { Outcome } from "./outcome.js";
 import type { Survivors } from "./suspension.js";
 import type { Records } from "./records.js";
-import { maybe, unfinished } from "./state.js";
+import { unsure, unfinished } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "./subjects.js";
 
 // A place that a release names. The body gets it after the analysis, with the next free id.
@@ -128,7 +128,7 @@ class Publisher {
         for (let entry = this.holders.first.at(subject.position); entry !== 0; entry = this.holders.next.at(entry - 1)) {
             const row = this.records.journal.at(entry - 1);
             if (!is<Fill>(row)) continue;
-            const unless = first && row.before.same(maybe()) ? this.flag(subject) : null;
+            const unless = first && unsure(row.before) ? this.flag(subject) : null;
             this.change(list, new Edge(row.operation, wayCompleted), unless);
         }
     }
@@ -199,7 +199,7 @@ class Publisher {
     private owner(this: mut<Publisher>, row: OwnerStep): ReleaseStep {
         const place = this.place(row.subject);
         const type = this.records.subjects.type(row.subject);
-        const plain = this.records.subjects.duty(row.subject).same(dutyPlain);
+        const plain = this.records.subjects.lenient(row.subject).same(dutyPlain);
         if (!row.flagged) return new Release(place, type, always, plain);
         return new Release(place, type, new ByFlag(this.flag(row.subject)), plain);
     }

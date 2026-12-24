@@ -36,6 +36,8 @@ export function example(): int32 {
 }
 ```
 
+`data.exchange(i, j)` lets two elements of such a part change places.
+
 A variable has a part for reading, unless its type says something else: `let part: mut<Slice<int32>> = row.slice(1);`.
 
 ## A part is lent

@@ -1,0 +1,416 @@
+{
+  "rules": [
+    {
+      "rule": "a width that the evaluation gives is checked in every body",
+      "cases": [
+        {
+          "name": "a-generic-function-that-nothing-uses-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f<T>(x: int32): int32 { return x << k; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-generic-function-that-nothing-uses-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f<T>(x: int32): int32 { return x << k; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 110, "end": 111, "related": [{ "at": "x", "start": 105, "end": 106 }] }
+          ]
+        },
+        {
+          "name": "a-generic-function-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f<T>(x: int32): int32 { return x << k; }",
+            "export function run(): int32 { return f<string>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-generic-function-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f<T>(x: int32): int32 { return x << k; }",
+            "export function run(): int32 { return f<string>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 110, "end": 111, "related": [{ "at": "x", "start": 105, "end": 106 }] }
+          ]
+        },
+        {
+          "name": "a-place-that-is-not-reached-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "export function f(x: int32): int32 { if (true) return 1; return x << k; }",
+            "export const j = f(1);"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "a-place-that-is-not-reached-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "export function f(x: int32): int32 { if (true) return 1; return x << k; }",
+            "export const j = f(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 134, "end": 135, "related": [{ "at": "x", "start": 129, "end": 130 }] }
+          ]
+        },
+        {
+          "name": "a-place-that-the-evaluation-does-not-reach-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "export function f(x: int32, b: boolean): int32 { if (b) return 1; return x << k; }",
+            "export const j = f(1, true);"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "a-place-that-the-evaluation-does-not-reach-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "export function f(x: int32, b: boolean): int32 { if (b) return 1; return x << k; }",
+            "export const j = f(1, true);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 143, "end": 144, "related": [{ "at": "x", "start": 138, "end": 139 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-leaves-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f(x: int32): int32 { return x << k; }",
+            "const j = f(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-error-that-leaves-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f(x: int32): int32 { return x << k; }",
+            "const j = f(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 107, "end": 108, "related": [{ "at": "x", "start": 102, "end": 103 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-leaves-before-the-width-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const j = f(1);",
+            "function f(x: int32): int32 { return x << k; }",
+            "const k: uint32 = size();",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-error-that-leaves-before-the-width-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const j = f(1);",
+            "function f(x: int32): int32 { return x << k; }",
+            "const k: uint32 = size();",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 97, "end": 98, "related": [{ "at": "x", "start": 92, "end": 93 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-is-caught-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f(x: int32): int32 { try { return x << k; } catch { return 7; } }",
+            "const j = f(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-error-that-is-caught-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f(x: int32): int32 { try { return x << k; } catch { return 7; } }",
+            "const j = f(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 113, "end": 114, "related": [{ "at": "x", "start": 108, "end": 109 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-is-caught-before-the-width-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const j = f(1);",
+            "function f(x: int32): int32 { try { return x << k; } catch { return 7; } }",
+            "const k: uint32 = size();",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-error-that-is-caught-before-the-width-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const j = f(1);",
+            "function f(x: int32): int32 { try { return x << k; } catch { return 7; } }",
+            "const k: uint32 = size();",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 103, "end": 104, "related": [{ "at": "x", "start": 98, "end": 99 }] }
+          ]
+        },
+        {
+          "name": "an-assignment-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f(x: int32): int32 { let y = x; y <<= k; return y; }",
+            "const j = f(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-assignment-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f(x: int32): int32 { let y = x; y <<= k; return y; }",
+            "const j = f(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 112, "end": 113, "related": [{ "at": "y", "start": 106, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "an-initializer-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "const j: int32 = k === 0 ? 1 << k : 5;",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "an-initializer-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "const j: int32 = k === 0 ? 1 << k : 5;",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "k", "start": 97, "end": 98, "related": [{ "at": "1", "start": 92, "end": 93 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a width or an index in an arrow is checked too",
+      "cases": [
+        {
+          "name": "an-operand-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "export function run(): int32 { const h: (v: int32) => int32 = v => v << comptime(size()); return h(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-operand-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "export function run(): int32 { const h: (v: int32) => int32 = v => v << comptime(size()); return h(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(size())", "start": 111, "end": 127, "related": [{ "at": "v", "start": 106, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "an-operand-that-nothing-calls-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "export function run(): int32 { const h: (v: int32) => int32 = v => v << comptime(size()); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "an-operand-that-nothing-calls-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "export function run(): int32 { const h: (v: int32) => int32 = v => v << comptime(size()); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(size())", "start": 111, "end": 127, "related": [{ "at": "v", "start": 106, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "an-index-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "export function run(): int32 { const h: (v: int32[32]) => int32 = v => v[comptime(size())]; return h(new int32[32]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-index-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "export function run(): int32 { const h: (v: int32[32]) => int32 = v => v[comptime(size())]; return h(new int32[32]()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(size())", "start": 112, "end": 128, "related": [{ "at": "v", "start": 110, "end": 111 }] }
+          ]
+        },
+        {
+          "name": "a-name-around-it-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f(x: int32[32]): int32 { const at: uint32 = k; const h: (v: int32[32]) => int32 = v => { const g: (w: int32[32]) => int32 = w => w[at]; return g(v); }; return h(x); }",
+            "const j = f(new int32[32]());",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "a-name-around-it-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f(x: int32[32]): int32 { const at: uint32 = k; const h: (v: int32[32]) => int32 = v => { const g: (w: int32[32]) => int32 = w => w[at]; return g(v); }; return h(x); }",
+            "const j = f(new int32[32]());",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "at", "start": 205, "end": 207, "related": [{ "at": "w", "start": 203, "end": 204 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an index that the evaluation gives is checked in every body",
+      "cases": [
+        {
+          "name": "an-index-in-a-generic-function-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f<T>(x: int32[32]): int32 { return x[k]; }",
+            "export function run(): int32 { return f<string>(new int32[32]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-index-in-a-generic-function-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f<T>(x: int32[32]): int32 { return x[k]; }",
+            "export function run(): int32 { return f<string>(new int32[32]()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "k", "start": 111, "end": 112, "related": [{ "at": "x", "start": 109, "end": 110 }] }
+          ]
+        },
+        {
+          "name": "an-index-in-a-handled-region-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f(x: int32[32]): int32 { try { return x[k]; } catch { return 7; } }",
+            "const j = f(new int32[32]());",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-index-in-a-handled-region-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f(x: int32[32]): int32 { try { return x[k]; } catch { return 7; } }",
+            "const j = f(new int32[32]());",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "k", "start": 114, "end": 115, "related": [{ "at": "x", "start": 112, "end": 113 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

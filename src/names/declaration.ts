@@ -1,4 +1,4 @@
-import { Constructor, Contract, Field, ModuleConstant, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, Contract, Field, ModuleConstant, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
 import { PartName } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
 import { Id } from "../base/id.js";
@@ -51,6 +51,8 @@ export function definitionName(syntax: Syntax, node: NodeId): NodeId {
     if (is<PartName>(data)) return data.name.of(node);
     if (is<Field>(data)) return data.name.of(node);
     if (is<Constructor>(data)) return data.name.of(node);
+    // The arrow of a text has no name. The whole stands for it.
+    if (is<ComputedFunction>(data)) return node;
     if (!is<Routine>(data)) throw new Error("Expected declaration");
     const name = data.name.of(node);
     const key = syntax.production(name);

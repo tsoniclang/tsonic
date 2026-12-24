@@ -1,3 +1,4 @@
+import type { InstanceId } from "./key.js";
 import type { Origin } from "./origin.js";
 import type { Verified } from "./verified.js";
 import { type ImplicitlyCopyable, move, type owned } from "../platform/core.js";
@@ -69,12 +70,15 @@ export class Instance {
 
 // The body of an arrow. Its environment is described by the `ClosureBuild` that makes it.
 export class Closure {
+    // The instance whose arrow it is.
+    readonly owner: InstanceId;
     readonly origin: Origin;
     readonly form: BodyForm;
     readonly signature: CallSignature;
     readonly code: Verified;
 
-    constructor(origin: Origin, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
+    constructor(owner: InstanceId, origin: Origin, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
+        this.owner = owner;
         this.origin = origin;
         this.form = form;
         this.signature = signature;

@@ -4,27 +4,33 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import { InterfaceBuild } from "../core/build.js";
 import type { Constant } from "../core/constant.js";
-import { type BodyId, ClosureKey, DeliveryKey } from "../core/key.js";
+import { SlotTarget } from "../core/call.js";
+import { type BodyId, ClosureKey, DeliveryKey, type InstanceId } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Verified } from "../core/verified.js";
 import type { Ways } from "../core/ways.js";
-import { issueFINISH02 } from "../diagnostics/codes.js";
+import { issueDROP03, issueFINISH02 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { type Conversion, GroupCode } from "../instances/template.js";
-import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { DeclarationId } from "../names/declaration.js";
+import { Routine } from "../syntax/declaration.js";
 import { kindNominal } from "../types/domains.js";
-import { Course } from "../verify/course.js";
+import { askWays, Course } from "../verify/course.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
+import type { Evidence } from "../verify/evidence.js";
 import { Handover } from "../verify/handover.js";
 import { Misuse } from "../verify/journal.js";
-import { convert } from "../verify/retention.js";
+import { convert, received, Seen } from "../verify/retention.js";
 import type { Threads } from "../verify/threads.js";
 import { verify } from "../verify/verify.js";
 import { waysOf } from "../verify/ways.js";
 import type { Demand } from "./demand.js";
+import { implementations } from "./deliveries.js";
 import type { Facts, Group } from "./pending.js";
 import { generic } from "./translation.js";
 import { BodyEvidence } from "./sites.js";
@@ -47,6 +53,21 @@ function traced(before: uint32, request: Span | null, reports: mut<Reports>): bo
     let sites = createList<Span>();
     appendRow(sites, request);
     return reports.attachRequests(before, move(sites));
+}
+
+// A cleanup method lets no error out. Nobody could catch it.
+export function uncontained(demand: Demand, id: DeclarationId): Finding {
+    const syntax = demand.bindings.syntax();
+    const node = demand.bindings.definition(id);
+    const data = syntax.production(node);
+    if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
+    return Finding.plain(issueDROP03, syntax.span(data.body.of(node)), demand.layouts.definition(id));
+}
+
+// False if the work is refused.
+export function contained(demand: Demand, position: InstanceId, effects: Effects, reports: mut<Reports>): boolean {
+    const id = demand.at(position.position);
+    return !demand.layouts.hooked(id) || !effects.written(position) || reports.report(uncontained(demand, id));
 }
 
 // Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.
@@ -98,7 +119,7 @@ export class Groups {
             if (reports.stopped() || !traced(before, request, reports)) return null;
             if (code === null) continue;
             if (demand.symbolic) {
-                const possible = waysOf(new Course(code.body, this.effects, evidence, true), reports);
+                const possible = waysOf(new Course(code.body, this.effects, evidence, askWays), reports);
                 if (possible === null) return null;
                 appendRow(ways, move(possible));
             }
@@ -114,7 +135,26 @@ export class Groups {
         const conversions: borrow<List<Conversion>> = this.facts.demand.conversions;
         for (let i: uint32 = 0; i < rowCount(conversions); i += 1) {
             const row = rowAt(conversions, i);
-            convert(demands, evidence, row.target, row.type, row.site);
+            convert(demands, evidence, row.target, new Seen(row.type, row.type, null), row.site);
+        }
+        if (!this.facts.demand.symbolic) this.supply(evidence, demands);
+    }
+
+    // What a class shows through an interface is called like a function value. A template does not know its class.
+    private supply(evidence: Evidence, demands: mut<Demands>): void {
+        const demand: borrow<Demand> = this.facts.demand;
+        for (let i: uint32 = 0; i < demand.deliveries.count(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            const key = demand.deliveries.at(id);
+            const claim = demand.deliveries.claim(id);
+            const holds = evidence.loanCount(key.concrete) !== 0;
+            const methods = implementations(demand.bindings, this.facts.headers, key, claim);
+            for (let slot: uint32 = 0; slot < rowCount(methods); slot += 1) {
+                const seen = new Seen(demand.promises.signatureOfSlot(key.seen, slot), key.seen, new SlotTarget(slot));
+                const method = demand.required(rowAt(methods, slot));
+                convert(demands, evidence, method, seen, demand.span(claim));
+                if (holds) received(demands, evidence, method, demand.span(claim));
+            }
         }
     }
 }

@@ -24,7 +24,7 @@ Such an object is called a view. Typical views are an iterator over a list, an e
 
 ## Several borrows
 
-If the constructor has several parameters, the field says which one it comes from.
+If the borrow can come from several parameters of the constructor, the field says which one it is.
 
 ```ts run example() = 9
 class Span {

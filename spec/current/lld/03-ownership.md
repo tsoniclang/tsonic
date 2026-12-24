@@ -9,7 +9,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | File | Owns | Excludes |
 | --- | --- | --- |
 | verify/subjects | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
-| verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Spent`, and how two of them are joined | Subjects |
+| verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Loose`, `Spent`, `Left`, and how two of them are joined | Subjects |
 | verify/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
 | verify/arrival | The release order of the fields of an unfinished object | Named owners |
 | verify/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
@@ -30,19 +30,22 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
 | verify/uses | Whether a loan can be used, and which loan is the cause | Findings |
 | verify/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
+| verify/installing | Puts the loans of a value into the cells of the place that gets it | What an operation does |
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/closing | What the end of a scope, and a return that waits, do to the loans | Operations |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
-| verify/idle | Which owner is `Idle` in one arm of a choice | How long that lasts |
+| verify/conditions | For each choice: whether an arm can be reached, and what the tests before it leave there of the value in a place | How long that lasts |
+| verify/known | What is known about a value that an operation puts into another place, also about the fields of an object, and what stays known of a place that somebody else can write | The state of the walk |
+| verify/remainder | The arms of a union that nobody has to finish, and what their release does | When a release runs |
 | verify/quiet | Which operations have nothing to do with loans | The state of the walk |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | verify/unfinished | A value that somebody has to finish is put into shared storage or a closure ([open ownership](05-generics.md#open-ownership)) | An object behind an interface, which `program/groups` checks |
 | flow/regions | Places as paths from a root, whether two of them overlap, and which ones a change reaches. Also used by `typing/paths` and `instances/members` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions, and `openLoans(type)`, whether only an instance knows which loans a caller has put into such a value; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -60,7 +63,9 @@ A refused local declaration still binds the name. Locals records that declaratio
 
 A local loan has to outlive its initializer. Typing follows owned projections and direct origins of returned loans back to the storage that supports them. If any such path ends at a temporary it gives LOAN01 there, even if the local has no reads. A temporary can still be lent to an immediate reader. The verifier checks the actual loans carried inside values and their validity at use.
 
-**Who decides what.** Typing decides what follows from declarations: MOVE01 (the place is not owned here, `const`, `readonly`), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify.
+**A written `null` can be lent for reading**, as a constant of the program can: it has no parts, and nobody owns it. So `return null;` is right for a result `borrow<V | null>`, also as one side of a choice, and `null` can be the value of a local `borrow<V | null>`. Only `null` itself is lent like this. An owned value, another temporary, or a map that is a temporary does not live longer by this rule, and `null` is never lent for change. The origin of such a result is that of its declaration, whether it is `null` or not. So the caller cannot change `m` while it uses the result of `find(m: Map<string, V>, k: string): borrow<V | null, m>`. A loan is not a part of a union: `borrow<V> | null` and `mut<V> | null` are SIG08, and for the first one the finding says to write `borrow<V | null>`.
+
+**Who decides what.** Typing decides what follows from declarations: MOVE01 (the place is not owned here, `const`, `readonly`), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify, except for a constructor whose only findings are refused stores of readonly fields: the rest of it is still checked (section 2, construction).
 
 ## 2. What a place holds
 
@@ -72,9 +77,11 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 | `Full` | there is a value | allowed |
 | `Maybe` | both | finding |
 | `Idle` | there is a value, and it is in an arm of its union that owes nothing | allowed |
+| `Loose` | there is a value, and it is in an arm of its union that nobody has to finish. It can have a release | allowed |
 | `Spent` | there is no value, or one as in `Idle` | finding |
+| `Left` | there is no value, or one as in `Loose` | finding |
 
-`Empty` and `Full` do not compare; both are below `Maybe`. `Idle` is below `Full`. `Spent` is above `Empty` and `Idle` and below `Maybe`. A join is the union of the possible cases. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
+Two questions make a state: whether there can be no value, and what a value that is there can need at most: nothing, a release, or somebody who finishes it. A join is the union of the possible cases, so it takes the larger answer to each question. What somebody has to finish on one path is still owed after the join. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
 
 **An object and its fields are independent.** The state of a slot says whether the object is there. The state of a field says whether this part is there, *if* the object is there. So these two are different, also for a class with one field:
 
@@ -85,16 +92,77 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 - When a slot or a field becomes `Empty` or gets a new value as a whole, the rows below it are removed.
 - An object has a **hole** if a field at any depth can be `Empty`. If one path moves the whole object and another one moves a field, the object is `Maybe` and the field can be `Empty`. So the hole is still seen at the end, and it is MOVE02 because of the second path.
 
-**An arm that owes nothing.** `if (row === null)` leaves nothing to finish on the way on which it holds, for every type of `row`. The test does not move the value. So on that way the owner is `Idle`: it can be read, lent, moved and overwritten, and its end needs no release and gives no FINISH02.
+**What the arm of a union needs.** The type of an owner says what a value of it can need at most. For a union that has an arm that somebody has to finish, the state says more, because the value is often known to be in another arm:
 
-    if (row === null) return;          // row is Idle here, nothing is owed
-    finish(move(row));                 // here it is still owed
+    if (row === null) return;                        // row is Idle on this way: nothing is owed
+    finish(move(row));                               // here it is still owed
 
-- An owner becomes `Idle` at the start of an arm of a choice, if the operand of the choice is the result of a test of this owner, or its negation, and no arm of the union that is left has a duty. An arm that only has to be released is not such an arm: its release stays.
-- The test has to be the whole condition of an `if`, a loop, `? :`, or of one side of `&&`, `||` or `??`. After the two ways of `a && b` have joined, nothing is known about `a`.
-- `verify/idle` takes the place of the test from the operations directly before the choice: `Borrow` to read, `Test`, `Not`, and the `Write` of the answer to a slot without a name. So nothing can change the owner between the test and the choice.
-- A loan that can change the owner, or an object around it, ends `Idle`, and so does a new value. The owner is `Full` then. A field of an unfinished object is never `Idle`.
-- A finding for the other way does not change. `Full` and `Idle` join to `Full`, because the value is still owed on one of the paths.
+    this.slot = null;                                // this.slot is Idle
+    this.slot = new Tx();                            // replaces nothing. From here on it is owed
+
+    if (is<Tx>(x)) move(x).end();                    // x: Tx | K, and K has a @drop hook
+                                                     // on the other way x is Loose: K is released at the end
+
+An `Idle` owner can be read, lent, moved and overwritten, and its end does nothing. A `Loose` owner is released as every other value: at the end of its scope, before a write, and on an edge that closes a task, with a flag if it is not there on every path. Neither of them gives FINISH02. This is known, and only for an owner whose type has something that somebody has to finish:
+
+| Where it comes from | What is known |
+| --- | --- |
+| a value that goes into a union (`Widen`) | what the type of the value needs. For a union with fewer arms or a value of the same type also its own state |
+| a move, and a write of such a value | what was known where the value was. For an object with fields this holds for each field |
+| a constant | nothing is owed |
+| an arm of a choice | the most that one of the arms of the union needs that the condition leaves there, see below. The state before counts as well if it says less |
+| anything else that fills the place: an input, a result of a call, an item, a part of a value that was taken apart | what the type says |
+
+| What ends it | |
+| --- | --- |
+| a new value | its own knowledge |
+| a loan for change of the owner, or of an object around it, from where the loan [begins](#a-loan-that-waits) | what the type says, because the other side can store another value. A loan of a part of the arm, or of the arm itself, ends nothing: it cannot change to another arm |
+| a join with another path | the larger answer |
+
+- This holds for a slot and for each field of an object that has a state, also while the object is under construction.
+- A place without a state is an element of a list, a part of an arm, or what a loan refers to. For the write to such a place, `Write.view` says what the checker knows of the old value, and that decides what is owed. So after `if (this.tx === null)` in a method with `this: mut<H>`, `this.tx = new Tx();` replaces nothing.
+- A field that owes nothing does not discharge its object. If the type of the object has something that somebody has to finish, the object is moved to somebody who does that, or ended by its `@finish` method.
+- A finding for the other way does not change, because the value is still owed there.
+- **What a release of a `Loose` value runs** is not what its type can run. `verify/remainder` lists the arms that nobody has to finish. Their hooks, and whether a function or an interface value is in them, decide whether the release can fail ([part 8](08-failure.md)) and what it does on which thread ([part 9](09-concurrency.md)). `Release` names the place and the whole type. The arm that is there decides at run time, as for every other union, and the arm that has to be finished is never there.
+
+**What a condition says.** The rule is in [RESOURCES](../RESOURCES.md#a-union-with-a-mandatory-member): the duty has the same knowledge as the type. Typing keeps the true and the false way of a condition apart until the branch that asks for it (`Fork` in `typing/narrowing`). In core a condition is a tree of choices that write a temporary, and after such a choice the state of the walk is that of both ways together. So `verify/conditions` keeps for the answer of a condition what typing keeps: for each of the two ways, whether control can get there, and a list of places with what the value in them can need at most.
+
+    t1 = Test(w, null)                    // t1: yes { w: nothing }, no { }
+    Choose(t1) { t2 = b } { t2 = false }  // t2: yes { w: nothing }, no { }
+    Choose(t2) { return } { }             // the return owes nothing for w, the other arm does
+
+| Operation | The two ways of its result |
+| --- | --- |
+| `Test` of a place that has a state | what the arms need that `Test.view` still allows and that the answer leaves. No entry if one of them has to be finished |
+| `Not` | those of the operand, exchanged |
+| `Write` of an answer to a slot without a name | the same |
+| `Write` of the constant `true` or `false` to such a slot | one way without an entry. Control cannot get to the other one |
+| `Choose` whose arms write the same slot | for each way of the result the join over both arms: what the condition says on the way into the arm, without the places that the arm changes, and what the arm says about its own answer |
+| a `Choose` with an arm that does not end | the ways of the other arm |
+| anything else | nothing is known, and control can get to both |
+
+- Typing and verify each compute this. Typing claims which type a place has on a way, and verify proves the duty from core without asking typing. The made conditions of [part 12](12-cases.md#programs-that-are-made) compare the two.
+- Both entries hold if a way goes through two tests. A join keeps a place only if both sides have it, with the larger need.
+- An arm changes a place if it moves it, writes it, or if a loan for change of it [begins](#a-loan-that-waits) there, or the same for an object around it or a part of it.
+- An answer is followed only until the next operation. A slot with a name is no answer. Both are as in typing: `const q = w === null; if (q) …` narrows nothing.
+- `Forward` asks at each `Choose` which arms can be reached, for every rule. A constant is one case of that. `fail` has the result `never`: in `if (a || fail()) { return; }` nothing follows, and typing sees that as well.
+- `Ownership.enter` gives each place of the list its state in the arm.
+- One pass over the body finds this before the walk, at the first choice that is not constant. It charges one unit for each operation, and one for each entry that it compares or copies.
+- `verify/arms` needs none of this. It asks about a temporary, whose value nobody reads after the choice that tests it. A local with a loan needs no knowledge of the arm, because its loans end with its last use.
+
+| Condition | Yes: type, duty | No: type, duty |
+| --- | --- | --- |
+| `w === null`, `!!(w === null)`, `is<K>(w) \|\| w === null` | no `Tx`, none | `Tx`, owed |
+| `w !== null`, `!(w === null)`, `is<Tx>(w)` | `Tx`, owed | no `Tx`, none |
+| `w === null && b`, `b && w === null`, `f() && w === null`, `(b \|\| c) && w === null` | no `Tx`, none | `Tx`, owed |
+| `!(w !== null \|\| b)`, `!is<Tx>(w) && b`, `b && (c && w === null)`, `(w === null \|\| is<K>(w)) && b` | no `Tx`, none | `Tx`, owed |
+| `w !== null \|\| b`, `b \|\| w !== null` | `Tx`, owed | no `Tx`, none |
+| `w === null \|\| b`, `is<Tx>(w) && b`, `!(b && w !== null)` | `Tx`, owed | `Tx`, owed |
+| `w !== null && is<K>(w)`, `(w === null && b) \|\| (is<K>(w) && c)` | no `Tx`, none | `Tx`, owed |
+| `b ? w === null : false`, `w === null ? b : false`, `w === null && (d ?? false)` | no `Tx`, none | `Tx`, owed |
+| `(w === null) === true`, `yes(w)`, a name for a test | `Tx`, owed | `Tx`, owed |
+
+Here `w` is a `Tx | K | null`, `b` and `c` are truth values, and `d` is a `boolean | null`. The programs of `test/escapes/conditions.mjs` ([part 12](12-cases.md#programs-that-are-made)) build conditions of these forms at random and ask both questions about both ways.
 
 **Rules for places**
 
@@ -147,15 +215,15 @@ The result slot that a `ReturnExit` names has no release on this edge: the calle
 
 | State at the edge | Step |
 | --- | --- |
-| `Full` | `Release` with `always` |
-| `Maybe` | `Release` with `ByFlag` |
-| `Empty` | none |
+| `Full`, `Loose` | `Release` with `always` |
+| `Maybe`, `Left` | `Release` with `ByFlag` |
+| `Empty`, `Idle`, `Spent` | none |
 
-A type that must be finished has no release. If such a slot is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot. Part 4 adds the arms of a union: an arm that is known to be empty owes nothing.
+A value that must be finished has no release. If a slot of such a type is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot.
 
 **Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
 
-1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those whose contribution depends on the edge or is a finding: a result slot, a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
+1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those that have a value and contribute nothing, as a result that is given to the caller, and those whose contribution depends on the edge or is a finding: a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
 2. They are looked at in the order of release, so the findings are the same as if all owners were looked at.
 3. The lists are made again from the last owner in the order of release whose contribution is another one, up to the first owner. The lists behind it stay.
 
@@ -171,7 +239,7 @@ Only an owner that is looked at, and a list that is made again, charge work. An 
 
     while (more()) { let r: R; if (test()) r = new R(); }
 
-**Order of arrival.** For an unfinished object the fact is a set of pairs `before(x, y)`: on some path `x` and `y` are there and `x` arrived first. A write that fills `y` adds `before(x, y)` for each `x` that can be there, if `y` can be empty. A write to a field that is certainly there adds nothing: the field keeps its place, as in 0.2.0. A join is the union. The release order comes from the pairs when an edge needs it.
+**Order of arrival.** This is about fields that can be released, also as `Loose`. For an unfinished object the fact is a set of pairs `before(x, y)`: on some path `x` and `y` are there and `x` arrived first. A write that fills `y` adds `before(x, y)` for each `x` that can be there, if `y` can be empty. A write to a field that is certainly there adds nothing: the field keeps its place, as in 0.2.0. A join is the union. The release order comes from the pairs when an edge needs it.
 
 `order(fields, pairs)` gives a list for the fields that can be there:
 
@@ -211,7 +279,7 @@ In the third one the pairs are `a, b`, `b, c` and `c, a`, and all fields are `Ma
 
 The state can now get worse in a loop: a move in the body makes a slot `Maybe` at its start. The walk repeats the body until a round changes nothing.
 
-**The order of the states.** All facts are sets of possible cases, compared by inclusion: the states of section 2, the pairs of section 3, the support and `broken` of section 5. A point that no path reaches has no facts at all and is below everything. Every transfer is monotone, and each fact can grow only a finite number of times. The successors of an operation do not depend on the facts. So the rounds end, and the result does not depend on the order of the rounds.
+**The order of the states.** All facts are sets of possible cases, compared by inclusion: the states of section 2, the pairs of section 3, the support and `broken` of section 5. A point that no path reaches has no facts at all and is below everything. Every transfer that is not refused is monotone, and each fact can grow only a finite number of times. The successors of an operation do not depend on the facts. So the rounds end, and the result does not depend on the order of the rounds. In a body that is refused, only what else is reported can depend on it (section 2).
 
 **Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one return are two findings.
 
@@ -275,6 +343,18 @@ Most uses find nothing broken. `verify/access` keeps a list of the cells in open
 
 A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
 
+**Open types.** The definition of something generic is checked with its type parameters. A type parameter, or its application `F<T>`, has one loan position, as an interface value has, and `LoanPosition.open` says that its type is open. A record, a class, a list or a union with such a part has a position for it, or shares the one of its container. A shared position is open if no part of it is certain to hold a loan. A finding in a definition has to hold for every type argument, so two things are not said there:
+
+- What the caller has put into an open position is not known. Its cell has no entry until this body puts one there. The instance asks about the loans of the caller.
+- An origin leads into an open position of a result only if the source is open too, and each type parameter that can hold the loan there can hold it in the result. `(t: owned<T>): T[]` gives the loans on. `(key: string): T` and `(f: owned<() => T>): T` do not, because `T` can be `int32`. `OriginPromise.certain` is the answer, and `program/loans` finds it. A call leaves out what is not certain. The body itself may give back everything that its origins name, and an origin that is not certain still says that the function keeps nothing.
+
+What this body puts there is known for every type: if a function lends a place of the type `V` in a `T`, then the `T` has this place.
+
+    class V { f: () => int32; … }
+    function run<T>(t: mut<T>, g: (t: mut<T>) => mut<V, t>): void { const n = …; g(t).f = () => n.value; }    // ORIGIN02 at the arrow
+
+This is the answer for a class in place of `T`. `test/escapes/open-types.mjs` compares the two, and an instance with this class ([part 12](12-cases.md)).
+
 **The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. What a loan refers to below it is *somewhere inside* of it (next paragraph). A place that the source writes field by field from a slot is not cut.
 
 **Somewhere inside.** A signature says from which input a loan in the result comes, and not from which place in it. So the entry of such a loan is the region of the input with the step `inside`: a place in this region, or behind a loan that is in it, at an unknown depth. The step has the depth of its region, as a half has. Such a region overlaps everything that its region overlaps, and it is never exact.
@@ -326,7 +406,7 @@ These say nothing, and are right:
 | a constant of a module | the compiler works it out, so it refers to no local |
 | the result of an `await`, and an item | the function that made it was asked when it returned or yielded it |
 | a region that has several types | the region of the input is named itself |
-| an open type in a promise of a result | the instance decides, and a call always has one |
+| what the caller has put into a value of an open type, and an origin that does not hold for every type | the instance decides |
 | a value with fewer loans than its place has positions | a call names only positions that its signature promises |
 | `program/loan-flow` and `program/loan-scan` | they describe the form of a loan for a backend and decide nothing |
 
@@ -385,7 +465,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | Operation | Access |
 | --- | --- |
 | `Copy`, `Test`, an operand | reads. A `Test` and an operand use all loans of the value, like a copy. In `n === change(n)` with objects, the comparison uses the loan of the left `n` (ACCESS03). |
-| `Borrow` | reads or changes, as the loan that it makes |
+| `Borrow` | reads. If it is a `Borrow` for change, the place counts as changed when the loan [begins](#a-loan-that-waits). |
 | `Move`, `Write` | changes |
 | `Pin` | reads the place, but nothing inside of it (see above) |
 | the end of the scope of a slot | changes the slot, without a use. A temporary that is a loan itself is an exception: its end changes nothing. |
@@ -405,6 +485,29 @@ A loan also knows which arms its place has: the arm, if the place ends in an `Ar
     if (x === null) whole(flag ? x : other, x);           // ACCESS03, the first input can refer to the whole union
 
 A loan of a whole union for change has no view, because the place can get another arm through it. A loan of one arm cannot replace the arm. Where two paths bring different views of one place, the entry has none. A result of a call has none either: it can refer to something inside of the place.
+
+### A loan that waits
+
+A `Borrow` for change into a temporary **waits**, until an operation takes the loan or changes something through it. While it waits, it counts as a loan for reading: others can read the place and everything in it, and the entry of the loan breaks if something changes the place, moves it, or lends it for change and that loan begins. A read through the waiting loan is checked like every use and leaves it waiting.
+
+    c.set(c.x + 1);          // accepted: `c` is lent, read, and the call takes the loan
+    x += x;                  // accepted: the `Write` changes through the loan
+    c.set(change(c.x));      // ACCESS03 at the last `c.x`: its loan has begun before
+    set(x, x);               // ACCESS03 at the last `x`, if the second input is a loan
+
+- The loan **begins** at the operation that takes the temporary, such as a `Call`, or that writes through it. The beginning is a change of the place through the path of the loan. It breaks every other loan of it, with the exceptions that every access has for the loans that it goes through.
+- An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the later one of the two, with the earlier one as the related site, or LOAN02 if the refused input goes through a loan with a name.
+- A loan that was made before the `Borrow` counts as broken by it, so a later use has the same finding as if the loan had begun there. One that was made after it counts as broken by the operation.
+- If a later input fails, the loan ends without having begun.
+- **What is known about the place ends when the loan begins.** Only from there on can the other side store another value. So everything that a loan for change ends beside other loans, which members are left and what the value owes, it ends at its beginning, before each edge out of that operation. For a loan that waits this is the operation above, and for every other one its `Borrow`. While a loan waits, all of this stays as it was, also where a later input fails, and a test in a later input narrows like every test.
+
+      let x: Tx | null = null;
+      put(x, fail());                      // accepted: nothing was stored when `fail` ends
+      put(x, x === null ? 0 : other());    // FINISH02 at the end: `put` can store a `Tx` after the test
+
+  `core/fillers` knows which loan waits in a temporary, and says for an operation which places are lent by the loans that begin there. `verify/loans`, `verify/ownership`, `verify/conditions` and `instances/members` ask it. Typing ends its facts after it has typed all inputs of the call, which is the same moment.
+- A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either, and a temporary that several operations fill does not wait: a target has it as a value and cannot make it later.
+- A suspension breaks a waiting loan like every other one ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)).
 
 ### Uses
 
@@ -440,17 +543,17 @@ First the place is accessed, which breaks the loans that depend on the old value
 | The written place is | An entry is allowed if | Otherwise |
 | --- | --- | --- |
 | the result, or a part of it, also if a constructor fills it through a loan as in `this.items.add(item)` | its region is inside one that the declared origins of this position name, or behind a loan inside of it | ORIGIN02 |
-| behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place | ORIGIN02 |
-| in lasting storage: the way to the place, through all its steps, arms and loans, leads through a `@reference` object, a `Shared` or the guard of a `Mutex` | an input has brought the loan, and the function then keeps this input ([closures](06-closures.md), section 9) | ORIGIN02 |
+| behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place. Or an input has brought the loan, and the declared type of this input does not show it: then the function keeps this input ([closures](06-closures.md), section 8) | ORIGIN02 |
+| in lasting storage: the way to the place, through all its steps, arms and loans, leads through a `@reference` object, a `Shared` or the guard of a `Mutex` | an input has brought the loan, and the function then keeps this input ([closures](06-closures.md), section 8) | ORIGIN02 |
 | anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
 
 Whether a region is in lasting storage is kept with the region when it is made. It has the answer of the region around it, or it is yes because of the type that has the step. So the answer cannot get lost where a union has another type than its arm, or where a loan begins inside of the object. A place *somewhere inside* is in lasting storage if a place of its type can be in such storage there.
 
 If a write reaches several places, the rule holds for each of them.
 
-A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` the store is ORIGIN02, because no input can name another one as its origin. In `function put(c: mut<Cell>, k: owned<() => int32>): void { c.f = move(k); }` with a `@reference` class the function keeps `k`. Its body is right, and a caller that gives it the loan of a local gets ORIGIN02 at the argument.
+A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` nobody can see in the type of `k` whether it holds a loan. So the body is right, and the function keeps `k`. A caller that gives it a function with the loan of a local gets ORIGIN02 at the argument. In `function put(i: mut<In>, v: owned<View>): void { i.v = move(v); }` the type of `v` shows the loan, and every caller would be refused. So this is ORIGIN02 at the store.
 
-An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
+An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. If the loan was made through the destination itself, as in `v = new V(v.n)`, it is the declaration of the destination. A local that ends too early needs no check here: its end breaks the loan.
 
 Then the cells of the place get the new facts. If the walk has reached exactly one region, without an unknown element, and nothing stands for more than it, the facts are replaced. Otherwise the entries are added. The used cells and those inside the place are removed from the sets of the new entries: the old value is gone.
 
@@ -465,7 +568,9 @@ A call uses every slot that it takes over. `Evidence` gives the promises of the 
 - for a position of an owned input, it gets the fact of this position,
 - for a position behind an input that is a loan, it gets the entries of the cell there, with this cell and the set of the loan added.
 
-If the promise only allows reading, the entries only read. The body of the called function is never looked at. An input that is lent for change keeps its facts, because the called function can only put back what the caller had put there.
+The position of a result that is a loan itself is 0. An origin that is not certain in an open type gives nothing (section 5, open types).
+
+If the promise only allows reading, the entries only read. The body of the called function is never looked at. An input that is lent for change keeps its facts, because the called function brings no new loan into it: it can put back what the caller had put there, or something that depends on nothing, or an input that it [keeps](06-closures.md) and that was checked at this call. `replace` has a rule of its own.
 
 ### Replacing the receiver
 
@@ -533,6 +638,7 @@ Resolve the callee before deciding the input modes. Each argument, including an 
 | Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
 | Written `copy(p)` | Check explicit copy permission and preserve `Copy.written` |
 | Written `move(p)` | Check that this place can be taken and use `Move`, even for a scalar |
+| Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
 | Read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
 | Mutable input | Lend a writable place for change |
@@ -545,8 +651,9 @@ The value of an arithmetic operand is captured before later operands run. In `x 
 A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
 
 - A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](00-core-and-program.md) what is around the last field or element.
-- A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
-- For a method, evaluate the receiver before the written arguments. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
+- A compound assignment borrows the destination for change in the scope of the full expression. Read the old value once through that temporary, as the selected operator takes its first input: a copy for a number or a text, a loan for an operator of a class that borrows. Evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it, so it [waits](#a-loan-that-waits) until the write. The loan ends on leaving the scope. `x += x` is accepted. `x += change(x)` is not, although `x = x + change(x)` is, because a simple assignment does not hold the whole destination.
+- `replace(p, v)` borrows the place for change into a temporary, evaluates the value, and then calls the built-in operation `replace value` with both. The loan [waits](#a-loan-that-waits) until this call, as every loan for change that is an input. For verify the call is one step with a row of its own: exactly the loans of the old value go to the result, and exactly those of the new one into the place, by the rules of a `Write`. Nothing is released, and no hook runs. What the result owes is what the declared type says, or what `view` says if that is less. An ignored result is released, or refused if it has to be finished, as for every call.
+- For a method, evaluate the receiver before the written arguments. An input for change is lent at its turn, also if later ones read the place: the loan waits for the call. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
 - A full expression with temporary owners or temporary loans has a scope. Install the result in its destination before leaving. For a return, write the result then leave through the return edge. The scope and the root use that same edge.
 
 ### Construction

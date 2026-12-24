@@ -7,13 +7,14 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
-import { typeParameterCount, typeParameters } from "../names/inputs.js";
+import { hasParts } from "../names/destructuring.js";
+import { parameters, typeParameterCount, typeParameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { sendable, shareable } from "../names/standard.js";
 import { ClassValue, DeclaredType, Family, firstSource, type TypeTarget, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
-import { Constructor, Contract, Field, OperatorKey, Routine } from "../syntax/declaration.js";
+import { Constructor, Contract, Field, OperatorKey, Parameter, Routine } from "../syntax/declaration.js";
 import { contractExternalClass, routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
@@ -24,6 +25,12 @@ import type { TypeId, Variable } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
 import { Comparison, type Counterparts, Sides } from "./counterpart.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, FieldHeader, InterfaceHeader } from "./publication.js";
+
+function inputName(syntax: Syntax, parameter: NodeId): NodeId {
+    const data = syntax.production(parameter);
+    if (!is<Parameter>(data)) throw new Error("Expected an input");
+    return data.name.of(parameter);
+}
 
 class Forms {
     private comparison: Comparison;
@@ -88,6 +95,11 @@ class Forms {
         if (transfer === null || transfers === null) {
             if (transfer !== null || transfers !== null) return false;
         } else if (!transfer.same(transfers)) return false;
+        const set = bounds.numbers(owner, slot);
+        const sets = bounds.numbers(other, slot);
+        if (set === null || sets === null) {
+            if (set !== null || sets !== null) return false;
+        } else if (!set.same(sets)) return false;
         const shape = bounds.shape(owner, slot);
         const shapes = bounds.shape(other, slot);
         if (shape === null || shapes === null) {
@@ -149,6 +161,7 @@ class Forms {
                 if (used.lookup(other, 0) !== null || !this.callable(sides, left.at(slot), right.at(other))) continue;
                 used.insert(other, 0, 0);
                 found = true;
+                this.inputs(sides, left.at(slot), right.at(other));
             }
             if (this.reports.stopped()) return;
             if (!found) missing.append(left.at(slot));
@@ -160,6 +173,61 @@ class Forms {
             next += 1;
         }
         for (; next < missing.count(); next += 1) this.differs(sides, site, bindings.nameNode(missing.at(next)));
+    }
+
+    // The AST of a class has the names of the inputs of its constructor. Nothing shows those of another function.
+    private inputs(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): void {
+        const syntax: borrow<Syntax> = sides.bindings.syntax();
+        const first = sides.bindings.definition(left);
+        const second = sides.bindings.definition(right);
+        const list = parameters(syntax, first);
+        const others = parameters(syntax, second);
+        if (!is<Constructor>(syntax.production(first)) || list === null || others === null) return;
+        for (let slot: uint32 = 0; slot < list.count; slot += 1) {
+            const own = inputName(syntax, syntax.child(first, list.first + slot));
+            const other = inputName(syntax, syntax.child(second, others.first + slot));
+            const parts = hasParts(syntax, own);
+            if (parts === hasParts(syntax, other) && (parts || spelling(syntax, own) === spelling(syntax, other))) continue;
+            this.differs(sides, other, own);
+            return;
+        }
+    }
+
+    private fields(sides: Sides, owner: DeclarationId): IdList<Declaration> {
+        const syntax: borrow<Syntax> = sides.bindings.syntax();
+        let result = new IdList<Declaration>();
+        for (let position = owner.position + 1; position < sides.bindings.count() && syntax.belongsTo(position, owner.position); position += 1) {
+            const id = sides.bindings.declarationAt(position);
+            const data = syntax.production(sides.bindings.definition(id));
+            if (is<Field>(data) && !data.restricted) result.append(id);
+        }
+        return move(result);
+    }
+
+    // The public fields of both classes stand in one order. If one side has another field, that is the difference.
+    private order(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): void {
+        const own = this.fields(sides, left);
+        const others = this.fields(sides, right);
+        if (own.count() !== others.count()) return;
+        for (let position: uint32 = 0; position < own.count(); position += 1) {
+            const site = sides.bindings.nameNode(others.at(position));
+            const related = sides.bindings.nameNode(own.at(position));
+            const syntax: borrow<Syntax> = sides.bindings.syntax();
+            if (spelling(syntax, site) === spelling(syntax, related)) continue;
+            const known = this.member(sides, right, own.at(position));
+            const given = this.member(sides, left, others.at(position));
+            const both = known !== null && given !== null && this.open(sides, known.first) && this.open(sides, given.first);
+            if (both) this.differs(sides, site, related);
+            return;
+        }
+    }
+
+    // The file of the target declares the class itself, under its name.
+    private declared(sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+        const syntax: borrow<Syntax> = sides.bindings.syntax();
+        const bindings: borrow<Bindings> = sides.bindings;
+        return syntax.homeOf(bindings.definition(right)) === syntax.inForce(syntax.homeOf(bindings.definition(left)))
+            && spelling(syntax, bindings.nameNode(left)) === spelling(syntax, bindings.nameNode(right));
     }
 
     private open(sides: Sides, id: DeclarationId): boolean {
@@ -207,7 +275,7 @@ class Forms {
         const data = syntax.production(bindings.definition(left));
         const other = syntax.production(bindings.definition(right));
         return is<FieldHeader>(first) && is<FieldHeader>(second) && is<Field>(data) && is<Field>(other)
-            && data.frozen === other.frozen && first.access.same(second.access)
+            && first.frozen === second.frozen && first.access.same(second.access)
             && this.same(sides, first.type, second.type, bindings.nameNode(right));
     }
 
@@ -229,6 +297,7 @@ class Forms {
             else if (!this.field(sides, id, others.at(0))) this.differs(sides, site, bindings.nameNode(id));
             if (this.reports.stopped()) return;
         }
+        this.order(sides, left, right);
         // What only the file of the target has.
         for (let position = right.position + 1; position < bindings.count() && syntax.belongsTo(position, right.position); position += 1) {
             const id = bindings.declarationAt(position);
@@ -290,6 +359,10 @@ class Forms {
         if (is<AliasHeader>(first)) {
             const fits = is<AliasHeader>(second) && this.parameters(sides, left, right) && this.same(sides, first.target, second.target, site);
             if (!fits && !this.reports.stopped()) this.differs(sides, site, related);
+            return;
+        }
+        if (is<ClassHeader>(first) && is<ClassHeader>(second) && !this.declared(sides, left, right)) {
+            this.differs(sides, site, sides.bindings.nameNode(left));
             return;
         }
         const fits = is<ClassHeader>(first) ? this.class(sides, left, right) : this.interface(sides, left, right);
@@ -383,13 +456,24 @@ class Forms {
         }
     }
 
+    // Where the file of the target has the name of a type that it does not export: at its declaration, or at its import.
+    private place(sides: Sides, left: DeclarationId, right: DeclarationId): NodeId {
+        const syntax: borrow<Syntax> = sides.bindings.syntax();
+        const file = syntax.file(syntax.inForce(syntax.homeOf(sides.bindings.definition(left))));
+        const name = file.findName(spelling(syntax, sides.bindings.nameNode(left)));
+        const imported = name === null ? null : sides.bindings.importedType(name);
+        return imported ?? sides.bindings.nameNode(right);
+    }
+
     // Types that are not exported and that something exported mentions. Comparing them can name others.
     mentioned(this: mut<Forms>, sides: Sides): void {
         const bindings: borrow<Bindings> = sides.bindings;
         while (this.comparison.named.count() !== 0 && !this.reports.stopped()) {
             const left = this.comparison.named.pop();
             const right = sides.counterparts.of(left);
-            if (right !== null) this.type(sides, left, right, bindings.nameNode(right), bindings.nameNode(left));
+            if (right === null) continue;
+            const site = this.place(sides, left, right);
+            this.type(sides, left, right, site, bindings.nameNode(left));
         }
     }
 }

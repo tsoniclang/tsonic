@@ -4,13 +4,14 @@ import type { Reports } from "../diagnostics/reports.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import type { ImplicitlyCopyable, mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { conversionRule, convertIntegerModulo, convertPreserve, floating, Kind, numeric } from "../types/domains.js";
+import { floating, Kind, numeric } from "../types/domains.js";
 import { conversionFails } from "../types/faults.js";
-import { modeChecked, modeExact, modeIEEE, modeWrapping, NumericConversion } from "../types/operators.js";
+import { OpenOperation } from "../types/open-numbers.js";
+import { convertingTo, type NumericConversion } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Conversion, type ExpressionId } from "./expressions.js";
+import { Conversion, type ExpressionId, OpenCalculation } from "./expressions.js";
 import { term } from "./findings.js";
 import { writtenNumber } from "./literals.js";
 
@@ -44,6 +45,12 @@ export class ScalarCall implements ImplicitlyCopyable {
         const types = context.headers.types();
         const value = rows.expressions.at(operand);
         const kind = types.kind(value.type);
+        const result = types.existingPrimitive(new Kind(this.target));
+        const set = types.openNumbers(value.type);
+        if (set !== null) {
+            const open = new OpenOperation(this.target, value.type, this.checked);
+            return rows.expression(this.site, result, new OpenCalculation(open, operand, null, open.fails(set, null)));
+        }
         const from = numeric(kind);
         if (from === null) {
             const syntax = context.bindings.syntax();
@@ -51,12 +58,7 @@ export class ScalarCall implements ImplicitlyCopyable {
                 "Numeric", term(context, value.type)));
             return null;
         }
-        const rule = conversionRule(from, this.target);
-        const policy = rule.same(convertIntegerModulo) ? (this.checked ? modeChecked : modeWrapping)
-            : rule.same(convertPreserve) ? modeExact : modeIEEE;
-        const result = types.existingPrimitive(new Kind(this.target));
-        const operation = new NumericConversion(from, this.target, policy);
-        const selected = conversion(rows, operation, operand);
+        const selected = conversion(rows, convertingTo(from, this.target, this.checked), operand);
         return rows.expression(this.site, result, selected);
     }
 }

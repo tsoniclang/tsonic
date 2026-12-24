@@ -1,28 +1,27 @@
 import { PatternText } from "../patterns/pattern.js";
 import { Arena } from "../base/arena.js";
 import { EvaluationTarget } from "../core/call.js";
-import { CallableConstant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
+import { CallableConstant, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { Id } from "../base/id.js";
 import { ModuleConstantKey } from "../core/key.js";
-import { Origin, roleArgument } from "../core/origin.js";
 import { Place, type Step, type Taken } from "../core/place.js";
 import { Run } from "../core/run.js";
-import type { SlotId } from "../core/slot.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindNever, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
+import { kindAbsence, kindNever, kindString, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
+import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
-import { buildRecord, emptyObject } from "./construction.js";
+import { buildRecord, emptyObject, quotedInput } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
 import { invoke, invokeValue, required } from "./calls.js";
@@ -35,7 +34,7 @@ import { binary, unary } from "./operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "./unions.js";
-import { constant, install } from "./values.js";
+import { constant, stored } from "./values.js";
 import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
@@ -44,12 +43,12 @@ function compared(op: Comparison): PassingMode {
     return is<PlainSubject>(subject) && subject.same(compareIdentity) ? readPassing : ownedPassing;
 }
 
-// A path needs a place to begin at. The loan refers to the constant itself, so nothing is copied.
-function stored(frame: mut<Frame>, row: TypedExpression, value: ConstantId): SlotId {
-    const scope = frame.scope();
-    const slot = frame.builder.loan(row.type, readPassing, scope);
-    install(frame, new Origin(row.node, roleArgument), slot, value);
-    return slot;
+// The value of a constant local. The type of the local can be a union that has the type of the value as an arm.
+function given(frame: mut<Frame>, row: TypedExpression, value: Scalar | string): Taken | null {
+    const wide = frame.targets.kind(row.type).same(kindUnion);
+    const type = wide ? frame.targets.primitive(is<string>(value) ? kindString : value.kind) : row.type;
+    const id = constant(frame, type, value);
+    return widen(frame, row, type, row.type, id);
 }
 
 // A completed expression leaves one value on the stack, including a null for void or no return.
@@ -69,12 +68,14 @@ class Expressions {
 
     private constant(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, visit: Visit): boolean {
         const op = row.meaning;
-        if (is<Scalar | string | PatternText>(op)) {
-            this.put(constant(frame, row.type, op));
+        if (is<Scalar | OpenNumber | string | PatternText>(op)) {
+            const value = constant(frame, row.type, op);
+            const lent = visit.mode !== null && visit.mode.read() && is<Scalar>(op) && op.kind.same(kindAbsence);
+            this.put(lent ? stored(frame, row.node, row.type, value) : value);
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
-            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node);
+            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node, op.made);
             if (is<EvaluationTarget>(key)) {
                 const result = required(frame, row, key);
                 this.put(deliver(frame, row.node, result, visit.mode));
@@ -82,7 +83,7 @@ class Expressions {
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 const value = frame.constants.add(key);
-                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant>(key) ? stored(frame, row, value) : value);
+                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant | CallableConstant>(key) ? stored(frame, row.node, row.type, value) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
@@ -92,12 +93,16 @@ class Expressions {
         if (frame.fragment && is<Read>(op)) {
             const value = rows.known.constant(rows.expressions, visit.id);
             if (value !== null) {
-                this.put(constant(frame, row.type, value));
+                const result = given(frame, row, value);
+                this.put(deliver(frame, row.node, result, visit.mode));
                 return true;
             }
             const source = rows.known.deferred(rows.expressions, visit.id);
             if (source !== null) {
-                this.push(new Visit(source, visit.mode));
+                const same = rows.expressions.at(source).type.same(row.type);
+                const mode = same ? visit.mode : visit.mode ?? readPassing;
+                if (mode !== null && !same) this.push(new ConvertInput(source, row.type, mode));
+                this.push(new Visit(source, mode));
                 return true;
             }
         }
@@ -121,8 +126,8 @@ class Expressions {
         if (!frame.admit(row.node)) return;
         const op = row.meaning;
         if (this.constant(frame, rows, row, visit)) return;
-        if (is<DefaultObject>(op)) {
-            const result = emptyObject(frame, row);
+        if (is<DefaultObject | QuotedRead>(op)) {
+            const result = is<QuotedRead>(op) ? quotedInput(frame, row, op) : emptyObject(frame, row);
             this.put(deliver(frame, row.node, result, visit.mode));
             return;
         }
@@ -162,7 +167,10 @@ class Expressions {
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
-        else if (is<Comparison>(op)) this.pair(op.left, op.right, compared(op));
+        else if (is<OpenCalculation>(op)) {
+            if (op.right === null) this.push(new Visit(op.left, ownedPassing));
+            else this.pair(op.left, op.right, ownedPassing);
+        } else if (is<Comparison>(op)) this.pair(op.left, op.right, compared(op));
         else if (is<Conversion>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<UnaryCalculation>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
@@ -185,7 +193,7 @@ class Expressions {
     }
 
     private operands(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: ResourceCall): void {
-        const to = call.input;
+        const to = call.input === null ? null : call.input.type;
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
             const mode = frame.targets.passing(call.operation, call.type, i - 1);
@@ -223,7 +231,7 @@ class Expressions {
         if (slot !== null && check.known === null && !indexed(frame, rows, leaf)) {
             const place = projected(frame, rows, leaf, slot, false);
             const row = rows.expressions.at(visit.id);
-            const value = test(frame, rows.expressions.at(leaf).node, check, place);
+            const value = test(frame, rows.expressions.at(leaf), check, place);
             this.put(deliver(frame, row.node, value, visit.mode));
             return;
         }
@@ -320,7 +328,7 @@ class Expressions {
             const yes = presentArm(frame, rows, row, fork, this.values);
             this.arm(frame, row, new Arm(visit, fork, yes, null));
             return;
-        } else if (is<Comparison | Calculation>(op)) {
+        } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
             const right = popRow(this.values);
             value = binary(frame, row, popRow(this.values), right);
         } else {

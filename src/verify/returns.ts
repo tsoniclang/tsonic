@@ -24,8 +24,16 @@ export function givenBy(body: Body, edge: Edge): SlotId | null {
 // For each result slot the operation that the value which waits in it came from.
 export class Returns {
     private sources: Uint32Vector;
+    // For each return whether an error of a release can lose its result inside of the body.
+    private losses: Uint32Vector;
 
-    constructor(body: Body) { this.sources = zeros(body.rows.slots.count()); }
+    constructor(body: Body) {
+        this.sources = zeros(body.rows.slots.count());
+        this.losses = zeros(body.rows.operations.count());
+    }
+
+    lose(this: mut<Returns>, operation: OperationId): void { this.losses.replace(operation.position, 1); }
+    loses(operation: OperationId): boolean { return this.losses.at(operation.position) !== 0; }
 
     wait(this: mut<Returns>, slot: SlotId, source: OperationId): void { this.sources.replace(slot.position, source.position + 1); }
 

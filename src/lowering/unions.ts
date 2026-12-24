@@ -6,7 +6,6 @@ import { Origin, roleCondition, roleWritten } from "../core/origin.js";
 import type { PlaceId, Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import type { NodeId } from "../syntax/node.js";
 import { kindBoolean, kindUnion } from "../types/domains.js";
 import { type PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { truth } from "../types/value.js";
@@ -26,7 +25,7 @@ export function widen(frame: mut<Frame>, row: TypedExpression, from: TypeId, to:
     return result;
 }
 
-export function test(frame: mut<Frame>, subject: NodeId, check: Tested, place: PlaceId): Taken {
+export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested, place: PlaceId): Taken {
     const logical = frame.targets.primitive(kindBoolean);
     const result = frame.temporary(logical);
     const source = frame.builder.rows.places.at(place).type;
@@ -34,14 +33,16 @@ export function test(frame: mut<Frame>, subject: NodeId, check: Tested, place: P
     const matched = deferred ? check.question.pattern : check.split.matched;
     const shape = deferred ? check.question.shape : null;
     let arms = new IdList<TypeRow>();
-    if (shape !== null) arms.truncate(0);
-    else if (frame.targets.kind(matched).same(kindUnion)) {
-        const count = frame.targets.alternativeCount(matched);
-        for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
-    } else arms.append(matched);
+    // The instance finds the arms for a shape.
+    if (shape === null) {
+        if (frame.targets.kind(matched).same(kindUnion)) {
+            const count = frame.targets.alternativeCount(matched);
+            for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
+        } else arms.append(matched);
+    }
     const matchedArms = frame.builder.rows.pool.run(arms);
-    const origin = new Origin(subject, roleCondition);
-    frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type));
+    const origin = new Origin(subject.node, roleCondition);
+    frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type));
     if (!deferred || !check.question.retain) return result;
     const present = frame.temporary(logical);
     const absent = frame.builder.place(result);
@@ -58,10 +59,10 @@ export function tested(frame: mut<Frame>, subject: TypedExpression, check: Teste
     }
     if (is<Id<Slot>>(value)) {
         const source = through(frame, value);
-        return test(frame, subject.node, check, source);
+        return test(frame, subject, check, source);
     }
     const slot = frame.temporary(subject.type);
     install(frame, new Origin(subject.node, roleWritten), slot, value);
     const place = frame.builder.place(slot);
-    return test(frame, subject.node, check, place);
+    return test(frame, subject, check, place);
 }

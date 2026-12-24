@@ -1,0 +1,319 @@
+{
+  "rules": [
+    {
+      "rule": "a test in one part of a condition says nothing about the ways that do not come through it",
+      "cases": [
+        {
+          "name": "flag-or-null",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a || x === null) return; if (is<Tx>(x)) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 555, "end": 562, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "flag-or-the-other-arm",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a || is<K>(x)) return; if (is<Tx>(x)) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 553, "end": 560, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "flag-and-the-arm",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a && is<Tx>(x)) { move(x).end(); } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 573, "end": 574, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "flag-and-not-null",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a && x !== null) { if (is<Tx>(x)) move(x).end(); } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 589, "end": 590, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "null-or-flag",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (x === null || a) return; if (is<Tx>(x)) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 555, "end": 562, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "a-choice-whose-arm-is-a-test",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a ? b : x === null) return; if (is<Tx>(x)) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 558, "end": 565, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "not-both",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (!(x !== null && a)) return; if (is<Tx>(x)) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 558, "end": 565, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        },
+        {
+          "name": "another-value-or-null",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { const y: K | null = null; if (y === null || x === null) return; if (is<Tx>(x)) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 590, "end": 597, "related": [{ "at": "x: owned<Tx | K | null>", "start": 477, "end": 500 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "each way of a condition knows what all of its tests say",
+      "cases": [
+        {
+          "name": "null-and-flag",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (x === null && a) return; if (is<Tx>(x)) move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        },
+        {
+          "name": "flag-and-null",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a && x === null) return; if (is<Tx>(x)) move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        },
+        {
+          "name": "the-other-arms",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (is<K>(x) || x === null) return; move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        },
+        {
+          "name": "the-other-arms-in-a-loop",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { while (is<K>(x) || x === null) return; if (is<Tx>(x)) move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        },
+        {
+          "name": "not-the-arm-or-flag",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (!(is<Tx>(x) || a)) return; if (is<Tx>(x)) move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        },
+        {
+          "name": "a-choice-of-two-tests",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if (a ? x === null : is<K>(x)) return; if (is<Tx>(x)) move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        },
+        {
+          "name": "three-tests",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K | null>, a: boolean, b: boolean): void { if ((a || b) && (x === null || is<K>(x))) return; if (is<Tx>(x)) move(x).end(); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); for (const a of [true, false]) for (const b of [true, false]) { f(new Tx(log), a, b); f(new K(log), a, b); f(null, a, b); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["f","run"],
+          "calls": [{ "call": "run", "with": [], "gives": 404 }]
+        }
+      ]
+    },
+    {
+      "rule": "a part that does not return leaves one way",
+      "cases": [
+        {
+          "name": "or-in-a-test",
+          "source": [
+            "class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }",
+            "function fail(): never { throw new Error(\"x\"); }",
+            "export function t(a: boolean): void { if (a || fail()) { return; } }"
+          ],
+          "library": true,
+          "accepted": ["t"]
+        },
+        {
+          "name": "and-as-a-value",
+          "source": [
+            "class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }",
+            "function fail(): never { throw new Error(\"x\"); }",
+            "export function t(a: boolean): void { const q = a && fail(); }"
+          ],
+          "library": true,
+          "accepted": ["t"]
+        },
+        {
+          "name": "with-an-owner-behind-it",
+          "source": [
+            "class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }",
+            "function fail(): never { throw new Error(\"x\"); }",
+            "export function t(a: boolean, x: owned<Tx>): void { if (a || fail()) { move(x).end(); return; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "fail()", "start": 178, "end": 184, "related": [{ "at": "x: owned<Tx>", "start": 147, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "with-an-owner-that-is-lost",
+          "source": [
+            "class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }",
+            "function fail(): never { throw new Error(\"x\"); }",
+            "export function t(a: boolean, x: owned<Tx>): void { if (a || fail()) { return; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "fail()", "start": 178, "end": 184, "related": [{ "at": "x: owned<Tx>", "start": 147, "end": 159 }] },
+            { "code": "FINISH02", "at": "return;", "start": 188, "end": 195, "related": [{ "at": "x: owned<Tx>", "start": 147, "end": 159 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a write through a loan knows what the test before it says",
+      "cases": [
+        {
+          "name": "a-field-that-was-null",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class H { w: Tx | null; constructor() { this.w = null; } @finish close(this: owned<H>): void { const x = move(this.w); if (x !== null) { move(x).end(); } }",
+            "fill(this: mut<H>): void { if (this.w === null) { this.w = new Tx(); } } }",
+            "export function run(): int32 { let h = new H(); h.fill(); h.fill(); const n = h.w === null ? 0 : 1; move(h).close(); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "an-arm-that-is-released-once",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "function fill(x: mut<Tx | K | null>, log: Shared<Log>): void { if (!is<Tx>(x)) x = new Tx(log); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); let x: Tx | K | null = new K(log); fill(x, log); fill(x, log); if (is<Tx>(x)) move(x).end(); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 101 }]
+        },
+        {
+          "name": "beside-a-flag",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() + d); }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<K>): void { add(this.log, 1); } }",
+            "export function fill(x: mut<Tx | K | null>, log: Shared<Log>, a: boolean): void { if (a || !is<Tx>(x)) x = new Tx(log); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "x = new Tx(log)", "start": 562, "end": 577, "related": [{ "at": "x: mut<Tx | K | null>", "start": 480, "end": 501 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

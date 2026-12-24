@@ -108,9 +108,7 @@
         {
           "name": "prior-exclusive-grant-blocks-only-4",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:int32):void{}function run(flag:boolean):void{let value=1;write(value,flag?copy(value):0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 220, "end": 225, "related": [{ "at": "value", "start": 204, "end": 209 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "prior-exclusive-grant-blocks-only-5",
@@ -142,9 +140,7 @@
         {
           "name": "prior-exclusive-grant-blocks-only-10",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:owned<int32>):void{}function run(flag:boolean):void{let value=1;write(value,flag?value:0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 222, "end": 227, "related": [{ "at": "value", "start": 211, "end": 216 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "prior-exclusive-grant-blocks-only-11",
@@ -154,9 +150,7 @@
         {
           "name": "prior-exclusive-grant-blocks-only-12",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:owned<int32>):void{}function run(flag:boolean):void{let value=1;write(value,flag?copy(value):0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 227, "end": 232, "related": [{ "at": "value", "start": 211, "end": 216 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "prior-exclusive-grant-blocks-only-13",
@@ -244,9 +238,7 @@
         {
           "name": "coalesce-tests-absent-conditional-leaf-3",
           "source": "function write(first:mut<int32|null>,second:int32):void{}function run(flag:boolean,input:owned<int32|null>,other:int32):void{if(input===null)write(input,(flag?input:other)??0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "input", "start": 159, "end": 164, "related": [{ "at": "input", "start": 147, "end": 152 }] }
-          ]
+          "accepted": []
         }
       ]
     },

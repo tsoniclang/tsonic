@@ -48,7 +48,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "ORIGIN02", "at": "new Rest(high)", "start": 555, "end": 569, "related": [{ "at": "let xs: int32[] = [0, 0, 0, 0, 0];", "start": 355, "end": 389 }] }
+            { "code": "ORIGIN02", "at": "new Rest(high)", "start": 555, "end": 569, "related": [{ "at": "let rest = new Rest(xs);", "start": 390, "end": 414 }] }
           ]
         },
         {
@@ -61,7 +61,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "ORIGIN02", "at": "new Rest(high)", "start": 522, "end": 536, "related": [{ "at": "let xs: int32[] = [1, 2, 3, 4, 5];", "start": 353, "end": 387 }] }
+            { "code": "ORIGIN02", "at": "new Rest(high)", "start": 522, "end": 536, "related": [{ "at": "let rest = new Rest(xs);", "start": 388, "end": 412 }] }
           ]
         },
         {

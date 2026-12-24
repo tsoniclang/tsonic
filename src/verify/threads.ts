@@ -1,7 +1,9 @@
 import { inputOf } from "./course.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { OrderedPositions } from "../base/order.js";
 import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../core/call.js";
@@ -20,6 +22,7 @@ import { Callers } from "./callers.js";
 import type { Course } from "./course.js";
 import { bodyOf, Owner, ownerOf } from "./demands.js";
 import { dutyRelease } from "./evidence.js";
+import { remainder } from "./remainder.js";
 import { captured } from "./fallible.js";
 import { ForkStep, type ListStep, OwnerStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
@@ -41,16 +44,6 @@ class Need implements ImplicitlyCopyable {
     constructor(site: Span, runner: RunnerId) {
         this.site = site;
         this.runner = runner;
-    }
-}
-
-class Refusal implements ImplicitlyCopyable {
-    readonly site: Span;
-    readonly reason: Span;
-
-    constructor(site: Span, reason: Span) {
-        this.site = site;
-        this.reason = reason;
     }
 }
 
@@ -77,37 +70,36 @@ class Sites {
 
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
 export class Threads {
-    private known: PairIndex;
-    // What ties each body: the first such operation, or a value whose release nobody knows.
+    private rows: PairIndex;
+    // What ties each body: the first such place in the source, an operation or a value whose release nobody knows.
     private reasons: List<Span | null>;
     private callers: IdList<Runner>;
     private callees: IdList<Runner>;
     private calls: PairIndex;
     private needs: List<Need>;
-    private refusals: List<Refusal>;
 
     constructor() {
-        this.known = new PairIndex();
+        this.rows = new PairIndex();
         this.reasons = createList<Span | null>();
         this.callers = new IdList<Runner>();
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
         this.needs = createList<Need>();
-        this.refusals = createList<Refusal>();
     }
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
         const next = rowCount(this.reasons);
-        const known = this.known.insert(owner.number, 0, next);
+        const known = this.rows.insert(owner.number, 0, next);
         if (known !== null) return new Id<Runner>(known);
         appendRow<Span | null>(this.reasons, null);
         return new Id<Runner>(next);
     }
 
-    // Only the first reason of a body counts.
+    // Only the first reason of a body in the source counts. Its operations and its releases come in another order.
     tie(this: mut<Threads>, owner: Owner, reason: Span): void {
         const row = this.runner(owner);
-        if (rowAt(this.reasons, row.position) === null) exchangeRow<Span | null>(this.reasons, row.position, reason);
+        const known: Span | null = rowAt(this.reasons, row.position);
+        if (known === null || compareSpans(reason, known) < 0) exchangeRow<Span | null>(this.reasons, row.position, reason);
     }
 
     call(this: mut<Threads>, owner: Owner, body: BodyId): void {
@@ -124,21 +116,18 @@ export class Threads {
         appendRow(this.needs, new Need(site, runner));
     }
 
-    // SEND01 at the site for a reason that is known already.
-    refuse(this: mut<Threads>, site: Span, reason: Span): void { appendRow(this.refusals, new Refusal(site, reason)); }
-
     // The calls by their caller. A stage that joins graphs follows them.
     outgoing(): Callers<Runner> { return new Callers<Runner>(rowCount(this.reasons), this.callers); }
 
     // What ties the body by itself.
     reason(body: BodyId): Span | null {
-        const row = this.known.lookup(ownerOf(body).number, 0);
+        const row = this.rows.lookup(ownerOf(body).number, 0);
         return row === null ? null : rowAt(this.reasons, row);
     }
 
     called(body: BodyId, outgoing: Callers<Runner>): List<BodyId> {
         let bodies = createList<BodyId>();
-        const row = this.known.lookup(ownerOf(body).number, 0);
+        const row = this.rows.lookup(ownerOf(body).number, 0);
         if (row === null) return move(bodies);
         for (let link = outgoing.of(new Id<Runner>(row)); link !== 0; link = outgoing.after(link)) {
             appendRow<BodyId>(bodies, this.body(this.callees.at(link - 1)));
@@ -146,15 +135,34 @@ export class Threads {
         return move(bodies);
     }
 
-    private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.known.leftAt(runner.position))); }
+    private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.rows.leftAt(runner.position))); }
 
-    // From the bodies with a reason of their own to their callers, so each gets the reason with the fewest calls between.
+    private known(row: uint32): Span {
+        const reason: Span | null = rowAt(this.reasons, row);
+        if (reason === null) throw new Error("Expected a reason");
+        return reason;
+    }
+
+    // The bodies with a reason of their own, in the order of the reasons in the source.
+    private tied(): IdList<Runner> {
+        let rows = new Uint32Vector(0xffff_ffff);
+        for (let row: uint32 = 0; row < rowCount(this.reasons); row += 1) {
+            if (rowAt(this.reasons, row) !== null) rows.append(row);
+        }
+        const order = new OrderedPositions(rows.count(), (left, right) =>
+            compareSpans(this.known(rows.at(left)), this.known(rows.at(right))));
+        let result = new IdList<Runner>();
+        for (let position: uint32 = 0; position < rows.count(); position += 1) {
+            result.append(new Id<Runner>(rows.at(order.at(position))));
+        }
+        return move(result);
+    }
+
+    // From these bodies to their callers, so each gets the reason with the fewest calls between, and of several the first one
+    // in the source.
     private spread(this: mut<Threads>): void {
         const uses = new Callers<Runner>(rowCount(this.reasons), this.callees);
-        let pending = new IdList<Runner>();
-        for (let row: uint32 = 0; row < rowCount(this.reasons); row += 1) {
-            if (rowAt(this.reasons, row) !== null) pending.append(new Id<Runner>(row));
-        }
+        let pending = this.tied();
         for (let next: uint32 = 0; next < pending.count(); next += 1) {
             const callee = pending.at(next);
             const reason: Span | null = rowAt(this.reasons, callee.position);
@@ -171,10 +179,6 @@ export class Threads {
     solve(this: mut<Threads>, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
         let sites = new Sites();
-        for (let position: uint32 = 0; position < rowCount(this.refusals); position += 1) {
-            const row: Refusal = rowAt(this.refusals, position);
-            if (!sites.report(row.site, row.reason, reports)) return false;
-        }
         this.spread();
         for (let position: uint32 = 0; position < rowCount(this.needs); position += 1) {
             const need: Need = rowAt(this.needs, position);
@@ -218,7 +222,7 @@ class Reader {
             this.threads.call(this.owner, source.body);
             return false;
         }
-        const body = source === null ? null : this.course.evidence.supplied(source);
+        const body = source === null || is<EvaluationTarget>(source) ? null : this.course.evidence.supplied(source);
         if (body !== null) return this.runs(body, site);
         this.threads.tie(this.owner, site);
         return false;
@@ -256,7 +260,8 @@ class Reader {
         let external = false;
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) external = this.runs(target, site);
         else if (is<ValueTarget>(target)) {
-            external = target.known === null ? this.value(target.callee, site) : this.runs(target.known, site);
+            const known = target.known;
+            external = known === null || is<EvaluationTarget>(known) ? this.value(target.callee, site) : this.runs(known, site);
         } else this.threads.tie(this.owner, site);
         if (external) this.deliver(records, row, site);
     }
@@ -269,8 +274,11 @@ class Reader {
 
     // The release of something in the slot: all of it, a part, or a value that is replaced.
     type(this: mut<Reader>, records: Records, type: TypeId, root: SlotId): void {
-        if (this.course.evidence.conceals(type)) this.threads.tie(this.owner, declaration(records, root));
-        this.clean(type);
+        const types = remainder(this.course.evidence, type);
+        for (let position: uint32 = 0; position < types.count(); position += 1) {
+            if (this.course.evidence.conceals(types.at(position))) this.threads.tie(this.owner, declaration(records, root));
+            this.clean(types.at(position));
+        }
     }
 
     // A function that is known releases what it owns.
@@ -311,7 +319,7 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
         if (is<ForkStep>(step)) continue;
         if (is<OwnerStep>(step)) {
             const subject = step.subject;
-            if (!records.subjects.duty(subject).same(dutyRelease)) continue;
+            if (!records.subjects.lenient(subject).same(dutyRelease)) continue;
             const root = records.subjects.root(subject);
             if (records.subjects.slot(root).same(subject)) reader.slot(records, root);
             else reader.type(records, records.subjects.type(subject), root);

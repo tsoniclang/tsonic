@@ -21,6 +21,7 @@ import { faulty } from "./findings.js";
 import { omitted } from "./omissions.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
+import { takeQuotes } from "./quoting.js";
 import { ResourceUse } from "./resources.js";
 import { Explicit, type Grant } from "./transfers.js";
 import { Wrapping } from "./unknowns.js";
@@ -141,8 +142,7 @@ export class Apply implements ImplicitlyCopyable {
         const target = this.target;
         if (!is<PartialCall | Overloads>(target)) throw new Error("Expected an open call");
         let pending = new Solution(this.invocation, target);
-        pending.collect(context, rows, results, reports);
-        if (reports.stopped()) return null;
+        if (!pending.collect(context, rows, results, reports)) return null;
         const missing = is<Overloads>(target) ? omitted(context, rows, pending, target.missing, reports) : null;
         if (missing !== null) {
             reports.report(move(missing));
@@ -174,8 +174,10 @@ export class Apply implements ImplicitlyCopyable {
             else inputs.append(id);
             if (reports.stopped()) break;
         }
+        const quotes = invocation.quoted === 0 ? null : takeQuotes(context, rows, target.target, invocation, reports);
+        if (quotes === null && invocation.quoted !== 0) valid = false;
         if (!valid || !new ExternalUse(target.target, invocation).permitted(context, rows, inputs, reports)) return faulty(context, rows, node);
-        const selected = rows.call(target.target, target.receiver, inputs);
+        const selected = rows.call(target.target, target.receiver, inputs, quotes);
         const id = rows.expression(node, target.result, selected);
         return noteFunction(context, rows, id);
     }
@@ -234,7 +236,7 @@ export class Apply implements ImplicitlyCopyable {
         const id = wrong === null ? installed(context, rows, grant, place, reports) : place;
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
-        const source = this.invocation.argument(syntax, position);
+        const source = this.invocation.argument(context.bindings, position);
         if (grant.mode.mutable() && hides(rows, id)) {
             reports.report(Finding.plain(issueACCESS02, syntax.span(source), syntax.span(this.invocation.call)));
             return null;

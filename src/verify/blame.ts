@@ -6,7 +6,7 @@ import { Await, Start } from "../core/control.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { InputSlot, type Slot, type SlotId } from "../core/slot.js";
+import { InputSlot, isLoop, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Pin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
@@ -22,6 +22,7 @@ import { Endings, Search, Window } from "./uses.js";
 
 const readFirst = "Get this value in a statement before, and put it into a const.";
 const ownInput = "Write owned<T> for this input. Then the function has the value itself while it waits.";
+const countInstead = "A loop over items borrows them. Count with an index, or take the items out with pop() until it gives null.";
 const awaitFirst = "Await it in a statement before, and put the result into a const.";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
@@ -164,6 +165,22 @@ export class Blame {
         return false;
     }
 
+    // Two loans go into one operation. `first` has made the one that has just begun. The one in the cell was made after it, but
+    // it can depend on one that was there before.
+    clash(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, first: OperationId, now: OperationId): boolean {
+        const before = first.position === 0 ? null : new Id<OperationRow>(first.position - 1);
+        const window = new Window(before, new Id<OperationRow>(now.position + 1));
+        const cause = this.search.cause(ledger, held, this.endings, cell, window);
+        if (cause === null) return true;
+        const root = ledger.rootOf(cause);
+        const related = spanOf(ledger, first);
+        const maker = ledger.makers.maker(cause, now) ?? ledger.makers.maker(cell, now);
+        const site = maker === null ? filledAt(ledger, ledger.rootOf(cell), related) : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
+        if (named(ledger, root)) this.add(Misuse.plain(issueLOAN02, site, declared(ledger, root, site)));
+        else this.add(Misuse.plain(issueACCESS03, site, related));
+        return false;
+    }
+
     // The end of a pin. If a loan on the way was broken too, the operation that uses the place reports that one.
     unpin(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, pin: SlotId, operation: OperationId): void {
         const cells = ledger.storage.ofSlot(pin);
@@ -195,6 +212,17 @@ export class Blame {
             if (!this.use(ledger, held, cell, operation)) return false;
         }
         return true;
+    }
+
+    // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
+    certain(this: mut<Blame>, ledger: Ledger, code: DiagnosticCode, operation: OperationId): void {
+        const site = spanOf(ledger, operation);
+        const waits = code.name === issueSUSPEND03.name;
+        for (let position: uint32 = 0; position < ledger.unlocked.count(); position += 1) {
+            const holder = ledger.unlocked.at(position);
+            const advice = waits && isLoop(ledger.body.rows.slots.at(holder)) ? countInstead : null;
+            this.add(Misuse.advised(code, site, declared(ledger, holder, site), advice));
+        }
     }
 
     // The result has waited for a finalizer. What has broken one of its loans is a finding by itself.

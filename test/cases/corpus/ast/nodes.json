@@ -1,0 +1,180 @@
+{
+  "rules": [
+    {
+      "rule": "a node is one level deep, and a reference leads to the next one",
+      "cases": [
+        {
+          "name": "down-to-the-columns",
+          "library": true,
+          "source": [
+            "function columns(type: TypeAst, before: string): string[] {",
+            "    let all: string[] = [];",
+            "    if (!is<RecordType>(type)) throw new Error(\"a row has to be a record\");",
+            "    for (const field of type.fields) {",
+            "        const inner = ast(field.type);",
+            "        if (is<RecordType>(inner)) {",
+            "            for (const name of columns(inner, before + field.name + \"_\")) all.add(name);",
+            "        } else {",
+            "            all.add(before + field.name);",
+            "        }",
+            "    }",
+            "    return move(all);",
+            "}",
+            "type Address = { city: string, street: string };",
+            "type User = { name: string, address: Address };",
+            "const names: string[] = comptime(columns(ast<User>(), \"\"));",
+            "export function run(): string { return names.join(\",\"); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "address_city,address_street,name" }]
+        },
+        {
+          "name": "class-that-contains-itself-in-a-list",
+          "library": true,
+          "source": [
+            "class Menu { title: string; children: Menu[]; constructor(title: string, children: owned<Menu[]>) { this.title = title; this.children = move(children); } }",
+            "function again(list: TypeAst, menu: TypeAst): boolean {",
+            "    if (!is<ListType>(list) || !is<ClassType>(menu)) return false;",
+            "    const children = ast(menu.fields[1].type);",
+            "    return is<ListType>(children) && children.element.same(list.element) && !children.element.same(menu.fields[0].type);",
+            "}",
+            "const answer: boolean = comptime(again(ast<Menu[]>(), ast<Menu>()));",
+            "export function run(): boolean { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
+          "name": "two-trees-of-one-type",
+          "library": true,
+          "source": [
+            "class User { name: string; age: int32; constructor(name: string) { this.name = name; this.age = 0; } }",
+            "function first(): TypeAst {",
+            "    const ends = ast<User>();",
+            "    const stays = ast<User>();",
+            "    if (is<ClassType>(ends)) return move(stays);",
+            "    throw new Error(\"no class\");",
+            "}",
+            "function both(type: TypeAst): string {",
+            "    if (!is<ClassType>(type)) return \"\";",
+            "    const construction: borrow<ConstructorAst | null> = type.construction;",
+            "    if (construction === null) return \"\";",
+            "    return type.fields[1].name + construction.missing[0].name + `${type.fields[1].type.same(construction.missing[0].type)}`;",
+            "}",
+            "const answer: string = comptime(both(first()));",
+            "export function run(): string { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "ageagetrue" }]
+        },
+        {
+          "name": "nodes-in-objects-of-a-library",
+          "library": true,
+          "source": [
+            "class Column { readonly name: string; readonly type: TypeReference; constructor(name: string, type: TypeReference) { this.name = name; this.type = type; } }",
+            "function columns(type: TypeAst): Column[] {",
+            "    let all: Column[] = [];",
+            "    if (is<RecordType>(type)) for (const field of type.fields) all.add(new Column(field.name, field.type));",
+            "    return move(all);",
+            "}",
+            "function names(list: Column[]): string {",
+            "    let all = \"\";",
+            "    for (const column of list) {",
+            "        const type = ast(column.type);",
+            "        all += column.name + (is<BasicType>(type) ? \"=\" + type.name : \"\") + \";\";",
+            "    }",
+            "    return all;",
+            "}",
+            "const answer: string = comptime(names(columns(ast<{ b: string, a: int32[], c: uint8 }>())));",
+            "export function run(): string { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a;b=string;c=uint8;" }]
+        },
+        {
+          "name": "instances-of-a-generic-function",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return is<RecordType>(type) ? type.fields.count : is<ListType>(type) ? count(ast(type.element)) + 10 : 0; }",
+            "function fields<T>(): uint32 { return comptime(count(ast<T>())); }",
+            "function lists<T>(): uint32 { return fields<T[]>(); }",
+            "export function run(): uint32 { return fields<{ a: int32, b: string }>() * 100 + lists<{ a: int32 }>(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 211 }]
+        },
+        {
+          "name": "callback-and-changed-object",
+          "library": true,
+          "source": [
+            "class Names { all: string[]; constructor() { this.all = []; } }",
+            "function each(type: TypeAst, name: (field: FieldAst) => string): Names {",
+            "    let names = new Names();",
+            "    if (is<RecordType>(type)) for (const field of type.fields) names.all.add(name(field));",
+            "    return move(names);",
+            "}",
+            "const answer: string = comptime(each(ast<{ b: int32, a: string }>(), field => field.name + \"!\").all.join(\"+\"));",
+            "export function run(): string { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a!+b!" }]
+        }
+      ]
+    },
+    {
+      "rule": "a node is read, and nothing changes it or takes it apart",
+      "cases": [
+        {
+          "name": "private-constructor",
+          "library": true,
+          "source": [
+            "function make(type: TypeAst): TypeAst { if (is<ListType>(type)) return new ListType(type.element); throw new Error(\"no list\"); }"
+          ],
+          "refused": [{ "code": "FIELD02", "at": "ListType", "start": 75, "end": 83, "related": [] }]
+        },
+        {
+          "name": "change-of-a-list",
+          "library": true,
+          "source": ["function clear(type: mut<RecordType>): void { type.fields.clear(); }"],
+          "refused": [{ "code": "ACCESS01", "at": "type.fields", "start": 46, "end": 57, "related": [] }]
+        },
+        {
+          "name": "move-out-of-a-node",
+          "library": true,
+          "source": ["function take(type: owned<RecordType>): FieldAst[] { return move(type.fields); }"],
+          "refused": [{ "code": "MOVE01", "at": "type.fields", "start": 65, "end": 76, "related": [{ "at": "move", "start": 60, "end": 64 }] }]
+        },
+        {
+          "name": "parts-of-a-node",
+          "library": true,
+          "source": ["function take(type: owned<RecordType>): FieldAst[] { const { fields } = move(type); return move(fields); }"],
+          "refused": [{ "code": "PATTERN03", "at": "{ fields }", "start": 59, "end": 69, "related": [] }]
+        },
+        {
+          "name": "number-of-a-type",
+          "library": true,
+          "source": ["function number(type: TypeReference): uint32 { return type.type; }"],
+          "refused": [{ "code": "FIELD02", "at": "type", "start": 59, "end": 63, "related": [] }]
+        },
+        {
+          "name": "every-member-needs-an-end",
+          "library": true,
+          "source": [
+            "function name(type: TypeAst): string {",
+            "    switch (type) {",
+            "        case is<BasicType>: return \"basic\";",
+            "        case is<ListType>: return \"list\";",
+            "        case is<ArrayType>: return \"array\";",
+            "        case is<MapType>: return \"map\";",
+            "        case is<UnionType>: return \"union\";",
+            "        case is<RecordType>: return \"record\";",
+            "        case is<ClassType>: return \"class\";",
+            "    }",
+            "}"
+          ],
+          "refused": [{ "code": "SWITCH01", "at": "type", "start": 51, "end": 55, "related": [], "spelling": "LaterType" }]
+        }
+      ]
+    }
+  ]
+}

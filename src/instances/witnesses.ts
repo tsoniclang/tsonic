@@ -9,7 +9,7 @@ import type { TypeId, TypeList, TypeRange, TypeRow } from "../types/type-rows.js
 import { Keys } from "./keys.js";
 
 function selected(target: RequirementTarget): InstanceKey {
-    return new InstanceKey(target.requirement, target.owner, target.actuals);
+    return new InstanceKey(target.requirement, target.owner, target.actuals, null);
 }
 
 // A single requirement can occur under two bounds, and a method can have arguments of its own.

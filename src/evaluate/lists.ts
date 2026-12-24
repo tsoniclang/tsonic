@@ -1,6 +1,7 @@
 import { Id } from "../base/id.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
-import { type BuiltIn, builtAdd, builtClear, builtCount, builtPop, builtRemove, builtReserve, builtResize, familyList } from "../types/operations.js";
+import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtPop, builtRemove, builtReserve, builtResize,
+    familyList } from "../types/operations.js";
 import { AggregateConstant, FilledConstant } from "../core/constant.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
@@ -13,7 +14,7 @@ import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
 import { Discarding, Draining, Shrinking } from "./activity.js";
 import { copyOf, isUnion, valueOf, zeroOf } from "./constants.js";
-import { give, present, Spot, take, lentConstant, inputOf, resultOf } from "./location.js";
+import { elementAt, give, owned, present, put, Spot, take, lentConstant, inputOf, resultOf } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, placeOf, SlicePlace,
@@ -141,6 +142,24 @@ class ListCall {
         return null;
     }
 
+    // Two elements change places. Both positions are checked before.
+    private exchange(machine: mut<Machine>, source: Source, account: mut<Account>, place: Location): Fault | null {
+        const first = this.number(machine, source, account, 1);
+        const second = this.number(machine, source, account, 2);
+        if (first === null || second === null) return null;
+        const count = countAt(machine, source, place);
+        if (first >= count || second >= count) return faultBounds;
+        // As much as one step more for the second element.
+        if (!account.takeSteps(1)) return null;
+        const left = owned(elementAt(machine, source, place, first, this.element));
+        const right = owned(elementAt(machine, source, place, second, this.element));
+        const before = machine.memory.read(left.object, left.position);
+        const after = machine.memory.read(right.object, right.position);
+        put(machine, account, left, after);
+        put(machine, account, right, before);
+        return null;
+    }
+
     // The elements from `left` on are released, the last one first.
     private shrink(machine: mut<Machine>, list: ObjectId, left: uint32): void {
         const operation = machine.current;
@@ -185,6 +204,11 @@ class ListCall {
         if (place === null) return null;
         if (operation.effect.lends) {
             const fault = this.part(machine, source, account, place);
+            if (fault === null) machine.advance(source);
+            return fault;
+        }
+        if (operation.same(builtExchange)) {
+            const fault = this.exchange(machine, source, account, place);
             if (fault === null) machine.advance(source);
             return fault;
         }

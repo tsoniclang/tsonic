@@ -9,7 +9,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from 
 import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { ArrayLiteral } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { Kind, kindArray, kindFloat32, kindFloat64, kindNever, kindUnion, numeric } from "../types/domains.js";
+import { Kind, kindArray, kindNever, kindUnion } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -17,6 +17,7 @@ import { misfit } from "./alternatives.js";
 import { arrayOf, asked, countOf } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import type { Inference } from "./inference.js";
 import { silent } from "./interfaces.js";
@@ -178,6 +179,17 @@ export class Brackets {
         return domain === null ? null : new Alone(context.headers.types().existingPrimitive(new Kind(domain)), false);
     }
 
+    // Each number goes to a member of a union that has it, and only the others say something about the parameter.
+    private taker(context: Context, solution: Inference, pattern: TypeId, depth: uint32, reports: mut<Reports>): uint32 | null {
+        for (let i: uint32 = 0; i < rowCount(this.parts); i += 1) {
+            const part: Part = rowAt(this.parts, i);
+            if (part.depth !== depth || part.domain === null) continue;
+            const slot = solution.taker(context, pattern, part.node, reports);
+            if (slot !== null) return slot;
+        }
+        return null;
+    }
+
     // What the elements say about the parameter, or only the defaults of the numbers. False if it contradicts an earlier argument.
     tell(context: mut<Context>, solution: mut<Inference>, input: TypeId, defaults: boolean, reports: mut<Reports>): boolean {
         const node = this.node(0);
@@ -194,7 +206,11 @@ export class Brackets {
             if (array === null) {
                 const own = type === null ? this.whole(context, level) : null;
                 if (own === null || own.said === defaults) return true;
-                if (defaults) return solution.literal(context.headers.types(), pattern, own.type, node);
+                if (defaults) {
+                    const slot = literal !== null ? solution.taker(context, pattern, node, reports)
+                        : this.taker(context, solution, pattern, depth, reports);
+                    return solution.literal(slot, own.type, node);
+                }
                 return solution.match(context, pattern, own.type, node, reports);
             }
             if (literal === null) return true;
@@ -269,18 +285,18 @@ function numberGrade(context: Context, node: NodeId, domain: NumericDomain, plac
         const mark = reports.beginTrial();
         const value = fitNumber(syntax, types, node, place, reports);
         reports.discardTrial(mark);
-        if (!is<Scalar>(value)) return null;
         const inside: uint32 = union ? 1 : 0;
+        if (is<OpenNumber>(value)) return inside + 2;
+        if (!is<Scalar>(value)) return null;
         return value.kind.same(new Kind(domain)) ? inside : inside + 2;
     }
     // A calculation has its default type in a union.
     const own = types.existingPrimitive(new Kind(domain));
     if (union) return accepts(types, place, own, reports, syntax.span(node)) ? 1 : null;
-    const kind = types.kind(place);
-    const chosen = numeric(kind);
-    if (chosen === null) return null;
-    if (chosen.same(domain)) return 0;
-    return domain.same(domainFloat64) && !kind.same(kindFloat32) && !kind.same(kindFloat64) ? null : 2;
+    const set = types.numbers(place);
+    if (set === null) return null;
+    if (place.same(own)) return 0;
+    return domain.same(domainFloat64) && set.first(true) !== null ? null : 2;
 }
 
 class Step implements ImplicitlyCopyable {

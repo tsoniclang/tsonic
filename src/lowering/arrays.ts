@@ -7,7 +7,7 @@ import { Bound, Compare, Convert, Find } from "../core/compute.js";
 import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
 import { Origin, roleCondition, roleResult, roleWritten } from "../core/origin.js";
-import { ElementStep, type PlaceId, type Taken, EntryStep } from "../core/place.js";
+import { ElementStep, type Operand, type PlaceId, type Taken, EntryStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
@@ -52,7 +52,7 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const count = frame.temporary(domain);
     const operation = frame.targets.kind(type).same(kindString) ? builtUnits : builtCount;
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type), taken));
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type, null), taken));
     return count;
 }
 
@@ -62,15 +62,15 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
     return lengthVaries(kind) || kind.same(kindString) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
-// Searches the entry of a key. The key is a loan or a value of its own.
+// The key is a loan or a value of its own.
+export function wanted(frame: mut<Frame>, key: Taken): Operand { return is<Id<Slot>>(key) ? through(frame, key) : key; }
+
+// Searches the entry of a key.
 export function found(frame: mut<Frame>, node: NodeId, map: PlaceId, key: Taken, fails: boolean): SlotId {
     const type = frame.targets.primitive(kindEntry);
     const entry = frame.temporary(type);
-    const site = new Origin(node, roleWritten);
-    if (is<Id<Slot>>(key)) {
-        const wanted = through(frame, key);
-        frame.emit(site, new Find(entry, map, wanted, fails));
-    } else frame.emit(site, new Find(entry, map, key, fails));
+    const operand = wanted(frame, key);
+    frame.emit(new Origin(node, roleWritten), new Find(entry, map, operand, fails, false));
     return entry;
 }
 

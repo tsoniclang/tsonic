@@ -1,0 +1,334 @@
+{
+  "rules": [
+    {
+      "rule": "a text comes from its own request, whatever other requests its expression has",
+      "cases": [
+        {
+          "name": "a-record-in-an-arrow",
+          "library": true,
+          "source": [
+            "type Pair = { text: string, types: int32[] };",
+            "function pair(): Pair { return { text: \"x => x + 2\", types: [] }; }",
+            "function select(h: () => Pair): string { return \"x => x + 1\"; }",
+            "function apply(x: int32): int32 {",
+            "    const g = code<(x: int32) => int32>({ text: select(() => comptime(pair())), types: [] });",
+            "    return g(x);",
+            "}",
+            "export function run(): int32 { return apply(5); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "a-record-in-an-arrow-of-a-generic-function",
+          "library": true,
+          "source": [
+            "type Pair = { text: string, types: int32[] };",
+            "function pair(): Pair { return { text: \"x => x + 2\", types: [] }; }",
+            "function select(h: () => Pair): string { return \"x => x + 1\"; }",
+            "function apply<T>(x: int32): int32 {",
+            "    const g = code<(x: int32) => int32>({ text: select(() => comptime(pair())), types: [] });",
+            "    return g(x);",
+            "}",
+            "export function run(): int32 { return apply<int32>(5); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "a-record-that-is-used",
+          "library": true,
+          "source": [
+            "type Pair = { text: string, types: int32[] };",
+            "function pair(): Pair { return { text: \"x => x + 2\", types: [] }; }",
+            "function select(h: () => Pair): string { const other = h(); return \"x => x + 1\"; }",
+            "function apply<T>(x: int32): int32 {",
+            "    const g = code<(x: int32) => int32>({ text: select(() => comptime(pair())), types: [] });",
+            "    return g(x);",
+            "}",
+            "export function run(): int32 { return apply<int32>(5); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "a-text-in-two-arrows",
+          "library": true,
+          "source": [
+            "function invoke(h: () => string): string { return h(); }",
+            "function name(): string { return \"x => x\"; }",
+            "function go<T>(): string {",
+            "    return code<(x: string) => string>({ text: invoke(() => invoke(() => comptime(name()))), types: [] })(\"own\");",
+            "}",
+            "export function run(): string { return go<int32>(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "own" }]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup method can call the function of a text if it does not fail",
+      "cases": [
+        {
+          "name": "a-class",
+          "library": true,
+          "source": [
+            "class Box {",
+            "    constructor() {}",
+            "    @drop end(this: mut<Box>): void {",
+            "        const g = code<(x: int32) => int32>({ text: \"x => 1\", types: [] });",
+            "        const n = g(1);",
+            "    }",
+            "}",
+            "export function run(): int32 { const x = new Box(); return 3; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-generic-class",
+          "library": true,
+          "source": [
+            "class Box<T> {",
+            "    constructor() {}",
+            "    @drop end(this: mut<Box<T>>): void {",
+            "        const g = code<(x: int32) => int32>({ text: \"x => 1\", types: [] });",
+            "        const n = g(1);",
+            "    }",
+            "}",
+            "export function run(): int32 { const x = new Box<int32>(); return 3; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code names only what a source asks a package for",
+      "cases": [
+        {
+          "name": "a-member-of-a-class",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.other()\", types: [] })(s); }"
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "CODE06",
+              "at": "code",
+              "start": 65,
+              "end": 69,
+              "text": { "at": "other", "start": 7, "end": 12 },
+              "related": [{ "module": ["lib", "g"], "at": "S", "start": 21, "end": 22 }]
+            }
+          ]
+        },
+        {
+          "name": "the-same-member-in-a-source",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "class K { constructor() {} other(): int32 { return 1; } }",
+            "function own(k: K): int32 { return k.other(); }",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.other()\", types: [] })(s); }"
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 171,
+              "end": 175,
+              "text": { "at": "other", "start": 7, "end": 12 },
+              "related": [{ "module": ["lib", "g"], "at": "S", "start": 21, "end": 22 }]
+            }
+          ]
+        },
+        {
+          "name": "a-member-that-a-source-uses",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "path": "src/entry.ts",
+              "text": [
+                "import { S } from \"g\";",
+                "function get(s: S): int32 { return s.get(); }",
+                "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.get()\", types: [] })(s); }"
+              ]
+            }
+          ],
+          "roots": [["app", "entry"]],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-name-of-a-module",
+          "library": true,
+          "source": [
+            "import * as n from \"g\"; import type { S } from \"g\";",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => n.other()\", types: [] })(s); }"
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [{ "code": "CODE06", "at": "code", "start": 94, "end": 98, "text": { "at": "other", "start": 7, "end": 12 }, "related": [] }]
+        },
+        {
+          "name": "a-member-of-the-class-itself",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => S.make()\", types: [] })(s); }"
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "CODE06",
+              "at": "code",
+              "start": 65,
+              "end": 69,
+              "text": { "at": "make", "start": 7, "end": 11 },
+              "related": [{ "module": ["lib", "g"], "at": "S", "start": 21, "end": 22 }]
+            }
+          ]
+        },
+        {
+          "name": "a-member-of-a-class-of-the-program",
+          "library": true,
+          "source": [
+            "class K { constructor() {} }",
+            "export function run(k: K): int32 { return code<(k: K) => int32>({ text: \"k => k.other()\", types: [] })(k); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 71,
+              "end": 75,
+              "text": { "at": "other", "start": 7, "end": 12 },
+              "related": [{ "at": "K", "start": 6, "end": 7 }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

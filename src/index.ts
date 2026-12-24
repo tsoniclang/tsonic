@@ -14,7 +14,7 @@ import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, Calls, type Fact, factNamed, requiresNamed, Statement, type Subject,
+import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, requiresNamed, Statement, type Subject,
     containsNamed, subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { ModuleKey, SourcePaths } from "./source/project.js";
@@ -37,13 +37,13 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 
 // The bytes must not change before the project is checked.
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
-    project.input.module(new ModuleKey(instance, module), move(bytes), false);
+    project.input.module(new ModuleKey(instance, module, 0), move(bytes), false);
 }
 
 // The file for all targets of a module that has a file for this target. Both have the same logical path. Only the headers
 // of this one are used, to compare them.
 export function addForm(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
-    project.input.module(new ModuleKey(instance, module), move(bytes), true);
+    project.input.module(new ModuleKey(instance, module, 0), move(bytes), true);
 }
 
 export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void {
@@ -52,23 +52,23 @@ export function nameModule(project: mut<SourceProject>, logical: string, diagnos
 }
 
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.root(new ModuleKey(instance, module));
+    project.input.root(new ModuleKey(instance, module, 0));
 }
 
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
-    project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module)));
+    project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module, 0)));
 }
 
 // Every file of the package can use the exports of this module without an import. The place is in the settings of the package.
 export function useAmbient(project: mut<SourceProject>, instance: string, specifier: string, path: string, start: uint32,
     end: uint32): void {
-    project.input.ambient(new AmbientInput(new ModuleKey(instance, path), specifier, start, end));
+    project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), specifier, start, end));
 }
 
 // The module exists for this target only.
 export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.restrict(new ModuleKey(instance, module));
+    project.input.restrict(new ModuleKey(instance, module, 0));
 }
 
 // The modules that are missing. The caller adds or refuses each of them and asks again.
@@ -78,16 +78,21 @@ export function wantedModules(project: mut<SourceProject>): Wanted { return new 
 export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }
 
 export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void {
-    project.input.refuse(new Refusal(instance, path, false, null));
+    project.input.refuse(new Refusal(instance, path, false, null, false));
 }
 
 export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
-    project.input.refuse(new Refusal(instance, specifier, true, reason));
+    project.input.refuse(new Refusal(instance, specifier, true, reason, false));
+}
+
+// More than one library has this name.
+export function answerSeveral(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
+    project.input.refuse(new Refusal(instance, specifier, true, reason, true));
 }
 
 // A module of a library. `native` is its name for messages, and `content` is the state of the library that was read.
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void {
-    project.input.describe(new DescribedInput(new ModuleKey(instance, module), native, content));
+    project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), native, content));
 }
 
 // `name` is the name that the text declares, `native` the one in the library.
@@ -136,7 +141,7 @@ export function omittedKind(project: mut<SourceProject>, id: string, position: u
 
 // The next names are those of functions without a body in this file, which has exactly this text.
 export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void {
-    project.input.describe(new DescribedInput(new ModuleKey(instance, module), null, text));
+    project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), null, text));
 }
 
 export function nameItem(project: mut<SourceProject>, name: string, id: string): void {
@@ -162,9 +167,9 @@ export function stateWrites(project: mut<SourceProject>, id: string, subject: st
     state(project, id, "writes", stated(subjectNamed(subject), position, writesNamed(success, error)));
 }
 
-export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, during: boolean,
-    later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void {
-    state(project, id, "calls", stated(subjectNamed(subject), position, new Calls(during, later, repeated, foreign, overlapping)));
+// One row for each time at which a function that is passed can be called, or one that says that it is never called.
+export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, how: string): void {
+    state(project, id, "calls", stated(subjectNamed(subject), position, callTimeNamed(how)));
 }
 
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,

@@ -1,0 +1,333 @@
+{
+  "rules": [
+    {
+      "rule": "an arrow has nothing of the function or the class around it",
+      "cases": [
+        {
+          "name": "a-function",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "function g<U, N extends comptime<int32>>(): string { return holds(n => n > 18); }",
+            "export function run(): string { return g<int32, 3>() + g<string, 4>(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 18)int32:(a greater 18)"
+            }
+          ]
+        },
+        {
+          "name": "a-class",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "class Box<T> {",
+            "    value: T;",
+            "    constructor(value: owned<T>) { this.value = move(value); }",
+            "    text(): string { return holds(n => n > 18); }",
+            "}",
+            "export function run(): string { return new Box<int32>(1).text() + new Box<string>(\"a\").text(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32:(a greater 18)int32:(a greater 18)"
+            }
+          ]
+        },
+        {
+          "name": "a-type-parameter-with-a-value",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "function g<U, N extends comptime<int32>>(): string { return holds(n => n > N); }",
+            "export function run(): string { return g<int32, 3>() + g<string, 4>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "N",
+              "start": 882,
+              "end": 883,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            }
+          ]
+        },
+        {
+          "name": "comptime-of-a-type-parameter",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "function g<U, N extends comptime<int32>>(): string { return holds(n => n > comptime(N)); }",
+            "export function run(): string { return g<int32, 3>() + g<string, 4>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "comptime(N)",
+              "start": 882,
+              "end": 893,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "a-test-of-a-type-parameter",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "function g<U, N extends comptime<int32>>(): string { return holds(n => is<U>(n)); }",
+            "export function run(): string { return g<int32, 3>() + g<string, 4>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "is<U>(n)",
+              "start": 878,
+              "end": 886,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "a-call-with-a-type-parameter",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function same<T>(): boolean { return true; }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "function g<U, N extends comptime<int32>>(): string { return holds(n => same<U>()); }",
+            "export function run(): string { return g<int32, 3>() + g<string, 4>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "same<U>()",
+              "start": 923,
+              "end": 932,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "this",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds(test: ast<(n: int32) => boolean>): string { return comptime(shown(test)); }",
+            "class Box<T> {",
+            "    value: T;",
+            "    yes: boolean;",
+            "    constructor(value: owned<T>) { this.value = move(value); this.yes = true; }",
+            "    text(): string { return holds(n => this.yes); }",
+            "}",
+            "export function run(): string { return new Box<int32>(1).text() + new Box<string>(\"a\").text(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "this",
+              "start": 973,
+              "end": 977,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type in an arrow that an AST does not show is a finding of the instance",
+      "cases": [
+        {
+          "name": "written-there",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds<T>(test: ast<(n: T) => boolean>): string { return comptime(shown(test)); }",
+            "export function run(): string { return holds<() => void>(n => true); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "n",
+              "start": 863,
+              "end": 864,
+              "related": [],
+              "reason": "A function is no data."
+            }
+          ]
+        },
+        {
+          "name": "in-a-generic-function",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name;",
+            "    if (is<WrittenValue>(e)) return e.text;",
+            "    if (is<OperationAst>(e)) return \"(\" + term(e.inputs[0]) + \" \" + e.name + \" \" + term(e.inputs[1]) + \")\";",
+            "    throw new Error(\"no form\");",
+            "}",
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<RecordType>(type)) return \"{\" + type.fields[0].name + \"}\";",
+            "    return \"other\";",
+            "}",
+            "function shown(test: FunctionAst): string { return kind(test.inputs[0]) + \":\" + term(test.result); }",
+            "function holds<T>(test: ast<(n: T) => boolean>): string { return comptime(shown(test)); }",
+            "function around<U>(): string { return holds<U>(n => true); }",
+            "export function run(): string { return around<int32>() + around<() => void>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "around<() => void>()",
+              "start": 924,
+              "end": 944,
+              "related": [
+                {
+                  "at": "n",
+                  "start": 853,
+                  "end": 854
+                }
+              ],
+              "reason": "A function is no data."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

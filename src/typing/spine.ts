@@ -12,6 +12,7 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
 import type { NodeId } from "../syntax/node.js";
 import { bits, comparison, shift } from "../syntax/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Subscript } from "./arrays.js";
@@ -25,13 +26,14 @@ import { fail, go } from "./exits.js";
 import { bound } from "./effects.js";
 import { performed } from "./externals.js";
 import { guardName } from "./guards.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Required,
-    type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
+    OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { required } from "./computed.js";
 import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, Settle, Then, Through, Weave,
+import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Replacing, Require, Settle, Then, Through, Weave,
     Selector } from "./tasks.js";
 import { SelectField, entryName } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
@@ -40,7 +42,7 @@ import { writtenNumber } from "./literals.js";
 import { waitingArrow } from "./waiting.js";
 import { Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
-import { recall } from "./static.js";
+import { decisive, recall } from "./static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -77,7 +79,7 @@ class Spine {
         const reverse = !shifted && !logical && first !== null && second === null;
         let expected: Expectation = null;
         if (operator !== null && !comparison(operator) && request.expected !== null
-            && types.kind(request.expected).numeric()) expected = request.expected;
+            && types.numbers(request.expected) !== null) expected = request.expected;
         const whole = operator !== null && bits(operator) && request.expected !== null;
         if (whole) expected = request.expected;
         if (!shifted && first !== null && second !== null && expected === null) {
@@ -132,7 +134,7 @@ class Spine {
         let expected = task.second;
         if (declared !== null) {
             expected = this.calls.stack.peers.at(other) === null ? null : fixedInput(context, declared, task.rightFirst ? 0 : 1);
-        } else if ((operator === null || !shift(operator)) && context.headers.types().kind(type).numeric()
+        } else if ((operator === null || !shift(operator)) && context.headers.types().numbers(type) !== null
             && this.calls.stack.peers.at(other) !== null) expected = type;
         this.calls.stack.push(new Joined(task, first));
         this.calls.stack.push(request.child(other, expected));
@@ -254,11 +256,10 @@ class Spine {
         }
         const value = this.calls.stack.results.pop();
         if (is<Require>(task)) {
-            const row = rows.expressions.at(value);
-            if (is<Faulty>(row.meaning)) return value;
-            const type = row.type;
-            const id = rows.expression(task.node, type, new Required(task.first, value));
+            if (is<Faulty>(rows.expressions.at(value).meaning)) return value;
+            const id = required(context, rows, task, value, reports);
             recall(context, rows, task.node, id);
+            if (rows.known.open(rows.expressions, id) && decisive(context.headers.types(), rows.expressions.at(id).type)) rows.awaiting = true;
             return id;
         }
         if (is<Subscript>(task)) {
@@ -329,6 +330,7 @@ class Spine {
             else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);
+            else if (is<Replacing>(task)) this.calls.replacing(context, rows, task, reports);
             else if (is<Pair>(task)) this.next(context, rows, task, reports);
             else if (is<Then>(task)) {
                 const test = this.calls.stack.results.at(this.calls.stack.results.count() - 1);
@@ -353,7 +355,7 @@ class Spine {
                 const result = this.finish(context, rows, task, reports);
                 this.reach(context, rows, before, result, reports);
                 const meaning = rows.expressions.at(result).meaning;
-                if (result.position >= before && checks(meaning)) this.calls.stack.checks += 1;
+                if (result.position >= before && checks(context.headers.types(), meaning)) this.calls.stack.checks += 1;
                 this.calls.stack.results.append(result);
             }
             if (reports.stopped()) return null;
@@ -366,7 +368,11 @@ class Spine {
 }
 
 // Whether the operation fails if its result does not fit.
-function checks(meaning: Meaning): boolean {
+function checks(types: Types, meaning: Meaning): boolean {
+    if (is<OpenCalculation>(meaning)) {
+        const set = types.numbers(meaning.operation.type);
+        return set !== null && meaning.operation.checked && meaning.operation.checkable(set);
+    }
     if (is<Calculation>(meaning)) return meaning.operation.policy.same(modeChecked);
     if (is<UnaryCalculation>(meaning)) return meaning.operation.policy.same(modeChecked);
     return is<Conversion>(meaning) && meaning.operation.policy.same(modeChecked);

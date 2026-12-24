@@ -109,6 +109,17 @@ export class Closing {
         return true;
     }
 
+    // The release of the result is the last use of its loans.
+    lose(ledger: mut<Ledger>, blame: mut<Blame>, held: mut<Lending>, slot: SlotId, edge: Edge): void {
+        if (this.scopes.builds) return;
+        const type = this.body.rows.slots.at(slot).type;
+        const region = ledger.storage.slot(slot);
+        const cells = ledger.cleaned(held, region, type);
+        blame.release(ledger, held, slot, cells, edge);
+        const all = ledger.storage.ofSlot(slot);
+        ledger.clear(held, all);
+    }
+
     // The result of a return can come from a local loan. The end of its scope does not break it, because the result can depend
     // only on what the caller has lent.
     private outliving(ledger: mut<Ledger>, operation: OperationId): SetId<Region> {

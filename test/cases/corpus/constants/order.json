@@ -169,7 +169,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "out", "start": 6, "end": 9, "related": [{ "at": "compute()", "start": 12, "end": 21 }, { "at": "bad", "start": 127, "end": 130 }, { "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 68, "end": 89 }] }
+            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 68, "end": 89 }] }
           ]
         },
         {

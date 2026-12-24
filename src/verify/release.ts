@@ -5,8 +5,8 @@ import { type Edge, wayCompleted, wayReleased } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import { Advance, Yield } from "../core/control.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import type { PlaceId } from "../core/place.js";
 import { InputSlot, Slot } from "../core/slot.js";
+import type { Write } from "../core/transfer.js";
 import { issueFINISH02, issueMOVE02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -14,13 +14,13 @@ import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../pla
 import type { Span } from "../source/span.js";
 import { ordered, remaining } from "./arrival.js";
 import { dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "./evidence.js";
-import { hole, stateOf } from "./holdings.js";
+import { hole, needOf, stateOf } from "./holdings.js";
 import { Misuse } from "./journal.js";
 import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
 import { givenBy, returnOf } from "./returns.js";
-import { empty, maybe, present, settled, type State, type StateId, unfinished, whole } from "./state.js";
-import type { Subject, SubjectId } from "./subjects.js";
+import { empty, present, type State, type StateId, unfinished, unsure, whole } from "./state.js";
+import { dutyOf, type Subject, type SubjectId } from "./subjects.js";
 import type { TypeId } from "../types/type-rows.js";
 
 const anyClass = "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.";
@@ -113,14 +113,14 @@ function abandoned(records: mut<Records>, subject: SubjectId, call: Request): vo
 
 // The release of a slot or a field that can be there.
 function single(records: mut<Records>, held: Holdings, subject: SubjectId, call: Request): ListId {
-    const duty = records.subjects.duty(subject);
-    const state = stateOf(records.subjects, held, subject);
-    if (duty.same(dutyNothing) || settled(state)) return noReleases();
-    if (duty.same(dutyFinish)) {
+    const need = needOf(records.subjects, held, subject);
+    if (need.same(dutyNothing)) return noReleases();
+    if (need.same(dutyFinish)) {
         abandoned(records, subject, call);
         return noReleases();
     }
-    return records.lists.owner(subject, state.same(maybe()));
+    const missing = unsure(stateOf(records.subjects, held, subject));
+    return records.lists.owner(subject, missing);
 }
 
 // The fields of an unfinished object in order of declaration, and the state of each one.
@@ -170,11 +170,11 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
         const state = fields.states.at(position);
-        const duty = records.subjects.duty(field);
+        const need = needOf(records.subjects, held, field);
         if (!present(state) || (without !== null && without === position)) continue;
         const known = whole(state) || (without !== null && position < without);
-        if (duty.same(dutyPlain)) plain.append(records.lists.owner(field, !known));
-        if (!duty.same(dutyRelease)) continue;
+        if (need.same(dutyPlain)) plain.append(records.lists.owner(field, !known));
+        if (!need.same(dutyRelease)) continue;
         order.append(field);
         sure.append(known ? 1 : 0);
     }
@@ -192,14 +192,14 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
 function unfinishedObject(records: mut<Records>, held: Holdings, object: SubjectId, call: mut<Request>): ListId | null {
     const fields = fieldsOf(records, held, object);
     const duty = records.subjects.duty(object);
-    const unsure = fields.unsure();
-    const complete = unsure === 0;
+    const open = fields.unsure();
+    const complete = open === 0;
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
         // If only this field can be missing, it is there together with the whole object.
-        const others = fields.missing(position) ? unsure - 1 : unsure;
+        const others = fields.missing(position) ? open - 1 : open;
         if (others === 0 || !present(fields.states.at(position))) continue;
-        if (records.subjects.duty(field).same(dutyFinish)) abandoned(records, field, call);
+        if (needOf(records.subjects, held, field).same(dutyFinish)) abandoned(records, field, call);
     }
     if (duty.same(dutyFinish) && !fields.some(empty())) abandoned(records, object, call);
     if (complete && duty.same(dutyRelease)) return records.lists.owner(object, false);
@@ -207,7 +207,7 @@ function unfinishedObject(records: mut<Records>, held: Holdings, object: Subject
     // From the last field that can be missing to the first one.
     let result = records.lists.owner(object, false);
     for (let position = fields.subjects.count(); position > 0; position -= 1) {
-        if (!fields.states.at(position - 1).same(maybe())) continue;
+        if (!unsure(fields.states.at(position - 1))) continue;
         const partial = parts(records, held, fields, position - 1, call);
         if (partial === null) return null;
         const flag = fields.subjects.at(position - 1);
@@ -227,7 +227,7 @@ function owner(records: mut<Records>, held: Holdings, subject: SubjectId, call: 
     const missing = hole(records.subjects, held, subject);
     if (missing === null) return single(records, held, subject, call);
     lost(records, missing, call);
-    return noReleases();
+    return records.judges ? noReleases() : single(records, held, subject, call);
 }
 
 // One hole is enough for each edge.
@@ -266,10 +266,10 @@ export function contribution(records: mut<Records>, held: Holdings, subject: Sub
 }
 
 // A result that waited for a finalizer, and the edge goes on inside the body or carries an error.
-export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge): ListId {
-    const duty = records.subjects.duty(subject);
-    if (duty.same(dutyNothing)) return noReleases();
-    if (!duty.same(dutyFinish)) return records.lists.owner(subject, true);
+export function abandoning(records: mut<Records>, held: Holdings, subject: SubjectId, edge: Edge): ListId {
+    const need = needOf(records.subjects, held, subject);
+    if (need.same(dutyNothing)) return noReleases();
+    if (!need.same(dutyFinish)) return records.lists.owner(subject, true);
     const site = records.span(edge.operation);
     const related = records.source(subject, site);
     const type = records.subjects.type(subject);
@@ -279,10 +279,10 @@ export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge
 
 // What a write to a slot or a field releases before it stores. The object has no hole.
 export function replaced(records: mut<Records>, held: Holdings, subject: SubjectId, operation: OperationId): ListId {
-    const state = stateOf(records.subjects, held, subject);
-    const duty = records.subjects.duty(subject);
-    if (settled(state) || duty.same(dutyNothing)) return noReleases();
-    if (!duty.same(dutyFinish)) return records.lists.owner(subject, state.same(maybe()));
+    const need = needOf(records.subjects, held, subject);
+    if (need.same(dutyNothing)) return noReleases();
+    const missing = unsure(stateOf(records.subjects, held, subject));
+    if (!need.same(dutyFinish)) return records.lists.owner(subject, missing);
     const site = records.span(operation);
     const related = records.source(subject, site);
     const type = records.subjects.type(subject);
@@ -291,8 +291,9 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
 }
 
 // The same for a part that has no state of its own.
-export function replacedPart(records: mut<Records>, place: PlaceId, operation: OperationId): ListId {
-    const duty = records.evidence.duty(records.body.rows.places.at(place).type);
+export function replacedPart(records: mut<Records>, row: Write, operation: OperationId): ListId {
+    const place = row.place;
+    const duty = dutyOf(records.evidence, records.judges, row.view ?? records.body.rows.places.at(place).type);
     if (duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.part(place, duty.same(dutyPlain));
     const root = records.body.rows.places.at(place).root;

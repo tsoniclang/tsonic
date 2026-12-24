@@ -69,14 +69,12 @@
       ]
     },
     {
-      "rule": "reading a subscript after an overlapping cell grant is rejected as ACCESS03",
+      "rule": "a subscript can read a cell that the call gets for a change",
       "cases": [
         {
           "name": "reading-subscript-after-overlapping-cell-1",
           "source": "function cellsPair(first:mut<uint32>,second:mut<uint32>):void{}function run(cells:mut<uint32[65536]>,other:mut<uint32[65536]>):void{cellsPair(cells[0],other[cells[0]]);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "cells[0]", "start": 157, "end": 165, "related": [{ "at": "cells[0]", "start": 142, "end": 150 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "reading-subscript-after-overlapping-cell-2",

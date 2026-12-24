@@ -124,17 +124,18 @@ test("failure goes from callee to caller through recursion, and not from calls t
         [call(1)], [call(2)], [call(1), call(3)], [{ kind: "set", to: 0 }, { kind: "throw", error: 0 }],
         [call(4)], [{ kind: "fixed", test: false, yes: [call(3)], no: [] }], [{ kind: "return" }, call(3)], [call(8), call(3)], [],
     ];
-    const summaries = client.createSummaries(bodies.length);
+    const summaries = client.createSummaries(bodies.length, known);
     bodies.forEach((_, instance) => client.declare(summaries, instance !== 8, false));
-    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, { slots: [temporary], operations }), known));
+    bodies.forEach((operations, instance) => client.giveBody(summaries, instance, build(client, known, { slots: [temporary], operations })), known);
     const effects = client.solveAll(summaries);
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, true, true, true, false, false, false, false, false]);
 });
 
 test("work is refused at the exact limit", () => {
+    // One for each operation, for the conditions and for the owners.
     const body = { slots: [local], operations: [{ kind: "set", to: 0 }, { kind: "set", to: 0 }, { kind: "return" }] };
-    assert.equal(check(body, [], 3).stopped, false);
-    assert.equal(check(body, [], 2).stopped, true);
+    assert.equal(check(body, [], 6).stopped, false);
+    assert.equal(check(body, [], 5).stopped, true);
 });
 
 test("long bodies and deep nesting need no stack", () => {
@@ -213,8 +214,8 @@ test("each missing field of a new object is a finding, also after a loop", () =>
 
 test("a finalizer can still write a field after the return of a constructor", () => {
     const { slots, store } = writer(5, "result");
-    const body = (inside, after) => ({ slots: [...slots], building: true, operations: [{ kind: "begin", to: 0 },
-        { kind: "protect", body: [...inside, { kind: "return" }], finalizer: after }] });
+    const body = (inside, after) => ({ slots: [...slots], scopes: 3, building: true, operations: [{ kind: "begin", to: 0 },
+        { kind: "protect", body: [{ kind: "scope", mark: 1, body: [...inside, { kind: "return" }] }], finalizer: [{ kind: "scope", mark: 2, body: after }] }] });
     assert.deepEqual(check(body([], store([0, 0], 1)), instances).finds, []);
     assert.deepEqual(check(body(store([0, 0], 1), []), instances).finds, []);
     assert.deepEqual(check(body([], []), instances).finds, ["FIELD01 1 t5.0"]);
@@ -371,7 +372,7 @@ test("a handler that nothing reaches is not walked, and its error is there once"
 });
 
 test("an error that a handler catches does not leave the function", () => {
-    const summaries = client.createSummaries(7), make = operations => {
+    const summaries = client.createSummaries(7, known), make = operations => {
         const it = guards(0, "input");
         return { slots: it.slots, scopes: 6, operations: operations(it) };
     };
@@ -381,7 +382,7 @@ test("an error that a handler catches does not leave the function", () => {
         it => [it.guard({ body: [it.fail(1)], handler: it.throws() })], it => [it.guard({ body: [it.fail(0)], last: [{ kind: "return" }] })],
     ];
     bodies.forEach(() => client.declare(summaries, true, false));
-    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, make(operations)), known));
+    bodies.forEach((operations, instance) => client.giveBody(summaries, instance, build(client, known, make(operations))), known);
     const effects = client.solveAll(summaries);
     // A handler counts as reached if anything in the body is called.
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, false, false, true, true, true, false]);

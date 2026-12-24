@@ -1,25 +1,30 @@
 import { Id } from "../base/id.js";
-import { Constants } from "./constants.js";
+import { Constants, Remains } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
+import type { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type DeclarationId, spelling } from "../names/declaration.js";
+import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Counterparts } from "../signatures/counterpart.js";
 import { compareForms } from "../signatures/form.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
+import type { NodeList } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
+import { QuotedArguments } from "../types/quotations.js";
 import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
-import { Demand } from "./demand.js";
+import { Demand, demandCode } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
 import { Intact } from "./intact.js";
 import { Evaluations } from "./outcomes.js";
+import { Made } from "./made.js";
 import { Order } from "./prerequisites.js";
 import { Program, ProgramRows } from "./program.js";
-import { checkRemaining } from "./remaining.js";
+import { checkRefused } from "./remaining.js";
+import { Rounds } from "./rounds.js";
 import { lines, sites } from "./sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
@@ -29,23 +34,26 @@ function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<B
     let order = new Order(constants.evaluations, bodies, constants.requests);
     const ready = !reports.hasErrors() && order.headers(bindings, tasks, reports);
     if (reports.stopped()) return false;
+    // The headers that are complete can be used, also through an interface.
+    if (!ready && !tasks.membersReady(bindings, reports)) return false;
     const intact = ready ? null : Intact.after(bindings, tasks, reports);
     return !reports.stopped() && order.types(bindings, tasks, intact, reports);
 }
 
-// The code that runs with the constants of the project. It is checked before any of it runs.
+// The functions that the constants of the project can run. They are checked before any of them runs. Null after a finding.
 function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
-    reports: mut<Reports>): boolean {
+    reports: mut<Reports>): IdList<Declaration> | null {
     let order = new Order(constants.evaluations, bodies, constants.requests);
-    if (!order.initializers(bindings, tasks, reports)) return false;
-    if (reports.hasErrors()) return true;
+    if (!order.initializers(bindings, tasks, reports)) return null;
+    const helpers = order.followedHelpers();
+    if (reports.hasErrors()) return move(helpers);
     const headers = tasks.view();
     order.select(bindings, headers);
-    return order.functions(bindings, tasks, reports);
+    return order.functions(bindings, tasks, reports) ? move(helpers) : null;
 }
 
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
-    let headers = tasks.publish(reports);
+    let headers = tasks.view();
     const syntax = bindings.syntax();
     if (syntax.modules !== syntax.formEnd()) {
         const counterparts = new Counterparts(bindings);
@@ -55,46 +63,68 @@ function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<
 }
 
 // Where the program starts. A library has no main function.
-class Start implements ImplicitlyCopyable {
+class Start {
     readonly main: InstanceId | null;
+    // The places of `code`, in the order of the texts among the files.
+    readonly places: NodeList;
 
-    constructor(main: InstanceId | null) { this.main = main; }
+    constructor(main: InstanceId | null, places: owned<NodeList>) {
+        this.main = main;
+        this.places = move(places);
+    }
 }
 
 // Null after a finding.
-function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | null {
+function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | null {
     let bodies = new Bodies();
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!declarations(bindings, tasks, bodies, constants, reports)) return null;
     if (reports.hasErrors()) {
-        if (!reachable(bindings, tasks, bodies, constants, reports)) return null;
+        const helpers = reachable(bindings, tasks, bodies, constants, reports);
+        if (helpers === null) return null;
         let headers = tasks.view();
-        constants.independent(bindings, headers, bodies, false, reports);
+        constants.independent(bindings, headers, bodies, new Remains(move(helpers), false), reports);
         return null;
     }
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors()) return null;
-    if (!constructors(bindings, tasks, reports) || !reachable(bindings, tasks, bodies, constants, reports)) return null;
-    let headers = tasks.view();
+    if (!constructors(bindings, tasks, reports)) return null;
+    const helpers = reachable(bindings, tasks, bodies, constants, reports);
+    if (helpers === null) return null;
+    let made = new Made();
+    if (!reports.hasErrors() && bindings.makes()) {
+        const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
+        let rounds = new Rounds(bindings, tasks, bodies, constants, made);
+        if (!rounds.run(reader, reports) && !reports.hasErrors()) return null;
+    }
     if (reports.hasErrors()) {
-        constants.independent(bindings, headers, bodies, true, reports);
+        let partial = tasks.view();
+        constants.independent(bindings, partial, bodies, new Remains(move(helpers), true), reports);
         return null;
     }
-    let demand = new Demand(bindings, false);
+    // No declaration comes after this.
+    let headers = tasks.publish(reports);
+    let demand = new Demand(bindings, demandCode);
     let main: InstanceId | null = null;
     if (roots.application) {
         const file = bindings.syntax().file(roots.positions.at(0));
         const entry = application(bindings, headers, file, reports);
         if (entry === null) return null;
         main = demand.reserveDefinition(headers, entry, reports);
-    } else if (!library(bindings, roots, demand, rows, reports)) return null;
+    } else {
+        const entries = library(bindings, headers, roots, demand, reports);
+        if (entries === null) return null;
+        rows.entries = move(entries);
+    }
     if (reports.stopped() || reports.hasErrors()) return null;
-    if (!bodies.prove(bindings, headers, reports)) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
+    const places = made.places();
+    demand.answers.made = move(made);
+    if (!bodies.prove(bindings, headers, reports)) return null;
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
     bodies.finish(0, headers, demand, rows, reports);
-    return reports.hasErrors() || reports.stopped() ? null : new Start(main);
+    return reports.hasErrors() || reports.stopped() ? null : new Start(main, move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
@@ -115,7 +145,7 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     }
 }
 
-export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>): Program | null {
+export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Reports>): Program | null {
     const resolved = resolveHeaders(bindings, reports);
     if (resolved === null || reports.stopped()) return null;
     let tasks: HeaderTasks = move(resolved);
@@ -123,12 +153,14 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     let rows = new ProgramRows();
     const start = build(bindings, tasks, roots, rows, reports);
     if (start === null) {
-        if (!reports.stopped()) checkRemaining(bindings, tasks, reports);
+        if (!reports.stopped()) checkRefused(bindings, tasks, reports);
         return null;
     }
-    const locations = sites(bindings.syntax(), rows.modules, reports);
+    const locations = sites(bindings.syntax(), start.places, rows.modules, reports);
     if (locations === null) return null;
-    const types = move(tasks).intoTypes();
+    let types = move(tasks).intoTypes();
+    // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
+    types.quoted = new QuotedArguments();
     names(bindings, types, rows);
     return new Program(move(types), move(rows), move(locations), lines(bindings.syntax()), start.main);
 }

@@ -1,8 +1,19 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
+import { Body, BodyRows } from "../../src/core/body.js";
+import { Call, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../../src/core/call.js";
+import type { Constant } from "../../src/core/constant.js";
 import { InstanceKey } from "../../src/core/key.js";
+import { OperationRow } from "../../src/core/operation.js";
+import { Origin, roleWritten } from "../../src/core/origin.js";
+import type { Taken } from "../../src/core/place.js";
+import { Run } from "../../src/core/run.js";
+import type { Slot } from "../../src/core/slot.js";
 import { Keys } from "../../src/instances/keys.js";
 import type { Declaration } from "../../src/names/declaration.js";
+import type { Node } from "../../src/syntax/node.js";
+import { move, type uint32 } from "../../src/platform/core.js";
+import { settled } from "../../src/program/declarations.js";
 import { kindInt32, kindString } from "../../src/types/domains.js";
 import { Types } from "../../src/types/formation.js";
 import { noArguments, type TypeRow } from "../../src/types/type-rows.js";
@@ -24,16 +35,60 @@ export function identities(): boolean {
     const c = types.environment(first, reverse, null);
     if (a.actuals.start === b.actuals.start || a.domain !== b.domain) return false;
     let keys = new Keys();
-    const original = new InstanceKey(first, integer, a.actuals);
+    const original = new InstanceKey(first, integer, a.actuals, null);
     if (keys.lookup(original) !== null) return false;
     const selected = keys.intern(original);
-    if (!keys.intern(new InstanceKey(first, integer, b.actuals)).same(selected)) return false;
-    keys.intern(new InstanceKey(second, integer, a.actuals));
-    keys.intern(new InstanceKey(first, text, a.actuals));
-    keys.intern(new InstanceKey(first, null, a.actuals));
-    keys.intern(new InstanceKey(first, integer, noArguments));
-    keys.intern(new InstanceKey(first, integer, c.actuals));
-    if (keys.count() !== 6 || keys.at(5).actuals.domain !== c.domain) return false;
-    const found = keys.lookup(new InstanceKey(first, integer, a.actuals));
+    if (!keys.intern(new InstanceKey(first, integer, b.actuals, null)).same(selected)) return false;
+    keys.intern(new InstanceKey(second, integer, a.actuals, null));
+    keys.intern(new InstanceKey(first, text, a.actuals, null));
+    keys.intern(new InstanceKey(first, null, a.actuals, null));
+    keys.intern(new InstanceKey(first, integer, noArguments, null));
+    keys.intern(new InstanceKey(first, integer, c.actuals, null));
+    // The place of an arrow makes a key of its own.
+    const place = new Id<Node>(3);
+    const quoted = keys.intern(new InstanceKey(first, integer, a.actuals, place));
+    if (quoted.same(selected) || !keys.intern(new InstanceKey(first, integer, b.actuals, place)).same(quoted)) return false;
+    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Id<Node>(4))).same(quoted)) return false;
+    if (keys.count() !== 8 || keys.at(5).actuals.domain !== c.domain) return false;
+    const found = keys.lookup(new InstanceKey(first, integer, a.actuals, null));
     return found !== null && found.same(selected);
+}
+
+// Whether a body with this one call can be a closed body of the program, or one that runs while the compiler runs.
+function closes(target: Target, early: boolean): boolean {
+    let rows = new BodyRows();
+    const node = new Id<Node>(0);
+    let operations = new IdList<OperationRow>();
+    operations.append(rows.operations.add(new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken>(0, 0)))));
+    const root = rows.block(operations);
+    const none = new Run<Slot>(0, 0);
+    const body = new Body(move(rows), none, none, null, root);
+    try { settled(body, early); } catch (error) { return false; }
+    return true;
+}
+
+function both(target: Target): uint32 {
+    let result: uint32 = 0;
+    if (closes(target, false)) result += 2;
+    if (closes(target, true)) result += 1;
+    return result;
+}
+
+// One digit for each target: 2 if a body of the program can have it, and 1 if a body that runs while the compiler runs can.
+export function open(): uint32 {
+    let types = new Types();
+    const integer = types.primitive(kindInt32);
+    const node = new Id<Node>(1);
+    const value = new Id<Constant>(0);
+    const made = new EvaluationTarget(node, true);
+    const asked = new EvaluationTarget(node, false);
+    const body = new Id<InstanceKey>(0);
+    let digits: uint32 = both(body);
+    digits = digits * 10 + both(new ValueTarget(value, null));
+    digits = digits * 10 + both(new ValueTarget(value, body));
+    digits = digits * 10 + both(made);
+    digits = digits * 10 + both(new ValueTarget(value, made));
+    digits = digits * 10 + both(asked);
+    digits = digits * 10 + both(new ValueTarget(value, asked));
+    return digits * 10 + both(new RequirementTarget(integer, new Id<Declaration>(0), noArguments, node, integer));
 }

@@ -1,0 +1,335 @@
+{
+  "rules": [
+    {
+      "rule": "code is called with a function type and one record",
+      "cases": [
+        {
+          "name": "as-a-value",
+          "library": true,
+          "source": [
+            "export function run(): void { const c = code; }"
+          ],
+          "refused": [
+            {
+              "code": "CODE01",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "related": [],
+              "reason": "`code` is not a value. It can only be called."
+            }
+          ]
+        },
+        {
+          "name": "another-type",
+          "library": true,
+          "source": [
+            "export function run(): void { code<int32>({ text: \"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE01",
+              "at": "int32",
+              "start": 35,
+              "end": 40,
+              "related": [],
+              "reason": "`code` needs the type of the function that it makes, for example `code<(x: int32) => string>(…)`."
+            }
+          ]
+        },
+        {
+          "name": "no-type",
+          "library": true,
+          "source": [
+            "export function run(): void { code({ text: \"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE01",
+              "at": "code",
+              "start": 30,
+              "end": 34,
+              "related": [],
+              "reason": "`code` needs the type of the function that it makes, for example `code<(x: int32) => string>(…)`."
+            }
+          ]
+        },
+        {
+          "name": "two-arguments",
+          "library": true,
+          "source": [
+            "export function run(): void { code<() => int32>(\"a\", 3); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE01",
+              "at": "code",
+              "start": 30,
+              "end": 34,
+              "related": [],
+              "reason": "`code` takes one record with the text and the list of types: `{ text, types }`."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "no function is made for what the compiler computes",
+      "cases": [
+        {
+          "name": "in-a-constant",
+          "library": true,
+          "source": [
+            "const n: int32 = code<() => int32>({ text: \"() => 4\", types: [] })();",
+            "export function run(): int32 { return n; }"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "code",
+              "start": 17,
+              "end": 21,
+              "related": [],
+              "reason": "This is computed while the compiler runs, and no function is made then. Write `code` in a function."
+            }
+          ]
+        },
+        {
+          "name": "in-an-arrow-of-a-constant",
+          "library": true,
+          "source": [
+            "const n: int32 = false ? code<() => int32>({ text: \"() => 4\", types: [] })() : 0;",
+            "export function run(): int32 { return n; }"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "code",
+              "start": 25,
+              "end": 29,
+              "related": [],
+              "reason": "This is computed while the compiler runs, and no function is made then. Write `code` in a function."
+            }
+          ]
+        },
+        {
+          "name": "in-comptime",
+          "library": true,
+          "source": [
+            "export function run(): int32 { return comptime(code<() => int32>({ text: \"() => 4\", types: [] })()); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "code",
+              "start": 47,
+              "end": 51,
+              "related": [],
+              "reason": "This is computed while the compiler runs, and no function is made then. Write `code` in a function."
+            }
+          ]
+        },
+        {
+          "name": "in-another-code",
+          "library": true,
+          "source": [
+            "export function run(): int32 { return code<() => int32>({ text: code<() => string>({ text: \"() => ''\", types: [] })(), types: [] })(); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "code",
+              "start": 64,
+              "end": 68,
+              "related": [],
+              "reason": "This is computed while the compiler runs, and no function is made then. Write `code` in a function."
+            }
+          ]
+        },
+        {
+          "name": "reached-from-a-constant",
+          "library": true,
+          "source": [
+            "function helper(): int32 { return code<() => int32>({ text: \"() => 4\", types: [] })(); }",
+            "const n: int32 = helper();",
+            "export function run(): int32 { return n; }"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "n",
+              "start": 95,
+              "end": 96,
+              "related": [
+                { "at": "helper()", "start": 106, "end": 114 },
+                { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 34, "end": 83 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reached-from-a-text",
+          "library": true,
+          "source": [
+            "function helper(): int32 { return code<() => int32>({ text: \"() => 4\", types: [] })(); }",
+            "function text(): { text: string, types: TypeReference[] } { return { text: helper() === 4 ? \"() => 1\" : \"() => 2\", types: [] }; }",
+            "export function run(): int32 { return code<() => int32>(text())(); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "code",
+              "start": 257,
+              "end": 261,
+              "related": [
+                { "at": "text()", "start": 275, "end": 281 },
+                { "at": "helper()", "start": 164, "end": 172 },
+                { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 34, "end": 83 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text that cannot be computed",
+      "cases": [
+        {
+          "name": "the-function-throws",
+          "library": true,
+          "source": [
+            "function text(): { text: string, types: TypeReference[] } { throw new Error(\"no text\"); }",
+            "export function run(): int32 { return code<() => int32>(text())(); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "code",
+              "start": 128,
+              "end": 132,
+              "related": [{ "at": "text()", "start": 146, "end": 152 }, { "at": "throw new Error(\"no text\");", "start": 60, "end": 87 }]
+            }
+          ]
+        },
+        {
+          "name": "the-calls-to-the-error",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function inner(type: TypeAst): Text { throw new Error(\"cannot be printed\"); }",
+            "function text(type: TypeAst): Text { return inner(type); }",
+            "function print<T>(x: T): string { return code<(x: T) => string>(text(ast<T>()))(x); }",
+            "export function run(): string { return print<string>(\"a\"); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "code",
+              "start": 232,
+              "end": 236,
+              "related": [
+                { "at": "text(ast<T>())", "start": 255, "end": 269 },
+                { "at": "inner(type)", "start": 176, "end": 187 },
+                { "at": "throw new Error(\"cannot be printed\");", "start": 92, "end": 129 },
+                { "at": "print<string>(\"a\")", "start": 316, "end": 334 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function out of a text does not hide what is wrong in another function",
+      "cases": [
+        {
+          "name": "a-readonly-field-twice",
+          "library": true,
+          "source": [
+            "function made(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(2); }",
+            "class A { readonly x: int32; constructor() { this.x = 1; this.x = 2; } }",
+            "export function run(): int32 { return new A().x + made(); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "this.x",
+              "start": 156,
+              "end": 162,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 118,
+                  "end": 119
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-readonly-field-twice-with-a-comptime",
+          "library": true,
+          "source": [
+            "function made(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(2); }",
+            "function two(): int32 { return 2; }",
+            "class A { readonly x: int32; constructor() { this.x = 1; this.x = comptime(two()); } }",
+            "export function run(): int32 { return new A().x + made(); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "this.x",
+              "start": 192,
+              "end": 198,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 154,
+                  "end": 155
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-readonly-field-from-a-text",
+          "library": true,
+          "source": [
+            "class A { readonly x: int32; constructor() { this.x = 1; this.x = code<() => int32>({ text: \"() => 2\", types: [] })(); } }",
+            "export function run(): int32 { return new A().x; }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "this.x",
+              "start": 57,
+              "end": 63,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 19,
+                  "end": 20
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-structure-of-a-type-in-a-variable",
+          "library": true,
+          "source": [
+            "function made(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(2); }",
+            "export function run(): int32 { const type = ast<int32>(); return made(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "ast<int32>()",
+              "start": 143,
+              "end": 155
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

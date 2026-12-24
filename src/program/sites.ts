@@ -32,11 +32,11 @@ import { Constructor } from "../syntax/declaration.js";
 import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
-import type { Node, NodeId } from "../syntax/node.js";
+import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
-import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
+import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import { unknownName } from "../typing/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
@@ -46,7 +46,8 @@ import type { Externals } from "./externals.js";
 import { fits, lastingKind, placingOf } from "./placement.js";
 import { Module, Site } from "./boundary.js";
 
-export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
+// A place in a text becomes that of the `code` that made it.
+export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
     const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
@@ -63,6 +64,12 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
             const span = syntax.span(new Id<Node>(n));
             rows.append(new Site(module, span.start(), span.end()));
         }
+    }
+    for (let i: uint32 = 0; i < texts.count(); i += 1) {
+        const place = rows.at(texts.at(i));
+        const site = new Site(place.module, place.start, place.end);
+        const file = syntax.file(syntax.fileCount() - texts.count() + i);
+        for (let n = rows.count(); n < file.end(); n += 1) rows.append(site);
     }
     return move(rows);
 }
@@ -101,26 +108,31 @@ export class DimensionSites implements Sites {
         return true;
     }
 
+    // The call in `unsafe(() => call)`, or the call itself.
+    private acknowledged(node: NodeId): NodeId {
+        const whole = this.syntax.production(node);
+        if (!is<Call>(whole)) return node;
+        const called = this.bindings.callTarget(node);
+        if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) return node;
+        const arrow = ungroup(this.syntax, this.syntax.child(node, whole.inputs.first));
+        const data = this.syntax.production(arrow);
+        if (!is<Arrow>(data)) throw new Error("Expected the arrow of an acknowledgement");
+        return ungroup(this.syntax, data.body.of(arrow));
+    }
+
     // The acknowledged call is inside of the expression that has the result.
     input(origin: Origin, target: ExternalId, position: uint32): Locations {
-        let node = origin.node;
-        while (true) {
-            const data = this.syntax.production(node);
-            if (is<Arrow>(data)) node = data.body.of(node);
-            else if (!is<Call>(data)) node = ungroup(this.syntax, node);
-            else {
-                const called = this.bindings.callTarget(node);
-                if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {
-                    node = this.syntax.child(node, data.inputs.first + position);
-                    break;
-                }
-                node = this.syntax.child(node, data.inputs.first);
-            }
-        }
+        const node = this.acknowledged(ungroup(this.syntax, origin.node));
+        const data = this.syntax.production(node);
+        const written = is<Call>(data) ? data.inputs : is<Construct>(data) ? data.inputs : null;
+        if (written === null) throw new Error("Expected the call of an external operation");
+        // The source has no place for the receiver among the arguments and the parameters.
+        const slot = this.externals.rules(target).receiver === null ? position : position - 1;
+        const argument = ungroup(this.syntax, this.syntax.child(node, written.first + slot));
         const definition = this.bindings.definition(this.externals.at(target).declaration);
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
-        return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
+        return new Locations(this.syntax.span(argument), this.syntax.span(this.syntax.child(definition, list.first + slot)));
     }
 
     // A position in a pattern is its own index.
@@ -133,10 +145,10 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
-    split(origin: Origin): Locations {
+    part(origin: Origin, input: uint32): Locations {
         const call = this.syntax.production(origin.node);
-        if (!is<Call>(call)) throw new Error("Expected the call of a split");
-        const position = this.syntax.child(origin.node, call.inputs.first);
+        if (!is<Call>(call)) throw new Error("Expected the call for a part");
+        const position = this.syntax.child(origin.node, call.inputs.first + input);
         return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
     }
 
@@ -286,11 +298,7 @@ export class BodyEvidence implements Evidence {
     truth(constant: ConstantId): boolean | null {
         if (this.singleUseRoot()) return null;
         const row = this.constants.at(constant);
-        if (is<StaticConstant>(row)) return null;
-        if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");
-        const value = row.value.booleanValue();
-        if (value === null) throw new Error("Non-Boolean constant test");
-        return value;
+        return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
     }
 
     index(constant: ConstantId): uint32 | null {
@@ -300,20 +308,28 @@ export class BodyEvidence implements Evidence {
         return row.value.bits.low;
     }
 
-    // A guard has one loan, of its mutex.
+    // A guard has one loan, of its mutex. An open type has one position, because nobody knows more about it.
     loanCount(type: TypeId): uint32 {
+        const kind = this.headers.types().kind(type);
+        if (this.headers.types().arbitrary(type)) return 1;
         // A number, a text or no value has no part that could be a loan.
-        if (!laidOut(this.headers.types().kind(type))) return 0;
+        if (!laidOut(kind)) return 0;
         return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
     }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        if (this.guard(type)) return new LoanPosition(readPassing, true, 0);
+        if (this.guard(type)) return new LoanPosition(readPassing, true, 0, false);
+        if (this.headers.types().arbitrary(type)) return new LoanPosition(ownedPassing, false, 0, true);
         return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
 
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
         return this.demand.promises.loans.at(type).field(position, depth);
+    }
+
+    openLoans(type: TypeId): boolean {
+        const kind = this.headers.types().kind(type);
+        return this.headers.types().arbitrary(type) || (laidOut(kind) && !this.guard(type) && this.demand.promises.loans.open(type));
     }
 
     fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
@@ -335,9 +351,11 @@ export class BodyEvidence implements Evidence {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
             : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
-        const list = parameters(bindings.syntax(), node);
-        if (list === null) throw new Error("Missing parameters of a function");
-        return this.demand.span(bindings.syntax().child(node, list.first + position));
+        return this.demand.span(bindings.inputNode(node, position));
+    }
+
+    named(body: InstanceId): Span {
+        return this.demand.span(this.demand.bindings.nameNode(this.demand.at(body.position)));
     }
 
     returns(target: Target, callee: TypeId | null): boolean {
@@ -376,7 +394,7 @@ export class BodyEvidence implements Evidence {
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
         if (is<BuiltInTarget>(target)) {
             const lends = target.operation.effect.lends;
-            return new OriginPromise(lends ? null : 0, 0, null, lends ? target.operation.inputs.at(0) : readPassing);
+            return new OriginPromise(0, 0, null, lends ? target.operation.inputs.at(0) : readPassing, true);
         }
         return rowAt(this.promises(target, callee), position);
     }
@@ -402,9 +420,7 @@ export class BodyEvidence implements Evidence {
     form(): BodyForm {
         const self = this.self;
         if (self === null) return ordinaryForm;
-        const bindings: borrow<Bindings> = this.demand.bindings;
-        if (is<Id<InstanceKey>>(self)) return formOf(bindings, bindings.definition(this.demand.at(self.position)));
-        return formOf(bindings, this.demand.arrows.node(self));
+        return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
     }
 
     settles(type: TypeId): boolean {
@@ -419,9 +435,8 @@ export class BodyEvidence implements Evidence {
     mayFail(external: ExternalId): boolean { return this.rules(external).effects.mayFail; }
     independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
 
-    // No operation of the language replaces what an input refers to.
     replaces(target: Target, input: uint32): boolean {
-        if (is<BuiltInTarget>(target)) return false;
+        if (is<BuiltInTarget>(target)) return input === 0 && target.operation.replaces();
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
@@ -474,18 +489,20 @@ export class BodyEvidence implements Evidence {
         for (let position: uint32 = 0; position < inside.count(); position += 1) {
             const part = inside.at(position);
             const hook = this.demand.layouts.hook(this.headers, part);
-            if (hook !== null) methods.append(this.demand.required(new InstanceKey(hook, part, noArguments)));
+            if (hook !== null) methods.append(this.demand.required(new InstanceKey(hook, part, noArguments, null)));
         }
         return move(methods);
     }
 
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
-    element(type: TypeId): TypeId | null {
+    inside(type: TypeId): TypeId | null {
         const types = this.headers.types();
-        const kind = types.kind(type);
-        const at = insideAt(kind);
-        return at !== null && grows(kind) ? types.argument(type, at) : null;
+        const at = insideAt(types.kind(type));
+        return at === null ? null : types.argument(type, at);
+    }
+    element(type: TypeId): TypeId | null {
+        return grows(this.headers.types().kind(type)) ? this.inside(type) : null;
     }
     partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {

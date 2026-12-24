@@ -15,6 +15,8 @@ import type { Syntax } from "../syntax/tree.js";
 import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
+import { quotedClass } from "./ast-source.js";
+import { indexedName } from "./language.js";
 import { DeclaredType, Families, Family } from "./symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -79,12 +81,12 @@ export class Members {
     private groups: PairIndex;
     private families: List<Family>;
 
-    constructor(count: uint32) {
+    constructor() {
         this.constructors = new PairIndex();
         this.instances = new PairIndex();
         this.statics = new PairIndex();
         this.fields = new PairIndex();
-        this.counts = new Uint32Vector(count);
+        this.counts = new Uint32Vector(0xffff_ffff);
         this.slots = new PairIndex();
         this.groups = new PairIndex();
         this.families = createList<Family>();
@@ -176,7 +178,7 @@ export class Declarations {
 
     constructor(syntax: Syntax) {
         this.rows = new Arena<Declaration>();
-        this.members = new Members(syntax.definitionCount());
+        this.members = new Members();
         this.heads = new Heads(syntax);
     }
 
@@ -196,17 +198,33 @@ export class Declarations {
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);
             const prior = this.heads.declareNamedType(key, type);
-            if (syntax.fileOf(definition).parsed.unit().key().language()) this.heads.indexed = type;
+            if (syntax.fileOf(definition).parsed.unit().key().language()) {
+                const label = spelling(syntax, name);
+                if (label === indexedName) this.heads.indexed = type;
+                if (label === quotedClass) this.heads.arrow = type;
+            }
             if (prior !== null) return prior.owner;
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
         return this.heads.declare(syntax, key, id);
     }
 
+    // The definitions of a text of `code`. No name leads there.
+    append(this: mut<Declarations>, syntax: Syntax): void {
+        this.heads.extend(syntax.nameCount());
+        for (let position = this.rows.count(); position < syntax.definitionCount(); position += 1) {
+            const definition = syntax.definition(position);
+            const row = new Declaration(definition, definitionName(syntax, definition), null, syntax.definitionEnd(position));
+            const id = this.rows.add(row);
+            this.members.declare(syntax, id, row, this.heads.families);
+        }
+    }
+
     // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
     withdraw(this: mut<Declarations>, count: uint32): void {
         while (this.rows.count() > count) this.rows.pop();
         this.heads.indexed = null;
+        this.heads.arrow = null;
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {

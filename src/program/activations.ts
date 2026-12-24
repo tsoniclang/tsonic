@@ -1,80 +1,62 @@
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Table } from "../base/table.js";
-import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
-import { DeliveryKey, type InstanceKey } from "../core/key.js";
-import { chargeSpecialization } from "../diagnostics/dimensions.js";
+import type { EvaluationTarget } from "../core/call.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Keys } from "../instances/keys.js";
-import type { References } from "../instances/part.js";
-import type { Template } from "../instances/template.js";
-import { witness } from "../instances/witnesses.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
-import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { kindInterface } from "../types/domains.js";
 import type { TypedRows } from "../typing/body.js";
-import { DirectCall, FunctionReference, Required, Shown } from "../typing/expressions.js";
-import type { Selected } from "../typing/targets.js";
-import { bind, Methods, project, selectedKey } from "./applications.js";
-import { implementations } from "./deliveries.js";
-import { Decisions } from "./decisions.js";
+import { Required } from "../typing/expressions.js";
+import { bind } from "./applications.js";
 import type { Demand } from "./demand.js";
-import type { Shared } from "./instantiate.js";
-import { Applied, type Requests } from "./requests.js";
-import type { Proof, Templates } from "./templates.js";
-import { generic, written } from "./translation.js";
+import { Applied, AppliedRequests, type Requests, resultOf } from "./requests.js";
+import { Search } from "./search.js";
+import type { Templates } from "./templates.js";
+import type { Source } from "./translation.js";
+import type { Waiting } from "./waiting.js";
 
-// One application of a generic function, as its bodies see it.
+// One application of a generic function, with the requests that it contains.
 class Applying {
     readonly application: Applied;
-    readonly context: Specialization;
-    readonly proof: borrow<Proof, proof>;
-    // The requests that this application contains.
+    private readonly context: Specialization;
     private sites: PairIndex;
     private pending: IdList<Node>;
 
-    constructor(application: Applied, context: Specialization, proof: Proof) {
+    constructor(application: Applied, context: Specialization) {
         this.application = application;
         this.context = context;
-        this.proof = proof;
         this.sites = new PairIndex();
         this.pending = new IdList<Node>();
     }
 
     ask(this: mut<Applying>, targets: List<EvaluationTarget>): void {
         for (let i: uint32 = 0; i < rowCount(targets); i += 1) {
-            const site = rowAt(targets, i).fragment;
-            if (this.sites.insert(site.position, 0, 0) === null) this.pending.append(site);
+            const target = rowAt(targets, i);
+            // Nothing that runs here can come to another `code`.
+            if (!target.made) this.add(target.fragment);
         }
+    }
+
+    add(this: mut<Applying>, site: NodeId): void {
+        if (this.sites.insert(site.position, 0, 0) === null) this.pending.append(site);
     }
 
     // A required value has a body of its own, which can ask for others.
     next(this: mut<Applying>): NodeId | null { return this.pending.count() === 0 ? null : this.pending.pop(); }
 
-    // The class and the interface as this application sees them.
-    pair(headers: mut<Headers>, shown: DeliveryKey, reports: mut<Reports>): DeliveryKey | null {
-        const site = this.application.site;
-        const concrete = this.context.project(headers, shown.concrete, site, reports);
-        const seen = this.context.project(headers, shown.seen, site, reports);
-        return concrete === null || seen === null ? null : new DeliveryKey(concrete, seen);
-    }
-
-    // In the order of the source, so that an inner request comes before the one around it.
-    reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, rows: TypedRows, reports: mut<Reports>): boolean {
+    // In the order of the source, the function before its arrows.
+    reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<AppliedRequests>, rows: TypedRows, reports: mut<Reports>): boolean {
         const application = this.application;
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             if (!is<Required>(row.meaning) || this.sites.lookup(row.node.position, 0) === null) continue;
-            const type = this.context.project(headers, row.type, application.site, reports);
+            const type = this.context.project(headers, resultOf(rows, id), application.site, reports);
             if (type === null) return false;
-            inputs.applied(group, application, row.node, id, type);
+            inputs.add(group, application, row.node, type);
         }
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
             if (!this.reserve(headers, group, inputs, rowAt(rows.arrows, i).rows, reports)) return false;
@@ -83,128 +65,117 @@ class Applying {
     }
 }
 
-// Only applications reached from a closed selection can require a concrete answer.
+// Finds the closed applications of generic functions that ask for a value, and numbers their requests after those of the bodies.
+// For that it collects what the group and the program will need, in a set of instances that nobody keeps. Whatever it finds wrong is
+// found again by the group or the program.
 export class Activations {
-    private keys: Keys;
-    private sites: Table<InstanceKey, Span>;
+    private readonly inputs: borrow<Requests, inputs>;
+    private applied: AppliedRequests;
+    // The next request that this set has not followed. The sources come in the order in which their requests have numbers.
+    private next: uint32;
+    private search: origins<Search, bindings>;
 
-    constructor() {
-        this.keys = new Keys();
-        this.sites = new Table<InstanceKey, Span>();
+    constructor(bindings: Bindings, inputs: Requests, first: uint32) {
+        this.inputs = inputs;
+        this.applied = new AppliedRequests(inputs.end());
+        this.next = first;
+        this.search = new Search(bindings);
     }
 
-    private note(this: mut<Activations>, headers: Headers, bindings: Bindings, key: InstanceKey, site: Span): void {
-        if (!generic(bindings, headers, key.declaration) || !written(bindings, headers, key.declaration)) return;
-        const id = this.keys.intern(key);
-        if (id.position === this.sites.count()) this.sites.append(site);
+    finish(this: owned<Activations>): AppliedRequests {
+        const empty = new AppliedRequests(0);
+        const applied = move(this.applied);
+        this.applied = move(empty);
+        return move(applied);
     }
 
-    // Only a class that is seen through an interface in this application has functions that can be called there.
-    private delivered(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, pair: DeliveryKey, claim: NodeId,
-        site: Span): void {
-        const methods = implementations(bindings, headers, pair, claim);
-        for (let i: uint32 = 0; i < rowCount(methods); i += 1) this.note(headers, bindings, rowAt(methods, i), site);
-    }
-
-    private required(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, target: RequirementTarget, applying: Applying,
-        reports: mut<Reports>): boolean {
-        const site = applying.application.site;
-        let methods = new Methods(bindings, headers, applying.context, site);
-        const key = witness(methods, target, reports);
-        if (key === null) return false;
-        if (!is<SlotTarget>(key)) this.note(headers, bindings, key, site);
-        return true;
-    }
-
-    private shown(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, open: DeliveryKey, applying: Applying,
-        reports: mut<Reports>): boolean {
-        const site = applying.application.site;
-        const pair = applying.pair(headers, open, reports);
-        if (pair === null) return false;
-        const types = headers.types();
-        if (types.kind(pair.concrete).same(kindInterface) || types.open(pair.concrete)) return true;
-        const claim = headers.shows(pair.concrete, pair.seen, site, reports);
-        if (claim === null) {
+    // What the requests of this source need.
+    private operands(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
+        while (this.next < this.inputs.end()) {
+            const origin = this.inputs.at(this.next).origin;
+            if (!origin.owner.same(source.declaration)) break;
+            this.next += 1;
+            origin.lower(headers, this.search.demand, source.rows(), this.search.constants, reports);
             if (reports.stopped()) return false;
-            throw new Error("Missing claim for an applied interface");
-        }
-        this.delivered(headers, bindings, pair, claim, site);
-        return true;
-    }
-
-    // What an ordinary body selects. It has no requirement.
-    read(this: mut<Activations>, headers: mut<Headers>, rows: TypedRows, bindings: Bindings, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
-            const row = rows.expressions.at(rows.expressionAt(i));
-            const form = row.meaning;
-            if (!is<DirectCall | FunctionReference | Shown>(form)) continue;
-            const site = bindings.syntax().span(row.node);
-            if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
-            if (is<Shown>(form)) {
-                const pair = new DeliveryKey(rows.expressions.at(form.source).type, row.type);
-                const known = headers.types().kind(pair.concrete).same(kindInterface) || headers.types().open(pair.concrete);
-                if (known) continue;
-                this.delivered(headers, bindings, pair, form.head, site);
-                continue;
-            }
-            const target: borrow<Selected> = is<DirectCall>(form) ? form.target : form.target;
-            if (target.bound === null) this.note(headers, bindings, selectedKey(target), site);
-        }
-        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
-            if (!this.read(headers, rowAt(rows.arrows, i).rows, bindings, reports)) return false;
         }
         return true;
     }
 
-    // What the application contains of one template selects.
-    private follow(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, template: Template, applying: mut<Applying>,
+    // An initializer or a question. False if the work is refused, here and in the other operations.
+    fragment(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
+        if (!this.operands(headers, source, reports)) return false;
+        source.translate(headers, this.search.demand, this.search.constants, reports);
+        return !reports.stopped();
+    }
+
+    definition(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
+        return this.operands(headers, source, reports) && this.search.demand.reserveDefinition(headers, source.declaration, reports) !== null;
+    }
+
+    // Numbers the requests of one application, with those that they need.
+    private reserve(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, applying: mut<Applying>,
         reports: mut<Reports>): boolean {
-        const site = applying.application.site;
-        const shared: borrow<Shared> = applying.proof.shared;
-        const before = reports.findingCount();
-        let decisions = new Decisions(bindings, headers, applying.context, site);
-        const own = template.part(decisions, shared.constants, reports);
-        if (reports.stopped() || reports.findingCount() !== before) return false;
-        const references: borrow<References> = own === null ? template.whole.references : own.references;
-        const calls: borrow<IdList<InstanceKey>> = references.calls;
-        if (!reports.admitWork(chargeSpecialization, calls.count(), site)) return false;
-        for (let i: uint32 = 0; i < calls.count(); i += 1) {
-            const key = shared.applications.at(calls.at(i));
-            if (!generic(bindings, headers, key.declaration) || !written(bindings, headers, key.declaration)) continue;
-            const closed = project(headers, applying.context, key, site, reports);
-            if (closed === null) return false;
-            this.note(headers, bindings, closed, site);
+        const application = applying.application;
+        while (true) {
+            const node = applying.next();
+            if (node === null) break;
+            const inner = this.search.requests(headers, templates, application, node, reports);
+            if (reports.stopped()) return false;
+            // What is wrong in this one is found again by the group.
+            if (inner !== null) applying.ask(inner);
         }
-        for (let i: uint32 = 0; i < rowCount(references.requirements); i += 1) {
-            if (!this.required(headers, bindings, rowAt(references.requirements, i), applying, reports)) return false;
+        return applying.reserve(headers, group, this.applied, templates.sources.at(application.key.declaration).rows(), reports);
+    }
+
+    private apply(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, position: uint32,
+        reports: mut<Reports>): void {
+        const application = new Applied(this.search.demand.key(position), this.search.demand.requested(position));
+        const context = bind(headers, application.key, application.site, reports);
+        const requests = context === null ? null : this.search.requests(headers, templates, application, null, reports);
+        if (context === null || requests === null) return;
+        let applying = new Applying(application, context);
+        applying.ask(requests);
+        this.reserve(headers, group, templates, applying, reports);
+    }
+
+    // The text of one `code`, and the requests that it needs.
+    private text(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: Waiting,
+        reports: mut<Reports>): boolean {
+        const applied = waiting.application;
+        if (applied === null) return this.operands(headers, templates.sources.at(waiting.owner), reports);
+        const context = bind(headers, applied.key, applied.site, reports);
+        if (context === null) return false;
+        let applying = new Applying(applied, context);
+        applying.add(waiting.place);
+        return this.reserve(headers, group, templates, applying, reports);
+    }
+
+    // The texts of a round, in this order.
+    texts(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: List<Waiting>,
+        reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+            if (!this.text(headers, group, templates, rowAt(waiting, i), reports)) return false;
         }
-        for (let i: uint32 = 0; i < references.deliveries.count(); i += 1) {
-            const open = shared.deliveries.at(references.deliveries.at(i));
-            if (!this.shown(headers, bindings, open, applying, reports)) return false;
-        }
-        applying.ask(references.evaluations);
         return true;
     }
 
-    expand(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>,
-        templates: mut<Templates>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < this.keys.count(); i += 1) {
-            const key = this.keys.at(i);
-            const site: Span = this.sites.at(new Id<InstanceKey>(i));
-            if (!templates.require(group.bindings, headers, key.declaration, reports)) return false;
-            const context = bind(headers, key, site, reports);
-            if (context === null) return false;
-            const proof = templates.at(key.declaration);
-            let applying = new Applying(new Applied(key, site, inputs.end()), context, proof);
-            if (!this.follow(headers, group.bindings, proof.template(key.declaration), applying, reports)) return false;
-            while (true) {
-                const operand = applying.next();
-                if (operand === null) break;
-                if (!this.follow(headers, group.bindings, proof.operand(operand), applying, reports)) return false;
-            }
-            const rows: borrow<TypedRows> = templates.sources.at(key.declaration).rows();
-            if (!applying.reserve(headers, group, inputs, rows, reports)) return false;
+    expand(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): boolean {
+        while (true) {
+            const position = this.search.next(headers, templates, reports);
+            if (position === null) break;
+            this.apply(headers, group, templates, position, reports);
         }
-        return true;
+        return !reports.stopped();
+    }
+
+    // Also what only a claim of a thread asks for. The program has these methods too, and it checks what earlier groups had.
+    expandAll(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, earlier: List<Applied>,
+        reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < rowCount(earlier); i += 1) {
+            const row = rowAt(earlier, i);
+            this.search.demand.review(row.key, row.site, reports);
+        }
+        while (this.expand(headers, group, templates, reports)) if (!this.search.answer(headers, reports)) break;
+        return !reports.stopped();
     }
 }

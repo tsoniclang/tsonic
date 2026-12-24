@@ -14,17 +14,17 @@ import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kin
     kindRegExp, kindMatch, kindSequence, kindCallable, kindUInt8, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared, builtMap, builtSet, builtRegExp,
-    builtGet, builtHalves } from "../types/operations.js";
+    builtGet, builtHalves, builtReplaceValue } from "../types/operations.js";
 import { isKey, passing } from "../types/keys.js";
 import { explicitCopy, supportsCopy, implicitCopy } from "../types/relations.js";
 import { ownedPassing, ParameterList, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
+import { Arrival, type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { unknownName } from "./missing.js";
-import { type Form, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
+import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
     shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
     shapeSlice, shapeKey, shapePattern, shapeMatch, shapeMatches, shapeRewriter } from "./offers.js";
 import { resolve } from "./static.js";
@@ -246,6 +246,13 @@ function inputAt(work: Work, position: uint32): Destination {
     return input;
 }
 
+// What was known of the value in the place. Nothing is known of the new one.
+function replaced(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, place: ExpressionId, reports: mut<Reports>): TypeId | null {
+    const view = context.flow.current(rows, place);
+    context.flow.exclusive(rows, place, context.bindings.syntax().span(node), reports);
+    return view;
+}
+
 // An operation with its receiver. The values that it takes come later.
 export class ResourceUse implements ImplicitlyCopyable {
     private readonly work: Work;
@@ -262,6 +269,12 @@ export class ResourceUse implements ImplicitlyCopyable {
         this.type = type;
         this.result = result;
         this.receiver = receiver;
+    }
+
+    // `replace(place, value)`. `type` is the type of the place.
+    static replacing(type: TypeId): ResourceUse {
+        const input = Destination.builtIn(type);
+        return new ResourceUse(new Work(builtReplaceValue, new Expected(input, input)), null, type, type, null);
     }
 
     // `new RegExp(text, flags)`.
@@ -313,12 +326,15 @@ export class ResourceUse implements ImplicitlyCopyable {
         const base = rows.expressions.at(target.receiver);
         const types = context.headers.types();
         const site = context.bindings.syntax().span(base.node);
-        const copying = target.offer.form.operation.same(builtResize) ? explicitCopy : target.offer.form.operation.same(builtGet) ? implicitCopy : null;
-        if (copying !== null && !supportsCopy(types, valueIn(types, base.type), copying, reports, site)) {
-            if (!reports.stopped()) reports.report(Finding.plain(issueCAP04, site, null));
+        const operation = target.offer.form.operation;
+        const copying = operation.same(builtResize) ? explicitCopy : operation.same(builtGet) ? implicitCopy : null;
+        const copies = copying === null || supportsCopy(types, valueIn(types, base.type), copying, reports, site);
+        if (reports.stopped()) return null;
+        if (!copies && operation.same(builtResize)) {
+            reports.report(Finding.plain(issueCAP04, site, null));
             return null;
         }
-        return ResourceUse.of(context, target.offer, new Subject(base.type, base.node, target.receiver), reports);
+        return ResourceUse.of(context, copies ? target.offer : looking, new Subject(base.type, base.node, target.receiver), reports);
     }
 
     // A member of a value whose call names a number type.
@@ -389,8 +405,8 @@ export class ResourceUse implements ImplicitlyCopyable {
         const id = shown(context, rows, grant, place.value, reports);
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)
-            || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) return null;
-        return id;
+            || !grant.accepts(context, rows, value, reports)) return null;
+        return mode.mutable() || settled(context, rows, id, reports) ? id : null;
     }
 
     // The last written input comes first in `given`.
@@ -413,9 +429,13 @@ export class ResourceUse implements ImplicitlyCopyable {
             else inputs.append(id);
         }
         if (!sound || reports.stopped() || (work.operation.effect.lends && !inside(context, rows, node, inputs, reports))) return null;
-        const last = written === 0 ? null : inputAt(work, written - 1).type;
+        const view = work.operation.replaces() ? replaced(context, rows, node, inputs.at(0), reports) : null;
+        const last = written === 0 ? null : new Arrival(inputAt(work, written - 1).type, view);
         const call = rows.resource(work.operation, this.type, inputs, last);
-        return rows.expression(node, this.result, call);
+        const result = rows.expression(node, this.result, call);
+        // A function that can change a capture stays one.
+        if (work.operation.replaces() && rows.changes(inputs.at(0))) rows.change(result);
+        return result;
     }
 }
 

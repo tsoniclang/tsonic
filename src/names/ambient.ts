@@ -1,7 +1,7 @@
 import type { Id } from "../base/id.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { issueLINK02, issueLINK09, issueLINK10 } from "../diagnostics/codes.js";
+import { issueLINK09, issueLINK10 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -95,7 +95,7 @@ export type AmbientMatch = Targets | AmbientConflict | AmbientOmission | Ambient
 // Null if another place has the finding.
 export function ambientFinding(match: AmbientMatch, span: Span, name: string): Finding | null {
     if (is<Targets>(match) || is<AmbientFailure>(match)) return null;
-    if (is<AmbientConflict>(match)) return Finding.named(issueLINK02, span, name, match.second.place);
+    if (is<AmbientConflict>(match)) return Finding.ambiguous(span, name, null, match.second.place);
     if (is<AmbientOmission>(match)) return Finding.unavailable(issueLINK10, span, name, match.reason);
     return Finding.named(issueLINK09, span, match.module.specifier, match.module.place);
 }

@@ -1,0 +1,362 @@
+{
+  "rules": [
+    {
+      "rule": "a library sees one order, whatever the compiler has met first",
+      "cases": [
+        {
+          "name": "all-kinds-in-a-union",
+          "library": true,
+          "source": [
+            "class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<string | (int32 | string)[] | Key<int32> | { b: int32 } | boolean | null | uint8[2] | uint8[] | float64 | { a: string } | { a: int32, b: string } | Map<string, int32> | uint8[1] | (int32 | null)[] | { a: int32 } | uint64 | float32 | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "(boolean | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | float32 | float64 | string | [uint8 * 1] | [uint8 * 2] | [uint8] | [(int32 | null)] | [(int32 | string | )] | map string to int32 | { a: int32, } | { a: string, } | { a: int32, b: string, } | { b: int32, } | class with 1 | null)"
+            }
+          ]
+        },
+        {
+          "name": "turned-source-gives-the-same",
+          "library": true,
+          "source": [
+            "type One = { x: string | int32[] | { z: int32, a: string } | null, a: { b: uint8 | boolean } };",
+            "type Two = { a: { b: boolean | uint8 }, x: null | { a: string, z: int32 } | int32[] | string };",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<One>()) + \"\\n\" + text(ast<Two>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ a: { b: (boolean | uint8 | ), }, x: (string | [int32] | { a: string, z: int32, } | null), }\n{ a: { b: (boolean | uint8 | ), }, x: (string | [int32] | { a: string, z: int32, } | null), }"
+            }
+          ]
+        },
+        {
+          "name": "arguments-that-nothing-shows",
+          "library": true,
+          "source": [
+            "class Key<T> { n: T[]; constructor() { this.n = []; } }",
+            "class Hidden<T> { private inside: Key<T>; n: int32; constructor() { this.inside = new Key<T>(); this.n = 1; } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<Key<string> | Key<int32> | Key<boolean>>()));",
+            "const count: uint32 = comptime(members(ast<Hidden<string> | Hidden<int32>>()));",
+            "function members(type: TypeAst): uint32 { return is<UnionType>(type) ? type.members.count : 0; }",
+            "export function run(): string { return shown + `${count}`; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "(class with 1 | class with 1 | class with 1 | )2" }]
+        },
+        {
+          "name": "equal-part-of-a-kind-that-is-not-shown",
+          "library": true,
+          "source": [
+            "class Pair<A, B> { b: B[]; constructor(b: owned<B[]>) { this.b = move(b); } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<Pair<Task<string>, string> | Pair<Task<string>, int32>>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "(class with 1 | class with 1 | )" }]
+        },
+        {
+          "name": "static-arguments-by-value",
+          "library": true,
+          "source": [
+            "class Vec<N extends comptime<int32>> { n: int32; constructor() { this.n = N; } }",
+            "class Flag<B extends comptime<boolean>> { n: int32[]; constructor() { this.n = []; } }",
+            "function place<T>(union: TypeAst): string {",
+            "    const one = ast<T[]>();",
+            "    if (!is<UnionType>(union) || !is<ListType>(one)) return \"?\";",
+            "    for (let position: uint32 = 0; position < union.members.count; position += 1) if (union.members[position].same(one.element)) return `${position}`;",
+            "    return \"none\";",
+            "}",
+            "const numbers: string = comptime(place<Vec<-2>>(ast<Vec<3> | Vec<-2> | Vec<0>>()) + place<Vec<0>>(ast<Vec<3> | Vec<-2> | Vec<0>>()) + place<Vec<3>>(ast<Vec<3> | Vec<-2> | Vec<0>>()));",
+            "const flags: string = comptime(place<Flag<true>>(ast<Flag<true> | Flag<false>>()));",
+            "export function run(): string { return numbers + flags; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "0121" }]
+        },
+        {
+          "name": "members-without-an-order-1",
+          "library": true,
+          "source": [
+            "class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<Key<int32> | Key<Task<int32>> | Key<string>>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Key<int32> | Key<Task<int32>> | Key<stri…",
+              "start": 175,
+              "end": 218,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32."
+            }
+          ]
+        },
+        {
+          "name": "members-without-an-order-2",
+          "library": true,
+          "source": [
+            "class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<Key<string> | Key<Task<int32>> | Key<int32>>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Key<string> | Key<Task<int32>> | Key<int…",
+              "start": 175,
+              "end": 218,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32."
+            }
+          ]
+        },
+        {
+          "name": "members-without-an-order-in-a-record",
+          "library": true,
+          "source": [
+            "class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<{ a: string, b: (Key<Task<int32>> | Key<int32>)[] }>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{ a: string, b: (Key<Task<int32>> | Key<…",
+              "start": 175,
+              "end": 226,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field b, element."
+            }
+          ]
+        },
+        {
+          "name": "arguments-that-no-order-reaches",
+          "library": true,
+          "source": [
+            "class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count(type: TypeAst): uint32 { return is<UnionType>(type) ? type.members.count : 0; }",
+            "export function run(): uint32 { return comptime(count(ast<Other<Key<Task<int32>> | Key<int32>> | Key<string>>())); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "function-types-that-differ-in-how-they-take-an-input",
+          "library": true,
+          "source": [
+            "class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Read = (x: int32[]) => void;",
+            "type Take = (x: owned<int32[]>) => void;",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<Key<Read> | Key<Take>>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Key<Read> | Key<Take>",
+              "start": 250,
+              "end": 271,
+              "related": [],
+              "spelling": "Key<(int32[]) => void> | Key<(owned<int32[]>) => void>",
+              "reason": "Its members Key<(int32[]) => void> and Key<(owned<int32[]>) => void> have no order. They differ in the type arguments (int32[]) => void and (owned<int32[]>) => void."
+            }
+          ]
+        },
+        {
+          "name": "one-name-in-two-modules",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "d.ts",
+              "logical": "d.ts",
+              "path": "src/d.ts",
+              "text": ["export class Key<T> { b: T[]; constructor() { this.b = []; } }"]
+            },
+            {
+              "instance": "app",
+              "module": "c.ts",
+              "logical": "c.ts",
+              "path": "src/c.ts",
+              "text": ["export class Key<T> { a: T[]; constructor() { this.a = []; } }"]
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { Key as One } from \"./d.ts\";",
+                "import { Key as Two } from \"./c.ts\";",
+                "function first(type: TypeAst): string {",
+                "    if (!is<UnionType>(type)) throw new Error(\"another kind\");",
+                "    let all = \"\";",
+                "    for (const member of type.members) {",
+                "        const inner = ast(member);",
+                "        if (!is<ClassType>(inner)) throw new Error(\"no class\");",
+                "        all += inner.fields[0].name;",
+                "        const values = ast(inner.fields[0].type);",
+                "        if (is<ListType>(values)) {",
+                "            const element = ast(values.element);",
+                "            if (is<BasicType>(element)) all += \" \" + element.name;",
+                "        }",
+                "        all += \";\";",
+                "    }",
+                "    return all;",
+                "}",
+                "const shown: string = comptime(first(ast<One<int32> | Two<string> | Two<int32>>()));",
+                "export function run(): string { return shown; }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a int32;a string;b int32;" }]
+        },
+        {
+          "name": "file-for-one-target-has-the-place-of-its-module",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "d.js.ts",
+              "logical": "d.ts",
+              "path": "src/d.js.ts",
+              "text": ["export class Key { b: int32; constructor() { this.b = 1; } }"]
+            },
+            {
+              "instance": "app",
+              "module": "d.ts",
+              "form": true,
+              "logical": "d.ts",
+              "path": "src/d.ts",
+              "text": ["export class Key { b: int32; constructor() { this.b = 2; } }"]
+            },
+            {
+              "instance": "app",
+              "module": "d.a.ts",
+              "logical": "d.a.ts",
+              "path": "src/d.a.ts",
+              "text": ["export class Key { x: int32; constructor() { this.x = 1; } }"]
+            },
+            {
+              "instance": "app",
+              "module": "d.m.ts",
+              "logical": "d.m.ts",
+              "path": "src/d.m.ts",
+              "text": ["export class Key { m: int32; constructor() { this.m = 1; } }"]
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { Key as One } from \"./d.ts\";",
+                "import { Key as Two } from \"./d.a.ts\";",
+                "import { Key as Three } from \"./d.m.ts\";",
+                "function first(type: TypeAst): string {",
+                "    if (!is<UnionType>(type)) throw new Error(\"another kind\");",
+                "    let all = \"\";",
+                "    for (const member of type.members) {",
+                "        const inner = ast(member);",
+                "        if (!is<ClassType>(inner)) throw new Error(\"no class\");",
+                "        all += inner.fields[0].name;",
+                "        const values = ast(inner.fields[0].type);",
+                "        if (is<ListType>(values)) {",
+                "            const element = ast(values.element);",
+                "            if (is<BasicType>(element)) all += \" \" + element.name;",
+                "        }",
+                "        all += \";\";",
+                "    }",
+                "    return all;",
+                "}",
+                "const shown: string = comptime(first(ast<One | Two | Three>()));",
+                "export function run(): string { return shown; }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "x;m;b;" }]
+        }
+      ]
+    }
+  ]
+}

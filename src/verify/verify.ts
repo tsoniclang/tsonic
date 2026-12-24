@@ -2,6 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { Fillers } from "../core/fillers.js";
 import { Place, type Step } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
 import { Facts, Verified } from "../core/verified.js";
@@ -11,10 +12,12 @@ import type { Region } from "../flow/regions.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import { Course } from "./course.js";
+import { conditionsOf } from "./conditions.js";
+import { askRight, Course } from "./course.js";
 import { bodyOf } from "./demands.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
+import { Fallible } from "./fallible.js";
 import { Forward } from "./forward.js";
 import type { Handover } from "./handover.js";
 import { type Journal, Misuse } from "./journal.js";
@@ -83,7 +86,7 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
 function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): boolean {
     if (!lends(course.body, course.evidence)) return true;
     let rule = new Loans(course, owners.records.scopes, handover, owners.fallible, suppliers);
-    let walk = new Forward<Region, Support>(course.body);
+    let walk = new Forward<Region, Support>(course.body, owners.conditions);
     return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
 }
 
@@ -91,7 +94,7 @@ function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, han
 function checkSuspensions(course: Course, owners: Ownership, reports: mut<Reports>): Survivors | null {
     if (!waits(course.body)) return new Survivors(course.body);
     let rule = new Suspension(course, owners.records, owners.fallible);
-    let walk = new Forward<Slot, Mark>(course.body);
+    let walk = new Forward<Slot, Mark>(course.body, owners.conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     if (!clean(rule.journal, reports)) return null;
@@ -103,9 +106,13 @@ function checkSuspensions(course: Course, owners: Ownership, reports: mut<Report
 
 // The places that the facts name and that the body does not have yet. Null if there are no facts.
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
-    const suppliers = new Suppliers(course.body);
-    let rule = new Ownership(course, suppliers);
-    let walk = new Forward<Subject, State>(course.body);
+    const fillers = new Fillers(course.body.rows);
+    const conditions = conditionsOf(course, fillers, reports);
+    if (conditions === null) return null;
+    const suppliers = new Suppliers(course.body.rows, fillers);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions, fillers);
+    let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     const owned = clean(rule.records.journal, reports);
@@ -135,7 +142,7 @@ export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, 
     let facts = new Facts();
     const owner = bodyOf(handover.owner);
     facts.fails = effects.fails(owner);
-    const places = analyse(new Course(body, effects, evidence, false), handover, facts, reports);
+    const places = analyse(new Course(body, effects, evidence, askRight), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);
     return new Verified(move(body), move(facts));
