@@ -46,6 +46,105 @@
       ]
     },
     {
+      "rule": "a comparison pays up to the first unit that differs",
+      "cases": [
+        {
+          "name": "differs-at-unit-63",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "accepted": true
+        },
+        {
+          "name": "differs-at-unit-63-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 13 },
+          "limited": { "dimension": "evaluationSteps", "used": 13, "requested": "1" }
+        },
+        {
+          "name": "differs-at-unit-64",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 15 },
+          "accepted": true
+        },
+        {
+          "name": "differs-at-unit-64-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "limited": { "dimension": "evaluationSteps", "used": 14, "requested": "1" }
+        },
+        {
+          "name": "one-text-ends-at-unit-63",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "accepted": true
+        },
+        {
+          "name": "one-text-ends-at-unit-63-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 13 },
+          "limited": { "dimension": "evaluationSteps", "used": 13, "requested": "1" }
+        },
+        {
+          "name": "equal-up-to-unit-64",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 15 },
+          "accepted": true
+        },
+        {
+          "name": "equal-up-to-unit-64-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "limited": { "dimension": "evaluationSteps", "used": 14, "requested": "1" }
+        },
+        {
+          "name": "end-of-the-text-differs-at-unit-64",
+          "source": "function f(): boolean { const a = \"xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.endsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 15 },
+          "accepted": true
+        },
+        {
+          "name": "end-of-the-text-differs-at-unit-64-and-one-step-less",
+          "source": "function f(): boolean { const a = \"xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.endsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "limited": { "dimension": "evaluationSteps", "used": 14, "requested": "1" }
+        },
+        {
+          "name": "order-at-unit-64",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.compare(b) < 0; } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 16 },
+          "accepted": true
+        },
+        {
+          "name": "order-at-unit-64-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.compare(b) < 0; } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 15 },
+          "limited": { "dimension": "evaluationSteps", "used": 15, "requested": "1" }
+        },
+        {
+          "name": "many-comparisons-that-end-at-once",
+          "source": [
+            "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
+            "function f(): uint32 { const s = long(); let k: uint32 = 0; const t = \"y\" + s; for (let i: int32 = 0; i < 20000; i += 1) if (s.compare(t) < 0) k += 1; return k; }",
+            "export const total: uint32 = f();"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
       "rule": "a join pays for the texts and the separators between them",
       "cases": [
         {
