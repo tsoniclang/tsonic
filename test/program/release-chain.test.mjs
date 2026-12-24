@@ -15,13 +15,18 @@ function chain(count) {
     return projectOf({ source: classes.join("\n") + "\nexport function run(): void { " + uses.join(" ") + " }", library: true });
 }
 
-// The smallest limit with which the project is checked.
+// The smallest limit with which the project is checked. Nothing but this limit may refuse it.
 function workOf(project) {
+    const passes = (work) => {
+        const { program, limit } = api.checkSource(build(api, { ...project, limits: { ...project.limits, work } }));
+        if (program === null) assert.equal(limit?.dimension, "work");
+        return program !== null;
+    };
     let low = 0, high = 1 << 24;
+    assert.ok(passes(high));
     while (low < high) {
         const work = (low + high) >>> 1;
-        const { program } = api.checkSource(build(api, { ...project, limits: { ...project.limits, work } }));
-        if (program === null) low = work + 1; else high = work;
+        if (passes(work)) high = work; else low = work + 1;
     }
     return low;
 }
