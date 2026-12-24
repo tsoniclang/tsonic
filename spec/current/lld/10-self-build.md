@@ -52,6 +52,6 @@ Equal generations do not prove that the output is right. A fault that both the c
 
 ## 4. Measurement
 
-`test/projects/run.mjs time` measures check and emission of `compilers/backend` with the released and the current compiler, each in a process of its own, and `scale` measures how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
+The commands of `test/projects/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
 
 A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).
