@@ -102,8 +102,19 @@ export class Quotes implements ImplicitlyCopyable {
 }
 
 // From the types of a template to those of an instance.
-export interface TypeMap {
-    type(id: TypeId): TypeId;
+export class ClosedTypes {
+    private rows: PairIndex;
+
+    constructor() { this.rows = new PairIndex(); }
+
+    has(id: TypeId): boolean { return this.rows.lookup(id.position, 0) !== null; }
+    add(this: mut<ClosedTypes>, id: TypeId, type: TypeId): void { this.rows.insert(id.position, 0, type.position); }
+
+    type(id: TypeId): TypeId {
+        const type = this.rows.lookup(id.position, 0);
+        if (type === null) throw new Error("Missing type of an arrow");
+        return new Id<TypeRow>(type);
+    }
 }
 
 // The terms of one quotation when they get other numbers.
@@ -124,11 +135,6 @@ class Moved {
         if (is<Written>(term)) return new Written(term.value, type);
         return new Named(term.name, this.id(term.first), term.second === null ? null : this.id(term.second), type);
     }
-}
-
-class SameTypes implements TypeMap {
-    constructor() {}
-    type(id: TypeId): TypeId { return id; }
 }
 
 // The rows of one body, or those of all calls. Their types can be open.
@@ -177,15 +183,29 @@ export class Quotations {
         }
     }
 
-    // A quotation of another table, with other types.
-    close(this: mut<Quotations>, source: Quotations, id: QuotationId, map: TypeMap): QuotationId {
+    // The same quotation of another table.
+    take(this: mut<Quotations>, source: Quotations, id: QuotationId): QuotationId {
         const quotation = source.at(id);
         let inputs = new IdList<TypeRow>();
-        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) inputs.append(map.type(source.input(quotation, position)));
+        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) inputs.append(source.input(quotation, position));
         const start = this.terms.count();
         const moved = new Moved(quotation.firstTerm, start);
         for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
             const term = source.term(new Id<Term>(position));
+            this.write(moved.term(term, termType(term)));
+        }
+        return this.add(quotation.place, inputs, start);
+    }
+
+    // The same quotation of this table once more, with the types of an instance.
+    close(this: mut<Quotations>, id: QuotationId, map: ClosedTypes): QuotationId {
+        const quotation = this.at(id);
+        let inputs = new IdList<TypeRow>();
+        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) inputs.append(map.type(this.input(quotation, position)));
+        const start = this.terms.count();
+        const moved = new Moved(quotation.firstTerm, start);
+        for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
+            const term = this.term(new Id<Term>(position));
             this.write(moved.term(term, map.type(termType(term))));
         }
         return this.add(quotation.place, inputs, start);
@@ -219,15 +239,24 @@ export class QuotedArguments {
         return quotes;
     }
 
-    // A second call with the same key would give the same rows.
-    keep(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, source: Quotations, quotes: Quotes): void {
+    // The next rows are those of this key. False if it has rows: a second call with the same key would give the same ones.
+    private reserve(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, quotes: Quotes): boolean {
         const next = this.receivers.count();
         const receiver = this.receivers.insert(quotes.place.position, owner === null ? 0 : owner.position + 1, next) ?? next;
-        if (this.calls.insert(receiver, actuals.domain, rowCount(this.quotes)) !== null) return;
-        const first = new Id<Quotation>(this.rows.count());
-        for (let i: uint32 = 0; i < quotes.count; i += 1) {
-            this.rows.close(source, new Id<Quotation>(quotes.first.position + i), new SameTypes());
-        }
-        appendRow(this.quotes, new Quotes(quotes.place, first, quotes.count));
+        if (this.calls.insert(receiver, actuals.domain, rowCount(this.quotes)) !== null) return false;
+        appendRow(this.quotes, new Quotes(quotes.place, new Id<Quotation>(this.rows.count()), quotes.count));
+        return true;
+    }
+
+    // What a call in a checked body gives.
+    keep(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, source: Quotations, quotes: Quotes): void {
+        if (!this.reserve(owner, actuals, quotes)) return;
+        for (let i: uint32 = 0; i < quotes.count; i += 1) this.rows.take(source, new Id<Quotation>(quotes.first.position + i));
+    }
+
+    // What the same call gives in an instance of the function around it.
+    close(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, quotes: Quotes, map: ClosedTypes): void {
+        if (!this.reserve(owner, actuals, quotes)) return;
+        for (let i: uint32 = 0; i < quotes.count; i += 1) this.rows.close(new Id<Quotation>(quotes.first.position + i), map);
     }
 }
