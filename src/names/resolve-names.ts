@@ -17,12 +17,13 @@ import { Parts } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { ArrayType, GroupedType, TypeApplication, TypeParameter, TypeSequence } from "../syntax/type-syntax.js";
 import { ambientType, ambientValue, missingValue, unknownName } from "./ambient-names.js";
 import type { CoreDeclaration } from "./core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { distinctFields, namesFields } from "./fields.js";
+import { boundCount, requiredOf } from "./arguments.js";
 import { parameters, typeNames, typeParameters } from "./inputs.js";
 import type { Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
@@ -148,7 +149,7 @@ export class Resolver {
         const syntax: borrow<Syntax> = this.syntax;
         const data = syntax.production(site);
         if (!is<Identifier>(data) || !data.role.same(typeNameRole) || this.rows.inputs.wildcard(site) !== null) return;
-        if (binder !== null && syntax.childCount(binder) !== 2) return;
+        if (binder !== null && boundCount(syntax, binder) !== 1) return;
         const written = pointed(syntax.spelling(site, data));
         if (written !== null) {
             const constant = new BehindModule(this.syntax, this.links, this.declared.heads).constant(site, written);
@@ -177,7 +178,7 @@ export class Resolver {
     private argumentsOf(this: mut<Resolver>, owner: DeclarationId, list: NodeId, formal: NodeId | null,
         offset: uint32): void {
         const count = this.syntax.childCount(list);
-        if (formal !== null && count !== this.syntax.childCount(formal) + offset) return;
+        if (formal !== null && (count > this.syntax.childCount(formal) + offset || count < requiredOf(this.syntax, formal) + offset)) return;
         for (let index = offset; index < count; index += 1) {
             const binder = formal === null ? null : this.syntax.child(formal, index - offset);
             const site = this.syntax.child(list, index);
@@ -491,6 +492,11 @@ export class Resolver {
             this.patternCall = site;
             this.patternEnd = this.syntax.subtreeEnd(site);
         } else if (is<TypeApplication>(data)) this.wildcards(site, data.inputs);
+        else if (is<TypeParameter>(data)) {
+            // A default stands where an argument for the parameter can stand.
+            if (data.defaultType !== null) this.candidate(owner, data.defaultType.of(site), site);
+            return true;
+        }
         else if (is<ArrayType>(data)) this.array(owner, site, data);
         else if (is<TypeSequence>(data)) {
             if (data.role.same(sequenceTypeArguments)) this.typeArguments(owner, site);

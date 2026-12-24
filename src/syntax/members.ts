@@ -121,7 +121,7 @@ export class Members {
         events: mut<Completions>, reports: mut<Reports>): boolean {
         const head = new Children(events, mark.first).at(mark.prefix.slot);
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(mark.first) : null;
-        if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
+        if (types !== null && !typeParameters(this.scanner, events, false, reports)) return false;
         if (!this.scanner.kind().same(tokenLParen)) {
             const prefix = this.scanner.kind().same(tokenOther) && this.scanner.start() === name.end();
             return failure(this.scanner, reports, "LParen", prefix ? "BindingName" : "Parameters");

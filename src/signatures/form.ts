@@ -105,6 +105,10 @@ class Forms {
         if (shape === null || shapes === null) {
             if (shape !== null || shapes !== null) return false;
         } else if (!this.same(sides, shape, shapes, site)) return false;
+        if (bounds.hasDefault(owner, slot) !== bounds.hasDefault(other, slot)) return false;
+        const own = bounds.defaultType(owner, slot);
+        const others = bounds.defaultType(other, slot);
+        if (own !== null && others !== null && !this.same(sides, own, others, site)) return false;
         return bounds.threadBound(owner, slot, sendable) === bounds.threadBound(other, slot, sendable)
             && bounds.threadBound(owner, slot, shareable) === bounds.threadBound(other, slot, shareable)
             && (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null);

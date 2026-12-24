@@ -183,7 +183,7 @@ export type { Shape } from "shapes";
 export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
-type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;    // not built
+type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;
 type Ranks<F extends typefn<[Shape & Copyable, _]>> = F<Row, int32>;    // not built
 type Scales<F extends typefn<[int32 | float64]>> = F<int32>;    // not built
 export type Row = { name: string, sizes: int32[2][], next: Row | null };
@@ -215,7 +215,7 @@ export class Box<T> implements Shape, Table<T> {
 }
 
 interface Shape<T> { area(this: mut<this>, scale: float64): T; }
-interface Sized<T = float64> { size(): T; }    // not built
+interface Sized<T = float64> { size(): T; }
 ```
 
 ```ts

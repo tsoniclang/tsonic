@@ -3,7 +3,7 @@ import { is, move, Error, type origins, type borrow, type mut, type owned, type 
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, OpenFunction, type Header } from "./publication.js";
-import { definitionName, spelling, type DeclarationList, type DeclarationId } from "../names/declaration.js";
+import { definitionName, spelling, type DeclarationId } from "../names/declaration.js";
 import { ComputedFunction, Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
 import { StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../types/type-rows.js";
@@ -21,7 +21,7 @@ import type { Application } from "./kinds.js";
 import { checkShapes } from "./shape-bounds.js";
 import { declareNumbers } from "./numeric-bounds.js";
 import { declareLayouts, declareRecords } from "./origin-paths.js";
-import { typeOrder } from "../names/type-order.js";
+import { typeOrder, type TypeStep } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
 import { suspensionOf } from "../syntax/production.js";
@@ -32,12 +32,13 @@ import type { RulesId } from "../source/external.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
-import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
-    type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
+import { ConstantAnswer, defaultPart, domainPart, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
+    type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer } from "./inputs.js";
 import { Witnesses } from "./interfaces.js";
 import { CallableOrigins } from "./origins.js";
 import { provide } from "./provided.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "./results.js";
+import { expectDefaults, formDefaults } from "./defaults.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
@@ -69,7 +70,7 @@ export class HeaderTasks {
         return this.signatures;
     }
 
-    declare(this: mut<HeaderTasks>, bindings: Bindings, order: DeclarationList, reports: mut<Reports>): boolean {
+    declare(this: mut<HeaderTasks>, bindings: Bindings, order: List<TypeStep>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -83,13 +84,20 @@ export class HeaderTasks {
                 if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) return false;
             }
         }
+        expectDefaults(bindings, order, this.table);
         // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
         if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;
-        for (let position: uint32 = 0; position < order.count(); position += 1) {
-            const id = order.at(position);
+        for (let position: uint32 = 0; position < rowCount(order); position += 1) {
+            const step = rowAt(order, position);
+            const id = step.declaration;
+            if (step.defaults) {
+                if (!this.inputs.defaults(bindings, id, reports)) return false;
+                if (!this.inputs.waitsForDefaults(id) && !formDefaults(bindings, id, this.table, this.signatures, reports)) return false;
+                continue;
+            }
             if (!this.inputs.domains(bindings, id, reports)) return false;
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(bindings, id, this.table, reports)) return false;
             if (!is<TypeAlias>(syntax.production(bindings.definition(id)))) continue;
@@ -275,8 +283,9 @@ export class HeaderTasks {
 
     private resume(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
         const subject = this.inputs.subject(key);
-        const id = ownerOf(subject);
-        if (is<BinderDomain>(subject)) return this.signatures.declareKinds(bindings, id, this.table, reports);
+        const id = subject.declaration;
+        if (subject.part.same(domainPart)) return this.signatures.declareKinds(bindings, id, this.table, reports);
+        if (subject.part.same(defaultPart)) return formDefaults(bindings, id, this.table, this.signatures, reports);
         return this.form(bindings, id, reports) && this.collectContracts(bindings, id, reports);
     }
 

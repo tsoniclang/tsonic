@@ -46,6 +46,36 @@
           "accepted": true
         },
         {
+          "name": "same-default",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<T, U = T> = T | U | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<K, V = K> = K | V | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-default",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<T = int32> = T | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<T = string> = T | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 12, "end": 13, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 12, "end": 13 }] }]
+        },
+        {
+          "name": "default-on-one-side",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<T = int32> = T | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<T> = T | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 12, "end": 13, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 12, "end": 13 }] }]
+        },
+        {
           "name": "alias-with-parameter",
           "library": true,
           "modules": [

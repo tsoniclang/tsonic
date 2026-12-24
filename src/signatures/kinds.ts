@@ -5,6 +5,7 @@ import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../syntax/
 import { Identifier } from "../syntax/production.js";
 import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
+import { boundCount, requiredOf, writtenCount } from "../names/arguments.js";
 import { typeParameters, headOf } from "../names/inputs.js";
 import { typeSource, StaticInput } from "../names/symbol.js";
 import { issueBIND01, issueKIND01, issueKIND02 } from "../diagnostics/codes.js";
@@ -45,14 +46,23 @@ function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): ui
     return 0;
 }
 
+// The arguments that a use writes, or the default of one parameter.
 export class Application implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly target: NodeId;
+    // The parameter whose default is the target.
+    private readonly slot: uint32 | null;
 
-    constructor(owner: DeclarationId, target: NodeId) {
+    constructor(owner: DeclarationId, target: NodeId, slot: uint32 | null) {
         this.owner = owner;
         this.target = target;
+        this.slot = slot;
     }
+
+    // The arguments that are written here, from the first to before the last.
+    first(): uint32 { return this.slot ?? 0; }
+    last(syntax: Syntax): uint32 { return this.slot === null ? writtenCount(syntax, this.target) : this.slot + 1; }
+    site(syntax: Syntax, slot: uint32): NodeId { return this.slot === null ? syntax.child(this.target, slot + 1) : this.target; }
 }
 
 export class Kinds {
@@ -108,10 +118,11 @@ export class Kinds {
         for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
             const binder = syntax.child(parameters, position);
             let arity: uint32 = 0;
-            if (syntax.childCount(binder) > 1) {
+            const bounds = boundCount(syntax, binder);
+            if (bounds !== 0) {
                 this.restricted.insert(owner.position, 0, 0);
                 let transfer: TransferCapability | null = null;
-                for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
+                for (let index: uint32 = 1; index <= bounds; index += 1) {
                     const bound = syntax.child(binder, index);
                     const head = headOf(syntax, bound);
                     const role = bindings.coreType(head);
@@ -119,8 +130,8 @@ export class Kinds {
                         if (this.declared(bindings, owner, bound, reports)) continue;
                         return false;
                     }
-                    if (role.isComptimeOperation() && syntax.childCount(binder) === 2) continue;
-                    if (role.isConstructorBound() && syntax.childCount(binder) === 2) {
+                    if (role.isComptimeOperation() && bounds === 1) continue;
+                    if (role.isConstructorBound() && bounds === 1) {
                         arity = readArity(bindings, bound, reports);
                         if (reports.stopped()) return false;
                         if (arity > 0) types.bounds.declareKind(owner, position, arity);
@@ -160,9 +171,10 @@ export class Kinds {
         if (this.restricted.lookup(owner.position, 0) === null) return true;
         const parameters = typeParameters(syntax, syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing kind parameters");
-        if (syntax.childCount(target) !== syntax.childCount(parameters) + 1) return true;
-        if (this.constrained.lookup(owner.position, 0) !== null) appendRow(this.applications, new Application(owner, target));
-        for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
+        const count = writtenCount(syntax, target);
+        if (count > syntax.childCount(parameters) || count < requiredOf(syntax, parameters)) return true;
+        if (this.constrained.lookup(owner.position, 0) !== null) appendRow(this.applications, new Application(owner, target, null));
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (types.bounds.binderDomain(owner, slot) !== null) {
                 this.statics.insert(syntax.child(target, slot + 1).position, 0, syntax.child(parameters, slot).position);
                 continue;
@@ -177,6 +189,12 @@ export class Kinds {
             else if (!reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))) return false;
         }
         return true;
+    }
+
+    // The default of a parameter stands where an argument for it can stand.
+    expectDefault(this: mut<Kinds>, bindings: Bindings, binder: NodeId, application: Application): void {
+        if (bindings.staticBound(binder) !== null) this.statics.insert(application.target.position, 0, binder.position);
+        if (this.constrained.lookup(application.owner.position, 0) !== null) appendRow(this.applications, application);
     }
 
     staticBinder(node: NodeId): StaticInput | null {

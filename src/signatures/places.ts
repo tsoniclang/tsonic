@@ -4,7 +4,7 @@ import { chargeHeaders } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { DeclarationId } from "../names/declaration.js";
-import { parameters } from "../names/inputs.js";
+import { parameters, typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { libraryMutex } from "../names/standard.js";
 import { DeclaredType, type TypeBinding } from "../names/symbol.js";
@@ -23,6 +23,7 @@ import type { Types } from "../types/formation.js";
 import { mutableMode, valueMode } from "../types/origins.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
+import { givenAt } from "./loan-contents.js";
 import { Place } from "./publication.js";
 
 // One use of an alias with type arguments.
@@ -120,7 +121,7 @@ class Reader {
         const form = syntax.production(target.site);
         if (!is<TypeAlias>(form)) return this.rest(headers, cursor, false, reports);
         const body = form.target.of(target.site);
-        if (!is<TypeApplication>(syntax.production(cursor.node))) {
+        if (typeParameterCount(syntax, target.site) === 0) {
             this.push(body, null);
             return true;
         }
@@ -131,6 +132,7 @@ class Reader {
             if (actual === null) return false;
             actuals.append(actual);
         }
+        if (!headers.complete(target.owner, actuals, reports, this.site)) return false;
         const environment = headers.editTypes().environment(target.owner, actuals, null);
         const use = rowCount(this.uses);
         appendRow(this.uses, new Use(target.owner, cursor.node, cursor.use, environment));
@@ -146,7 +148,9 @@ class Reader {
         if (at !== null && !is<TypeApplication>(syntax.production(cursor.node))) {
             const use: Use = rowAt(this.uses, at);
             if (use.owner.same(source.owner)) {
-                this.push(syntax.child(use.application, target.position + 1), use.outer);
+                const given = givenAt(syntax, headers.types().layouts, use.application, source.site, target.position);
+                if (given === null) throw new Error("Missing type argument");
+                this.push(given.node, given.omitted ? at : use.outer);
                 return true;
             }
         }

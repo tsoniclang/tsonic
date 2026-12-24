@@ -11,6 +11,7 @@ import { LoanPath, type OriginLayouts, valueMode, commonOrigin, leafOrigin, type
     subtreeOrigin, type OriginExtent, type ResultMode } from "../types/origins.js";
 import { typeSource } from "../names/symbol.js";
 import { type DeclarationId, nameId, spelling } from "../names/declaration.js";
+import { typeParameters } from "../names/inputs.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
@@ -20,17 +21,20 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { CertainLoan, declareContents, type DeclaredUse, insideOf, meet, ParameterUse } from "./loan-contents.js";
+import { CertainLoan, declareContents, type DeclaredUse, givenAt, insideOf, meet, ParameterUse } from "./loan-contents.js";
 
 class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly application: NodeId;
     readonly outer: uint32 | null;
+    // What is read here is the default of a parameter, and not the inside of the declaration.
+    readonly omitted: boolean;
 
-    constructor(owner: DeclarationId, application: NodeId, outer: uint32 | null) {
+    constructor(owner: DeclarationId, application: NodeId, outer: uint32 | null, omitted: boolean) {
         this.owner = owner;
         this.application = application;
         this.outer = outer;
+        this.omitted = omitted;
     }
 }
 
@@ -97,10 +101,9 @@ class Traversal {
     }
 
     // An actual may use an outer scope while siblings still need the inner rows.
-    enter(this: mut<Traversal>, owner: DeclarationId, application: NodeId, outer: uint32 | null): uint32 {
+    enter(this: mut<Traversal>, scope: Arguments): uint32 {
         if (this.scopes === null) this.scopes = createList<Arguments>();
         const index = this.scopeCount;
-        const scope = new Arguments(owner, application, outer);
         if (index === rowCount(this.scopes)) appendRow(this.scopes, scope);
         else replaceRow(this.scopes, index, scope);
         this.scopeCount += 1;
@@ -195,16 +198,21 @@ class PathRequest {
     }
 
     // The argument that stands for the parameter here, or null if it is open.
-    private actual(use: ParameterUse, actuals: uint32 | null, walk: Traversal, reports: mut<Reports>): Below | null {
+    private actual(use: ParameterUse, actuals: uint32 | null, walk: mut<Traversal>, reports: mut<Reports>): Below | null {
         const binder = use.binder;
         let scope = walk.scope(actuals);
         while (scope !== null && !scope.owner.same(typeSource(binder).owner)) {
             if (!reports.admitWork(chargeHeaders, 1, this.site())) return null;
             scope = walk.scope(scope.outer);
         }
-        const syntax = this.bindings.syntax();
-        if (use.applied || scope === null || syntax.childCount(scope.application) <= binder.position + 1) return null;
-        return new Below(syntax.child(scope.application, binder.position + 1), scope.outer);
+        return use.applied || scope === null ? null : this.given(scope, binder.declaration.site, binder.position, walk);
+    }
+
+    // What stands for one parameter at a use. A default is read in a scope of the same use.
+    private given(use: Arguments, binder: NodeId, slot: uint32, walk: mut<Traversal>): Below | null {
+        const given = givenAt(this.bindings.syntax(), this.layouts, use.application, binder, slot);
+        if (given === null) return null;
+        return new Below(given.node, given.omitted ? walk.enter(new Arguments(use.owner, use.application, use.outer, true)) : use.outer);
     }
 
     private slot(use: ParameterUse): uint32 | null {
@@ -216,7 +224,7 @@ class PathRequest {
 
     private inside(use: DeclaredUse, actuals: uint32 | null, walk: Traversal, reports: mut<Reports>): boolean | null {
         let scope = walk.scope(actuals);
-        while (scope !== null && !scope.owner.same(use.owner)) {
+        while (scope !== null && (scope.omitted || !scope.owner.same(use.owner))) {
             if (!reports.admitWork(chargeHeaders, 1, this.site())) return null;
             scope = walk.scope(scope.outer);
         }
@@ -272,7 +280,7 @@ class PathRequest {
         // A class that contains itself by value has a finding.
         const within = this.inside(meeting, actuals, walk, reports);
         if (within === null || within) return within !== null;
-        const scope = walk.enter(meeting.owner, node, actuals);
+        const scope = walk.enter(new Arguments(meeting.owner, node, actuals, false));
         const definition = bindings.definition(meeting.owner);
         const declaration = syntax.production(definition);
         if (!is<TypeAlias>(declaration)) return this.descend(meeting.owner, scope, walk, reports);
@@ -281,7 +289,7 @@ class PathRequest {
     }
 
     // Everything in a container shares the path of the container. It has one row for a loan, or else one for each parameter.
-    private contents(cursor: Cursor, walk: Traversal, paths: mut<List<LoanPath>>, reports: mut<Reports>): boolean {
+    private contents(cursor: Cursor, walk: mut<Traversal>, paths: mut<List<LoanPath>>, reports: mut<Reports>): boolean {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const contents: borrow<LoanContents> = this.layouts.contents;
@@ -320,8 +328,11 @@ class PathRequest {
                 const certain = contents.loan(owner);
                 if (certain !== null) loan = strongest(loan ?? valueMode, certain);
                 if (contents.applied(owner)) unnamed = true;
-                for (let position: uint32 = 1; position < syntax.childCount(meeting.node); position += 1) {
-                    if (contents.parameter(owner, position - 1)) appendRow(pending, new Below(syntax.child(meeting.node, position), next.actuals));
+                const list = typeParameters(syntax, bindings.definition(owner));
+                const use = new Arguments(owner, meeting.node, next.actuals, false);
+                for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
+                    const given = contents.parameter(owner, slot) ? this.given(use, syntax.child(list, slot), slot, walk) : null;
+                    if (given !== null) appendRow(pending, given);
                 }
             }
         }

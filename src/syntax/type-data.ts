@@ -7,7 +7,11 @@ export function application(parts: Children): TypeApplication { return new TypeA
 
 export function arrayType(parts: Children): ArrayType { return new ArrayType(parts.at(0), parts.from(1)); }
 
-export function typeParameter(parts: Children): TypeParameter { return new TypeParameter(parts.at(0), parts.from(1)); }
+// If there is a default, it is the last part.
+export function typeParameter(parts: Children, defaulted: boolean): TypeParameter {
+    if (!defaulted) return new TypeParameter(parts.at(0), parts.from(1), null);
+    return new TypeParameter(parts.at(0), new Siblings(1, parts.count - 2), parts.last());
+}
 
 export function signature(parts: Children): FunctionType {
     return new FunctionType(new Siblings(0, parts.count - 1), parts.last());

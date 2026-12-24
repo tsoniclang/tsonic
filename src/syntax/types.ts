@@ -8,7 +8,7 @@ import { FunctionType } from "./type-syntax.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Expectation, type TypeProduction } from "../platform/vocabulary.js";
-import { tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
+import { tokenAmp, tokenArrow, tokenAssign, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
     tokenLBrace, tokenLBracket, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -325,7 +325,8 @@ export function readBound(scanner: mut<Scanner>, events: mut<Completions>, repor
     return parser.bound(depth);
 }
 
-export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+// Only the parameters of a type can have a default. A call finds those of a function.
+export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, defaults: boolean, reports: mut<Reports>): boolean {
     const start = scanner.start();
     const first = events.count();
     if (!reports.enter(chargeType, 0, scanner.span()) || !scanner.scan(reports)) return false;
@@ -355,8 +356,10 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
                 if (!scanner.scan(reports)) return false;
             }
         }
+        const defaulted = defaults && scanner.kind().same(tokenAssign);
+        if (defaulted && (!scanner.scan(reports) || !readTypeArgument(scanner, events, reports, 1))) return false;
         const end = events.lastEnd();
-        const data = typeParameter(new Children(events, parameter));
+        const data = typeParameter(new Children(events, parameter), defaulted);
         events.close(data, scanner.range(name.start(), end), parameter);
         if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return false;

@@ -66,7 +66,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Static fields | Constants of the module |
 | Arrow functions with type parameters | Functions and methods |
 | A function passed by its name with fewer inputs than its place asks for | An arrow function that calls it |
-| Defaults of type parameters | Write the type |
+| Defaults for the type parameters of a function | A call finds the types. Classes, interfaces and aliases [can have defaults](generics.md#default-types). |
 | Tagged templates, decorators of your own | Functions |
 | Defining `===`, `<` and other operators | `+ - * / %` can be [defined](operators.md) |
 

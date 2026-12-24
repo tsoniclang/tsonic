@@ -6,11 +6,15 @@ import type { NumericBits } from "../platform/bits.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { typeParameterCount } from "../names/inputs.js";
+import { DeclaredType } from "../names/symbol.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
+import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
+import { GroupedType } from "../syntax/type-syntax.js";
 import { kindNominal } from "../types/domains.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
@@ -26,7 +30,8 @@ import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "./results.js";
 import { Storage } from "./storage.js";
-import { permitsThreads, type ThreadInput } from "./applications.js";
+import { actualsOf, permitsThreads, type ThreadInput } from "./applications.js";
+import type { Application } from "./kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
 
 export class Members {
@@ -111,6 +116,28 @@ export class Headers {
     bind(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>,
         site: Span): Environment | null {
         return this.formation.substitutions.bind(this.table, declaration, argumentsList, reports, site);
+    }
+
+    // Puts the default types behind the arguments that a use writes. False if one of them has a finding.
+    complete(this: mut<Headers>, declaration: DeclarationId, actuals: mut<TypeList>, reports: mut<Reports>, site: Span): boolean {
+        return this.formation.substitutions.complete(this.table, declaration, actuals, reports, site);
+    }
+
+    actuals(this: mut<Headers>, syntax: Syntax, application: Application, reports: mut<Reports>): TypeList | null {
+        return actualsOf(syntax, application, this.table, this.formation, reports);
+    }
+
+    // The type constructor that a name stands for. Null for everything else.
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+        const syntax = bindings.syntax();
+        let name = written;
+        while (is<GroupedType>(syntax.production(name))) name = syntax.child(name, 0);
+        const target = is<Identifier>(syntax.production(name)) ? bindings.sourceType(name) : null;
+        if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) return null;
+        const count = typeParameterCount(syntax, target.site);
+        const template = this.typeAt(target.site);
+        if (count === 0 || template === null || !this.formation.work().kinds.unrestricted(target.owner)) return null;
+        return this.table.constructorType(target.owner, count, template);
     }
 
     answers(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>, site: Span): Environment | null {

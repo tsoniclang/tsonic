@@ -2,7 +2,7 @@ import type { OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { NodeId } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import { IdList } from "../base/id-list.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -266,6 +266,8 @@ export class OriginLayouts {
     private paths: List<List<LoanPath>>;
     private prefixes: PairIndex;
     private targets: PairIndex;
+    // The written default of a type parameter, by the parameter. One that needs itself is not here.
+    private defaults: PairIndex;
     // The names of a text of `code` that stand for closed types, with the paths of these types.
     private closings: PairIndex;
     private closed: List<List<LoanPath>>;
@@ -280,8 +282,15 @@ export class OriginLayouts {
         this.paths = createList<List<LoanPath>>();
         this.prefixes = new PairIndex();
         this.targets = new PairIndex();
+        this.defaults = new PairIndex();
         this.closings = new PairIndex();
         this.closed = createList<List<LoanPath>>();
+    }
+
+    declareDefault(this: mut<OriginLayouts>, binder: NodeId, node: NodeId): void { this.defaults.insert(binder.position, 0, node.position); }
+    defaultNode(binder: NodeId): NodeId | null {
+        const position = this.defaults.lookup(binder.position, 0);
+        return position === null ? null : new Id<Node>(position);
     }
 
     // The paths of the closed type that a name, or its application, stands for.
