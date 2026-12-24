@@ -5,7 +5,7 @@ export const sources = [
     "base/order.ts", "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts",
     "base/text-index.ts", "base/text-order.ts", "base/uint32-vector.ts",
     "core/block.ts", "core/body.ts", "core/build.ts", "core/builder.ts", "core/call.ts", "core/compute.ts",
-    "core/constant.ts", "core/control.ts", "core/delivery.ts", "core/edge.ts", "core/function.ts",
+    "core/constant.ts", "core/control.ts", "core/delivery.ts", "core/edge.ts", "core/fillers.ts", "core/function.ts",
     "core/inputs.ts", "core/key.ts", "core/layout.ts", "core/marks.ts", "core/operation.ts", "core/origin.ts",
     "core/parts.ts", "core/place.ts", "core/pool.ts", "core/release.ts", "core/run.ts", "core/signature.ts", "core/slot.ts", "core/split.ts",
     "core/transfer.ts", "core/verified.ts", "core/walk.ts", "core/ways.ts",

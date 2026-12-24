@@ -70,7 +70,6 @@
           ],
           "library": true,
           "refused": [
-            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 102, "end": 110 }] },
             { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 102, "end": 110 }] }
           ]
         },
@@ -156,6 +155,64 @@
           "library": true,
           "refused": [
             { "code": "CONST04", "at": "j", "start": 120, "end": 121, "related": [{ "at": "f<4>([1, 2], 9)", "start": 124, "end": 139 }, { "at": "x[i]", "start": 78, "end": 82 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A cause has one finding, however many constants fail through it.",
+      "cases": [
+        {
+          "name": "two-constants-in-one-function",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { return x << comptime(size()); }",
+            "export const i = f(1);",
+            "export const j = f(2);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(size())", "start": 81, "end": 97, "related": [{ "at": "x", "start": 76, "end": 77 }] }
+          ]
+        },
+        {
+          "name": "applications-in-turn",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "export const i = f<32>(1);",
+            "export const j = f<33>(2);",
+            "export const k = f<32>(3);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 102, "end": 110 }] },
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<33>(2)", "start": 129, "end": 137 }] }
+          ]
+        },
+        {
+          "name": "one-cleanup-method",
+          "source": [
+            "class A { v: int32; constructor(n: int32) { this.v = n; } @drop end(this: mut<A>): void { this.v = 1 / this.v; } }",
+            "function run(n: int32): int32 { const a = new A(n); return a.v; }",
+            "export const i = run(0);",
+            "export const j = run(0);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = 1 / this.v; }", "start": 88, "end": 112, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 58, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "operands-of-two-functions",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { return x << comptime(size()); }",
+            "export function a(): int32 { return comptime(f(1)); }",
+            "export function b(): int32 { return comptime(f(2)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(size())", "start": 81, "end": 97, "related": [{ "at": "x", "start": 76, "end": 77 }] }
           ]
         }
       ]

@@ -4,13 +4,13 @@ import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Begin } from "../core/build.js";
 import { Scope } from "../core/control.js";
-import { resultOf, partSlots } from "../core/inputs.js";
+import { filled } from "../core/fillers.js";
+import { partSlots } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationRow } from "../core/operation.js";
 import { Origin, roleClosing } from "../core/origin.js";
 import type { Parts } from "../core/parts.js";
 import { CaptureSlot, isResult, isTemporary, Slot, type SlotId } from "../core/slot.js";
-import { Write } from "../core/transfer.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import { dutyNothing } from "./evidence.js";
@@ -18,16 +18,6 @@ import type { Subject, SubjectId, Subjects } from "./subjects.js";
 
 // The operation fills the slots of its parts.
 const parts: uint32 = 0xffff_ffff;
-
-// The slot that an operation writes as a whole.
-export function filled(body: Body, id: Id<OperationRow>): SlotId | null {
-    const operation = body.rows.operations.at(id).operation;
-    const result = resultOf(operation);
-    if (result !== null || !is<Write>(operation)) return result;
-    const place = body.rows.places.at(operation.place);
-    const root = place.root;
-    return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
-}
 
 // The slots of each scope. None of this depends on the path.
 export class Scopes {
@@ -76,7 +66,7 @@ export class Scopes {
                 filling.replace(row, parts);
                 continue;
             }
-            const slot = filled(body, id);
+            const slot = filled(body.rows, id);
             if (slot === null) continue;
             this.fillers.replace(slot.position, row + 1);
             filling.replace(row, slot.position + 1);

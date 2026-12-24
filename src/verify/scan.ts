@@ -5,6 +5,7 @@ import type { Build } from "../core/build.js";
 import { bodyOfTarget, Call } from "../core/call.js";
 import type { Compute } from "../core/compute.js";
 import type { Edge } from "../core/edge.js";
+import { Fillers } from "../core/fillers.js";
 import type { BodyId } from "../core/key.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
@@ -108,14 +109,15 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
 // The errors that leave the body, with the effects of the course. Every edge counts: that of an operation, and that of a release.
 // So a handler that only a release leads to is walked like any other one. Null if the work is refused.
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
-    const conditions = conditionsOf(course, reports);
+    const fillers = new Fillers(course.body.rows);
+    const conditions = conditionsOf(course, fillers, reports);
     if (conditions === null) return null;
-    const suppliers = new Suppliers(course.body);
+    const suppliers = new Suppliers(course.body.rows, fillers);
     const changes = uncertain(course, changing(course.body, course.evidence));
     if (changes || uncertain(course, owning(course.body))) {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {
-            let rule = new Ownership(course, fallible, conditions);
+            let rule = new Ownership(course, fallible, conditions, fillers);
             let walk = new Forward<Subject, State>(course.body, conditions);
             rule.begin(walk.facts);
             return walk.run(course, rule, reports) ? rule.escapes.found : null;

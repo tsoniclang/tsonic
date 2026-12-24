@@ -5,6 +5,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Edge } from "../core/edge.js";
+import { wholeSlot } from "../core/fillers.js";
 import { Inputs, resultOf, returnedTo, partSlots } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { Parts } from "../core/parts.js";
@@ -25,7 +26,6 @@ import { Journal, Misuse } from "./journal.js";
 import { everything, type Recording } from "./recording.js";
 import type { Records } from "./records.js";
 import type { Rule } from "./rule.js";
-import { wholeSlot } from "./suppliers.js";
 import { declaration } from "./threads.js";
 import type { Departing } from "./waiting.js";
 
@@ -260,9 +260,9 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             const input = this.inputs.at(position);
             if (input.taken) facts.set(input.slot, null);
         }
-        const written = is<Write>(row) ? wholeSlot(this.body, row.place) : null;
+        const written = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : null;
         if (written !== null && this.captured(written)) this.use(facts, written, operation);
-        const moved = is<Move>(row) ? wholeSlot(this.body, row.place) : null;
+        const moved = is<Move>(row) ? wholeSlot(this.body.rows, row.place) : null;
         if (moved !== null) facts.set(moved, null);
         if (!suspends(row)) return this.charge(operation, 0, reports);
         return this.suspend(facts, operation, reports);
@@ -328,7 +328,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             for (let position: uint32 = 0; position < slots.count(); position += 1) this.store(facts, slots.at(position));
             return true;
         }
-        const slot = is<Write>(row) ? wholeSlot(this.body, row.place) : resultOf(row);
+        const slot = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : resultOf(row);
         if (slot !== null) this.store(facts, slot);
         const back = returnedTo(row);
         if (back !== null) this.store(facts, back);

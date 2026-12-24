@@ -13,7 +13,7 @@ import type { Operation, OperationId, OperationRow } from "../core/operation.js"
 import { Parts } from "../core/parts.js";
 import { type Operand, type PlaceId } from "../core/place.js";
 import { isTemporary, Slot, type SlotId } from "../core/slot.js";
-import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import { Copy, Move, Write } from "../core/transfer.js";
 import { blocksOf, suspends } from "../core/walk.js";
 import type { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -241,16 +241,20 @@ class Walk<Q extends Question> {
     // What the operation takes is gone, also if it fails afterwards.
     private takes(this: mut<Walk<Q>>, operation: Operation): void {
         this.carried = null;
+        let inputs = new Inputs();
+        inputs.read(this.rows, operation);
+        this.members.begins(operation, inputs);
+        for (let i: uint32 = 0; i < this.members.begun.count(); i += 1) {
+            const lent = whole(this.rows, this.members.begun.at(i));
+            if (lent !== null) this.note(lent, undecided);
+        }
         // Without an entry nothing can end, and only a smaller type says something about a value.
         if (!this.asks || (this.members.facts.count() === 0 && !is<Widen>(operation))) return;
         const carried = this.members.carried(this.question, operation, this.reports);
         this.carried = carried;
-        let inputs = new Inputs();
-        inputs.read(this.rows, operation);
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
             const input = inputs.at(i);
             if (!input.taken) continue;
-            this.members.empty(input.slot);
             this.members.refill(this.question, input.slot, this.reports);
         }
         this.members.change(this.question, operation, this.reports);
@@ -262,8 +266,6 @@ class Walk<Q extends Question> {
             this.test(operation);
             return;
         }
-        const filled = is<Borrow>(operation) ? null : is<Write>(operation) ? whole(this.rows, operation.place) : resultOf(operation);
-        if (filled !== null) this.members.redefine(filled);
         if (this.members.facts.count() !== 0) this.refills(operation);
         const carried = this.carried;
         if (carried !== null) this.members.install(this.question, operation, carried, this.reports);
@@ -279,14 +281,7 @@ class Walk<Q extends Question> {
         } else {
             const slot = resultOf(operation);
             if (slot !== null) this.note(slot, undecided);
-            if (is<Borrow>(operation)) this.lends(operation);
         }
-    }
-
-    private lends(this: mut<Walk<Q>>, operation: Borrow): void {
-        const lent = operation.access.mutable() ? whole(this.rows, operation.place) : null;
-        if (lent !== null) this.note(lent, undecided);
-        if (this.asks) this.members.lend(this.question, operation, this.reports);
     }
 
     private refills(this: mut<Walk<Q>>, operation: Operation): void {

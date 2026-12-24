@@ -3,13 +3,13 @@ import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Test } from "../core/compute.js";
 import { Choose } from "../core/control.js";
+import { wholeSlot } from "../core/fillers.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Place } from "../core/place.js";
 import { isLoop, type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Evidence } from "./evidence.js";
-import { wholeSlot } from "./suppliers.js";
 
 // Which temporaries hold no loan in one arm of a choice, because the test leaves only arms of the union without loans.
 export class Arms {
@@ -25,12 +25,12 @@ export class Arms {
         const form = body.rows.operations.at(choice).operation;
         if (!is<Choose>(form)) return null;
         const operand = form.test;
-        const result = is<Id<Place>>(operand) ? wholeSlot(body, operand) : null;
+        const result = is<Id<Place>>(operand) ? wholeSlot(body.rows, operand) : null;
         if (result === null) return null;
         const position = this.tests.at(result.position);
         if (position === 0) return null;
         const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
-        const slot = is<Test>(test) ? wholeSlot(body, test.place) : null;
+        const slot = is<Test>(test) ? wholeSlot(body.rows, test.place) : null;
         if (slot === null || !is<Test>(test) || !holds(body.rows.slots.at(slot))) return null;
         // Only the instance knows which arms have a shape.
         if (test.shape !== null) return null;

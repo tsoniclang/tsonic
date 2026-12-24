@@ -1,0 +1,399 @@
+{
+  "rules": [
+    {
+      "rule": "What the tests before a call have found about a lent place holds until the call takes the loan, and not longer.",
+      "cases": [
+        {
+          "name": "call-generic-clear-if",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T, n:int32):void{x=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T):int32{set<T>(x,v,x===null?stop():0);if(x===null)return 1;return 2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=v;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-generic-clear-choice",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T, n:int32):void{x=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T):int32{set<T>(x,v,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=v;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-generic-fill-if",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T, n:int32):void{x=v;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T):int32{set<T>(x,v,x!==null?stop():0);if(x!==null)return 1;return 2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=null;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-generic-fill-choice",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T, n:int32):void{x=v;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>, v:T):int32{set<T>(x,v,x!==null?stop():0);return x!==null?1:2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=null;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-direct-clear-if",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>, v:int32, n:int32):void{x=null;}",
+            "function f(x:mut<int32|null>, v:int32):int32{set(x,v,x===null?stop():0);if(x===null)return 1;return 2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=v;return f(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-direct-clear-choice",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>, v:int32, n:int32):void{x=null;}",
+            "function f(x:mut<int32|null>, v:int32):int32{set(x,v,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=v;return f(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-direct-fill-if",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>, v:int32, n:int32):void{x=v;}",
+            "function f(x:mut<int32|null>, v:int32):int32{set(x,v,x!==null?stop():0);if(x!==null)return 1;return 2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=null;return f(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-direct-fill-choice",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>, v:int32, n:int32):void{x=v;}",
+            "function f(x:mut<int32|null>, v:int32):int32{set(x,v,x!==null?stop():0);return x!==null?1:2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=null;return f(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-open-clear-if",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32, n:int32):void{x=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32):int32{set<T>(x,v,x===null?stop():0);if(x===null)return 1;return 2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=v;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-open-clear-choice",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32, n:int32):void{x=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32):int32{set<T>(x,v,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=v;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-open-fill-if",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32, n:int32):void{x=v;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32):int32{set<T>(x,v,x!==null?stop():0);if(x!==null)return 1;return 2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=null;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "call-open-fill-choice",
+          "source": [
+            "function stop():never {throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32, n:int32):void{x=v;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<int32|null>, v:int32):int32{set<T>(x,v,x!==null?stop():0);return x!==null?1:2;}",
+            "export function run():int32{const v:int32=5;let x:int32|null=null;return f<int32>(x,v);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "generic-plain",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>,n:int32):void{x=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{set<T>(x,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "generic-catch",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>,n:int32):void{x=null;stop();}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{try{set<T>(x,x===null?stop():0);}catch(e){return x===null?1:2;}return 3;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "generic-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(x:mut<T|null>,n:int32):void{x=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{replace(x,x===null?stop():null);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-plain",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>,n:int32):void{x=null;}",
+            "function f(x:mut<int32|null>):int32{set(x,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-catch",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>,n:int32):void{x=null;stop();}",
+            "function f(x:mut<int32|null>):int32{try{set(x,x===null?stop():0);}catch(e){return x===null?1:2;}return 3;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(x:mut<int32|null>,n:int32):void{x=null;}",
+            "function f(x:mut<int32|null>):int32{replace(x,x===null?stop():null);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "The loan begins at the operation that takes it or writes through it, also a loan of a loan, on both of its edges.",
+      "cases": [
+        {
+          "name": "element-with-a-known-index",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<(T | null)[]>): int32 { set<T>(x[0], x[0] === null ? stop() : 0); return x[0] === null ? 1 : 2; }",
+            "export function run(): int32 { let x: (int32 | null)[] = [5]; return f<int32>(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "element-beside-the-lent-one",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<(T | null)[]>): int32 { if (x[1] === null) return 3; set<T>(x[0], x[0] === null ? stop() : 0); return x[1] === null ? 2 : x[0] === null ? 1 : 4; }",
+            "export function run(): int32 { let x: (int32 | null)[] = [5, 6]; return f<int32>(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "field-of-a-field",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "class A<T extends ImplicitlyCopyable> { v: T | null; constructor(v: T) { this.v = v; } }",
+            "class B<T extends ImplicitlyCopyable> { a: A<T>; constructor(v: T) { this.a = new A<T>(v); } }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<A<T>>, n: int32): void { a.v = null; }",
+            "function f<T extends ImplicitlyCopyable>(b: mut<B<T>>): int32 { set<T>(b.a, b.a.v === null ? stop() : 0); return b.a.v === null ? 1 : 2; }",
+            "export function run(): int32 { let b = new B<int32>(5); return f<int32>(b); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "receiver-of-a-method",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "class A<T extends ImplicitlyCopyable> { v: T | null; constructor(v: T) { this.v = v; } clear(this: mut<A<T>>, n: int32): void { this.v = null; } }",
+            "function f<T extends ImplicitlyCopyable>(a: mut<A<T>>): int32 { a.clear(a.v === null ? stop() : 0); return a.v === null ? 1 : 2; }",
+            "export function run(): int32 { let a = new A<int32>(5); return f<int32>(a); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "each-round-of-a-loop",
+          "source": [
+            "function flip<T extends ImplicitlyCopyable>(a: mut<T | null>, v: T, set: boolean): void { a = set ? v : null; }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, v: T): int32 { let n: int32 = 0; for (let i: int32 = 0; i < 4; i += 1) { flip<T>(x, v, x === null); n = n * 10 + (x === null ? 1 : 2); } return n; }",
+            "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x, 7); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1212 }]
+        },
+        {
+          "name": "one-loan-after-the-other",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, v: T | null, n: int32): void { a = v; }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, v: T): int32 { set<T>(x, null, x === null ? stop() : 0); set<T>(x, v, x === null ? 0 : stop()); return x === null ? 2 : 1; }",
+            "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x, 7); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "two-loans-for-one-call",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, b: mut<T | null>, n: int32): void { a = null; b = null; }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, y: mut<T | null>): int32 { set<T>(x, y, x === null || y === null ? stop() : 0); return x === null && y === null ? 1 : 2; }",
+            "export function run(): int32 { let x: int32 | null = 5; let y: int32 | null = 6; return f<int32>(x, y); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "changed-before-the-function-fails",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; throw new Error(\"late\"); }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<T | null>): int32 { let n: int32 = 0; try { try { set<T>(x, x === null ? stop() : 0); } finally { n = x === null ? 1 : 2; } } catch (e) { return x === null ? n : 3; } return 4; }",
+            "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "input-that-fails-changes-nothing",
+          "source": [
+            "function fail(): int32 { throw new Error(\"early\"); }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<T | null>): int32 { if (x === null) return 3; try { set<T>(x, fail()); } catch (e) { return x === null ? 2 : 1; } return 4; }",
+            "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "loan-of-a-loan",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
+            "function f<T extends ImplicitlyCopyable>(v: T): int32 { let x: T | null = v; let r: mut<T | null> = x; set<T>(r, r === null ? stop() : 0); if (r !== null) return 2; return x === null ? 1 : 3; }",
+            "export function run(): int32 { return f<int32>(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "write-of-a-compound-assignment",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "class C<T extends ImplicitlyCopyable> { v: T | null; constructor(v: T | null) { this.v = v; } static [operators.add]<T extends ImplicitlyCopyable>(left: C<T>, right: int32): C<T> { return new C<T>(null); } }",
+            "function f<T extends ImplicitlyCopyable>(c: mut<C<T>>): int32 { c += c.v === null ? stop() : 1; return c.v === null ? 1 : 2; }",
+            "export function run(): int32 { let c = new C<int32>(5); return f<int32>(c); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "replaced-value",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, v: T): int32 { const old = replace(x, x === null ? stop() : null); if (x !== null) return 2; const none = replace(x, x === null ? v : null); return old !== null && none === null && x !== null ? 1 : 3; }",
+            "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x, 7); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "arrow-that-has-captured-the-place",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function call(f: mut<() => void>, n: int32): void { f(); }",
+            "function f<T extends ImplicitlyCopyable>(v: T): int32 { let x: T | null = v; if (x === null) return 3; let clear = () => { x = null; }; call(clear, 0); return x === null ? 1 : 2; }",
+            "export function run(): int32 { return f<int32>(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "evaluated-by-the-compiler",
+          "source": [
+            "function stop(): never { while (true) {} }",
+            "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
+            "function f<T extends ImplicitlyCopyable>(v: T): int32 { let x: T | null = v; set<T>(x, x === null ? stop() : 0); return x === null ? 1 : 2; }",
+            "const k: int32 = f<int32>(5);",
+            "export function run(): int32 { return k; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

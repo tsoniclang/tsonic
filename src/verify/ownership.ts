@@ -7,11 +7,12 @@ import { Call, elementUse } from "../core/call.js";
 import { Find, Test } from "../core/compute.js";
 import { Leave, Advance, Yield } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
+import type { Fillers } from "../core/fillers.js";
 import { Inputs, resultOf, returnedTo, partSlots } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
-import { ArmStep, FieldStep, type PlaceId, type Step } from "../core/place.js";
+import { ArmStep, FieldStep, type Place, type PlaceId, type Step } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
@@ -27,7 +28,7 @@ import type { Course } from "./course.js";
 import { dutyNothing, dutyRelease } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
-import { allowed, Known } from "./known.js";
+import { Known, rouse } from "./known.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
 import { Escapes } from "./escapes.js";
 import { type ListId, noReleases } from "./lists.js";
@@ -37,7 +38,7 @@ import { abandoning, replaced, replacedPart, Request } from "./release.js";
 import { givenBy, returnOf } from "./returns.js";
 import type { Rule } from "./rule.js";
 import { Standing } from "./standing.js";
-import { empty, full, greater, joined, lesser, maybe, possible, present, type State, unfinished, whole } from "./state.js";
+import { empty, full, joined, lesser, maybe, possible, present, type State, unfinished, whole } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import { delivered, enclosed, keepCaptures, listed, stored } from "./unfinished.js";
 import type { Departing } from "./waiting.js";
@@ -61,6 +62,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private spilling: boolean;
     private standing: Standing;
     readonly conditions: borrow<Conditions, conditions>;
+    private readonly fillers: borrow<Fillers, fillers>;
+    // The places that somebody else can write from the current operation on.
+    private begun: IdList<Place>;
     private inputs: Inputs;
     // About the value that the current operation takes over.
     private known: Known;
@@ -74,13 +78,15 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private stored: OperationId | null;
     private writers: Uint32Vector;
 
-    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions) {
+    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions, fillers: Fillers) {
         const body: borrow<Body> = course.body;
         this.body = body;
         this.records = new Records(body, course.evidence, course.judges());
         this.fallible = fallible;
         this.standing = new Standing(body, this.records.scopes);
         this.conditions = conditions;
+        this.fillers = fillers;
+        this.begun = new IdList<Place>();
         this.escapes = new Escapes(course);
         this.spilling = false;
         this.inputs = new Inputs();
@@ -146,7 +152,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         this.drain(held, operation);
         if (is<Move>(row)) this.moveOut(held, row, operation);
-        else if (is<Borrow>(row) && row.access.mutable()) this.rouse(held, row.place);
+        this.fillers.begins(row, this.inputs, this.begun);
+        for (let position: uint32 = 0; position < this.begun.count(); position += 1) rouse(this.records, held, this.begun.at(position));
         if (is<Call>(row)) {
             stored(this.records, this.body, row, operation);
             this.shorten(row, operation);
@@ -202,25 +209,6 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const subject = target.subject;
         // A move that is refused leaves everything as it was. The value can be put in order afterwards.
         if (!this.lacking && !this.refused) this.clear(held, subject, operation);
-    }
-
-    // Somebody can put another value into the place now.
-    private rouse(this: mut<Ownership>, held: mut<Holdings>, place: PlaceId): void {
-        const target = this.records.subjects.target(place);
-        if (target === null) return;
-        const seen = target.whole ? full() : allowed(this.records.evidence.duty(this.body.rows.places.at(place).type));
-        let open = new IdList<Subject>();
-        open.append(target.subject);
-        while (open.count() !== 0) {
-            const subject = open.pop();
-            const state = stateOf(this.records.subjects, held, subject);
-            if (whole(state)) setState(this.records.subjects, held, subject, greater(state, seen));
-            let part = this.records.subjects.firstBelow(subject);
-            while (part !== null) {
-                open.append(part);
-                part = this.records.subjects.next(part);
-            }
-        }
     }
 
     // Whether the place is a union with a state, seen as one of its arms.
