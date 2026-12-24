@@ -23,6 +23,11 @@ export const askRight = new Asking("right");
 export const askEffects = new Asking("effects");
 // What some type can do, and not only what is certain without the open types.
 export const askWays = new Asking("ways");
+// Which errors leave the body with every type. Something that only some types do does not count.
+export const askAlways = new Asking("always");
+// The same for a body in which closed types can answer a test or give a number. So the walk ends at the first branch, and no
+// number fails.
+export const askBefore = new Asking("before");
 
 // What a walk reads and nothing changes.
 export class Course {
@@ -44,7 +49,13 @@ export class Course {
     // Whether the release of a value of an open type counts as one that can fail.
     opens(): boolean { return this.asking.same(askWays); }
 
-    fails(body: BodyId): boolean { return this.leaks(body) || (this.asking.same(askEffects) && !this.effects.contained(body)); }
+    // Whether only what every type does counts.
+    always(): boolean { return this.asking.same(askAlways) || this.before(); }
+    before(): boolean { return this.asking.same(askBefore); }
+
+    fails(body: BodyId): boolean {
+        return this.leaks(body) || ((this.asking.same(askEffects) || this.always()) && !this.effects.contained(body));
+    }
     // Whether a cleanup method lets an error out.
     leaks(hook: BodyId): boolean { return this.effects.fails(hook) || (this.opens() && this.effects.doubtful(hook)); }
 }

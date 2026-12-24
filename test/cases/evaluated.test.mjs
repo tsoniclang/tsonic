@@ -99,6 +99,9 @@ const left = [
     ["A task runs only at run time.", [
         "failure/open-releases",
         "failure/failed-releases",
+        "failure/released-handlers",
+        "failure/several-lost-results",
+        "generics/cleanup-methods:an-error-of-a-release",
         "failure/releases-in-hooks",
         "failure/releases-in-tasks",
         "records/instance-members:a-protected-region-in-a-handler-that-only-an-instance-reaches",

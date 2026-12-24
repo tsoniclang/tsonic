@@ -227,10 +227,46 @@ The `released` edge describes this. An operation has one if control continues no
 | Releases | State at the edge |
 | --- | --- |
 | at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
-| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. For a return, the root scope has one that releases only the result slot of this return, because nobody gets it. It runs after the list of the `left` edge. |
+| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. If it is a return, one scope has an exit that releases only the result slot of this return, because nobody gets it. [Below](#a-result-that-nobody-gets) is which one and when. |
 | of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
+
+### A result that nobody gets
+
+A return has stored its result, and then a release on its way out fails. The caller gets the error and not the result, so the result has to be released. It is released where the error stops:
+
+| Where the error goes | The scope of the exit `(return, released)` with the result slot | When it runs |
+| --- | --- | --- |
+| out of the body | the root scope | after the list of the `left` edge |
+| to a handler of the body, or it waits for a finalizer | the scope of the body of this region. If the return is written in its handler, the scope of the handler. | after the lists of all scopes that the return leaves inside of the region, and before the handler or the finalizer begins |
+
+    function f(): Item {
+        try {
+            const t = start();
+            return new Item(1);      // closing `t` fails: Item 1 is released now
+        } catch {
+            const m = new Item(2);   // and not after this one
+            return new Item(3);
+        }
+    }
+
+A return can have both exits, and more than one of the second kind, because another release can fail behind each region. On each path at most one of them runs.
+
+What a target does with it, for every target the same:
+
+1. The exit belongs to its scope like any other one: a list of releases for the edge `(return, released)`. It is not in the list of the `left` edge. A target must not add it there, because on the way without an error the caller, or the finalizer that waits, still needs the value.
+2. The release of an exit inside of the body names a flag. The value can be gone already, because an inner region has released it. The target clears the flag with the release, as everywhere. The exit of the root scope has a flag only if the result can be lost further inside.
+3. The handler can store another result, and its release can fail again, and so on. The list for each return is the one of its own exits. A target that says with a variable which list applies has to set it before each release that can fail, also in a handler or a finalizer that a failed release has led to. It must not rely on what the variable had before the region.
+4. A target with `finally`, like .NET or JavaScript, runs the list between the cleanup of the scope and the handler of the region: in a `catch` around the cleanup that releases and throws the same error again. It cannot put it into the written handler, because that also gets other errors. If this release fails as well, its error goes on in place of the first one.
+5. A target with jumps or with results for errors, like Mojo or Rust, has a block on the edge from the failed release to the handler. It runs the rest of the lists of the scopes that are left, then this list, and then goes to the handler. The error of a later release takes the place of the earlier one here too.
+6. A target whose own language ends values at the end of a scope or after the last use must not do that with the result slot. The slot lives in the root scope, and only the exits of the core say when its value ends.
+
+The object of a constructor is no such result. It belongs to the constructor until this has returned, so it stays while the error is inside of the body, and the handler can go on with it.
+
+A value that has to be finished cannot be released, so there the return is FINISH02.
+
+### Which releases can fail
 
 A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `fails` of its body says it (section 6). A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 

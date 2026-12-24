@@ -101,11 +101,11 @@ function textOf(shape, [, hold, taken], [, guard]) {
 
 const caller = (call, t, x) => `export function run(n: int32): string { const log = new Shared<Log>(new Log()); let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let maybes: (${x} | null)[] = []; ${call} log.value.add(0); } catch { code += 90; } return \`\${log.value.n.load()} \${code}\`; }`;
 
-export function* programs(every = 1) {
+export function* programs(every = 1, from = 0) {
     let count = 0;
     for (const shape of shapes) for (const gate of shape.body.includes("HOLD") ? gates : [gates[0]]) for (const guard of guards) for (const t of types) for (const x of types) {
         count += 1;
-        if (count % every !== 0) continue;
+        if (count % every !== from) continue;
         const { text, call } = textOf(shape, gate, guard), template = `${marked(head)}${marked(text)}\n`;
         yield { name: [shape.name, gate[0], guard[0], t, x].join(" / "), template, generic: template + marked(caller(call(t, x), t, x)),
             written: `${marked(head)}${twin(text, t, x)}\n${twin(caller(call(t, x), t, x), t, x)}` };

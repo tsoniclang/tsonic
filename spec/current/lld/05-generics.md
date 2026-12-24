@@ -258,9 +258,31 @@ All these runs use the rows, marks and work account of ordinary rounds, and thei
 
 A definition without binders of its own or of its owner is already closed. Verify it once. For an open definition use the same effect scan and solver over declarations, with recursive groups together. The template evidence makes only claims that hold independently of the instance.
 
-- An open binder owes no cleanup and adds no hook or hidden loan to the open proof. Its bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
+- For a value of an open binder no cleanup method has been selected yet, so the open proof names none and adds no hidden loan. That does not say that the value owes nothing. Somebody might have to finish it, and its release can change where control goes: [open ownership](#open-ownership) has the duties, and [what an instance takes](#what-an-instance-takes-from-its-template) the ways. The bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
 - A completed evaluation supplies a value without a runtime call. A required method can fail or depend on its thread. Keep both possibilities in the proof and use the selected implementation's effects in the closed body. A handler around a required call must be checked even if one implementation cannot fail.
 - A check that depends on a missing value keeps the operation and its origin. When the information is absent from core, the template keeps the delayed check with its type, inputs and site.
+
+### What a definition lets out
+
+The rule that a cleanup method lets no error out holds for a definition too. `class Box<T> { @drop end(this: mut<Box<T>>): void { throw new Error("x"); } }` is DROP03 without an object, like the same class without `T`. Most rules need nothing for this, because the walk of the body has their findings. This one needs the effects of other bodies, so the proof asks for it after `solve`.
+
+The effects of a template are no answer: they count what only some types do. So if they say of a cleanup method that an error of the source leaves it, the proof solves the same bodies once more, for what happens with every type:
+
+| What fails | In the second solution |
+| --- | --- |
+| a `throw`, a call of a known body that fails for every type, an external function, a function value, an interface value, `await`, a step of a sequence | counts |
+| the call of a required method, or of a function that is an argument | does not count. The instance knows which function it is. It leads to the handler around it, because every call of a function does. |
+| the release of a value of an open type | does not count |
+| a number or a position, in a function in which nothing depends on a static argument, on `comptime` or on a test of an open type | counts |
+| in any other function: a number, a position, and everything behind the first branch | does not count. The closed types can take another branch, or prove the operation. |
+
+What counts is right for every choice of the types. The rest, also what the last row leaves out although no type can avoid it, is found in the instance, with the request. So a definition can be accepted of which every instance is refused, but no definition is refused that has a right instance. If no cleanup method lets an error out, not even for some type, there is no second solution.
+
+The other rules that wait for all bodies ask definitions as well: what a callee does to an input (LOAN02, DROP03, FINISH03, ORIGIN02), a class behind an interface that has to be finished (FINISH02), and what ties a method to its thread (SEND01).
+
+**Tests.** `generics/cleanup-methods`.
+
+### What an instance uses
 
 Only a verified body can supply an instance. Use the body and discard the open proof's decisions about flags, releases and continuations. What an instance may use besides the body is listed [below](#what-an-instance-takes-from-its-template).
 

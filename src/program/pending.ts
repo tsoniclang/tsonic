@@ -11,7 +11,7 @@ import { type borrow, move, type mut, type owned, type uint32 } from "../platfor
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { kindNever } from "../types/domains.js";
-import { askEffects, Course } from "../verify/course.js";
+import { askAlways, askBefore, askEffects, type Asking, Course } from "../verify/course.js";
 import { type Bodies, type Effect, type EffectId, type Effects, Escaped, solve, Summaries } from "../verify/effects.js";
 import { link, scan } from "../verify/scan.js";
 import { formOf } from "./declarations.js";
@@ -50,6 +50,8 @@ export class Pending {
     groups: List<List<Body> | null>;
     // The number of the first closure of each group.
     firsts: Uint32Vector;
+    // One for each group of a template in which closed types can answer a test or give a number.
+    varied: Uint32Vector;
     // The groups before it are published. The others are only checked and have constants of their own.
     published: uint32;
 
@@ -57,6 +59,7 @@ export class Pending {
         this.aliases = new PairIndex();
         this.groups = createList<List<Body> | null>();
         this.firsts = new Uint32Vector(0xffff_ffff);
+        this.varied = new Uint32Vector(0xffff_ffff);
         this.published = 0;
     }
 
@@ -65,6 +68,7 @@ export class Pending {
     // The function comes first. `first` is the number of the first closure.
     add(this: mut<Pending>, first: uint32, bodies: owned<List<Body> | null>): void {
         this.firsts.append(first);
+        this.varied.append(0);
         appendRow<List<Body> | null>(this.groups, move(bodies));
     }
 
@@ -79,7 +83,8 @@ export class Pending {
         return bodies === null ? null : new Group(new Id<InstanceKey>(position), this.firsts.at(position), move(bodies));
     }
 
-    effects(facts: Facts, constants: Arena<Constant>, hidden: Arena<Constant>, reports: mut<Reports>): Effects | null {
+    // What every body does, or with `always` only what it does with every type.
+    effects(facts: Facts, constants: Arena<Constant>, hidden: Arena<Constant>, always: boolean, reports: mut<Reports>): Effects | null {
         const types = facts.headers.types();
         const demand: borrow<Demand> = facts.demand;
         let summaries = new Summaries(demand.count());
@@ -93,7 +98,7 @@ export class Pending {
             const waits = formOf(demand.bindings, demand.arrows.node(id)).waits;
             summaries.effects.declare(!types.kind(waits ? types.argument(given, 0) : given).same(kindNever), waits);
         }
-        const graph = new Graph(this, facts, constants, hidden);
+        const graph = new Graph(this, facts, constants, hidden, always);
         for (let i: uint32 = 0; i < summaries.effects.count(); i += 1) graph.relate(summaries, new Id<Effect>(i));
         return solve(move(summaries), graph, reports);
     }
@@ -107,8 +112,10 @@ class Graph implements Bodies {
     private readonly hidden: borrow<Arena<Constant>, hidden>;
     // One more than the function of each closure. Zero if its body is not here.
     private homes: Uint32Vector;
+    private readonly always: boolean;
 
-    constructor(pending: Pending, facts: Facts, constants: Arena<Constant>, hidden: Arena<Constant>) {
+    constructor(pending: Pending, facts: Facts, constants: Arena<Constant>, hidden: Arena<Constant>, always: boolean) {
+        this.always = always;
         this.pending = pending;
         this.facts = facts;
         this.constants = constants;
@@ -137,6 +144,11 @@ class Graph implements Bodies {
     private place(row: EffectId, home: uint32): uint32 {
         const count = this.facts.demand.count();
         return row.position < count ? 0 : row.position - count - this.pending.firsts.at(home) + 1;
+    }
+
+    private asking(home: uint32): Asking {
+        if (!this.always) return askEffects;
+        return this.pending.varied.at(home) === 0 ? askAlways : askBefore;
     }
 
     private alias(row: EffectId): InstanceId | null {
@@ -168,6 +180,6 @@ class Graph implements Bodies {
         if (bodies === null) return nothing;
         const constants: borrow<Arena<Constant>> = home < this.pending.published ? this.constants : this.hidden;
         const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, this.name(row));
-        return scan(new Course(rowAt(bodies, this.place(row, home)), effects, evidence, askEffects), reports);
+        return scan(new Course(rowAt(bodies, this.place(row, home)), effects, evidence, this.asking(home)), reports);
     }
 }

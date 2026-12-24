@@ -163,9 +163,17 @@ A name selects a case, a file or a group. Both print each difference and a table
 | `test/escapes/library.mjs` | the library that these two use |
 | `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
 | `test/escapes/no-owner.mjs` | places that do not own their value, or whose owner needs it later: elements, everything behind a loan, shared values, captures of a function that can run again, the fields of an object with a hook |
+| `test/escapes/led.mjs` | what a function does in a handler or a finalizer that only a failed release leads to: 42 operations, in 8 places, with 8 callers. 13 things lead there, 3 of them returns whose result waits. The function gives a number or an owner. The twin gets there by a written `throw` |
+| `test/escapes/open-ways.mjs`, `test/escapes/open-shapes.mjs` | generic functions in which only the error of a type parameter leads somewhere, with types whose release fails and with others. The twin has the types written into it |
+| `test/escapes/results.mjs` | one to four results that nobody gets, one after the other in one body: 7 ways from one to the next, 5 forms of the return, 3 owners beside it, 3 ends. They have no twin |
+| `test/escapes/model.mjs` | what these programs do by the rules of the language |
 | `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
 
 **Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them.
+
+**Two ways to the same place.** The programs of `led.mjs`, `open-ways.mjs` and `open-shapes.mjs` come in pairs of another kind: both are right, or both have findings of the same codes. So nothing has to be written down about what is right. Each has values with a cleanup method that cannot fail beside those that can, because an error that is taken for possible is a mistake too.
+
+**A second opinion.** Two forms of a program can have the same mistake, and then comparing them shows nothing. So a backend also compares what a program gives with `model.mjs`. This walks over the source and does what [RESOURCES.md](../RESOURCES.md) and [part 8](08-failure.md) say, with one place for each value. It shares nothing with the compiler: no types, no facts, no exits. It knows only the part of the language that these programs use. What it gives has the order of all releases in it. The JavaScript target does this in `test/pairs.test.mjs`. The ordinary tests take a part of the programs. `EVERY` and `FROM` choose others, and `EVERY=1` takes all.
 
 **What cannot be written.** These combinations have no program, because the language does not have them:
 

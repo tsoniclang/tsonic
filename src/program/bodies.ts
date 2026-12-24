@@ -10,14 +10,11 @@ import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
 import { InstanceKey } from "../core/key.js";
-import { issueDROP03 } from "../diagnostics/codes.js";
-import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { GroupCode } from "../instances/template.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import { Routine } from "../syntax/declaration.js";
 import type { Selected } from "../typing/targets.js";
 import type { Effects } from "../verify/effects.js";
 import { Demands } from "../verify/demands.js";
@@ -25,7 +22,7 @@ import { Threads } from "../verify/threads.js";
 import { publish, publishClosure } from "./declarations.js";
 import { Bonds } from "./bonds.js";
 import { Demand } from "./demand.js";
-import { Groups } from "./groups.js";
+import { contained, Groups } from "./groups.js";
 import { ProgramRows } from "./program.js";
 import { Facts, Pending } from "./pending.js";
 import { Expansion } from "./instantiate.js";
@@ -177,7 +174,7 @@ export class Bodies {
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
         const bindings: borrow<Bindings> = demand.bindings;
         const facts = new Facts(headers, demand);
-        const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);
+        const effects = this.pending.effects(facts, rows.constants, this.hidden, false, reports);
         if (effects === null) return;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
@@ -194,21 +191,7 @@ export class Bodies {
         }
         groups.convert(rows.constants, demands);
         this.bonds.apply(threads);
-        if (this.hooks(bindings, demand, effects, reports) && demands.solve(reports)) threads.solve(reports);
-    }
-
-    // A cleanup method lets no error out. Nobody could catch it.
-    private hooks(bindings: Bindings, demand: Demand, effects: Effects, reports: mut<Reports>): boolean {
-        const syntax = bindings.syntax();
-        for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const id = demand.at(i);
-            if (!demand.layouts.hooked(id) || !effects.written(new Id<InstanceKey>(i))) continue;
-            const node = bindings.definition(id);
-            const data = syntax.production(node);
-            if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
-            const block = syntax.span(data.body.of(node));
-            if (!reports.report(Finding.plain(issueDROP03, block, demand.layouts.definition(id)))) return false;
-        }
-        return true;
+        for (let i: uint32 = 0; i < demand.count(); i += 1) if (!contained(demand, new Id<InstanceKey>(i), effects, reports)) return;
+        if (demands.solve(reports)) threads.solve(reports);
     }
 }

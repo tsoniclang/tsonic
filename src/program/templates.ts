@@ -10,18 +10,19 @@ import type { Constant } from "../core/constant.js";
 import { type BodyId, DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Run } from "../core/run.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type Conversion, Range, Template } from "../instances/template.js";
+import { type Conversion, Range, Template, varies } from "../instances/template.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import type { Effects } from "../verify/effects.js";
 import { Demands } from "../verify/demands.js";
 import { Callers } from "../verify/callers.js";
 import { Runner, Threads } from "../verify/threads.js";
 import type { Span } from "../source/span.js";
 import { Demand } from "./demand.js";
-import { Groups } from "./groups.js";
+import { contained, Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
 import { generic, written } from "./translation.js";
@@ -48,6 +49,11 @@ export class Reach {
         this.reason = reason;
         this.calls = move(calls);
     }
+}
+
+// Whether this is the body of a cleanup method, and no value that it requires.
+function hooked(group: Demand, root: InstanceId): boolean {
+    return group.answers.operand(root) === null && group.layouts.hooked(group.at(root.position));
 }
 
 // Each proof has its own symbolic application ids. A recursive call points to the representative for effects.
@@ -140,7 +146,9 @@ export class Proof {
                 : work.operands.at(input).lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
             if (reports.stopped()) return false;
             if (bodies !== null && open && input === null) work.operands.collect(headers, group, id, sources.at(id).rows());
+            const varied = open && bodies !== null && varies(headers.types(), bodies, this.shared.constants, first);
             work.pending.add(closures, move(bodies));
+            if (varied) work.pending.varied.replace(i, 1);
             if (open) {
                 const constants = new Run<Constant>(first, this.shared.constants.count() - first);
                 const values = new Run<Conversion>(conversions, rowCount(group.conversions) - conversions);
@@ -165,14 +173,29 @@ export class Proof {
         return group.contracts(headers, reports);
     }
 
+    // A cleanup method lets an error out, whatever the types are. If only some types do that, the instance has the finding.
+    private cleanups(facts: Facts, group: Demand, work: ProofWork, effects: Effects, reports: mut<Reports>): boolean {
+        const constants: borrow<Arena<Constant>> = this.shared.constants;
+        let found = false;
+        for (let i: uint32 = 0; i < this.roots.count(); i += 1) if (hooked(group, this.roots.at(i)) && effects.written(this.roots.at(i))) found = true;
+        if (!found) return true;
+        const always = work.pending.effects(facts, constants, constants, true, reports);
+        if (always === null) return false;
+        for (let i: uint32 = 0; i < this.roots.count(); i += 1) {
+            if (hooked(group, this.roots.at(i)) && !contained(group, this.roots.at(i), always, reports)) return false;
+        }
+        return true;
+    }
+
     prove(this: mut<Proof>, headers: mut<Headers>, group: mut<Demand>, work: mut<ProofWork>,
         sources: mut<Sources>, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
         if (!this.collect(headers, group, work, sources, reports) || reports.findingCount() !== before) return false;
         const constants: borrow<Arena<Constant>> = this.shared.constants;
         const facts = new Facts(headers, group);
-        const effects = work.pending.effects(facts, constants, constants, reports);
+        const effects = work.pending.effects(facts, constants, constants, false, reports);
         if (effects === null) return false;
+        if (!this.cleanups(facts, group, work, effects, reports)) return false;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();

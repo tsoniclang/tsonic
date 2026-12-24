@@ -4,16 +4,18 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import { InterfaceBuild } from "../core/build.js";
 import type { Constant } from "../core/constant.js";
-import { type BodyId, ClosureKey, DeliveryKey } from "../core/key.js";
+import { type BodyId, ClosureKey, DeliveryKey, type InstanceId } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Verified } from "../core/verified.js";
 import type { Ways } from "../core/ways.js";
-import { issueFINISH02 } from "../diagnostics/codes.js";
+import { issueDROP03, issueFINISH02 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { type Conversion, GroupCode } from "../instances/template.js";
-import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { Routine } from "../syntax/declaration.js";
 import { kindNominal } from "../types/domains.js";
 import { askWays, Course } from "../verify/course.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
@@ -47,6 +49,17 @@ function traced(before: uint32, request: Span | null, reports: mut<Reports>): bo
     let sites = createList<Span>();
     appendRow(sites, request);
     return reports.attachRequests(before, move(sites));
+}
+
+// A cleanup method lets no error out. Nobody could catch it. False if the work is refused.
+export function contained(demand: Demand, position: InstanceId, effects: Effects, reports: mut<Reports>): boolean {
+    const id = demand.at(position.position);
+    if (!demand.layouts.hooked(id) || !effects.written(position)) return true;
+    const syntax = demand.bindings.syntax();
+    const node = demand.bindings.definition(id);
+    const data = syntax.production(node);
+    if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
+    return reports.report(Finding.plain(issueDROP03, syntax.span(data.body.of(node)), demand.layouts.definition(id)));
 }
 
 // Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.

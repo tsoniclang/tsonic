@@ -48,7 +48,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
 | verify/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
-| verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
+| verify/outcome | Whether one operation can fail and whether it can complete, given the effects and what the walk asks for | Reachability |
 | verify/scan | [The errors that leave one body](08-failure.md#5-effects), and the bodies that it names | Order of the bodies |
 | verify/escapes | What one edge out of the root scope lets out | Whether the edge is reached |
 | verify/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |

@@ -152,7 +152,7 @@
             "class Q { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Q>): void { bad(); } }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": []
         }
       ]
     },
@@ -206,7 +206,7 @@
       ]
     },
     {
-      "rule": "the compiler gets the same result",
+      "rule": "a sequence that is left does the same as a task",
       "cases": [
         {
           "name": "sequence-in-a-handler",
@@ -316,7 +316,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 132 }]
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
         },
         {
           "name": "after-the-other-values",
@@ -430,7 +430,7 @@
           "calls": [{ "call": "run", "with": [], "gives": 21 }]
         },
         {
-          "name": "in-the-compiler",
+          "name": "sequence",
           "source": [
             "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
             "function f(n: int32): string { try { for (const x of steps()) { return \"a\"; } } catch { return `b${n}`; } return \"c\"; }",
@@ -441,7 +441,7 @@
           "calls": [{ "call": "run", "with": [], "gives": "b3" }]
         },
         {
-          "name": "value-outside-of-a-loop-in-the-compiler",
+          "name": "sequence-in-a-loop",
           "source": [
             "function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error(\"close\"); } }",
             "function f(n: int32): int32 { const m = [n, 2]; while (true) { for (const x of steps()) { return m[0]; } break; } return 1; }",

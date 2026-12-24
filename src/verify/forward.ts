@@ -140,6 +140,10 @@ export class Forward<K, V> {
             return true;
         }
         if (is<Choose>(form)) {
+            if (course.before()) {
+                this.reached = false;
+                return true;
+            }
             const taken = this.choose(course, id, form);
             rule.enter(this.facts, id, taken);
             return true;

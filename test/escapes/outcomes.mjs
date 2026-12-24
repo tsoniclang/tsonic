@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { current } from "../cases/current.mjs";
 import { projectOf } from "../cases/read.mjs";
 
-function outcome(project) {
+export function outcome(project) {
     const answer = current.check(projectOf(project));
     return answer.accepted ? "accepted" : answer.refused ? answer.refused.map(row => row.code) : JSON.stringify(answer);
 }
@@ -23,4 +23,24 @@ export function check(programs, project) {
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
     return count;
+}
+
+// Two programs that differ only in something that must not count. Both are accepted, or both have findings of the same codes. A
+// generic function can be refused in its `template` for a type that the pair does not have. Then it is left out.
+// The result is the number of pairs, and of those that are accepted.
+export function agree(programs, project, texts) {
+    const failed = [];
+    let count = 0, accepted = 0;
+    for (const row of programs) {
+        const [first, second] = texts(row).map(text => outcome(project(text, row)));
+        const codes = found => Array.isArray(found) ? [...new Set(found)].sort().join() : found;
+        if (codes(first) !== codes(second)) {
+            if (Array.isArray(first) && row.template !== undefined && Array.isArray(outcome(project(row.template, row)))) continue;
+            failed.push(`${row.name}: ${codes(first)} and ${codes(second)}`);
+        }
+        count += 1;
+        if (first === "accepted") accepted += 1;
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} pairs`);
+    return { count, accepted };
 }

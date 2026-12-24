@@ -137,14 +137,14 @@ function text(lead, [, place], what, caller, owned) {
 }
 
 // One of `every`: `{ name, released, thrown, native, runs }`. The statement that leads to the place is `lead`.
-export function* programs(every = 1) {
+export function* programs(every = 1, from = 0) {
     let count = 0;
     for (const what of does) for (const place of places) for (const caller of callers) for (const [name, lead, twin = thrown] of leads) for (const owned of [false, true]) {
         if ((what.waits || what.inputs) && (caller.hook || caller.arrow) || (what.waits && caller.thread)) continue;
         // A cleanup method lets the error of a release out and no written one, so here the twins differ if the first error goes on.
         if (caller.hook && place[0] === "finalizer") continue;
         count += 1;
-        if (count % every !== 0) continue;
+        if (count % every !== from) continue;
         yield { name: [what.name, place[0], caller.name, name, owned ? "owner" : "number"].join(" / "), native: what.native === true, runs: !what.native && !caller.thread,
             released: text(lead, place, what, caller, owned), thrown: text(twin, place, what, caller, owned) };
     }

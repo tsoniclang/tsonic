@@ -190,7 +190,7 @@ At an edge out of the root scope the operation decides. The error of a release c
 
 The bodies of tasks and of sequences are not walked here, because their errors do not go to the caller. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
 
-**`@drop`.** A hook that can let an error out is DROP03 at its block, related to the method. This is asked after `solve`, for each hook that is used.
+**`@drop`.** A hook that can let an error out is DROP03 at its block, related to the method. This is asked after `solve`, for each hook of the program, and for those of generic classes in their definition, whether or not somebody makes such an object. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
 
 **Tests.** `failure/releases-in-tasks` and `failure/releases-in-hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. `failure/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](12-cases.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
 
@@ -231,7 +231,7 @@ An edge from the walk of the join can wait at a finalizer further out. It is a m
 
 ### What the rules are told
 
-`Rule` gets four methods:
+`Rule` gets five methods:
 
 | Method | Meaning |
 | --- | --- |
@@ -239,6 +239,7 @@ An edge from the walk of the join can wait at a finalizer further out. It is a m
 | `arrive(facts, protect, edge, slot)` | The edge arrives at the handler or waits for the finalizer. `slot` is that of the error, or the one that the return names, or null. |
 | `resume(facts, protect, edge, slot)` | The finalizer has ended and the edge goes on. An error is no longer in `slot`. |
 | `abandon(facts, scope, edge, slot)` | Control leaves the finalizer by another edge, and the return that waits with this slot does not go on. Called for each such slot, before the exit of `scope`, which is `w`. |
+| `lose(facts, scope, edge, slot)` | The release of a return has failed, and the error stops at this region: it arrives at the handler or waits for the finalizer. The result in `slot` does not go with it. `scope` is that of the body or of the handler that the edge comes from. Called before `arrive`. |
 
 **Ownership.** An error that arrives fills the slot. A result slot belongs to the root scope, so a waiting result is added to the exit of `w` by `abandon` and is empty afterwards. A value that must be finished gives FINISH02 there. If several returns wait with the same state, the finding names the first of them. A `return` in the finalizer has a slot of its own. It stores its value first, and the one that waited is released when control leaves.
 
@@ -246,7 +247,9 @@ Which slots `abandon` concerns is known from the edges: those that the returns n
 
     try { return new Tx(1); } finally { return new Tx(2); }    // FINISH02 at the second return, related to the first
 
-**A flag of an abandoned result** can be read again: `break` in a finalizer, and a later `return`. So this holds for all targets: *a release of an exit that depends on a flag clears the flag*. It can be left out if the exit belongs to the scope of the flag, because nobody reads the flag afterwards. The releases before a write do not do this: the changes on the edges of the write still ask for the flag. A release that `abandon` adds always names the flag.
+**A lost result.** `lose` adds the exit `(return, released)` to the scope of the region ([part 0](00-core-and-program.md#a-result-that-nobody-gets)), after the lists of the scopes inside. The slot is empty afterwards, so the handler, the finalizer and the exits further out do not see the value. A value that must be finished gives FINISH02 at the return. A loan in the result ends here too: it is a use, like the end in `abandon`. A constructor keeps its object. If the return comes from a finalizer, `abandon` for the results that waited for it comes first, on the way of the edge, and `lose` where the edge stops.
+
+**A flag of an abandoned result** can be read again: `break` in a finalizer, and a later `return`. So this holds for all targets: *a release of an exit that depends on a flag clears the flag*. It can be left out if the exit belongs to the scope of the flag, because nobody reads the flag afterwards. The releases before a write do not do this: the changes on the edges of the write still ask for the flag. A release that `abandon` or `lose` adds always names the flag.
 
 **Loans.** A waiting result is used at the end: when the return leaves the root scope, and also when it is abandoned. If the finalizer broke one of its loans, that is LOAN02 at the operation that broke it, related to the `return`.
 

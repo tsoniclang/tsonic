@@ -104,14 +104,14 @@ function caller(call, { used, taken }, t, x) {
 }
 
 // Every one of them, or one of `every`: `{ name, template, generic, written }`.
-export function* programs(every = 1) {
+export function* programs(every = 1, from = 0) {
     let count = 0;
     for (const holder of holders) for (const effect of effects) for (const end of ends) for (const gate of gates) for (const guard of guards) {
         // An input does not get another value.
         if (holder.fixed && /\ba = /.test(effect.text(holder) + end.text(holder))) continue;
         for (const outside of effect.loop || end.loop ? [false, true] : [false]) for (const bound of holder.bound ? [true] : [true, false]) for (const t of types) for (const x of types) {
             count += 1;
-            if (count % every !== 0) continue;
+            if (count % every !== from) continue;
             const body = bodyOf({ holder, effect, end, gate, guard, outside });
             const name = [holder.name, effect.name, end.name, gate.name, guard.name, outside ? "outside" : "inside", bound ? "Copyable" : "any", t, x].join(" / ");
             const template = `${head}function g<T extends Copyable, X${bound ? " extends Copyable" : ""}>${body.text}\n`;
