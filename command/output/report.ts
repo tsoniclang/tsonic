@@ -66,20 +66,41 @@ function issueLines(lines: mut<string[]>, issue: IssueRow, files: RulesFile[]): 
 function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries, target: string): void {
     lines.add(`The ${limit.kind} for ${limit.dimension} is exceeded during ${limit.operation}: ${limit.used} used, ${limit.requested} requested, ${limit.ceiling} allowed.`);
     let trail = new Trail();
-    let last = "";
+    let last = new Stop("", "");
     let times: uint32 = 0;
     for (let position: uint32 = 0; position < rowCount(limit.trail); position += 1) {
-        const line = trail.line(rowAt(limit.trail, position), libraries, target);
+        const row = rowAt(limit.trail, position);
+        const line = trail.line(row, libraries, target);
         if (line === null) continue;
-        if (line === last) {
+        let below: string[] = [];
+        textLines(below, row.text, "    ");
+        const stop = new Stop(line, below.join("\n"));
+        if (stop.line === last.line && stop.below === last.below) {
             times += 1;
             continue;
         }
-        if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
-        last = line;
+        stopLines(lines, last, times);
+        last = stop;
         times = 1;
     }
-    if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
+    stopLines(lines, last, times);
+}
+
+// A place of the trail as it is shown. `below` is empty for a place in a source, and has the piece of the text for one in a text of `code`.
+class Stop implements ImplicitlyCopyable {
+    readonly line: string;
+    readonly below: string;
+
+    constructor(line: string, below: string) {
+        this.line = line;
+        this.below = below;
+    }
+}
+
+function stopLines(lines: mut<string[]>, stop: Stop, times: uint32): void {
+    if (times === 0) return;
+    lines.add(times === 1 ? stop.line : `${stop.line}, ${times} times`);
+    if (!stop.below.isEmpty) lines.add(stop.below);
 }
 
 // A file of the trail. `text` is `null` if there is none to count the lines in.
@@ -170,11 +191,11 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
         if (hint !== null) parts.add(hint);
     }
     lines.add(parts.join(" "));
-    textLines(lines, row.site, "  ");
+    textLines(lines, row.site.text, "  ");
     for (let position: uint32 = 0; position < rowCount(row.related); position += 1) {
         const site = rowAt(row.related, position);
         lines.add(`  related ${siteText(site, libraries)}`);
-        textLines(lines, site, "    ");
+        textLines(lines, site.text, "    ");
     }
     applicationLines(lines, row.applications, libraries);
 }
@@ -242,8 +263,7 @@ class Excerpt {
 }
 
 // The place in the text of a `code`, if this is one, with a mark below it.
-function textLines(lines: mut<string[]>, site: SiteRow, space: string): void {
-    const row: borrow<TextRow | null> = site.text;
+function textLines(lines: mut<string[]>, row: TextRow | null, space: string): void {
     if (row === null) return;
     const excerpt = new Excerpt(row);
     const begin = excerpt.begin();

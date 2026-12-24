@@ -3,7 +3,7 @@ import { Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { sliceUnits } from "../platform/strings.js";
 import type { Span } from "../source/span.js";
-import type { Location, SourceIndex } from "./location.js";
+import { type Location, type SourceIndex, TextPlace } from "./location.js";
 
 // An application of a generic function that leads to a text.
 export class Application implements ImplicitlyCopyable {
@@ -72,11 +72,15 @@ export class MadeTexts {
         return number === null ? null : sliceUnits(rowAt(this.rows, number - 1).text, span.start(), span.end());
     }
 
-    locate(span: Span, lines: SourceIndex): Location {
+    // The place in its text, or null for one in a source.
+    inside(span: Span): TextPlace | null {
         const number = span.key().text();
-        if (number === null) return lines.location(span);
-        const row = rowAt(this.rows, number - 1);
-        return lines.location(row.site).within(row.text, span);
+        return number === null ? null : new TextPlace(rowAt(this.rows, number - 1).text, span.start(), span.end());
+    }
+
+    locate(span: Span, lines: SourceIndex): Location {
+        const inside = this.inside(span);
+        return inside === null ? lines.location(span) : lines.location(this.site(span)).within(inside);
     }
 
     // The applications that lead to the text with this place, from the innermost one to the one that a source asks for.

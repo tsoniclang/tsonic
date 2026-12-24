@@ -100,7 +100,7 @@ export class Reports {
             for (let index = mark; index < rowCount(this.findings); index += 1) {
                 const finding = rowAt(this.findings, index);
                 if (this.stopped()) return false;
-                this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.site);
+                this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
                 if (this.refusal !== null) return false;
             }
         }
@@ -274,7 +274,7 @@ export class Reports {
         const site = this.made.site(finding.span);
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0) {
-            this.refusal = this.diagnostics.admitDiagnostic(finding.code(), site);
+            this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
             if (this.refusal !== null) return false;
         }
         appendRow(this.findings, move(finding).shown(site));
