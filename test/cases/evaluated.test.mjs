@@ -163,6 +163,7 @@ const left = [
         "code/text-positions:a-real-transaction-is-closed",
         "code/text-values:an-ordinary-helper-hides-the-intrinsic",
         "code/reached:skip-in-a-builder",
+        "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];
