@@ -354,7 +354,7 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 
 **An operation that ends later.** Its result is a `Task<T>`, an `AsyncSequence<T>`, or contains one. No fact says so, because no rule of the check depends on it. Two duties hold for every such operation of a library and of a native file, on every target:
 
-- It gives a result or an error once. An error at the call itself is an error of the call, and one that comes later is an error of the task.
+- It gives a result or an error once: once for each task, and once for each step of a sequence that is waited for. Beside that a sequence has one close, also when a loop leaves it early. An error at the call itself is an error of the call, and one that comes later is an error of the task.
 - It keeps no loan of an input after the call. What it needs later is an `owned` input or a copy. Nobody can check this in a native file, so it is a duty of its author. If a type of the platform shows such a loan, the reader leaves the operation out.
 
 What the backend guarantees in return, also for a close and for a result that arrives late, stands in [section 6](#a-task-stays-on-its-thread). Closing never waits for the operation and does not have to stop it. A program that has to know that it has ended waits for the task.
