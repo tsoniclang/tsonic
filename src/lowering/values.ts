@@ -1,14 +1,15 @@
 import { Id } from "../base/id.js";
 import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant, PatternConstant } from "../core/constant.js";
-import { Origin } from "../core/origin.js";
+import { Origin, roleArgument } from "../core/origin.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { PatternText } from "../patterns/pattern.js";
 import { is, type mut } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindNever, kindVoid } from "../types/domains.js";
 import { OpenNumber } from "../types/open-numbers.js";
-import { type TypeId } from "../types/type-rows.js";
+import { readPassing, type TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { Frame } from "./frame.js";
 
@@ -35,4 +36,12 @@ export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, 
     if (slot === null || value === null) return;
     const place = frame.builder.place(slot);
     frame.emit(origin, new Write(place, value, null));
+}
+
+// A path needs a place to begin at. The loan refers to the constant itself, so nothing is copied.
+export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId): SlotId {
+    const scope = frame.scope();
+    const slot = frame.builder.loan(type, readPassing, scope);
+    install(frame, new Origin(node, roleArgument), slot, value);
+    return slot;
 }

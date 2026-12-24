@@ -1,16 +1,14 @@
 import { PatternText } from "../patterns/pattern.js";
 import { Arena } from "../base/arena.js";
 import { EvaluationTarget } from "../core/call.js";
-import { CallableConstant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
+import { CallableConstant, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { Id } from "../base/id.js";
 import { ModuleConstantKey } from "../core/key.js";
-import { Origin, roleArgument } from "../core/origin.js";
 import { Place, type Step, type Taken } from "../core/place.js";
 import { Run } from "../core/run.js";
-import type { SlotId } from "../core/slot.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindNever, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
+import { kindAbsence, kindNever, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
@@ -36,21 +34,13 @@ import { binary, unary } from "./operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "./unions.js";
-import { constant, install } from "./values.js";
+import { constant, stored } from "./values.js";
 import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
 function compared(op: Comparison): PassingMode {
     const subject = op.subject;
     return is<PlainSubject>(subject) && subject.same(compareIdentity) ? readPassing : ownedPassing;
-}
-
-// A path needs a place to begin at. The loan refers to the constant itself, so nothing is copied.
-function stored(frame: mut<Frame>, row: TypedExpression, value: ConstantId): SlotId {
-    const scope = frame.scope();
-    const slot = frame.builder.loan(row.type, readPassing, scope);
-    install(frame, new Origin(row.node, roleArgument), slot, value);
-    return slot;
 }
 
 // A completed expression leaves one value on the stack, including a null for void or no return.
@@ -71,7 +61,9 @@ class Expressions {
     private constant(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, visit: Visit): boolean {
         const op = row.meaning;
         if (is<Scalar | OpenNumber | string | PatternText>(op)) {
-            this.put(constant(frame, row.type, op));
+            const value = constant(frame, row.type, op);
+            const lent = visit.mode !== null && visit.mode.read() && is<Scalar>(op) && op.kind.same(kindAbsence);
+            this.put(lent ? stored(frame, row.node, row.type, value) : value);
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
@@ -83,7 +75,7 @@ class Expressions {
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 const value = frame.constants.add(key);
-                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant | CallableConstant>(key) ? stored(frame, row, value) : value);
+                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant | CallableConstant>(key) ? stored(frame, row.node, row.type, value) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));

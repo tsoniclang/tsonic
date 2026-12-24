@@ -152,7 +152,7 @@ export class Renumbering {
             const right = op.right === null ? null : this.operand(op.right);
             return new OpenCompute(result, op.operation, this.operand(op.left), right, op.fails);
         }
-        if (is<Find>(op)) return new Find(result, this.place(op.map), this.operand(op.key), op.fails);
+        if (is<Find>(op)) return new Find(result, this.place(op.map), this.operand(op.key), op.fails, op.misses);
         // The arms are types, and those have no new numbers.
         return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape, op.view);
     }

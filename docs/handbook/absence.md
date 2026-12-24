@@ -115,7 +115,7 @@ return slot.value + 1;    // clear may have removed it
 
 ## Lent values are never missing
 
-`borrow<T>` and `mut<T>` cannot be part of a union, so a function cannot lend something or `null`. See [A place that may be missing](places.md#a-place-that-may-be-missing).
+`borrow<T>` and `mut<T>` cannot be part of a union. A function that lends something for reading or gives `null` has the result `borrow<T | null>`. See [A place that may be missing](places.md#a-place-that-may-be-missing).
 
 ## Missing is not the same as empty or moved
 

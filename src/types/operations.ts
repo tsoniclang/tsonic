@@ -142,6 +142,8 @@ export const builtSet = new BuiltIn("create Set", familyMap, given, harmless);
 // Only typing has this one. In core it is a `Find` and `found`.
 export const builtHas = new BuiltIn("has", familyMap, reading, harmless);
 export const builtGet = new BuiltIn("get", familyMap, reading, new Effect(0, false, false, new ElementUse(false, false, false, true), false));
+// Only typing has this one: the `get` of a value that is not copied by itself. In core it is a `Find` and a loan of the entry.
+export const builtLook = new BuiltIn("look", familyMap, reading, new Effect(0, false, true, new ElementUse(false, false, false, true), false));
 export const builtPut = new BuiltIn("put", familyMap, changing, new Effect(0, false, false, new ElementUse(true, false, true, false), false));
 export const builtReplace = new BuiltIn("replace", familyMap, changing, new Effect(0, false, false, new ElementUse(true, true, false, true), false));
 export const builtTake = new BuiltIn("take", familyMap, searching, new Effect(0, false, false, new ElementUse(false, true, false, true), false));

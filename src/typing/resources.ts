@@ -24,7 +24,7 @@ import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { unknownName } from "./missing.js";
-import { type Form, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
+import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
     shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
     shapeSlice, shapeKey, shapePattern, shapeMatch, shapeMatches, shapeRewriter } from "./offers.js";
 import { resolve } from "./static.js";
@@ -313,12 +313,15 @@ export class ResourceUse implements ImplicitlyCopyable {
         const base = rows.expressions.at(target.receiver);
         const types = context.headers.types();
         const site = context.bindings.syntax().span(base.node);
-        const copying = target.offer.form.operation.same(builtResize) ? explicitCopy : target.offer.form.operation.same(builtGet) ? implicitCopy : null;
-        if (copying !== null && !supportsCopy(types, valueIn(types, base.type), copying, reports, site)) {
-            if (!reports.stopped()) reports.report(Finding.plain(issueCAP04, site, null));
+        const operation = target.offer.form.operation;
+        const copying = operation.same(builtResize) ? explicitCopy : operation.same(builtGet) ? implicitCopy : null;
+        const copies = copying === null || supportsCopy(types, valueIn(types, base.type), copying, reports, site);
+        if (reports.stopped()) return null;
+        if (!copies && operation.same(builtResize)) {
+            reports.report(Finding.plain(issueCAP04, site, null));
             return null;
         }
-        return ResourceUse.of(context, target.offer, new Subject(base.type, base.node, target.receiver), reports);
+        return ResourceUse.of(context, copies ? target.offer : looking, new Subject(base.type, base.node, target.receiver), reports);
     }
 
     // A member of a value whose call names a number type.
