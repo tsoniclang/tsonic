@@ -202,13 +202,27 @@ export class Arms {
     }
 }
 
+// `code<F>(…)`: the function type, and the type of the argument.
+export class MadeForm implements ImplicitlyCopyable {
+    readonly form: TypeId;
+    readonly argument: TypeId;
+
+    constructor(form: TypeId, argument: TypeId) {
+        this.form = form;
+        this.argument = argument;
+    }
+}
+
 export class Require implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly first: uint32;
+    // Null for `comptime(…)`.
+    readonly made: MadeForm | null;
 
-    constructor(node: NodeId, first: uint32) {
+    constructor(node: NodeId, first: uint32, made: MadeForm | null) {
         this.node = node;
         this.first = first;
+        this.made = made;
     }
 }
 

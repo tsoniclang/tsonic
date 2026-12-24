@@ -442,7 +442,7 @@
             "export function run(x: A): void { send(x); }"
           ],
           "library": true,
-          "refused": [{ "code": "SEND01", "at": "x", "start": 154, "end": 155, "related": [{ "at": "g()", "start": 92, "end": 95 }] }]
+          "refused": [{ "code": "SEND01", "at": "x", "start": 154, "end": 155, "related": [{ "at": "g: owned<() => void>", "start": 62, "end": 82 }] }]
         },
         {
           "name": "release-of-the-function-of-the-caller",
@@ -463,6 +463,60 @@
           ],
           "library": true,
           "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "of several reasons with equally many calls between, the first one in the source",
+      "cases": [
+        {
+          "name": "first-reason-in-the-source",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": [
+                "export declare function tied(): void;",
+                "function send<T extends Sendable>(x: T): void {}",
+                "function a(): void { tied(); }",
+                "function b(): void { tied(); }",
+                "class A { go(): void { a(); b(); } }",
+                "export function go(x: A): void { send(x); }",
+                "export function main(): void {}"
+              ],
+              "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }]
+            }
+          ],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 224, "end": 225, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
+        },
+        {
+          "name": "a-caller-that-has-nothing-to-do-with-it",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": [
+                "export declare function tied(): void;",
+                "function send<T extends Sendable>(x: T): void {}",
+                "function a(): void { tied(); }",
+                "function b(): void { tied(); }",
+                "class A { go(): void { a(); b(); } }",
+                "export function go(x: A): void { send(x); }",
+                "export function unrelated(): void { b(); }",
+                "export function main(): void {}"
+              ],
+              "named": [{ "id": "tied", "name": "tied", "facts": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] } }]
+            }
+          ],
+          "refused": [{ "code": "SEND01", "at": "x", "start": 224, "end": 225, "related": [{ "at": "tied()", "start": 108, "end": 114 }] }]
+        },
+        {
+          "name": "release-of-an-input-that-is-declared-before-a-call",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { go(g: owned<() => void>, h: () => void): void { h(); } }",
+            "export function run(x: A): void { send(x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "x", "start": 155, "end": 156, "related": [{ "at": "g: owned<() => void>", "start": 62, "end": 82 }] }]
         }
       ]
     }

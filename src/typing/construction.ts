@@ -57,11 +57,15 @@ export function bindInputs(context: Context, data: Routine | Constructor | Compu
     const types = context.headers.types();
     const inputs = parameters(syntax, definition);
     if (inputs === null) throw new Error("Missing inputs");
+    let position: uint32 = 0;
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         const site = syntax.child(definition, inputs.first + i);
         const parameter = syntax.production(site);
         if (!is<Parameter>(parameter)) throw new Error("Missing parameter");
-        const input = context.headers.parameter(context.declaration, i);
+        // An `ast` parameter is no value of the function that runs.
+        if (context.bindings.quoted(site)) continue;
+        const input = context.headers.parameter(context.declaration, position);
+        position += 1;
         const written = parameter.name.of(site);
         const name = hasParts(syntax, written) ? null : spelling(syntax, written);
         rows.locals.input(new Local(site, name, input.type, input.access, !input.access.read()));

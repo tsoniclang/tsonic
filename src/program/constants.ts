@@ -6,6 +6,7 @@ import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { type ComputedText, computedText } from "../evaluate/computed.js";
 import { codeOf } from "../evaluate/frame.js";
 import { Machine } from "../evaluate/machine.js";
 import { Escaped, NeededConstant, NeededInstance, Produced, Prohibited, Refused, Trail } from "../evaluate/outcome.js";
@@ -18,20 +19,21 @@ import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } fr
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
+import { Call } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
+import type { Scalar } from "../types/value.js";
 import type { Bodies } from "./bodies.js";
-import { Demand, demandCode } from "./demand.js";
+import { Demand, demandGroup } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
 import { type Asked, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
-import { generic } from "./translation.js";
-import { Bounds } from "../typing/bounds.js";
-import { Results } from "./bounds.js";
+import { check, request } from "./translation.js";
+import { textField, typesField } from "../typing/computed.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
 
@@ -73,6 +75,8 @@ export class Execution {
     private failed: PairIndex;
     private active: PairIndex;
     private work: List<Running>;
+    // The texts of `code`, each null after a finding.
+    private computed: List<ComputedText | null>;
 
     constructor(bindings: Bindings, requests: PrivateGroup, bodies: Bodies, rows: owned<ProgramRows>) {
         this.bodies = bodies;
@@ -85,6 +89,7 @@ export class Execution {
         this.failed = new PairIndex();
         this.active = new PairIndex();
         this.work = createList<Running>();
+        this.computed = createList<ComputedText | null>();
     }
 
     // An earlier request already paid for this value.
@@ -102,8 +107,10 @@ export class Execution {
     refused(position: uint32): boolean { return this.failed.lookup(this.requests.whole(position), 0) !== null; }
 
     private name(position: uint32): Span {
+        const syntax = this.bindings.syntax();
         const site = this.requests.site(this.bindings, position);
-        return this.bindings.syntax().span(site);
+        const data = this.requests.isText(position) ? syntax.production(site) : null;
+        return syntax.span(is<Call>(data) ? data.callee.of(site) : site);
     }
 
     // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.
@@ -171,43 +178,19 @@ export class Execution {
         }
     }
 
-    private checked(headers: Headers, position: uint32, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
-        return this.requests.checked(position, bounds, reports);
-    }
-
-    // The function that failed can have a bound that is wrong for every call.
-    private helper(headers: Headers, done: Running, result: Escaped, reports: mut<Reports>): boolean {
+    // What failed can be wrong with the values that are there by now. Then this stands instead of the failure.
+    private again(headers: mut<Headers>, done: Running, result: Escaped, reports: mut<Reports>): boolean {
         const trail = done.machine.trail(result.trail);
         if (trail.count() === 0) return true;
         const node = trail.at(0).node;
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
+        const before = reports.findingCount();
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
             if (node.position < this.bindings.definition(id).position || node.position >= this.bindings.extent(id)) continue;
-            if (!this.bodies.has(id) || generic(this.bindings, headers, id)) continue;
-            return bounds.check(this.bodies.source(id).rows(), reports);
+            if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
+            else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
         }
-        return true;
-    }
-
-    bounds(headers: Headers, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const syntax = this.bindings.syntax();
-        if (!this.bodies.bounds(new Bounds(syntax, headers.types(), results), reports)) return false;
-        for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
-            const owner = this.requests.application(i);
-            if (owner === null || owner.first !== i) continue;
-            const applied = new Results(this.requests, this.rows, this.results, i + 1);
-            const bounds = new Bounds(syntax, headers.types(), applied);
-            const before = reports.findingCount();
-            if (bounds.check(this.bodies.source(owner.key.declaration).rows(), reports)) continue;
-            owner.attach(before, reports);
-            return false;
-        }
-        return true;
+        return !reports.stopped() && reports.findingCount() === before;
     }
 
     // A module that supplies a required generic operand is responsible for its own faults.
@@ -219,11 +202,11 @@ export class Execution {
         return 0;
     }
 
-    private stopped(this: mut<Execution>, headers: Headers, evaluations: Evaluations, done: Running,
+    private stopped(this: mut<Execution>, headers: mut<Headers>, evaluations: Evaluations, done: Running,
         result: Prohibited | Escaped | Refused, reports: mut<Reports>): boolean {
         const position = done.position;
         this.failed.insert(position, 0, 0);
-        if (is<Escaped>(result) && !(this.checked(headers, position, reports) && this.helper(headers, done, result, reports))) return false;
+        if (is<Escaped>(result) && !this.again(headers, done, result, reports)) return false;
         const application = this.requests.application(position);
         const before = reports.findingCount();
         const first = this.boundary(position);
@@ -270,6 +253,10 @@ export class Execution {
             this.failed.insert(position, 0, 0);
             return false;
         }
+        if (this.requests.isText(position)) {
+            appendRow<ComputedText | null>(this.computed, computedText(done.machine, headers.types(), result, textField, typesField));
+            return true;
+        }
         const first = this.rows.constants.count();
         let output = new Writer(this.rows, headers.types());
         const value = constantOf(done.machine.memory, output, evaluations.account, result);
@@ -284,6 +271,7 @@ export class Execution {
         }
         this.results.ready.insert(position, 0, value.position);
         if (position >= this.requests.count()) {
+            this.note(headers, position, value);
             // The parts of an object or an array need rows in the program.
             if (!is<AggregateConstant | FilledConstant>(this.rows.constants.at(value))) {
                 this.results.hide(first, this.rows.constants.count());
@@ -295,13 +283,26 @@ export class Execution {
         return true;
     }
 
+    private scalar(value: ConstantId): Scalar | null {
+        const row = this.rows.constants.at(value);
+        return is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean)) ? row.value : null;
+    }
+
+    // An operand of a generic function has a value for each application. Every other one has this one value.
+    private note(headers: mut<Headers>, position: uint32, value: ConstantId): void {
+        const scalar = position === this.requests.end() || this.requests.application(position) !== null ? null : this.scalar(value);
+        if (scalar === null) return;
+        const term = headers.editTypes().constant(scalar);
+        headers.learn(this.requests.site(this.bindings, position), term);
+    }
+
     // A scalar is an answer for every later request.
     private answer(headers: mut<Headers>, id: DeclarationId, value: ConstantId): void {
-        const row = this.rows.constants.at(value);
-        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return;
+        const scalar = this.scalar(value);
+        if (scalar === null) return;
         // A pattern without a scalar for each name is evaluated for each request that comes to it.
         if (headers.term(id) !== null) return;
-        const term = headers.editTypes().constant(row.value);
+        const term = headers.editTypes().constant(scalar);
         headers.answer(id, term);
     }
 
@@ -336,14 +337,31 @@ export class Execution {
         return true;
     }
 
+    // Computes the texts of a round in their order. False if the work is refused.
+    texts(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, count: uint32, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const position = this.requests.text(i);
+            this.request(headers, evaluations, position, reports);
+            if (reports.stopped()) return false;
+            if (this.missing !== null) throw new Error("Missing constant of a text");
+            if (rowCount(this.computed) === i) appendRow<ComputedText | null>(this.computed, null);
+        }
+        return true;
+    }
+
+    takeTexts(this: owned<Execution>): List<ComputedText | null> {
+        const empty = createList<ComputedText | null>();
+        const found = move(this.computed);
+        this.computed = move(empty);
+        return move(found);
+    }
+
     // The scalar of one request. Null if it has none, was refused, or reached a constant that is missing here.
     ask(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): TypeId | null {
-        if (!this.request(headers, evaluations, position, reports) || this.refused(position)
-            || !this.checked(headers, position, reports)) return null;
-        const row = this.rows.constants.at(this.results.value(position));
-        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return null;
-        return headers.editTypes().constant(row.value);
+        if (!this.request(headers, evaluations, position, reports) || this.refused(position)) return null;
+        const scalar = this.scalar(this.results.value(position));
+        return scalar === null ? null : headers.editTypes().constant(scalar);
     }
 
     private outlined(position: uint32): boolean {
@@ -373,9 +391,6 @@ export class Execution {
         if (!this.requested(headers, evaluations, false, reports)) return false;
         this.results.close(this.rows.constants.count());
         if (!this.requested(headers, evaluations, true, reports)) return false;
-        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            if (!this.refused(i) && !this.checked(headers, i, reports)) return false;
-        }
         return !reports.hasErrors();
     }
 
@@ -419,10 +434,22 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
+    // The texts of one round of `code`, each null after a finding. Null if none of them can run.
+    texts(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reached: Reached,
+        reports: mut<Reports>): List<ComputedText | null> | null {
+        let demand = new Demand(bindings, demandGroup);
+        let code = new ProgramRows();
+        const nothing: Asked | null = null;
+        let group = new PrivateGroup(bindings, this.requests, reached, nothing);
+        if (!group.verify(headers, bodies, demand, code, reports)) return null;
+        let execution = new Execution(bindings, group, bodies, move(code));
+        return execution.texts(headers, this.evaluations, rowCount(reached.waiting), reports) ? move(execution).takeTexts() : null;
+    }
+
     // What the constants of a refused project say for themselves.
     independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, left: Remains,
         reports: mut<Reports>): void {
-        let demand = new Demand(bindings, demandCode);
+        let demand = new Demand(bindings, demandGroup);
         let code = new ProgramRows();
         let helpers = new IdList<Declaration>();
         for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
@@ -438,7 +465,7 @@ export class Constants {
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
-        let calls = new Demand(demand.bindings, demandCode);
+        let calls = new Demand(demand.bindings, demandGroup);
         let code = new ProgramRows();
         const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), true);
         const nothing: Asked | null = null;
@@ -447,9 +474,11 @@ export class Constants {
         if (group.end() === 0) return true;
         let execution = new Execution(demand.bindings, group, bodies, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
-        if (!execution.bounds(headers, reports) || !execution.forms(headers, reports)) return false;
+        if (!execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers, rows);
+        if (!this.requests.review(demand.bindings, headers, reports)) return false;
+        bodies.settle(headers, calls);
         return true;
     }
 }

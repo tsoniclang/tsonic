@@ -7,7 +7,8 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../platform
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { unitLength } from "../platform/strings.js";
 import { type Construction, type DescribedClass, DescribedField, type DescribedInput, type DescribedUnion } from "../types/described.js";
-import { type Kind, kindArray, kindBoolean, kindList, kindMap, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../types/domains.js";
+import { type Kind, kindAbsence, kindArray, kindBoolean, kindList, kindMap, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../types/domains.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { Named, type Quotation, type Quotations, ReadField, ReadInput, type Term, type TermId, termType, Written } from "../types/quotations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -15,6 +16,7 @@ import type { Account } from "./account.js";
 import { zeroOf } from "./constants.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
+import { scalarText } from "./texts.js";
 import { Cell, type ObjectId, type ObjectMark, plainCell, TextValue, type Value } from "./value.js";
 
 class Place {
@@ -186,48 +188,67 @@ function classNode(machine: mut<Machine>, source: Source, account: mut<Account>,
     return true;
 }
 
-function fill(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, subject: TypeId): boolean {
-    const kind = source.types().kind(subject);
-    if (kind.same(kindNominal)) return classNode(machine, source, account, node, subject);
-    if (kind.same(kindUnion)) return union(machine, source, account, node, source.descriptions().unionOf(subject));
-    if (kind.same(kindRecord)) return record(machine, source, account, node, subject);
-    if (kind.same(kindMap)) {
-        return node.reference(machine, source, account, "key", source.types().argument(subject, 0))
-            && node.reference(machine, source, account, "value", source.types().argument(subject, 1));
-    }
-    if (kind.same(kindArray)) {
-        const length = source.types().size(source.types().extent(subject));
-        if (length === null) throw new Error("Open array length");
-        node.put(machine, source, "length", plainCell(number(length)));
-    }
-    if (kind.same(kindArray) || kind.same(kindList)) {
-        return node.reference(machine, source, account, "element", source.types().argument(subject, 0));
-    }
-    return node.text(machine, source, account, "name", basicName(kind));
-}
-
 function basicName(kind: Kind): string {
     const domain = numeric(kind);
     if (domain !== null) return domain.name;
-    return kind.same(kindString) ? "string" : kind.same(kindBoolean) ? "boolean" : "null";
+    if (kind.same(kindString)) return "string";
+    if (kind.same(kindBoolean)) return "boolean";
+    if (kind.same(kindAbsence)) return "null";
+    throw new Error("No AST shows this kind of type");
 }
 
-function nameOf(source: Source, subject: TypeId): string {
+// An empty node of the class with this name in the union.
+function arm(machine: mut<Machine>, source: Source, account: mut<Account>, union: TypeId, name: string): Node | null {
+    return create(machine, source, account, memberOf(source, union, name));
+}
+
+function sequence(machine: mut<Machine>, source: Source, account: mut<Account>, result: TypeId, subject: TypeId): Node | null {
+    const list = source.types().kind(subject).same(kindList);
+    const node = arm(machine, source, account, result, list ? "ListType" : "ArrayType");
+    if (node === null || !node.reference(machine, source, account, "element", source.types().argument(subject, 0))) return null;
+    if (list) return move(node);
+    const length = source.types().size(source.types().extent(subject));
+    if (length === null) throw new Error("Open array length");
+    node.put(machine, source, "length", plainCell(number(length)));
+    return move(node);
+}
+
+function map(machine: mut<Machine>, source: Source, account: mut<Account>, result: TypeId, subject: TypeId): Node | null {
+    const node = arm(machine, source, account, result, "MapType");
+    return node !== null && node.reference(machine, source, account, "key", source.types().argument(subject, 0))
+        && node.reference(machine, source, account, "value", source.types().argument(subject, 1)) ? move(node) : null;
+}
+
+function shown(machine: mut<Machine>, source: Source, account: mut<Account>, result: TypeId, subject: TypeId): Node | null {
     const kind = source.types().kind(subject);
-    if (kind.same(kindNominal)) return "ClassType";
-    if (kind.same(kindUnion)) return "UnionType";
-    if (kind.same(kindRecord)) return "RecordType";
-    if (kind.same(kindMap)) return "MapType";
-    if (kind.same(kindArray)) return "ArrayType";
-    return kind.same(kindList) ? "ListType" : "BasicType";
+    if (kind.same(kindNominal)) {
+        const node = arm(machine, source, account, result, "ClassType");
+        return node !== null && classNode(machine, source, account, node, subject) ? move(node) : null;
+    }
+    if (kind.same(kindUnion)) {
+        const node = arm(machine, source, account, result, "UnionType");
+        return node !== null && union(machine, source, account, node, source.descriptions().unionOf(subject)) ? move(node) : null;
+    }
+    if (kind.same(kindRecord)) {
+        const node = arm(machine, source, account, result, "RecordType");
+        return node !== null && record(machine, source, account, node, subject) ? move(node) : null;
+    }
+    if (kind.same(kindMap)) return map(machine, source, account, result, subject);
+    if (kind.same(kindList) || kind.same(kindArray)) return sequence(machine, source, account, result, subject);
+    const node = arm(machine, source, account, result, "BasicType");
+    return node !== null && node.text(machine, source, account, "name", basicName(kind)) ? move(node) : null;
 }
 
 // The node of a type as a value of `result`. Null if the account does not have enough.
 export function describe(machine: mut<Machine>, source: Source, account: mut<Account>, result: TypeId, subject: TypeId): Cell | null {
-    const arm = memberOf(source, result, nameOf(source, subject));
-    const node = create(machine, source, account, arm);
-    if (node === null) return null;
-    return fill(machine, source, account, node, subject) ? new Cell(node.object, arm) : null;
+    const node = shown(machine, source, account, result, subject);
+    return node === null ? null : new Cell(node.object, node.type);
+}
+
+function writtenText(source: Source, term: Written): string {
+    const value = term.value;
+    if (is<string>(value)) return value;
+    return scalarText(is<OpenNumber>(value) ? value.value(source.types().numericDomain(term.type)) : value);
 }
 
 // The nodes of one quoted arrow. Each term stands behind those that it reads, and each node has one owner.
@@ -258,7 +279,7 @@ class Quoting {
 
     private part(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, term: Term): boolean {
         if (is<Named>(term)) return this.named(machine, source, account, node, term);
-        if (is<Written>(term)) return node.text(machine, source, account, "text", term.text);
+        if (is<Written>(term)) return node.text(machine, source, account, "text", writtenText(source, term));
         if (is<ReadField>(term)) {
             node.put(machine, source, "object", this.cell(term.object));
             return node.text(machine, source, account, "name", term.name);

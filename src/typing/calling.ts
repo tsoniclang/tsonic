@@ -19,6 +19,7 @@ import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
+import { madeForm } from "./computed.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
@@ -43,6 +44,7 @@ import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
+import { quoting } from "./quoting.js";
 import { Stack } from "./stack.js";
 
 const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
@@ -121,11 +123,8 @@ export class Calls {
                 this.acknowledge(context, rows, invocation, reports);
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isComptimeOperation()) {
-                if (invocation.arity(syntax, callee, 1, reports)) {
-                    this.stack.push(new Require(invocation.node, rows.expressions.count()));
-                    this.stack.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
-                } else this.stack.results.append(faulty(context, rows, invocation.node));
+            if (is<CoreDeclaration>(name) && (name.isComptimeOperation() || name.isCodeOperation())) {
+                this.request(context, rows, invocation, name.isCodeOperation(), reports);
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -153,6 +152,21 @@ export class Calls {
             this.stack.push(new Method(invocation, site, name));
             this.stack.push(new Request(receiver, null, invocation.checked,false));
         }
+    }
+
+    // `comptime(…)` and `code<F>(…)`, whose operand runs while the compiler runs.
+    private request(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, making: boolean,
+        reports: mut<Reports>): void {
+        const callee = invocation.callee(context.bindings.syntax());
+        const made = making ? madeForm(context, invocation, callee, reports) : null;
+        const syntax = context.bindings.syntax();
+        if (making ? made === null : !invocation.arity(syntax, callee, 1, reports)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const expected = made === null ? invocation.expected : made.argument;
+        this.stack.push(new Require(invocation.node, rows.expressions.count(), made));
+        this.stack.push(new Request(invocation.argument(context.bindings, 0), expected, invocation.checked, false));
     }
 
     // `unsafe(() => call)` is the call itself, at this place.
@@ -249,11 +263,10 @@ export class Calls {
             return;
         }
         this.stack.push(new Settle());
-        const syntax = context.bindings.syntax();
         for (let i: uint32 = 0; i < found.solution.arrayCount(); i += 1) {
             const position = found.solution.placeOf(i);
             const place = found.call.input(context, position).type;
-            this.stack.push(new Request(apply.invocation.argument(syntax, position), place, apply.invocation.checked, false));
+            this.stack.push(new Request(apply.invocation.argument(context.bindings, position), place, apply.invocation.checked, false));
         }
         appendRow(this.solving, move(found));
     }
@@ -280,7 +293,7 @@ export class Calls {
         for (let i = data.elements.count; i > 0; i -= 1) {
             if (known !== null && known.position === i - 1) this.stack.push(new Ready(known.id));
             else {
-                const element = invocation.argument(context.bindings.syntax(), i - 1);
+                const element = invocation.argument(context.bindings, i - 1);
                 this.stack.push(request.child(element, target.input.type));
             }
         }
@@ -368,8 +381,13 @@ export class Calls {
         return true;
     }
 
-    private arguments(this: mut<Calls>, context: Context, rows: mut<TypedRows>, invocation: Invocation,
+    private arguments(this: mut<Calls>, context: Context, rows: mut<TypedRows>, call: Invocation,
         target: Selection | null, reports: mut<Reports>): void {
+        const invocation = target === null ? call : quoting(context, rows, call, target, reports);
+        if (invocation === null) {
+            this.stack.results.append(faulty(context, rows, call.node));
+            return;
+        }
         const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
         if (wrong) {
             const syntax = context.bindings.syntax();
@@ -382,7 +400,7 @@ export class Calls {
         const prior = this.stack.checks;
         this.stack.push(new Apply(invocation, target, prior));
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
-            const node = invocation.argument(context.bindings.syntax(), remaining - 1);
+            const node = invocation.argument(context.bindings, remaining - 1);
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {
                 const waits = waiting(context, target, invocation, position);

@@ -57,8 +57,8 @@ union together with another bound (KIND01). A bound has no parentheses.
    in finding `T`: `sum([1, 2])` is `sum<int32>`, whatever the bound says.
 2. A `T` can be copied without a release, sent and shared, and it holds no
    loan. So it meets the bounds that ask for this, and a result `T` needs no
-   origin. A class or function whose parameter has such a bound does not fit
-   `typefn<1>` (KIND02).
+   origin. A class or a type alias whose parameter has such a bound does not
+   fit `typefn<1>` (KIND02).
 3. Arithmetic, bit operations, comparison and `===` are allowed on two values
    of the same `T` if every member has the operator. The result is `T`, for
    comparisons `boolean`. Two different parameters, or a `T` and a closed

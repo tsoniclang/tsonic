@@ -139,10 +139,12 @@ function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, posi
     const omission: borrow<Omission> = context.bindings.syntax().items.omission(position);
     const count = omission.count;
     const known = omission.inputCount();
-    if (count !== null && count !== inputs.invocation.count()) return false;
+    if (count !== null && count !== inputs.invocation.inputs.count) return false;
     for (let slot: uint32 = 0; slot < known; slot += 1) {
         const input = context.bindings.syntax().items.omission(position).input(slot).copied();
-        const place = input.position;
+        const place = inputs.invocation.signed(context.bindings, input.position);
+        // An arrow for an `ast` parameter.
+        if (place === null) continue;
         const type = typeOf(context, input);
         const question = new Question(move(input), type);
         const value = inputs.value(place);

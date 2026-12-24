@@ -25,7 +25,7 @@ import type { Span } from "../source/span.js";
 import type { Conditions, Found } from "./conditions.js";
 import type { Course } from "./course.js";
 import { dutyNothing, dutyRelease } from "./evidence.js";
-import { Fallible } from "./fallible.js";
+import type { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
 import { allowed, Known } from "./known.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
@@ -39,7 +39,6 @@ import type { Rule } from "./rule.js";
 import { Standing } from "./standing.js";
 import { empty, full, greater, joined, lesser, maybe, possible, present, type State, unfinished, whole } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
-import type { Suppliers } from "./suppliers.js";
 import { delivered, enclosed, keepCaptures, listed, stored } from "./unfinished.js";
 import type { Departing } from "./waiting.js";
 
@@ -56,7 +55,7 @@ function readPlace(operation: Operation): PlaceId | null {
 export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private readonly body: borrow<Body, course>;
     records: origins<Records, course>;
-    fallible: origins<Fallible, course | suppliers>;
+    fallible: mut<Fallible, fallible>;
     escapes: origins<Escapes, course>;
     // Whether the last releases can fail.
     private spilling: boolean;
@@ -75,11 +74,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private stored: OperationId | null;
     private writers: Uint32Vector;
 
-    constructor(course: Course, suppliers: Suppliers, conditions: Conditions) {
+    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions) {
         const body: borrow<Body> = course.body;
         this.body = body;
         this.records = new Records(body, course.evidence, course.judges());
-        this.fallible = new Fallible(course, suppliers);
+        this.fallible = fallible;
         this.standing = new Standing(body, this.records.scopes);
         this.conditions = conditions;
         this.escapes = new Escapes(course);

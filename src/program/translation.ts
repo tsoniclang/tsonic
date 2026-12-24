@@ -32,7 +32,7 @@ import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
 
 export function generic(bindings: Bindings, headers: Headers, id: DeclarationId): boolean {
-    if (typeParameterCount(bindings.syntax(), bindings.definition(id)) !== 0) return true;
+    if (bindings.template(bindings.definition(id))) return true;
     const owner = declaredOwner(bindings, headers, id);
     return owner !== null && headers.types().open(owner);
 }
@@ -48,7 +48,7 @@ export function written(bindings: Bindings, headers: Headers, id: DeclarationId)
 
 // The definition of something generic. It stands for every application, and only its template has a body.
 export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey): boolean {
-    if (key.actuals.open || key.actuals.count !== typeParameterCount(bindings.syntax(), bindings.definition(key.declaration))) return true;
+    if (key.actuals.open || bindings.quotedCount(key.declaration) !== 0 || key.actuals.count !== typeParameterCount(bindings.syntax(), bindings.definition(key.declaration))) return true;
     return key.owner !== null && headers.types().open(key.owner);
 }
 

@@ -6,7 +6,7 @@ import { Contract, ModuleConstant, Routine } from "../syntax/declaration.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import { PartName } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
-import { CoreCatalog, typeRole, valueRole } from "./core.js";
+import { CoreCatalog, CoreDeclaration, typeRole, valueRole } from "./core.js";
 import { type DeclarationId, definitionName, exported, spelling } from "./declaration.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
     type SourceValue, type TypeTarget, type ValueBinding } from "./symbol.js";
@@ -17,6 +17,8 @@ export class Heads {
     families: Families;
     // `Indexed`, if the project has the source of the language.
     indexed: DeclaredType | null;
+    // `FunctionAst`, if the project has the source of the language.
+    arrow: DeclaredType | null;
     private types: Table<string, DeclaredType | null>;
     private values: Table<string, SourceValue | null>;
     private published: Table<string, SourceValue | null>;
@@ -25,6 +27,7 @@ export class Heads {
         this.core = new CoreCatalog();
         this.families = new Families();
         this.indexed = null;
+        this.arrow = null;
         this.types = new Table<string, DeclaredType | null>();
         this.values = new Table<string, SourceValue | null>();
         this.published = new Table<string, SourceValue | null>();
@@ -85,6 +88,8 @@ export class Heads {
     ofLanguage(syntax: Syntax, type: TypeTarget | null, value: ValueBinding | null): boolean {
         const file = syntax.language();
         if (file === null) return false;
+        // What such a parameter reads is a class of that source.
+        if (is<CoreDeclaration>(type)) return type.isQuotedAccess();
         const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
         return owner !== null && owner.position >= syntax.firstDefinition(file) && owner.position < syntax.firstDefinition(file + 1);
     }

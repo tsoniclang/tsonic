@@ -26,9 +26,10 @@ import { leftOut } from "./overloads.js";
 import type { Selected } from "./targets.js";
 
 // The call or the construction in `unsafe(() => call)`.
-function written(syntax: Syntax, whole: Invocation): NodeId | null {
+function written(bindings: Bindings, whole: Invocation): NodeId | null {
+    const syntax = bindings.syntax();
     if (whole.supplied !== null || whole.count() !== 1) return null;
-    const arrow = ungroup(syntax, whole.argument(syntax, 0));
+    const arrow = ungroup(syntax, whole.argument(bindings, 0));
     const data = syntax.production(arrow);
     if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null) return null;
     const body = ungroup(syntax, data.body.of(arrow));
@@ -39,7 +40,7 @@ function written(syntax: Syntax, whole: Invocation): NodeId | null {
 export function acknowledged(context: Context, whole: Invocation, reports: mut<Reports>): Invocation | null {
     const syntax = context.bindings.syntax();
     const site = syntax.span(whole.node);
-    const call = written(syntax, whole);
+    const call = written(context.bindings, whole);
     const data = call === null ? null : syntax.production(call);
     if (call === null || !is<Call | Construct>(data)) {
         reports.report(Finding.plain(issueUNSAFE02, site, null));

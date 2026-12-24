@@ -1,6 +1,6 @@
-import { Variable, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import { ClaimSearch, type Contracts } from "./contracts.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { typeParameters } from "../names/inputs.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { IdList } from "../base/id-list.js";
@@ -13,12 +13,14 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { appendRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { NumberSet } from "../types/open-numbers.js";
 import { inputPosition } from "../types/requirements.js";
 import type { SignatureFormation } from "./annotations.js";
+import type { Annotations } from "./type-syntax.js";
 
 function permitsThread(bounds: ThreadBounds, bound: Variable, claim: ThreadClaim,
     claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
@@ -59,6 +61,17 @@ export function permitsTransfer(types: Types, transfer: TransferCapability | nul
     return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
+// The arguments of an application with all its types. Null if one has a finding.
+function supplied(syntax: Syntax, annotations: Annotations, target: NodeId, count: uint32): TypeList | null {
+    let actuals = new IdList<TypeRow>();
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const actual = annotations.get(syntax.child(target, slot + 1));
+        if (actual === null) return null;
+        actuals.append(actual);
+    }
+    return move(actuals);
+}
+
 export class Applications {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly claims: borrow<Contracts, claims>;
@@ -84,13 +97,8 @@ export class Applications {
             if (parameters === null) throw new Error("Missing constrained binder");
             const count = syntax.childCount(parameters);
             if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-            let actuals = new IdList<TypeRow>();
-            for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const actual = formation.annotations.get(syntax.child(target, slot + 1));
-                if (actual === null) break;
-                actuals.append(actual);
-            }
-            if (actuals.count() !== count) continue;
+            const actuals = supplied(syntax, formation.annotations, target, count);
+            if (actuals === null) continue;
             let context: Environment | null = null;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);

@@ -34,7 +34,7 @@ class ProofWork {
     ranges: Arena<Range>;
 
     constructor() {
-        this.operands = new Requests(0);
+        this.operands = new Requests(0, true);
         this.pending = new Pending();
         this.roots = new IdList<InstanceKey>();
         this.ranges = new Arena<Range>();
@@ -231,6 +231,14 @@ export class Templates {
     }
 
     has(id: DeclarationId): boolean { return this.owners.lookup(id.position, 0) !== null; }
+
+    // A proof also has the effects of what it calls, so none of them stays.
+    forget(this: mut<Templates>): void {
+        this.sources.forget();
+        this.groups = new Arena<Proof>();
+        this.owners = new PairIndex();
+    }
+
     retain(this: mut<Templates>, saving: boolean): void { this.sources.saving = saving; }
 
     private verify(this: mut<Templates>, headers: mut<Headers>, group: mut<Demand>, reports: mut<Reports>): boolean {

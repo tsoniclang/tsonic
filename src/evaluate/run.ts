@@ -39,7 +39,7 @@ function unready(machine: mut<Machine>, source: Source, code: Verified,
         return source.constant(root) === null ? new NeededConstant(root) : null;
     }
     if (is<CaptureSlot>(code.body.rows.slots.at(root).role) && machine.frame().environment === null) {
-        return new Prohibited(machine.keepTrail(source));
+        return new Prohibited(machine.keepTrail(source), false);
     }
     return null;
 }
@@ -129,7 +129,7 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
     else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
-        return new Prohibited(machine.keepTrail(source));
+        return new Prohibited(machine.keepTrail(source), false);
     } else {
         const fault = simple(machine, source, account, code, operation);
         if (fault === null) machine.advance(source);

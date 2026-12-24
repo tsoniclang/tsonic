@@ -45,8 +45,13 @@ export class NeededConstant implements ImplicitlyCopyable {
 // The trails of the outcomes are in the machine. A result that cannot be a constant has none.
 export class Prohibited implements ImplicitlyCopyable {
     readonly trail: TrailId | null;
+    // It came to a `code`.
+    readonly made: boolean;
 
-    constructor(trail: TrailId | null) { this.trail = trail; }
+    constructor(trail: TrailId | null, made: boolean) {
+        this.trail = trail;
+        this.made = made;
+    }
 }
 
 export class Escaped implements ImplicitlyCopyable {

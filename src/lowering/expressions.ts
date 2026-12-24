@@ -17,13 +17,13 @@ import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
-import { buildRecord, emptyObject } from "./construction.js";
+import { buildRecord, emptyObject, quotedInput } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
 import { invoke, invokeValue, required } from "./calls.js";
@@ -75,7 +75,7 @@ class Expressions {
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
-            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node);
+            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node, op.made);
             if (is<EvaluationTarget>(key)) {
                 const result = required(frame, row, key);
                 this.put(deliver(frame, row.node, result, visit.mode));
@@ -83,7 +83,7 @@ class Expressions {
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 const value = frame.constants.add(key);
-                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant>(key) ? stored(frame, row, value) : value);
+                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant | CallableConstant>(key) ? stored(frame, row, value) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
@@ -122,8 +122,8 @@ class Expressions {
         if (!frame.admit(row.node)) return;
         const op = row.meaning;
         if (this.constant(frame, rows, row, visit)) return;
-        if (is<DefaultObject>(op)) {
-            const result = emptyObject(frame, row);
+        if (is<DefaultObject | QuotedRead>(op)) {
+            const result = is<QuotedRead>(op) ? quotedInput(frame, row, op) : emptyObject(frame, row);
             this.put(deliver(frame, row.node, result, visit.mode));
             return;
         }

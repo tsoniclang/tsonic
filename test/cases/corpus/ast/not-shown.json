@@ -14,9 +14,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<{ jobs: Job[] }>()",
-              "start": 201,
-              "end": 223,
+              "at": "{ jobs: Job[] }",
+              "start": 205,
+              "end": 220,
               "related": [],
               "spelling": "Task<int32>",
               "reason": "This type of the language is not shown. The way to it: field jobs, element, field run."
@@ -51,144 +51,144 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Task<int32>>()",
-              "start": 180,
-              "end": 198,
+              "at": "Task<int32>",
+              "start": 184,
+              "end": 195,
               "related": [],
               "spelling": "Task<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Sequence<int32>>()",
-              "start": 227,
-              "end": 249,
+              "at": "Sequence<int32>",
+              "start": 231,
+              "end": 246,
               "related": [],
               "spelling": "Sequence<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<AsyncSequence<int32>>()",
-              "start": 278,
-              "end": 305,
+              "at": "AsyncSequence<int32>",
+              "start": 282,
+              "end": 302,
               "related": [],
               "spelling": "AsyncSequence<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Shared<int32>>()",
-              "start": 334,
-              "end": 354,
+              "at": "Shared<int32>",
+              "start": 338,
+              "end": 351,
               "related": [],
               "spelling": "Shared<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Weak<int32>>()",
-              "start": 383,
-              "end": 401,
+              "at": "Weak<int32>",
+              "start": 387,
+              "end": 398,
               "related": [],
               "spelling": "Weak<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Mutex<int32>>()",
-              "start": 430,
-              "end": 449,
+              "at": "Mutex<int32>",
+              "start": 434,
+              "end": 446,
               "related": [],
               "spelling": "Mutex<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Atomic<int32>>()",
-              "start": 478,
-              "end": 498,
+              "at": "Atomic<int32>",
+              "start": 482,
+              "end": 495,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Unknown>()",
-              "start": 527,
-              "end": 541,
+              "at": "Unknown",
+              "start": 531,
+              "end": 538,
               "related": [],
               "spelling": "Unknown",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Set<string>>()",
-              "start": 570,
-              "end": 588,
+              "at": "Set<string>",
+              "start": 574,
+              "end": 585,
               "related": [],
               "spelling": "Set<string>",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Error>()",
-              "start": 617,
-              "end": 629,
+              "at": "Error",
+              "start": 621,
+              "end": 626,
               "related": [],
               "spelling": "Error",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<RegExp>()",
-              "start": 658,
-              "end": 671,
+              "at": "RegExp",
+              "start": 662,
+              "end": 668,
               "related": [],
               "spelling": "RegExp",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Match>()",
-              "start": 700,
-              "end": 712,
+              "at": "Match",
+              "start": 704,
+              "end": 709,
               "related": [],
               "spelling": "Match",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Position>()",
-              "start": 741,
-              "end": 756,
+              "at": "Position",
+              "start": 745,
+              "end": 753,
               "related": [],
               "spelling": "Position",
               "reason": "This type of the language is not shown."
             },
             {
               "code": "AST02",
-              "at": "ast<Shape>()",
-              "start": 785,
-              "end": 797,
+              "at": "Shape",
+              "start": 789,
+              "end": 794,
               "related": [],
               "spelling": "Shape",
               "reason": "It has an identity, and a copy of its data would be another object."
             },
             {
               "code": "AST02",
-              "at": "ast<Named>()",
-              "start": 826,
-              "end": 838,
+              "at": "Named",
+              "start": 830,
+              "end": 835,
               "related": [],
               "spelling": "Named",
               "reason": "An interface does not say which class is behind it."
             },
             {
               "code": "AST02",
-              "at": "ast<() => int32>()",
-              "start": 867,
-              "end": 885,
+              "at": "() => int32",
+              "start": 871,
+              "end": 882,
               "related": [],
               "spelling": "() => int32",
               "reason": "A function is no data."
@@ -212,54 +212,54 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Atomic<int32>[]>()",
-              "start": 143,
-              "end": 165,
+              "at": "Atomic<int32>[]",
+              "start": 147,
+              "end": 162,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown. The way to it: element."
             },
             {
               "code": "AST02",
-              "at": "ast<Atomic<int32>[2]>()",
-              "start": 194,
-              "end": 217,
+              "at": "Atomic<int32>[2]",
+              "start": 198,
+              "end": 214,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown. The way to it: element."
             },
             {
               "code": "AST02",
-              "at": "ast<Map<string, Atomic<int32>>>()",
-              "start": 246,
-              "end": 279,
+              "at": "Map<string, Atomic<int32>>",
+              "start": 250,
+              "end": 276,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown. The way to it: value."
             },
             {
               "code": "AST02",
-              "at": "ast<{ a: Atomic<int32> }>()",
-              "start": 308,
-              "end": 335,
+              "at": "{ a: Atomic<int32> }",
+              "start": 312,
+              "end": 332,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown. The way to it: field a."
             },
             {
               "code": "AST02",
-              "at": "ast<string | Atomic<int32>>()",
-              "start": 364,
-              "end": 393,
+              "at": "string | Atomic<int32>",
+              "start": 368,
+              "end": 390,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown. The way to it: member."
             },
             {
               "code": "AST02",
-              "at": "ast<Box<Atomic<int32>>>()",
-              "start": 422,
-              "end": 447,
+              "at": "Box<Atomic<int32>>",
+              "start": 426,
+              "end": 444,
               "related": [],
               "spelling": "Atomic<int32>",
               "reason": "This type of the language is not shown. The way to it: field inside, element."
@@ -279,9 +279,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<{ list: Outer[] }>()",
-              "start": 416,
-              "end": 440,
+              "at": "{ list: Outer[] }",
+              "start": 420,
+              "end": 437,
               "related": [],
               "spelling": "Middle",
               "reason": "It holds a loan, or something that can hold one, where nobody else can see it. The way to it: field list, element, field middle."
@@ -301,9 +301,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Box<() => int32>>()",
-              "start": 210,
-              "end": 233,
+              "at": "Box<() => int32>",
+              "start": 214,
+              "end": 230,
               "related": [],
               "spelling": "Box<() => int32>",
               "reason": "It holds a loan, or something that can hold one, where nobody else can see it."
@@ -349,9 +349,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<View>()",
-              "start": 206,
-              "end": 217,
+              "at": "View",
+              "start": 210,
+              "end": 214,
               "related": [],
               "spelling": "string",
               "reason": "It is a loan. The way to it: field text."
@@ -369,9 +369,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Both>()",
-              "start": 273,
-              "end": 284,
+              "at": "Both",
+              "start": 277,
+              "end": 281,
               "related": [],
               "spelling": "Task<int32>",
               "reason": "This type of the language is not shown. The way to it: field b."
@@ -392,18 +392,18 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Second | First>()",
-              "start": 260,
-              "end": 281,
+              "at": "Second | First",
+              "start": 264,
+              "end": 278,
               "related": [],
               "spelling": "Task<string>",
               "reason": "This type of the language is not shown. The way to it: member, field f."
             },
             {
               "code": "AST02",
-              "at": "ast<First | Second | null>()",
-              "start": 312,
-              "end": 340,
+              "at": "First | Second | null",
+              "start": 316,
+              "end": 337,
               "related": [],
               "spelling": "Task<string>",
               "reason": "This type of the language is not shown. The way to it: member, field f."
@@ -420,18 +420,18 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<{ x: Task<int32> }>()",
-              "start": 106,
-              "end": 131,
+              "at": "{ x: Task<int32> }",
+              "start": 110,
+              "end": 128,
               "related": [],
               "spelling": "Task<int32>",
               "reason": "This type of the language is not shown. The way to it: field x."
             },
             {
               "code": "AST02",
-              "at": "ast<{ y: Sequence<string> }>()",
-              "start": 141,
-              "end": 171,
+              "at": "{ y: Sequence<string> }",
+              "start": 145,
+              "end": 168,
               "related": [],
               "spelling": "Sequence<string>",
               "reason": "This type of the language is not shown. The way to it: field y."
@@ -449,9 +449,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<{ f: () => int32 }>()",
-              "start": 136,
-              "end": 161,
+              "at": "{ f: () => int32 }",
+              "start": 140,
+              "end": 158,
               "related": [],
               "spelling": "() => int32",
               "reason": "A function is no data. The way to it: field f."
@@ -489,9 +489,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<TypeAst>()",
-              "start": 106,
-              "end": 120,
+              "at": "TypeAst",
+              "start": 110,
+              "end": 117,
               "related": [],
               "spelling": "ArrayType",
               "reason": "It has an identity, and a copy of its data would be another object. The way to it: member."
@@ -533,9 +533,9 @@
             {
               "code": "AST02",
               "module": ["app", "a.ts"],
-              "at": "ast<Wrong>()",
-              "start": 162,
-              "end": 174,
+              "at": "Wrong",
+              "start": 166,
+              "end": 171,
               "related": [],
               "spelling": "Task<int32>",
               "reason": "This type of the language is not shown. The way to it: field bad, element, field run."

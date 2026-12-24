@@ -409,14 +409,19 @@ export function answer(machine: mut<Machine>, source: Source, account: mut<Accou
     return new TextCall(code, call, target).run(machine, source, account);
 }
 
-function shown(value: Value | null): string {
-    if (is<TextValue>(value)) return value.text;
-    if (!is<Scalar>(value)) throw new Error("Expected a text, a number or a truth value");
+// What `${x}` gives for the value.
+export function scalarText(value: Scalar): string {
     const domain = numeric(value.kind);
     if (domain !== null) return numberText(value.bits, domain);
     const holds = value.booleanValue();
-    if (holds !== null && holds) return "true";
-    return "false";
+    if (holds === null) return "null";
+    return holds ? "true" : "false";
+}
+
+function shown(value: Value | null): string {
+    if (is<TextValue>(value)) return value.text;
+    if (!is<Scalar>(value)) throw new Error("Expected a text, a number or a truth value");
+    return scalarText(value);
 }
 
 export function join(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Join): null {

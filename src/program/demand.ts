@@ -13,6 +13,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
 import type { DeclarationId } from "../names/declaration.js";
+import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
@@ -22,11 +23,12 @@ import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import type { Quotation, Quotations, Quotes } from "../types/quotations.js";
 import { DescribedCall, Descriptions } from "../types/described.js";
 import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { ArrowValue, Building, DirectCall, FunctionReference, Shown, type TypedExpression } from "../typing/expressions.js";
+import { ArrowValue, Building, DirectCall, FunctionReference, Required, Shown, type TypedExpression } from "../typing/expressions.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { selectedKey, signature } from "./applications.js";
@@ -45,12 +47,14 @@ export class DemandRole implements ImplicitlyCopyable {
     same(other: DemandRole): boolean { return this.rank === other.rank; }
 }
 
-// Bodies that run. Each of their requests has its answer.
+// Bodies of the program. Each of their requests has its answer.
 export const demandCode = new DemandRole(0);
 // The proof of generic definitions. Its applications can be open, and nobody pays for them.
 export const demandProof = new DemandRole(1);
 // The search for the requests of all applications. Its bodies are dropped.
 export const demandSearch = new DemandRole(2);
+// Bodies that run while the compiler runs. They have the answers too, but no function that `code` made.
+export const demandGroup = new DemandRole(3);
 
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
@@ -62,6 +66,8 @@ export class Demand {
     readonly symbolic: boolean;
     // A request has no answer yet.
     readonly asks: boolean;
+    // A `code` in these bodies stays open, and ends the computation that comes to it.
+    readonly early: boolean;
     // Nobody keeps what it finds.
     private readonly searches: boolean;
     private receivers: PairIndex;
@@ -80,7 +86,8 @@ export class Demand {
 
     constructor(bindings: Bindings, role: DemandRole) {
         this.symbolic = role.same(demandProof);
-        this.asks = !role.same(demandCode);
+        this.asks = this.symbolic || role.same(demandSearch);
+        this.early = role.same(demandGroup);
         this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
@@ -140,6 +147,9 @@ export class Demand {
     request(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): InstanceId | null {
         return this.enter(key, site, true, reports);
     }
+
+    // An application of the evaluation. The program checks it and does not have it.
+    review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, false, reports); }
 
     private enter(this: mut<Demand>, key: InstanceKey, site: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
         const previous = this.keys.lookup(key);
@@ -219,12 +229,39 @@ export class Demand {
             this.layouts.include(headers, headers.types().argument(target.actuals, slot));
         }
         if (!this.promises.external(this.bindings, headers, target, reports)) return null;
-        if (!this.searches && this.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
+        if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
         return reports.stopped() ? null : id;
     }
 
-    // Whether the source of the language declares it.
-    ofLanguage(declaration: DeclarationId): boolean { return this.span(this.bindings.nameNode(declaration)).key().language(); }
+    // The place that asks. For `ast<T>()` it is the written type.
+    private asking(node: NodeId, call: DirectCall): Span {
+        const data = this.bindings.syntax().production(node);
+        const written = is<Call>(data) && this.bindings.ofLanguage(call.target.declaration) ? data.typeArguments : null;
+        return this.span(written === null ? node : this.bindings.syntax().child(written.of(node), 0));
+    }
+
+    // Follows the types in the arrows of a call, because `ast(r)` can ask for each of them. An open one waits for the instance, where
+    // `site` is the call that asks for it.
+    quoted(this: mut<Demand>, headers: mut<Headers>, quotations: Quotations, quotes: Quotes, site: Span | null, reports: mut<Reports>): void {
+        const bindings: borrow<Bindings> = this.bindings;
+        const syntax = bindings.syntax();
+        let output: mut<Descriptions> = editRow(this.descriptions, 0);
+        for (let i: uint32 = 0; i < quotes.count; i += 1) {
+            const id = new Id<Quotation>(quotes.first.position + i);
+            const quotation = quotations.at(id);
+            let list = new IdList<TypeRow>();
+            quotations.collect(id, list);
+            const inputs = parameters(syntax, quotation.place);
+            for (let position: uint32 = 0; position < list.count(); position += 1) {
+                if (headers.types().open(list.at(position))) continue;
+                const own = inputs === null || position >= quotation.inputCount || position >= inputs.count ? quotation.place
+                    : syntax.child(quotation.place, inputs.first + position);
+                const place = syntax.span(own);
+                let search = new TypeSearch(bindings, site === null ? new Asked(place, null) : new Asked(site, place));
+                if (!search.follow(headers, list.at(position), output, reports)) return;
+            }
+        }
+    }
 
     // Follows the type whose AST the call gives. An open one waits for the instance. The rest is collected also after a finding.
     private describe(this: mut<Demand>, headers: mut<Headers>, target: Selected, id: ExternalId, asked: Asked, reports: mut<Reports>): void {
@@ -266,12 +303,18 @@ export class Demand {
                 const key = new DeliveryKey(rows.expressions.at(meaning.source).type, row.type);
                 if (this.deliver(headers, key, meaning.head, site, reports) === null) return false;
             }
+            if (is<Required>(meaning) && meaning.made && !this.takesMade(row.node, site, reports)) return false;
             if (!is<DirectCall>(meaning)) continue;
             const owner = meaning.target.owner;
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
                 if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
-            } else if (this.enlist(headers, meaning.target, site, reports) === null) return false;
+            } else {
+                const asking = this.asking(row.node, meaning);
+                if (this.enlist(headers, meaning.target, asking, reports) === null) return false;
+            }
+            const quotes = meaning.quotes;
+            if (quotes !== null && !this.searches) this.quoted(headers, rows.quotations, quotes, null, reports);
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
         if (rowCount(rows.arrows) === 0) return true;
@@ -280,6 +323,16 @@ export class Demand {
             const arrow = rows.expressions.at(rows.expressionAt(i)).meaning;
             if (is<ArrowValue>(arrow) && !this.read(headers, rowAt(rows.arrows, arrow.body), reports)) return false;
         }
+        return true;
+    }
+
+    // The function that `code` made for this place, if this set runs in the program.
+    private takesMade(this: mut<Demand>, node: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const found = this.answers.made.find(node, null);
+        if (found === null) return true;
+        const target = this.request(found.key, site, reports);
+        if (target === null) return false;
+        appendRow(this.conversions, new Conversion(target, found.form, site));
         return true;
     }
 

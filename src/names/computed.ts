@@ -125,19 +125,23 @@ function declares(bindings: Bindings, list: NodeId, binder: NodeId): boolean {
     return false;
 }
 
+function asks(value: CoreDeclaration): boolean { return value.isComptimeOperation() || value.isCodeOperation(); }
+
 // Refuses each name of the text that leads to a request to the compiler, and each value without a meaning.
 function allowed(bindings: Bindings, first: uint32, reports: mut<Reports>): void {
     const tree = bindings.syntax();
     for (let position = first; position < tree.count(); position += 1) {
         const node = new Id<Node>(position);
         const data = tree.production(node);
-        if (!is<Identifier>(data)) continue;
-        const type = data.role.same(typeNameRole) || data.role.same(typeHeadName);
-        if (!type && !data.role.same(valueNameRole) && !data.role.same(constructorNameRole)) continue;
+        const role = is<Identifier>(data) ? data.role : null;
+        const type = role !== null && (role.same(typeNameRole) || role.same(typeHeadName));
+        // A name behind that of a module belongs to the whole `n.name`.
+        const read = role === null ? bindings.pointed(node) : role.same(valueNameRole) || role.same(constructorNameRole);
+        if (!type && !read) continue;
         const target = type ? bindings.typeTarget(node) : null;
         const value = type ? null : bindings.value(node);
-        if ((is<CoreDeclaration>(target) && target.isComptimeOperation()) || (is<CoreDeclaration>(value) && value.isComptimeOperation())
-            || bindings.namesAst(node)) reports.report(Finding.hinted(issueCODE04, tree.span(node), null, refused));
+        const asked = (is<CoreDeclaration>(target) && target.isComptimeOperation()) || (is<CoreDeclaration>(value) && asks(value));
+        if (asked || bindings.isAst(target, value)) reports.report(Finding.hinted(issueCODE04, tree.span(node), null, refused));
         else if (!type && value === null) bindings.requireValue(node, reports);
         if (reports.stopped()) return;
     }

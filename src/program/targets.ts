@@ -1,5 +1,5 @@
 import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../core/call.js";
-import { type Constant, ScalarConstant } from "../core/constant.js";
+import { CallableConstant, type Constant, ScalarConstant } from "../core/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
@@ -25,12 +25,18 @@ export class ResolvedTargets implements Targets {
         this.demand = demand;
     }
 
-    required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget {
+    required(node: NodeId, made: boolean): Constant | ModuleConstantId | EvaluationTarget {
+        if (made) {
+            const found = this.demand.answers.made.find(node, null);
+            if (found !== null) return new CallableConstant(found.form, this.demand.required(found.key));
+            if (!this.demand.asks && !this.demand.early) throw new Error("Missing function of a text");
+            return new EvaluationTarget(node, true);
+        }
         // An early question has the answer already, also for the code of a generic function.
         const term = this.headers.learned(node);
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) return new ScalarConstant(type, this.headers.types().staticValue(term));
-        return this.demand.asks ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
+        return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }
 
     call(target: Selected): Target {

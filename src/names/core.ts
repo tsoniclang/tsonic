@@ -16,6 +16,7 @@ class Operation implements ImplicitlyCopyable {
 }
 
 const comptimeOperation = new Operation("comptime");
+const codeOperation = new Operation("code");
 const overflowScope = new Operation("checked");
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
@@ -37,6 +38,7 @@ const mutableAccess = new Qualifier("mut");
 const originContract = new Qualifier("origins");
 const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
+const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 
 class Decoration implements ImplicitlyCopyable {
@@ -96,6 +98,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     }
 
     isComptimeOperation(): boolean { return this.operation(comptimeOperation); }
+    // `code`, which makes a function from a text.
+    isCodeOperation(): boolean { return this.operation(codeOperation); }
     isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
     isPatternOperation(): boolean { return this.operation(patternOperation); }
@@ -115,6 +119,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOriginContract(): boolean { return this.qualifier(originContract); }
     isBorrowAccess(): boolean { return this.qualifier(borrowAccess); }
     isOwnedAccess(): boolean { return this.qualifier(ownedAccess); }
+    isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
 
     private decoration(expected: Decoration): boolean {
@@ -184,10 +189,12 @@ export class CoreCatalog {
         this.declare(constructorBound);
         this.declare(operatorTable);
         this.declare(comptimeOperation);
+        this.declare(codeOperation);
         this.declare(moveOperation);
         this.declare(libraryIndex);
         this.declare(librarySlice);
         this.declare(ownedAccess);
+        this.declare(quotedAccess);
         this.declare(borrowAccess);
         this.declare(originContract);
         this.declare(unsafeOperation);

@@ -22,6 +22,7 @@ import { programs as threadBodies } from "./thread-bodies.mjs";
 import { programs as threads } from "./threads.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
 import { programs as waysOut } from "./ways-out.mjs";
+import { writes } from "./writes.mjs";
 
 const alone = source => ({ source, library: true });
 
@@ -103,6 +104,19 @@ test("nothing is owed on a way of a condition exactly where the type says so", (
     }
     assert.deepEqual(wrong, []);
     assert.ok(free > 300 && count - free > 300, `${free} of ${count}`);
+});
+test("a place behind a condition can be written over exactly where its type has nothing to finish, also after a change in between", () => {
+    const wrong = [];
+    let free = 0, count = 0;
+    for (const { name, typed, duty, possible } of writes(1500)) {
+        const type = outcome(alone(typed)), owes = outcome(alone(duty)), clear = owes === "accepted";
+        count += 1;
+        if (clear) free += 1;
+        const sound = clear ? !possible : owes.every(code => code === "FINISH02");
+        if (clear !== (type === "accepted") || !sound) wrong.push(`${name}: ${type}, ${owes}`);
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(free > 150 && count - free > 500, `${free} of ${count}`);
 });
 
 // COUNT and SEED choose other bodies. A finding is shown with the smallest body that has it.

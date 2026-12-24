@@ -1,0 +1,160 @@
+{
+  "rules": [
+    {
+      "rule": "what can fail does not depend on what the evaluation ran",
+      "cases": [
+        {
+          "name": "a-number",
+          "source": [
+            "const k: int32 = 3;",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-number-that-the-evaluation-used",
+          "source": [
+            "const k: int32 = 3;",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }",
+            "export const j = sh(1);"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-made-number",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "const k: int32 = made();",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-made-number-that-the-evaluation-used",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "const k: int32 = made();",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }",
+            "export const j = sh(1);"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "beside-an-operand",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "const k: int32 = made();",
+            "",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { const q = comptime(1 + 1); this.v = this.v / k; } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "in-a-generic-function",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "const k: int32 = made();",
+            "function sh<T>(t: T, x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(true, this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-number-that-is-zero",
+          "source": [
+            "function made(): int32 { return 0; }",
+            "const k: int32 = made();",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = sh(this.v); }", "start": 189, "end": 213, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 159, "end": 213 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a value is known before the body that reads it is checked for the evaluation",
+      "cases": [
+        {
+          "name": "the-cleanup-runs-after-the-value",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "const k: int32 = made();",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }",
+            "const j = run();"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "the-cleanup-runs-before-the-value",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 3; }",
+            "const k: int32 = made();",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "the-value-is-zero",
+          "source": [
+            "const j = run();",
+            "const k: int32 = 0;",
+            "function sh(x: int32): int32 { return x / k; }",
+            "class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = sh(this.v); } }",
+            "export function run(): int32 { const a = new A(); return a.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = sh(this.v); }", "start": 164, "end": 188, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 134, "end": 188 }] }
+          ]
+        },
+        {
+          "name": "an-end-that-is-not-reached",
+          "source": [
+            "const j = f(1);",
+            "function f(x: int32): int32 { try { return x << k; } catch { } }",
+            "const k: uint32 = 3;",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        }
+      ]
+    }
+  ]
+}

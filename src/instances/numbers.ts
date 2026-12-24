@@ -2,17 +2,19 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import type { BodyRows } from "../core/body.js";
-import type { Call } from "../core/call.js";
+import type { ClosureBuild } from "../core/build.js";
+import { type Call, EvaluationTarget } from "../core/call.js";
 import { Arithmetic, Compare, Convert, type OpenCompute, Unary } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
-import type { Operand, PlaceId, Taken } from "../core/place.js";
-import { constantSlot, Slot, type SlotId, SlotUse } from "../core/slot.js";
+import { ModuleConstantKey } from "../core/key.js";
+import { type Operand, type Place, type PlaceId, type Step, type Taken, TargetStep } from "../core/place.js";
+import { CaptureSlot, constantSlot, Slot, type SlotId, SlotUse } from "../core/slot.js";
 import { Copy, Write } from "../core/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation } from "../types/arithmetic.js";
 import { numeric } from "../types/domains.js";
-import { arithmeticFails, conversionFails, isMinimum, shiftWidth } from "../types/faults.js";
+import { arithmeticFails, conversionFails, isMinimum, shiftWidth, unaryFails } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
@@ -53,15 +55,22 @@ export class Numbers {
         this.facts = new Table<Slot, NumericBits | null>();
     }
 
-    // The slot, if the place is the whole of it.
+    // The slot, if the place is the whole of it. A capture can be a borrow, and is read through it.
     private whole(id: PlaceId): SlotId | null {
         const place = this.rows.places.at(id);
         const root = place.root;
-        return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
+        if (!is<Id<Slot>>(root)) return null;
+        if (place.steps.count === 0) return root;
+        const borrowed = is<CaptureSlot>(this.rows.slots.at(root).role) && place.steps.count === 1;
+        return borrowed && is<TargetStep>(this.rows.steps.at(new Id<Step>(place.steps.first))) ? root : null;
     }
 
     private taken(types: Types, map: Relocation, input: Taken): NumericBits | null {
-        if (is<Id<Slot>>(input)) return input.position < this.facts.count() ? this.facts.at(input) : null;
+        if (is<Id<Slot>>(input)) {
+            const role = this.rows.slots.at(input).role;
+            if (is<CaptureSlot>(role)) return map.captureValue(role.position);
+            return input.position < this.facts.count() ? this.facts.at(input) : null;
+        }
         const row = this.constants.at(input);
         if (is<ScalarConstant>(row)) return row.value.bits;
         if (is<StaticConstant>(row)) return types.staticValue(map.type(row.term)).bits;
@@ -71,8 +80,29 @@ export class Numbers {
 
     value(types: Types, map: Relocation, input: Operand): NumericBits | null {
         if (is<Id<Constant>>(input)) return this.taken(types, map, input);
+        const place: borrow<Place> = this.rows.places.at(input);
+        const root = place.root;
+        if (is<Id<ModuleConstantKey>>(root) && place.steps.count === 0) return map.constantValue(root);
         const slot = this.whole(input);
         return slot === null ? null : this.taken(types, map, slot);
+    }
+
+    // The value of an operand that was evaluated for this application.
+    called(this: mut<Numbers>, map: Relocation, call: Call): void {
+        const result = call.result;
+        const target = call.target;
+        if (!is<EvaluationTarget>(target) || result === null) return;
+        const bits = map.answerValue(target);
+        this.record(result, bits);
+    }
+
+    // What an arrow gets from this body. The body of the arrow comes later.
+    enclosed(types: Types, map: mut<Relocation>, op: ClosureBuild): void {
+        for (let i: uint32 = 0; i < op.captures.count; i += 1) {
+            const capture = this.rows.captures.at(this.rows.pool.at(op.captures, i));
+            const bits = this.value(types, map, capture.source);
+            if (bits !== null) map.captured(op.body, i, bits);
+        }
     }
 
     // Whether an input of a call is known to be the least number of its domain.
@@ -137,7 +167,10 @@ export class Numbers {
             if (op.fails && result !== null) map.prove(position);
         } else {
             const bits = this.value(types, map, op.operand);
-            if (bits === null) return;
+            if (bits === null) {
+                if (op.fails && !unaryFails(new NumericOperation(op.operator, op.domain, op.policy), null)) map.prove(position);
+                return;
+            }
             const result = calculation.calculate(op.operator, op.domain, op.policy, bits, null);
             this.record(op.result, result);
             if (op.fails && result !== null) map.prove(position);

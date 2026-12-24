@@ -238,6 +238,234 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a calculation that only some types let fail is found in the instance",
+      "cases": [
+        {
+          "name": "addition-without-an-instance",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "addition-with-floats",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { const b = new Box<float64>(4); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "addition-with-integers",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.n = checked(this.x + this.x > thi…", "start": 156, "end": 215, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 119, "end": 215 }] }
+          ]
+        },
+        {
+          "name": "negation-without-an-instance",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(-this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "negation-with-floats",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(-this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { const b = new Box<float64>(4); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "negation-with-integers",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(-this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.n = checked(-this.x > this.x ? 1 …", "start": 156, "end": 207, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 119, "end": 207 }] }
+          ]
+        },
+        {
+          "name": "division-without-an-instance",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / this.y; } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "division-with-floats",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / this.y; } }",
+            "export function run(): int32 { const b = new Box<float64>(4); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "division-with-integers",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / this.y; } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ const v = this.x / this.y; }", "start": 156, "end": 186, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { c…", "start": 119, "end": 186 }] }
+          ]
+        },
+        {
+          "name": "division-by-a-number-without-an-instance",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / 2; } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "division-by-a-number-with-floats",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / 2; } }",
+            "export function run(): int32 { const b = new Box<float64>(4); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "division-by-a-number-with-integers",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / 2; } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "conversion-without-an-instance",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = int64(this.x); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "conversion-with-floats",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = int64(this.x); } }",
+            "export function run(): int32 { const b = new Box<float64>(4); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ const v = int64(this.x); }", "start": 156, "end": 184, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { c…", "start": 119, "end": 184 }] }
+          ]
+        },
+        {
+          "name": "conversion-with-integers",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = int64(this.x); } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "integers-without-an-instance",
+          "source": [
+            "class Box<T extends int32 | int64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "integers-with-the-first",
+          "source": [
+            "class Box<T extends int32 | int64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { const b = new Box<int32>(4); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.n = checked(this.x + this.x > thi…", "start": 154, "end": 213, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 117, "end": 213 }] }
+          ]
+        },
+        {
+          "name": "integers-with-the-second",
+          "source": [
+            "class Box<T extends int32 | int64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { this.n = checked(this.x + this.x > this.x ? 1 + 2 : 4); } }",
+            "export function run(): int32 { const b = new Box<int64>(4); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.n = checked(this.x + this.x > thi…", "start": 154, "end": 213, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 117, "end": 213 }] }
+          ]
+        },
+        {
+          "name": "a-throw-behind-it",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / 2; if (this.n === 0) throw new Error(\"x\"); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-throw-before-it",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { throw new Error(\"x\"); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ throw new Error(\"x\"); }", "start": 156, "end": 181, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { t…", "start": 119, "end": 181 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an error that every type lets out is found in the definition, also beside such a calculation",
+      "cases": [
+        {
+          "name": "behind-the-calculation",
+          "source": [
+            "class Box<T extends int32 | float64> { x: T; y: T; n: int32; constructor(x: T) { this.x = x; this.y = x; this.n = 0; } @drop close(this: mut<Box<T>>): void { const v = this.x / 2; throw new Error(\"x\"); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ const v = this.x / 2; throw new Error(…", "start": 156, "end": 203, "related": [{ "at": "@drop close(this: mut<Box<T>>): void { c…", "start": 119, "end": 203 }] }
+          ]
+        }
+      ]
     }
   ]
 }

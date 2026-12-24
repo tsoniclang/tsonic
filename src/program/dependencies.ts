@@ -1,8 +1,10 @@
 import { PairIndex } from "../base/pair-index.js";
 import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { NeedConstant, type NeedHeader, type Prerequisite } from "../signatures/inputs.js";
+import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 
@@ -101,6 +103,18 @@ export function siteOf(step: Step): NodeId | null {
     if (is<NeedResult>(step)) return step.site;
     if (is<Useful>(step)) return step.site;
     return null;
+}
+
+// The place of a step that no use asked for.
+export function origin(bindings: Bindings, step: Step): Span {
+    const syntax = bindings.syntax();
+    if (is<Question>(step)) return syntax.span(step.node);
+    if (is<Named>(step)) return syntax.span(step.site);
+    if (is<Helper>(step)) return syntax.span(bindings.nameNode(step.id));
+    if (is<Reach>(step)) return syntax.span(bindings.nameNode(step.id));
+    if (is<NeedType>(step)) return syntax.span(bindings.nameNode(step.id));
+    if (is<NeedResult>(step)) return syntax.span(bindings.nameNode(step.id));
+    throw new Error("Step without a site");
 }
 
 // Without this step the check still gives an answer. A step without a site is the request itself.

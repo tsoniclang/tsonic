@@ -15,12 +15,13 @@ test("the specification lists every name of the language, and no other", () => {
     const source = read("src/names/ast-source.ts");
     const names = [...source.matchAll(/appendRow\(names, "(\w+)"\)/g)].map(([, name]) => name);
     const exported = [...source.matchAll(/"(?:@reference )?export (?:declare )?(?:class|type|function) (\w+)/g)].map(([, name]) => name);
-    names.push(/astName = "(\w+)"/.exec(source)[1]);
+    names.push(...["astName", "quotedClass", "referenceName"].map(name => new RegExp(`${name} = "(\\w+)"`).exec(source)[1]));
     assert.deepEqual([...new Set(exported)].sort(), [...names].sort());
     compiler.push(...names);
     const section = read("spec/current/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));
     const rows = section.split("\n").filter(line => /^\| (?!Kind|---)/.test(line)).map(line => line.split(" | ")[1].split(" with the members ")[0]);
     const listed = rows.flatMap(row => [...row.matchAll(/`(\w+)`/g)].map(found => found[1]));
     // The section explains `string` below the table.
-    assert.deepEqual([...listed, "string"].sort(), compiler.sort());
+    // `ast` is a mode of a parameter and a pair of functions, under one name.
+    assert.deepEqual([...listed, "string"].sort(), [...new Set(compiler)].sort());
 });

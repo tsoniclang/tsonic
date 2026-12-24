@@ -1,9 +1,9 @@
 import { nameId, type DeclarationId } from "../names/declaration.js";
-import { is, Error, type mut, type uint32 } from "../platform/core.js";
+import { is, Error, move, type mut, type uint32 } from "../platform/core.js";
 import { Constructor, externalOperation, Routine } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId } from "../types/type-rows.js";
-import { issueBIND01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
+import { issueAST05, issueBIND01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
 import { kindNominal } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -33,10 +33,13 @@ function validSlot(bindings: Bindings, types: Types, method: DeclarationId, sign
     return reports.report(Finding.plain(issueOP03, name, containing));
 }
 
+const quotedOnly = "A call cannot choose between functions that differ only in an ast parameter.";
+
 export function checkOverloads(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
     reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     let families = new PairIndex();
+    let sizes = new PairIndex();
     let signatures = new PairIndex();
     let operators = new PairIndex();
     let members = new PairIndex();
@@ -57,14 +60,20 @@ export function checkOverloads(bindings: Bindings, types: mut<Types>, formation:
         const prior = member ? members.insert(bindings.siblings(id).first.position, shape, position)
             : operator === null ? families.insert(nameId(syntax, name).position, shape, position)
             : operators.insert(operator.family.first.position, shape, position);
-        const group = prior ?? position;
+        const shaped = prior ?? position;
+        // An `ast` parameter counts in a call, so functions with other numbers of parameters are different.
+        const quoted = bindings.quotedCount(id);
+        const written = types.parameterCount(callable) + quoted;
+        const group = sizes.insert(shaped, written, position) ?? position;
         const rename = new Renaming(id, bindings.declarationAt(group), arity);
         const domain = formation.substitutions.renamedDomain(types, rename, callable, reports, syntax.span(name));
         if (domain === null) return false;
         const previous = signatures.insert(group, domain, position);
         if (previous !== null) {
             const first = bindings.nameNode(bindings.declarationAt(previous));
-            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
+            const finding = quoted === 0 ? Finding.plain(issueBIND01, syntax.span(name), syntax.span(first))
+                : Finding.hinted(issueAST05, syntax.span(name), syntax.span(first), quotedOnly);
+            if (!reports.report(move(finding))) return false;
         }
     }
     return true;

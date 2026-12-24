@@ -1,0 +1,347 @@
+{
+  "rules": [
+    {
+      "rule": "an arrow knows a constant of the function around it that an operand gives",
+      "cases": [
+        {
+          "name": "a-shift-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-shift-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 146, "end": 147, "related": [{ "at": "v", "start": 141, "end": 142 }] }
+          ]
+        },
+        {
+          "name": "a-shift-by-a-sum-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()) + 0; const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-shift-by-a-sum-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()) + 0; const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 150, "end": 151, "related": [{ "at": "v", "start": 145, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "a-shift-that-nothing-reaches-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => false ? v << a : 1; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-shift-that-nothing-reaches-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => false ? v << a : 1; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 154, "end": 155, "related": [{ "at": "v", "start": 149, "end": 150 }] }
+          ]
+        },
+        {
+          "name": "a-shift-in-an-arrow-that-nothing-calls-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return 1; }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-shift-in-an-arrow-that-nothing-calls-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return 1; }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 146, "end": 147, "related": [{ "at": "v", "start": 141, "end": 142 }] }
+          ]
+        },
+        {
+          "name": "an-arrow-in-an-arrow-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w << a; return g(v); }; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-arrow-in-an-arrow-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w << a; return g(v); }; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 184, "end": 185, "related": [{ "at": "w", "start": 179, "end": 180 }] }
+          ]
+        },
+        {
+          "name": "an-arrow-in-an-arrow-with-a-sum-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()) + 0; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w << a; return g(v); }; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-arrow-in-an-arrow-with-a-sum-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { const a: uint32 = comptime(size()) + 0; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w << a; return g(v); }; return h(x); }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 188, "end": 189, "related": [{ "at": "w", "start": 183, "end": 184 }] }
+          ]
+        },
+        {
+          "name": "an-index-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f(x: int32[32]): int32 { const a: uint32 = comptime(size()); const h: (v: int32[32]) => int32 = v => v[a]; return h(x); }",
+            "export function run(): int32 { return f(new int32[32]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-index-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32[32]): int32 { const a: uint32 = comptime(size()); const h: (v: int32[32]) => int32 = v => v[a]; return h(x); }",
+            "export function run(): int32 { return f(new int32[32]()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "a", "start": 151, "end": 152, "related": [{ "at": "v", "start": 149, "end": 150 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an arrow in an instance knows what the function around it knows",
+      "cases": [
+        {
+          "name": "a-static-argument-31",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const a: uint32 = N; const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f<31>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-static-argument-32",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const a: uint32 = N; const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f<32>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 120, "end": 121, "related": [{ "at": "v", "start": 115, "end": 116 }, { "at": "f<32>(1)", "start": 176, "end": 184 }] }
+          ]
+        },
+        {
+          "name": "a-static-argument-in-an-operand-31",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const h: (v: int32) => int32 = v => v << comptime(N); return h(x); }",
+            "export function run(): int32 { return f<31>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-static-argument-in-an-operand-32",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const h: (v: int32) => int32 = v => v << comptime(N); return h(x); }",
+            "export function run(): int32 { return f<32>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 99, "end": 110, "related": [{ "at": "v", "start": 94, "end": 95 }, { "at": "f<32>(1)", "start": 165, "end": 173 }] }
+          ]
+        },
+        {
+          "name": "a-sum-with-a-static-argument-31",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const a: uint32 = N + 1; const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f<30>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-sum-with-a-static-argument-32",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const a: uint32 = N + 1; const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f<31>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 124, "end": 125, "related": [{ "at": "v", "start": 119, "end": 120 }, { "at": "f<31>(1)", "start": 180, "end": 188 }] }
+          ]
+        },
+        {
+          "name": "an-arrow-in-an-arrow-of-an-instance-31",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const a: uint32 = N; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w << a; return g(v); }; return h(x); }",
+            "export function run(): int32 { return f<31>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-arrow-in-an-arrow-of-an-instance-32",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const a: uint32 = N; const h: (v: int32) => int32 = v => { const g: (w: int32) => int32 = w => w << a; return g(v); }; return h(x); }",
+            "export function run(): int32 { return f<32>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 158, "end": 159, "related": [{ "at": "w", "start": 153, "end": 154 }, { "at": "f<32>(1)", "start": 230, "end": 238 }] }
+          ]
+        },
+        {
+          "name": "an-index-of-an-instance-31",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[32]): int32 { const a: uint32 = N; const h: (v: int32[32]) => int32 = v => v[a]; return h(x); }",
+            "export function run(): int32 { return f<31>(new int32[32]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-index-of-an-instance-32",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[32]): int32 { const a: uint32 = N; const h: (v: int32[32]) => int32 = v => v[a]; return h(x); }",
+            "export function run(): int32 { return f<32>(new int32[32]()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "a", "start": 125, "end": 126, "related": [{ "at": "v", "start": 123, "end": 124 }, { "at": "f<32>(new int32[32]())", "start": 182, "end": 204 }] }
+          ]
+        },
+        {
+          "name": "an-operand-in-a-generic-function-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f<T>(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f<string>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-operand-in-a-generic-function-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f<T>(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return f<string>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "a", "start": 149, "end": 150, "related": [{ "at": "v", "start": 144, "end": 145 }, { "at": "f<string>(1)", "start": 205, "end": 217 }] }
+          ]
+        },
+        {
+          "name": "an-index-from-an-operand-in-a-generic-function-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f<T>(x: int32[32]): int32 { const a: uint32 = comptime(size()); const h: (v: int32[32]) => int32 = v => v[a]; return h(x); }",
+            "export function run(): int32 { return f<string>(new int32[32]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-index-from-an-operand-in-a-generic-function-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f<T>(x: int32[32]): int32 { const a: uint32 = comptime(size()); const h: (v: int32[32]) => int32 = v => v[a]; return h(x); }",
+            "export function run(): int32 { return f<string>(new int32[32]()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "a", "start": 154, "end": 155, "related": [{ "at": "v", "start": 152, "end": 153 }, { "at": "f<string>(new int32[32]())", "start": 211, "end": 237 }] }
+          ]
+        },
+        {
+          "name": "an-operand-of-a-function-that-nothing-uses",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f<T>(x: int32): int32 { const a: uint32 = comptime(size()); const h: (v: int32) => int32 = v => v << a; return h(x); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-local-that-can-change",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { let a: uint32 = N; const h: (v: int32) => int32 = v => v << a; try { return h(x); } catch { return 7; } }",
+            "export function run(): int32 { return f<32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        }
+      ]
+    }
+  ]
+}

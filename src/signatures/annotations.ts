@@ -93,8 +93,8 @@ export class SignatureFormation {
 
     mark(): uint32 { return this.pending.requests.mark(); }
 
-    rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        this.pending.requests.rewind(mark, this.annotations);
+    rewind(this: mut<SignatureFormation>, mark: uint32, types: mut<Types>): void {
+        this.pending.requests.rewind(mark, this.annotations, types);
     }
 
     inputs(root: NodeId): uint32 {
@@ -228,8 +228,16 @@ export class SignatureFormation {
         return reader.form(bindings, types, written, reports);
     }
 
-    // The type of a bound that is written as a type. Null if it has a finding. A name without arguments is a head and no type
-    // of its own, so it gets the type of its alias here.
+    // The type that `boundType` gave. A name without arguments is a head and no type of its own, so it has the type of its alias.
+    formedBound(bindings: Bindings, bound: NodeId): TypeId | null {
+        const syntax = bindings.syntax();
+        const alias = is<Identifier>(syntax.production(bound)) ? bindings.sourceType(bound) : null;
+        if (alias === null) return this.annotations.get(bound);
+        const site = typeSource(alias).site;
+        return typeParameterCount(syntax, site) === 0 ? this.annotations.get(site) : null;
+    }
+
+    // Forms the type of a bound that is written as a type. Null if it has a finding.
     boundType(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, bound: NodeId, self: TypeId | null,
         reports: mut<Reports>): TypeId | null {
         const syntax = bindings.syntax();
@@ -237,13 +245,13 @@ export class SignatureFormation {
         if (alias !== null) {
             const site = typeSource(alias).site;
             const arity = typeParameterCount(syntax, site);
-            if (arity === 0) return this.annotations.get(site);
+            if (arity === 0) return this.formedBound(bindings, bound);
             const declared = syntax.span(bindings.nameNode(typeSource(alias).owner));
             reports.report(Finding.difference(issueSIG03, syntax.span(bound), declared, arity, 0));
             return null;
         }
         const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
-        return this.resolveRange(bindings, types, written, reports) ? this.annotations.get(bound) : null;
+        return this.resolveRange(bindings, types, written, reports) ? this.formedBound(bindings, bound) : null;
     }
 
     constraintArguments(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
@@ -423,7 +431,7 @@ export class SignatureFormation {
     openInputs(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): ParameterList | null {
         return this.written(bindings, id, types, reports)
-            ? parameterList(bindings.syntax(), bindings.definition(id), this.annotations) : null;
+            ? parameterList(bindings, bindings.definition(id), this.annotations) : null;
     }
 
     // The types of the inputs and of the result. An input with a pattern has a range of its own, and its defaults are like a body.

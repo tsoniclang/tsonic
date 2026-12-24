@@ -26,8 +26,9 @@ import { fail, go } from "./exits.js";
 import { bound } from "./effects.js";
 import { performed } from "./externals.js";
 import { guardName } from "./guards.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Required,
+import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { required } from "./computed.js";
 import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
@@ -41,7 +42,7 @@ import { writtenNumber } from "./literals.js";
 import { waitingArrow } from "./waiting.js";
 import { Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
-import { recall } from "./static.js";
+import { decisive, recall } from "./static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -255,11 +256,10 @@ class Spine {
         }
         const value = this.calls.stack.results.pop();
         if (is<Require>(task)) {
-            const row = rows.expressions.at(value);
-            if (is<Faulty>(row.meaning)) return value;
-            const type = row.type;
-            const id = rows.expression(task.node, type, new Required(task.first, value));
+            if (is<Faulty>(rows.expressions.at(value).meaning)) return value;
+            const id = required(context, rows, task, value, reports);
             recall(context, rows, task.node, id);
+            if (rows.known.open(rows.expressions, id) && decisive(context.headers.types(), rows.expressions.at(id).type)) rows.awaiting = true;
             return id;
         }
         if (is<Subscript>(task)) {

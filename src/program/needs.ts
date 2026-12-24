@@ -4,18 +4,21 @@ import { CoreDeclaration } from "../names/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, TypeBinder } from "../names/symbol.js";
+import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, QuotedValue, TypeBinder } from "../names/symbol.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { NeedHeader } from "../signatures/inputs.js";
-import { Binary, Call, Conditional, Member } from "../syntax/expression.js";
+import { Binary, Call, Conditional, Index, Member } from "../syntax/expression.js";
 import { Routine } from "../syntax/declaration.js";
 import { Literal, literalThis, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { binaryLogicalAnd, binaryLogicalOr, localConst } from "../syntax/operation-roles.js";
+import {
+    binaryDivide, binaryLogicalAnd, binaryLogicalOr, binaryRemainder, binaryShiftLeft, binaryShiftRight, localConst,
+    percentAssign, shiftLeftAssign, shiftRightAssign, slashAssign,
+} from "../syntax/operation-roles.js";
 import { Identifier } from "../syntax/production.js";
-import { Branch, ForLoop, Local, WhileLoop } from "../syntax/statement.js";
+import { Assignment, Branch, ForLoop, Local, WhileLoop } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindBoolean } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -30,6 +33,21 @@ function testOf(syntax: Syntax, node: NodeId): NodeId | null {
     if (is<Conditional>(data)) return data.test.of(node);
     if (!is<Binary>(data)) return null;
     return data.operator.same(binaryLogicalAnd) || data.operator.same(binaryLogicalOr) ? data.left.of(node) : null;
+}
+
+// What decides whether an operation can fail: a divisor, a shift count and an index.
+function measureOf(syntax: Syntax, node: NodeId): NodeId | null {
+    const data = syntax.production(node);
+    if (is<Index>(data)) return data.index.of(node);
+    if (is<Assignment>(data)) {
+        const written = data.operator;
+        const divides = written.same(slashAssign) || written.same(percentAssign);
+        return divides || written.same(shiftLeftAssign) || written.same(shiftRightAssign) ? data.value.of(node) : null;
+    }
+    if (!is<Binary>(data)) return null;
+    const operator = data.operator;
+    const divides = operator.same(binaryDivide) || operator.same(binaryRemainder);
+    return divides || operator.same(binaryShiftLeft) || operator.same(binaryShiftRight) ? data.right.of(node) : null;
 }
 
 function requests(bindings: Bindings, call: NodeId): boolean {
@@ -79,11 +97,13 @@ function fits(bindings: Bindings, id: DeclarationId, site: NodeId): boolean {
 export class Needs {
     private readonly owner: DeclarationId;
     private tests: PairIndex;
+    private measures: PairIndex;
     private found: List<Step>;
 
     constructor(owner: DeclarationId) {
         this.owner = owner;
         this.tests = new PairIndex();
+        this.measures = new PairIndex();
         this.found = createList<Step>();
     }
 
@@ -113,13 +133,13 @@ export class Needs {
         if (need !== null) appendRow<Step>(this.found, need);
     }
 
-    private name(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, tested: boolean): void {
+    private name(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, tested: boolean, measured: boolean): void {
         const syntax = bindings.syntax();
         const value = bindings.value(site);
         if (is<Family>(value)) this.family(bindings, tasks, value, site);
         if (is<ConstantValue>(value)) {
             if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, bindings.whole(value.owner)));
-            if (tested && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));
+            if ((tested || measured) && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));
         }
         if (tested && is<LocalValue>(value) && immutable(syntax, value.site)) this.ask(bindings, tasks, value.site, false);
     }
@@ -147,6 +167,7 @@ export class Needs {
     scan(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, first: uint32, end: uint32): void {
         const syntax = bindings.syntax();
         let inside = first;
+        let part = first;
         for (let i = first; i < end; i += 1) {
             const node = new Id<Node>(i);
             const last = this.tests.lookup(i, 0);
@@ -154,8 +175,12 @@ export class Needs {
             const tested = i < inside;
             const test = tested ? null : testOf(syntax, node);
             if (test !== null) this.tests.insert(test.position, 0, syntax.subtreeEnd(test));
+            const measure = this.measures.lookup(i, 0);
+            if (measure !== null && measure > part) part = measure;
+            const next = measureOf(syntax, node);
+            if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
-            if (names(bindings, node)) this.name(bindings, tasks, node, tested);
+            if (names(bindings, node)) this.name(bindings, tasks, node, tested, i < part);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
             else if (is<Member>(data)) this.member(bindings, tasks, node, data.name.of(node));
             else if (is<Local>(data)) {
@@ -187,11 +212,14 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
         const data = syntax.production(site);
         if (is<Literal>(data) && data.same(literalThis)) return running;
         if (is<Call>(data)) {
+            const target = bindings.callTarget(site);
+            // `code` gives a function, and no function is made while the compiler runs.
+            if (is<CoreDeclaration>(target) && target.isCodeOperation()) return running;
             if (requests(bindings, site)) {
                 open = true;
                 const last = syntax.subtreeEnd(site);
                 if (last > request) request = last;
-            } else if (i >= request && !is<CoreDeclaration>(bindings.callTarget(site))) return running;
+            } else if (i >= request && !is<CoreDeclaration>(target)) return running;
         }
         if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
             if (is<TypeBinder>(bindings.typeTarget(site))) return running;
@@ -199,7 +227,7 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
         }
         if (!names(bindings, site)) continue;
         const value = bindings.value(site);
-        if (is<ParameterValue | BinderValue>(value)) return running;
+        if (is<ParameterValue | QuotedValue | BinderValue>(value)) return running;
         if (is<ConstantValue>(value) && tasks.term(value.owner) === null) open = true;
         if (!is<LocalValue>(value)) continue;
         const position = value.site.position;

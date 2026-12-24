@@ -111,11 +111,15 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
     const conditions = conditionsOf(course, reports);
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body);
-    if (uncertain(course, changing(course.body, course.evidence)) || (uncertain(course, owning(course.body)) && new Fallible(course, suppliers).any)) {
-        let rule = new Ownership(course, suppliers, conditions);
-        let walk = new Forward<Subject, State>(course.body, conditions);
-        rule.begin(walk.facts);
-        return walk.run(course, rule, reports) ? rule.escapes.found : null;
+    const changes = uncertain(course, changing(course.body, course.evidence));
+    if (changes || uncertain(course, owning(course.body))) {
+        let fallible = new Fallible(course, suppliers);
+        if (changes || fallible.any) {
+            let rule = new Ownership(course, fallible, conditions);
+            let walk = new Forward<Subject, State>(course.body, conditions);
+            rule.begin(walk.facts);
+            return walk.run(course, rule, reports) ? rule.escapes.found : null;
+        }
     }
     let calls = new Calls(course);
     let walk = new Forward<Slot, NoFact>(course.body, conditions);

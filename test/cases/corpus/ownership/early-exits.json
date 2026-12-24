@@ -1,0 +1,226 @@
+{
+  "rules": [
+    {
+      "rule": "a place without a value to finish can get one",
+      "cases": [
+        {
+          "name": "after-null-was-written",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class H { slot: Tx | null; constructor() { this.slot = null; } @finish close(this: owned<H>): void { const x = move(this.slot); if (x !== null) move(x).end(); } }",
+            "function put(h: mut<H>): void { if (h.slot !== null) return; h.slot = null; h.slot = new Tx(); }",
+            "export function run(): int32 { let h = new H(); put(h); const n = h.slot === null ? 0 : 1; move(h).close(); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "over-a-value-that-may-be-there",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class H { slot: Tx | null; constructor() { this.slot = null; } @finish close(this: owned<H>): void { const x = move(this.slot); if (x !== null) move(x).end(); } }",
+            "export function put(h: mut<H>): void { h.slot = new Tx(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "h.slot = new Tx()", "start": 294, "end": 311, "related": [{ "at": "h: mut<H>", "start": 275, "end": 284 }] }
+          ]
+        },
+        {
+          "name": "null-over-a-value-that-may-be-there",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class H { slot: Tx | null; constructor() { this.slot = null; } @finish close(this: owned<H>): void { const x = move(this.slot); if (x !== null) move(x).end(); } }",
+            "export function put(h: mut<H>): void { h.slot = null; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "h.slot = null", "start": 294, "end": 307, "related": [{ "at": "h: mut<H>", "start": 275, "end": 284 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an arm that has to be finished is finished on every way, and the other arms end by themselves",
+      "cases": [
+        {
+          "name": "the-other-arm-is-released",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 1); } }",
+            "function f(x: owned<Tx | K>, log: Logs): void { if (is<Tx>(x)) move(x).end(); add(log, 3); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); f(new Tx(log), log); f(new K(log, 2), log); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1332 }]
+        },
+        {
+          "name": "an-arm-that-is-not-there-releases-nothing",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 1); } }",
+            "function f(x: owned<Tx | K | null>, log: Logs): void { if (is<Tx>(x)) move(x).end(); add(log, 3); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); f(null, log); f(new K(log, 2), log); f(null, log); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3323 }]
+        },
+        {
+          "name": "finished-on-one-of-two-ways",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 1); } }",
+            "export function f(x: owned<Tx | K>, a: boolean): void { if (is<Tx>(x)) { if (a) move(x).end(); } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 586, "end": 587, "related": [{ "at": "x: owned<Tx | K>", "start": 507, "end": 523 }] }
+          ]
+        },
+        {
+          "name": "finished-in-one-branch-and-given-away-in-the-other",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish end(this: owned<Tx>): void { add(this.log, 1); } }",
+            "function g(x: owned<Tx>): void { move(x).end(); }",
+            "function f(x: owned<Tx | K>, a: boolean): void { if (is<Tx>(x)) { if (a) move(x).end(); else g(move(x)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); f(new Tx(log), true); f(new Tx(log), false); f(new K(log, 2), true); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 112 }]
+        }
+      ]
+    },
+    {
+      "rule": "after a return for every other arm the one that is left is finished, also beside an open type",
+      "cases": [
+        {
+          "name": "each-arm-in-turn",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish close(this: owned<Tx>): void { add(this.log, 1); } }",
+            "class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
+            "function f<T extends Copyable>(x: owned<Box<T> | Tx | null>, log: Logs): void { if (!is<Tx>(x)) return; move(x).close(); add(log, 4); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); f<Shared<K>>(null, log); f<Shared<K>>(new Tx(log), log); f<Shared<K>>(new Box<Shared<K>>(new Shared<K>(new K(log, 2))), log); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 142 }]
+        },
+        {
+          "name": "the-release-of-the-box-fails",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish close(this: owned<Tx>): void { add(this.log, 1); } }",
+            "class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
+            "async function none(): Task<void> {}",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Bad { log: Logs; constructor(log: Logs) { this.log = copy(log); } @drop end(this: mut<Bad>): void { add(this.log, 2); const t = start(); } }",
+            "function f<T extends Copyable>(x: owned<Box<T> | Tx | null>, log: Logs): void { if (!is<Tx>(x)) return; move(x).close(); add(log, 4); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); try { f<Shared<Bad>>(new Box<Shared<Bad>>(new Shared<Bad>(new Bad(log))), log); } catch { add(log, 5); } f<Shared<Bad>>(new Tx(log), log); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2514 }]
+        },
+        {
+          "name": "not-finished",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "class Tx { log: Logs; constructor(log: Logs) { this.log = copy(log); } @finish close(this: owned<Tx>): void { add(this.log, 1); } }",
+            "class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
+            "export function f<T extends Copyable>(x: owned<Box<T> | Tx | null>): void { if (!is<Tx>(x)) return; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 673, "end": 674, "related": [{ "at": "x: owned<Box<T> | Tx | null>", "start": 611, "end": 639 }] }
+          ]
+        },
+        {
+          "name": "a-value-of-no-arm",
+          "source": [
+            "class K { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { constructor() {} }",
+            "function f<T extends Copyable>(a: mut<T | K | null>): void { if (is<K>(a)) return; a = new P(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "new P()", "start": 176, "end": 183, "related": [{ "at": "a: mut<T | K | null>", "start": 120, "end": 140 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "both ways of a choice can answer with a test of one value",
+      "cases": [
+        {
+          "name": "of-a-number",
+          "source": [
+            "function f(x: int32 | null): int32 { if (x === null ? true : x !== null) return 1; return 2; }",
+            "export function run(): int32 { return f(null) * 10 + f(3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "with-something-to-finish-beside-it",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "export function f(x: int32 | null): void { const t = new Tx(); if (x === null ? true : x !== null) return; move(t).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 191, "end": 198, "related": [{ "at": "const t = new Tx();", "start": 135, "end": 154 }] }
+          ]
+        },
+        {
+          "name": "finished-before-it",
+          "source": [
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "function f(x: int32 | null): int32 { const t = new Tx(); move(t).end(); if (x === null ? true : x !== null) return 1; return 2; }",
+            "export function run(): int32 { return f(null) * 10 + f(3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "written-anew-before-the-second-test",
+          "source": [
+            "function f(x0: int32 | null): int32 { let x = x0; if (x === null) { x = 4; } if (x === null ? false : x === 4) return 1; return 2; }",
+            "export function run(): int32 { return f(null) * 10 + f(3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { orderOf, type NumericOperation, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { ModuleRead, Required, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
+import { MadeBody, ModuleRead, Required, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
     Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, RecordValue, Element, IndexFrom, Present, Read, ShortCircuit, type Shown, type Undecided,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
@@ -46,7 +46,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: OpenNumber | OpenCalculation | PatternText | StaticRead | ArrayValue | RecordValue | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
+function unknown(_operation: OpenNumber | OpenCalculation | PatternText | StaticRead | QuotedRead | ArrayValue | RecordValue | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
     | ErrorValue | Shown | Undecided | Faulty): null { return null; }
 
 // What decides a value: running code, the source alone, or also the answer of a request.
@@ -148,8 +148,10 @@ export class Known {
     body(rows: Arena<TypedExpression>, id: ExpressionId): KnownBody | null {
         let current = id;
         while (true) {
-            const meaning = rows.at(current).meaning;
+            const row = rows.at(current);
+            const meaning = row.meaning;
             if (is<ArrowValue>(meaning)) return meaning.arrow;
+            if (is<Required>(meaning)) return meaning.made ? new MadeBody(row.node) : null;
             if (is<FunctionReference>(meaning)) return meaning.target;
             if (is<Transfer>(meaning)) current = meaning.operand;
             else if (is<Read>(meaning)) {
@@ -234,19 +236,6 @@ export class Known {
         const source = this.reason(rows, read.local);
         if (source === null) return null;
         return is<ModuleRead | Required>(rows.at(source).meaning) ? source : null;
-    }
-
-    update(this: mut<Known>, original: Known, rows: Arena<TypedExpression>, id: ExpressionId, answer: Value): void {
-        this.standings.append(original.standings.at(id));
-        const form = rows.at(id).meaning;
-        if (is<Read>(form)) {
-            const initial = original.locals.get(form.local);
-            const value = initial === null ? original.value(rows, id) : this.value(rows, initial);
-            this.values.append(value);
-        } else {
-            const value = answer ?? this.derive(rows, form) ?? original.values.at(id);
-            this.values.append(value);
-        }
     }
 
     record(this: mut<Known>, rows: Arena<TypedExpression>, locals: Locals, meaning: Meaning): void {

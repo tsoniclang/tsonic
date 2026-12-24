@@ -1,8 +1,6 @@
-import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { EvaluationTarget } from "../core/call.js";
-import type { Constant } from "../core/constant.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
@@ -13,16 +11,16 @@ import type { Node, NodeId } from "../syntax/node.js";
 import type { TypedRows } from "../typing/body.js";
 import { Required } from "../typing/expressions.js";
 import { bind } from "./applications.js";
-import { Bonds } from "./bonds.js";
-import { Demand, demandSearch } from "./demand.js";
-import { Expansion } from "./instantiate.js";
-import { Applied, Requests } from "./requests.js";
+import type { Demand } from "./demand.js";
+import { Applied, placeOf, Requests, resultOf } from "./requests.js";
+import { Search } from "./search.js";
 import type { Templates } from "./templates.js";
-import { generic, type Source, symbolic } from "./translation.js";
+import type { Source } from "./translation.js";
+import type { Waiting } from "./waiting.js";
 
 // One application of a generic function, with the requests that it contains.
 class Applying {
-    private readonly application: Applied;
+    readonly application: Applied;
     private readonly context: Specialization;
     private sites: PairIndex;
     private pending: IdList<Node>;
@@ -36,22 +34,27 @@ class Applying {
 
     ask(this: mut<Applying>, targets: List<EvaluationTarget>): void {
         for (let i: uint32 = 0; i < rowCount(targets); i += 1) {
-            const site = rowAt(targets, i).fragment;
-            if (this.sites.insert(site.position, 0, 0) === null) this.pending.append(site);
+            const target = rowAt(targets, i);
+            // Nothing that runs here can come to another `code`.
+            if (!target.made) this.add(target.fragment);
         }
+    }
+
+    add(this: mut<Applying>, site: NodeId): void {
+        if (this.sites.insert(site.position, 0, 0) === null) this.pending.append(site);
     }
 
     // A required value has a body of its own, which can ask for others.
     next(this: mut<Applying>): NodeId | null { return this.pending.count() === 0 ? null : this.pending.pop(); }
 
-    // In the order of the source, so that an inner request comes before the one around it.
+    // In the order of the source, the function before its arrows.
     reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, rows: TypedRows, reports: mut<Reports>): boolean {
         const application = this.application;
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             if (!is<Required>(row.meaning) || this.sites.lookup(row.node.position, 0) === null) continue;
-            const type = this.context.project(headers, row.type, application.site, reports);
+            const type = this.context.project(headers, resultOf(rows, id), application.site, reports);
             if (type === null) return false;
             inputs.applied(group, application, row.node, id, type);
         }
@@ -68,27 +71,16 @@ class Applying {
 export class Activations {
     private inputs: Requests;
     private readonly applied: boolean;
-    private readonly bindings: borrow<Bindings, bindings>;
-    private demand: origins<Demand, bindings>;
-    private bonds: Bonds;
-    private constants: Arena<Constant>;
-    private visited: uint32;
-    // Whether the claims of threads are answered too.
-    private readonly claims: boolean;
+    private search: origins<Search, bindings>;
 
     constructor(bindings: Bindings, first: uint32, applied: boolean, claims: boolean) {
-        this.inputs = new Requests(first);
+        this.inputs = new Requests(first, false);
         this.applied = applied;
-        this.bindings = bindings;
-        this.demand = new Demand(bindings, demandSearch);
-        this.bonds = new Bonds();
-        this.constants = new Arena<Constant>();
-        this.visited = 0;
-        this.claims = claims;
+        this.search = new Search(bindings, claims);
     }
 
     finish(this: owned<Activations>): Requests {
-        const empty = new Requests(0);
+        const empty = new Requests(0, false);
         const inputs = move(this.inputs);
         this.inputs = move(empty);
         return move(inputs);
@@ -97,8 +89,13 @@ export class Activations {
     private operands(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
         const first = this.inputs.end();
         this.inputs.collect(headers, group, source.declaration, source.rows());
+        return this.lowered(headers, first, source, reports);
+    }
+
+    // What the requests from this one on need.
+    private lowered(this: mut<Activations>, headers: mut<Headers>, first: uint32, source: Source, reports: mut<Reports>): boolean {
         for (let i = first; this.applied && i < this.inputs.end(); i += 1) {
-            this.inputs.at(i).lower(headers, this.demand, source.rows(), this.constants, reports);
+            this.inputs.at(i).lower(headers, this.search.demand, source.rows(), this.search.constants, reports);
             if (reports.stopped()) return false;
         }
         return true;
@@ -107,56 +104,76 @@ export class Activations {
     // An initializer or a question. False if the work is refused, here and in the other operations.
     fragment(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
         if (!this.operands(headers, group, source, reports)) return false;
-        if (this.applied) source.translate(headers, this.demand, this.constants, reports);
+        if (this.applied) source.translate(headers, this.search.demand, this.search.constants, reports);
         return !reports.stopped();
     }
 
     definition(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
         if (!this.operands(headers, group, source, reports)) return false;
-        return !this.applied || this.demand.reserveDefinition(headers, source.declaration, reports) !== null;
+        return !this.applied || this.search.demand.reserveDefinition(headers, source.declaration, reports) !== null;
     }
 
-    private apply(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, reports: mut<Reports>): void {
-        const key = this.demand.key(this.visited);
-        const site = this.demand.requested(this.visited);
-        const context = bind(headers, key, site, reports);
-        if (context === null) return;
-        const proof = templates.at(key.declaration);
-        let applying = new Applying(new Applied(key, site, this.inputs.end()), context);
-        let own = new Expansion(proof.template(key.declaration), proof.shared, site);
-        if (own.reach(headers, key, this.demand, reports) === null) return;
-        applying.ask(own.requests());
+    // Numbers the requests of one application, with those that they need.
+    private reserve(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, applying: mut<Applying>,
+        reports: mut<Reports>): boolean {
+        const application = applying.application;
         while (true) {
             const node = applying.next();
             if (node === null) break;
-            let operand = new Expansion(proof.operand(node), proof.shared, site);
-            if (operand.reach(headers, key, this.demand, reports) === null) return;
-            applying.ask(operand.requests());
+            const inner = this.search.requests(headers, templates, application, node, reports);
+            if (reports.stopped()) return false;
+            // What is wrong in this one is found again by the group.
+            if (inner !== null) applying.ask(inner);
         }
-        applying.reserve(headers, group, this.inputs, templates.sources.at(key.declaration).rows(), reports);
+        return applying.reserve(headers, group, this.inputs, templates.sources.at(application.key.declaration).rows(), reports);
     }
 
-    private visit(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): void {
-        const key = this.demand.key(this.visited);
-        const id = key.declaration;
-        if (!generic(this.bindings, headers, id)) {
-            templates.sources.translate(headers, this.demand, id, this.constants, reports);
-            return;
+    private apply(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, position: uint32,
+        reports: mut<Reports>): void {
+        const application = new Applied(this.search.demand.key(position), this.search.demand.requested(position));
+        const context = bind(headers, application.key, application.site, reports);
+        const requests = context === null ? null : this.search.requests(headers, templates, application, null, reports);
+        if (context === null || requests === null) return;
+        let applying = new Applying(application, context);
+        applying.ask(requests);
+        this.reserve(headers, group, templates, applying, reports);
+    }
+
+    // The text of one `code`, and the requests that it needs.
+    private text(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: Waiting,
+        reports: mut<Reports>): boolean {
+        const applied = waiting.application;
+        if (applied === null) {
+            const first = this.inputs.end();
+            const source: borrow<Source> = templates.sources.at(waiting.owner);
+            this.inputs.computed(headers, group, waiting.owner, source.rows(), placeOf(source.rows(), waiting.place));
+            if (!this.lowered(headers, first, source, reports)) return false;
+        } else {
+            const context = bind(headers, applied.key, applied.site, reports);
+            if (context === null) return false;
+            let applying = new Applying(applied, context);
+            applying.add(waiting.place);
+            if (!this.reserve(headers, group, templates, applying, reports)) return false;
         }
-        if (!templates.require(this.bindings, headers, id, reports)) return;
-        if (symbolic(this.bindings, headers, key)) this.bonds.define(headers, this.demand, templates.at(id), this.visited, reports);
-        else this.apply(headers, group, templates, reports);
+        this.inputs.markText(group, waiting.place, waiting.key());
+        return true;
+    }
+
+    // The texts of a round, in this order.
+    texts(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: List<Waiting>,
+        reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+            if (!this.text(headers, group, templates, rowAt(waiting, i), reports)) return false;
+        }
+        return true;
     }
 
     expand(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): boolean {
         while (this.applied) {
-            for (; this.visited < this.demand.count(); this.visited += 1) {
-                this.visit(headers, group, templates, reports);
-                if (reports.stopped()) return false;
-            }
-            if (this.claims && !this.bonds.collect(headers, this.demand, reports)) return false;
-            if (this.visited === this.demand.count()) break;
+            const position = this.search.next(headers, templates, reports);
+            if (position === null) break;
+            this.apply(headers, group, templates, position, reports);
         }
-        return true;
+        return !reports.stopped();
     }
 }

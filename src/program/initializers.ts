@@ -6,9 +6,11 @@ import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { ConstantValue } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Headers } from "../signatures/completed.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { ModuleConstant } from "../syntax/declaration.js";
-import type { Source } from "./translation.js";
+import { request, type Source } from "./translation.js";
 
 // Of the files for all targets that are not in force.
 function exportedConstants(bindings: Bindings): PairIndex {
@@ -96,6 +98,18 @@ export class Initializers {
         const position = this.positions.lookup(this.key(id), 0);
         if (position === null) throw new Error("Missing checked initializer");
         return this.sources.at(new Id<Source>(position));
+    }
+
+    // All values are there. What was checked without one of them is checked again, for its findings.
+    review(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            const id = this.at(i);
+            if (this.whole(i) !== i || !this.has(id) || !this.source(id).rows().awaiting) continue;
+            request(bindings, headers, id, reports);
+            if (reports.stopped()) return false;
+        }
+        return reports.findingCount() === before;
     }
 
     refused(id: DeclarationId): boolean { return this.failed.lookup(this.key(id), 0) !== null; }

@@ -6,11 +6,11 @@ import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId, type TypeList } from "../types/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { type TypeBinding, type TypeBinder, typeSource } from "../names/symbol.js";
-import { Kind, libraryKind, scalarDomain, atomicDomain, kindVoid, kindWildcard, hasEntries } from "../types/domains.js";
+import { Kind, libraryKind, scalarDomain, atomicDomain, kindCallable, kindVoid, kindWildcard, hasEntries } from "../types/domains.js";
 import { libraryAtomic, libraryTask } from "../names/standard.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
-    issueMAP01 } from "../diagnostics/codes.js";
+    issueAST05, issueMAP01 } from "../diagnostics/codes.js";
 import type { CoreDeclaration } from "../names/core.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
@@ -26,6 +26,9 @@ import { Annotations } from "./type-syntax.js";
 
 // Resolve a written head against the declarations already collected.
 // The scratch list and the obligation journal belong to this formation pass.
+const quotedPlace = "ast<F> stands directly at a parameter of a function or a method with a body.";
+const quotedType = "An ast parameter takes an arrow, so its type is a function type, as in ast<(user: User) => boolean>.";
+
 export class NamedTypes {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly annotations: borrow<Annotations, annotations>;
@@ -84,8 +87,9 @@ export class NamedTypes {
             if (type === null || !this.substitutions.requirements().value(types, type, lentPosition, reports, syntax.span(referent))) return null;
             return type;
         }
+        if (target.isQuotedAccess()) return this.quoted(node, target, types, reports);
         if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {
-            if (!application || syntax.childCount(node) !== 2 || target.isBorrowAccess() || target.isOriginContract() || !this.annotations.permits(node, target.isMutableAccess())) {
+            if (!application || syntax.childCount(node) !== 2 || target.isBorrowAccess() || target.isOriginContract() || !this.annotations.permits(node, target)) {
                 reports.report(Finding.plain(issueSIG08, syntax.span(node), null));
                 return null;
             }
@@ -122,6 +126,20 @@ export class NamedTypes {
             return types.library(libraryKind(target), this.items);
         }
         throw new Error("Unknown standard type");
+    }
+
+    // `ast<F>` at a parameter. The type of the parameter is `F`.
+    private quoted(node: NodeId, target: CoreDeclaration, types: Types, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        if (!is<TypeApplication>(syntax.production(node)) || syntax.childCount(node) !== 2 || !this.annotations.permits(node, target)) {
+            reports.report(Finding.hinted(issueAST05, syntax.span(node), null, quotedPlace));
+            return null;
+        }
+        const written = syntax.child(node, 1);
+        const type = this.annotations.get(written);
+        if (type === null || types.kind(type).same(kindCallable)) return type;
+        reports.report(Finding.hinted(issueAST05, syntax.span(written), null, quotedType));
+        return null;
     }
 
     named(this: mut<NamedTypes>, node: NodeId,

@@ -16,11 +16,13 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 | types/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
 | signatures/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
 | signatures/described-order | the order of the members of a union | use the number of a type or of a file |
+| signatures/ast-types | which types lead to an AST (section 7) | look at the body of a function |
 | evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
-| typing/compiling (not written yet) | which expressions and types stand only where the compiler runs code | ask what is reached |
-| typing/quotations (not written yet) | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
+| names/quoted | which parameters are `ast` parameters, and from a position in the signature to the written parameter and back | know a type |
+| typing/quoting | which arguments of a call are arrows for `ast` parameters, and what the types that they write say about the type arguments | decide by the body of the arrow |
+| typing/quotations | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
+| typing/compiling | which expressions and types stand only where the compiler runs code | ask what is reached |
 | types/quotations | the rows of such an arrow, and the same rows with the types of an instance | hold an arrow that somebody can call |
-| core/build | `Quoted`, the operation that reads an `ast` parameter | reach a backend |
 
 ## 2. The classes
 
@@ -192,7 +194,7 @@ A type **leads to an AST** if it is one of the classes above, or if one of its f
 
 A **place of the compiler** is
 - the operand of `comptime`, the argument of `code`, and the value of a constant of a module,
-- the body of a function whose written parameters or result lead to an AST. This is a **function of the compiler**.
+- the body of a function whose written parameters, `this` or result lead to an AST. This is a **function of the compiler**. A class with an AST in a field is a type that leads to one, so its constructor and its methods are functions of the compiler, except the static ones without such a parameter or result.
 
 An arrow in such a place belongs to it, also inside of another arrow, and its body has the same mark. So it can hold nodes and references, and call `ast<User>()` without a capture. Two rules together keep it from a program that runs: its body is a place of the compiler, so only an evaluation can make it, and an evaluation gives no function back ([part 7](07-evaluation.md)), not alone and not inside of another value. Within the evaluation it is an ordinary function. It can be given to a helper with a callback, or be kept in an object.
 
@@ -223,16 +225,19 @@ The second form is for functions that a program calls when it runs, the third on
 
 ## 8. The argument of an `ast` parameter
 
-`ast<F>` stands where `mut<…>` and `owned<…>` do: directly at a parameter of a function or a method, and nowhere else. `F` is a function type. In the body the parameter is a `FunctionAst`, and can be used in the places of the compiler there.
+`ast<F>` stands where `mut<…>` and `owned<…>` do: directly at a parameter of a function or a method with a body, and nowhere else. `F` is a function type. In the body the parameter is a `FunctionAst`, and can be used in the places of the compiler there. Nobody can assign to it, and it has no parts in a pattern.
+
+**The signature does not have the parameter.** The type of a function is that of the function that runs. So a position in a signature is not a position in the source, and `names/quoted` is the only place that goes from one to the other. The name of the parameter has a binding of its own. It is no local, no arrow captures it, and `borrow<T, test>` cannot name it.
 
 1. The argument is an arrow, written at the call, with one expression. A name, a call, `move(arrow)` and a block are AST03.
-2. Overloads are chosen without this parameter, by the others and by the number. Two functions of one name that differ only in it are refused where they are declared. The type arguments have to be known without the arrow, or from the written types of its parameters.
-3. The arrow is checked against `F` like every arrow, in a scope that has only its own parameters. Every other name of a value is AST04 at the name, and says that the value can be passed as a parameter.
+2. The number of the arguments counts this one too. If some functions of one name take a value where others have an `ast` parameter, the form of the argument decides before any type is looked at: an arrow belongs to the `ast` parameter, and everything else to the value. So `orderBy("name")` and `orderBy(u => u.name)` can be two functions. The others are then chosen by the arguments that are left. Two functions of one name with the same number of parameters that are equal without their `ast` parameters are refused where the second one is declared (AST05). The type arguments have to be known without the arrow, or from the types that the arrow writes at its parameters and its result. Its body says nothing about them.
+3. The arrow is checked against `F` like every arrow, after the call is known, in a scope that has only its own parameters. Every other name of a value is AST04 at the name, and says that the value can be passed as a parameter.
 4. It makes no closure, no loan, no capture, no move and no release, and the function around keeps every right that it had.
-5. `typing/quotations` turns the typed expression into rows. Here everything outside of section 3 becomes AST04. A private field is refused by the field that was resolved, also inside of its own class.
+5. `typing/quotations` turns the typed expression into rows. Here everything outside of section 3 becomes AST04. A private field is refused by the field that was resolved, also inside of its own class. A test has made a type narrower at a use: the node there has the narrower type, and no node of its own shows the step.
 6. The types of the parameters follow section 4.
 7. In an instance the types of the rows are closed, by the same way as those of every other row. `instances/part` collects them, and the test that compares the collected and the translated types covers them.
-8. A function with an `ast` parameter cannot be a value, implement a member of an interface, or be a member of one (AST05).
+8. A function with an `ast` parameter cannot be a value, implement a member of an interface, or be a member of one (AST05). The same holds for a constructor, an arrow, a function type and an operation without a body.
+9. Such a function is always a template, also without a type parameter, because each place of a call gives it another body. It is no entry of a library.
 
 One call in the source is one place, and the place is a part of the identity of the instance: `where<User>(u => u.age >= 18)` and `where<User>(u => u.age >= 65)` are two.
 
@@ -272,11 +277,11 @@ So overloads, type arguments, templates and instances treat a call of them like 
 | Code | When | Where |
 | --- | --- | --- |
 | AST01 | something of an AST outside of a place of the compiler | at the expression or the type |
-| AST02 | a type that is not shown, with the path to it, such as `jobs`, element, and the reason from section 4 | at `T`, or at the parameter of the arrow; in an instance at the call that asks for the instance, related to the `ast<T>()` or the parameter in the library |
+| AST02 | a type that is not shown, with the path to it, such as `jobs`, element, and the reason from section 4 | at the `T` that is written, or at the parameter of the arrow; in an instance at the call that asks for the instance, related to the `ast<T>()` or the parameter in the library |
 | AST03 | the argument of an `ast` parameter is not one arrow with one expression | at the argument |
 | AST04 | an expression that an AST does not have, or a name from outside | at the expression |
-| AST05 | `ast<F>` in another position, a function with such a parameter as a value or for an interface, two functions that differ only in it | at the type or the name |
-| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, or as for AST02 if there is none, related to the call that asks for the type and to the first classes of the way |
+| AST05 | `ast<F>` in another position, an `F` that is no function type, a pattern as such a parameter, a function with such a parameter as a value or for an interface, two functions that are equal without it | at the type or the name |
+| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, or as for AST02 if there is none, related to the place that AST02 has and to the first classes of the way |
 
 ## 13. Tests
 
@@ -290,7 +295,8 @@ The three libraries are programs of the tests and of the handbook. None is publi
 | `test/cases/corpus/ast/not-shown.json` | the rows of section 4 that are not shown, under every public way |
 | `test/cases/corpus/ast/type-limits.json` | the limit for types: exactly, one less, one more, AST06 |
 | `test/escapes/described.mjs` | made unions with a model of section 5, each in several texts, and those without an order |
-| `test/cases/corpus/ast/arrows.json` | every row of section 3, each refused form, narrowing |
+| `test/cases/corpus/ast/arrows.json` | section 8: which arrows are taken, functions of one name, type arguments, and where the parameter can stand |
+| `test/cases/corpus/ast/arrow-code.json` | names from outside, and every form of section 3 that is refused. The rows of section 3 that are shown are in `sql.json`. |
 | `test/cases/corpus/ast/places.json` | section 7 |
 | `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | the three libraries |
 | `test/evaluate/described.test.mjs` | the later forms |

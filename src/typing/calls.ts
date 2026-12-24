@@ -8,7 +8,7 @@ import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters, typeParameterCount } from "../names/inputs.js";
 import { libraryError, libraryRegExp, libraryUnknown } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
-import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
+import { BinderValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
@@ -38,7 +38,7 @@ import { Pattern } from "./patterns.js";
 import { shapeNumber } from "./offers.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
-import { Callee, constructed, PartialCall, WrittenArguments } from "./callee.js";
+import { Callee, classNamed, constructed, PartialCall, WrittenArguments } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
 import { numberNamed, Wrapping } from "./unknowns.js";
@@ -55,11 +55,7 @@ function named(context: Context, rows: TypedRows, value: ValueBinding): Span | n
 }
 
 function parameterNode(context: Context, declaration: DeclarationId, position: uint32): NodeId {
-    const syntax = context.bindings.syntax();
-    const definition = context.bindings.definition(declaration);
-    const inputs = parameters(syntax, definition);
-    if (inputs === null) throw new Error("Missing parameters for selected function");
-    return syntax.child(definition, inputs.first + position);
+    return context.bindings.inputNode(context.bindings.definition(declaration), position);
 }
 
 export class DeclaredCall implements ImplicitlyCopyable {
@@ -152,6 +148,22 @@ function notMade(context: Context, owner: DeclarationId, name: NodeId): Finding 
     return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
 }
 
+// The arguments of a call of a function with `ast` parameters.
+class QuotingArguments implements ImplicitlyCopyable {
+    readonly inputs: Siblings;
+    readonly supplied: Child | null;
+    // A function whose `ast` parameters are at the places of the arrows.
+    readonly like: DeclarationId;
+    readonly quoted: uint32;
+
+    constructor(inputs: Siblings, supplied: Child | null, like: DeclarationId, quoted: uint32) {
+        this.inputs = inputs;
+        this.supplied = supplied;
+        this.like = like;
+        this.quoted = quoted;
+    }
+}
+
 export class Invocation implements ImplicitlyCopyable {
     // The expression that has the result.
     readonly node: NodeId;
@@ -161,13 +173,20 @@ export class Invocation implements ImplicitlyCopyable {
     readonly supplied: Child | null;
     readonly checked: boolean;
     readonly expected: TypeId | null;
+    private readonly like: DeclarationId | null;
+    readonly quoted: uint32;
 
     // An operator has only its operands.
-    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings, checked: boolean, expected: TypeId | null) {
+    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings | QuotingArguments, checked: boolean, expected: TypeId | null) {
         this.expected = expected;
         this.node = node;
         this.call = call;
-        if (is<Call>(data)) {
+        this.like = is<QuotingArguments>(data) ? data.like : null;
+        this.quoted = is<QuotingArguments>(data) ? data.quoted : 0;
+        if (is<QuotingArguments>(data)) {
+            this.inputs = data.inputs;
+            this.supplied = data.supplied;
+        } else if (is<Call>(data)) {
             this.inputs = data.inputs;
             this.supplied = data.typeArguments;
         } else {
@@ -179,16 +198,46 @@ export class Invocation implements ImplicitlyCopyable {
 
     acknowledged(): boolean { return !this.node.same(this.call); }
 
-    count(): uint32 {
-        return this.inputs.count;
+    // The same call when it is known which arguments are for `ast` parameters.
+    quoting(bindings: Bindings, like: DeclarationId): Invocation {
+        const data = new QuotingArguments(this.inputs, this.supplied, like, bindings.quotedCount(like));
+        return new Invocation(this.node, this.call, data, this.checked, this.expected);
     }
 
-    argument(syntax: Syntax, position: uint32): NodeId {
-        return syntax.child(this.call, this.inputs.first + position);
+    callee(syntax: Syntax): NodeId { return syntax.child(this.call, 0); }
+
+    // The arguments that a signature has a parameter for.
+    count(): uint32 { return this.inputs.count - this.quoted; }
+
+    argument(bindings: Bindings, position: uint32): NodeId {
+        const like = this.like;
+        return this.written(bindings.syntax(), like === null ? position : bindings.writtenSlot(like, position));
+    }
+
+    // The argument for an `ast` parameter.
+    quotedArgument(bindings: Bindings, index: uint32): NodeId {
+        if (this.like === null) throw new Error("Expected an ast parameter");
+        return this.written(bindings.syntax(), bindings.quotedSlot(this.like, index));
+    }
+
+    written(syntax: Syntax, slot: uint32): NodeId { return syntax.child(this.call, this.inputs.first + slot); }
+
+    // The position in the signature of the argument at this place, or null if it is for an `ast` parameter.
+    signed(bindings: Bindings, slot: uint32): uint32 | null { return this.like === null ? slot : bindings.signedSlot(this.like, slot); }
+
+    // Whether the function has its `ast` parameters where the call has the arrows for them.
+    suits(bindings: Bindings, id: DeclarationId): boolean {
+        if (bindings.quotedCount(id) !== this.quoted) return false;
+        const like = this.like;
+        if (like === null) return true;
+        for (let index: uint32 = 0; index < this.quoted; index += 1) {
+            if (bindings.quotedSlot(id, index) !== bindings.quotedSlot(like, index)) return false;
+        }
+        return true;
     }
 
     private runtimeArity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
-        const count = this.count();
+        const count = this.inputs.count;
         if (count !== expected) {
             reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(site), expected, count));
             return false;
@@ -221,7 +270,7 @@ export class Invocation implements ImplicitlyCopyable {
                 term(context, type)));
             return null;
         }
-        const count = context.headers.types().parameterCount(header.signature);
+        const count = context.headers.types().parameterCount(header.signature) + context.bindings.quotedCount(id);
         if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
         const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
         const bound = receiver === null ? null : receiver.requirement;
@@ -262,7 +311,7 @@ export class Invocation implements ImplicitlyCopyable {
         const projection = new Application(id, owner).bind(context.headers, new IdList<TypeRow>(), site, reports);
         if (projection === null) return null;
         let items = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < count; i += 1) {
+        for (let i: uint32 = 0; i < count - context.bindings.quotedCount(id); i += 1) {
             const input = context.headers.parameter(id, i);
             const type = projection.project(context.headers, input.type, site, reports);
             if (type === null) return null;
@@ -321,25 +370,27 @@ export class Invocation implements ImplicitlyCopyable {
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
         if (is<CoreDeclaration>(value) && value.denotes(libraryRegExp)) return this.pattern(context, target, reports);
         if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
-        if (!is<ClassValue>(value)) {
+        const source = classNamed(context, value);
+        if (source === null) {
             const related = named(context, rows, value);
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), related, "Constructor", spelling(syntax, name)));
             return null;
         }
-        const header = context.headers.at(value.owner);
-        if (!is<ClassHeader>(header)) throw new Error("Missing class header");
-        const type = constructed(context, value.owner, header.type, target, reports);
+        const owner = source.owner;
+        if (source.closed && !typed(syntax, target, 0, reports)) return null;
+        const type = source.closed ? source.type : constructed(context, owner, source.type, target, reports);
         if (type === null) return null;
-        const constructor = context.bindings.initializer(value.owner);
+        const constructor = context.bindings.initializer(owner);
         if (constructor !== null) {
-            if (!accessible(context, constructor, value.owner, name, reports)) return null;
+            if (!accessible(context, constructor, owner, name, reports)) return null;
             return this.chosen(context, constructor, null, type, reports);
         }
-        if (header.rule !== null) {
-            reports.report(notMade(context, value.owner, name));
+        const header = context.headers.at(owner);
+        if (is<ClassHeader>(header) && header.rule !== null) {
+            reports.report(notMade(context, owner, name));
             return null;
         }
-        if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
+        if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(owner), 0, reports)) return null;
         return new DefaultObject(type);
     }
 
@@ -417,7 +468,7 @@ export class Invocation implements ImplicitlyCopyable {
             }
             if (value.isMoveOperation() || value.isCopyOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;
-                return new Explicit(this.call, callee, this.argument(syntax, 0), value.isMoveOperation());
+                return new Explicit(this.call, callee, this.argument(context.bindings, 0), value.isMoveOperation());
             }
             if (!this.arity(syntax, callee, 1, reports)) return null;
             if (value.isOverflowScope()) return new CheckedCall();

@@ -38,6 +38,7 @@ test("the names in the brackets stand for the types of the list", () => {
         ["<int32>(x) => x.name", ["CODE05", "int32"]], ["<string>(x) => x.name", ["CODE05", "string"]], ["<Index>(x) => x.name", ["CODE05", "Index"]],
         ["<A>x => x.name", ["CODE02", "x"]], ["<A>{ age } => 'a'", ["CODE02", "{"]], ["<A> => 'a'", ["CODE02", "=>"]],
         ["<A,>(x) => x.name", ["CODE02", ">"]], ["<A extends User>(x) => x.name", ["CODE02", "extends"]],
+        ["<A extends int32 | float64>(x) => x.name", ["CODE02", "extends"]],
     ]);
     const two = numbers + "type Own1 = int32; type Own2 = string;";
     check(two, [["<A, B>(x) => { const y: A = x; const z: B = 'z'; return y; }"], ["<A, A>(x) => x", ["CODE05", "A"]]]);
@@ -59,6 +60,28 @@ test("a text sees what its file sees, and no request to the compiler", () => {
         ["x => { const i: lib.Inc = new Ink(x); return i.n; }", ["LINK03", "lib.Inc"]],
         ["x => mist(x)", ["BIND04", "mist"]], ["(x: Mist) => 1", ["BIND02", "Mist"]], ["x => this.x", ["FIELD03", "this"]],
         ["x => { const x = 1; return x; }", ["BIND01", "x"]], ["x => comptime(1)", ["CODE04", "comptime"]],
+    ]);
+});
+
+test("a request to the compiler is found under every name", () => {
+    const files = {
+        "entry.ts": 'import { quote, count } from "./p.js"; import * as p from "./p.js"; ' + place + "type Form = (x: int32) => int32; function ast<T>(x: int32): int32 { return x; }",
+        "p.ts": "export { ast as quote, ast, comptime as count, code as make };",
+    };
+    check(files, [
+        ["x => { const t = quote<int32>(); return x; }", ["CODE04", "quote"]], ["x => { const t = p.ast<int32>(); return x; }", ["CODE04", "p.ast"]],
+        ["x => { const t = p.quote<int32>(); return x; }", ["CODE04", "p.quote"]], ["x => count(1)", ["CODE04", "count"]],
+        ["x => p.count(1)", ["CODE04", "p.count"]], ["x => p.make<() => int32>({ text: '', types: [] })()", ["CODE04", "p.make"]],
+        ["x => ast<int32>(x)"],
+    ]);
+});
+
+test("a name behind new in a text can be a type parameter or a name of the list", () => {
+    const files = "class Point { x: int32; constructor(x: int32) { this.x = x; } } class Vec<N extends comptime<uint32>> { x: int32; constructor(x: int32) { this.x = x; } } "
+        + "interface Adjust { size(): int32; } class Holder<T> { place(): void {} } type Own1 = Point; type Around1 = Vec<3>; type Form = (x: int32) => int32;";
+    check(files, [
+        ["<A>(x) => new A(x).x"], ["<A>(x) => new T(x).x"], ["<A>(x) => { const p: A = new Point(x); return p.x; }"],
+        ["<A>(x) => new A().x", ["CALL02", "new A()"]], ["<A>(x) => new Adjust(x).size()", ["BIND04", "Adjust"]],
     ]);
 });
 

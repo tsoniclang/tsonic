@@ -5,7 +5,7 @@ import { issueCALL06 } from "../diagnostics/codes.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { parameters } from "../names/inputs.js";
+import { ungroup } from "../names/resolution.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
@@ -24,6 +24,7 @@ import { Inference } from "./inference.js";
 import { silent } from "./interfaces.js";
 import { WrittenNumber } from "./literals.js";
 import type { Overloads } from "./overloads.js";
+import { quotedInput, quotedNode } from "./quoting.js";
 import { ArraySite, waiting } from "./waiting.js";
 
 // The array literal with this number.
@@ -97,11 +98,8 @@ export class Solution {
     private conflict(context: Context, call: PartialCall, index: uint32, reports: mut<Reports>): void {
         if (reports.stopped()) return;
         const syntax = context.bindings.syntax();
-        const definition = context.bindings.definition(call.callee.declaration);
-        const inputs = parameters(syntax, definition);
-        if (inputs === null) throw new Error("Missing argument declaration");
-        const parameter = syntax.child(definition, inputs.first + index);
-        reports.report(Finding.plain(issueCALL06, syntax.span(this.invocation.argument(syntax, index)), syntax.span(parameter)));
+        const parameter = context.bindings.inputNode(context.bindings.definition(call.callee.declaration), index);
+        reports.report(Finding.plain(issueCALL06, syntax.span(this.invocation.argument(context.bindings, index)), syntax.span(parameter)));
     }
 
     // What the types of the values say, or what the written parts of the arrows say.
@@ -120,7 +118,7 @@ export class Solution {
                 this.conflict(context, call, i, reports);
                 return false;
             }
-            const node = this.invocation.argument(context.bindings.syntax(), i);
+            const node = this.invocation.argument(context.bindings, i);
             let given: TypeId | NodeId = node;
             if (is<ArrowSite>(operand)) given = operand.arrow;
             else {
@@ -154,9 +152,27 @@ export class Solution {
             if (number === null) continue;
             const types = context.headers.types();
             const type = types.existingPrimitive(new Kind(number.preferred()));
-            const node = this.invocation.argument(context.bindings.syntax(), i);
+            const node = this.invocation.argument(context.bindings, i);
             if (solution.literal(types, input, type, node)) continue;
             this.conflict(context, call, i, reports);
+            return false;
+        }
+        return true;
+    }
+
+    // What the arrows for `ast` parameters write says something about the type arguments. Their bodies say nothing.
+    private quoted(context: mut<Context>, solution: mut<Inference>, reports: mut<Reports>): boolean {
+        const invocation = this.invocation;
+        for (let index: uint32 = 0; index < invocation.quoted; index += 1) {
+            const input = quotedInput(context, solution.call.pattern, index, invocation.call, reports);
+            if (input === null) return false;
+            const node = invocation.quotedArgument(context.bindings, index);
+            if (solution.match(context, input.type, ungroup(context.bindings.syntax(), node), node, reports)) continue;
+            if (!reports.stopped()) {
+                const syntax = context.bindings.syntax();
+                const parameter = quotedNode(context.bindings, solution.call.callee.declaration, index);
+                reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(parameter)));
+            }
             return false;
         }
         return true;
@@ -168,7 +184,7 @@ export class Solution {
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const site = this.arrow(i);
             if (site === null || written(context, site.arrow, parameterCount(context, site.arrow)) !== null) continue;
-            results.add(site, call.input(context, i), this.invocation.argument(context.bindings.syntax(), i));
+            results.add(site, call.input(context, i), this.invocation.argument(context.bindings, i));
         }
         return move(results);
     }
@@ -176,7 +192,7 @@ export class Solution {
     private infer(context: mut<Context>, rows: mut<TypedRows>, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
         let solution = new Inference(context.headers.types(), call);
         if (!this.evidence(context, rows, solution, false, reports)) return null;
-        if (!this.evidence(context, rows, solution, true, reports)) return null;
+        if (!this.evidence(context, rows, solution, true, reports) || !this.quoted(context, solution, reports)) return null;
         solution.settle(context, reports);
         let results = this.results(context, call);
         if (!results.solve(context, rows, solution, reports) || !this.defaults(context, solution, reports)) return null;
@@ -214,7 +230,7 @@ export class Solution {
             }
             let id = is<WrittenNumber>(operand) ? null : operand;
             if (is<WrittenNumber>(operand)) {
-                const input = new LiteralInput(this.invocation.argument(context.bindings.syntax(), i), target.input(context, i), operand);
+                const input = new LiteralInput(this.invocation.argument(context.bindings, i), target.input(context, i), operand);
                 id = this.fitted(context, rows, input, reports);
             }
             if (id === null) return null;
@@ -258,7 +274,7 @@ export class Solution {
             let id: ExpressionId | null = null;
             if (is<ArrowSite>(operand)) id = operand.check(context, rows, input.type, reports);
             else if (is<WrittenNumber>(operand)) {
-                const literal = new LiteralInput(this.invocation.argument(context.bindings.syntax(), i), input, operand);
+                const literal = new LiteralInput(this.invocation.argument(context.bindings, i), input, operand);
                 id = this.fitted(context, rows, literal, reports);
             } else if (is<ArrayOperand>(operand)) id = made.at(operand.position);
             else id = operand;

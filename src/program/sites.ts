@@ -32,7 +32,7 @@ import { Constructor } from "../syntax/declaration.js";
 import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
-import type { Node, NodeId } from "../syntax/node.js";
+import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
@@ -46,7 +46,8 @@ import type { Externals } from "./externals.js";
 import { fits, lastingKind, placingOf } from "./placement.js";
 import { Module, Site } from "./boundary.js";
 
-export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
+// A place in a text becomes that of the `code` that made it.
+export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
     const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
@@ -63,6 +64,12 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
             const span = syntax.span(new Id<Node>(n));
             rows.append(new Site(module, span.start(), span.end()));
         }
+    }
+    for (let i: uint32 = 0; i < texts.count(); i += 1) {
+        const place = rows.at(texts.at(i));
+        const site = new Site(place.module, place.start, place.end);
+        const file = syntax.file(syntax.fileCount() - texts.count() + i);
+        for (let n = rows.count(); n < file.end(); n += 1) rows.append(site);
     }
     return move(rows);
 }
@@ -101,26 +108,31 @@ export class DimensionSites implements Sites {
         return true;
     }
 
+    // The call in `unsafe(() => call)`, or the call itself.
+    private acknowledged(node: NodeId): NodeId {
+        const whole = this.syntax.production(node);
+        if (!is<Call>(whole)) return node;
+        const called = this.bindings.callTarget(node);
+        if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) return node;
+        const arrow = ungroup(this.syntax, this.syntax.child(node, whole.inputs.first));
+        const data = this.syntax.production(arrow);
+        if (!is<Arrow>(data)) throw new Error("Expected the arrow of an acknowledgement");
+        return ungroup(this.syntax, data.body.of(arrow));
+    }
+
     // The acknowledged call is inside of the expression that has the result.
     input(origin: Origin, target: ExternalId, position: uint32): Locations {
-        let node = origin.node;
-        while (true) {
-            const data = this.syntax.production(node);
-            if (is<Arrow>(data)) node = data.body.of(node);
-            else if (!is<Call>(data)) node = ungroup(this.syntax, node);
-            else {
-                const called = this.bindings.callTarget(node);
-                if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {
-                    node = this.syntax.child(node, data.inputs.first + position);
-                    break;
-                }
-                node = this.syntax.child(node, data.inputs.first);
-            }
-        }
+        const node = this.acknowledged(ungroup(this.syntax, origin.node));
+        const data = this.syntax.production(node);
+        const written = is<Call>(data) ? data.inputs : is<Construct>(data) ? data.inputs : null;
+        if (written === null) throw new Error("Expected the call of an external operation");
+        // The source has no place for the receiver among the arguments and the parameters.
+        const slot = this.externals.rules(target).receiver === null ? position : position - 1;
+        const argument = ungroup(this.syntax, this.syntax.child(node, written.first + slot));
         const definition = this.bindings.definition(this.externals.at(target).declaration);
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
-        return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
+        return new Locations(this.syntax.span(argument), this.syntax.span(this.syntax.child(definition, list.first + slot)));
     }
 
     // A position in a pattern is its own index.
@@ -339,9 +351,7 @@ export class BodyEvidence implements Evidence {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
             : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
-        const list = parameters(bindings.syntax(), node);
-        if (list === null) throw new Error("Missing parameters of a function");
-        return this.demand.span(bindings.syntax().child(node, list.first + position));
+        return this.demand.span(bindings.inputNode(node, position));
     }
 
     returns(target: Target, callee: TypeId | null): boolean {

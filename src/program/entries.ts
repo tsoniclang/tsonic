@@ -6,7 +6,6 @@ import { chargeSelection } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -18,7 +17,6 @@ import { Span } from "../source/span.js";
 import { externalOperation, Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NodeId } from "../syntax/node.js";
-import type { Syntax } from "../syntax/tree.js";
 import { kindTask, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { noArguments, type TypeId } from "../types/type-rows.js";
@@ -102,10 +100,10 @@ export function application(bindings: Bindings, headers: Headers, file: SyntaxFi
     return signature(bindings, headers, exported.first, reports);
 }
 
-// A function with a body that needs no arguments for types.
-function offered(syntax: Syntax, node: NodeId): boolean {
-    const data = syntax.production(node);
-    return is<Routine>(data) && data.body !== null && typeParameterCount(syntax, node) === 0;
+// A function whose body does not wait for a call.
+function offered(bindings: Bindings, node: NodeId): boolean {
+    const data = bindings.syntax().production(node);
+    return is<Routine>(data) && data.body !== null && !bindings.template(node);
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.
@@ -122,7 +120,7 @@ export function library(bindings: Bindings, roots: Roots, demand: mut<Demand>, r
             if (!is<Family>(value)) continue;
             for (let k: uint32 = 0; k < value.count(); k += 1) {
                 const declaration = bindings.overload(value, k);
-                if (!offered(syntax, bindings.definition(declaration))) continue;
+                if (!offered(bindings, bindings.definition(declaration))) continue;
                 const instance = demand.reserve(new InstanceKey(declaration, null, noArguments), reports);
                 if (instance === null) return false;
                 rows.entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));

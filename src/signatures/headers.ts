@@ -84,7 +84,7 @@ export class HeaderTasks {
             }
         }
         // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
-        if (!declareNumbers(bindings, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
+        if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;
@@ -113,13 +113,16 @@ export class HeaderTasks {
     append(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, closed: TypeList, signature: TypeId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const definition = bindings.definition(id);
-        this.rows.extend(bindings.count());
+        this.extend(bindings);
         this.given.insert(id.position, 0, signature.position);
         if (!this.signatures.append(syntax, definition, closed, this.table, reports)) return false;
         const first = syntax.fileOf(definition).start;
         if (!declareRecords(bindings, this.table, first, reports) || !this.inputs.declaration(bindings, id, reports)) return false;
         return this.inputs.pending(id) || this.form(bindings, id, reports);
     }
+
+    // Each declaration has a place for its header, also one of a text with a finding in its names.
+    extend(this: mut<HeaderTasks>, bindings: Bindings): void { this.rows.extend(bindings.count()); }
 
     // How many applications of types the headers and the bodies have.
     applicationCount(): uint32 { return rowCount(this.signatures.work().kinds.applications); }

@@ -71,7 +71,8 @@ export class Surroundings {
 }
 
 export interface Targets {
-    required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget;
+    // `made`: the node is `code<F>(…)`.
+    required(node: NodeId, made: boolean): Constant | ModuleConstantId | EvaluationTarget;
     call(target: Selected): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;

@@ -2,7 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
-import { ArrayBuild } from "../core/build.js";
+import { ArrayBuild, ClosureBuild } from "../core/build.js";
 import { BuiltInTarget, Call } from "../core/call.js";
 import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
@@ -144,6 +144,8 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             }
         } else if (is<Unary | Convert>(op)) numbers.single(types, map, op, i);
         else if (is<Copy | Write>(op)) numbers.transferred(types, map, op);
+        else if (is<Call>(op)) numbers.called(map, op);
+        else if (is<ClosureBuild>(op)) numbers.enclosed(types, map, op);
         else if (is<Bound>(op)) {
             const index = numbers.value(types, map, op.index);
             const size = numbers.value(types, map, op.length);

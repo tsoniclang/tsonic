@@ -25,7 +25,7 @@ const forms = [
     { codes: ["SYN03"], at: node => node.kind === ts.SyntaxKind.BarToken && ts.isUnionTypeNode(node.parent) && inBound(node.parent),
         says: "A bound can be a union of numeric types (low-level design 05, section 9)." },
     { codes: ["KIND01"], at: node => ts.isTypeReferenceNode(node) && inBound(node),
-        says: "An alias in a bound can be a union of numeric types (low-level design 05, section 9)." },
+        says: "An alias in a bound can be a union of numeric types or an interface (low-level design 05, section 9)." },
     { codes: ["SIG08", "SYN03", "SYN06"], at: node => ts.isTypeLiteralNode(node),
         says: "\"Two record types are the same if they have the same names of fields with the same types\" (" + part + "1)." },
     { codes: ["SYN03", "SYN06"], at: node => isPattern(node) || isTarget(node),

@@ -430,6 +430,36 @@
           "calls": [{ "call": "run", "gives": 15.5 }]
         }
       ]
+    },
+    {
+      "rule": "a function is chosen once in the definition, also if the type of an instance would fit another one",
+      "cases": [
+        {
+          "name": "one-for-every-type",
+          "source": [
+            "function choose<U>(x: U): int32 { return 1; }",
+            "function choose(x: int32): int32 { return 2; }",
+            "function f<T extends int32 | float64>(x: T): int32 { return choose(x); }",
+            "function g<T extends int32 | int8>(x: T): int32 { return choose(x); }",
+            "export function run(): int32[] { return [f<int32>(7), f(7.5), g<int32>(7), choose(7.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 1, 1, 1] }]
+        },
+        {
+          "name": "the-same-call-without-a-type-parameter",
+          "source": [
+            "function choose<U>(x: U): int32 { return 1; }",
+            "function choose(x: int32): int32 { return 2; }",
+            "export function run(): int32 { return choose(int32(7)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL04", "at": "choose(int32(7))", "start": 131, "end": 147, "related": [{ "at": "choose", "start": 55, "end": 61 }] }
+          ]
+        }
+      ]
     }
   ]
 }

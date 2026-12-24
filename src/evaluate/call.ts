@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../core/call.js";
 import { type BuiltIn, builtError, builtErrorText } from "../types/operations.js";
 import { CallableConstant } from "../core/constant.js";
 import { ordinaryForm } from "../core/function.js";
@@ -60,6 +60,7 @@ function targetOf(machine: Machine, source: Source, code: Verified, call: Call):
 }
 
 export function neededByCall(machine: Machine, source: Source, code: Verified, call: Call): NeededInstance | null {
+    if (is<EvaluationTarget>(call.target)) return null;
     const target = targetOf(machine, source, code, call);
     return is<Id<InstanceKey>>(target) && !source.ready(target) ? new NeededInstance(target) : null;
 }
@@ -168,16 +169,17 @@ function asked(machine: mut<Machine>, source: Source, account: mut<Account>, cod
 // function without a body runs while the program is compiled.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
+    if (is<EvaluationTarget>(operation.target)) return new Prohibited(machine.keepTrail(source), true);
     const target = targetOf(machine, source, code, operation);
     if (is<Id<ExternalKey>>(target)) {
         const row = source.descriptions().callOf(target.position);
-        if (row === null) return new Prohibited(machine.keepTrail(source));
+        if (row === null) return new Prohibited(machine.keepTrail(source), false);
         const subject = row.subject ?? asked(machine, source, account, code, operation);
         const node = subject === null ? null : describe(machine, source, account, row.result, subject);
         if (node !== null) complete(machine, source, operation, node);
         return null;
     }
-    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source));
+    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source), false);
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {

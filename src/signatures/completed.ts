@@ -2,6 +2,7 @@ import type { Bindings } from "../names/scopes.js";
 import { sendable, type ThreadCapability } from "../names/standard.js";
 import { type List, popRow, rowCount } from "../platform/list.js";
 import { Id } from "../base/id.js";
+import type { NumericBits } from "../platform/bits.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
@@ -17,6 +18,7 @@ import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
 import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
+import { AstTypes } from "./ast-types.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations, type Place } from "./publication.js";
 import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
@@ -31,9 +33,11 @@ export class Members {
     contracts: Contracts;
     conformance: Conformance;
     storage: Storage;
+    asts: AstTypes;
 
     constructor() {
         this.storage = new Storage();
+        this.asts = new AstTypes();
         this.contracts = new Contracts();
         this.conformance = new Conformance();
     }
@@ -66,11 +70,19 @@ export class Headers {
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void { this.declarations.answer(id, term); }
 
     term(id: DeclarationId): TypeId | null { return this.declarations.term(id); }
+
+    // The value of the constant with this number, if it is there and a scalar.
+    scalar(position: uint32): NumericBits | null {
+        const id = this.declarations.numbered(position);
+        const term = id === null ? null : this.declarations.term(id);
+        return term === null ? null : this.table.staticValue(term).bits;
+    }
+
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }
     learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
 
     annotationMark(): uint32 { return this.formation.mark(); }
-    rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark); }
+    rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark, this.table); }
     inputs(root: NodeId): uint32 { return this.formation.inputs(root); }
     input(root: NodeId, position: uint32): NodeId { return this.formation.input(root, position); }
     resolve(this: mut<Headers>, bindings: Bindings, root: NodeId, terms: TypeList, reports: mut<Reports>): boolean {
@@ -122,6 +134,11 @@ export class Headers {
     }
 
     typeAt(node: NodeId): TypeId | null { return this.formation.annotations.get(node); }
+    // Whether the type is one of an AST, or has one in it.
+    leadsToAst(this: mut<Headers>, bindings: Bindings, type: TypeId): boolean {
+        return this.members.asts.leads(bindings, this.table, this.formation.annotations, type);
+    }
+
     loanAccess(node: NodeId): ResultMode { return this.formation.annotations.loans.access(node); }
     parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.formation.annotations.access(syntax, parameter); }
 

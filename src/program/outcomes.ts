@@ -1,7 +1,7 @@
 import { roleArgument } from "../core/origin.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../diagnostics/charge.js";
-import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
+import { issueCODE03, issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { Advice } from "../diagnostics/detail.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -44,7 +44,8 @@ export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohib
         if (!span.key().language()) appendRow(rest, span);
     }
     if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
-    return Finding.traced(result === null ? issueCONST02 : issueCONST03, site, first, move(rest));
+    const refused = result !== null && result.made ? issueCODE03 : issueCONST03;
+    return Finding.traced(result === null ? issueCONST02 : refused, site, first, move(rest));
 }
 
 // The missing runtime place is the cause. Its call has no frame yet.

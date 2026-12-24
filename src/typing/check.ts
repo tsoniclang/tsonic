@@ -6,6 +6,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeBreak, routeClosed, routeError, routeReturn } from "../flow/routes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
+import { compilerPlaces } from "./compiling.js";
 import { hasParts } from "../names/destructuring.js";
 import { parameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
@@ -241,11 +242,14 @@ class Checker {
         if (!divided) return this.start(context, owner, body, reports);
         let children = new IdList<TypedStatement>();
         context.exits.openScope();
+        let position: uint32 = 0;
         for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
             const site = context.bindings.syntax().child(owner, inputs.first + slot);
+            if (context.bindings.quoted(site)) continue;
+            position += 1;
             const pattern = context.bindings.syntax().child(site, 0);
             if (!hasParts(context.bindings.syntax(), pattern)) continue;
-            const whole = new Whole(this.rows.locals.written(slot), site);
+            const whole = new Whole(this.rows.locals.written(position - 1), site);
             const id = this.divided(context, pattern, whole, reports);
             if (id !== null) children.append(id);
         }
@@ -567,7 +571,10 @@ export class ArrowBodies implements Bodies {
 // The body of a declaration. `Unresolved` if it needs the result of another function first.
 export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | Unresolved | null {
     const body = declared(context, reports);
-    return context.trials.unresolved(reports) ?? move(body);
+    const open = context.trials.unresolved(reports);
+    if (open !== null) return open;
+    if (body !== null) compilerPlaces(context, body, reports);
+    return move(body);
 }
 
 function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | null {

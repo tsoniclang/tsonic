@@ -115,11 +115,12 @@ export class Requests {
 
     mark(): uint32 { return this.active.count(); }
 
-    rewind(this: mut<Requests>, mark: uint32, annotations: mut<Annotations>): void {
+    rewind(this: mut<Requests>, mark: uint32, annotations: mut<Annotations>, types: mut<Types>): void {
         if (mark > this.active.count()) throw new Error("Missing annotation mark");
         while (this.active.count() > mark) {
             const range = rowAt(this.delayed, this.active.pop()).written;
             annotations.forget(range.root.position, range.end);
+            types.layouts.reopen(range.root.position, range.end);
         }
     }
 
