@@ -177,27 +177,28 @@ State: not built.
     export type * from "acme/types";
     export { Point } from "./own-point.ts";     // wins over a `Point` of the others
 
-- Every name that the other module exports is an export of this one, with its type and its value. With `export type *` only the types. What the other module itself has from a `*` belongs to it. A `*` gives no name to the file in which it stands, as `export { a } from` does not.
+- Every name that the other module exports is an export of this one, with its type and its value. With `export type *` only the types, and this holds along the whole way: if `b` has `export type * from "./a.ts"` and `c` has `export * from "./b.ts"`, a class of `a` is only a type in `c`, and `new C()` is LINK06 there. A function or a constant is left out by it without a finding. What the other module itself has from a `*` belongs to it. A `*` gives no name to the file in which it stands, as `export { a } from` does not.
 - **A name that the file exports itself wins** over one from a `*`, with its type and its value together. This is what JavaScript and TypeScript do, and it is the way to replace one name.
-- **Two `*` with the same name** are BIND01 at the second one, with the first one as the related place and the name in the text, unless both lead to the same declaration. JavaScript leaves such a name out without a word.
-- Modules can pass on each other's names in a circle. A name is looked for in each file once.
+- **Two `*` with the same name** are BIND01 at the second one, with the first one as the related place and the name in the text, unless both lead to the same declaration. The declaration decides, and not the file or the name on the way: if `b` and `c` both have `export { C as X } from "./a.ts"`, a `*` for each gives one `X`, and if they give two declarations of `a` the name `X`, that is BIND01. JavaScript leaves such a name out without a word.
+- If two ways lead to one declaration and one of them gives only the type, the name has what both give together.
+- Modules can pass on each other's names in a circle. Each file is looked at once for its types, and once for everything.
 - The other module is one of Tsonic: a path, or an installed Tsonic package. For a module that a target describes it is LINK11, because a target is asked only for names that a program uses, and `"System.IO"` has no list that would be complete. `export { File } from "System.IO"` stays.
 - `export * as n from` stays refused, because a module is no value (N6).
 - In a file for all targets the names count as exports of the module (F2, section 4), so a `*` is always followed.
 
-**How it is made.** A `*` becomes ordinary links before the names are resolved, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
+**How it is made.** A `*` becomes edges of `names/links`, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
 
 1. `ModuleList` gets the mark `whole` for exports. It has a path and no `Link`.
-2. When discovery has all files and before they get their final numbers, `names/stars` works out the names. For each file with a `*` it goes through the names of the files behind it. A name that the file exports itself is left out. For every other one it adds the word to the words of the file, if it does not have it, and a row `Passed { file, name, source, site }`. `source` is the file that exports the name itself and not one between, so a circle cannot arise. `site` is the `*`, where all findings stand.
-3. `names/links` reads these rows as edges beside those of the written links.
+2. When discovery has all files and before they get their final numbers, `names/stars` collects the candidates. From each file with a `*` it goes along the `*` and remembers whether one on the way was an `export type *`. At a file that exports a name itself, by a declaration or in a list, the way of this name ends. So a file is visited at most twice, and a circle ends by itself. For each name that the first file does not export itself there is a row `Passed { file, name, source, site, typeOnly }`: `source` is the file that exports the name itself, and `site` the `*` of the first file. The word is added to the words of the file, if it does not have it. Several rows for one name stay, because here nobody knows what a name means.
+3. `names/links` reads these rows as edges beside those of the written links, and resolves each of them as it resolves `export { name } from`. The edges of one name that come from a `*` then have to lead to one declaration. Their sides, type and value, are put together. BIND01 and LINK11 stand at the `*`. Where another finding names the place of the export, it is the name in `source`.
 
-The work is one unit for each name and each file that is asked. A file without a `*` costs nothing.
+The work is one unit for each file that a way visits and for each row. A file without a `*` costs nothing.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| names/stars (not built) | the names that a `*` passes on, LINK11, and two `*` with one name | what a name means, which is in `names/links` |
+| names/stars (not written yet) | the candidates that a `*` passes on, with the restriction to types, and LINK11 | what a name means, and whether two of them are the same. Both are in `names/links` |
 
-**Proof:** types, values and functions with several declarations; a `*` behind a `*`; two ways to the same declaration; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
+**Proof:** types, values and functions with several declarations; a `*` behind a `*`; an `export type *` at the beginning, in the middle and at the end of a way, and `new` behind it; two ways to the same declaration, also if one gives only the type, and in the other order; one declaration renamed twice to the same name, and two declarations renamed to one; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
 
 ### Constants of a class
 
@@ -221,12 +222,12 @@ State: not built.
 - **A class without a body** (`declare class`) has none. TypeScript does not permit a value there. A property of a class of a platform is a method that reads it ([part 14](14-descriptions.md), section 7), and a value that a library knows can stand in a class of its own.
 - **The AST of a class** ([part 22](22-ast.md)) does not show it, as it does not show static functions.
 
-**How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. So typing, evaluation, `core` and the backends see a constant of a module and get nothing new. In `Program.constants()` it has its module and the name `PI`. Two constants of one module can have the same name there, so a target gives names of its own, as it does for the functions of two classes.
+**How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. So typing, evaluation, `core` and the backends see a constant of a module and get nothing new. In `Program.constants()` it has its module, its class and the name `PI`. For a constant that stands in the module itself the class is null. So a target can give it a name that people recognise, such as `Math_PI`, and two constants of one module with the same name stay apart.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | syntax/members | the form, and what is refused in it | what a value can be |
-| names/class-constants (not built) | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
+| names/class-constants | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
 
 **Proof:** a number, a text, an array, an object of the class itself; without a written type; from another constant of the class, of another class and of the module, before and after it; both circles; `private` from inside, from outside and from another class of the module; a static function, a field and a method with the same name; a local that hides the class; in `comptime`, as a size, as a static argument, as a case; through `import`, `import * as`, `export { } from` and a library; a class with type parameters, and a constant that names one; two classes with the same name for a constant; a write, `mut` and `move`; a file for all targets with another value; each refused form.
 

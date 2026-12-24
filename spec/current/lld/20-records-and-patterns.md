@@ -380,8 +380,8 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | --- | --- | --- |
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
-| typing/value-cases (not built) | the value of a case, SWITCH05, values that stand twice, the local for the operand | members of a union |
-| typing/record-parts (not built) | the fields that `...` gives to a literal, and which of them are replaced | the literal itself |
+| typing/value-cases (not written yet) | the value of a case, SWITCH05, values that stand twice, the local for the operand | members of a union |
+| typing/record-parts (not written yet) | the fields that `...` gives to a literal, and which of them are replaced | the literal itself |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources | whether a pattern has a place or a new value, which types have such parts, and which can be taken apart | order |
 | typing/pattern-bindings | which part goes to which name or place, with defaults and rest | writing to a place |

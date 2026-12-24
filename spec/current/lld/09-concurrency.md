@@ -178,7 +178,7 @@ The loan stays if all of this holds:
 
 What follows is SUSPEND03 as before: a source that was lent to the function, also a slice, `this` without `owned`, and a capture; the item that `at` of an `Indexed<T>` gives, if it is used after the `await`; and a named loan outside of a loop, such as `const first = paths[0];`. The text of the finding says to take the source as `owned<T>`.
 
-In `Facts.live` such a loan is not a value but its place, and the slots in that place, as for the temporary. A target makes the loan again from it after the suspension. JavaScript needs nothing. In .NET a `ref` cannot be in a frame, and the place is enough to make it again.
+In `Facts.live` such a loan is not a value but its place, and the slots in that place, as for the temporary. A target makes the loan again from it after the suspension, before its first use. A release is a use: if closing the task or an error leaves the loop while it waits, and a release on this way reads the loan, the loan is made again before that release. The source is released after everything that was made in the round. JavaScript needs nothing. In .NET a `ref` cannot be in a frame, and the place is enough to make it again.
 
 A guard holds a loan of its mutex and has a release, so it needs no rule of its own. A dead loan is no finding. A new value of a local is not broken. If several operations have broken a loan, the first one gives the code.
 
@@ -398,6 +398,7 @@ Differences from 0.2.0:
 - `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
 - Random bodies with suspensions, compared with 0.2.0. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
 - The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
+- Loops that wait: each kind of source and each owner; a source that is moved or gets another value in the loop, directly and through an arrow; an owned list on which another view exists; a loop in a loop, with the cursor of the outer one as the index; closing at the `await` and an error there, with a release that reads the item. The release runs once, after what the round made, and before that of the source.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
 Methods and arrows with `async`, generators and `for … of` follow the same rules for suspensions, threads and lifetimes. [Part 15](15-iteration-and-async.md) has what is special about them.
