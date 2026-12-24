@@ -4,7 +4,7 @@ A program gets everything outside the language from libraries: files, the screen
 
 ## Modules of Node
 
-The names `node:fs`, `node:path` and the others belong to a library in Tsonic, `@tsonic/node-js`. It has the same names and types on every platform.
+The names `node:fs`, `node:path` and the others belong to a library in Tsonic, `@tsonic/node-js`. It has the same names and types on every platform, and its functions give the results of Node.
 
 ```sh
 npm install @tsonic/node-js
@@ -12,7 +12,7 @@ npm install @tsonic/node-js
 
 Without it, an import of `node:fs` is `LINK07`, and the message names the library.
 
-`console`, `Math` and `Date` are in the library `@tsonic/globals-js`. Its module is called `js:globals`.
+`console`, `Math` and `Date` are in the library `@tsonic/globals-js`. Its module is called `js:globals`. The functions give the results of JavaScript on every platform: `Math.round(2.5)` is 3.
 
 ```sh
 npm install @tsonic/globals-js

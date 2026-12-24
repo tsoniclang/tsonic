@@ -45,8 +45,9 @@ export async function main(): Task<void> {
 }
 ```
 
-- The program calls `main` once and ends when its task has ended.
-- An error that `main` throws ends the program, before an `await` and after it.
+- The program calls `main` once and waits until its task has ended. Then no task of the program is left.
+- Whether a library keeps the program alive after that, for example with an open server, depends on the platform. On Node it does, and on other platforms the program ends. Wait in `main` for what has to go on.
+- An error that `main` throws ends the program, before an `await` and after it. The program writes `Error: ` with the text to the error output, and its exit code is 1.
 - No other result is possible, for example `Task<int32>`.
 
 `numbers.add(await move(first))` is refused with `SUSPEND03`, because the call has the list for changing before the wait begins. Put the result into a `const` first: `const result = await move(first); numbers.add(result);`.

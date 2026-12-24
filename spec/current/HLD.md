@@ -19,7 +19,9 @@ For a new decision of the design this means:
 2. **One result for every target needs a reason in the language itself.** For example, a map gives its entries in the order in which they were added, because otherwise the same program would write different files on different platforms. That JavaScript does it so is no reason. The rule stands in this specification with its reason, and a new one is a change of the language.
 3. **A target has a form of its own only** where its platform cannot give what this specification fixes, or for a technical reason that the design of the target names.
 
-**The one exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
+**The first exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
+
+**The second exception** are our libraries `js:` and `node:`. Their functions give the results of JavaScript and Node on every target, because that is what they are for. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
 
 ## Second condition: the tools of the platform build
 

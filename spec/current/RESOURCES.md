@@ -93,7 +93,7 @@ A chain of any length can be released: the release of a type that can
 contain itself uses no native stack that grows with the depth. Order, exactly
 once and errors are those of nested releases. Closing a task or a sequence is
 a call: a chain of tasks in which each one waits for the next is as long as the
-stack allows.
+stack allows. What happens to the program beyond that belongs to the platform.
 
 ### Values with many elements
 

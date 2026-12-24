@@ -505,7 +505,7 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
 
-**Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
+**Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` to the error output, and the exit code is 1. The text and the code are what a program says to the one who starts it, so they do not depend on the platform. The place where the error was thrown follows as the platform gives it, for example as a trace, or not at all.
 
 ## 8. What each stage uses
 

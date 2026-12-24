@@ -261,33 +261,26 @@ export async function size(path: owned<string>): Task<uint64> {
 
 To do work on another thread, a program sends the inputs and starts the task there. The result comes back by the library that started the thread.
 
-**What a target guarantees.** Each thread on which tasks are started has one **loop**: a queue of what is ready to go on, and a dispatcher that runs the entries one after the other on exactly this thread, its owner.
+**What a target guarantees.**
 
-- A dispatcher that does not guarantee the owner thread is not enough. On .NET this excludes a `SynchronizationContext` of which nothing more is known: its `Post` may use a thread of the pool.
-- Entries go on in the order in which they arrive. A task that ends resumes the one that awaits it on the same thread and needs no entry from outside.
-- **An `await` of a task that has ended** goes on at once where the platform does so, as on .NET. On JavaScript it goes on in the order of that platform. Whether other tasks run in between depends on the target, and a program must not rely on it.
-- If something that a task waits for ends on another thread, that thread puts one entry into the queue and then wakes the loop if it sleeps. Whoever adds the entry is the one who wakes. The test for an empty queue and the start of the sleep are one step for the queue, so no entry is missed.
-- **What the entry carries** can be given to another thread: the native result or error in a form for which the library says so. If there is no such form, the operation is completed on the owner thread itself. A value of the language that is not `Sendable`, such as `Stats`, is made from the entry on the owner thread, and is used and released only there. The backend knows which of the two it is from the type and its link, and leaves the operation out if neither is possible.
+- **The thread.** Everything that the body of a task does, up to its closing and its release, happens on the thread that started it. What waits for something outside goes on there too, also if the result arrives on another thread.
+- **How it does this belongs to the design of the target**: whether the platform keeps a task on its thread by itself, or a queue does, who runs it, and what wakes it. A target uses what its platform has for this.
+- **The order** in which tasks go on is that of the platform, and a program must not rely on it. For example, an `await` of a task that has ended goes on at once on .NET, because .NET does so. JavaScript keeps its own order, in which other tasks can run in between.
+- **A result from another thread.** Only something for which the library says so changes the thread. A value of the language that is not `Sendable`, such as `Stats`, is made, used and released only on the thread of the task. If a target cannot do that for an operation, it leaves the operation out.
 
-**Closing, and what arrives late.** Closing runs on the owner thread. An operation outside that has not ended yet has a record with two owners, the task and the library. Its state changes once, from waiting to either *arrived* or *closed*, and this change decides the race:
+**Closing, and what arrives late.** Closing runs on the thread of the task. If an operation outside has not ended yet, exactly one of two things happens:
 
 | First | Then |
 | --- | --- |
-| the result arrives | The task owns it. If the task is closed before it goes on, closing releases the result on the owner thread. |
-| the task is closed | The task goes on with its closing and does not wait. A result that arrives later finds the record closed. The body of the program never sees it. It is released on the owner thread by the loop, or by the library on its own thread if the type can change its thread. |
+| the result arrives | The task owns it. If the task is closed before it goes on, closing releases the result. |
+| the task is closed | The task goes on with its closing and does not wait. The program never sees a result that arrives later. It is released once, on the thread of the task, or on another one if its type can change its thread. |
 
-**The end of a loop.** After the last task of the thread has ended or was closed, the loop takes no new entries for the program. What is in the queue then has a closed record and is released. A late result for which no loop is left is released by the library on its own thread, if the type can change its thread. An operation whose result can only be released on the owner thread keeps the loop until it has arrived. For the first thread the rules of [part 15](15-iteration-and-async.md#a-main-that-waits) hold as well.
+**Where a task can be started.**
 
-**Without a loop.**
-
-- `main(): Task<void>`: the start file has the loop of the first thread and runs it until the task has ended.
-- `main(): void`: every task that it starts is awaited by another one or closed before `main` ends. The loop runs only if a library has registered something, as on Node.
-- A function of the program that a library calls on a thread without a loop: such calls are LINK10. When they are supported, the library has to give the thread a loop, or its contract has to say that the function must not start a task.
-- An exported async function that code of the platform calls needs a loop of a supported kind on the calling thread. If there is none, the call ends with an error that says so, before anything of the body runs. It never goes on on a thread of a pool. An explicit blocking entry for a host, or a thread with a long life whose inputs and results are `Sendable`, can be added later.
-
-**Cost.** On JavaScript there is none, because there is one thread. For a native target it is not measured yet, and a prototype has to do that before its async part is built. To be measured are: an `await` of something that has ended already, which still has the test and the frame; one that ends outside, with its entry, a wake-up and a change of thread; and the allocations for each. An entry can be a field of the record of the operation, so an allocation for each one is not a consequence of the rule. In return the frame needs no atomic counters for what only one thread sees, and a later Rust target needs no `Send` on its futures.
-
-A program with one loop uses one core for its own code. A server uses several cores by several threads, each with a loop and with its own connections, and gives work over explicitly. If connections are uneven, one core can be idle while another one is busy.
+- `main(): Task<void>`: the program runs its task until it has ended.
+- `main(): void`: every task that it starts is awaited by another one or closed before `main` ends. What happens after that is in [part 15](15-iteration-and-async.md#a-main-that-waits).
+- A function of the program that a library calls on a thread on which tasks cannot go on: such calls are LINK10. When they are supported, the library has to provide for it, or its contract has to say that the function must not start a task.
+- An exported async function that code of the platform calls needs a calling thread on which the target can go on with it. If there is none, the call ends with an error that says so, before anything of the body runs. It never goes on on another thread.
 
 **Not chosen.** (1) Tasks that can move, with everything across an `await` `Sendable`: most handles of native libraries, `Unknown` and values of an interface could not be used around an `await`. (2) A decision for each task by the types in its frame: a small change of a type in a library would change the order of effects in a program. (3) A function of a library, such as `spawn<T extends Sendable>(input: owned<T>, call: …)`, that starts work on another thread fits on top of the rule at any time.
 
