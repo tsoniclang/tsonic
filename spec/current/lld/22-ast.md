@@ -1,0 +1,294 @@
+# 22. Code as data: the AST
+
+[Design index](README.md) · [Generics](05-generics.md) · [Evaluation](07-evaluation.md) · [Iteration and async](15-iteration-and-async.md) · [Records and patterns](20-records-and-patterns.md)
+
+State: designed.
+
+`ast` gives code as data while the compiler runs. This part says what the data is, how it is made, and where a program can have it. How `code` makes a function from a text is in part 23.
+
+Three programs decide what is in it: JSON, XML, and conditions for SQL. What none of them needs is not there.
+
+## 1. Files
+
+| File | Owns | Must not |
+| --- | --- | --- |
+| names/ast-source | the text of the classes below, as an inner source like that of `Indexed` ([part 15](15-iteration-and-async.md)) | be seen by a program as a module |
+| signatures/described | which types an AST can show, and the path to the first one that it cannot | make nodes |
+| signatures/described-order | the order of the fields of a record and of the members of a union | use the number of a type or of a file |
+| typing/compiling | which expressions and types stand only where the compiler runs code | ask what is reached |
+| typing/quotations | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
+| core/quotation | the rows of such an arrow, and the operation `Describe` | reach a backend |
+| evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
+
+`names/language` has a second inner source for it, with the rules of the one in part 15. Each of the two belongs to a program only if a name leads to it.
+
+## 2. The classes
+
+They are ordinary classes of the inner source. So `is`, `switch`, loops and lists work on them without a rule of their own. Each constructor is private, each field is `readonly`, and each class except `TypeReference` has `@reference`. So the ordinary rules say the rest:
+
+| Attempt | Finding |
+| --- | --- |
+| `new ListType(…)` | a private constructor |
+| `t.fields.clear()` | ACCESS01 |
+| `move(t.fields)` | MOVE01 |
+| `const { fields } = move(t)` | PATTERN03 |
+
+**Reason for `@reference`:** a node contains nodes, and a class cannot contain itself as a value (SIG06). A node has one owner and no copy. A library lends it: `const left: borrow<ExpressionAst> = e.inputs[0];`. A `TypeReference` is copied by itself, so it can go into any list. Each `ast<T>()` and `ast(r)` makes nodes of its own, so two of them live and end independently. Inside of one tree each node has one place: a field in `ClassType.fields` and the same field in `missing` are two nodes with the same contents.
+
+**A type**
+
+    class TypeReference implements ImplicitlyCopyable {
+        same(other: TypeReference): boolean;
+    }
+
+    type TypeAst = BasicType | ListType | ArrayType | MapType | UnionType | RecordType | ClassType | LaterType;
+
+    @reference class BasicType { readonly name: string; }   // "boolean", "int8" … "float64", "string", "null"
+    @reference class ListType { readonly element: TypeReference; }
+    @reference class ArrayType { readonly element: TypeReference; readonly length: uint32; }
+    @reference class MapType { readonly key: TypeReference; readonly value: TypeReference; }
+    @reference class UnionType { readonly members: TypeReference[]; readonly absent: boolean; }
+    @reference class RecordType { readonly fields: FieldAst[]; }
+    @reference class ClassType {
+        readonly fields: FieldAst[];         // the public ones
+        readonly construction: ConstructorAst | null;   // null: it cannot be built from its public fields
+        readonly hidden: boolean;                       // there are private fields
+        readonly drop: boolean;                         // it has a method with @drop
+        readonly finish: boolean;                       // it has a method with @finish
+    }
+
+    @reference class FieldAst { readonly name: string; readonly type: TypeReference; }
+    @reference class ConstructorAst { readonly inputs: InputAst[]; readonly missing: FieldAst[]; }
+    @reference class InputAst { readonly name: string; readonly type: TypeReference; readonly owned: boolean; }
+
+- `UnionType.members` does not contain `null`; `absent` says that it is one. `string | null` has one member. **Reason:** a text needs a type parameter for each other member, and `null` is a word of the language.
+- The type is the closed one, with equal members joined. `R<A> | R<B>` with one record behind both is a `RecordType`.
+- `construction` is there if the constructor is public, and each of its inputs has the name and the type of a public field, each field at most once, and is not `mut`. `inputs` has the order of the constructor. `missing` has the public fields that no input gives. A library that reads a value back has to refuse a class with something in `missing`, with something `hidden`, or say what happens to it. The constructor is a function of the user and can store another value than it gets.
+- A flag says that something is there and never what it is called. No node has a name of a class, of an alias, of a private field or of a hook, and none has a position in a source.
+- The type arguments of a class are not shown. `Wrapper<Secret>` leads to `Secret` only if a public field has this type.
+
+**An arrow**
+
+    @reference class FunctionAst { readonly inputs: TypeReference[]; readonly result: ExpressionAst; }
+
+    type ExpressionAst = InputRead | FieldRead | WrittenValue | OperationAst | LaterExpression;
+
+    @reference class InputRead { readonly position: uint32; readonly type: TypeReference; }
+    @reference class FieldRead { readonly object: ExpressionAst; readonly name: string; readonly type: TypeReference; }
+    @reference class WrittenValue { readonly text: string; readonly type: TypeReference; }
+    @reference class OperationAst { readonly name: string; readonly inputs: ExpressionAst[]; readonly type: TypeReference; }
+
+- `type` is the type at this place, after narrowing. In `u => u.score !== null && u.score > 0` the first `u.score` is `int32 | null` and the second one `int32`.
+- `InputRead` has the position of the parameter and not its name. `(u, p) => u.age >= p.limit` reads the inputs 0 and 1, whatever they are called.
+- `WrittenValue.text` is what `${x}` gives for the value: digits, `true`, `null`, or the characters of a text without quotes. The type tells `null` from the text "null". A minus before a written number belongs to the value, so `-128` is one value, and `-0.0` is `-0`. The type of a written number is the one that its place gives it: in `u.score > 1` with a `float64` it is `float64`.
+- Brackets are not a node. The tree has the order already.
+
+## 3. The operations of an expression
+
+`OperationAst.name` is one of these. The checker selected the operation, and the types of the inputs say for which kind of value. The sign in the source is not in the node.
+
+| Name | Written | Inputs |
+| --- | --- | --- |
+| `equal`, `different` | `===`, `!==` | two of one basic type, or one that can be `null` and `null` |
+| `less`, `lessOrEqual`, `greater`, `greaterOrEqual` | `<`, `<=`, `>`, `>=` | two numbers of one type |
+| `and`, `or`, `not` | `&&`, `\|\|`, `!` | `boolean`. The second input of `and` and `or` is evaluated only if it is needed. |
+| `add`, `subtract`, `multiply`, `divide`, `remainder`, `negate` | `+`, `-`, `*`, `/`, `%`, `-` | numbers of one type, with the overflow and the division of that type |
+| `convert` | `int64(x)` and the other number types of the language | one number. The result is the type of the node. The function that the name leads to decides: with a function `int64` of the file it is a call of a function. |
+| `coalesce` | `??` | one that can be `null`, and the value in its place, evaluated only if it is needed |
+| `join` | `+` | two texts |
+| `contains`, `startsWith`, `endsWith` | the members of `string` | two texts. The second one is plain text, so `%` and `_` in it are letters. |
+
+Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, `checked`, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
+
+A library has to keep the meaning of each operation or refuse it. The document of the library for SQL says how it treats `null`, overflow, division and the order of texts.
+
+## 4. Which types it shows
+
+The list is closed, and holds for everything that a reference can lead to. `ast<T>()` follows the public fields, the members, the elements, the keys and the values of `T`, each closed type once, before it makes a node. So a reference that a library has always leads to a type that can be shown, and `ast(reference)` has no finding.
+
+| Type | Shown |
+| --- | --- |
+| `boolean`, all number types, `string`, `null` | yes |
+| `T[]`, `T[N]` with every length, also 0 | yes |
+| `Map<K, V>` with every key that a map can have | yes |
+| unions, records | yes |
+| a class of the program or of a Tsonic package, also one that is not exported, and with static arguments such as `Vec<3>` | yes |
+| a class with `@reference` | no: it is an identity, and a copy of its data would be another one |
+| a class of the platform (`declare class`) | no: nothing says what it contains |
+| an interface, a function, `Slice`, and everything else that holds a loan | no |
+| `Task`, `Sequence`, `AsyncSequence`, `Shared`, `Weak`, `Mutex`, `Atomic`, `Unknown` | no |
+| `Set`, `Error`, `RegExp`, `Match`, `Position`, `Index` | no: none of the three programs needs them |
+| `void`, `never` | no |
+
+- Private fields are not followed, with one exception: a loan is found in them too, at any depth. The finding names the public path up to the class and says that a loan is inside of it.
+- An argument that no public field uses is not followed: `Box<Task<int32>>` with only `n: int32` is shown.
+- A class cannot contain itself as a value, also with `| null` (SIG06). A type that contains itself does so by a list or a map, as in `class Menu { title: string; children: Menu[]; … }`, and is shown. A class with `@reference` that is linked to its own kind is not shown, like every other one with `@reference`.
+- `class Grow<T> { next: Grow<T[]>[]; … }` has no end. AST06 says so at the class, with the first types of the row that grows.
+- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. If it does not find an end within the limit, that is AST06 if a class is met again with a larger argument, and otherwise the ordinary limit.
+- If several types are not shown, the finding names the first one. The search goes through a type before the next one, in the order of section 5.
+
+## 5. The order
+
+An order that a library sees is the same for every target, every order of files and every name of an alias.
+
+- **Fields of a class:** as they are declared.
+- **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
+- **Members of a union:** `types/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/described-order` compares two types so:
+
+1. The kind: basic, array, list, map, record, class, union, and then the kinds that are not shown, in a fixed order that this file lists.
+2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`, `string`, `null`, `void`, `never`.
+3. Arrays by element, then length. Lists by element. Maps by key, then value.
+4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
+5. Classes by the name of the package, its version, the logical path of the module, the name of the class, and then the arguments from left to right. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself. Interfaces, and type constructors as arguments, are compared as classes.
+6. Unions by their members in this order, one after the other, a shorter list first, and then the one without `null` before the one with it. `(int32 | null)[]` stands before `(int32 | string)[]`, because `int32` alone is the shorter list. `null` decides only between equal lists.
+7. The other kinds by their arguments. Function types by the number of inputs, then each input with the way it is passed, then the result, and then everything else that makes two function types different.
+8. If a program has two instances of one package with one version, the key of the instance decides ([part 13](13-modules.md)).
+
+All arguments of a class are compared, also one that no public field has: `Key<string>` stands before `Key<Task<int32>>`, although both show only `n: int32`. That is why the order has every kind of type. A library gets the order and no reference to such an argument.
+
+The logical path and the name are used, and not the position in the file, because the file of another target can have another order.
+
+A position in this order is not a number for a file or a network: a new member moves the others. The handbook says so.
+
+## 6. From a type to its AST
+
+    ast<T>()         // the AST of a type that the source names
+    ast(reference)   // the AST of a type that a reference leads to
+
+Both give a `TypeAst`, one level deep. So a library goes down by asking again:
+
+    function columns(type: TypeAst, before: string): string[] {
+        let all: string[] = [];
+        if (!is<RecordType>(type)) throw new Error("a row has to be a record");
+        for (const field of type.fields) {
+            const inner = ast(field.type);
+            if (is<RecordType>(inner)) {
+                for (const name of columns(inner, before + field.name + "_")) all.add(name);
+            } else {
+                all.add(before + field.name);
+            }
+        }
+        return move(all);
+    }
+
+    type Address = { city: string, street: string };
+    type User = { name: string, address: Address };
+    const names: string[] = columns(ast<User>(), "");   // "address_city", "address_street", "name"
+
+What a reference can be asked: `ast(r)`, whose class is the kind of the type, and `a.same(b)`. A library that goes down by itself needs `same` to stop at a type that contains itself. There is no number, no text and no list of all types.
+
+## 7. Where an AST can be
+
+A type **leads to an AST** if it is one of the classes above, or if one of its fields, parts or arguments does. `{ text: string, types: TypeReference[] }` is such a type.
+
+A **place of the compiler** is
+- the operand of `comptime`, the argument of `code`, and the value of a constant of a module,
+- the body of a function whose written parameters or result lead to an AST. This is a **function of the compiler**.
+
+An arrow in such a place belongs to it, also inside of another arrow, and its body has the same mark. So it can hold nodes and references, and call `ast<User>()` without a capture. Two rules together keep it from a program that runs: its body is a place of the compiler, so only an evaluation can make it, and an evaluation gives no function back ([part 7](07-evaluation.md)), not alone and not inside of another value. Within the evaluation it is an ordinary function. It can be given to a helper with a callback, or be kept in an object.
+
+An `ast<F>` parameter does not make a function one of the compiler. `where` runs, and its call can stand everywhere. When it runs it has the signature without this parameter, and the other inputs keep their order and are evaluated in it. In its body the name of the parameter can be read only in a place of the compiler, as in `comptime(sql(test))`; elsewhere it is AST01. A function whose parameter is written as `FunctionAst` is one of the compiler.
+
+`ast<T>()`, `ast(r)`, a name or an expression whose type leads to an AST, such a type itself, and the call of a function of the compiler, can stand only in a place of the compiler. Everywhere else it is AST01. The rule needs only the source of one function, so the finding comes in the definition and does not depend on who calls it.
+
+**A function of a library that only needs a text.** Its signature has no AST, so its body is not a place of the compiler:
+
+    function header<T>(): string {
+        return columns(ast<T>(), "").join(",");              // AST01 at `columns(…)` and at `ast<T>()`
+    }
+
+    function header<T>(): string {
+        return comptime(columns(ast<T>(), "").join(","));    // the text is a constant of each instance
+    }
+
+    function header(type: TypeAst): string {
+        return columns(type, "").join(",");                  // the caller is in a place of the compiler
+    }
+
+The second form is for functions that a program calls when it runs, the third one for parts of a library that compute a text for `code` or `comptime`. The message of AST01 names both. **Reason:** without a word in the source nobody could see whether `header<User>()` costs something when the program runs.
+
+- What leaves the place is decided by the rules of `comptime`: a constant whose type leads to an AST is CONST03. In a record, a union or a type argument it is the same.
+- Inside of the evaluation lists, records and classes of a library can hold nodes and references.
+- A function of the compiler, such as `columns`, is checked and verified like every function, and no backend gets it.
+- No node and no function takes a value of the type that it describes. `field.name` is a text, and nothing reads the field of an object by a text. So no reflection comes from it.
+
+## 8. The argument of an `ast` parameter
+
+`ast<F>` stands where `mut<…>` and `owned<…>` do: directly at a parameter of a function or a method, and nowhere else. `F` is a function type. In the body the parameter is a `FunctionAst`, and can be used in the places of the compiler there.
+
+1. The argument is an arrow, written at the call, with one expression. A name, a call, `move(arrow)` and a block are AST03.
+2. Overloads are chosen without this parameter, by the others and by the number. Two functions of one name that differ only in it are refused where they are declared. The type arguments have to be known without the arrow, or from the written types of its parameters.
+3. The arrow is checked against `F` like every arrow, in a scope that has only its own parameters. Every other name of a value is AST04 at the name, and says that the value can be passed as a parameter.
+4. It makes no closure, no loan, no capture, no move and no release, and the function around keeps every right that it had.
+5. `typing/quotations` turns the typed expression into rows. Here everything outside of section 3 becomes AST04. A private field is refused by the field that was resolved, also inside of its own class.
+6. The types of the parameters follow section 4.
+7. In an instance the types of the rows are closed, by the same way as those of every other row. `instances/part` collects them, and the test that compares the collected and the translated types covers them.
+8. A function with an `ast` parameter cannot be a value, implement a member of an interface, or be a member of one (AST05).
+
+One call in the source is one place, and the place is a part of the identity of the instance: `where<User>(u => u.age >= 18)` and `where<User>(u => u.age >= 65)` are two.
+
+## 9. What happens when the language grows
+
+- **A new kind of type or expression** gets a class of its own in the union. `LaterType` and `LaterExpression` stand there from the beginning. They are classes of the inner source that no name leads to, and no value of them exists. So no test can take the last member away, and the checker asks every library for an end: a `default` in a `switch`, or a `throw` after the last `if`. A new class takes that way in an old library, and its author does not have to change anything until somebody uses the new form.
+- **The language makes sure that this way exists, and not that it refuses.** A library that returns `"<>"` there gives a wrong text for a form that it does not know. It has to throw. The error is then a finding at the call that asked for the text. The handbook shows this in its first example, and the three libraries of the tests do it.
+- **A new operation** is a new `name`. A comparison with a text always has another way, so a library gets there and has to throw, as above.
+- **A class that exists never gets a field whose neglect changes the meaning.** If such a thing is needed, it is a new class. For example, an addition with another overflow would be another name and no flag at `add`.
+- What is a finding today can become a node. What is a node stays one.
+
+## 10. Names
+
+`ast` stands with `typefn` and `comptime` in the [list of names](../LANGUAGE.md#names-of-the-language). The classes and the two unions are names of the language too, without an import, with the same low rank: a class `FieldAst` or `ListType` of a file comes first. `LaterType` and `LaterExpression` are in no list.
+
+`ast` as a type is a mode of a parameter, and as a value a function. `ast<User>()` and `test: ast<(row: User) => boolean>` are both valid syntax of TypeScript.
+
+## 11. How it is made
+
+    Describe { type: TypeId }            // ast<T>()
+    DescribeReference { value: Slot }    // ast(r)
+    Quoted { quotation: QuotationId }    // reading an `ast` parameter
+
+- They are operations of core that only `evaluate` takes. No body that a backend gets has one, because of section 7, and the check of a finished program says so.
+- `evaluate/describe` builds the objects from the layout of the classes of the inner source, by the names of the fields. What is known of a type is kept once. The nodes are made again for each request, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
+- A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
+- `Describe` in a template waits for the instance, like every request with an open parameter.
+
+## 12. Findings
+
+| Code | When | Where |
+| --- | --- | --- |
+| AST01 | something of an AST outside of a place of the compiler | at the expression or the type |
+| AST02 | a type that is not shown, with the path to it, such as `jobs`, element, and the reason from section 4 | at `T`, or at the parameter of the arrow; in an instance at the call that asks for the type, related to the `ast<T>()` or the parameter in the library and to the calls between them, as for CONST04 |
+| AST03 | the argument of an `ast` parameter is not one arrow with one expression | at the argument |
+| AST04 | an expression that an AST does not have, or a name from outside | at the expression |
+| AST05 | `ast<F>` in another position, a function with such a parameter as a value or for an interface, two functions that differ only in it | at the type or the name |
+| AST06 | a type that has no end, such as `Grow<int32>` | as for AST02 |
+
+## 13. Tests
+
+The three libraries are programs of the tests and of the handbook. None is published, and none is in our libraries.
+
+| File | Contents |
+| --- | --- |
+| `test/cases/corpus/ast/types.json` | every row of section 4, `construction`, flags, order, `same` |
+| `test/cases/corpus/ast/arrows.json` | every row of section 3, each refused form, narrowing |
+| `test/cases/corpus/ast/places.json` | section 7 |
+| `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | the three libraries |
+| `test/evaluate/described.test.mjs` | the later forms |
+| `test/evaluate/described-order.test.mjs` | the order of members with the files and the aliases in every order |
+
+- **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.
+- **XML**: elements for fields, a list as repeated elements, escapes in texts, a nested record.
+- **SQL**: `where` with values as parameters, `null` with `IS NULL`, a nested record by one level after the other, `startsWith("A%_")` with escaped `%` and `_`, and an operation that the library refuses.
+- Refused by the compiler: a private field in an arrow inside of its class, `+` of a class, a value from outside, a task inside of a list of a record, a loan in a private field three levels down, a node in the result of `comptime` directly, in a record and through a generic function, and `ast<User>()` in an ordinary function.
+
+These cases belong to single rules:
+
+| Rule | Programs | File |
+| --- | --- | --- |
+| an `ast<F>` parameter and the function that runs | `where` with inputs before and after the arrow, whose order is seen in marks, in a function that runs; its parameter read outside of `comptime`; a helper with a `FunctionAst` called there | places.json |
+| an arrow in a place of the compiler | an object that is changed and gets a reference, a local callback that calls `ast<User>()`, a helper that takes a callback, and a callback as the result of `comptime`, alone and in a record | places.json |
+| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<Task<int32>> \| Key<string>`, records whose names begin alike, two classes of one name in two modules | types.json, described-order.test.mjs |
+| owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | types.json |
+| later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
+| names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
+| the account and the first finding | a type that grows, many fields and deep types against the account, long texts, two fields that are not shown, with the files in both orders | types.json |

@@ -84,7 +84,7 @@ The scope of the item is that of one round. The source, the count and the index 
    The search for an implementation gives these for the three kinds of type, and a method for a class. A witness and a delivery are then an instance as always. A backend sees an ordinary module with an interface and functions.
 4. **A loop** over an array, a list or a slice never uses them: it keeps its own way without a check. A loop over a class, an interface value or a type parameter calls `count` once and `at` in each round, through the same targets as a written call.
 5. **Nobody sees the inner source.** The names of the six functions and the key of the module stand in no message and in nothing that a program or a caller of the compiler can ask for. A finding never points into this source. It points to the claim or to the call in the program.
-6. **It is the only one.** There is no list of inner sources, no option, and no way for a target or a library to add one.
+6. **Beside it there is only the one with the classes of `ast` ([part 22](22-ast.md)).** There is no list of inner sources, no option, and no way for a target or a library to add one.
 
 No program sees it ([part 13, section 6](13-modules.md)). The alternative is a kind `Indexed` without a declaration. It needs a second case in conformance, in the search for witnesses, in slots, in deliveries and in the text of a type, and each backend has to make the methods of the three kinds itself.
 
