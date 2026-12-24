@@ -39,7 +39,7 @@ The function made from it is an ordinary function, and calls two other instances
 | program/waiting | the applications that the search meets and that have no made function yet | compute one |
 | program/search | the closed instances that a set of definitions needs, for a private group and for the rounds | keep one of them |
 | evaluate/computed | the text and the list of types out of the memory of a finished computation | make a constant of the program |
-| diagnostics/made (not written yet) | from a place in a text to the `code` that asked for it | choose the words of a finding |
+| diagnostics/made | from a place in a text to the `code` that asked for it | choose the words of a finding |
 
 Section 12 lists the files that change.
 
@@ -153,7 +153,7 @@ One round:
 
 1. **Search.** It starts from the definitions that are not generic, in the order of the path of their module and their position, and from the made functions of the last round. It follows the instances that these need, as the search for `comptime` does. Blocks that a closed type rules out are left out by the same function as in the program. Each `Made` that it meets, and that has no key yet, is waiting. The claims about threads belong to the search: a new claim of a header or of a body can ask for a method that nothing calls ([part 9](09-concurrency.md)). So the search answers the claims, follows the methods, and goes on until neither an instance nor a claim is new. Only then it decides that nothing is waiting.
 2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place. At one place they have the order in which the search met them (section 11).
-3. **Compute.** All of them run in one private group ([part 7](07-evaluation.md)), in this order. So a `writer` is translated and verified once for each round, and not once for each type. The text of an application is the answer to the request at its place. The argument can have other requests, also in an arrow, and their numbers can come before or after.
+3. **Compute.** All of them run in one private group ([part 7](07-evaluation.md)), in this order. So a `writer` is verified once for each round, and not once for each type. The text of an application is the answer to the request at its place. The argument can have other requests, also in an arrow, and their numbers can come before or after.
 4. **Append.** Each text is parsed and gets its nodes, names and header, in the same order.
 5. **Check.** The bodies of the new functions are checked and verified as definitions.
 
@@ -267,6 +267,12 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
 
 A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 15 have a program for each of these.
+
+**Looks at the sources only:**
+
+| Function | What |
+| --- | --- |
+| `asked` | whether some source has a name behind a point. A target was asked for these names, and never for one that only a text has |
 
 **Not needed**, because it is over before the first text comes:
 
@@ -386,7 +392,7 @@ Measured with the trial on the front end of the compiler itself (about 7,700 ins
 - Each later round costs 3 to 10 ms in the first compilation and up to 2 ms in the third. A search that begins again cost 2 to 4 s for each round. So the kept keys are a part of the design and not an improvement for later.
 - 50 types in one round cost at most 0.2 s more than one.
 
-**The computation of the texts,** measured with the writer and the reader of a JSON library, on 1, 10 and 50 types beside each other and on chains of 10 and 20 types. Counted is what a round translates and verifies although an earlier round has done it in its own group:
+**The computation of the texts,** measured with the writer of a JSON library, `stringify`, on 1, 10 and 50 types beside each other and on chains of 10 and 20 types. Counted is what a round translates and verifies although an earlier round has done it in its own group:
 
 | Types | Rounds | Done again, part of the whole compilation |
 | --- | --- | --- |
@@ -396,7 +402,7 @@ Measured with the trial on the front end of the compiler itself (about 7,700 ins
 
 On the machine of the measurement this was about 14 ms for each further round. The rounds follow from the depth of the types, and not from their number.
 
-In the chains this is a third of the work, and it is not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is translated and verified once in each group, whatever the number of types is whose texts the group computes, and no search follows a known key again.
+In the chains this is a third of the work, more than the tenth that this section had set as the limit. It is still not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is verified once in each group, and translated at most twice, by the search for the requests of generic functions and by the group. The number of the types whose texts the group computes changes neither of them, and no search follows a known key again.
 
 **Tried in the trial:** about 40 small programs. Among them are a computed text for `Page` with a `Menu` that contains itself, a private function and a class of the home, generic functions, `Shared`, `Atomic`, a caught error, `drop`, constants in sizes, and the findings FIELD04, MOVE01, BOUND01, BIND04, INDEX01, NUM04 and SYN03 in a text. The complete tests ran with a text appended to every project, before records, constants in a header and computed texts were added. 705 of 718 passed. Five of the others are tests of the architecture that do not know the files of the trial. Eight count modules or nodes, or compare the place of a limit.
 
@@ -419,7 +425,7 @@ Every finding of the language can come in a text too, with its own code.
 **An error while the text is computed** is one of the program that computes: CONST04 at `code`, related to the calls down to the `throw`, as for `comptime`. There is no text then. **An error in the text** has these data:
 
 1. the place of `code` in its home. This is the primary place, and the order of all findings uses it;
-2. the unit of the text with the first and the last position in it, counted in bytes of UTF-8;
+2. the unit of the text with the first and the last position in it, counted in units of UTF-16, like every place;
 3. the chain of applications, from the function that the program calls to this one. Each has the place of the call and the closed types;
 4. for a finding about a quotation, the place of its arrow.
 
@@ -458,8 +464,13 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/program/computed.test.mjs` | texts without `code`: a client gives the text, the types and `F`. The grammar, with each refused form and its place, also behind characters beyond ASCII; the order of names, CODE04 to CODE07; the comparison of the header; bounds and shapes of the types that a text writes |
 | `test/cases/corpus/code/texts.json` | one text: `F` with each way of passing, origins, `void`, a block, `new A(…)` and `is<A>(x)`, no type, one, two equal ones, two in both orders, a record without a name, `Vec<3>`, `uint8[size]` in the header and the body, `Indexed` only in a text, a record type only in a text |
 | `test/cases/corpus/code/rounds.json` | types beside each other, nested types, a type that contains itself, two that contain each other, one that is reached after one text and after two, a method that only a claim about threads asks for (`send<Box<int32>>` with `T extends Sendable`, and the same with a type that gives SEND01), a generic function between two texts, two places with equal texts, one place reached on two ways |
-| `test/cases/corpus/code/refused.json` | each code of section 14; an own function `code`; `code` reached by a text, a constant, `comptime`, a size and a static argument, directly and through three calls and a method of a bound; a branch that is not taken; one wrong text through two wrappers and two types; an unused function with an error that does not depend on the text |
-| `test/cases/corpus/code/requests.json` | an argument with a `comptime` in an arrow, in a function that is generic and in one that is not; a cleanup method that calls a function of a text |
+| `test/cases/corpus/code/wrong-texts.json` | CODE02, CODE04, CODE05 and CODE07, each with its place in the text |
+| `test/cases/corpus/code/text-positions.json` | names and references in the header, a local around the call, private members, `await` and `yield`, owned inputs, one text through two wrappers and two types |
+| `test/cases/corpus/code/text-values.json` | a text that is known only at run time, own functions named `code` and `ast` |
+| `test/cases/corpus/code/closed-inputs.json` | texts of constants, references in every position of a text, calls of one made function from several places |
+| `test/cases/corpus/code/reached.json` | `code` behind three calls, reached and not reached, from a constant, `comptime`, a text, a size and a static argument |
+| `test/cases/corpus/code/refused.json` | CODE01, CODE03, and an error while a text is computed; an own function `code`; `code` reached by a text, a constant, `comptime`, a size and a static argument, directly and through three calls and a method of a bound; a branch that is not taken; one wrong text through two wrappers and two types; an unused function with an error that does not depend on the text |
+| `test/cases/corpus/code/requests.json` | an argument with a `comptime` in an arrow, in a function that is generic and in one that is not; a cleanup method that calls a function of a text; CODE06: a text names only what a source asks a package for |
 | `test/cases/corpus/code/later-values.json` | a width and a position with the value of a constant or of a `comptime`, in a text and in a function that it calls |
 | `test/cases/corpus/code/bounds.json` | in a text: bounds of `Holder<Cat>`, also with a header elsewhere that waits, `uint8[size]` in a header, a shift and an index with a number from a function, a name that nothing has, moves, loans, a class with `@finish`, thread rules, unreachable code. Each program stands beside the same one with a written function, and both have the same finding |
 | `test/cases/corpus/code/effects.json` | a handler around a made function that can fail and one that cannot; a `@drop` method whose text fails for one type and not for another; a text whose types add an instance with a release that fails, seen in every caller |
@@ -469,6 +480,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/program/quotes.test.mjs` | which calls have an instance of their own; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
 | `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no open target and no module more, and no made function that nothing runs; a project without `code` has no search |
 | `test/evaluate/instances.test.mjs` | the operations of section 4 |
-| `test/check/computed.test.mjs` | what a finding in a text shows: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a private type of another package, a related place in the text |
+| `test/cases/corpus/code/findings.json` | the place in a text, also behind characters beyond ASCII, a related place, the applications through texts, functions and methods, one mistake in several texts, the private names of another package and of the own one |
+| `command/contract/code.txt` | how the command shows a finding in a text: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a related place in the text |
 
 The complete tests run once more with a text appended to every project, as in the trial. That is a script of the tests and no option of the compiler. It finds a check for which section 10 has a wrong decision, because then a right program gets a finding, or the compiler throws.

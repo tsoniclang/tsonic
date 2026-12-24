@@ -161,16 +161,8 @@
               "start": 95,
               "end": 96,
               "related": [
-                {
-                  "at": "helper()",
-                  "start": 106,
-                  "end": 114
-                },
-                {
-                  "at": "code<() => int32>({ text: \"() => 4\", typ…",
-                  "start": 34,
-                  "end": 83
-                }
+                { "at": "helper()", "start": 106, "end": 114 },
+                { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 34, "end": 83 }
               ]
             }
           ]
@@ -190,21 +182,9 @@
               "start": 257,
               "end": 261,
               "related": [
-                {
-                  "at": "text()",
-                  "start": 275,
-                  "end": 281
-                },
-                {
-                  "at": "helper()",
-                  "start": 164,
-                  "end": 172
-                },
-                {
-                  "at": "code<() => int32>({ text: \"() => 4\", typ…",
-                  "start": 34,
-                  "end": 83
-                }
+                { "at": "text()", "start": 275, "end": 281 },
+                { "at": "helper()", "start": 164, "end": 172 },
+                { "at": "code<() => int32>({ text: \"() => 4\", typ…", "start": 34, "end": 83 }
               ]
             }
           ]
@@ -227,17 +207,31 @@
               "at": "code",
               "start": 128,
               "end": 132,
+              "related": [{ "at": "text()", "start": 146, "end": 152 }, { "at": "throw new Error(\"no text\");", "start": 60, "end": 87 }]
+            }
+          ]
+        },
+        {
+          "name": "the-calls-to-the-error",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function inner(type: TypeAst): Text { throw new Error(\"cannot be printed\"); }",
+            "function text(type: TypeAst): Text { return inner(type); }",
+            "function print<T>(x: T): string { return code<(x: T) => string>(text(ast<T>()))(x); }",
+            "export function run(): string { return print<string>(\"a\"); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "code",
+              "start": 232,
+              "end": 236,
               "related": [
-                {
-                  "at": "text()",
-                  "start": 146,
-                  "end": 152
-                },
-                {
-                  "at": "throw new Error(\"no text\");",
-                  "start": 60,
-                  "end": 87
-                }
+                { "at": "text(ast<T>())", "start": 255, "end": 269 },
+                { "at": "inner(type)", "start": 176, "end": 187 },
+                { "at": "throw new Error(\"cannot be printed\");", "start": 92, "end": 129 },
+                { "at": "print<string>(\"a\")", "start": 316, "end": 334 }
               ]
             }
           ]

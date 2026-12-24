@@ -20,7 +20,6 @@ import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } fr
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
-import { Call } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
@@ -115,8 +114,7 @@ export class Execution {
     private name(position: uint32): Span {
         const syntax = this.bindings.syntax();
         const site = this.requests.site(this.bindings, position);
-        const data = this.requests.isText(position) ? syntax.production(site) : null;
-        return syntax.span(is<Call>(data) ? data.callee.of(site) : site);
+        return this.requests.isText(position) ? syntax.calleeSpan(site) : syntax.span(site);
     }
 
     // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.

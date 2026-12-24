@@ -8,7 +8,7 @@ import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../
 import { BuiltInTarget, Call, EvaluationTarget, openTarget, RequirementTarget } from "../core/call.js";
 import { OpenCompute, Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import { type ClosureKey, type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
+import { type ClosureKey, type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Origin } from "../core/origin.js";
 import { type MemberField, type Place, type Step, stepType } from "../core/place.js";
@@ -27,13 +27,33 @@ import type { Question } from "./question.js";
 import { tidy } from "./tidy.js";
 import { Uses } from "./uses.js";
 
-// An operation without a body, and where it is called. Null if it is used as a value.
-export class ExternalUse implements ImplicitlyCopyable {
-    readonly id: ExternalId;
+// What a body calls, and where. The place is null for a function that is used as a value.
+export class BodyUse implements ImplicitlyCopyable {
+    readonly target: InstanceId;
     readonly origin: Origin | null;
 
-    constructor(id: ExternalId, origin: Origin | null) {
-        this.id = id;
+    constructor(target: InstanceId, origin: Origin | null) {
+        this.target = target;
+        this.origin = origin;
+    }
+}
+
+export class ExternalUse implements ImplicitlyCopyable {
+    readonly target: ExternalId;
+    readonly origin: Origin | null;
+
+    constructor(target: ExternalId, origin: Origin | null) {
+        this.target = target;
+        this.origin = origin;
+    }
+}
+
+export class RequirementUse implements ImplicitlyCopyable {
+    readonly target: RequirementTarget;
+    readonly origin: Origin | null;
+
+    constructor(target: RequirementTarget, origin: Origin | null) {
+        this.target = target;
         this.origin = origin;
     }
 }
@@ -44,11 +64,11 @@ export class References {
     types: IdList<TypeRow>;
     // The types that only a question of verify names. The type of the place has a layout with all of their members.
     asked: IdList<TypeRow>;
-    calls: IdList<InstanceKey>;
+    calls: List<BodyUse>;
     externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
-    requirements: List<RequirementTarget>;
+    requirements: List<RequirementUse>;
     // In the order of the template.
     constants: IdList<Constant>;
     private seen: PairIndex;
@@ -56,11 +76,11 @@ export class References {
     constructor() {
         this.types = new IdList<TypeRow>();
         this.asked = new IdList<TypeRow>();
-        this.calls = new IdList<InstanceKey>();
+        this.calls = createList<BodyUse>();
         this.externals = createList<ExternalUse>();
         this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
-        this.requirements = createList<RequirementTarget>();
+        this.requirements = createList<RequirementUse>();
         this.constants = new IdList<Constant>();
         this.seen = new PairIndex();
     }
@@ -73,7 +93,7 @@ export class References {
         const op = row.operation;
         if (is<Call>(op)) {
             const target = op.target;
-            if (is<Id<InstanceKey>>(target)) this.calls.append(target);
+            if (is<Id<InstanceKey>>(target)) appendRow(this.calls, new BodyUse(target, row.origin));
             else if (is<Id<ExternalKey>>(target)) appendRow(this.externals, new ExternalUse(target, row.origin));
             else if (is<BuiltInTarget>(target)) {
                 this.type(target.type);
@@ -81,7 +101,7 @@ export class References {
                 if (view !== null) this.type(view);
             }
             const open = openTarget(target);
-            if (is<RequirementTarget>(open)) appendRow(this.requirements, open);
+            if (is<RequirementTarget>(open)) appendRow(this.requirements, new RequirementUse(open, row.origin));
             if (is<EvaluationTarget>(open)) appendRow(this.evaluations, open);
         } else if (is<Test>(op)) {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.asked.append(rows.pool.at(op.arms, i));
@@ -129,7 +149,7 @@ export class References {
         else if (is<CallableConstant>(row)) {
             this.type(row.type);
             const target = row.target;
-            if (is<Id<InstanceKey>>(target)) this.calls.append(target);
+            if (is<Id<InstanceKey>>(target)) appendRow(this.calls, new BodyUse(target, null));
             else appendRow(this.externals, new ExternalUse(target, null));
         } else if (!is<TextConstant>(row)) throw new Error("Aggregate constant requires an evaluation result");
     }

@@ -1,0 +1,159 @@
+{
+  "rules": [
+    {
+      "rule": "The text and its references come from one computation. The made function sees its home and closed types.",
+      "cases": [
+        {
+          "name": "constant-pieces-and-a-private-helper",
+          "library": true,
+          "source": [
+            "const head=\"(x:int32)=>\";",
+            "function more(x:int32):int32{return x+1;}",
+            "export function run():int32{return code<(x:int32)=>int32>({text:head+\"more(x) /*end*/\",types:[]})(4);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "closed-parameter-with-a-name",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "export function run():int32{return code<(x:int32)=>int32>({text:\"<A>(x:A)=>x\",types:[ref(ast<int32[]>())]})(5);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "equal-references-with-different-names",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "export function run():int32{return code<(x:int32)=>int32>({text:\"<A,B>(x:A):B=>x+1\",types:[ref(ast<int32[]>()),ref(ast<int32[]>())]})(5);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "local-hides-the-name-after-the-header",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "export function run():int32{return code<(x:int32)=>int32>({text:\"<A>(x:A)=>{const A=3;return A+x;}\",types:[ref(ast<int32[]>())]})(5);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "same-closed-types-in-opposite-orders",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "export function run():int32{const a=code<(x:int32)=>string>({text:\"<A,B>(x:A):B=>x===5?\\\"yes\\\":\\\"no\\\"\",types:[ref(ast<int32[]>()),ref(ast<string[]>())]})(5);return code<(x:string)=>int32>({text:\"<A,B>(x:A):B=>x===\\\"yes\\\"?11:12\",types:[ref(ast<string[]>()),ref(ast<int32[]>())]})(a);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "static-value-in-a-constructor",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "class Vec<N extends comptime<uint32>>{size():uint32{return N;}}",
+            "export function run():uint32{return code<()=>uint32>({text:\"<A>()=>new A().size()\",types:[ref(ast<Vec<3>[]>())]})();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "closed-type-in-a-test",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "class Cat{} class Dog{}",
+            "export function run():int32{const f=code<(x:Cat|Dog)=>int32>({text:\"<A>(x)=>is<A>(x)?7:2\",types:[ref(ast<Cat[]>())]});return f(new Cat())*10+f(new Dog());}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 72 }]
+        },
+        {
+          "name": "record-of-two-copies-of-a-reference",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "function pair(r:TypeReference):{text:string,types:TypeReference[]}{return {text:\"<L,R>(x:L):R=>x\",types:[copy(r),copy(r)]};}",
+            "export function run():int32{return code<(x:int32)=>int32>(pair(ref(ast<int32[]>())))(8);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "a-record-as-the-closed-argument",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "type R={n:int32};",
+            "export function run():int32{const x={n:8};return code<(x:R)=>int32>({text:\"<A>(x:A)=>x.n\",types:[ref(ast<{n:int32}[]>())]})(x);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "a-text-local-can-hide-a-home-function",
+          "library": true,
+          "source": [
+            "function first():int32{return 8;}",
+            "export function run():int32{return code<(x:int32)=>int32>({text:\"x=>{const first=7;return first+x;}\",types:[]})(5);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "The same text may be reached many times or never reached. Each call runs only the selected function.",
+      "cases": [
+        {
+          "name": "reenter-through-a-source-helper",
+          "library": true,
+          "source": [
+            "function step(n:int32):int32{return n===0?0:code<(x:int32)=>int32>({text:\"x=>step(x-1)+2\",types:[]})(n);}",
+            "export function run():int32{return step(5);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        },
+        {
+          "name": "two-sites-call-the-same-module-function",
+          "library": true,
+          "source": [
+            "function echo(n:int32):int32{return n*3;}",
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"x=>echo(x)\",types:[]});const g=code<(x:int32)=>int32>({text:\"x=>echo(x)\",types:[]});return f(1)+g(2);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "unselected-made-body-does-not-run",
+          "library": true,
+          "source": [
+            "export function run():int32{const ok=code<()=>int32>({text:\"()=>7\",types:[]});const unused=code<()=>int32>({text:\"()=>{throw new Error('never');}\",types:[]});return ok();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "calls-to-one-key-within-budget",
+          "library": true,
+          "source": [
+            "function once<T>():int32{return code<()=>int32>({text:\"()=>7\",types:[]})();}",
+            "export function run():int32{return once<int32>()+once<int32>();}"
+          ],
+          "cuts": ["instances", "nodes", "bytes", "evaluationSteps", "evaluationBytes", "work"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 14 }]
+        }
+      ]
+    }
+  ]
+}

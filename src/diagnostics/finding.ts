@@ -25,13 +25,17 @@ function relatedSpan(evidence: Related): Span | null {
 }
 
 export class Finding {
+    // Where the check has found it.
     readonly span: Span;
+    // Where it is reported. For a place in a text this is the `code`.
+    site: Span;
     readonly detail: Detail;
     private readonly evidence: Related;
     private requests: uint32 | null;
 
     private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
         this.span = span;
+        this.site = span;
         this.detail = detail;
         this.evidence = move(evidence);
         this.requests = null;
@@ -40,10 +44,12 @@ export class Finding {
     code(): DiagnosticCode { return diagnosticCode(this.detail); }
     related(): Span | null { return relatedSpan(this.evidence); }
 
-    // Without a related place in the source of the language.
-    shown(this: owned<Finding>): Finding {
+    // With the place of the report, and without a related place in the source of the language.
+    shown(this: owned<Finding>, site: Span): Finding {
         const place = this.related();
-        return place !== null && place.key().language() ? new Finding(this.span, this.detail, null) : move(this);
+        let result = place !== null && place.key().language() ? new Finding(this.span, this.detail, null) : move(this);
+        result.site = site;
+        return move(result);
     }
 
     trailCount(): uint32 {

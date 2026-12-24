@@ -1,0 +1,287 @@
+{
+  "rules": [
+    {
+      "rule": "A call during compilation may skip a code application. Reaching it stops even if the made function is never invoked.",
+      "cases": [
+        {
+          "name": "skip-in-a-constant",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "const n:uint32=false?last():3;",
+            "export function run():uint32{return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "skip-in-an-explicit-evaluation",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "export function run():uint32{return comptime(true?4:last());}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "skip-in-a-builder",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "export function run():int32{return code<()=>int32>({text:false&&last()===2?\"()=>1\":\"()=>5\",types:[]})();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "reach-an-unused-function-from-a-constant",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "const n:uint32=last();",
+            "export function run():uint32{return n;}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "n",
+              "start": 174,
+              "end": 175,
+              "related": [
+                { "at": "last()", "start": 183, "end": 189 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reach-an-unused-function-from-comptime",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "export function run():uint32{return comptime(last());}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "comptime(last())",
+              "start": 204,
+              "end": 220,
+              "related": [
+                { "at": "last()", "start": 213, "end": 219 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reach-an-unused-function-from-a-builder",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "export function run():int32{return code<()=>int32>({text:last()===2?\"()=>1\":\"()=>5\",types:[]})();}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "code",
+              "start": 203,
+              "end": 207,
+              "related": [
+                { "at": "last()", "start": 225, "end": 231 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "literal-false-does-not-license-the-syntax",
+          "library": true,
+          "source": [
+            "const n:int32=false?code<()=>int32>({text:\"()=>3\",types:[]})():7;",
+            "export function run():int32{return n;}"
+          ],
+          "refused": [{ "code": "CODE03", "at": "code", "start": 20, "end": 24, "related": [] }]
+        },
+        {
+          "name": "unreferenced-function-still-has-a-bad-operand",
+          "library": true,
+          "source": [
+            "function hidden():int32{return comptime(false?1:code<()=>int32>({text:\"()=>3\",types:[]})());}",
+            "export function run():int32{return 4;}"
+          ],
+          "refused": [{ "code": "CODE03", "at": "code", "start": 48, "end": 52, "related": [] }]
+        },
+        {
+          "name": "first-code-site-ends-the-evaluation",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function second():uint32{return code<()=>uint32>({text:\"()=>2\",types:[]})();}",
+            "const n:uint32=first()+second();",
+            "export function run():uint32{return n;}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "n",
+              "start": 169,
+              "end": 170,
+              "related": [
+                { "at": "first()", "start": 178, "end": 185 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "local-size-untaken",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "function width<N extends comptime<uint32>>():uint32{return N;}",
+            "export function run():uint32{const n:uint32=comptime(false?last():3);const a=new uint8[n]();return n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "local-size-reached",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "function width<N extends comptime<uint32>>():uint32{return N;}",
+            "export function run():uint32{const n:uint32=comptime(last());const a=new uint8[n]();return n;}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "comptime(last())",
+              "start": 275,
+              "end": 291,
+              "related": [
+                { "at": "last()", "start": 284, "end": 290 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "module-size-reached",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "function width<N extends comptime<uint32>>():uint32{return N;}",
+            "const n:uint32=last();",
+            "export function run():uint32{const a=new uint8[n]();return n;}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "n",
+              "start": 237,
+              "end": 238,
+              "related": [
+                { "at": "last()", "start": 246, "end": 252 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "local-static-untaken",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "function width<N extends comptime<uint32>>():uint32{return N;}",
+            "export function run():uint32{const n:uint32=comptime(false?last():3);return width<n>();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "local-static-reached",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "function width<N extends comptime<uint32>>():uint32{return N;}",
+            "export function run():uint32{const n:uint32=comptime(last());return width<n>();}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "comptime(last())",
+              "start": 275,
+              "end": 291,
+              "related": [
+                { "at": "last()", "start": 284, "end": 290 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "module-static-reached",
+          "library": true,
+          "source": [
+            "function first():uint32{const f=code<()=>uint32>({text:\"()=>9\",types:[]});return 2;}",
+            "function middle():uint32{return first();}",
+            "function last():uint32{return middle();}",
+            "function width<N extends comptime<uint32>>():uint32{return N;}",
+            "const n:uint32=last();",
+            "export function run():uint32{return width<n>();}"
+          ],
+          "refused": [
+            {
+              "code": "CODE03",
+              "at": "n",
+              "start": 237,
+              "end": 238,
+              "related": [
+                { "at": "last()", "start": 246, "end": 252 },
+                { "at": "middle()", "start": 157, "end": 165 },
+                { "at": "first()", "start": 117, "end": 124 },
+                { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

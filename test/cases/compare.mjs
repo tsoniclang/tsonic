@@ -5,13 +5,15 @@ const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 
 export function kindOf(outcome) { return Object.keys(outcome)[0]; }
 
-function placeOf(project, { module = project.roots[0], start, end }) { return [module, start, end]; }
+function placeOf(project, { module = project.roots[0], start, end, text = null, name = null }) {
+    return [module, start, end, text === null ? null : [text.at, text.start, text.end], name];
+}
 
 function shown(project, row) {
     if (row === undefined) return "nothing";
     const [instance, module] = row.module ?? project.roots[0];
     const text = [...project.modules, ...project.libraries ?? []].find(unit => unit.instance === instance && unit.module === module)?.text ?? "";
-    return row.code + " at " + row.start + "-" + row.end + " " + show(excerpt(text, row.start, row.end));
+    return row.code + " at " + row.start + "-" + row.end + " " + show(excerpt(text, row.start, row.end)) + (row.text === undefined ? "" : " with " + show(row.text));
 }
 
 function compareDiagnostic(project, expected, found, position) {
@@ -22,6 +24,9 @@ function compareDiagnostic(project, expected, found, position) {
     const differences = [];
     const wanted = (expected.related ?? []).map(row => placeOf(project, row)), related = found.related.map(row => placeOf(project, row));
     if (!same(wanted, related)) differences.push(at + "related " + show(wanted) + " expected, " + show(related) + " found");
+    // 0.2.0 has no texts of `code`, so its rows do not have this field.
+    const calls = (expected.applications ?? []).map(row => placeOf(project, row)), ways = (found.applications ?? []).map(row => placeOf(project, row));
+    if (!same(calls, ways)) differences.push(at + "applications " + show(calls) + " expected, " + show(ways) + " found");
     for (const detail of ["expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]) {
         // 0.2.0 has no reasons and no written types, so its rows do not have these fields.
         if (expected[detail] !== undefined && detail in found && !same(expected[detail], found[detail])) {
