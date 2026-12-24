@@ -2,10 +2,12 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import type { OpenNumber } from "./open-numbers.js";
-import type { TypeId, TypeList, TypeRow } from "./type-rows.js";
+import type { TypeId, TypeList, TypeRange, TypeRow } from "./type-rows.js";
 import type { Scalar } from "./value.js";
 
 export class ReadInput implements ImplicitlyCopyable {
@@ -85,12 +87,15 @@ export class Quotation implements ImplicitlyCopyable {
 
 export type QuotationId = Id<Quotation>;
 
-// What a call gives to the `ast` parameters of its function, in their order. Consecutive rows of the body of the caller.
+// What a call gives to the `ast` parameters of its function, in their order, as consecutive rows.
 export class Quotes implements ImplicitlyCopyable {
+    // The first arrow. No other call has it.
+    readonly place: NodeId;
     readonly first: QuotationId;
     readonly count: uint32;
 
-    constructor(first: QuotationId, count: uint32) {
+    constructor(place: NodeId, first: QuotationId, count: uint32) {
+        this.place = place;
         this.first = first;
         this.count = count;
     }
@@ -121,7 +126,12 @@ class Moved {
     }
 }
 
-// The rows of one body, whose types can be open, or the closed ones of a program.
+class SameTypes implements TypeMap {
+    constructor() {}
+    type(id: TypeId): TypeId { return id; }
+}
+
+// The rows of one body, or those of all calls. Their types can be open.
 export class Quotations {
     private rows: Arena<Quotation>;
     private terms: Arena<Term>;
@@ -167,7 +177,7 @@ export class Quotations {
         }
     }
 
-    // The quotation of a template with the types of an instance.
+    // A quotation of another table, with other types.
     close(this: mut<Quotations>, source: Quotations, id: QuotationId, map: TypeMap): QuotationId {
         const quotation = source.at(id);
         let inputs = new IdList<TypeRow>();
@@ -179,5 +189,45 @@ export class Quotations {
             this.write(moved.term(term, map.type(termType(term))));
         }
         return this.add(quotation.place, inputs, start);
+    }
+}
+
+// What each call gives to its function, by the first arrow, the receiver and the type arguments. The types of the rows follow
+// from these. A call in a generic function has rows with open types, and each instance of that function adds closed ones.
+export class QuotedArguments {
+    rows: Quotations;
+    private receivers: PairIndex;
+    private calls: PairIndex;
+    private quotes: List<Quotes>;
+
+    constructor() {
+        this.rows = new Quotations();
+        this.receivers = new PairIndex();
+        this.calls = new PairIndex();
+        this.quotes = createList<Quotes>();
+    }
+
+    find(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes | null {
+        const receiver = this.receivers.lookup(place.position, owner === null ? 0 : owner.position + 1);
+        const call = receiver === null ? null : this.calls.lookup(receiver, actuals.domain);
+        return call === null ? null : rowAt(this.quotes, call);
+    }
+
+    at(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes {
+        const quotes = this.find(place, owner, actuals);
+        if (quotes === null) throw new Error("Missing arrows of a call");
+        return quotes;
+    }
+
+    // A second call with the same key would give the same rows.
+    keep(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, source: Quotations, quotes: Quotes): void {
+        const next = this.receivers.count();
+        const receiver = this.receivers.insert(quotes.place.position, owner === null ? 0 : owner.position + 1, next) ?? next;
+        if (this.calls.insert(receiver, actuals.domain, rowCount(this.quotes)) !== null) return;
+        const first = new Id<Quotation>(this.rows.count());
+        for (let i: uint32 = 0; i < quotes.count; i += 1) {
+            this.rows.close(source, new Id<Quotation>(quotes.first.position + i), new SameTypes());
+        }
+        appendRow(this.quotes, new Quotes(quotes.place, first, quotes.count));
     }
 }

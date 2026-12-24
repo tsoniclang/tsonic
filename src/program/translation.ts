@@ -48,7 +48,8 @@ export function written(bindings: Bindings, headers: Headers, id: DeclarationId)
 
 // The definition of something generic. It stands for every application, and only its template has a body.
 export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey): boolean {
-    if (key.actuals.open || bindings.quotedCount(key.declaration) !== 0 || key.actuals.count !== typeParameterCount(bindings.syntax(), bindings.definition(key.declaration))) return true;
+    if (key.quotes === null && bindings.quotedCount(key.declaration) !== 0) return true;
+    if (key.actuals.open || key.actuals.count !== typeParameterCount(bindings.syntax(), bindings.definition(key.declaration))) return true;
     return key.owner !== null && headers.types().open(key.owner);
 }
 

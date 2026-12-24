@@ -62,6 +62,6 @@ export class Evaluation implements Source {
     target(delivery: Delivery, position: uint32): InstanceId { return this.rows.pool.at(delivery.functions, position); }
     className(type: TypeId): string { return this.rows.className(type); }
     descriptions(): borrow<Descriptions> { return this.rows.descriptions; }
-    quotations(): borrow<Quotations> { return this.rows.quotations; }
+    quotations(): borrow<Quotations> { return this.table.quoted.rows; }
     types(): borrow<Types> { return this.table; }
 }

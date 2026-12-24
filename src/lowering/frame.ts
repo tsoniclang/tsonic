@@ -73,7 +73,8 @@ export class Surroundings {
 export interface Targets {
     // `made`: the node is `code<F>(…)`.
     required(node: NodeId, made: boolean): Constant | ModuleConstantId | EvaluationTarget;
-    call(target: Selected): Target;
+    // With the first arrow that the call gives to an `ast` parameter.
+    call(target: Selected, quotes: NodeId | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;

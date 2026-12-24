@@ -80,7 +80,7 @@ export function publish(bindings: Bindings, headers: Headers, target: Selected, 
     const source = definition(bindings, target.declaration);
     const form = formOf(bindings, bindings.definition(target.declaration));
     const contract = signature(headers, target.header.signature, code.body, form, rows);
-    const application = applicationOf(headers, selectedKey(target), rows);
+    const application = applicationOf(headers, selectedKey(target, null), rows);
     rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 

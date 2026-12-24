@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { Body, BodyRows, Result } from "../core/body.js";
-import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
@@ -71,6 +71,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
+    if (is<Quoted>(op)) return new Quoted(op.result, map.type(op.type), map.quotation(op.quotation));
     if (is<Widen>(op)) return widen(map, op, rows);
     if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures);
     if (is<InterfaceBuild>(op)) return build(map, op, rows);

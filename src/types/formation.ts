@@ -24,10 +24,13 @@ import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Pr
     type PassingMode, type TypeId, type TypeList, type TypeRange } from "./type-rows.js";
 import { admitOrdering, normalized } from "./unions.js";
 import { Scalar } from "./value.js";
+import { QuotedArguments } from "./quotations.js";
 
 export class Types {
     bounds: TypeBounds;
     layouts: OriginLayouts;
+    // The arrows that calls give to `ast` parameters.
+    quoted: QuotedArguments;
     private rows: Arena<TypeRow>;
     private sequences: Sequences;
     private environments: Environments;
@@ -56,6 +59,7 @@ export class Types {
     constructor() {
         this.bounds = new TypeBounds();
         this.layouts = new OriginLayouts();
+        this.quoted = new QuotedArguments();
         this.rows = new Arena<TypeRow>();
         this.sequences = new Sequences();
         this.environments = new Environments();

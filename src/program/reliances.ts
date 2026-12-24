@@ -66,7 +66,7 @@ export function reliedMethods(bindings: Bindings, headers: Headers, layouts: Lay
             const access = headers.receiverAccess(id);
             if (!parts.whole(position) && (access === null || !access.read())) continue;
             const receiver = typeParameterCount(syntax, definition) === 0 ? part : declaredOwner(bindings, headers, id);
-            appendRow(methods, new InstanceKey(id, receiver, noArguments));
+            appendRow(methods, new InstanceKey(id, receiver, noArguments, null));
         }
     }
     return move(methods);
