@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as host from "@tsonic/host";
 import { inBytes } from "./bytes.mjs";
 import { build } from "./current.mjs";
-import { projectOf, readCases } from "./read.mjs";
+import { limits, projectOf, readCases } from "./read.mjs";
 
 const { api: other, looks } = await inBytes();
 const wide = /[^\0-\x7f]/;
@@ -86,6 +86,29 @@ test("the places of a pass cost one walk through each text", () => {
         });
         assert.ok(second < 5 * first, name + " " + first + " " + second);
     }
+});
+
+test("a question for wanted modules walks only through the files that still want one", () => {
+    const pathOf = position => "m" + String(position).padStart(4, "0") + ".ts";
+    // Each file asks for the next one, and only the last one of them has no answer yet.
+    const chain = (count) => {
+        const project = other.createProject(false), before = looks.count;
+        other.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
+        other.limitAnalysis(project, limits.depth, limits.work, limits.instances);
+        other.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
+        other.addRoot(project, "app", pathOf(0));
+        for (let position = 0; position < count; position += 1) {
+            const address = "\"./" + pathOf(position + 1).slice(0, -3) + "\"";
+            const text = "/* " + "é".repeat(500) + " */ export { value } from " + address + ";";
+            other.addModule(project, "app", pathOf(position), new TextEncoder().encode(text));
+            const { rows } = other.wantedModules(project);
+            assert.deepEqual(rows.map(({ module, path, start, end }) => [module, path, text.slice(start, end)]),
+                [[pathOf(position), pathOf(position + 1), address]]);
+        }
+        return looks.count - before;
+    };
+    const first = chain(32), second = chain(128);
+    assert.ok(second < 5 * first, first + " " + second);
 });
 
 test("a compiler with texts in UTF-8 gives the same rows and the same program", async () => {

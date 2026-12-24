@@ -3,14 +3,14 @@ import { OrderedPositions } from "../base/order.js";
 import { TextIndex } from "../base/text-index.js";
 import { compareScalars } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Extent } from "../base/units.js";
+import { Extent } from "../base/units.js";
 import type { Discovery } from "../names/discovery.js";
 import { CoreCatalog } from "../names/core.js";
 import { pointed } from "../names/declaration.js";
 import type { Address, AddressId, ModulePaths } from "../names/paths.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { type Catalog, Extents } from "../source/catalog.js";
+import type { Catalog } from "../source/catalog.js";
 import { ModuleKey } from "../source/project.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../syntax/declaration.js";
@@ -289,14 +289,23 @@ export class Requests {
         const count = discovery.waitingCount();
         const order = new OrderedPositions(count, (left, right) =>
             compareSpans(this.request(discovery.waitingAt(left)).site, this.request(discovery.waitingAt(right)).site));
-        const places = new Extents(catalog);
         let result = createList<WantedModule>();
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const id = discovery.waitingAt(order.at(position));
-            const request = this.request(id);
-            const names = this.ambient(discovery, id) ? this.candidateNames(paths.row(id).owner, request.names) : sorted(request.names);
-            appendRow(result, new WantedModule(paths.row(id), request.specifier, move(names), request.site,
-                places.at(request.site)));
+        let position: uint32 = 0;
+        while (position < count) {
+            const module = this.request(discovery.waitingAt(order.at(position))).site.key();
+            const file = catalog.find(module);
+            // An ambient module is wanted where the caller has said it.
+            const units = file === null ? null : catalog.offsets(file);
+            while (position < count) {
+                const id = discovery.waitingAt(order.at(position));
+                const request = this.request(id);
+                const site = request.site;
+                if (site.key().compare(module) !== 0) break;
+                const names = this.ambient(discovery, id) ? this.candidateNames(paths.row(id).owner, request.names) : sorted(request.names);
+                const extent = units === null ? new Extent(site.start(), site.end()) : units.extent(site.start(), site.end());
+                appendRow(result, new WantedModule(paths.row(id), request.specifier, move(names), site, extent));
+                position += 1;
+            }
         }
         return move(result);
     }

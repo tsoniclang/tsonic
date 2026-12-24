@@ -64,7 +64,7 @@ export class Catalog {
         return position === null ? null : new Id<ModuleKey>(position);
     }
 
-    content(id: ModuleId): string { return this.texts.at(id).content(); }
+    offsets(id: ModuleId): Units { return new Units(this.texts.at(id).content()); }
 
     // A file for all targets that is not in force is no module of the program.
     module(key: ModuleKey): ModuleId | null {
@@ -115,7 +115,7 @@ export class Extents {
         this.catalog = catalog;
         this.units = createList<Units>();
         for (let position: uint32 = 0; position < catalog.count(); position += 1) {
-            appendRow(this.units, new Units(catalog.content(new Id<ModuleKey>(position))));
+            appendRow(this.units, catalog.offsets(new Id<ModuleKey>(position)));
         }
     }
 

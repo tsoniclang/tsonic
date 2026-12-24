@@ -80,13 +80,13 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | How many units does a character have? | `platform/text`: `unitWidth` on the platform, `width16` in UTF-16, `width8` in UTF-8. `unitWidth` asks the platform for the length of a text with one character, so no provider has a function for it. |
 | Which offset is this outside? | `base/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. `toOutside` and `toInside` keep nothing: they walk from the beginning of the text to one place, and say how many units they have read. If the platform has UTF-16, all of them read and keep nothing. |
 
-A place is converted where it leaves. Each pass that gives places away makes the `Units` of its texts once, at its beginning, and drops them at its end. So its cost grows with the texts and not with their number of places:
+A place is converted where it leaves. Each pass that gives places away makes the `Units` of a text once, and drops them at its end. So its cost grows with the texts and not with their number of places:
 
 | Place | The pass and what holds the `Units` |
 | --- | --- |
 | of a finding | `Reports.rejection`: `Places` of project/places for the sources, `MadePlaces` of diagnostics/made for the texts of `code` |
 | of a limit | `Reports.limit`: `Extents` of source/catalog, and `MadePlaces` |
-| of a wanted module | `Collection.open`: `Extents` |
+| of a wanted module | `Collection.open`. The rows are sorted by their places, so it has the `Units` of one file at a time, and makes none for a file without a row. A target asks after each answer, and the files that are answered cost nothing again |
 | of a node of a program, and the lines of its modules | program/compile gives `Syntax.offsets()` to both functions of program/sites |
 
 The place of an entry of `ambient` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
