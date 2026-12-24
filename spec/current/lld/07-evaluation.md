@@ -405,6 +405,8 @@ If the evaluation itself fails, the finding is at the cause, if a check can find
 2. If it is generic, its applications in this evaluation are checked once more: `function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }` with `const j = f<32>(1)` is NUM04 at `comptime(N)`.
 3. If the error came out of a cleanup method on its way, that method is DROP03. The code of a `comptime` operand in a cleanup method does not belong to the method: `comptime(1 / 0)` there is CONST04 at the operand.
 
+Each cause has one finding, however many constants fail through it. If a function, an application or a method was found wrong in this way, a later failure in it says nothing more.
+
 ### Independent failures
 
 A failed source blocks the declarations waiting on its type. Mark those declarations once, discard their unfinished cursors and continue in declaration order. A declared type can still be read without demanding its failed value. A machine that reaches the failed value stops without another finding.

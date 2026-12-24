@@ -505,7 +505,7 @@ A `Borrow` for change into a temporary **waits**, until an operation takes the l
       put(x, fail());                      // accepted: nothing was stored when `fail` ends
       put(x, x === null ? 0 : other());    // FINISH02 at the end: `put` can store a `Tx` after the test
 
-  `verify/suppliers` knows which loan waits in a temporary, and says for an operation which places are lent by the loans that begin there. `verify/loans`, `verify/ownership`, `verify/conditions` and `instances/members` ask it. Typing ends its facts after it has typed all inputs of the call, which is the same moment.
+  `core/fillers` knows which loan waits in a temporary, and says for an operation which places are lent by the loans that begin there. `verify/loans`, `verify/ownership`, `verify/conditions` and `instances/members` ask it. Typing ends its facts after it has typed all inputs of the call, which is the same moment.
 - A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either, and a temporary that several operations fill does not wait: a target has it as a value and cannot make it later.
 - A suspension breaks a waiting loan like every other one ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)).
 
