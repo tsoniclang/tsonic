@@ -435,6 +435,11 @@ currently ignores an input. A function needing an independent closure
 can build it from an owned snapshot. Never infer independence just from
 an empty parameter list on the returned arrow.
 
+A function can store a function value, an interface value or a value of a
+type parameter behind an input that it can change. It then keeps the value,
+and the caller has to give one that holds no loan (`ORIGIN02` at the
+argument).
+
 An arrow parameter passed by read or `mut` is usable only during the call
 unless an escaping result carries the corresponding dependency. An owned
 callback transfers its environment, not unrestricted lifetime. A boundary

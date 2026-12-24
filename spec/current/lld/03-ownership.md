@@ -533,15 +533,15 @@ First the place is accessed, which breaks the loans that depend on the old value
 | The written place is | An entry is allowed if | Otherwise |
 | --- | --- | --- |
 | the result, or a part of it, also if a constructor fills it through a loan as in `this.items.add(item)` | its region is inside one that the declared origins of this position name, or behind a loan inside of it | ORIGIN02 |
-| behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place | ORIGIN02 |
-| in lasting storage: the way to the place, through all its steps, arms and loans, leads through a `@reference` object, a `Shared` or the guard of a `Mutex` | an input has brought the loan, and the function then keeps this input ([closures](06-closures.md), section 9) | ORIGIN02 |
+| behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place. Or an input has brought the loan, and the declared type of this input does not show it: then the function keeps this input ([closures](06-closures.md), section 8) | ORIGIN02 |
+| in lasting storage: the way to the place, through all its steps, arms and loans, leads through a `@reference` object, a `Shared` or the guard of a `Mutex` | an input has brought the loan, and the function then keeps this input ([closures](06-closures.md), section 8) | ORIGIN02 |
 | anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
 
 Whether a region is in lasting storage is kept with the region when it is made. It has the answer of the region around it, or it is yes because of the type that has the step. So the answer cannot get lost where a union has another type than its arm, or where a loan begins inside of the object. A place *somewhere inside* is in lasting storage if a place of its type can be in such storage there.
 
 If a write reaches several places, the rule holds for each of them.
 
-A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` the store is ORIGIN02, because no input can name another one as its origin. In `function put(c: mut<Cell>, k: owned<() => int32>): void { c.f = move(k); }` with a `@reference` class the function keeps `k`. Its body is right, and a caller that gives it the loan of a local gets ORIGIN02 at the argument.
+A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` nobody can see in the type of `k` whether it holds a loan. So the body is right, and the function keeps `k`. A caller that gives it a function with the loan of a local gets ORIGIN02 at the argument. In `function put(i: mut<In>, v: owned<View>): void { i.v = move(v); }` the type of `v` shows the loan, and every caller would be refused. So this is ORIGIN02 at the store.
 
 An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
 
