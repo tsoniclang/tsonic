@@ -21,6 +21,8 @@ export class Sources {
     private marked: IdList<Declaration>;
     saving: boolean;
     applied: boolean;
+    // The constants have run, so every value is there.
+    settled: boolean;
 
     constructor() {
         this.positions = new PairIndex();
@@ -28,6 +30,7 @@ export class Sources {
         this.marked = new IdList<Declaration>();
         this.saving = false;
         this.applied = false;
+        this.settled = false;
     }
 
     // The functions whose requests run with the program. If a generic function has some, every call can lead to one.

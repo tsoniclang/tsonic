@@ -138,6 +138,19 @@ A package can choose libraries whose names can be used in all its files without 
 - An entry with a name of the language, such as `Map`, is an error in `tsonic.json`.
 - The list is for this package only. A library cannot add names to your program.
 
+## Modules that only the package can import
+
+Every module of a library can be imported from outside, except those under `internal` in its `tsonic.json`:
+
+```json
+{ "name": "acme", "targets": ["js"], "internal": ["files/table"] }
+```
+
+- An entry is the path in the folder of the sources without `.ts`. For this library `import { find } from "acme/files/table"` is `LINK07` in another package.
+- Inside of the package nothing changes. `./files/table.ts` is imported by its path.
+- Another module can pass on what a private one declares: `export { Table } from "./files/table.ts"`.
+- If a public function has a type that is not passed on, a program can use the value but cannot name its type.
+
 ## Restrictions
 
 - There is no `export default`, `import a from`, `export *` or dynamic `import()`. An import has to name something: `import "./setup.ts"` is not possible, because importing does nothing.

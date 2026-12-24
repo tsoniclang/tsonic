@@ -89,8 +89,12 @@ export class Inference {
         for (let i: uint32 = 0; i < pattern.count; i += 1) this.slots.append(new Slot(types.argument(pattern, i), null, false));
     }
 
-    literal(this: mut<Inference>, types: Types, pattern: TypeId, type: TypeId, site: NodeId): boolean {
-        const slot = this.slots.variable(types, pattern) ?? free(types, this.slots, pattern, type);
+    // The parameter that a written number or array goes to. Null if there is none, or another member of a union takes it.
+    taker(context: Context, pattern: TypeId, literal: NodeId, reports: mut<Reports>): uint32 | null {
+        return this.slots.variable(context.headers.types(), pattern) ?? free(context, this.slots, pattern, literal, reports);
+    }
+
+    literal(this: mut<Inference>, slot: uint32 | null, type: TypeId, site: NodeId): boolean {
         return slot === null || this.slots.bind(slot, type, site, true);
     }
 

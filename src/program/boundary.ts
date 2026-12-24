@@ -67,7 +67,7 @@ export class Module implements ImplicitlyCopyable {
         this.path = path;
     }
 
-    // The source with `Indexed`. It is the last one and has no name for people.
+    // The source of the language, such as `Indexed` and `FunctionAst`. It is the last one and has no name for people.
     language(): boolean { return this.packageInstance === ""; }
 }
 

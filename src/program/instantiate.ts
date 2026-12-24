@@ -251,6 +251,8 @@ class Filling {
             const answer = demand.answers.at(target.fragment, key);
             if (is<Id<ModuleConstantKey>>(answer)) {
                 map.supply(target, answer);
+                const bits = demand.answers.number(answer.position);
+                if (bits !== null) map.answered(target, bits);
                 continue;
             }
             map.supply(target, output.add(answer));

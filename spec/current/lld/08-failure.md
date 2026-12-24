@@ -272,7 +272,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 | MOVE02 | an object with a hole at an edge | verify, with the edges of this part |
 | FINISH02 | every path finishes the value: failure, abandoned results, prepared arguments, unfinished construction | verify |
 | FINISH03, DROP03 | the receiver is not replaced | verify/handover |
-| DROP03 | a hook lets out no error of an operation of the source ([part 9](09-concurrency.md#4-closing-and-failing-releases)) | program/bodies for a hook in use, program/templates for the definition in a generic class, after `solve` |
+| DROP03 | a hook lets out no error of an operation of the source ([part 9](09-concurrency.md#4-closing-and-failing-releases)) | program/bodies for a hook in use, program/templates for the definition in a generic class, after `solve`. Only the program asks, and never a body for the evaluation ([part 7](07-evaluation.md#bodies-that-were-checked-before-a-value-was-known)) |
 | LOAN02 | a waiting result is still valid at the end | verify/loans |
 
 ## 8. Tests
