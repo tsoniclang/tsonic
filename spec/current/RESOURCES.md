@@ -89,6 +89,10 @@ When a closure owns a view whose hook may read its backing, releasing
 the environment also needs that backing. Preserve this requirement through
 later moves of the closure and replacement of the owning slot.
 
+A chain of any length can be released: the release of a type that can
+contain itself uses no native stack that grows with the depth. Order, exactly
+once and errors are those of nested releases.
+
 ### Values with many elements
 
 This section is the only definition of the order in which arrays, lists and

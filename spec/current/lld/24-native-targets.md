@@ -39,12 +39,14 @@ All of them are core and no interface: a backend in this repository family impor
 | a call of a known function | the function → the body with the call |
 | a release in a list of the body that is not plain | the release of the type → the body |
 | in a body that waits: a result that nobody received, an item that nobody took | the release of its type → the body |
+| an operation of a list or a map that releases elements | the release of the type of the list → the body |
+| a call of an external function that takes an owned input | the release of the type of the input → the body |
 | the hook of a type, and each of its parts | the hook, the release of the part → the release of the type |
 
 **Code that is not known counts as reaching everything.** This is
 
 - a call of a function value or through an interface, and the release of a type of functions or of an interface,
-- the release of a `Task`, a `Sequence` or an `AsyncSequence`, and `await`, `for…of` and `for await` of one, because they run a body,
+- the release of a `Task`, a `Sequence`, an `AsyncSequence` or a class of a library, and `await`, `for…of` and `for await` of one, because they run a body,
 - a call of an external function or of a built-in operation with an input that contains a function or an interface value. The library or the operation can call it.
 
 So a function value and a slot of an interface always have the additional input. A declared function that becomes a value gets a small function of the backend in front, and its own body keeps its own answer.
@@ -66,13 +68,13 @@ So a function value and a slot of an interface always have the additional input.
 ## 3. What stays in its function
 
     export class Stays {
-        constructor(program: Program, bodies: BodyList, body: uint32);
+        constructor(body: Body);
         inside(operation: OperationId): boolean;
     }
 
 For a `ClosureBuild`, for an `InterfaceBuild` that owns its object, and for a `Call` whose result is a task or a sequence. `inside` means that one place in the storage of the running function is enough for the environment, the object or the frame:
 
-1. **It does not outlive the function.** Its value is only in slots of this body. It gets there by the operation itself, or by a `Write`, a `Move` or a `Widen` of the whole slot. Every other operation that takes it lets it leave: a return, a capture, a field, an element, an owned input of a call. So does a `Copy`, and a loan for change of the slot, because somebody could put it elsewhere. A loan for reading does not, because it ends before the slot does.
+1. **It does not outlive the function.** Its value is only in slots of this body. It gets there by the operation itself, or by a `Write`, a `Move` or a `Widen` of the whole slot. Every other operation that takes it lets it leave: a return, a capture, a field, an element, an owned input of a call. So does a `Copy`, and a loan for change of the slot that goes to somebody who could put it elsewhere. A loan for change does not count if it is only used to call the function value, or as the receiver of a function of the interface. A loan for reading does not either, because it ends before the slot does.
 2. **There is no second one at the same time.** The operation can run again only in a loop. Then every slot that holds the value lies in a scope inside of the innermost loop around the operation, so each round releases it before the next one.
 
 An `await` and the step of a loop take a task or a sequence and do not let it leave.
@@ -89,20 +91,20 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
 
 ## 4. Tasks and sequences
 
+    export function makerOf(rows: BodyRows, fillers: Fillers, slot: SlotId): OperationId | null;    // the only call that made what is in the slot
     export class Frames {
         constructor(program: Program, bodies: BodyList);
-        maker(body: uint32, slot: SlotId): OperationId | null;    // the only call that made what is in the slot
         inside(body: uint32, call: OperationId): boolean;         // the frame of the callee lies in the frame of the caller
         circle(body: uint32): uint32 | null;
     }
 
-`maker` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
+`makerOf` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
 
 `inside(call)` is true if all of this holds:
 
 1. The target is a known instance or a known arrow of this program.
 2. `Stays.inside(call)`.
-3. `maker` finds this call from every `await`, every step of a loop and every release that ends the value. So the caller always knows whose frame it is.
+3. `makerOf` finds this call from every `await`, every step of a loop and every release that ends the value. So the caller always knows whose frame it is.
 4. A task does not live across another suspension than its own `await`. Otherwise it has to go on alone while the caller waits for something else. A sequence runs only when it is asked, so this does not concern it.
 5. The caller and the callee are not in the same circle.
 
@@ -164,11 +166,20 @@ No operation of the language starts a thread. So a value can only get there thro
 
 `own` has one for each type for which the platform itself has something to do, such as an `Atomic` where nothing collects garbage. A function type releases what any arrow of this type owns, and an interface what any class behind it owns.
 
-**`group`** names the types whose releases can come back to each other, also through a function type, an interface or a `Shared`. The release of a value of such a type can be as deep as the data. `TypeContents.group` is another answer: it is about storage and follows no function, no interface and no hook.
+**`group`** names the types of which one can own another one of the same group at any depth. A chain of such values can be as long as the data, and [its release must not need a stack that grows with it](00-core-and-program.md#5-releases). `group` does not depend on `own` and not on `has`: on a platform without a garbage collector a chain without any cleanup method needs the storage of each part given back too. A backend leaves out the types that its platform releases itself.
+
+| Edge from a type to one that owns it | |
+| --- | --- |
+| a field, an arm, an element, a key, a value of an entry | also of a type without a `Cleanup` |
+| the value of a `Shared`, a `Mutex` or an `Atomic` | the last owner releases it |
+| the type of an owned capture | the function type of the arrow |
+| a class | each interface behind which a value of it is |
+
+A `Weak`, a loan and a guard own nothing. A `Task`, a `Sequence` and an `AsyncSequence` have no edge to what they give, because closing one is a call.
 
 ## 9. Interfaces of a library
 
-A class of the program can stand behind an interface that a target has described. `Delivery` gets the field `requirements`: for each of its functions the id under which the target has described this function of the interface, or null for an interface of the program (not written yet, about 25 lines in `program/instantiate` and core/delivery). The backend compares it with the function of the platform and does not depend on the order of the declarations.
+A class of the program can stand behind an interface that a target has described. `InterfaceLayout` gets the field `requirements`: for each function of the interface the id under which the target has described it, or null for an interface of the program. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations. (Not written yet, about 20 lines in `program/layouts` and core/layout.)
 
 ## 10. What is not answered
 
