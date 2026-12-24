@@ -3,7 +3,6 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { type Exit, Leave, ThrowExit } from "../core/control.js";
 import { Edge, wayClosed, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
-import type { OperationId } from "../core/operation.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import type { Delta } from "../flow/deltas.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -18,8 +17,11 @@ export class Passage implements ImplicitlyCopyable {
     readonly failing: boolean;
     // The body cannot go on, so no handler gets the error. The arrival at a loop ends this.
     readonly closing: boolean;
+    // It is both, because the finalizer that it leaves is walked for several edges at once. A handler gets the error of some.
+    readonly shared: boolean;
 
-    constructor(edge: Edge, exit: Exit | null, closing: boolean) {
+    constructor(edge: Edge, exit: Exit | null, closing: boolean, shared: boolean) {
+        this.shared = shared;
         this.edge = edge;
         this.exit = exit;
         this.failing = edge.way.same(wayFailed) || edge.way.same(wayReleased) || is<ThrowExit>(exit);
@@ -28,18 +30,19 @@ export class Passage implements ImplicitlyCopyable {
 
     // Whether an error of a release makes another edge.
     whole(): boolean { return !this.failing && !this.edge.way.same(wayClosed); }
+
+    // The same edge, out of a finalizer that runs because the body is closed. `others` is true if it can also run for another reason.
+    closed(others: boolean): Passage { return new Passage(this.edge, this.exit, true, others && (!this.closing || this.shared)); }
+
+    // A release that follows the edge has failed.
+    released(): Passage { return new Passage(new Edge(this.edge.operation, wayReleased), null, this.closing, this.shared); }
 }
 
 export function passage(body: Body, edge: Edge, closing: boolean): Passage {
-    if (!edge.way.same(wayLeft)) return new Passage(edge, null, closing || edge.way.same(wayClosed));
+    if (!edge.way.same(wayLeft)) return new Passage(edge, null, closing || edge.way.same(wayClosed), false);
     const operation = body.rows.operations.at(edge.operation).operation;
     if (!is<Leave>(operation)) throw new Error("Only a leave has this edge");
-    return new Passage(edge, operation.exit, closing);
-}
-
-// A release that follows the operation has failed.
-export function released(operation: OperationId, closing: boolean): Passage {
-    return new Passage(new Edge(operation, wayReleased), null, closing);
+    return new Passage(edge, operation.exit, closing, false);
 }
 
 // An edge at a protected region.
@@ -97,6 +100,8 @@ export class Waiting {
     results: IdList<Slot>;
     // The body is being closed on one of the edges.
     closing: boolean;
+    // It is not being closed on one of them.
+    going: boolean;
     work: uint32;
 
     constructor() {
@@ -105,6 +110,7 @@ export class Waiting {
         this.links = new Uint32Vector(0xffff_ffff);
         this.results = new IdList<Slot>();
         this.closing = false;
+        this.going = false;
         this.work = 0;
     }
 
@@ -141,6 +147,7 @@ export class Waiting {
         const position = rowCount(this.waits);
         const group = this.groupOf(wait, states);
         if (wait.departing.closing) this.closing = true;
+        else this.going = true;
         const slot = wait.departing.slot;
         if (slot !== null && !wait.departing.failing) this.name(slot);
         this.work += this.results.count();

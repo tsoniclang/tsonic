@@ -103,7 +103,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Move` | result, place | takes the value; the place is empty afterwards. If the place ends in an `ArmStep`, the place of the union is empty, also if it is a field of an object that keeps its other fields. | |
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. A target ignores it. | |
-| `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
+| `Write` | place, value: Taken, view | stores; verify says what happens to a previous value. `view` is what the checker knows of the type of that value, or null if it knows no more than the type of the place. Only verify reads it. An instance keeps the one of the template. | |
 | `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](03-ownership.md#accesses)). A target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
@@ -113,7 +113,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length, source, fails | continues only if the index is below the length. The source is the expression whose elements are counted, for the message if an instance has too few. | until proved in range |
 | `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
-| `Test` | result, place, arms, shape | is one of the arms active. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, an instance leaves it out ([part 5](05-generics.md)). | |
+| `Test` | result, place, arms, shape, view | is one of the arms active. `view` is what the checker knows of the type in the place, after the tests before this one. Only verify reads it, to know which arms are left. An instance keeps the one of the template, and a target ignores it, as for `Borrow`. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, an instance leaves it out ([part 5](05-generics.md)). | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
@@ -227,10 +227,53 @@ The `released` edge describes this. An operation has one if control continues no
 | Releases | State at the edge |
 | --- | --- |
 | at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
-| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. For a return, the root scope has one that releases only the result slot of this return, because nobody gets it. It runs after the list of the `left` edge. |
+| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. If it is a return, one scope has an exit that releases only the result slot of this return, because nobody gets it. [Below](#a-result-that-nobody-gets) is which one and when. |
 | of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
+
+### A result that nobody gets
+
+A return has stored its result, and then a release on its way out fails. The caller gets the error and not the result, so the result has to be released. It is released where the error stops:
+
+| Where the error goes | The scope of the exit `(return, released)` with the result slot | When it runs |
+| --- | --- | --- |
+| out of the body | the root scope | after the list of the `left` edge |
+| to a handler of the body, or it waits for a finalizer | the scope of the body of this region. If the return is written in its handler, the scope of the handler. | after the lists of all scopes that the return leaves inside of the region, and before the handler or the finalizer begins |
+
+    function f(): Item {
+        try {
+            const t = start();
+            return new Item(1);      // closing `t` fails: Item 1 is released now
+        } catch {
+            const m = new Item(2);   // and not after this one
+            return new Item(3);
+        }
+    }
+
+A return can have both exits, and more than one of the second kind, because another release can fail behind each region. On each path only the first of them releases it.
+
+A `return` in a finalizer can have both for another reason. The finalizer runs after an error of an `await`, and also when the body is closed there. An error of a release goes to the handler around in the first case, and passes it in the second one:
+
+    try {
+        try { await step(); }
+        finally { const t = start(); return new Item(1); }    // closing `t` fails
+    } catch { … }                                             // Item 1 is released before this
+
+What a target does with it, for every target the same:
+
+1. The exit belongs to its scope like any other one: a list of releases for the edge `(return, released)`. It is not in the list of the `left` edge. A target must not add it there, because on the way without an error the caller, or the finalizer that waits, still needs the value.
+2. The release of an exit inside of the body names a flag. The value can be gone already, because an inner region has released it. The target clears the flag with the release, as everywhere. The exit of the root scope has a flag only if the result can be lost further inside.
+3. The handler can store another result, and its release can fail again, and so on. The list for each return is the one of its own exits. A target that says with a variable which list applies has to set it before each release that can fail, also in a handler or a finalizer that a failed release has led to. It must not rely on what the variable had before the region.
+4. A target with `finally`, like .NET or JavaScript, runs the list between the cleanup of the scope and the handler of the region: in a `catch` around the cleanup that releases and throws the same error again. It cannot put it into the written handler, because that also gets other errors. If this release fails as well, its error goes on in place of the first one.
+5. A target with jumps or with results for errors, like Mojo or Rust, has a block on the edge from the failed release to the handler. It runs the rest of the lists of the scopes that are left, then this list, and then goes to the handler. The error of a later release takes the place of the earlier one here too.
+6. A target whose own language ends values at the end of a scope or after the last use must not do that with the result slot. The slot lives in the root scope, and only the exits of the core say when its value ends.
+
+The object of a constructor is no such result. It belongs to the constructor until this has returned, so it stays while the error is inside of the body, and the handler can go on with it.
+
+A value that has to be finished cannot be released, so there the return is FINISH02.
+
+### Which releases can fail
 
 A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `fails` of its body says it (section 6). A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 

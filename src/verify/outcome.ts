@@ -55,13 +55,13 @@ function callOutcome(course: Course, row: Call): Outcome {
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
-    if (is<Compute>(operation)) return new Outcome(true, computeFails(operation), true, false);
+    if (is<Compute>(operation)) return new Outcome(true, computeFails(operation) && !course.before(), true, false);
     if (is<Await>(operation)) {
         const task = operation.task;
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, true, settles, true);
     }
     if (is<Advance>(operation)) return new Outcome(true, true, true, operation.waits);
-    if (is<Split>(operation)) return new Outcome(true, operation.fails, true, false);
+    if (is<Split>(operation)) return new Outcome(true, operation.fails && !course.before(), true, false);
     return new Outcome(true, false, true, suspends(operation));
 }

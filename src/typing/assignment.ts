@@ -114,9 +114,10 @@ class Destined implements ImplicitlyCopyable {
         // The value was checked in any case, so that both errors are known.
         if (!this.allowed || !stored(context, rows, this.id, expression, reports)) return null;
         if (!this.initial && uncertain(context, left.type)) rows.replace(this.id);
+        const view = context.flow.current(rows, this.id);
         const fact = factAfter(context, rows, this.id, expression);
         context.flow.assign(rows, this.id, fact, context.bindings.syntax().span(this.target), reports);
-        return new Store(this.id, expression);
+        return new Store(this.id, expression, view);
     }
 }
 

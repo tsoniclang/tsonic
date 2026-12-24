@@ -41,7 +41,7 @@ State: built for JavaScript.
 
 A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
 
-**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again, in the notation that JavaScript has.
+**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again, in the notation that JavaScript has. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or has no `float32` of its own, brings its own code for it.
 
 **Building a long text.** `+=` in a loop can copy the text again and again on some platforms. A `string[]` with `join` adds up the sizes before it copies. There is no builder.
 

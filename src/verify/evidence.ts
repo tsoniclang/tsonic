@@ -34,27 +34,33 @@ export class LoanPosition implements ImplicitlyCopyable {
     // The release of the whole value runs a hook that can reach the loan.
     readonly cleanup: boolean;
     readonly depth: uint32;
+    // The type is open there, so a value can have a loan or not.
+    readonly open: boolean;
 
-    constructor(access: PassingMode, cleanup: boolean, depth: uint32) {
+    constructor(access: PassingMode, cleanup: boolean, depth: uint32, open: boolean) {
         this.access = access;
         this.cleanup = cleanup;
         this.depth = depth;
+        this.open = open;
     }
 }
 
 // What a declared origin says: a loan in the result depends on an input. `result` is a loan position of the result, or
-// null if the result is a loan itself. `source` is a loan position of the input, or null for its storage.
+// zero if the result is a loan itself. `source` is a loan position of the input, or null for its storage.
 export class OriginPromise implements ImplicitlyCopyable {
-    readonly result: uint32 | null;
+    readonly result: uint32;
     readonly input: uint32;
     readonly source: uint32 | null;
     readonly access: PassingMode;
+    // False if the result has the loan only with some type arguments.
+    readonly certain: boolean;
 
-    constructor(result: uint32 | null, input: uint32, source: uint32 | null, access: PassingMode) {
+    constructor(result: uint32, input: uint32, source: uint32 | null, access: PassingMode, certain: boolean) {
         this.result = result;
         this.input = input;
         this.source = source;
         this.access = access;
+        this.certain = certain;
     }
 }
 
@@ -96,7 +102,7 @@ export interface Evidence {
     declaration(name: Origin): Span;
     // Only the private root of an explicit request has no possible second invocation.
     singleUseRoot(): boolean;
-    // Null leaves both edges open for verification, including within a required operand.
+    // Null if the constant is no truth value, or if both edges stay open for verification, as within a required operand.
     truth(constant: ConstantId): boolean | null;
     index(constant: ConstantId): uint32 | null;
     // Whether this is the body of a `@finish` method, or of a `@drop` method.
@@ -146,6 +152,8 @@ export interface Evidence {
     loanCount(type: TypeId): uint32;
     loan(type: TypeId, position: uint32): LoanPosition;
     loanField(type: TypeId, position: uint32, depth: uint32): uint32;
+    // Whether only an instance knows which loans a caller has put into a value of the type.
+    openLoans(type: TypeId): boolean;
     // Whether what is in a value of the type can be there after every loan: an object with identity, shared storage, a guard.
     lasting(type: TypeId): boolean;
     // Whether a loan of the type `seen` can refer to a place of the type `place`, and where such places are in a value of

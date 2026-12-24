@@ -4,6 +4,7 @@ import type { OperationRow } from "../core/operation.js";
 import { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { conditionsOf } from "./conditions.js";
 import type { Course } from "./course.js";
 import { Forward } from "./forward.js";
 import { Ownership } from "./ownership.js";
@@ -15,9 +16,11 @@ import { Suppliers } from "./suppliers.js";
 // for all types, so it also gets where only such a way leads. Its findings do not count: an instance makes its own.
 // Null if the work is refused.
 export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
+    const conditions = conditionsOf(course, reports);
+    if (conditions === null) return null;
     const suppliers = new Suppliers(course.body);
-    let rule = new Ownership(course, suppliers);
-    let walk = new Forward<Subject, State>(course.body);
+    let rule = new Ownership(course, suppliers, conditions);
+    let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     let ways = new Ways();

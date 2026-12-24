@@ -75,7 +75,7 @@ export function build(client, known, body) {
         unpin: row => client.unpin(draft, row.from),
         lend: row => { place(row.from); client.lend(draft, row.to, row.access ?? "read"); },
         write: row => { place(row.to); client.write(draft, row.value); },
-        set: row => { place(row.to); client.setConstant(draft, 0); },
+        set: row => { place(row.to); client.setConstant(draft, 2); },
         test: row => { place(row.from); client.tests(draft, row.to); },
         begin: row => client.begin(draft, row.to),
         complete: row => client.complete(draft, row.to),

@@ -144,7 +144,9 @@ function shortest(interval: mut<Interval>): Shortest {
             digits.append(digit);
             continue;
         }
-        const up = high && (!low || compareWide(shiftLeftWide(interval.value, 1), interval.unit) >= 0);
+        // The nearer one of the two, and in the middle between them the even one.
+        const order = compareWide(shiftLeftWide(interval.value, 1), interval.unit);
+        const up = high && (!low || order > 0 || (order === 0 && (digit & 1) !== 0));
         digits.append(up ? digit + 1 : digit);
         return new Shortest(move(digits), point);
     }

@@ -23,6 +23,8 @@ export class Kind implements ImplicitlyCopyable {
     constructor(subject: Subject) { this.subject = subject; }
 
     numeric(): boolean { return is<NumericDomain>(this.subject); }
+    // A type parameter or its application. A value of any type can be there.
+    open(): boolean { return this.same(kindVariable) || this.same(kindApplication); }
     library(): boolean { return is<Library>(this.subject); }
 
     same(other: Kind): boolean {

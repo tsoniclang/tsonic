@@ -75,10 +75,10 @@ export function modeOf(content: string): PassingMode {
     return content === "mut" ? mutablePassing : ownedPassing;
 }
 
-export function addPromise(types: mut<Types>, instance: uint32, result: uint32 | null, input: uint32, source: uint32 | null, access: string): void {
+export function addPromise(types: mut<Types>, instance: uint32, result: uint32, input: uint32, source: uint32 | null, access: string): void {
     while (rowCount(types.promises) <= instance) appendRow(types.promises, createList<OriginPromise>());
     let rows: mut<List<OriginPromise>> = editRow(types.promises, instance);
-    appendRow(rows, new OriginPromise(result, input, source, modeOf(access)));
+    appendRow(rows, new OriginPromise(result, input, source, modeOf(access), true));
 }
 
 export function addType(types: mut<Types>, duty: string, array: boolean, trait: string): void {
@@ -140,7 +140,7 @@ export function typeAt(position: uint32): TypeId { return new Id<TypeRow>(positi
 export function at(node: uint32): Origin { return new Origin(new Id<Node>(node), roleWritten); }
 export function slotAt(position: uint32): SlotId { return new Id<Slot>(position); }
 
-// Constant 1 is true, every other constant is false.
+// Constant 1 is true, constant 0 is false, and every other constant is a number.
 export class Answers implements Evidence, SourceIndex {
     private readonly unit: UnitSource;
     private readonly types: borrow<Types, types>;
@@ -222,8 +222,10 @@ export class Answers implements Evidence, SourceIndex {
     loan(type: TypeId, position: uint32): LoanPosition {
         const found = waysOf(this.types, type);
         const way: borrow<Way> = rowAt(found, position);
-        return new LoanPosition(way.access, way.cleanup, way.steps.count());
+        return new LoanPosition(way.access, way.cleanup, way.steps.count(), false);
     }
+
+    openLoans(type: TypeId): boolean { return false; }
 
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
         const found = waysOf(this.types, type);
@@ -241,7 +243,7 @@ export class Answers implements Evidence, SourceIndex {
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing);
+        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing, true);
         if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
         return rowAt(rowAt(this.types.promises, target.position), position);
     }
@@ -284,6 +286,6 @@ export class Answers implements Evidence, SourceIndex {
     }
     singleUseRoot(): boolean { return false; }
 
-    truth(constant: ConstantId): boolean | null { return constant.position === yes; }
+    truth(constant: ConstantId): boolean | null { return constant.position > yes ? null : constant.position === yes; }
     location(span: Span): Location { return Location.source(span, this.unit, new Position(1, 1)); }
 }

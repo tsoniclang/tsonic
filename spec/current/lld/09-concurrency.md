@@ -13,7 +13,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | lowering/suspension | `Start`, `Await`, `Yield` and the form of a body | Rules |
 | lowering/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
 | verify/suspension | The third walk, for bodies with a suspension: values that live across one, and a suspension while the body is being closed | Loans |
-| verify/suppliers | The one body, or external operation, that a function slot is known to hold | |
+| verify/suppliers | The one body, or external operation, that a function slot is known to hold (section 4) | |
 | verify/fallible | Which releases of a body can end with an error, and at which scope and operation one does | Where the error goes |
 | verify/threads | What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer | Which types have the capability |
 | verify/callers | For each row the calls of it, for the two solvers that go from a body to its callers | |
@@ -105,7 +105,23 @@ FINISH02 needs no new code: an exit of the `closed` edge lists what is still own
     { const t = start(); }        // FINISH02: closing `t` can fail, and then `k` is lost
     move(k).end();
 
-0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. To know them, `scan` runs the rule for ownership without findings, but only for a body that can release a type whose release can fail ([part 8, section 5](08-failure.md#5-effects)). A cleanup method that itself releases something of this kind can fail without a written failure. Nobody knows this before `solve`. So if a body can release a type with cleanup methods, the rule runs once more with every one of them as one that can fail. If an error gets out then, the body fails as soon as one of these methods does. A body that catches the error, or that only passes the value on, does not depend on them.
+**What a function slot holds.** `verify/suppliers` answers for a slot which closure or function constant every call of it runs and every release of it ends. The answer holds for the whole body and not for a point in it, so it is only given if the slot never holds anything else. A slot can get a value in these ways, and there is an answer only if exactly one of them occurs, and only once in the text of the body:
+
+| Way | Counts as |
+| --- | --- |
+| an input, also the receiver, and a capture | a value that nobody here knows. It is there before the first operation, so a later assignment is always the second one. |
+| an operation that fills the slot as a whole, also in one branch or in a loop | one for each such operation |
+| an operation that takes a value apart, for a pattern, a list or a split | one for each of its slots. What a part holds is not known. |
+| a loan for change of the slot | any number |
+
+The one operation then has to be a closure, or a move, a copy, a loan or a write of a slot or a constant with an answer. A call, an `await`, an item of a loop and a place inside of something else, such as a field, an element or what a loan of an input refers to, have none. In a loop one operation can fill the slot many times. Each closure is then made by the same body, and its captures are slots with an answer of their own.
+
+    function swap(g: owned<() => void>): void { g = () => {}; }     // releases the function of the caller, so it can fail
+    go(g: owned<() => void>): void { g(); g = () => {}; }           // calls it, so it is tied to its thread
+
+Whoever needs an answer for a point in the body has to ask the walk and not this file. Without an answer the type decides: the call and the release of a function that nobody knows can do everything.
+
+0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. Both come from one walk along all edges ([part 8, section 5](08-failure.md#5-effects)): a `throw` in a handler that only a release leads to is a written failure. A body that catches the error of a release, or that only passes the value on, does not fail by it.
 
 The errors of a task or a sequence stay inside of it, so nothing of this passes from such a body to its callers.
 

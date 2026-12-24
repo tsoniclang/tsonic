@@ -1,10 +1,20 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { modes, programs as randomBodies } from "./bodies.mjs";
+import { programs as conditions, small } from "./conditions.mjs";
+import { programs as functionHolders } from "./function-holders.mjs";
+import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
+import { programs as knownArms } from "./known-arms.mjs";
+import { programs as led } from "./led.mjs";
 import { withLibrary } from "./library.mjs";
 import { programs as noOwner } from "./no-owner.mjs";
-import { check } from "./outcomes.mjs";
+import { programs as shapes } from "./open-shapes.mjs";
+import { programs as openTypes } from "./open-types.mjs";
+import { programs as openWays } from "./open-ways.mjs";
+import { programs as results } from "./results.mjs";
+import { agree, check, compare, cover, decide, outcome } from "./outcomes.mjs";
 import { programs as bodies } from "./thread-bodies.mjs";
 import { programs as threads } from "./threads.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
@@ -18,3 +28,58 @@ test("no container takes something to another thread that belongs to one", () =>
 test("no method of an object for another thread does what is tied to one", () => { assert.equal(check(bodies(), withLibrary), 462); });
 test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1140); });
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
+test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
+test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });
+test("a slot of an open type, or around a function, counts by its type", () => { assert.equal(check(functionHolders(), withLibrary), 2324); });
+test("a union has to be finished exactly where an arm is possible that needs it", () => { assert.deepEqual(decide(knownArms(4000), alone, ["FINISH02", "LOCAL01", "MOVE02"]), [1197, 2803]); });
+
+// These come in pairs too. With EVERY=1 a test takes all of them, which are many minutes. FROM is below EVERY and says which ones a
+// run takes. A backend runs those that are accepted.
+const some = usual => [Number(process.env.EVERY ?? usual), Number(process.env.FROM ?? 0)];
+const instances = row => [row.generic, row.written];
+
+test("a handler or a finalizer that only a failed release leads to counts like any other one", () => {
+    const { count, accepted } = agree(led(...some(61)), (text, row) => row.native ? withLibrary(text) : alone(text), row => [row.released, row.thrown]);
+    assert.ok(count > 1000 && accepted > 500, `${accepted} of ${count}`);
+});
+test("a generic function is accepted for a type that can fail if it is with the type written into it", () => {
+    const { count, accepted } = agree(openWays(...some(397)), alone, instances);
+    assert.ok(count > 100 && accepted > 100, `${accepted} of ${count}`);
+});
+test("what the error of a type parameter leads to is accepted like with the type written into it", () => {
+    const { count, accepted } = agree(shapes(...some(4)), alone, instances);
+    assert.ok(count > 400 && accepted > 400, `${accepted} of ${count}`);
+});
+test("a body can have several results that nobody gets", () => {
+    const refused = [];
+    for (const { name, text } of results(...some(61))) if (outcome(alone(text)) !== "accepted") refused.push(name);
+    assert.deepEqual(refused, []);
+});
+// One of so many conditions with up to three tests: STEP=1 for all of them.
+const step = Number(process.env.STEP ?? 61);
+test("a condition of up to three tests frees a way of the duty exactly if a table of its values does", () => {
+    const wrong = [];
+    for (const { name, typed, duty, possible } of small(step)) {
+        const wanted = possible ? "FINISH02" : "accepted", owes = outcome(alone(duty));
+        if (String(owes) !== wanted || (outcome(alone(typed)) === "accepted") !== !possible) wrong.push(`${name}: ${owes}`);
+    }
+    assert.deepEqual(wrong, []);
+});
+test("the frontend accepts every random body", () => {
+    const refused = [];
+    for (const mode of modes) for (const { source } of randomBodies(100, mode)) if (outcome(alone(source)) !== "accepted") refused.push(source);
+    assert.deepEqual(refused, []);
+});
+test("nothing is owed on a way of a condition exactly where the type says so", () => {
+    const wrong = [];
+    let free = 0, count = 0;
+    for (const { name, typed, duty, possible } of conditions(900)) {
+        const type = outcome(alone(typed)), owes = outcome(alone(duty)), clear = owes === "accepted";
+        count += 1;
+        if (clear) free += 1;
+        const sound = clear ? !possible : owes.every(code => code === "FINISH02");
+        if (clear !== (type === "accepted") || !sound) wrong.push(`${name}: ${type}, ${owes}`);
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(free > 300 && count - free > 300, `${free} of ${count}`);
+});

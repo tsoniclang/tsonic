@@ -410,6 +410,91 @@
           "calls": [{ "call": "throws", "with": [], "gives": 7 }, { "call": "plain", "with": [], "gives": 1 }]
         }
       ]
+    },
+    {
+      "rule": "a release can fail also if only the error of an open type leads to a hole before it",
+      "cases": [
+        {
+          "name": "end-of-a-scope-after-the-hole",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { try { { let x = new B(true); try { t = move(u); } catch (e) { take(move(x.a)); } } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "return-after-the-hole",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { try { let x = new B(true); try { t = move(u); } catch (e) { take(move(x.a)); } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "break-after-the-hole",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { try { while (true) { let x = new B(true); try { t = move(u); } catch (e) { take(move(x.a)); } break; } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "old-value-with-the-hole",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { let x = new B(true); try { try { t = move(u); } catch (e) { take(move(x.a)); } x = new B(false); return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "old-value-in-a-finalizer",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { let x = new B(true); try { try { try { t = move(u); } catch (e) { take(move(x.a)); } } finally { x = new B(false); } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        }
+      ]
     }
   ]
 }

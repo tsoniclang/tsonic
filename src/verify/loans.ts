@@ -13,12 +13,11 @@ import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
-import { isLoop, isResult, Slot, type SlotId } from "../core/slot.js";
+import { isResult, Slot, type SlotId } from "../core/slot.js";
 import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueLOAN02, issueLOCK02, issueORIGIN02, issueSUSPEND03 } from "../diagnostics/codes.js";
-import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
@@ -51,8 +50,6 @@ import { loansIn } from "./uses.js";
 import type { Departing } from "./waiting.js";
 import { Closing } from "./closing.js";
 import { Cells, loanCells } from "./inside.js";
-
-const countInstead = "A loop over items borrows them. Count with an index, or take the items out with pop() until it gives null.";
 
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
@@ -157,7 +154,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.drain(held);
         if (suspends(row)) {
             this.ledger.suspend(held, this.handover.crossings);
-            this.certain(issueSUSPEND03, operation);
+            this.blame.certain(this.ledger, issueSUSPEND03, operation);
         }
         return this.charge(operation, reports);
     }
@@ -274,18 +271,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             this.ledger.strike(held, rowAt(reach.ends, position), new Touch(changes, true, false));
         }
-        this.certain(issueLOAN02, operation);
-    }
-
-    // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
-    private certain(this: mut<Loans>, code: DiagnosticCode, operation: OperationId): void {
-        const site = spanOf(this.ledger, operation);
-        const waits = code.name === issueSUSPEND03.name;
-        for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
-            const holder = this.ledger.unlocked.at(position);
-            const advice = waits && isLoop(this.body.rows.slots.at(holder)) ? countInstead : null;
-            this.blame.add(Misuse.advised(code, site, declared(this.ledger, holder, site), advice));
-        }
+        this.blame.certain(this.ledger, issueLOAN02, operation);
     }
 
     // The whole of a slot without loans to which no loan refers.
@@ -357,7 +343,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const reach = this.go(held, row.place, operation);
         if (reach === null || this.refused) return;
         const support = hold(this.ledger, held, reach);
-        this.certain(issueLOAN02, operation);
+        this.blame.certain(this.ledger, issueLOAN02, operation);
         join(this.ledger, this.moved, 0, support);
     }
 
@@ -561,6 +547,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // The result was needed up to this point.
     abandon(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
         return !this.closing.abandon(this.ledger, this.blame, held, slot) || this.charge(edge.operation, reports);
+    }
+
+    lose(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        this.closing.lose(this.ledger, this.blame, held, slot, edge);
+        return this.charge(edge.operation, reports);
     }
 
     end(key: Id<Region>): OperationId | null {

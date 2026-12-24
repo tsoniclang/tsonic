@@ -6,7 +6,7 @@ import { Await, Start } from "../core/control.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { InputSlot, type Slot, type SlotId } from "../core/slot.js";
+import { InputSlot, isLoop, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Pin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
@@ -22,6 +22,7 @@ import { Endings, Search, Window } from "./uses.js";
 
 const readFirst = "Get this value in a statement before, and put it into a const.";
 const ownInput = "Write owned<T> for this input. Then the function has the value itself while it waits.";
+const countInstead = "A loop over items borrows them. Count with an index, or take the items out with pop() until it gives null.";
 const awaitFirst = "Await it in a statement before, and put the result into a const.";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
@@ -195,6 +196,17 @@ export class Blame {
             if (!this.use(ledger, held, cell, operation)) return false;
         }
         return true;
+    }
+
+    // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
+    certain(this: mut<Blame>, ledger: Ledger, code: DiagnosticCode, operation: OperationId): void {
+        const site = spanOf(ledger, operation);
+        const waits = code.name === issueSUSPEND03.name;
+        for (let position: uint32 = 0; position < ledger.unlocked.count(); position += 1) {
+            const holder = ledger.unlocked.at(position);
+            const advice = waits && isLoop(ledger.body.rows.slots.at(holder)) ? countInstead : null;
+            this.add(Misuse.advised(code, site, declared(ledger, holder, site), advice));
+        }
     }
 
     // The result has waited for a finalizer. What has broken one of its loans is a finding by itself.

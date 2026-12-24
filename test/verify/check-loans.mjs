@@ -10,7 +10,7 @@ export let client, types, effects;
 export async function start() {
     client = await compileChecker();
     types = describeLoans(client);
-    const summaries = client.createSummaries(30);
+    const summaries = client.createSummaries(30, types);
     for (let i = 0; i < 40; i += 1) client.declare(summaries, true, false);
     effects = client.solveAll(summaries);
 }

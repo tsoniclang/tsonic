@@ -29,12 +29,12 @@ test("an owned input forwards only its matching carried loan to each result fiel
     ]);
 });
 
-test("the receiver takes position zero and a result loan has no field position", () => {
+test("the receiver takes position zero and a result that is a loan has position zero", () => {
     const source = "class Cell { n:int32; constructor(){this.n=1;} " +
         "select(this:mut<Cell>, x:mut<int32>):mut<int32,this|x>{return x;} }";
     assert.deepEqual(inspect(source), [
-        [null, 0, null, true, false, []],
-        [null, 1, null, true, false, []],
+        [0, 0, null, true, false, []],
+        [0, 1, null, true, false, []],
     ]);
 });
 

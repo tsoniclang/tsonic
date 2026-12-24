@@ -39,11 +39,11 @@ function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const type = rows.slots.at(result).type;
     const steps = new Run<Step>(0, 0);
     if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)), false);
-    return new Write(rows.places.add(new Place(result, steps, type)), value);
+    return new Write(rows.places.add(new Place(result, steps, type)), value, null);
 }
 
 function operation(fields: SharedFields, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
-    if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
+    if (is<Write>(op)) return new Write(op.place, map.taken(op.value), op.view === null ? null : map.type(op.view));
     if (is<Call>(op)) return call(map, op, rows);
     if (is<Arithmetic>(op)) {
         const pair = new NumericOperation(op.operator, op.domain, op.policy);

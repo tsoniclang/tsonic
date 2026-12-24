@@ -8,7 +8,7 @@ import type { Bindings } from "../names/scopes.js";
 import { TypeBinder, typeSource } from "../names/symbol.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { classRole, contractInterface } from "../syntax/declaration-roles.js";
+import { contractInterface } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Field, TypeAlias } from "../syntax/declaration.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -210,8 +210,7 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
         if (!is<Field>(data)) continue;
         const owner = bindings.parent(id);
         if (owner === null || bindings.hasReferenceDecorator(owner)) continue;
-        const parent = syntax.production(bindings.definition(owner));
-        if (is<Aggregate>(parent) && classRole(parent.role)) discovery.visit(owner, data.annotation.of(node));
+        discovery.visit(owner, data.annotation.of(node));
     }
     return discovery.finish(bindings, layouts, reports);
 }

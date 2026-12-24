@@ -14,8 +14,9 @@ before(async () => {
         client.addType(types, duty, false, trait);
         for (const [type, content] of fields) client.addField(types, type, content);
     }
-    const summaries = client.createSummaries(10);
-    for (let i = 0; i < 20; i += 1) client.declare(summaries, true, false);
+    const summaries = client.createSummaries(10, types);
+    // Instance 9 never completes.
+    for (let i = 0; i < 20; i += 1) client.declare(summaries, i !== 9, false);
     effects = client.solveAll(summaries);
 });
 
@@ -230,6 +231,13 @@ test("a body is tied to its thread through the bodies that it calls, in any orde
     assert.deepEqual(group([closure, ...chain(11)]), []);
     // Two bodies that call each other.
     assert.deepEqual(group([closure, { id: 1, body: calls(2) }, { id: 2, body: calls(1) }], ["#0"]), []);
+});
+
+test("the last operation of a body is a call like the others", () => {
+    const last = { ...calls(9), open: true };
+    for (const [external, found] of [[1, []], [11, ["SEND01 s100 1"]]]) {
+        assert.deepEqual(group([{ id: "#0", body: last }, { id: 9, body: outside(external) }], ["#0"]), found);
+    }
 });
 
 test("a function can live across a suspension, also if what it calls is tied to its thread", () => {

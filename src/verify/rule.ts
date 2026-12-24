@@ -41,6 +41,9 @@ export interface Rule<K, V> {
     // Control leaves a finalizer by this edge, and the return that waits with this slot does not go on. `scope` contains the
     // protected region, and it is left next.
     abandon(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean;
+    // A release has failed after this return, and the error goes to a protected region of the body. So nobody gets the result in
+    // the slot. It ends after everything else in `scope`, which is the body or the handler of the region.
+    lose(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean;
     // How much the rule has recorded. A new round of a loop goes back to what was there at its start.
     mark(): uint32;
     rewind(this: mut<this>, mark: uint32): void;

@@ -23,12 +23,18 @@ class Positions {
     private readonly paths: List<LoanPath>;
     private readonly descriptions: List<LoanPosition>;
     private readonly hidden: List<TypeId | null>;
+    // The open types that can have the loan of each open position. None for any other position.
+    private readonly parts: List<IdList<TypeRow>>;
     private readonly offsets: Uint32Vector;
     private readonly fields: Uint32Vector;
     private readonly steps: PairIndex;
     private readonly leaves: PairIndex;
+    // The number of types that were visited for the open parts.
+    readonly work: uint32;
 
     constructor(bindings: Bindings, headers: Headers, type: TypeId, paths: owned<List<LoanPath>>) {
+        let parts = createList<IdList<TypeRow>>();
+        let work: uint32 = 0;
         let hidden = createList<TypeId | null>();
         let descriptions = createList<LoanPosition>();
         let offsets = new Uint32Vector(0xffff_ffff);
@@ -66,9 +72,15 @@ class Positions {
             }
             leaves.insert(prefix, 0, i);
             appendRow(hidden, inner);
-            appendRow(descriptions, new LoanPosition(new PassingMode(path.access), cleanup, path.fields.count()));
+            const open = path.shape.subtree();
+            let found = new IdList<TypeRow>();
+            if (open && inner !== null) work += openParts(headers, inner, found);
+            appendRow(parts, move(found));
+            appendRow(descriptions, new LoanPosition(new PassingMode(path.access), cleanup, path.fields.count(), open));
         }
         this.hidden = move(hidden);
+        this.parts = move(parts);
+        this.work = work;
         this.paths = move(paths);
         this.descriptions = move(descriptions);
         this.offsets = move(offsets);
@@ -82,7 +94,21 @@ class Positions {
         const row: LoanPosition = rowAt(this.descriptions, position);
         const hidden: TypeId | null = rowAt(this.hidden, position);
         if (hidden === null || !layouts.readsLoans(hidden)) return row;
-        return new LoanPosition(row.access, true, row.depth);
+        return new LoanPosition(row.access, true, row.depth, row.open);
+    }
+
+    open(position: uint32): boolean { return rowAt(this.descriptions, position).open; }
+
+    // Whether the result has a loan at its open position with all type arguments with which this position has one.
+    leads(position: uint32, result: Positions, target: uint32): boolean {
+        const from = rowAt(this.parts, position);
+        const to = rowAt(result.parts, target);
+        for (let i: uint32 = 0; i < from.count(); i += 1) {
+            let found = false;
+            for (let j: uint32 = 0; j < to.count(); j += 1) if (to.at(j).same(from.at(i))) found = true;
+            if (!found) return false;
+        }
+        return this.open(position);
     }
 
     field(position: uint32, depth: uint32): uint32 { return this.fields.at(this.offsets.at(position) + depth); }
@@ -156,8 +182,26 @@ function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null
     return inner;
 }
 
-// Which closed types hold a loan. The parts of a type are answered before it. Types that contain each other are answered
-// together, when the first of them that was begun is done.
+// Adds the type parameters, and their applications, whose values are somewhere in a value of this type. Gives the number of
+// visited types.
+function openParts(headers: Headers, root: TypeId, result: mut<IdList<TypeRow>>): uint32 {
+    let known = new PairIndex();
+    let pending = new IdList<TypeRow>();
+    pending.append(root);
+    while (pending.count() !== 0) {
+        const type = pending.pop();
+        if (known.insert(type.position, 0, 0) !== null) continue;
+        if (headers.types().kind(type).open()) result.append(type);
+        for (let position: uint32 = 0; position < partCount(headers, type); position += 1) {
+            const part = partOf(headers, type, position);
+            if (part !== null) pending.append(part);
+        }
+    }
+    return known.count();
+}
+
+// Which types hold a loan. An open type can hold one. The parts of a type are answered before it. Types that contain each other
+// are answered together, when the first of them that was begun is done.
 class Holders {
     // The row of each type that was begun, in this order.
     private rows: PairIndex;
@@ -220,7 +264,7 @@ class Holders {
     // Whether a part is known to hold a loan. Adds the parts that are not begun.
     private decide(this: mut<Holders>, headers: Headers, type: TypeId, row: uint32, count: uint32, pending: mut<IdList<TypeRow>>): boolean {
         const kind = headers.types().kind(type);
-        if (kind.same(kindCallable) || kind.same(kindInterface)) return true;
+        if (kind.same(kindCallable) || kind.same(kindInterface) || kind.open()) return true;
         for (let position: uint32 = 0; position < count; position += 1) {
             const part = partOf(headers, type, position);
             if (part === null) return true;
@@ -258,15 +302,17 @@ export class Loans {
             return true;
         }
         const types = headers.types();
-        const paths = expandOrigins(types, type, false, reports, site);
+        const paths = expandOrigins(types, type, true, reports, site);
         if (paths === null) {
             if (reports.stopped()) return false;
-            throw new Error("Missing loan paths for closed type");
+            throw new Error("Missing loan paths of a type");
         }
         if (rowCount(paths) === 0) throw new Error("Expected a loan in the type");
         if (!reports.admitWork(chargePublication, rowCount(paths), site)) return false;
+        const positions = new Positions(bindings, headers, type, move(paths));
+        if (positions.work !== 0 && !reports.admitWork(chargeSubstitution, positions.work, site)) return false;
         this.lookup.insert(type.position, 0, rowCount(this.stored) + 1);
-        appendRow(this.stored, new Positions(bindings, headers, type, move(paths)));
+        appendRow(this.stored, move(positions));
         return true;
     }
 
@@ -274,6 +320,13 @@ export class Loans {
         const row = this.lookup.lookup(type.position, 0);
         if (row === null) throw new Error("Nobody has asked which loans the type has");
         return row === 0 ? 0 : rowAt(this.stored, row - 1).count();
+    }
+
+    // Whether every loan of such a value is one of an open type.
+    open(type: TypeId): boolean {
+        const count = this.count(type);
+        for (let position: uint32 = 0; position < count; position += 1) if (!this.at(type).open(position)) return false;
+        return count !== 0;
     }
 
     at(type: TypeId): borrow<Positions, this> {

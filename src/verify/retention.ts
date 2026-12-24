@@ -211,7 +211,7 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
 export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId | ExternalId, type: TypeId, site: Span): void {
     for (let position: uint32 = 0; position < evidence.inputCount(type); position += 1) {
         const input = evidence.input(type, position);
-        if (evidence.loanCount(input.type) === 0) continue;
+        if (evidence.loanCount(input.type) === 0 || evidence.openLoans(input.type)) continue;
         if (input.access.owned() && !covered(evidence, null, type, position, input.type)) continue;
         const misuse = Misuse.plain(issueORIGIN02, site, evidence.parameter(body, position));
         if (!is<Id<ExternalKey>>(body)) {

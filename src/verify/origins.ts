@@ -68,8 +68,7 @@ export class Origins {
         const base = ledger.storage.slot(result);
         for (let position: uint32 = 0; position < ledger.evidence.ownPromiseCount(); position += 1) {
             const row = ledger.evidence.ownPromise(position);
-            const target = row.result;
-            const cell = target === null ? ledger.storage.cell(base) : ledger.storage.position(base, slot.type, target);
+            const cell = slot.content.owned() ? ledger.storage.position(base, slot.type, row.result) : ledger.storage.cell(base);
             const input = ledger.body.rows.pool.at(ledger.body.inputs, row.input);
             const region = provided(ledger, input, row.source);
             appendRow(rows, new Allowed(cell, region));

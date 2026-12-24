@@ -203,7 +203,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.recording = everything;
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = new Id<Slot>(position);
-            const releases = records.subjects.duty(records.subjects.slot(id)).same(dutyRelease);
+            const releases = records.subjects.lenient(records.subjects.slot(id)).same(dutyRelease);
             this.listed.append(0);
             const row = course.body.rows.slots.at(id);
             this.needed.append(!is<CaptureSlot>(row.role) && (releases || row.name === null) ? 1 : 0);
@@ -375,6 +375,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
 
     // The result that has waited is not needed any more.
     abandon(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        facts.set(slot, null);
+        return true;
+    }
+
+    lose(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
         facts.set(slot, null);
         return true;
     }

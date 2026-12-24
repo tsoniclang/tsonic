@@ -201,12 +201,12 @@ export function receives(draft: mut<Draft>, result: uint32, content: string): vo
 
 export function write(draft: mut<Draft>, value: uint32): void {
     const to = current(draft);
-    draft.add(new Write(to, slotAt(value)));
+    draft.add(new Write(to, slotAt(value), null));
 }
 
 export function setConstant(draft: mut<Draft>, constant: uint32): void {
     const to = current(draft);
-    draft.add(new Write(to, new Id<Constant>(constant)));
+    draft.add(new Write(to, new Id<Constant>(constant), null));
 }
 
 export function begin(draft: mut<Draft>, object: uint32): void {
@@ -225,7 +225,8 @@ export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint
 
 export function tests(draft: mut<Draft>, result: uint32): void {
     const from = current(draft);
-    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null));
+    const view = draft.builder.rows.places.at(from).type;
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null, view));
 }
 
 export function pass(draft: mut<Draft>, slot: uint32): void {

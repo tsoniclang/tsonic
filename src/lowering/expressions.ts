@@ -223,7 +223,7 @@ class Expressions {
         if (slot !== null && check.known === null && !indexed(frame, rows, leaf)) {
             const place = projected(frame, rows, leaf, slot, false);
             const row = rows.expressions.at(visit.id);
-            const value = test(frame, rows.expressions.at(leaf).node, check, place);
+            const value = test(frame, rows.expressions.at(leaf), check, place);
             this.put(deliver(frame, row.node, value, visit.mode));
             return;
         }

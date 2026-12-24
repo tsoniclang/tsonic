@@ -113,9 +113,7 @@
             "export function run(w: owned<Work | File | null>): void { if (is<Work>(w)) move(w).end(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 232, "end": 233, "related": [{ "at": "w: owned<Work | File | null>", "start": 162, "end": 190 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "two-classes-that-have-to-be-finished",
@@ -236,9 +234,7 @@
             "export function run(w: owned<Work | null>, b: boolean): void { if (w === null && b) return; if (w !== null) move(w).end(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "return;", "start": 156, "end": 163, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "overwritten-while-empty",
@@ -304,6 +300,35 @@
           "library": true,
           "refused": [
             { "code": "ACCESS03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "new View(n)", "start": 224, "end": 235 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a test decides only the choice that asks for its answer",
+      "cases": [
+        {
+          "name": "a-constant-choice-in-a-list-after-a-test",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "function fail(): boolean { throw new Error(\"x\"); }",
+            "export function run(x: owned<R | null>): void { const all = [x === null, true ? fail() : true]; if (x !== null) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "fail()", "start": 197, "end": 203, "related": [{ "at": "x: owned<R | null>", "start": 137, "end": 155 }] }
+          ]
+        },
+        {
+          "name": "a-constant-choice-that-a-test-is-compared-with",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "function fail(): boolean { throw new Error(\"x\"); }",
+            "export function run(x: owned<R | null>): boolean { const same = (x === null) === (true && fail()); if (x !== null) move(x).end(); return same; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "fail()", "start": 207, "end": 213, "related": [{ "at": "x: owned<R | null>", "start": 137, "end": 155 }] }
           ]
         }
       ]
