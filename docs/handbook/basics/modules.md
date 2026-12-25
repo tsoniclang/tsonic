@@ -62,7 +62,7 @@ export function count(): int32 {
 
 ```errors
 let calls: int32 = 0;
-^ SYN06 in Declaration found let This is not part of the language here. A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.
+^ SYN06 in Declaration found let This is not part of the language here. A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function.
 ```
 
 There are no variables of a module, only constants. Their values are worked out by the compiler, so nothing runs when a module is loaded, and it does not matter in which order modules are imported. Two modules can import each other.

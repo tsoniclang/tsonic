@@ -242,7 +242,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | --- | --- | --- |
 | `HeaderTasks.declare`, `HeaderTasks.collect` | all declarations | the header of the made function |
 | `Order.headers` | all tasks, then `validate` | the new tasks alone |
-| `Applications.check`, `HeaderTasks.shapes` | all applications of types, then the table is closed | the new applications alone |
+| `HeaderTasks.settle`, `Applications.check`, `HeaderTasks.shapes` | all applications of types, then the table is closed | the new applications alone |
 
 `HeaderTasks.settle` does what the last column says, for one group of new rows. It asks the facts about classes that the project has: their bounds, claims, capabilities, storage and layouts. It does the values that the rows need, their bounds, their shapes, and the requirements that wait for them, in this order. The rows of a text are in no other group, and a finding of an earlier group is not reported again.
 
@@ -286,7 +286,7 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 | Function |
 | --- |
-| `bindProject`, `HeaderTasks.constructor`, `HeaderTasks.extend`, `HeaderTasks.taskCount`, `HeaderTasks.argumentCount`, `HeaderTasks.applicationCount` |
+| `bindProject`, `HeaderTasks.constructor`, `HeaderTasks.extend`, `HeaderTasks.taskCount`, `HeaderTasks.argumentCount`, `Execution.start` |
 
 Tables with a row for each type are not in the list. Types are made at all times, also after all headers are there, so each of these tables has to grow already. The layout, the origins and the hook of a type are asked for when an instance needs it, for a text as for every other body.
 
