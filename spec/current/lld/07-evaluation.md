@@ -11,31 +11,31 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/account | `Account`: steps, frames and bytes, used and allowed | diagnostics |
 | evaluate/state/value | the unions `Value` and `Location`, `Cell` | storage |
 | evaluate/state/source | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
+| evaluate/state/entries | the numbers of keys, and where the entry with a key is | the values of the entries |
 | evaluate/state/memory | objects, their cells, filled arrays, objects that grow | meaning of a type |
-| evaluate/state/constants | constant to value, copy of a value, zero value of a type | |
 | evaluate/state/outcome | the union `Outcome`, `Trail` | |
+| evaluate/state/frame | `Frame`: one running body with its slots and the ownership of captures | control |
+| evaluate/state/constants | constant to value, copy of a value, zero value of a type | |
 | evaluate/control/result | the result of an evaluation as constants | |
-| evaluate/state/frame | `Frame`: one running body with its slots | control |
 | evaluate/state/flags | for each body, which flags an edge changes and which flags belong to a scope. The flags of the running bodies. | |
 | evaluate/state/activity | the unions `Activity` and `Goal`, `Departure` | |
 | evaluate/state/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/state/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
 | evaluate/operations/transfer | `Move`, `Copy`, `Borrow`, `Write`, `replace value` | releases |
 | evaluate/operations/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
-| evaluate/operations/build | `Begin` to `Widen` | |
-| evaluate/state/entries | the numbers of keys, and where the entry with a key is | the values of the entries |
-| evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/lists | the operations of a list, and the release of its elements one by one | releasing one element |
-| evaluate/operations/texts | the operations of a text and a position, and joining | how a number is written |
+| evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/digits | a number as text, with the fewest digits | texts of other values |
-| evaluate/operations/letters | a text in upper or lower case | which letters change |
 | evaluate/operations/letter-rows | which letters change, and what decides about the last `Σ` of a word, for Unicode 17.0. `scripts/letters.mjs` writes this file. | |
+| evaluate/operations/letters | a text in upper or lower case | which letters change |
+| evaluate/operations/texts | the operations of a text and a position, and joining | how a number is written |
+| evaluate/operations/build | `Begin` to `Widen` | |
 | evaluate/control/call | targets, entering and leaving a frame | |
 | evaluate/control/release | release steps, hooks and parts | deciding what is released |
 | evaluate/control/control | blocks, scopes, loops, protected regions, and a departure on its way | |
 | evaluate/control/run | the loop, what an operation needs, the result | |
 
-A file imports only files above it.
+Within the interpreter a file imports only files above it. Two files have their entries in other chapters. In this order, `evaluate/operations/describe` ([part 22](22-ast.md)) comes after `texts` and before `build`. `evaluate/operations/parts` ([part 20](20-records-and-patterns.md)) comes after `lists` and before `run`.
 
 ## 2. Position in the compiler
 
@@ -200,7 +200,11 @@ An error in a release does not end the list. The rest runs, and then the departu
 - **To a constant.** Scalars, texts, absence, regular expressions, arrays, records and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
 - An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7). How the array was made does not matter.
 - **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
-- **Copy** makes new objects for everything inside. Texts, functions without an owned capture and loans are the same value again.
+- **Copy** makes new objects for everything inside. Texts, errors, functions without an owned capture and loans are the same value again. An error holds an immutable fault, text and trail. Throwing it for the first time makes a new value with the trail. The writer still refuses an error as constant data.
+
+The private return of a request can copy a projection, as in `comptime(make()[0])`. At an ordinary transfer typing requires a move or a grant to copy. The private return has to try the active value, including the selected arm of a union. If the copy meets an interface value that owns its object or a function with an owned capture, it stops before installing the result. Repeating either would give two owners the same storage. If cleanup failed on return, both the source and [the result that nobody gets](00-core-and-program.md#a-result-that-nobody-gets) would release it.
+
+`copyOf` gives a cell on success, `Prohibited` without a trail for such an owner, or null only if the account ran out. In the last case the machine gives `Refused`. The copy precedes the `Leave` that starts cleanup, so a prohibited copy gives CONST03 at the request even if a cleanup method would have thrown. A copy that succeeds lets the return and its cleanup run.
 
 ## 7. What may not run
 
