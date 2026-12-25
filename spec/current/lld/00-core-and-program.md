@@ -28,7 +28,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
 | core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
-| core/bodies/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
+| core/bodies/inputs | the slots that an operation reads, in order, individually or as one run per operation of a body, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
 | core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/bodies/edge | `Edge { operation, way }` | |
 | core/bodies/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
@@ -336,8 +336,8 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `replaced(write)` | first store, or the list of releases for the previous value |
 | `ends.at(slot)` | the known supplier of a function with a nonthrowing release, or null |
 | `flags()` | all flags with the edges that set and clear them |
-| `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
-| `fails` of the body | can a call of this body end with an error, of an operation or of a release. It is the answer that gives each call of the body its error edge. The errors of a task or a sequence stay inside. |
+| `fails(operation)` | a boolean. Can this operation leave through the error edge, with the effects of the called function included? An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
+| `fails` of the body | The [fixed point of part 8](08-failure.md) distinguishes no escaping error, an error only from a release, and an error from a written operation as well. The last two give the published boolean `fails` and give a call its error edge. The errors of a task or a sequence stay inside. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
 | `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)) |

@@ -48,6 +48,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 **What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions, and `openLoans(type)`, whether only an instance knows which loans a caller has put into such a value; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
+**Inputs of operations.** Each `Course` reads the slots of each operation once with `core/bodies/inputs`. Each operation has a run in one list, in evaluation order, including repeated slots and the same indications of a taken value and of an address as in a single read. Conditions, ownership, loans, suspension and their findings read these runs by operation id. They last only for that walk. A reader of individual operations reuses its working list.
+
 **The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
 **Work of the rule for owners.** The walk charges one unit for each visit of an operation, and one for each scope that an edge leaves. The rule charges the rest, one unit for each subject that it looks at or changes:
@@ -222,6 +224,8 @@ The result slot that a `ReturnExit` names has no release on this edge: the calle
 
 A value that must be finished has no release. If a slot of such a type is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot.
 
+**Lists by scope.** Count the slots of each scope and lay their runs side by side. Fill each run in release order and record each slot’s rank in it. Filter these runs in order for the owners and for the slots whose release uses loans. Each of those lists also has one run per scope, possibly empty. A scope needs a chain of contributions only from its first pending owner.
+
 **Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/releases/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
 
 1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those that have a value and contribute nothing, as a result that is given to the caller, and those whose contribution depends on the edge or is a finding: a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
@@ -339,6 +343,8 @@ The fact of a cell is a `Support { entries, breaks }`.
 - `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
 Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Entries with the same region and the same access are one entry, whose set is the union of their sets: a broken way breaks the loan, whichever way it is. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
+
+The pairs whose cells can outlive their root are linked by the scope of the root, in the order in which they were found. Empty scopes need no separate list. To follow a loan, check the loans of a place or install a result, gather cells into working lists of the walk and use them before the next gathering. Keep their order and repetitions, including those of several positions in one cell. The same visits count towards the work of the operation.
 
 Most uses find nothing broken. `verify/places/access` keeps a list of the cells in open scopes whose loans have been broken. If none of them is broken now, a use ends there. Otherwise the use follows the sets, each cell once, and looks for the nearest cause only if it has reached a broken loan.
 
