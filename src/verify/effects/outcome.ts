@@ -53,7 +53,10 @@ function callOutcome(course: Course, row: Call): Outcome {
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body), false);
     if (is<EvaluationTarget>(target)) return completes;
-    if (is<BuiltInTarget>(target)) return continuing(target.operation.fails(row.inputs.count));
+    if (is<BuiltInTarget>(target)) {
+        const fails = target.operation.fails(row.inputs.count);
+        return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false, false);
+    }
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
