@@ -295,7 +295,9 @@ class Providers {
         if (!named && added === 0 && path.access.value()) return true;
         if (added !== 0 && (named || added === 1)) return true;
         const related = is<Constructor>(syntax.production(signature)) ? syntax.span(definitionName(syntax, signature)) : null;
-        const advice = added === 0 ? noInput : this.canKeep(path) ? `${several} If it keeps the value, take the input as owned<T>.` : several;
+        let advice = several;
+        if (added === 0) advice = noInput;
+        else if (this.canKeep(path)) advice = `${several} If it keeps the value, take the input as owned<T>.`;
         reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), related, advice));
         return false;
     }
