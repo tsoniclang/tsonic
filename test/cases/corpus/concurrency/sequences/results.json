@@ -5,14 +5,16 @@
       "cases": [
         {
           "name": "sequence-items-and-owners",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
             "    constructor(n: int32) { this.id = n; }",
             "    @drop dispose(this: mut<Token>): void { note(this.id); }",
             "}",
-            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
             "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "export async function* numbers(count: owned<int32>): AsyncSequence<int32> {",
             "    const held = new Token(100);",
@@ -65,14 +67,16 @@
       "cases": [
         {
           "name": "delivery-of-first-item",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
             "    constructor(n: int32) { this.id = n; }",
             "    @drop dispose(this: mut<Token>): void { note(this.id); }",
             "}",
-            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
             "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "export async function* tokens(): AsyncSequence<Token> { yield new Token(await step(1)); yield new Token(2); }",
             "export async function first(): Task<int32> {",
@@ -151,14 +155,16 @@
       "cases": [
         {
           "name": "closing-waiting-body",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
             "    constructor(n: int32) { this.id = n; }",
             "    @drop dispose(this: mut<Token>): void { note(this.id); }",
             "}",
-            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
             "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "async function* tokens(): AsyncSequence<int32> { const held = new Token(1); try { yield await step(1); } finally { note(2); } }",
             "export async function consumer(): Task<int32> {",
@@ -257,14 +263,16 @@
       "cases": [
         {
           "name": "abandoned-inputs",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
             "    constructor(n: int32) { this.id = n; }",
             "    @drop dispose(this: mut<Token>): void { note(this.id); }",
             "}",
-            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
             "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "async function use(call: (n: owned<int32>, first: owned<Token>, second: owned<Token>) => Task<int32>): Task<int32> { return await call(1, new Token(4), new Token(5)); }",
             "export async function short(fails: owned<boolean>): Task<int32> { return await use(async n => { const own = new Token(3); if (fails) await fail(2); return await step(n) + own.id; }); }",

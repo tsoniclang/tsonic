@@ -187,6 +187,7 @@ const left = [
     ["A generator runs only at run time.", [
         "loops/sequences:a-conditional-sequence",
         "loops/sequences:yield-star-passes-all-recursive-items",
+        "concurrency/sequences/close-at-loop",
         "concurrency/sequences/close-at-yield:generator-consumes-input-and-releases-on-close-paths",
         "concurrency/sequences/close-at-yield:closed-guard-precedes-yield-and-reacquires",
         "concurrency/sequences/close-at-yield:generator-close-unwinds-entered-scopes-in-order",

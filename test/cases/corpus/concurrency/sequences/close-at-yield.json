@@ -61,7 +61,9 @@
       "cases": [
         {
           "name": "suspended-parent-cancellation-and-delivery",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
@@ -72,6 +74,7 @@
             "export function end(owner: owned<Token>): void {}",
             "async function child(t: owned<Token>): Task<Token> {",
             "    note(1);",
+            "    await later();",
             "    return move(t);",
             "}",
             "export async function outer(v: owned<Token>): Task<int32> {",
@@ -115,7 +118,9 @@
       "cases": [
         {
           "name": "borrowed-prefix-movable-state-and-task-failures",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
@@ -124,7 +129,7 @@
             "}",
             "export function make(n: int32): Token { return new Token(n); }",
             "export function end(owner: owned<Token>): void {}",
-            "async function compute(n: owned<int32>): Task<int32> { return 42 / n; }",
+            "async function compute(n: owned<int32>): Task<int32> { await later(); return 42 / n; }",
             "export async function read(t: Token, n: owned<int32>): Task<int32> {",
             "    const id = t.id;",
             "    const held = new Token(2);",
@@ -185,7 +190,9 @@
       "cases": [
         {
           "name": "moved-closure-carries-state-until-delivery-or-cancel",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "class Token {",
             "    id: int32;",
@@ -195,7 +202,7 @@
             "export function make(n: int32): Token { return new Token(n); }",
             "export function end(owner: owned<Token>): void {}",
             "function read(t:Token):int32 { return t.id; }",
-            "async function step():Task<int32> { return 2; }",
+            "async function step():Task<int32> { await later(); return 2; }",
             "export async function run(t:owned<Token>):Task<int32> {",
             "    const cb = move(():int32 => read(t));",
             "    const n = await step();",

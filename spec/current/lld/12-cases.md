@@ -272,7 +272,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `concurrency/async` | `arrows.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json` |
 | `concurrency/guards` | `guarded-values.json`, `lifetime.json`, `locks.json`, `owners-and-guards.json`, `resource-grants.json`, `storage-operands.json` |
 | `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
-| `concurrency/sequences` | `close-at-yield.json`, `results-without-values.json`, `results.json`, `traversal.json` |
+| `concurrency/sequences` | `close-at-loop.json`, `close-at-yield.json`, `results-without-values.json`, `results.json`, `traversal.json` |
 | `concurrency/threads` | `atomic-domains.json`, `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json`, `weak-after-release.json` |
 | `concurrency/waiting` | `loans.json`, `loops.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
 | `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
