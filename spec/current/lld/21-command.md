@@ -53,6 +53,8 @@ A line begins with the path from the folder of the command, then the line and th
 
 A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count. A place in a text of `code` is shown as in a finding: the place of the `code`, and below it the text with a mark.
 
+For CONST04 the reason after the sentence is the message of the error. Show an empty message as `""`. Show control characters as in an excerpt of a generated text, so that a message stays on one line. The frontend has already bounded the message and chosen the place.
+
 **Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |

@@ -105,10 +105,12 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | Row | Fields |
 | --- | --- |
 | `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or the message of the error for CONST04, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
 | `SiteRow` | instance, module, path, line, column, start, end, text: `TextRow` or null. For a place in a text of `code`, the others are the place of the `code` |
 | `TextRow` | text: the whole text of the `code`, start, end: the place in it. `end` is the first position behind it. |
 | `ApplicationRow` | name: the function with its closed types, site: `SiteRow` of the call |
+
+For CONST04, `actual` is the fault name. `reason` is the message, including an empty string. A program can build a very long message. Keep the first 120 Unicode scalars and append `…` only if there are more. Keep control characters as they stand. The primary place and the order of the related places follow [part 7](07-evaluation.md).
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, text, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. `text` is a `TextRow` as in `SiteRow`, for a place in a text of `code`. |
 
