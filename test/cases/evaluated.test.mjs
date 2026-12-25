@@ -150,6 +150,7 @@ const left = [
         "concurrency/threads/transfer-bounds:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "loans/origins/places:no-place-in-the-input-has-the-type-of-the-returned-loan",
         "ownership/transfers/open-ownership:release-instance-decides-fail-observable",
         "failure/releases/automatic:clear-a-recursive-node-and-its-part-in-both-orders",
         "generics/instances/endless-types:finite-recursive-type-fixed-argument-observable",

@@ -208,33 +208,30 @@ class Parser {
         return (external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
     }
 
+    // A contextual name in an input or type argument can look like a declaration keyword.
+    private beginsItem(this: mut<Parser>): boolean {
+        const kind = this.scanner.kind();
+        if (kind.same(tokenExport) || kind.same(tokenFunction) || kind.same(tokenAt) || keyword(this.scanner, "const")
+            || keyword(this.scanner, "import") || keyword(this.scanner, "class")) return true;
+        if (!keyword(this.scanner, "type") && !keyword(this.scanner, "interface") && !keyword(this.scanner, "async")
+            && !keyword(this.scanner, "declare")) return false;
+        const next = this.scanner.followingWord();
+        return next !== null && !next.lineBefore && word(next.terminal);
+    }
+
     // A closing brace can still be followed by the path of an import or export.
     // Resume only at a declaration start or after a top-level semicolon.
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
         this.scanner.leaveTemplates();
-        let depth = this.scanner.braces;
         let skim = new Skim(false);
-        while (true) {
+        while (!this.scanner.kind().same(tokenEnd)) {
+            if (this.scanner.braces === 0) {
+                if (this.beginsItem()) return true;
+                if (this.scanner.kind().same(tokenSemicolon)) return this.scanner.scan(reports);
+            }
             skim.pass(this.scanner);
-            const kind = this.scanner.kind();
-            if (kind.same(tokenEnd)) return false;
-            if (depth === 0 && (keyword(this.scanner, "const") || kind.same(tokenExport) || kind.same(tokenFunction)
-                || keyword(this.scanner, "type")
-                || kind.same(tokenAt) || keyword(this.scanner, "async") || keyword(this.scanner, "declare")
-                || keyword(this.scanner, "import") || keyword(this.scanner, "class") || keyword(this.scanner, "interface"))) return true;
-            if (depth === 0 && kind.same(tokenSemicolon)) return this.scanner.scan(reports);
-            if (kind.same(tokenLBrace)) depth += 1;
-            if (kind.same(tokenRBrace) && depth > 0) depth -= 1;
             if (!this.scanner.scan(reports)) return false;
         }
+        return false;
     }
-}
-
-export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
-    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
-    let cursor = new SourceCursor(unit.text());
-    const rows = new Parser(unit, cursor).parse(move(unit), reports);
-    if (rows === null) return null;
-    while (cursor.read() !== null) continue;
-    return new ParsedFile(move(rows), move(cursor));
 }

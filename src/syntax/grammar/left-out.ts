@@ -36,19 +36,23 @@ function ofOperator(scanner: Scanner): string | null {
 }
 
 // Signs that are read as one token and have no meaning.
-function ofSign(scanner: Scanner, production: Production): string | null {
+function ofSign(scanner: Scanner, production: Production, expected: Expectation | null): string | null {
+    if (production === "Class" && expected === null && scanner.wordIs("#")) return "Write private before the name.";
+    // A comparison needs a left operand. The end of a name or a type supplies none.
+    if (production === "Parameters" || production === "Class" || production === "Interface" || production === "TypeAlias"
+        || production === "ModuleList" || production === "Declaration") return null;
+    if (expected !== "RParen" && expected !== "RBracket" && expected !== "Colon" && expected !== "Semicolon") return null;
     if (scanner.wordIs("==")) return "Write ===. Both sides have the same type.";
-    if (scanner.wordIs("!=")) return "Write !==. Both sides have the same type.";
-    return production === "Class" && scanner.wordIs("#") ? "Write private before the name." : null;
+    return scanner.wordIs("!=") ? "Write !==. Both sides have the same type." : null;
 }
 
 // An assignment in the place of a value.
 function assigns(kind: Terminal): boolean { return assignment(kind) !== null || stepping(kind) !== null; }
 
 // For a token that the grammar does not know at this place.
-export function refusedForm(scanner: Scanner, production: Production): string | null {
+export function refusedForm(scanner: Scanner, production: Production, expected: Expectation | null): string | null {
     const kind = scanner.kind();
-    if (kind.same(tokenOther)) return ofSign(scanner, production);
+    if (kind.same(tokenOther)) return ofSign(scanner, production, expected);
     if (kind.same(tokenPower)) return "Say what the sign belongs to: (-a) ** b, or -(a ** b).";
     if (production === "Declaration") {
         if (scanner.wordIs("default")) return noDefault;

@@ -115,15 +115,19 @@ function found(scanner: Scanner): Actual {
 }
 
 export function unsupported(scanner: Scanner, reports: mut<Reports>, production: Production): boolean {
+    return rejected(scanner, reports, production, null);
+}
+
+function rejected(scanner: Scanner, reports: mut<Reports>, production: Production, expected: Expectation | null): boolean {
     if (!scanner.kind().same(tokenError)) {
-        reports.report(Finding.unsupported(scanner.span(), production, found(scanner), refusedForm(scanner, production)));
+        reports.report(Finding.unsupported(scanner.span(), production, found(scanner), refusedForm(scanner, production, expected)));
     }
     return false;
 }
 
 export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expectation, production: Production): boolean {
     const kind = scanner.kind();
-    if (kind.same(tokenOther)) return unsupported(scanner, reports, production);
+    if (kind.same(tokenOther)) return rejected(scanner, reports, production, expected);
     if (!kind.same(tokenError)) {
         const instead = otherForm(scanner, expected, production);
         reports.report(instead === null ? Finding.difference(issueSYN03, scanner.span(), null, expected, found(scanner))

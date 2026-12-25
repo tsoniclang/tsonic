@@ -10,7 +10,7 @@ import { Block, Branch, Clause, Evaluation, ForEach, ForLoop, Protected, Finaliz
 import { ModuleConstant } from "../nodes/declaration.js";
 import { chargeExpression, chargeStatement, chargeType } from "../../diagnostics/dimensions.js";
 import { type Production } from "../../platform/vocabulary.js";
-import { tokenAssign, tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen,
+import { tokenAssign, tokenColon, tokenEnd, tokenError, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen,
     tokenSemicolon, tokenStar } from "../tokens/terminals.js";
 import { issueLOOP04, issueSYN12 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -245,6 +245,7 @@ class Body {
     private labelled(this: mut<Body>, depth: uint32): boolean {
         const label = new Label(this.scanner.spelling(), this.scanner.span());
         if (!this.next() || !this.next()) return false;
+        if (this.scanner.kind().same(tokenError)) return false;
         if (!this.beginsLoop()) return this.mislabelled(label.site, null, noLoop);
         const other = this.labels.passed(label.name);
         const first = other === null ? null : this.labels.site(other);
