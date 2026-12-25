@@ -71,7 +71,7 @@ The comparison with the released compiler uses `check(project)` and `call(projec
 | --- | --- |
 | `calledCases()` | the cases with calls. Two with one name are an error. |
 | `runCalls(compiler, cases, { runAll, pending })` | For each case: the findings, then the output for its calls. Then it runs all calls and compares the results. It returns `{ ran, wrong }`: how many cases ran, and one text for each difference. `pending` has the names of the cases that wait for something that the target does not have yet, and is empty without it. |
-| `everyOutput(api, cases, { emit, single, check })` | Each accepted case as a library in which every function is exported. `emit(program, positions)` writes the output for these entries. If `single(output)` says that one of them cannot be called from outside, each entry is written by itself. `check(output)` returns a text if something is wrong. It returns `{ emitted, wrong }`. |
+| `everyOutput(api, cases, { emit, single, check })` | For the additional parse check, try exporting the functions in accepted inline sources as library entries. The ordinary checks and calls still apply to all projects. `emit(program, positions)` writes the output for these entries. If `single(output)` says that one of them cannot be called from outside, try the entries separately and skip an entry that cannot be called from outside. `check(output)` returns a text if something is wrong. The result is `{ emitted, wrong }`. The count is of projects tried after checking the modified sources, including a project without a callable entry. |
 
 A case waits if its text of `failed` begins with a code `<TARGET>_UNSUPPORTED` ([part 24](24-native-targets.md#13-a-refusal-of-a-target)). The names have to be exactly those of `pending`: one that waits and is not there, one that is there and does not wait, and a name that is there twice are differences. So the list only gets shorter, and a finished target has none.
 
@@ -91,7 +91,7 @@ The caller supplies the public compiler functions as `api`. The target supplies 
 
 **A wait that actually suspends.** A single-source case with `"turn": true` gets one additional module, `turn.ts`, in the same package. Its source imports `later` from `"./turn"`, with a local name if needed. The module declares `export declare function later(): Task<void>;`. The named operation `later` takes no inputs, needs nothing, cannot fail or call back before returning and uses the current loop. Each adapter links it to a task that is still pending on return and completes in a later turn. It makes no promise about the order in which two such tasks finish. A program that needs an order has one task wait for the other. The same declaration and link serve generated programs. A case that only awaits an already completed task cannot require a suspension ([part 9](09-concurrency.md)).
 
-The 104 cases that depend on closing a suspended task use this import. Their expected results are unchanged. Of these, 51 were compared with 0.2.0 and now fall outside that comparison because its adapter cannot supply the named operation. A second implementation of the operation solely for the old compiler would test a different input.
+The first 104 cases that depended on closing a suspended task changed to this import without changing their expected results. Of these, 51 were compared with 0.2.0 and now fall outside that comparison because its adapter cannot supply the named operation. A second implementation of the operation solely for the old compiler would test a different input.
 
 **A native call.** A single-source case with `"boundary": true` also gets `boundary.ts` in its package. Import from `"./boundary"`. The one module in `test/cases/boundary.mjs` owns the declarations, including overloaded names, and their facts. A target links the used operations by id to its native test module. It uses the usual calls, conversions, handling of errors and releases. No link may depend on a case name or its expected answer.
 
@@ -125,7 +125,7 @@ Use these operations whenever a test needs the same contract. Check both the val
 
 ### Programs, generated sets and commands
 
-Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. The inputs in `test/applications/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`, with `error.txt` when an error is expected. The printing declaration in `test/applications/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
+Small exported functions, their calls, and refusals belong to the corpus. The shared applications in `test/applications/run.mjs` run without arguments. Each must exit with code 0, write its expected output exactly and leave the error stream empty. The command tests of a target check failures of a complete program. The inputs in `test/applications/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`. The printing declaration in `test/applications/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. The models and generators of [section 5](#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
 
@@ -143,7 +143,7 @@ Releases are compared with an order calculated from the construction of the valu
 
 The files by subject are:
 
-- `test/cases/generated/run.mjs` schedules the sets and uses `runner.mjs`. `signatures.mjs` places each kind of type in each part of a signature. `bodies.mjs`, `pairs.mjs`, `given-away.mjs`, `known-arms.mjs`, `conditions.mjs`, and `number-bounds.mjs` select the examples of section 5.
+- `test/cases/generated/run.mjs` schedules the sets and uses `runner.mjs`. `bodies.mjs`, `pairs.mjs`, `given-away.mjs`, `known-arms.mjs`, `conditions.mjs`, and `number-bounds.mjs` select the examples of section 5.
 - In the same folder `releases.mjs` generates nested releases, `chains.mjs` chains and trees, and `written.mjs` generic functions paired with their written instances. `forms/bodies.mjs`, `forms/programs.mjs` and `forms/values.mjs` make the bodies, four forms, and types of another comparison of generic functions. `unions.mjs`, `inputs.mjs` and `numeric.mjs` cover uses of unions, inputs against constant evaluation and exact arithmetic.
 - `test/applications/run.mjs` supplies each application's source files both to the target and to the structure test. The application sees `console.tsonic.ts` as `console.ts` and its own `NAME.tsonic.ts` files as `NAME.ts`. `test/cases/command/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
 
@@ -378,9 +378,10 @@ The name of a case is unique in its file. Its full name is the path below `test/
 | Field | Meaning | If absent |
 | --- | --- | --- |
 | `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts` | `modules` is present |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said }`. `bytes` is base64, for texts that are not UTF-8. | `source` is present |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
+| `ambient` | names of ambient modules by package instance, as a list for each instance | none |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
@@ -501,13 +502,13 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 | `test/escapes/unions/model.mjs` | what these programs do by the rules of the language |
 | `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
 
-**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them. The right programs of `known-arms.mjs` count in the same way, for every answer of their conditions: each object has ended once.
+**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/emit/releases/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them. The right programs of `known-arms.mjs` count in the same way, for every answer of their conditions: each object has ended once.
 
-**Two ways to the same place.** The programs of `led.mjs`, `open-ways.mjs` and `open-shapes.mjs` come in pairs of another kind: both are right, or both have findings of the same codes. So nothing has to be written down about what is right. Each has values with a cleanup method that cannot fail beside those that can, because an error that is taken for possible is a mistake too.
+**Two ways to the same place.** The programs of `led.mjs`, `open/ways.mjs` and `open/shapes.mjs` come in pairs of another kind: both are right, or both have findings of the same codes. So nothing has to be written down about what is right. Each has values with a cleanup method that cannot fail beside those that can, because an error that is taken for possible is a mistake too.
 
 **A second opinion.** Two forms of a program can have the same mistake, and then comparing them shows nothing. So a backend also compares what a program gives with `model.mjs`. This walks over the source and does what [RESOURCES.md](../RESOURCES.md) and [part 8](08-failure.md) say, with one place for each value. It shares nothing with the compiler: no types, no facts, no exits. It knows only the part of the language that these programs use. What it gives has the order of all releases in it. The comparisons belong to the shared generated sets. The ordinary tests take a part of the programs. `EVERY` and `FROM` choose others, and `EVERY=1` takes all.
 
-**Bodies that can be wrong.** The bodies of `bodies.mjs` are random, so the judge has to say which of them are right. The rule has one direction: a body that the frontend accepts is not wrong for any input, and a backend gives for it what the judge says. The other direction does not hold. The judge knows only the ways that a program takes, and the frontend also refuses for a way that no input takes. So the test asks only that more than half of the bodies are accepted and a fifth refused. The JavaScript target runs them in `test/bodies.test.mjs`. `COUNT` and `SEED` choose others.
+**Bodies that can be wrong.** The bodies of `bodies.mjs` are random, so the judge has to say which of them are right. The rule has one direction: a body that the frontend accepts is not wrong for any input, and a backend gives for it what the judge says. The other direction does not hold. The judge knows only the ways that a program takes, and the frontend also refuses for a way that no input takes. So the test asks only that more than half of the bodies are accepted and a fifth refused. The JavaScript target runs them in `test/emit/frame/bodies.test.mjs`. `COUNT` and `SEED` choose others.
 
 **What cannot be written.** These combinations have no program, because the language does not have them:
 
@@ -621,10 +622,10 @@ The rule is in [part 0](00-core-and-program.md), section 5: the last error leave
 
 | File | Way |
 | --- | --- |
-| `failed-releases`, `order` | out of a function, a scope, a loop and several calls; one value inside of another one |
-| `release-after-a-finalizer`, `several-lost-results` | through finalizers, with a result that nobody gets |
-| `releases-in-hooks`, `releases-in-tasks`, `results-and-suspensions` | out of a cleanup method, and of a task or a sequence that is closed |
-| `released-handlers`, `open-releases` | to a handler that only a release leads to, also with an open type |
+| `releases/failed-releases`, `releases/order` | out of a function, a scope, a loop and several calls; one value inside of another one |
+| `releases/after-a-finalizer`, `results/several-lost-results` | through finalizers, with a result that nobody gets |
+| `releases/hooks`, `releases/tasks`, `results/and-suspensions` | out of a cleanup method, and of a task or a sequence that is closed |
+| `handlers/released-handlers`, `releases/open-releases` | to a handler that only a release leads to, also with an open type |
 
 ### A project
 
