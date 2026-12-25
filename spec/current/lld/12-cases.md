@@ -4,6 +4,8 @@
 
 A case is a program and what the language says about it: accepted, refused with these diagnostics, stopped by this limit, or not a valid project. A case is data. It does not use any object of a compiler, so the same case runs with the released compiler 0.2.0 and with the compiler of this repository.
 
+The platform test of the pair index checks ordered keys and unchanged values across growth, collisions, duplicate insertion, removal of a suffix and reuse of the vacated positions.
+
 ## 1. Files
 
 | File | Owns | Excludes |

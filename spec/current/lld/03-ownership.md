@@ -15,7 +15,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/releases/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
 | verify/releases/standing | For each scope the owners that are there and the list from each one to the end | What an owner contributes |
 | verify/state/returns | Which slot a return gives to the caller, and what stored the results that wait | When a result is released |
-| verify/state/scopes | The slots of each scope, and those with a release in the order of release | The state |
+| verify/state/scopes | The slots of each scope, and those with a release in the order of release. Read the operations once from the end. The first fill seen for a slot gives its last filler. Record temporaries there, reversing the slots of a multiple result too, then named slots in reverse declaration order. | The state |
 | verify/places/lists | Release steps and lists, each stored once. A list is a step in front of another list | Their order |
 | verify/obligations/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
 | verify/places/records | What the rule and the releases of one body share | The walk |

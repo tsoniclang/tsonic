@@ -136,6 +136,8 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:
 
+An outcome is immutable. A reached operation that continues without suspending has one of two outcomes, according to whether it can fail. Both values are shared. The rule for the operation still decides failure and completion, including the effects of a call.
+
 | Call | State | Used for |
 | --- | --- | --- |
 | `take(facts, operation)` | before the operation; afterwards as on its `failed` edge | reads, inputs that are taken over |

@@ -12,7 +12,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | typing/calls/externals | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
 | lowering/expressions/suspension | `Start`, `Await`, `Yield` and the form of a body | Rules |
 | lowering/expressions/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
-| verify/releases/suspension | The third walk, for bodies with a suspension: values that live across one, and a suspension while the body is being closed | Loans |
+| verify/releases/suspension | The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while the body is being closed | Loans |
 | verify/effects/suppliers | The one body, or external operation, that a function slot is known to hold (section 4) | |
 | verify/obligations/fallible | Which releases of a body can end with an error, and at which scope and operation one does | Where the error goes |
 | verify/obligations/threads | What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer | Which types have the capability |

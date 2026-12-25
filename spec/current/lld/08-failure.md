@@ -70,6 +70,8 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
 **The function in a slot.** `verify/obligations/fallible` asks `verify/effects/suppliers` what filled the whole slot. It follows a single write, move, copy or loan to a named function, a function made by `code` or an arrow. A named function and a function made by `code` have no captures. For an arrow the same question applies to its owned captures. Only when the whole release cannot fail does verify publish the supplier in [the facts](00-core-and-program.md#which-releases-can-fail). This is the same decision that selects the failed-release edge. A slot filled on two branches, a replacement, a loan for change, an input, a capture at entry to a body, a field and an element have no such proof.
 
+Check the slot and its type before walking captures. An unowned slot or an infallible type ends the question. Only a supplied closure with captures needs a work list. Mark the root as seen before following its owned captures. Keep the proof of the supplier only after every such capture has passed.
+
 So `clear` of an `int32[]` cannot fail and does not make a handler reachable, and `clear` of a `Task<void>[]` can.
 
 ## 3. Typing

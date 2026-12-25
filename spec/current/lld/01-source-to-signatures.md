@@ -38,12 +38,14 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/identity/sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
 | base/order/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
 | base/order/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
-| base/identity/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
+| base/identity/pair-index | One row per ordered pair holds the two keys, the value and a link. Search up to eight rows directly. Above eight, bucket heads point to the newest row and links run backwards. Rebuild the links when the bucket count doubles. Removing the last row restores the previous head. Positions and values survive growth and removal of a suffix. | interpreting a key |
 | base/text/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/text/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
 | base/order/order | Stable index merge, ties retain input order | moving input rows |
 | base/text/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
+
+A query about copying checks a single type directly. Only records and unions need to walk their parts. Each distinct composite is charged once, in field or arm order, including the root.
 | base/order/range | Check a slice without overflowing its end | allocation |
 | base/text/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
 | base/order/stack | Mutable access to the last element | owning the stack |

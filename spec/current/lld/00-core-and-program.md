@@ -27,7 +27,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/storage/block | `Block`: operations in order | |
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
-| core/bodies/fillers | the one operation that fills a slot, the place that a temporary has lent, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
+| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/bodies/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
 | core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/bodies/edge | `Edge { operation, way }` | |
@@ -341,6 +341,8 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
 | `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)) |
+
+The facts of every operation stay addressable by its id. With no previous release, live place or waiting continuation, only failure and completion vary. The four immutable answers can be shared across operations. An empty run begins at zero and names no row.
 
 `fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 
