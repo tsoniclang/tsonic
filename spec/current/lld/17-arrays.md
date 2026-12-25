@@ -70,10 +70,11 @@ If the number is a static parameter, the count is checked for each closed use.
 | `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
 | `a.insert(i, value)` | `insert(this: mut<T[]>, index: uint32, value: owned<T>): void`. The element gets the position `i`, and the later ones move up. `i` can be the count, and a greater one fails like `a[i]`. Then the value is released, and nothing has moved. |
 | `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
-| `a.clear()` | `clear(this: mut<T[]>): void`. The block stays, so that the list can be filled again without a new one. |
-| `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Room for `n` elements in all, in one allocation. |
+| `a.clear()` | `clear(this: mut<T[]>): void`. The list becomes empty. Whether its storage stays depends on the target. |
+| `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Ask for room for `n` elements in all. The count stays the same. |
 | `a.resize(n, value)` | `resize(this: mut<T[]>, count: uint32, value: borrow<T>): void`, for a `T` with `copy(value)`. Every new element is such a copy. |
 
+- Where the target controls capacity, including Mojo and .NET, `reserve(n)` makes room in one allocation if there is too little. JavaScript controls the storage of ordinary arrays itself. The operation reads the list and evaluates `n` in order and does nothing else. A list of bytes has its own storage on JavaScript and reserves room.
 - `a.exchange(i, j)` is `exchange(this: mut<Slice<T>>, first: uint32, second: uint32): void`, for an array, a list and a slice. The two elements change places. Both inputs are evaluated from left to right, as for every call. Then the operation checks `first` and after it `second`, and fails like `a[i]` before anything changes. So `second()` runs in `a.exchange(bad, second())`. With two equal indexes nothing changes, and outside of the range they fail as well. Nothing is copied or released, so it works for elements that cannot be copied.
 - They are operations of the language with the rules of these signatures. So `a.add(a.count)` is accepted as for any method, and `a.add(a.pop() ?? 0)` is ACCESS03: the list can be read until the call begins, and not changed.
 - `pop` does not exist if `T` can be `null`, because the two would be mixed up. In generic code each instance is checked ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)).
@@ -153,7 +154,7 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 | `builtExchange` | loan for change of an array, a list or a slice; `uint32`; `uint32` | | the two elements change places. Fails with Bounds. |
 | `builtReplaceValue` | loan for change of any place, value | what was there | no operation of a list: it replaces the whole of what its first input refers to. `BuiltIn.replaces()` says so, and it is the only one. A target needs no storage for this loan. It reads the place, writes the whole place and gives back what it has read. |
 | `builtClear` | loan for change | | releases from the last to the first. The block stays. |
-| `builtReserve` | loan for change, `uint32` | | room for this number of elements in all |
+| `builtReserve` | loan for change, `uint32` | | request room for this number of elements in all |
 | `builtResize` | loan for change, `uint32`, loan for reading or a constant | | releases from the last one down, or adds copies of the third input |
 | `builtPart` | loan for reading of an array, a list or a slice; start; end | loan for reading of a `Slice<T>` | a start and a count in the same elements. Without the end up to the last element, without both everything. |
 | `builtPartToChange` | loan for change of the same, start, end | loan for change of a `Slice<T>` | the same |
@@ -253,7 +254,7 @@ sum(...list);        // the array itself, without a copy
 - **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
 - `[...a]` is the way to copy a list, so there is no `clone`.
 
-**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The second input of an append is the number of single elements that still come. So a literal that begins with its only source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The second input of an append is the number of single elements that still come. Where the target controls capacity, a literal that begins with its only source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
 
 The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
 

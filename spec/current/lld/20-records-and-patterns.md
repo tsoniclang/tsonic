@@ -436,7 +436,7 @@ Who else knows of these forms:
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |
-| SWITCH04 | the operand is no place that a test can say something about, and a case is no value |
+| SWITCH04 | a case tests a type, a shape or absence and the operand is neither a variable, a field nor an element with a known index. Name all three in the message. |
 | SWITCH05 | a case is no `is`, no `has`, no `null` and no known number or text |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
 | PATTERN02 | a default that is never used, a rest without a field, or a pattern of a module that gives no name |

@@ -429,7 +429,7 @@ Use the selected application key and the node together to identify an answer. In
 
 A value of an unknown type `T` or an application `F<T>` might need explicit completion. So a template cannot drop such a value. The instance asks again with the projected types.
 
-A class that may be copied never has to be finished. So with `T extends Copyable` a template can drop and overwrite a value of `T`. It counts as a value that has to be released, because the class can have a hook. With `T extends ImplicitlyCopyable` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
+A class that may be copied never has to be finished. So with `T extends Copyable` a template can drop and overwrite a value of `T`. It still counts as a value that has to be released. A shared handle can be copied and each owner has to release its handle. A class with a cleanup hook cannot be copied ([ownership](../OWNERSHIP.md#capabilities)). With `T extends ImplicitlyCopyable` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
 
 **Where the duty goes.** A value has to be finished if its class has a `@finish` method, or if it owns a value that has to be finished. In some places nobody can finish a value any more. Putting it there is refused. For a value of an unknown type the instance decides that.
 
