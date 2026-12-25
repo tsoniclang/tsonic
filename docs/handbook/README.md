@@ -27,7 +27,6 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Replace and split with patterns](basics/replacement.md)
 - [Missing values](basics/absence.md)
 - [Comments, semicolons and names](basics/names.md)
-- [Modules and programs](basics/modules.md)
 
 ### Functions and control flow
 
@@ -67,9 +66,18 @@ Start with a small program and work through the groups in order, or choose a cha
 ### Collections
 
 - [Fixed arrays](collections/arrays.md)
+- [Checked indexes](collections/indexes.md)
+- [Arrays of arrays](collections/rows.md)
 - [Lists](collections/lists.md)
-- [Parts of arrays and lists](collections/slices.md)
-- [Maps and sets](collections/maps.md)
+- [Insert, remove and take elements](collections/editing.md)
+- [Make a list from other collections](collections/spread.md)
+- [Map, filter, reduce and sort](collections/algorithms.md)
+- [Slices](collections/slices.md)
+- [Split a slice](collections/split.md)
+- [Maps](collections/maps.md)
+- [Sets](collections/sets.md)
+- [Collections of your own](collections/indexed.md)
+- [Walk a tree](collections/trees.md)
 
 ### Generics
 
@@ -129,16 +137,30 @@ Start with a small program and work through the groups in order, or choose a cha
 
 ### Compile time
 
-- [Running code in the compiler](compile-time/comptime.md)
-- [Values as type parameters](compile-time/static.md)
-- [Reading types and expressions in the compiler](compile-time/ast.md)
-- [Functions from a text](compile-time/code.md)
+- [Constants](compile-time/constants.md)
+- [Running a calculation in the compiler](compile-time/comptime.md)
+- [Inputs known at compile time](compile-time/static.md)
+- [Reading types with ast](compile-time/ast.md)
+- [Classes and records as data](compile-time/fields.md)
+- [Reading expressions](compile-time/expressions.md)
+- [Functions from text](compile-time/code.md)
+- [Generating a function for a type](compile-time/generation.md)
 
-### Libraries
+### Modules and packages
 
-- [Calling Tsonic from JavaScript](libraries/embedding.md)
-- [External functions and unsafe](libraries/external.md)
-- [Libraries and packages](libraries/packages.md)
+- [Files, imports and exports](modules/imports.md)
+- [Passing names on](modules/reexports.md)
+- [Programs and libraries](modules/programs.md)
+- [Project settings](modules/settings.md)
+- [Using an installed package](modules/packages.md)
+- [Writing a source library](modules/writing-libraries.md)
+- [Declaring an outside function](modules/external.md)
+- [Writing a native file](modules/native-files.md)
+- [Classes from outside the program](modules/external-classes.md)
+- [Checking a condition before an unsafe call](modules/unsafe.md)
+- [Values with an unknown type](modules/unknown.md)
+- [A file for one target](modules/targets.md)
+- [Calling Tsonic from JavaScript](modules/embedding.md)
 
 ### Reference
 

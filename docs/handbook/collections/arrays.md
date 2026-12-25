@@ -199,3 +199,36 @@ export function totalParcels(): int32 {
     return sum(weekdays) + sum(weekend);
 }
 ```
+
+## Check whether a parcel fits
+
+A customer can turn the parcel. Order the three dimensions of each box before comparing them, so that the shortest sides are compared with each other. The two arrays keep their original sizes.
+
+```ts {file="locker.ts" call="fits()" gives="true"}
+function order(sides: mut<int32[3]>): void {
+    if (sides[0] > sides[1]) {
+        sides.exchange(0, 1);
+    }
+    if (sides[1] > sides[2]) {
+        sides.exchange(1, 2);
+    }
+    if (sides[0] > sides[1]) {
+        sides.exchange(0, 1);
+    }
+}
+
+function inside(box: int32[3], space: int32[3]): boolean {
+    return box[0] <= space[0]
+        && box[1] <= space[1]
+        && box[2] <= space[2];
+}
+
+export function fits(): boolean {
+    let parcel = [30, 10, 20];
+    let locker = [15, 35, 25];
+
+    order(parcel);
+    order(locker);
+    return inside(parcel, locker);
+}
+```
