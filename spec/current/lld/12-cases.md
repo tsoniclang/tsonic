@@ -186,6 +186,29 @@ This measures presence in the checked bodies of clients that run and whose resul
 | `concurrency` | locks, shared values, tasks, sequences, external modules |
 | `limits` | resource limits |
 
+A group has a file for each subject. In particular, give these questions their own cases. The check of each branch of a disjunction calls it for all four pairs of present and absent inputs, as for a conjunction.
+
+| File | Subject |
+| --- | --- |
+| `test/cases/corpus/closures/retaining-conversions.json` | the conversion that would give a retaining callback an input |
+| `test/cases/corpus/closures/callback-views.json` | callback origins through a view held in another type |
+| `test/cases/corpus/closures/callback-integers.json` | callback origins for signed and unsigned integers |
+| `test/cases/corpus/concurrency/foreign-authority.json` | what a foreign declaration has to establish about its preconditions |
+| `test/cases/corpus/concurrency/transfer-bounds.json` | send and share bounds of tasks, views and protected state |
+| `test/cases/corpus/failure/suspended-results.json` | results waiting for a finalizer in a task or sequence |
+| `test/cases/corpus/failure/returned-before-handler.json` | the pending result when a release reaches a handler or finalizer |
+| `test/cases/corpus/functions/selection-loops.json` | cycles through back edges and nested statements |
+| `test/cases/corpus/interfaces/bound-arguments.json` | exact, dependent and wildcard arguments to a bound |
+| `test/cases/corpus/modules/target-declarations.json` | the declarations supplied by each target |
+| `test/cases/corpus/modules/constant-forms.json` | types and values of constants in different forms of a module |
+| `test/cases/corpus/modules/callback-inputs.json` | function inputs inside collections, fields and interfaces |
+| `test/cases/corpus/modules/callback-positions.json` | order, merging and expansion of positions in a function result |
+| `test/cases/corpus/modules/handle-loans.json` | a loan in the result of a handle method |
+| `test/cases/corpus/modules/handle-conditions.json` | conditions for comparing and sending handles |
+| `test/cases/corpus/modules/library-arguments.json` | arguments of a class provided by a library |
+| `test/cases/corpus/syntax/import-aliases.json` | aliases formed from names that are also keywords |
+| `test/cases/corpus/unions/disjunctions.json` | both branches of a disjunction of presence tests |
+
 ## 2. Format of a file
 
 A file is a list of rules. A rule is a sentence of the language and the cases that show it.

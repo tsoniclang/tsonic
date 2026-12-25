@@ -303,6 +303,7 @@ These three examples belong to the tests and the handbook. The JSON example gene
 | `test/cases/corpus/ast/places.json` | section 7 |
 | `test/cases/corpus/ast/json.tsonic.ts`, `test/cases/corpus/ast/xml.tsonic.ts`, `test/cases/corpus/ast/sql.tsonic.ts` | the three libraries |
 | `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | programs that use them |
+| `test/cases/corpus/ast/json-classes.json` | construction of classes and errors for unsupported classes in the JSON example |
 | `test/evaluate/described.test.mjs` | unknown forms in the example libraries |
 
 - **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.
