@@ -2,7 +2,7 @@ import { IdList } from "../../base/identity/list.js";
 import type { SetId } from "../../base/identity/sets.js";
 import { CaptureSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Ledger } from "./access.js";
 import { Entry, type Reached, Way } from "../state/entries.js";
@@ -22,12 +22,12 @@ class Allowed implements ImplicitlyCopyable {
 
 // What a written value may depend on.
 export class Origins {
-    // Those of the slot in `result`. Null until somebody has asked.
-    private own: List<Allowed> | null;
+    // The promises of the result slot, in declaration order.
+    private own: List<Allowed>;
     private result: SlotId | null;
 
     constructor() {
-        this.own = null;
+        this.own = createList<Allowed>();
         this.result = null;
     }
 
@@ -52,7 +52,6 @@ export class Origins {
     }
 
     private promised(ledger: Ledger, cell: RegionId, entry: Entry): boolean {
-        if (this.own === null) return false;
         for (let position: uint32 = 0; position < rowCount(this.own); position += 1) {
             const row = rowAt(this.own, position);
             if (row.cell.same(cell) && ledger.storage.regions.behind(entry.region, row.region)) return true;
@@ -62,8 +61,10 @@ export class Origins {
 
     prepare(this: mut<Origins>, ledger: mut<Ledger>, result: SlotId): void {
         const before = this.result;
-        if (before !== null && before.same(result)) return;
-        let rows = createList<Allowed>();
+        if (before !== null) {
+            if (before.same(result)) return;
+            this.own = createList<Allowed>();
+        }
         const slot: Slot = ledger.body.rows.slots.at(result);
         const base = ledger.storage.slot(result);
         for (let position: uint32 = 0; position < ledger.evidence.ownPromiseCount(); position += 1) {
@@ -71,9 +72,8 @@ export class Origins {
             const cell = slot.content.owned() ? ledger.storage.position(base, slot.type, row.result) : ledger.storage.cell(base);
             const input = ledger.body.rows.pool.at(ledger.body.inputs, row.input);
             const region = provided(ledger, input, row.source);
-            appendRow(rows, new Allowed(cell, region));
+            appendRow(this.own, new Allowed(cell, region));
         }
-        this.own = move(rows);
         this.result = result;
     }
 }

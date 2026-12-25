@@ -278,8 +278,8 @@ class Publisher {
         for (let entry: uint32 = 0; entry < this.records.journal.count(); entry += 1) {
             const row = this.records.journal.at(entry);
             if (is<Replacement>(row)) {
-                const list = this.releases(row.releases);
-                previous.replace(row.operation.position, list === null ? 0 : list.position + 1);
+                this.releases(row.releases);
+                previous.replace(row.operation.position, this.listed.at(row.releases.position));
             }
         }
         for (let row: uint32 = 0; row < count; row += 1) {

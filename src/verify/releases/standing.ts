@@ -3,6 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
+import { wayReleased } from "../../core/bodies/edge.js";
 import type { ScopeId, ScopeMark } from "../../core/storage/marks.js";
 import { type Slot, type SlotId } from "../../core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
@@ -57,11 +58,8 @@ function sorted(ranks: Uint32Vector): Uint32Vector {
     let result = new Uint32Vector(count);
     if (count === 1) result.append(ranks.at(0));
     if (count < 2) return move(result);
-    const order = new OrderedPositions(count, (first, second) => {
-        const left = ranks.at(first);
-        const right = ranks.at(second);
-        return left === right ? 0 : left < right ? -1 : 1;
-    });
+    // Each owner is pending once. The two runs compare distinct ranks in this scope.
+    const order = new OrderedPositions(count, (first, second) => ranks.at(first) < ranks.at(second) ? -1 : 1);
     for (let position: uint32 = 0; position < count; position += 1) result.append(ranks.at(order.at(position)));
     return move(result);
 }
@@ -134,7 +132,9 @@ export class Standing {
     // What the scope releases if control goes out of it by the edge. Null if the work is refused.
     departing(this: mut<Standing>, records: mut<Records>, held: Holdings, call: mut<Request>): ListId | null {
         this.follow(records, held);
-        if (call.late(records)) return this.undelivered(records, held, call);
+        const edge = call.edge;
+        const exit = edge.way.same(wayReleased) ? returnOf(records.body, edge.operation) : null;
+        if (exit !== null) return this.undelivered(records, held, call, exit.value);
         const scope = call.scope;
         const number = this.numbers.at(scope.position);
         if (number === 0) return noReleases();
@@ -183,9 +183,7 @@ export class Standing {
     }
 
     // A release has failed after a return. The list of the return itself has everything except the result.
-    private undelivered(records: mut<Records>, held: Holdings, call: mut<Request>): ListId | null {
-        const exit = returnOf(records.body, call.edge.operation);
-        const result: SlotId | null = exit === null ? null : exit.value;
+    private undelivered(records: mut<Records>, held: Holdings, call: mut<Request>, result: SlotId | null): ListId | null {
         if (result === null || !records.body.rows.slots.at(result).scope.same(call.scope)) return noReleases();
         const subject = records.subjects.slot(result);
         const there = present(stateOf(records.subjects, held, subject));
