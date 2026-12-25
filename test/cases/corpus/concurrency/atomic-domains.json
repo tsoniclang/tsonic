@@ -51,6 +51,22 @@
           "refused": [
             { "code": "RESOURCE01", "at": "T", "start": 24, "end": 25, "related": [{ "at": "Atomic", "start": 17, "end": 23 }] }
           ]
+        },
+        {
+          "name": "atomics-through-parameters",
+          "library": true,
+          "source": [
+            "function read(flag: Atomic<boolean>, n: Atomic<int32>): int32 { return flag.load() ? n.load() : 0; }",
+            "export function run(): int32 {",
+            "    const flag = new Atomic<boolean>(false);",
+            "    const n = new Atomic<int32>(17);",
+            "    const before = read(flag, n);",
+            "    flag.store(true);",
+            "    return before + read(flag, n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 17}]
         }
       ]
     },
@@ -95,6 +111,19 @@
           "refused": [
             { "code": "RESOURCE01", "at": "T", "start": 76, "end": 77, "related": [{ "at": "Atomic", "start": 69, "end": 75 }] }
           ]
+        },
+        {
+          "name": "constructed-atomic-values",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    const flag = new Atomic<boolean>(true);",
+            "    const n = new Atomic<uint8>(255);",
+            "    return flag.load() && n.load() === 255;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     }

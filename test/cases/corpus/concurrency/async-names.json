@@ -20,7 +20,8 @@
             "export function run(): int32 { return new A().async; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         },
         {
           "name": "a-star-before-a-field",

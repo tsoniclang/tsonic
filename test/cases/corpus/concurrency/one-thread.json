@@ -13,7 +13,8 @@
             "export async function run(): Task<int32> { const shape = await open(); const n = await pause(); return shape.area() + n; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         },
         {
           "name": "an-item-of-a-loop",
@@ -154,7 +155,8 @@
             "export function run(n: int32): Task<int32> { const own = n; return later(move((): int32 => own)); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [9], "gives": 10}]
         },
         {
           "name": "a-function-that-is-only-released",

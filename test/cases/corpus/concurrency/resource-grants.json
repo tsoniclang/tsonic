@@ -14,6 +14,25 @@
             "function apply(a:mut<(int32|null)[2]>):void {if (a[0] === null) return; let child: mut<int32> = edit(a[0]);inc(child); clear(a[0]);}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-after-ending-an-element-loan",
+          "library": true,
+          "source": [
+            "function edit(x: mut<int32>): mut<int32> { return x; }",
+            "function clear(x: mut<int32 | null>): void { x = null; }",
+            "export function run(): int32 {",
+            "    let a: (int32 | null)[2] = [4, 8];",
+            "    if (a[0] === null) return 0;",
+            "    let child: mut<int32> = edit(a[0]);",
+            "    child += 1;",
+            "    const n = child;",
+            "    clear(a[0]);",
+            "    return a[0] === null ? n : 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -69,6 +88,29 @@
             "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {if (this.value === null) return; let child: mut<int32> = edit(this.value);inc(child); clear(this.value);} }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-after-ending-a-field-loan",
+          "library": true,
+          "source": [
+            "function edit(x: mut<int32>): mut<int32> { return x; }",
+            "function clear(x: mut<int32 | null>): void { x = null; }",
+            "class Box {",
+            "    value: int32 | null;",
+            "    constructor() { this.value = 1; }",
+            "    apply(this: mut<Box>): int32 {",
+            "        if (this.value === null) return 0;",
+            "        let child: mut<int32> = edit(this.value);",
+            "        child += 1;",
+            "        const n = child;",
+            "        clear(this.value);",
+            "        return this.value === null ? n : 0;",
+            "    }",
+            "}",
+            "export function run(): int32 { let box = new Box(); return box.apply(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     },
@@ -490,6 +532,30 @@
             "        }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "drop-loop-rechecks-flag",
+          "library": true,
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Trace = Shared<Log>;",
+            "function mark(trace: Trace, digit: int32): void { trace.value.n.store(trace.value.n.load() * 10 + digit); }",
+            "class Pending {",
+            "    trace: Trace;",
+            "    flag: Atomic<boolean>;",
+            "    constructor(trace: Trace) { this.trace = copy(trace); this.flag = new Atomic<boolean>(true); }",
+            "    @drop end(this: mut<Pending>): void {",
+            "        while (this.flag.load()) { mark(this.trace, 7); this.flag.store(false); }",
+            "    }",
+            "}",
+            "export function run(): int32 {",
+            "    const trace = new Shared<Log>(new Log());",
+            "    { const pending = new Pending(trace); }",
+            "    return trace.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     }

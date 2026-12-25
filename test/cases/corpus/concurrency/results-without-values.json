@@ -118,7 +118,8 @@
             "export async function run(): Task<Box> { throw new Error(\"none\"); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "none"}]
         },
         {
           "name": "async-function-of-a-class-with-a-field-gives-an-error",

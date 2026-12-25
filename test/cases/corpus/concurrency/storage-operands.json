@@ -511,6 +511,25 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-and-change-guarded-calls",
+          "library": true,
+          "source": [
+            "function bump(n: mut<int32>): void { n += 1; }",
+            "export function run(): int32 {",
+            "    const cell = new Mutex<int32>(2);",
+            "    const shared = new Shared<() => int32>((): int32 => 5);",
+            "    const callback = new Mutex<() => int32>((): int32 => 7);",
+            "    using a = cell.lock();",
+            "    using b = callback.lock();",
+            "    (a).value = 3;",
+            "    bump(a.value);",
+            "    return a.value * 100 + shared.value() * 10 + b.value();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 457}]
         }
       ]
     },
@@ -548,6 +567,21 @@
             "export function main(): void {}"
           ],
           "refused": [{ "code": "CALL03", "at": "1.5", "start": 39, "end": 42, "related": [] }]
+        },
+        {
+          "name": "payload-preserves-width",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    const small = new Atomic<uint8>(3);",
+            "    const maybe = new Shared<uint8 | null>(4);",
+            "    const number = new Mutex<float64>(1);",
+            "    using g = number.lock();",
+            "    return small.load() === 3 && maybe.value !== null && maybe.value === 4 && g.value === 1.0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     }

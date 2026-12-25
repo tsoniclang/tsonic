@@ -17,7 +17,8 @@
             "export async function run(): Task<int32> { let sum: int32 = 0; for await (const n of rows(3)) sum += n; for await (const n of Bag.both(2)) sum += n; for (const n of Bag.one()) sum += n; for (const n of new Bag().plain()) sum += n; return sum; }"
           ],
           "library": true,
-          "accepted": ["rows", "run"]
+          "accepted": ["rows", "run"],
+          "calls": [{"call": "run", "gives": 9}]
         },
         {
           "name": "another-result",
@@ -175,7 +176,8 @@
             "export async function run(): Task<int32> { let sum: int32 = 0; const all = rows(); for await (const n of move(all)) sum += n; return sum; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "a-classic-loop",
@@ -256,7 +258,8 @@
             "export async function run(): Task<int32> { let sum: int32 = 0; for await (const a of rows()) { const lent: borrow<A> = a; sum += lent.n; } return sum; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "a-list-is-lent-by-an-outer-loop",
@@ -374,6 +377,22 @@
           "refused": [
             { "code": "SUSPEND03", "at": "yield* plain();", "start": 150, "end": 165, "related": [{ "at": "using held = all.lock();", "start": 125, "end": 149 }] }
           ]
+        },
+        {
+          "name": "forward-both-sequences",
+          "library": true,
+          "source": [
+            "async function* more(): AsyncSequence<int32> { yield 1; }",
+            "function* plain(): Sequence<int32> { yield 2; }",
+            "async function* both(): AsyncSequence<int32> { yield* more(); yield* plain(); }",
+            "export async function run(): Task<int32> {",
+            "    let digits: int32 = 0;",
+            "    for await (const n of both()) digits = digits * 10 + n;",
+            "    return digits;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
         }
       ]
     }

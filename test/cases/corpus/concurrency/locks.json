@@ -84,6 +84,16 @@
           "refused": [
             { "code": "LOCAL03", "at": "await v()", "start": 43, "end": 52, "related": [{ "at": "x", "start": 39, "end": 40 }] }
           ]
+        },
+        {
+          "name": "weak-after-last-owner",
+          "library": true,
+          "source": [
+            "function weak(): Weak<int32> { const owner = new Shared<int32>(9); return owner.weak(); }",
+            "export function run(): boolean { const w = weak(); return w.upgrade() === null; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
@@ -169,6 +179,18 @@
           "refused": [
             { "code": "SEND01", "at": "h", "start": 163, "end": 164, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
           ]
+        },
+        {
+          "name": "library-names-as-methods",
+          "library": true,
+          "source": [
+            "interface Run { run(k: () => int32): int32; }",
+            "class Worker implements Run { run(k: () => int32): int32 { return k(); } }",
+            "function apply<T extends Run>(worker: T): int32 { return worker.run(() => 7); }",
+            "export function run(): int32 { return apply(new Worker()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -259,6 +281,22 @@
           "refused": [
             { "code": "FINISH02", "at": "await pau()", "start": 109, "end": 120, "related": [{ "at": "t: owned<T>", "start": 85, "end": 96 }] }
           ]
+        },
+        {
+          "name": "lock-in-async-prefix",
+          "library": true,
+          "source": [
+            "async function pause(): Task<int32> { return 3; }",
+            "export async function run(): Task<int32> {",
+            "    const m = new Mutex<int32>(1);",
+            "    { using g = m.lock(); g.value += 1; }",
+            "    const n = await pause();",
+            "    using g = m.lock();",
+            "    return g.value + n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     }

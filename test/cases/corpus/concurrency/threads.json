@@ -102,6 +102,28 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-and-copy-the-same-shared-owner",
+          "library": true,
+          "source": [
+            "class P {",
+            "    n: int32;",
+            "    m: int32;",
+            "    constructor(n: int32) { this.n = n; this.m = n + 1; }",
+            "}",
+            "function take(s: owned<Shared<P>>): int32 {",
+            "    const read = move((): int32 => {",
+            "        const n = s.value.n;",
+            "        const again = copy(s);",
+            "        return n * 10 + again.value.m;",
+            "    });",
+            "    return read();",
+            "}",
+            "export function run(): int32 { return take(new Shared<P>(new P(4))); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 45}]
         }
       ]
     },
@@ -201,6 +223,20 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "two-instantiations-of-a-method",
+          "library": true,
+          "source": [
+            "function send<T extends Sendable>(x: owned<T>): T { return move(x); }",
+            "class B { m<U extends Sendable>(u: owned<U>): origins<U, u> { return send(move(u)); } }",
+            "export function run(): int32 {",
+            "    const b = send(new B());",
+            "    return b.m<boolean>(true) ? b.m<int32>(4) : 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     },
@@ -289,6 +325,22 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "mutually-recursive-helpers",
+          "library": true,
+          "source": [
+            "function send<T extends Sendable>(x: owned<T>): T { return move(x); }",
+            "function two(k: () => void, n: int32): int32 { return n > 0 ? one(k, n - 1) : 2; }",
+            "class A { m(k: () => void): int32 { return one(k, 9); } }",
+            "function one(k: () => void, n: int32): int32 { return n > 0 ? two(k, n - 1) : 1; }",
+            "export function run(): int32 {",
+            "    const a = send(new A());",
+            "    return a.m((): void => { throw new Error(\"unexpected\"); });",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     },
@@ -340,6 +392,23 @@
           ],
           "library": true,
           "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 209, "end": 212 }] }]
+        },
+        {
+          "name": "releasing-a-function-does-not-call-it",
+          "library": true,
+          "source": [
+            "function send<T extends Sendable>(x: owned<T>): T { return move(x); }",
+            "class A {",
+            "    m(k: () => void): void { const g = (): void => { k(); }; }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = send(new A());",
+            "    a.m((): void => { throw new Error(\"unexpected\"); });",
+            "    return 9;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
         }
       ]
     },

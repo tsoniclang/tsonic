@@ -49,6 +49,26 @@
             "async function read(x:int32[]):Task<int32> { const y=await pause(); return x[0]+y; }export function main(): void {}"
           ],
           "refused": [{ "code": "SUSPEND03", "at": "x[0]", "start": 124, "end": 128, "related": [{ "at": "x:int32[]", "start": 69, "end": 78 }] }]
+        },
+        {
+          "name": "loan-ends-before-wait",
+          "library": true,
+          "source": [
+            "async function pause(): Task<int32> { return 2; }",
+            "async function read(xs: int32[]): Task<int32> {",
+            "    const x = xs[0];",
+            "    const y = await pause();",
+            "    return x + y;",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    let xs: int32[] = [7];",
+            "    const pending = read(xs);",
+            "    xs[0] = 9;",
+            "    return (await move(pending)) * 10 + xs[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 99}]
         }
       ]
     },
@@ -346,6 +366,29 @@
             "    export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "share-a-guard-and-an-atomic",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(3); }",
+            "}",
+            "function observe<T extends Sendable & Shareable>(x: T): void {}",
+            "export function run(): int32 {",
+            "    const m = new Mutex<int32>(2);",
+            "    const c = new Cell();",
+            "    observe(m);",
+            "    observe(c);",
+            "    using g = m.lock();",
+            "    g.value += c.n.load();",
+            "    c.n.store(g.value);",
+            "    return c.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -551,7 +594,8 @@
             "export async function f(): Task<int32> { return two(new C(), await w()); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
         },
         {
           "name": "temporary-waits-2",

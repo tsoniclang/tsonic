@@ -10,7 +10,8 @@
             "export async function f(n: int32, s: string): Task<int32> { const a = await pause(); return a + n + int32(s.byteCount); }"
           ],
           "library": true,
-          "accepted": ["f"]
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [7, "é"], "gives": 10}]
         },
         {
           "name": "in-a-loop",

@@ -116,7 +116,8 @@
             "export function run(): Task<int32> { const f = async (): Task<int32> => await pause(); return f(); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "a-generator",
@@ -153,7 +154,8 @@
             "export function run(): Task<int32> { const n: int32 = 4; const f = async (): Task<int32> => { const own = n; return own + await pause(); }; return f(); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         },
         {
           "name": "a-borrowed-one-lives-across-the-wait-of-its-task",
@@ -320,7 +322,8 @@
             "export async function run(): Task<int32> { const n: int32 = 4; const f = move(async (more: int32): Task<int32> => { const own = n + more; return own + await pause(); }); const a = f(1); const b = f(2); return await move(a) + await move(b); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 13}]
         },
         {
           "name": "a-known-arrow-crosses-a-suspension",

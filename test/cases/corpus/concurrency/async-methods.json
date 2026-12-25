@@ -106,7 +106,8 @@
             "export async function run(): Task<int32> { return await new A().f(); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "a-result-of-the-wrong-type",
@@ -168,7 +169,8 @@
             "export async function run(): Task<int32> { return await new A().f(); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         },
         {
           "name": "an-owned-receiver-that-is-not-sendable",

@@ -147,6 +147,16 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "guard-released-on-return",
+          "library": true,
+          "source": [
+            "function change(m: Mutex<int32>): int32 { using g = m.lock(); g.value += 2; return g.value; }",
+            "export function run(): int32 { const m = new Mutex<int32>(3); return change(m) * 10 + change(m); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 57}]
         }
       ]
     },
@@ -256,6 +266,21 @@
             { "code": "SIG03", "at": "Shared<P, P>", "start": 151, "end": 163, "expected": 1, "actual": 2 },
             { "code": "CALL02", "at": "new Shared<P>()", "start": 175, "end": 190, "related": [{ "at": "Shared<P>", "start": 179, "end": 188 }], "expected": 1, "actual": 0 }
           ]
+        },
+        {
+          "name": "upgrade-from-shared-storage",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    const value = new Shared<int32>(17);",
+            "    const weak = value.weak();",
+            "    const held = weak.upgrade();",
+            "    if (held === null) return 0;",
+            "    return held.value + value.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 34}]
         }
       ]
     },
@@ -341,6 +366,16 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "narrow-a-locked-payload",
+          "library": true,
+          "source": [
+            "function read(m: Mutex<int32 | null>): int32 { using g = m.lock(); if (g.value !== null) return g.value; return 1; }",
+            "export function run(): int32 { return read(new Mutex<int32 | null>(7)) * 10 + read(new Mutex<int32 | null>(null)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 71}]
         }
       ]
     }

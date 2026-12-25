@@ -127,6 +127,24 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-through-the-shareable-bound",
+          "library": true,
+          "source": [
+            "class A {",
+            "    m(this: mut<A>, k: () => int32): int32 { return k(); }",
+            "    value(): int32 { return 5; }",
+            "}",
+            "function read<T extends Shareable>(a: T, n: int32): int32 { return n; }",
+            "export function run(): int32 {",
+            "    let a = new A();",
+            "    const n = read<A>(a, a.value());",
+            "    return a.m(() => n + 1);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6}]
         }
       ]
     },
@@ -324,6 +342,26 @@
           "refused": [
             { "code": "SEND01", "at": "H<Y>", "start": 134, "end": 138, "related": [{ "at": "k()", "start": 57, "end": 60 }] }
           ]
+        },
+        {
+          "name": "send-an-owner-that-calls-its-bound",
+          "library": true,
+          "source": [
+            "interface Run { run(k: () => int32): int32; }",
+            "class G implements Run { run(k: () => int32): int32 { return 17; } }",
+            "class A<T extends Run> {",
+            "    t: T;",
+            "    constructor(t: owned<T>) { this.t = move(t); }",
+            "    m(k: () => int32): int32 { return this.t.run(k); }",
+            "}",
+            "function send<T extends Sendable>(value: owned<T>): T { return move(value); }",
+            "export function run(): int32 {",
+            "    const a = send(new A<G>(new G()));",
+            "    return a.m(() => 99);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 17}]
         }
       ]
     },
@@ -428,6 +466,23 @@
           "refused": [
             { "code": "SEND01", "at": "H", "start": 144, "end": 145, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
           ]
+        },
+        {
+          "name": "send-the-argument-of-an-owner",
+          "library": true,
+          "source": [
+            "function send<T extends Sendable>(x: owned<T>): T { return move(x); }",
+            "class Holder<T extends Sendable> {",
+            "    x: T;",
+            "    constructor(x: owned<T>) { this.x = send(move(x)); }",
+            "}",
+            "export function run(): int32 {",
+            "    const h = send(new Holder<int32>(23));",
+            "    return h.x;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
         }
       ]
     },
@@ -463,6 +518,23 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "only-the-local-function-runs",
+          "library": true,
+          "source": [
+            "function send<T extends Sendable>(x: owned<T>): T { return move(x); }",
+            "class A {",
+            "    go(): int32 {",
+            "        let g: () => int32;",
+            "        g = () => 7;",
+            "        return g();",
+            "    }",
+            "}",
+            "export function run(): int32 { return send(new A()).go(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
