@@ -150,6 +150,113 @@
           "calls": [{"call": "run", "throws": "end"}]
         }
       ]
+    },
+    {
+      "rule": "A removal by index must return the element. On a list of never, failure is the only way out. A pop can return null.",
+      "cases": [
+        {
+          "name": "remove-ends-the-input-of-add",
+          "library": true,
+          "source": [
+            "function transfer(to: mut<int32[]>, from: mut<never[]>): void {",
+            "    to.add(from.remove(0));",
+            "}",
+            "export function run(): string {",
+            "    let to: int32[] = [6];",
+            "    let from: never[] = [];",
+            "    try { transfer(to, from); }",
+            "    catch (e) { if (to.count === 1 && to[0] === 6) return e.message; }",
+            "    return \"changed\";",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "remove-at-the-end-of-a-body",
+          "library": true,
+          "source": [
+            "function take(items: mut<never[]>): never { items.remove(0); }",
+            "export function run(): string {",
+            "    let items: never[] = [];",
+            "    try { take(items); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "remove-an-integer",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    let numbers: int32[] = [7, 8];",
+            "    const first = numbers.remove(0);",
+            "    return first * 10 + numbers[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 78}
+          ]
+        },
+        {
+          "name": "pop-can-return-null",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    let items: never[] = [];",
+            "    return items.pop() === null;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A throwing first text prevents evaluating the second. A throwing index prevents the bounds check.",
+      "cases": [
+        {
+          "name": "abrupt-first-part-of-a-text",
+          "library": true,
+          "source": [
+            "function first(): never { throw new Error(\"first\"); }",
+            "function second(): string { throw new Error(\"second\"); }",
+            "export function run(): string {",
+            "    try { return first() + second(); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "first"}
+          ]
+        },
+        {
+          "name": "abrupt-index-of-an-empty-list",
+          "library": true,
+          "source": [
+            "function index(): never { throw new Error(\"no index\"); }",
+            "export function run(): int32 {",
+            "    const items: int32[] = [];",
+            "    try { return items[index()]; }",
+            "    catch (e) { return e.message === \"no index\" ? 1 : 0; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 1}
+          ]
+        }
+      ]
     }
   ]
 }
