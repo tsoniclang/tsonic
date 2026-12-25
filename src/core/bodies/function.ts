@@ -31,11 +31,6 @@ export const taskForm = new BodyForm("task", true, false);
 export const sequenceForm = new BodyForm("sequence", false, true);
 export const asyncSequenceForm = new BodyForm("async sequence", true, true);
 
-export function formWith(waits: boolean, yields: boolean): BodyForm {
-    if (waits) return yields ? asyncSequenceForm : taskForm;
-    return yields ? sequenceForm : ordinaryForm;
-}
-
 // The class of a method or a constructor, and the type arguments of the function itself.
 export class Application implements ImplicitlyCopyable {
     readonly owner: TypeId | null;

@@ -80,17 +80,6 @@ export class Dimensions {
         return false;
     }
 
-    // The ends of a slice of an array with a known length.
-    private ends(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
-        const op = row.operation;
-        if (!is<Call>(op) || op.inputs.count === 0) return true;
-        const size = numbers.extent(types, map, op);
-        for (let i: uint32 = 1; i < op.inputs.count; i += 1) {
-            if (!this.part(numbers.input(types, map, op, i), size, row.origin, i - 1, reports)) return false;
-        }
-        return true;
-    }
-
     // An open type did not say whether it has the operation.
     builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
@@ -106,7 +95,13 @@ export class Dimensions {
         if (is<BuiltInTarget>(called)) {
             const operation = called.operation;
             if (!this.builtIn(types, map, called, row.origin, reports)) return false;
-            return !operation.same(builtPart) && !operation.same(builtPartToChange) || this.ends(types, map, numbers, row, reports);
+            if (!operation.same(builtPart) && !operation.same(builtPartToChange)) return true;
+            // Input zero is the receiver. The other inputs are the ends of the slice.
+            const size = numbers.extent(types, map, op);
+            for (let i: uint32 = 1; i < op.inputs.count; i += 1) {
+                if (!this.part(numbers.input(types, map, op, i), size, row.origin, i - 1, reports)) return false;
+            }
+            return true;
         }
         if (!is<Id<ExternalKey>>(called)) return true;
         const target = map.external(called);

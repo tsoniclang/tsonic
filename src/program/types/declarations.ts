@@ -4,7 +4,7 @@ import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.j
 import { ClosureKey, type InstanceKey } from "../../core/storage/key.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Application, type BodyForm, Closure, formWith, Instance, ordinaryForm } from "../../core/bodies/function.js";
+import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../core/bodies/function.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -28,7 +28,9 @@ import type { ProgramRows } from "../rows/program.js";
 
 // The form of a function or of an arrow.
 export function formOf(modifier: FunctionModifier | null): BodyForm {
-    return modifier === null ? ordinaryForm : formWith(modifier.waits(), modifier.yields());
+    if (modifier === null) return ordinaryForm;
+    if (!modifier.yields()) return taskForm;
+    return modifier.waits() ? asyncSequenceForm : sequenceForm;
 }
 
 // Nothing in the program is open. A body that runs while the compiler runs can have a `code`.

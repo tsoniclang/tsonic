@@ -210,7 +210,6 @@ class Walk<Q extends Question> {
         if (division === null) return;
         this.members.refill(this.question, operation.result, this.reports);
         this.note(operation.result, division.truth);
-        if (!this.temporary(operation.result)) return;
         let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
         if (division.truth !== surelyFalse) this.side(answers, true, place, division.yes);
         if (division.truth !== surelyTrue) this.side(answers, false, place, division.no);
