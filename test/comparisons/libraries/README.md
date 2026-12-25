@@ -3,8 +3,8 @@
 Each fixture is a small ETS adaptation of one upstream operation. The inputs below define its scope. Run the examples and bounded comparisons from the frontend repository with a released package and a built JavaScript checkout.
 
 ```sh
-node test/projects/run.mjs compare RELEASED CURRENT libraries
-node test/projects/run.mjs compare RELEASED CURRENT libraries/ms
+node test/comparisons/run.mjs compare RELEASED CURRENT libraries
+node test/comparisons/run.mjs compare RELEASED CURRENT libraries/ms
 ```
 
 The project clients call both compilers’ output. The present results must also agree with independently calculated expectations. The command verifies those expectations against the recorded upstream results before it compiles the projects. The run needs no downloaded library or network connection.

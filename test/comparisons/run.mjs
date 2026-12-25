@@ -9,9 +9,9 @@ import { costTable, counts, growthTable, stageTable } from "./execution/report.m
 import { shapeNames, shapeSize } from "./shapes.mjs";
 import { results } from "./execution/workers.mjs";
 
-const usage = `Usage: node test/projects/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
-       node test/projects/run.mjs time CURRENT [NAME ...]
-       node test/projects/run.mjs scale CURRENT [SHAPE ...]`;
+const usage = `Usage: node test/comparisons/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
+       node test/comparisons/run.mjs time CURRENT [NAME ...]
+       node test/comparisons/run.mjs scale CURRENT [SHAPE ...]`;
 const large = 100_000;
 
 function parse([mode, ...words]) {
