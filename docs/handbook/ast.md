@@ -84,7 +84,7 @@ export function example(): string {
 
 ```errors
 return comptime(kind(ast<{ a: int32 }>()));
-       ^ CONST04 found Throw A required compile-time evaluation failed.
+       ^ CONST04 found Throw A required compile-time evaluation failed. this kind of type has no name here
 ```
 
 A function that returns a guess instead gives wrong results for a type that it does not know.

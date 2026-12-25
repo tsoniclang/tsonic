@@ -267,7 +267,7 @@ function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>,
     if (is<Requested>(activity)) {
         const trail = failure.trail;
         if (trail === null) throw new Error("An error without a trail");
-        return new Escaped(failure.fault, trail);
+        return new Escaped(failure.fault, failure.text, trail);
     }
     machine.pop();
     close(machine, account);

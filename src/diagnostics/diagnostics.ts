@@ -15,7 +15,8 @@ function relatedLocations(finding: Finding, lines: SourceIndex, made: MadePlaces
         appendRow(result, made.locate(finding.trailAt(position), lines));
     }
     if (requests === null) return move(result);
-    const first: uint32 = related !== null && compareSpans(related, rowAt(requests, 0)) === 0 ? 1 : 0;
+    const request = rowAt(requests, 0);
+    const first: uint32 = compareSpans(finding.span, request) === 0 || (related !== null && compareSpans(related, request) === 0) ? 1 : 0;
     for (let position: uint32 = first; position < rowCount(requests); position += 1) {
         appendRow(result, made.locate(rowAt(requests, position), lines));
     }

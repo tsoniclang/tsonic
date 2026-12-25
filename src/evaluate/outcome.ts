@@ -64,10 +64,12 @@ export class Prohibited implements ImplicitlyCopyable {
 
 export class Escaped implements ImplicitlyCopyable {
     readonly fault: Fault;
+    readonly text: string;
     readonly trail: TrailId;
 
-    constructor(fault: Fault, trail: TrailId) {
+    constructor(fault: Fault, text: string, trail: TrailId) {
         this.fault = fault;
+        this.text = text;
         this.trail = trail;
     }
 }

@@ -41,14 +41,15 @@ function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null
     return Charge.evaluation(syntax.span(trail.at(0).node), requests, trail.count());
 }
 
-export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {
-    const first = syntax.span(trail.at(trail.count() - 1).node);
+export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null, selection: Span | null): Finding {
+    const count = selection === null ? trail.count() - 1 : trail.count();
+    const first = selection === null ? syntax.span(trail.at(count).node) : site;
     let rest = createList<Span>();
-    for (let i = trail.count() - 1; i > 0; i -= 1) {
+    for (let i = count; i > 0; i -= 1) {
         const span = syntax.span(trail.at(i - 1).node);
         if (!span.key().language()) appendRow(rest, span);
     }
-    if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
+    if (is<Escaped>(result)) return Finding.fault(selection ?? site, first, move(rest), result.fault.label, result.text);
     const refused = result !== null && result.made ? issueCODE03 : issueCONST03;
     return Finding.traced(result === null ? issueCONST02 : refused, site, first, move(rest));
 }
@@ -89,15 +90,15 @@ export class Evaluations {
         this.account = new Account(limits.steps, limits.frames, limits.bytes);
     }
 
-    failed(syntax: Syntax, site: Span, machine: Machine, result: Escaped | Prohibited | Refused, reports: mut<Reports>): void {
+    failed(syntax: Syntax, site: Span, machine: Machine, result: Prohibited | Refused, reports: mut<Reports>): void {
         if (is<Refused>(result)) {
             const spent = usage(this.limits, result.shortage);
             const where = charge(syntax, site, machine, result.trail);
             reports.exhausted(LimitIssue.budget(move(spent), requestWidth(result.shortage.requested), move(where)));
             return;
         }
-        const id = is<Prohibited>(result) ? result.trail : result.trail;
+        const id = result.trail;
         if (id === null || machine.trail(id).count() === 0) reports.report(Finding.plain(issueCONST03, site, null));
-        else reports.report(failure(syntax, site, machine.trail(id), result));
+        else reports.report(failure(syntax, site, machine.trail(id), result, null));
     }
 }

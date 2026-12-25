@@ -37,7 +37,7 @@ The value of a module constant is always worked out by the compiler, so `comptim
 - Tables that would otherwise be written by hand or by a script.
 - Sizes of [fixed arrays](arrays.md) and other [values in types](static.md).
 - Work with the [structure of a type](ast.md), such as the names of its fields, and [functions made from it](code.md).
-- Checks. A `throw` that is reached is an error of the compiler.
+- Checks. If a thrown error escapes, compilation stops. The message tells you which check failed.
 
 ```ts fails CONST04
 function channels(count: uint32): uint32 {
@@ -53,8 +53,10 @@ export function example(): uint32 { return inputs; }
 
 ```errors
 const inputs: uint32 = channels(12);
-      ^ CONST04 found Throw A required compile-time evaluation failed.
+      ^ CONST04 found Throw A required compile-time evaluation failed. at most 8 channels
 ```
+
+The first line names the constant or the `comptime` expression. When a particular application of a generic function fails, it names the call that selected it. The related places lead to the failing operation. Messages longer than 120 characters are shortened with `…`.
 
 ## The same rules
 

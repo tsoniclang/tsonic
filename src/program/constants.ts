@@ -177,7 +177,7 @@ export class Execution {
             let trail = new Trail();
             if (!this.trace(headers, prior, position, trail, reports)) return false;
             const before = reports.findingCount();
-            reports.report(failure(this.bindings.syntax(), primary, trail, null));
+            reports.report(failure(this.bindings.syntax(), primary, trail, null, null));
             this.fail(headers, position, before, reports);
             return false;
         }
@@ -273,10 +273,16 @@ export class Execution {
         if (named) {
             const syntax = this.bindings.syntax();
             const site = this.place(headers, position);
-            const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)
-                ?? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
-            if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
-            else reports.report(move(blocked));
+            if (is<Escaped>(result)) {
+                const application = this.requests.application(position);
+                const selection = application === null ? null : application.site;
+                reports.report(failure(syntax, site, done.machine.trail(result.trail), result, selection));
+            } else {
+                const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)
+                    ?? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
+                if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
+                else reports.report(move(blocked));
+            }
         }
         this.fail(headers, position, before, reports);
     }

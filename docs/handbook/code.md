@@ -98,7 +98,7 @@ A text that always needs a further type, such as a list of the type before, neve
 
 ## Errors
 
-If the function that works out the text throws, the program is not compiled. The message is shown at the `code`, as for `comptime`. That is how a library says that it cannot handle a type.
+If the function that works out the text throws, the program is not compiled. For a generic function the message appears at the call that selected this application. The related places lead from `code` to the throw. Otherwise the message appears at `code` itself. That is how a library can explain why it cannot handle a type.
 
 An error in the text is shown at the `code` too. Below it stand the position in the text, the line of the text, and the calls that led there:
 
