@@ -186,7 +186,8 @@ class LoanSlots {
             if (is<Id<Slot>>(root)) this.pass(operation.value, root);
         } else if (is<Parts>(operation)) {
             const slots = partSlots(this.rows, operation);
-            for (let position: uint32 = 0; position < slots.count(); position += 1) this.pass(partsOf(operation), slots.at(position));
+            const source = partsOf(operation);
+            for (let position: uint32 = 0; position < slots.count(); position += 1) this.pass(source, slots.at(position));
         } else if (is<Build | Await | Advance>(operation)) {
             const result = resultOf(operation);
             if (result !== null) this.gathered(operation, result);

@@ -154,7 +154,7 @@ export class Inputs {
         else if (is<Compute>(operation)) this.compute(body, operation);
         else if (is<Build>(operation)) this.build(body, operation);
         else if (is<Parts>(operation)) {
-            this.taken(partsOf(operation));
+            this.consume(partsOf(operation));
             if (is<Split>(operation)) this.operand(body, operation.at);
         }
         else if (is<Call>(operation)) this.call(body, operation);

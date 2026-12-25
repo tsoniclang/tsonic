@@ -1,4 +1,3 @@
-import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
 import { partSlots } from "../../core/bodies/inputs.js";
 import { type Parts, partsOf, Unpack, type UnpackList } from "../../core/operations/parts.js";
@@ -29,7 +28,6 @@ function divided(ledger: mut<Ledger>, held: Lending, value: SlotId, row: Unpack,
 // does not tell the loans of its elements apart, so each slot can have all of them.
 export function shares(ledger: mut<Ledger>, held: Lending, row: Unpack | UnpackList, loans: mut<List<SupportId>>): void {
     const value = partsOf(row);
-    if (!is<Id<Slot>>(value)) return;
     if (is<Unpack>(row)) {
         divided(ledger, held, value, row, loans);
         return;

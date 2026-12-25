@@ -150,11 +150,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Start>(row)) started(this.handover, this.ledger, operation);
         else if (is<Split>(row)) {
             this.operand(held, row.at, operation);
-            const source = row.source;
-            if (is<Id<Slot>>(source)) {
-                const cells = this.ledger.storage.ofSlot(source);
-                this.collect(held, cells);
-            }
+            const cells = this.ledger.storage.ofSlot(row.source);
+            this.collect(held, cells);
         }
         else if (is<Parts>(row)) shares(this.ledger, held, row, this.moved);
         else {

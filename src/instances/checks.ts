@@ -7,7 +7,6 @@ import { BuiltInTarget, Call } from "../core/operations/call.js";
 import { type Constant } from "../core/storage/constant.js";
 import { type ExternalId, ExternalKey } from "../core/storage/key.js";
 import type { Origin } from "../core/storage/origin.js";
-import type { Slot } from "../core/storage/slot.js";
 import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { OperationRow } from "../core/operations/operation.js";
 import { Split } from "../core/operations/split.js";
@@ -171,8 +170,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
                 valid = false;
             }
         } else if (is<Split>(op)) {
-            const source = op.source;
-            const size = is<Id<Slot>>(source) ? length(types, map.type(rows.slots.at(source).type)) : null;
+            const size = length(types, map.type(rows.slots.at(op.source).type));
             const at = numbers.value(types, map, op.at);
             if (!dimensions.part(at, size, row.origin, 0, reports)) valid = false;
             else if (size !== null && at !== null) map.prove(i);

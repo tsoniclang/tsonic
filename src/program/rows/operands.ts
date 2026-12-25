@@ -8,7 +8,7 @@ import type { Constant } from "../../core/storage/constant.js";
 import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { Operation } from "../../core/operations/operation.js";
-import { type Parts, partsOf } from "../../core/operations/parts.js";
+import type { Parts } from "../../core/operations/parts.js";
 import type { Operand, PlaceId, Taken } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Slot } from "../../core/storage/slot.js";
@@ -33,7 +33,6 @@ export class Operands {
         else if (is<Compute>(operation)) this.compute(rows, operation);
         else if (is<Build>(operation)) this.build(rows, operation);
         else if (is<Parts>(operation)) {
-            this.taken(partsOf(operation));
             if (is<Split>(operation)) this.operand(rows, operation.at);
         }
         else if (is<Call>(operation)) {

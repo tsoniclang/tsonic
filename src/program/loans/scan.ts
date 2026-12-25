@@ -134,9 +134,8 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
 
 // Each half is a part of the source.
 function scanSplit(table: mut<LoanTable>, at: LoanBody, split: Split): void {
-    const source = at.loan(split.source);
-    if (source === null) return;
-    const grown = grows(at.program.types.kind(at.type(split.source)));
+    const source = at.nodes.slot(at.number, split.source);
+    const grown = grows(at.program.types.kind(at.body.rows.slots.at(split.source).type));
     table.part(source, at.nodes.slot(at.number, split.first), grown);
     table.part(source, at.nodes.slot(at.number, split.second), grown);
 }

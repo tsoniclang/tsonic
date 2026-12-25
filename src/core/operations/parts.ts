@@ -1,15 +1,14 @@
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
-import type { Taken } from "../storage/place.js";
 import type { Run } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import { Split } from "./split.js";
 
 // Takes a record or an object of a class and gives each field to a slot, in the order of the layout. No hook runs.
 export class Unpack implements ImplicitlyCopyable {
-    readonly value: Taken;
+    readonly value: SlotId;
     readonly parts: Run<Slot>;
 
-    constructor(value: Taken, parts: Run<Slot>) {
+    constructor(value: SlotId, parts: Run<Slot>) {
         this.value = value;
         this.parts = parts;
     }
@@ -42,7 +41,7 @@ export class OtherElements implements ImplicitlyCopyable {
 // Takes an array or a list and gives the elements that are there. It does not fail if there are fewer than the pattern has
 // positions: `count` says how many the list had, and a named slot of a list has the type with `null`.
 export class UnpackList implements ImplicitlyCopyable {
-    readonly value: Taken;
+    readonly value: SlotId;
     // Null for an array.
     readonly count: SlotId | null;
     // The number of positions in the pattern.
@@ -51,7 +50,7 @@ export class UnpackList implements ImplicitlyCopyable {
     readonly named: Run<NamedElement>;
     readonly others: OtherElements;
 
-    constructor(value: Taken, count: SlotId | null, width: uint32, named: Run<NamedElement>, others: OtherElements) {
+    constructor(value: SlotId, count: SlotId | null, width: uint32, named: Run<NamedElement>, others: OtherElements) {
         this.value = value;
         this.count = count;
         this.width = width;
@@ -64,7 +63,7 @@ export class UnpackList implements ImplicitlyCopyable {
 export type Parts = Unpack | UnpackList | Split;
 
 // The value that the operation takes apart.
-export function partsOf(operation: Parts): Taken {
+export function partsOf(operation: Parts): SlotId {
     if (is<Unpack>(operation)) return operation.value;
     return is<Split>(operation) ? operation.source : operation.value;
 }

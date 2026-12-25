@@ -12,7 +12,7 @@ import { resultOf } from "../core/bodies/inputs.js";
 import { ClosureKey } from "../core/storage/key.js";
 import { rootScope } from "../core/storage/marks.js";
 import type { Operation, OperationRow } from "../core/operations/operation.js";
-import { type Parts, Unpack } from "../core/operations/parts.js";
+import { type Parts, partsOf, Unpack } from "../core/operations/parts.js";
 import { ElementStep, EntryStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
 import type { Run } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
@@ -176,19 +176,17 @@ export class Uses {
     }
 
     private parts(this: mut<Uses>, rows: BodyRows, op: Parts): void {
+        this.slot(rows, partsOf(op));
         if (is<Unpack>(op)) {
-            this.value(rows, op.value);
             this.slotRun(rows, op.parts);
             return;
         }
         if (is<Split>(op)) {
-            this.value(rows, op.source);
             this.operand(rows, op.at);
             this.slot(rows, op.first);
             this.slot(rows, op.second);
             return;
         }
-        this.value(rows, op.value);
         const count = op.count;
         if (count !== null) this.slot(rows, count);
         for (let i: uint32 = 0; i < op.named.count; i += 1) {

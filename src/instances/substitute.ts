@@ -7,7 +7,7 @@ import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unar
 import { Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, OperationRow } from "../core/operations/operation.js";
-import { NamedElement, Unpack, UnpackList } from "../core/operations/parts.js";
+import { NamedElement } from "../core/operations/parts.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, MemberField, PayloadStep, Place, SharedStep, type Step, type Taken, TargetStep } from "../core/storage/place.js";
 import { Run } from "../core/storage/run.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
@@ -101,9 +101,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
         if (is<ReturnExit>(exit)) return new Leave(new ReturnExit(output(fields, rows, exit.value)));
         if (is<ThrowExit>(exit)) return new Leave(new ThrowExit(map.taken(exit.error)));
     }
-    if (is<Unpack>(op)) return new Unpack(map.taken(op.value), op.parts);
-    if (is<UnpackList>(op)) return new UnpackList(map.taken(op.value), op.count, op.width, op.named, op.others);
-    if (is<Split>(op)) return new Split(op.first, op.second, map.taken(op.source), map.operand(op.at), map.fails(position, op.fails));
+    if (is<Split>(op)) return new Split(op.first, op.second, op.source, map.operand(op.at), map.fails(position, op.fails));
     if (is<Await>(op)) return new Await(output(fields, rows, op.result), map.taken(op.task));
     if (is<Yield>(op)) return new Yield(map.taken(op.value));
     return op;

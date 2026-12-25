@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type NamedElement, type Parts, partsOf, Unpack, type UnpackList } from "../../core/operations/parts.js";
-import type { Slot, SlotId } from "../../core/storage/slot.js";
+import type { SlotId } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
@@ -15,7 +15,7 @@ import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { isUnion, zeroOf } from "../state/constants.js";
 import { countAt, location } from "./lists.js";
-import { give, scalarAt, take, takeLoan } from "../state/location.js";
+import { give, scalarAt, takeSlot } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
 import { Cell, type ObjectId, ObjectMark, plainCell, SlicePlace } from "../state/value.js";
@@ -111,7 +111,7 @@ class Elements {
 // Two views of the same elements.
 function split(machine: mut<Machine>, source: Source, code: Verified, operation: Split): Fault | null {
     const at = scalarAt(machine, source, code, operation.at).bits.low;
-    const place = location(takeLoan(machine, code, operation.source));
+    const place = location(takeSlot(machine, code, operation.source));
     const count = countAt(machine, source, place);
     if (at > count) {
         if (!operation.fails) throw new Error("A split has failed that cannot fail");
@@ -128,15 +128,13 @@ function split(machine: mut<Machine>, source: Source, code: Verified, operation:
 export function divide(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Parts): Fault | null {
     if (is<Split>(operation)) return split(machine, source, code, operation);
     const value = partsOf(operation);
-    const cell = take(machine, source, account, code, value);
-    if (cell === null) return null;
+    const cell = takeSlot(machine, code, value);
     const object = cell.value;
     if (!is<Id<ObjectMark>>(object)) throw new Error("Expected an object");
     if (is<Unpack>(operation)) {
         unpack(machine, code, object, operation);
         return null;
     }
-    if (!is<Id<Slot>>(value)) throw new Error("A constant is taken apart");
     const element = source.types().argument(code.body.rows.slots.at(value).type, 0);
     const elements = new Elements(code.body.rows, operation, object);
     elements.divide(machine, source, account, element);

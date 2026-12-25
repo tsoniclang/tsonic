@@ -19,10 +19,10 @@ import { install, operand } from "../values/values.js";
 
 // A source with its loan, and the position.
 class Cut implements ImplicitlyCopyable {
-    readonly source: Taken;
+    readonly source: SlotId;
     readonly at: Operand;
 
-    constructor(source: Taken, at: Operand) {
+    constructor(source: SlotId, at: Operand) {
         this.source = source;
         this.at = at;
     }
@@ -64,6 +64,7 @@ class Written implements ImplicitlyCopyable {
         if (is<Read | Building | Element | Projection | View | Payload>(form)) return this.placed(frame, rows);
         const loan: Taken | null = granted(frame, rows, this.source, this.mode);
         if (loan === null) return null;
+        if (!is<Id<Slot>>(loan)) throw new Error("Expected the loan of a split");
         const position = expression(frame, rows, this.at);
         return position === null ? null : new Cut(loan, operand(frame, position));
     }
