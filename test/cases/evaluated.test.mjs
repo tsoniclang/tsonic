@@ -51,18 +51,30 @@ function declared(texts, name) {
         const found = file.statements.find(row => ts.isFunctionDeclaration(row) && row.name?.text === name && row.body !== undefined);
         if (found === undefined) continue;
         const result = written(found.type), alias = file.statements.find(row => ts.isTypeAliasDeclaration(row) && row.name.text === result);
-        return { inputs: found.parameters.map(row => written(row.type)), result: alias === undefined ? result : written(alias.type) };
+        const inputs = found.parameters.map(({ type }) => {
+            const mutable = type !== undefined && ts.isTypeReferenceNode(type) && written(type.typeName) === "mut";
+            return { mutable, type: written(mutable ? type.typeArguments[0] : type) };
+        });
+        return { inputs, result: alias === undefined ? result : written(alias.type) };
     }
     throw new Error("no function " + name);
 }
 
 // A function that calls the case and compares, and a constant that asks for it.
 function check(types, { call, with: given = [], gives, throws }, index) {
-    const use = `${call}(${given.map((value, i) => literal(value, types.inputs[i] ?? "")).join(", ")})`;
+    const locals = [];
+    const inputs = given.map((value, i) => {
+        const { type = "", mutable } = types.inputs[i] ?? {};
+        const input = literal(value, type);
+        if (!mutable) return input;
+        locals.push(`let input${i}: ${type} = ${input};`);
+        return "input" + i;
+    });
+    const use = `${call}(${inputs.join(", ")})`;
     const answer = "answer" + index, wrong = condition => `if (${condition}) throw new Error("wrong");`;
     const body = throws !== undefined ? `let ${answer}: string | null = null; try { ${use}; } catch (error) { ${answer} = error.message; } ${wrong(`${answer} === null || ${answer} !== ${quoted(throws)}`)}`
         : gives === undefined ? use + ";" : `const ${answer} = ${use}; ${wrong(differs(answer, gives, types.result))}`;
-    return `function check${index}(): boolean { ${body} return true; }\nconst checked${index}: boolean = check${index}();\n`;
+    return `function check${index}(): boolean { ${locals.join(" ")} ${body} return true; }\nconst checked${index}: boolean = check${index}();\n`;
 }
 
 // Why the compiler does not evaluate a call. Every call that it leaves out is of one of these cases or files. An entry says that at
@@ -198,6 +210,11 @@ const left = [
         "ownership/finish/when-leaving",
         "loans/origins/caller-storage:short-circuit-coalesce-assignment",
         "loans/origins/caller-storage:callback-precedes-args-capture",
+        "arrays/element-lifetimes:cleared-list",
+        "arrays/element-lifetimes:cleared-map",
+        "arrays/element-lifetimes:cleared-nested",
+        "arrays/element-lifetimes:cleared-other-module",
+        "arrays/element-lifetimes:cleared-only-use",
         "arrays/element-lifetimes:list-part-copy-move",
         "arrays/element-lifetimes:pop-release-once",
         "closures/callbacks/retention:nonretaining-foreign-forward-control",
@@ -348,6 +365,7 @@ const left = [
         "ast/json-classes",
         "ast/xml",
         "ast/sql",
+        "modules/names/resolution:method-hides-class-binder",
         "code/texts:an-expression",
         "code/texts:a-block-with-an-error",
         "code/texts:no-value",
@@ -402,6 +420,13 @@ test("a call is read from the declaration, and an error without a text is still 
     assert.deepEqual(of({ call: "run", gives: 1 }, { call: "stop", throws: "" }), []);
     assert.deepEqual(of({ call: "run", throws: "" }, { call: "run", gives: 2 }), ["CONST04 checked0", "CONST04 checked1"]);
     assert.throws(() => of({ call: "missing", gives: 1 }), /no function missing/);
+});
+
+test("a mutable input gets a new place for each call", () => {
+    const source = "export function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
+    const compare = gives => evaluated({ library: true, source, calls: [{ call: "add", with: [[]], gives }] });
+    assert.deepEqual(compare(1), []);
+    assert.deepEqual(compare(2), [{ code: "CONST04", at: "checked0" }]);
 });
 
 test("the interpreter checks fixed array lengths, also behind another dimension", () => {

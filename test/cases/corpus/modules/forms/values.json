@@ -27,9 +27,10 @@
         {
           "name": "same-values-by-different-steps",
           "library": true,
-          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "const n: int32 = 0; export const a: int32[3] = [1, n, 3];"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3];", "form": true}],
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "const n: int32 = 0; export const a: int32[3] = [1, n, 3]; export function run(): int32 { return a[0] * 100 + a[1] * 10 + a[2]; }"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3]; export function run(): int32 { return a[0] * 100 + a[1] * 10 + a[2]; }", "form": true}],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 103}]
         },
         {
           "name": "selected-import-from-description",

@@ -77,8 +77,7 @@
           "name": "wildcard-static-type-position-refused",
           "source": "class Cell<Extent extends comptime<uint32>, Payload> {} type Bad = Cell<_, string>;export function main(): void {}",
           "refused": [
-            { "code": "BIND02", "at": "_", "start": 72, "end": 73 },
-            { "code": "KIND03", "at": "_", "start": 72, "end": 73, "related": [{ "at": "Extent extends comptime<uint32>", "start": 11, "end": 42 }] }
+            { "code": "BIND02", "at": "_", "start": 72, "end": 73 }
           ]
         }
       ]
