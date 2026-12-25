@@ -205,7 +205,6 @@ function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Conver
     | Begin | Complete | ArrayBuild | ArrayFill | Join | Quoted | Unpack | UnpackList
     | Scope | Choose | Loop | Protect | Leave | Start | Await | Yield | Advance): void {}
 
-// A release lends the value to the hook of its type.
 // An edge added elsewhere, even to the same slot, does not account for this operation.
 function checkResult(table: LoanTable, at: LoanBody, first: uint32, slot: SlotId): void {
     const loan = at.loan(slot);
@@ -228,6 +227,7 @@ function checkResults(table: LoanTable, at: LoanBody, first: uint32, operation: 
     if (result !== null) checkResult(table, at, first, result);
 }
 
+// A release lends the value to the hook of its type.
 function scanReleases(table: mut<LoanTable>, at: LoanBody): void {
     for (let position: uint32 = 0; position < at.facts.releases.count(); position += 1) {
         const step = at.facts.releases.at(new Id<ReleaseStep>(position));
