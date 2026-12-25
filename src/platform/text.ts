@@ -9,6 +9,25 @@ export function unitWidth(scalar: uint32): uint32 {
 
 export function width16(scalar: uint32): uint32 { return scalar < 0x10000 ? 1 : 2; }
 
+// Whether the texts of the platform have units of UTF-16. An offset is then the same inside and outside.
+export function usesUtf16(): boolean {
+    const first: uint32 = 0x80;
+    return unitWidth(first) === width16(first);
+}
+
+// A column of a source map counts UTF-16 even when this compiler works in bytes.
+export function length16(text: string): uint32 {
+    if (usesUtf16()) return unitLength(text);
+    let offset: uint32 = 0;
+    let length: uint32 = 0;
+    while (true) {
+        const scalar = scalarAt(text, offset);
+        if (scalar === null) return length;
+        offset += unitWidth(scalar);
+        length += width16(scalar);
+    }
+}
+
 export function width8(scalar: uint32): uint32 { return scalar < 0x80 ? 1 : scalar < 0x800 ? 2 : scalar < 0x10000 ? 3 : 4; }
 
 export function hasScalar(text: string, offset: uint32, expected: uint32): boolean {

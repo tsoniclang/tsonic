@@ -84,6 +84,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | Question | One answer |
 | --- | --- |
 | How many units does a character have? | `platform/text`: `unitWidth` on the platform, `width16` in UTF-16, `width8` in UTF-8. `unitWidth` asks the platform for the length of a text with one character, so no provider has a function for it. |
+| How long is the whole text in UTF-16? | `platform/text` gives `length16`. It uses the platform length directly on a UTF-16 host. Otherwise it advances by `unitWidth` and counts `width16` without allocating a table of positions. The same test of the host encoding serves conversions of individual positions. |
 | Which offset is this outside? | `base/text/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. `toOutside` and `toInside` keep nothing: they walk from the beginning of the text to one place, and say how many units they have read. If the platform has UTF-16, all of them read and keep nothing. |
 
 A place is converted where it leaves. Each pass that gives places away makes the `Units` of a text once, and drops them at its end. So its cost grows with the texts and not with their number of places:

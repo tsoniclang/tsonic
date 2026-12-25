@@ -1,6 +1,6 @@
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { scalarAt, unitLength } from "../../platform/strings.js";
-import { unitWidth, width16 } from "../../platform/text.js";
+import { unitWidth, usesUtf16, width16 } from "../../platform/text.js";
 import { Uint32Vector } from "../identity/uint32-vector.js";
 
 // A place in a text outside of the compiler, in units of UTF-16.
@@ -12,12 +12,6 @@ export class Extent implements ImplicitlyCopyable {
         this.start = start;
         this.end = end;
     }
-}
-
-// Whether the texts of the platform have units of UTF-16. An offset is then the same inside and outside.
-function same(): boolean {
-    const first: uint32 = 0x80;
-    return unitWidth(first) === width16(first);
 }
 
 // The beginning of a text, then the place behind each character whose two widths differ.
@@ -60,7 +54,7 @@ export class Units {
     // Null if both are the same. The text is not read then.
     private readonly rows: Rows | null;
 
-    constructor(text: string) { this.rows = same() ? null : new Rows(text); }
+    constructor(text: string) { this.rows = usesUtf16() ? null : new Rows(text); }
 
     outside(offset: uint32): uint32 {
         const rows: borrow<Rows | null> = this.rows;
@@ -107,13 +101,13 @@ class Walk {
 }
 
 export function toOutside(text: string, offset: uint32): Converted {
-    if (same()) return unchanged(text, offset);
+    if (usesUtf16()) return unchanged(text, offset);
     const end = new Walk(text, offset, 0xffff_ffff);
     return new Converted(end.inner === offset ? end.outer : null, end.inner);
 }
 
 export function toInside(text: string, offset: uint32): Converted {
-    if (same()) return unchanged(text, offset);
+    if (usesUtf16()) return unchanged(text, offset);
     const end = new Walk(text, 0xffff_ffff, offset);
     return new Converted(end.outer === offset ? end.inner : null, end.inner);
 }
