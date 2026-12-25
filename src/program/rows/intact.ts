@@ -2,6 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
+import { issueBIND01, issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../../diagnostics/codes.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
@@ -174,15 +175,21 @@ export class Intact {
     }
 
     // A finding at an import belongs to no declaration.
-    private locate(this: mut<Intact>, bindings: Bindings, span: Span, reports: mut<Reports>): void {
+    private locate(this: mut<Intact>, bindings: Bindings, index: uint32, reports: mut<Reports>): void {
         const syntax = bindings.syntax();
+        const span = reports.spanAt(index);
         const found = around(bindings, span, reports);
         if (found === null) return;
         const definition = bindings.definition(found);
         const body = bodyOf(syntax, definition);
         const inside = body !== null && (span.start() >= syntax.span(body).start() || inPattern(syntax, definition, span));
         // A published header can still have a finding when a requirement reaches it later.
-        this.blocked.replace(found.position, 1);
+        // Selection rejects the use of the function, leaving the types of its own body available.
+        const code = reports.codeAt(index).name;
+        const entry = code === issueENTRY01.name || code === issueENTRY02.diagnostic.name || code === issueENTRY03.name
+            || code === issueENTRY04.name || code === issueENTRY05.name;
+        const duplicate = code === issueBIND01.name && body !== null && covers(syntax.span(bindings.nameNode(found)), span);
+        if (inside || (!entry && !duplicate)) this.blocked.replace(found.position, 1);
         this.refuse(found, inside ? wrongBody : wrongHeader);
     }
 
@@ -213,10 +220,7 @@ export class Intact {
             result.names(bindings, id, reports);
         }
         const count = reports.findingCount();
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const span = reports.spanAt(i);
-            result.locate(bindings, span, reports);
-        }
+        for (let i: uint32 = 0; i < count; i += 1) result.locate(bindings, i, reports);
         result.spread();
         return move(result);
     }
