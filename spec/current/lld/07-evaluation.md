@@ -268,6 +268,7 @@ The tests:
 - Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right.
 - `NeededInstance` and `NeededConstant`, then `run` again: the same result and the same cost as if everything had been ready.
 - Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
+- Hand-built releases can fail even when a source hook would be refused under DROP03. Observe the old value and then the installed value when replacing an entry of a map, and all remaining entries in reverse order when clearing it. A failed release of an owner after a return in a protected region must release the abandoned result before the enclosing handler or finalizer. Use events from the hooks to distinguish these orders.
 - **Two implementations.** The random bodies of the JavaScript backend are written so that they put their events into an array. Each body runs here and as emitted JavaScript, and results, events and faults are compared.
 
 ## 12. Driver
