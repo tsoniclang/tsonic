@@ -164,6 +164,8 @@ const left = [
         "ownership/recursive-holders:two-types-and-a-weak-handle",
     ]],
     ["A generator runs only at run time.", [
+        "loops/sequences:a-conditional-sequence",
+        "loops/sequences:yield-star-passes-all-recursive-items",
         "concurrency/close-at-yield:generator-consumes-input-and-releases-on-close-paths",
         "concurrency/close-at-yield:closed-guard-precedes-yield-and-reacquires",
         "concurrency/close-at-yield:generator-close-unwinds-entered-scopes-in-order",
@@ -241,6 +243,7 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "loops/lending:read-a-lent-element-after-a-real-wait",
         "failure/numeric-origins",
         "concurrency/close-at-yield:suspended-parent-cancellation-and-delivery",
         "concurrency/close-at-yield:borrowed-prefix-movable-state-and-task-failures",

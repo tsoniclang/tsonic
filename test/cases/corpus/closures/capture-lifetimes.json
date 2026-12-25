@@ -154,11 +154,12 @@
             "    let j = move((): int32 => r.n);",
             "    return j();",
             "  };",
-            "  return k();",
+            "  const observed = k();",
+            "    return observed + r.n;",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [7], "gives": 7}]
+          "calls": [{"call": "run", "with": [7], "gives": 14}]
         }
       ]
     },

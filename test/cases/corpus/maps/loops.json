@@ -158,6 +158,28 @@
           "refused": [
             { "code": "BODY04", "at": "entry.value", "start": 168, "end": 179, "related": [{ "at": "entry", "start": 144, "end": 149 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
           ]
+        },
+        {
+          "name": "map-values-lent-read-map-unchanged",
+          "library": true,
+          "source": [
+            "export function run(n: int32): int32 {",
+            "  let ages: Map<string, int32> = new Map<string, int32>();",
+            "  ages.set(\"a\", n);",
+            "  ages.set(\"b\", n + 2);",
+            "  let first: int32 = 0;",
+            "  for (const entry of ages) {",
+            "    first = first + entry.value;",
+            "  }",
+            "  let second: int32 = 0;",
+            "  for (const entry of ages) {",
+            "    second = second + entry.value;",
+            "  }",
+            "  return first * 100 + second;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 404}, {"call": "run", "with": [4], "gives": 1010}]
         }
       ]
     }

@@ -145,7 +145,8 @@
             "export function run(first: boolean): int32 { let sum: int32 = 0; for (const item of first ? one() : two()) sum = sum + item; return sum; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
         },
         {
           "name": "generic-items",
@@ -264,6 +265,24 @@
           "refused": [
             { "code": "SUSPEND03", "at": "yield* inner();", "start": 141, "end": 156, "related": [{ "at": "using held = lock.lock();", "start": 115, "end": 140 }] }
           ]
+        },
+        {
+          "name": "yield-star-passes-all-recursive-items",
+          "library": true,
+          "source": [
+            "function* down(from: owned<int32>): Sequence<int32> {",
+            "  if (from === 0) return;",
+            "  yield from;",
+            "  yield* down(from - 1);",
+            "}",
+            "export function run(from: int32): int32 {",
+            "  let sum: int32 = 0;",
+            "  for (const item of down(from)) sum = sum * 10 + item;",
+            "  return sum;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 1}, {"call": "run", "with": [3], "gives": 321}]
         }
       ]
     }

@@ -60,6 +60,23 @@
           "name": "generic-method-applies-both-actual",
           "source": "class Box<T>{map<U>(value:U, op:(x:T,y:U)=>origins<U,y>):void{}}function run(b:Box<boolean>,token:int8):void{b.map(token,(flag,arg)=>flag?arg:int8(2));}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "apply-the-receiver-and-the-inferred-input",
+          "library": true,
+          "source": [
+            "class Box<T> {",
+            "    value: T;",
+            "    constructor(value: owned<T>) { this.value = move(value); }",
+            "    map<U>(input: U, op: (x: T, y: U) => int32): int32 { return op(this.value, input); }",
+            "}",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "    const box = new Box<boolean>(flag);",
+            "    return box.map(int8(n), (enabled, arg) => enabled ? int32(arg) : 0);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, 7], "gives": 7}, {"call": "run", "with": [false, 7], "gives": 0}]
         }
       ]
     }

@@ -170,6 +170,7 @@
     },
     {
       "rule": "work cuts in a losing trial and its retries are terminal with no speculative diagnostic allowance",
+      "noRuntime": "A work limit in a discarded trial or its retry is visible only as a stopped check.",
       "cases": [
         {
           "name": "work-cuts-losing-trial-retries",
@@ -298,6 +299,19 @@
           "refused": [
             { "code": "CALL03", "at": "x=>{for(;;){if(comptime(no()))break;whil…", "start": 222, "end": 285, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
           ]
+        },
+        {
+          "name": "comptime-source-call-conditional-return",
+          "library": true,
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}",
+            "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}",
+            "function yes():boolean{return true;}",
+            "function use():int32{return choose(x=>{if(comptime(yes()))return x+int32(1);});}",
+            "export function run():int32{return use();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     },
@@ -308,6 +322,15 @@
           "name": "lexically-independent-nested-trials-do",
           "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():int32{return choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>x+int32(1)))))))))))))))))))))))))))))))));}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "thirty-two-independent-overload-trials",
+          "library": true,
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}export function run():int32{return choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>x+int32(1)))))))))))))))))))))))))))))))));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     }

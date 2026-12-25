@@ -85,6 +85,17 @@
           "refused": [
             { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item:int32", "start": 122, "end": 132 }] }
           ]
+        },
+        {
+          "name": "written-mut-signature-constraint",
+          "library": true,
+          "source": [
+            "function pick(op:(item:mut<int32>)=>void):int32{let value:int32=4;op(value);return value;}",
+            "function pick(op:(item:int32)=>void):int32{let value:int32=4;op(value);return value;}",
+            "export function run():int32{return pick((item:mut<int32>)=>{item=int32(item+int32(1));});}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -124,6 +135,18 @@
           "name": "only-real-winner-checks-move-6",
           "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{return outer+x;});}export function main():void{}",
           "accepted": true
+        },
+        {
+          "name": "winner-only-captured-check",
+          "library": true,
+          "source": [
+            "function pick(op:(x:boolean)=>boolean):int32{return 0;}",
+            "function pick(op:(x:int32)=>int32):int32{return op(int32(7));}",
+            "function probe(outer:int32):int32{return pick(x=>{return outer+x;});}",
+            "export function run(outer:int32):int32{return probe(outer);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 12}]
         }
       ]
     },

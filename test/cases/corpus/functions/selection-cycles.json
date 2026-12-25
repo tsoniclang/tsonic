@@ -244,6 +244,7 @@
     },
     {
       "rule": "budget cuts never publish a partial round or convert a dependency cycle to a winner",
+      "noRuntime": "A budget stop during a constraint round publishes neither a candidate nor a program.",
       "cases": [
         {
           "name": "budget-cuts-never-publish-partial-1",
@@ -429,6 +430,25 @@
           "name": "selection-may-not-prove-own-24",
           "source": "function gate(item:int32):boolean{return false;}function gate(item:int32|null):never{for(;;){}}function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){if(flag){gate(value);return;}value=null;}}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "a-fresh-test-can-select-the-nonreturning-call",
+          "library": true,
+          "source": [
+            "function gate(item: int32): never { throw new Error(\"selected\"); }",
+            "function gate(item: int32 | null): boolean { return false; }",
+            "function probe(value: mut<int32 | null>, flag: boolean): int32 {",
+            "    if (value === null) return 0;",
+            "    while (flag) { gate(value); break; }",
+            "    return 1;",
+            "}",
+            "export function run(flag: boolean): int32 {",
+            "    let value: int32 | null = 4;",
+            "    return probe(value, flag);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "throws": "selected"}, {"call": "run", "with": [false], "gives": 1}]
         }
       ]
     },
@@ -601,6 +621,38 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "invalidate-the-first-argument-on-the-back-edge",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    value: int32 | null;",
+            "    constructor(n: int32) { this.value = n; }",
+            "}",
+            "function step(value: int32, dst: mut<Cell>): void { dst.value = null; }",
+            "function step(value: int32 | null, dst: Cell): void {}",
+            "function probe(a: mut<Cell>, b: mut<Cell>, n: int32): void {",
+            "    if (a.value === null || b.value === null) return;",
+            "    for (let i: int32 = 0; i < n; i += 1) {",
+            "        step(a.value, b);",
+            "        step(b.value, a);",
+            "        a.value = null;",
+            "    }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let a = new Cell(4);",
+            "    let b = new Cell(7);",
+            "    probe(a, b, n);",
+            "    return 10 * (a.value ?? 0) + (b.value ?? 0);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": 47},
+            {"call": "run", "with": [1], "gives": 7},
+            {"call": "run", "with": [3], "gives": 7}
+          ]
         }
       ]
     }

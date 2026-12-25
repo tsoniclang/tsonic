@@ -86,6 +86,26 @@
           ],
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "loop-over-list-lends-class-elements",
+          "library": true,
+          "source": [
+            "class Name { text: string; constructor(text: string) { this.text = text; } }",
+            "export function run(n: int32): string {",
+            "  let names: Name[] = [];",
+            "  names.add(new Name(\"a\"));",
+            "  names.add(new Name(\"b\"));",
+            "  for (const name of names) {",
+            "    const same: borrow<Name> = name;",
+            "    if (n === 0 && same.text === \"a\") return copy(same.text);",
+            "    if (n > 0 && same.text === \"b\") return copy(same.text);",
+            "  }",
+            "  return \"\";",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": "a"}, {"call": "run", "with": [1], "gives": "b"}]
         }
       ]
     },
@@ -230,6 +250,23 @@
           "source": "export function run(names: string[]): string[] { let all: string[] = []; for (const name of names) all.add(copy(name)); return move(all); }",
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "loop-item-constant-closure-round",
+          "library": true,
+          "source": [
+            "export function run(n: int32): int32 {",
+            "  let sum: int32 = 0;",
+            "  const items: int32[] = [n, n + 1];",
+            "  for (const item of items) {",
+            "    const twice = (): int32 => item + item;",
+            "    sum = sum + twice();",
+            "  }",
+            "  return sum;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 10}, {"call": "run", "with": [5], "gives": 22}]
         }
       ]
     }

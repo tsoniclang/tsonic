@@ -128,6 +128,26 @@
           "source": "export function run(items: mut<int32[]>): void { for (let i: uint32 = 0; i < items.count; i += 1) items[i] = items[i] + 1; }",
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "for-of-source-lent-reading-inside-change-after-observable",
+          "library": true,
+          "source": [
+            "function append(items: mut<int32[]>, value: int32): void {",
+            "    items.add(value);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let items: int32[] = [n, n + 1];",
+            "    let sum: int32 = 0;",
+            "    for (const item of items) {",
+            "        sum = sum + item + items[0];",
+            "    }",
+            "    append(items, n + 9);",
+            "    return sum + items[2];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 25}, {"call": "run", "with": [7], "gives": 45}]
         }
       ]
     },
@@ -185,6 +205,32 @@
           "source": "export function* run(items: owned<int32[]>): Sequence<int32> { for (let i: uint32 = 0; i < items.count; i += 1) yield items[i]; }",
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "read-a-lent-element-after-a-real-wait",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "class Item {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "}",
+            "async function sum(items: owned<Item[]>): Task<int32> {",
+            "    let result: int32 = 0;",
+            "    for (const item of items) {",
+            "        await later();",
+            "        result = 10 * result + item.n;",
+            "    }",
+            "    return result;",
+            "}",
+            "export async function run(n: int32): Task<int32> {",
+            "    const items: Item[] = [new Item(n), new Item(n + 1)];",
+            "    return await sum(move(items));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [7], "gives": 78}],
+          "turn": true
         }
       ]
     }

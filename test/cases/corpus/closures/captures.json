@@ -157,17 +157,16 @@
           "name": "changed-variable-lent-for-change-run",
           "library": true,
           "source": [
-            "function see(n: int32): void {}",
             "export function run(n: int32): int32 {",
             "  let x = n;",
             "  let k = (): void => { x = x + 1; };",
             "  k();",
-            "  see(x);",
+            "  k();",
             "  return x;",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [10], "gives": 11}]
+          "calls": [{"call": "run", "with": [10], "gives": 12}]
         }
       ]
     },

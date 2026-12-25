@@ -48,6 +48,7 @@
     },
     {
       "rule": "a comparison pays up to the first unit that differs",
+      "noRuntime": "The evaluator charges for the prefix examined and does not expose the step count to the program.",
       "cases": [
         {
           "name": "differs-at-unit-63",
@@ -170,23 +171,12 @@
           ],
           "library": true,
           "accepted": true
-        },
-        {
-          "name": "comparison-stops-at-first-difference-control",
-          "library": true,
-          "source": [
-            "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); }",
-            "const expected: boolean = f();",
-            "export function run(): boolean { return expected; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": false}],
-          "cuts": ["evaluationSteps"]
         }
       ]
     },
     {
       "rule": "a join pays for the texts and the separators between them",
+      "noRuntime": "The charge for each text and separator is a property of compile-time evaluation only.",
       "cases": [
         {
           "name": "no-elements",
@@ -229,18 +219,6 @@
           "library": true,
           "limits": { "evaluationBytes": 377 },
           "limited": { "dimension": "evaluationBytes", "used": 338, "requested": "40" }
-        },
-        {
-          "name": "join-pays-texts-and-separators-control",
-          "library": true,
-          "source": [
-            "function f(): string { const a: string[] = [\"a\", \"a\"]; return a.join(\"---\"); }",
-            "const expected: string = f();",
-            "export function run(): string { return expected; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "a---a"}],
-          "cuts": ["evaluationSteps"]
         }
       ]
     }

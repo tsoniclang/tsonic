@@ -418,7 +418,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [false], "gives": 11}]
+          "calls": [{"call": "run", "with": [false], "gives": 11}, {"call": "run", "with": [true], "throws": "Division by zero"}]
         }
       ]
     },
@@ -479,7 +479,7 @@
             "const n: uint32 = 31;",
             "const shifted = 1 << n;",
             "export function run(): boolean {",
-            "  return shifted !== 0;",
+            "  return shifted === -2147483648;",
             "}"
           ],
           "accepted": ["run"],

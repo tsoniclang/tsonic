@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "A test asks for a value beforehand. If that fails, the ordinary request has the finding, once and with its places.",
+      "noRuntime": "Only compile-time diagnostics expose the number of findings and places of a failed preliminary request.",
       "cases": [
         {
           "name": "parameter-in-if",
@@ -183,23 +184,6 @@
           ],
           "library": true,
           "accepted": ["run"]
-        },
-        {
-          "name": "comptime-right-width-if-observable",
-          "library": true,
-          "source": [
-            "function t<N extends comptime<uint32>>(): uint32 {",
-            "  return uint32(1) << comptime(N);",
-            "}",
-            "export function run(): uint32 {",
-            "  if (comptime(t<1>()) === 3) {",
-            "    return 9;",
-            "  }",
-            "  return 2;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     },
