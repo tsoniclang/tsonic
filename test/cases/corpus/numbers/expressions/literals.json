@@ -355,14 +355,18 @@
       ]
     },
     {
-      "rule": "the source width is charged at the literal once before overload trials, every earlier cut is terminal",
-      "noRuntime": "Charging the width of a literal before competing trials is observable only through the compiler work limit.",
+      "rule": "A separated integer above the exact range of float64 selects the fitting integer overload.",
       "cases": [
         {
-          "name": "source-width-charged-at-literal",
-          "source": "function use(input:uint64):void{} function use(input:int8):void{} export function main():void{use(9_007_199_254_740_993);}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "wide-separated-literal",
+          "library": true,
+          "source": [
+            "function use(input: uint64): boolean { return input === 9007199254740993; }",
+            "function use(input: int8): boolean { return false; }",
+            "export function run(): boolean { return use(9_007_199_254_740_993); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
         }
       ]
     }

@@ -313,14 +313,19 @@
       ]
     },
     {
-      "rule": "all work prefixes through a wildcard alias and overlapping patterns withhold the program",
-      "noRuntime": "An interrupted wildcard or overlap check produces no executable program.",
+      "rule": "A repeated type parameter in a wildcard alias can overlap another alternative.",
       "cases": [
         {
-          "name": "all-work-prefixes-through-wildcard",
-          "source": "class Pair<A,B>{} type Wrap<T>=Pair<T,T>;function test(value:Wrap<int32>|boolean):boolean{return is<Wrap<_>|Pair<_,int32>>(value);}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "overlapping-alias",
+          "library": true,
+          "source": [
+            "class Pair<A, B> {}",
+            "type Wrap<T> = Pair<T, T>;",
+            "function test(value: Wrap<int32> | boolean): boolean { return is<Wrap<_> | Pair<_, int32>>(value); }",
+            "export function run(): boolean { return test(new Pair<int32, int32>()) && !test(false); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
         }
       ]
     }

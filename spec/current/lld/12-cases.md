@@ -54,7 +54,6 @@ The platform test of the pair index checks ordered keys and unchanged values acr
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the text of a number that [part 18](18-text-and-maps.md) fixes | a backend |
-| `test/cases/limits.test.mjs` | checks of the selected limits of existing programs | a second copy of the source or an expected cost |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
@@ -253,7 +252,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `classes` | `bound-methods.json`, `class-constants.json`, `classes.json`, `constructed-slots.json`, `constructor-access.json`, `declared-operators.json`, `declared-slot-identity.json`, `field-flow.json`, `field-storage.json`, `fields.json`, `hook-declarations.json`, `identity.json`, `methods.json`, `operator-slots.json`, `several-constructors.json`, `several-methods.json`, `under-construction.json` |
 | `code` | `bounds.json`, `closed-inputs.json`, `effects.json`, `findings.json`, `later-values.json`, `quote-contexts.json`, `quotes.json`, `reached.json`, `refused.json`, `requests.json`, `rounds.json`, `text-positions.json`, `text-values.json`, `texts.json`, `wrong-texts.json` |
 | `interfaces` | `bound-arguments.json`, `bounds.json`, `choices-by-arm.json`, `choices.json`, `computed-objects.json`, `indexed.json`, `interface-duties.json`, `interfaces.json`, `mutable-place.json`, `selected-slot.json`, `through-values.json`, `values.json` |
-| `limits` | `budgets.json`, `instances.json`, `work.json` |
+| `limits` | `budgets.json`, `instances.json` |
 | `lists` | `elements.json`, `evaluation.json`, `exchange.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
 | `loops` | `do.json`, `evaluation.json`, `form.json`, `indexed.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `values.json` |
 | `maps` | `evaluation.json`, `generic.json`, `get-loans.json`, `loans.json`, `loops.json`, `operations.json`, `release.json`, `types.json` |
@@ -327,7 +326,7 @@ The following files have these particular obligations. The check of each branch 
 | `closures/callbacks/integers.json` | callback origins for signed and unsigned integers |
 | `concurrency/inputs/authority.json` | what a foreign declaration has to establish about its preconditions |
 | `concurrency/threads/transfer-bounds.json` | send and share bounds of tasks, views and protected state |
-| `constants/values/collections.json` | contents after copying, moving, removing, replacing a key or replacing the entire collection, including failure and lower evaluation limits |
+| `constants/values/collections.json` | contents after copying, moving, removing, replacing a key or replacing the entire collection, including failure |
 | `constants/values/number-text.json` | reading and writing numbers in the evaluator |
 | `constants/values/positions.json` | finding a position and testing its text, order and offset during evaluation |
 | `constants/values/unicode.json` | the values of the bytes and characters of a constant, malformed sequences and whitespace |

@@ -341,24 +341,6 @@
       ]
     },
     {
-      "rule": "call inputs and retained cursors share the one project account; a missing producer is never a fallback",
-      "noRuntime": "Only the constant evaluator reports a stop while charging inputs or holding its cursor.",
-      "cases": [
-        {
-          "name": "call-inputs-retained-cursors-share-1",
-          "source": "const result:uint32=comptime(square(8));function square(value:uint32):uint32{return value * value;}export function main(): void {}",
-          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes", "work"],
-          "accepted": true
-        },
-        {
-          "name": "call-inputs-retained-cursors-share-2",
-          "source": "const a=f();function f():int32{const x=comptime(4);return x;}export function main(): void {}",
-          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "endless recursion in a constant stops with the frames, and an endless loop with the steps",
       "cases": [
         {

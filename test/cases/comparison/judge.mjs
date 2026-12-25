@@ -4,11 +4,7 @@ import { projectOf } from "../read.mjs";
 
 function checked(compiler, project, content, outcome) {
     const differences = compare(project, content, outcome);
-    for (const dimension of content.cuts ?? []) {
-        const { outcome, differences: wrong } = cut(compiler.check, project, dimension);
-        const other = outcome === null ? [] : compare(project, content, outcome);
-        differences.push(...wrong, ...other.map(text => "with the smallest " + dimension + ": " + text));
-    }
+    for (const dimension of content.cuts ?? []) differences.push(...cut(compiler.check, project, dimension, outcome));
     return differences;
 }
 

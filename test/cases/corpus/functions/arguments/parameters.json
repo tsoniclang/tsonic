@@ -109,20 +109,17 @@
       ]
     },
     {
-      "rule": "each real parameter reserves its three nodes before the annotation or any later token",
-      "noRuntime": "The parser reserves nodes before reading a parameter annotation and exposes that ordering only through the node limit.",
+      "rule": "A grouped input type and a trailing comma are allowed together.",
       "cases": [
         {
-          "name": "each-real-parameter-reserves-three-1",
-          "source": "function f(label: /*",
-          "cuts": ["nodes"],
-          "refused": [{ "code": "SYN01", "at": "/*", "start": 18, "end": 20 }]
-        },
-        {
-          "name": "each-real-parameter-reserves-three-2",
-          "source": "function mark(main: (string), seen: boolean,) : void {}export function main(): void {}",
-          "cuts": ["nodes"],
-          "accepted": true
+          "name": "grouped-type-and-trailing-comma",
+          "library": true,
+          "source": [
+            "function mark(main: (string), seen: boolean,): string { return seen ? main : \"\"; }",
+            "export function run(): string { return mark(\"item\", true); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "item" }]
         }
       ]
     }

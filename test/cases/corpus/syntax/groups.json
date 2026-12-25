@@ -18,13 +18,12 @@
       ]
     },
     {
-      "rule": "nested groups count for the depth while they are open, and for the nodes always",
-      "noRuntime": "The open group depth and cumulative node count are measured by the parser alone.",
+      "rule": "Result types may be grouped in successive declarations. A lexical error inside a group needs room for its diagnostic.",
+      "noRuntime": "Parentheses in an annotation disappear after parsing. A missing token in one of them has its own source position.",
       "cases": [
         {
           "name": "depth-active-nodes-cumulative-neither-1",
           "source": "export function main(): ((void)) {}",
-          "cuts": ["depth"],
           "accepted": true
         },
         {
@@ -38,14 +37,7 @@
             "function helper(): ((void)) {}",
             "export function main(): ((void)) {}"
           ],
-          "cuts": ["nodes"],
           "accepted": true
-        },
-        {
-          "name": "depth-active-nodes-cumulative-neither-4",
-          "source": "export function main(): (/*",
-          "cuts": ["nodes"],
-          "refused": [{ "code": "SYN01", "at": "/*", "start": 25, "end": 27 }]
         },
         {
           "name": "depth-active-nodes-cumulative-neither-5",

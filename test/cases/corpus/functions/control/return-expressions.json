@@ -437,7 +437,7 @@
       ]
     },
     {
-      "rule": "bounded descent, source order and union expansion consume actual reachable budgets",
+      "rule": "Nested return expressions retain the source of an error and allow widening a selected result.",
       "cases": [
         {
           "name": "bounded-descent-source-order-union-1",
@@ -456,14 +456,12 @@
         {
           "name": "bounded-descent-source-order-union-2",
           "source": "function f():boolean {return !'unterminated",
-          "cuts": ["nodes"],
           "refused": [{ "code": "SYN09", "at": "'unterminated", "start": 30, "end": 43 }]
         },
         {
           "name": "bounded-descent-source-order-union-3",
           "source": "export function widen(value:boolean|string):null|boolean|string {return value;}export function main(): void {}",
           "library": true,
-          "cuts": ["work"],
           "accepted": ["widen", "main"],
           "calls": [
             { "call": "widen", "with": [true], "gives": true },

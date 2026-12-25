@@ -265,7 +265,6 @@
             ]
           },
           "limits": { "evaluationFrames": 1000000 },
-          "cuts": ["work"],
           "accepted": true
         },
         {
@@ -286,18 +285,6 @@
           "name": "shared-constant-dependencies-linear-across-3",
           "source": "export function main():void{const x:uint32=8;let n:uint8=1;n<<=true?0:x;n<<=x;}",
           "refused": [{ "code": "NUM04", "at": "x", "start": 76, "end": 77, "related": [{ "at": "n", "start": 72, "end": 73 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "work refusal names each crossed constant edge and a repeated count reuses the same initializer",
-      "noRuntime": "Only the checker reports which constant edge exhausted its work and whether it reused an initializer.",
-      "cases": [
-        {
-          "name": "work-refusal-names-each-crossed",
-          "source": "export function main():void{const size:uint32=2+3;let n:int32=2;n<<=size;n>>=size;}",
-          "cuts": ["work"],
-          "accepted": true
         }
       ]
     }

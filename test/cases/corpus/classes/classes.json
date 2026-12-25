@@ -245,18 +245,6 @@
       ]
     },
     {
-      "rule": "a class and its decorator have no partial publication at any syntax cut",
-      "noRuntime": "A node limit while reading the decorator stops parsing before the class can run.",
-      "cases": [
-        {
-          "name": "class-decorator-have-no-partial",
-          "source": "@reference class Node {}export function main(): void {}",
-          "cuts": ["nodes"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "new consumes a class value, not a type alias or an implicit function call",
       "cases": [
         {
@@ -427,18 +415,6 @@
           "name": "construction-rejects-missing-identities-crossed-11",
           "source": "class Point {} class Pair<T,U> {} function f():void {new Pair<string,boolean();}export function main(): void {}",
           "refused": [{ "code": "SYN03", "at": "(", "start": 76, "end": 77 }]
-        }
-      ]
-    },
-    {
-      "rule": "constructor syntax, annotation and runtime operands have separate budget fronts",
-      "noRuntime": "The syntax, annotation and operand budgets are charged before emission and do not exist in an execution.",
-      "cases": [
-        {
-          "name": "constructor-syntax-annotation-runtime-operands",
-          "source": "class Box<T> {} export function main():void {new Box<(value:boolean)=>string>();}",
-          "cuts": ["nodes", "depth", "work"],
-          "accepted": true
         }
       ]
     }

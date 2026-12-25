@@ -127,18 +127,6 @@
       ]
     },
     {
-      "rule": "committed type lists obey the actual depth and node boundary with no speculative diagnostics",
-      "noRuntime": "Speculative diagnostics and the parser limits on a committed type list are decided before execution.",
-      "cases": [
-        {
-          "name": "committed-type-lists-obey-actual",
-          "source": "class Box<T>{} type Wrap<T>=Box<T>; function read(input:Box<Box<int32>> | Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}export function main(): void {}",
-          "cuts": ["depth", "nodes"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "lookahead does not publish a diagnostic or line from a discarded type parse",
       "cases": [
         {

@@ -5,7 +5,7 @@ import { formOf } from "./comparison/forms.mjs";
 import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
 import { applicationRules, applications } from "../applications/run.mjs";
-import { corpusRules } from "./read.mjs";
+import { corpusRules, limits } from "./read.mjs";
 import { calledCases, runCalls } from "./runner.mjs";
 
 const rules = await corpusRules();
@@ -40,6 +40,11 @@ function missingRuns(groups, references) {
     }
     return missing;
 }
+
+test("each budget has one pair of boundary checks", () => {
+    const selected = [...cases.values()].flatMap(row => row.cuts ?? []);
+    assert.deepEqual(selected.sort(), Object.keys(limits).sort());
+});
 
 test("each rule with an accepted case runs on every target", () => {
     assert.deepEqual(missingRuns(rules, applicationRules), []);

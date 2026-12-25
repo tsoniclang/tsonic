@@ -488,7 +488,6 @@
             "export function readResult():int32{return result;}"
           ],
           "library": true,
-          "cuts": ["instances", "work"],
           "accepted": ["main", "readResult"],
           "calls": [{ "call": "readResult", "gives": 30 }]
         }

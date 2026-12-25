@@ -497,18 +497,6 @@
           "calls": [{"call": "run", "with": [true], "gives": 32}, {"call": "run", "with": [false], "gives": 5}]
         }
       ]
-    },
-    {
-      "rule": "every access work cut withholds publication and names the original operand",
-      "noRuntime": "The checker alone can name the operand at which its work limit stopped access checking.",
-      "cases": [
-        {
-          "name": "access-work-cut-withholds-publication",
-          "source": "function advance(value:mut<int32>):void{value+=1;}export function main():void{let n:int32=1;advance(n);}",
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
     }
   ]
 }

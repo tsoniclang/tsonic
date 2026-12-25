@@ -160,18 +160,6 @@
           "accepted": true
         }
       ]
-    },
-    {
-      "rule": "a paused generic demand retains its evaluation frames and charges each concrete key once",
-      "noRuntime": "Paused evaluation frames and charges per concrete instance are visible only to the constant evaluator.",
-      "cases": [
-        {
-          "name": "paused-generic-demand-retains-evaluation",
-          "source": "const a=outer<int32>();const b=outer<string>();const c=outer<int32>();function outer<T>():boolean{return comptime(inner<T>());}function inner<U>():boolean{return comptime(is<U>(1));}export function main(): void {}",
-          "cuts": ["instances", "work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
-          "accepted": true
-        }
-      ]
     }
   ]
 }

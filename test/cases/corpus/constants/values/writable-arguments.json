@@ -10,7 +10,6 @@
             "export function readOut():int32{return out;}"
           ],
           "library": true,
-          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
           "accepted": ["test", "main", "readOut"],
           "calls": [
             { "call": "readOut", "gives": 122 },

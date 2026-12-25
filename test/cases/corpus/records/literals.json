@@ -497,6 +497,21 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A work limit during a nested record literal must unwind the member trials in reverse order.",
+      "cases": [
+        {
+          "name": "nested-record-restores-its-trial",
+          "library": true,
+          "source": [
+            "type M = { a: { x: int32 } | { x: string }, b: int32 } | { a: { x: int32 } | { x: string }, b: string };",
+            "export function run(): void { const m: M = { a: { x: 1 }, b: \"s\" }; }"
+          ],
+          "limits": { "work": 173 },
+          "limited": { "dimension": "work" }
+        }
+      ]
     }
   ]
 }

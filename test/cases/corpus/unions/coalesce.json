@@ -337,14 +337,17 @@
       ]
     },
     {
-      "rule": "a multi-arm subtraction has an exact work frontier and cannot return a partial program",
-      "noRuntime": "A work stop while subtracting arms prevents publication, leaving no result to execute.",
+      "rule": "Coalescing keeps every present alternative of the input.",
       "cases": [
         {
-          "name": "multi-arm-subtraction-has-exact",
-          "source": "function read(input:boolean|null|string|int32):boolean|string|int32{return input??false;}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "keep-all-present-arms",
+          "library": true,
+          "source": [
+            "function read(input: boolean | null | string | int32): boolean | string | int32 { return input ?? false; }",
+            "export function run(): boolean { return is<int32>(read(3)) && is<string>(read(\"x\")) && is<boolean>(read(null)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
         }
       ]
     },

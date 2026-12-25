@@ -309,17 +309,18 @@
       ]
     },
     {
-      "rule": "every interface fan-out and substitution cut stops before publishing an incomplete conformance",
-      "noRuntime": "Checking an incomplete conformance must stop before any implementation is published.",
+      "rule": "Implementing a generic interface with a second method allows other parameter names.",
       "cases": [
         {
-          "name": "interface-fan-out-substitution-cut",
+          "name": "two-methods-renamed-input",
+          "library": true,
           "source": [
-            "interface Task<T>{run(value:T):void;",
-            "finish():void}class Work implements Task<int32>{run(other:int32):void{}finish():void{}}export function main(): void {}"
+            "interface Task<T> { run(value: T): void; finish(): void; }",
+            "class Work implements Task<int32> { run(other: int32): void {} finish(): void {} }",
+            "export function run(): void { const job: Task<int32> = new Work(); job.run(3); job.finish(); }"
           ],
-          "cuts": ["work"],
-          "accepted": true
+          "accepted": ["run"],
+          "calls": [{ "call": "run" }]
         }
       ]
     },

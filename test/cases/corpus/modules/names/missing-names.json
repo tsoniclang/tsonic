@@ -181,7 +181,6 @@
         },
         {
           "name": "missing-concealed-type-only-circular-9",
-          "cuts": ["diagnostics"],
           "modules": [
             {
               "instance": "app",

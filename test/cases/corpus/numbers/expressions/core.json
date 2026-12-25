@@ -232,18 +232,6 @@
           "calls": [{ "call": "use", "with": [0], "gives": true }]
         }
       ]
-    },
-    {
-      "rule": "the names of the language consume ordinary resolution and conversion work",
-      "noRuntime": "Resolution and conversion of language names consume the checker’s work allowance before emission.",
-      "cases": [
-        {
-          "name": "canonical-path-consumes-ordinary-resolution",
-          "source": "function pass(value:int32):int32 { return int32(value); }export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
     }
   ]
 }

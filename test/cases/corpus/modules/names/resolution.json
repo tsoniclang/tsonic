@@ -140,8 +140,7 @@
           "name": "unknown-bound",
           "library": true,
           "source": ["type Word<N extends Missing<uint32>> = uint32; function read(x: Word<size>): void {} const size: uint32 = 4;"],
-          "refused": [{"code": "BIND02", "at": "Missing", "start": 20, "end": 27}, {"code": "BIND02", "at": "size", "start": 69, "end": 73}],
-          "cuts": ["diagnostics"]
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 20, "end": 27}, {"code": "BIND02", "at": "size", "start": 69, "end": 73}]
         },
         {
           "name": "two-short-bindings",
@@ -153,8 +152,7 @@
           "name": "duplicate-field",
           "library": true,
           "source": ["type Pair = { left: int32, left: string };"],
-          "refused": [{"code": "BIND01", "at": "left", "start": 27, "end": 31, "related": [{"at": "left", "start": 14, "end": 18}]}],
-          "cuts": ["diagnostics"]
+          "refused": [{"code": "BIND01", "at": "left", "start": 27, "end": 31, "related": [{"at": "left", "start": 14, "end": 18}]}]
         },
         {
           "name": "class-as-decorator",

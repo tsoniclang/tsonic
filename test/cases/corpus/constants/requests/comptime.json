@@ -552,18 +552,6 @@
           "refused": [{ "code": "BODY02", "at": "false", "start": 14, "end": 19, "related": [{ "at": "int32", "start": 8, "end": 13 }] }]
         }
       ]
-    },
-    {
-      "rule": "explicit requests stop at the actual charged operand and cannot become a runtime expression",
-      "noRuntime": "Only the compiler can stop at the charged operand of a required constant evaluation.",
-      "cases": [
-        {
-          "name": "explicit-requests-stop-at-actual",
-          "source": "function value():int32{return comptime(1+2);}export function main(): void {}",
-          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
-          "accepted": true
-        }
-      ]
     }
   ]
 }

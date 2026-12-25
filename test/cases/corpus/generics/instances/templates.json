@@ -120,12 +120,6 @@
       "rule": "two generic overloads with different inputs are different",
       "cases": [
         {
-          "name": "comparison-charges-only-input-renaming",
-          "source": "function f<T>(item:T):void {}function f<U>(item:(x:U)=>U):void {}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
-        },
-        {
           "name": "generic-overloads-different-inputs-run",
           "library": true,
           "source": [

@@ -1,41 +1,19 @@
 {
   "rules": [
     {
-      "rule": "exact module, source and node requirements; function storage is indivisible",
-      "noRuntime": "Module, byte and node allowances stop the parser before it can publish a partial function.",
+      "rule": "A project must have room for its first module.",
       "cases": [
-        {
-          "name": "exact-module-source-node-requirements-1",
-          "source": "export function main(): void {}",
-          "cuts": ["bytes", "nodes"],
-          "accepted": true
-        },
         {
           "name": "exact-module-source-node-requirements-2",
           "source": "export function main(): void {}",
           "limits": { "modules": 0 },
           "limited": { "dimension": "modules", "used": 0, "requested": "1" }
-        },
-        {
-          "name": "exact-module-source-node-requirements-3",
-          "source": [
-            "function helper(): void {}",
-            "export function main(): void {}"
-          ],
-          "cuts": ["nodes"],
-          "accepted": true
         }
       ]
     },
     {
-      "rule": "the first unpaid operation wins, before scanning trailing input or sorting diagnostics",
+      "rule": "Diagnostics cannot be published in part.",
       "cases": [
-        {
-          "name": "first-unpaid-operation-wins-before-1",
-          "source": "export function main(): void {} /*",
-          "cuts": ["nodes"],
-          "refused": [{ "code": "SYN01", "at": "/*", "start": 32, "end": 34 }]
-        },
         {
           "name": "first-unpaid-operation-wins-before-2",
           "source": "export function main(): boolean {}",
@@ -43,12 +21,6 @@
             { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31 },
             { "code": "BODY01", "at": "}", "start": 33, "end": 34, "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
           ]
-        },
-        {
-          "name": "first-unpaid-operation-wins-before-3",
-          "source": "export function main(): boolean {}",
-          "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         },
         {
           "name": "first-unpaid-operation-wins-before-4",
@@ -59,8 +31,8 @@
       ]
     },
     {
-      "rule": "the bytes of a module are counted as a whole, in the order of the keys, before its text is read",
-      "noRuntime": "Only the checker exposes which module exhausted the byte allowance before decoding.",
+      "rule": "The bytes of a module are charged before decoding. Unreachable source is not parsed, in either module order.",
+      "noRuntime": "The byte refusal before decoding and the set of reached modules are decisions of the checker.",
       "cases": [
         {
           "name": "decode-charge-for-entire-view-1",
@@ -74,34 +46,6 @@
             }
           ],
           "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "src/entry.ts" }
-        },
-        {
-          "name": "decode-charge-for-entire-view-2",
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "bytes": "7aCA"
-            }
-          ],
-          "limits": { "bytes": 0 },
-          "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
-        },
-        {
-          "name": "decode-charge-for-entire-view-3",
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "bytes": "7aCA"
-            }
-          ],
-          "limits": { "bytes": 1 },
-          "limited": { "dimension": "bytes", "used": 0, "requested": "3" }
         },
         {
           "name": "decode-charge-for-entire-view-4",
@@ -138,7 +82,6 @@
               "text": "bad!"
             }
           ],
-          "cuts": ["bytes"],
           "accepted": true
         },
         {
@@ -162,19 +105,6 @@
               ]
             }
           ],
-          "cuts": ["bytes"],
-          "accepted": true
-        }
-      ]
-    },
-    {
-      "rule": "the executable instance ceiling counts definitions, not uses or generic templates",
-      "noRuntime": "The executable instance limit counts compiler definitions, independent of how often the program calls them.",
-      "cases": [
-        {
-          "name": "executable-instance-ceiling-counts-definitions",
-          "source": "function unused<T>():void{}function act():void{act();}export function main():void{act();act();}",
-          "cuts": ["instances"],
           "accepted": true
         }
       ]

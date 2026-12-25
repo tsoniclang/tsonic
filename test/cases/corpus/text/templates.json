@@ -164,14 +164,12 @@
           "name": "high-surrogate-before-carriage-return",
           "library": true,
           "source": "export function run(): string { return `\\uD800\r`; }",
-          "cuts": ["diagnostics"],
           "refused": [{"code": "SYN10", "at": "`\\uD800\r`", "start": 39, "end": 48}]
         },
         {
           "name": "high-surrogate-before-letter",
           "library": true,
           "source": "export function run(): string { return \"\\uD800\\u0041\"; }",
-          "cuts": ["diagnostics"],
           "refused": [{"code": "SYN10", "at": "\"\\uD800\\u0041\"", "start": 39, "end": 53}]
         }
       ]

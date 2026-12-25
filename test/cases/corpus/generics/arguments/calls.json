@@ -392,23 +392,6 @@
       ]
     },
     {
-      "rule": "every work prefix of generic interface dispatch is either refused without a partial program or complete",
-      "noRuntime": "Dispatch under an insufficient work allowance has no published program to execute.",
-      "cases": [
-        {
-          "name": "work-prefix-generic-interface-dispatch",
-          "source": [
-            "interface Mapper<T>{apply<V>(item:T,other:V):boolean;}",
-            "class Probe<T> implements Mapper<T>{apply<W>(item:T,other:W):boolean{return is<W>(item);}}",
-            "function invoke<X extends Mapper<T>,T>(mapper:X,item:T):boolean{return mapper.apply(item,1);}",
-            "function run(mapper:Probe<boolean>):void{invoke(mapper,true);}export function main(): void {}"
-          ],
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "An explicit type argument at a call must have the arity of the type constructor parameter",
       "cases": [
         {

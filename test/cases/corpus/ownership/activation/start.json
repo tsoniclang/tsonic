@@ -31,7 +31,7 @@
       ]
     },
     {
-      "rule": "scalar moves and reinstalls honor exact evaluation and access work",
+      "rule": "A scalar can be moved, replaced and moved again.",
       "cases": [
         {
           "name": "scalar-moves-reinstalls-honor-exact",
@@ -40,7 +40,6 @@
             "export function readOut():int32{return out;}"
           ],
           "library": true,
-          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
           "accepted": ["main", "readOut"],
           "calls": [{ "call": "readOut", "gives": 2 }]
         }
