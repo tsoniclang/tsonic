@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
+import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
 import { allowed, host, portable, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
@@ -37,6 +38,7 @@ function importsOf(file: string, source: string): string[] {
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
         assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target),
             file + " cannot import " + path);
+        if (local && !host.includes(target)) checkImport(file, target);
         if (local && value) runtime.push(target);
     }
     return runtime;
@@ -59,7 +61,7 @@ function checkCycles(graph: Map<string, string[]>) {
 test("the written files of each stage match the low-level design", () => {
     const planned = new Set<string>();
     const written = new Set<string>();
-    const owners = new Set<string>();
+    const owners = new Map<string, string>();
     const directory = "spec/current/lld";
     for (const file of readdirSync(directory).filter(name => /^\d+-.*\.md$/.test(name))) {
         const text = readFileSync(join(directory, file), "utf8");
@@ -67,19 +69,17 @@ test("the written files of each stage match the low-level design", () => {
             if (!/^\| (?:[a-z][a-z0-9-]*\/|index \|)/.test(line)) continue;
             const row = /^\| ((?:[a-z][a-z0-9-]*\/)*[a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
             assert.ok(row, file + " has an invalid file row " + line);
-            const folder = row[1]!.split("/")[0]!;
             const path = row[1] + ".ts";
             assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
-            owners.add(folder);
+            if (!row[2]) owners.set(path, file.slice(0, 2));
             (row[2] ? planned : written).add(path);
         }
     }
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
-    for (const entry of readdirSync("src", { withFileTypes: true })) {
-        if (entry.isDirectory()) assert.ok(owners.has(entry.name), "missing design for " + entry.name);
-    }
+    checkMap(owners);
+    checkBoundaries(owners);
     for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
     assert.deepEqual(files.sort(), [...written].sort());
 });
