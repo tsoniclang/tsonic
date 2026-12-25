@@ -333,9 +333,11 @@
         },
         {
           "name": "an-error-of-a-release-that-only-an-instance-knows",
+          "turn": true,
           "source": [
+            "import { later as none } from \"./turn\";",
             "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
-            "async function none(): Task<void> { }\nasync function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "function f<T, U>(x: mut<T[]>, u: U): int32 { try { x.clear(); if (has<A>(u)) return u.a; return 3; } catch (e) { if (has<B>(u)) return u.b; return 8; } }",
             "export function run(): int32 { let a: Task<void>[] = [start()]; let b: Task<void>[] = [start()]; let c: int32[] = [1]; return f(a, { b: 1 }) * 100 + f(b, { a: 2 }) * 10 + f(c, { b: 1 }); }"
           ],
@@ -353,9 +355,11 @@
         },
         {
           "name": "a-protected-region-in-a-handler-that-only-an-instance-reaches",
+          "turn": true,
           "source": [
+            "import { later as none } from \"./turn\";",
             "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
-            "async function none(): Task<void> { }\nasync function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "function f<T, U>(x: mut<T[]>, y: mut<T[]>, u: U): int32 { try { x.clear(); return 3; } catch (e) { try { y.clear(); if (has<A>(u)) return u.a; } catch (g) { if (has<B>(u)) return u.b; return 8; } return 9; } }",
             "export function run(): int32 { let a: Task<void>[] = [start()]; let b: Task<void>[] = [start()]; let c: Task<void>[] = [start()]; let d: Task<void>[] = []; return f(a, b, { b: 1 }) * 10 + f(c, d, { a: 2 }); }"
           ],

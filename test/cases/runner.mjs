@@ -24,12 +24,12 @@ async function eachAlone(rows) {
 export async function runCalls(compiler, cases, { runAll = eachAlone, pending = [] } = {}) {
     const rows = [], wrong = [], waiting = new Set();
     for (const { name, content } of cases) {
-        const { project, differences } = found(compiler, content);
+        const { project, program, differences } = found(compiler, content);
         if (differences.length > 0) {
             wrong.push(name + " " + differences.join("; "));
             continue;
         }
-        const output = await compiler.emit(project, content.calls);
+        const output = await compiler.emit(project, content.calls, program);
         if (output.failed === undefined) rows.push({ name, calls: content.calls, output });
         else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) waiting.add(name);
         else wrong.push(name + " not emitted: " + output.failed);

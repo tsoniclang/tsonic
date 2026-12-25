@@ -5,8 +5,9 @@
       "cases": [
         {
           "name": "behind-a-loan-in-a-field",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -21,8 +22,9 @@
         },
         {
           "name": "open-type",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -73,8 +75,9 @@
       "cases": [
         {
           "name": "last-error",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function fail(text: owned<string>): Task<void> { try { await none(); } finally { throw new Error(text); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class Part { log: Shared<Log>; name: string; constructor(log: owned<Shared<Log>>, name: owned<string>) { this.log = move(log); this.name = move(name); } @drop end(this: mut<Part>): void { this.log.value.n.store(this.log.value.n.load() * 10 + 1); const t = fail(copy(this.name)); } }",
@@ -98,8 +101,9 @@
       "cases": [
         {
           "name": "hooks-read-in-the-handler",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class V { bad: boolean; n: int32; constructor(bad: boolean, n: int32) { this.bad = bad; this.n = n; } @drop end(this: mut<V>): void { if (this.bad) { const t = start(); } } }",
             "class Box { f: V; constructor(f: owned<V>) { this.f = move(f); } }",
@@ -129,8 +133,9 @@
         },
         {
           "name": "tasks-read-in-the-handler",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class V { items: Task<void>[]; n: int32; constructor(bad: boolean, n: int32) { this.items = bad ? [start()] : []; this.n = n; } }",
             "class Box { f: V; constructor(f: owned<V>) { this.f = move(f); } }",
@@ -254,8 +259,9 @@
       "cases": [
         {
           "name": "a-return-two-scopes-deeper",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; d: int32; constructor(log: Shared<Log>, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() * 10 + this.d); } }",

@@ -5,8 +5,9 @@
       "cases": [
         {
           "name": "nested-handler",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -37,8 +38,9 @@
         },
         {
           "name": "nested-rethrow",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -69,8 +71,9 @@
         },
         {
           "name": "second-local",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -103,8 +106,9 @@
         },
         {
           "name": "first-local",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -137,8 +141,9 @@
         },
         {
           "name": "first-seq",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -172,8 +177,9 @@
         },
         {
           "name": "second-drop",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -206,8 +212,9 @@
         },
         {
           "name": "first-drop",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -240,8 +247,9 @@
         },
         {
           "name": "outer-finally",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -273,8 +281,9 @@
         },
         {
           "name": "third-return",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
@@ -312,8 +321,9 @@
       "cases": [
         {
           "name": "a-handler-around",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "function mark(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
@@ -344,8 +354,9 @@
         },
         {
           "name": "a-finalizer-around",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "function mark(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
@@ -397,8 +408,9 @@
       "cases": [
         {
           "name": "after-an-await",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "function mark(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
@@ -412,8 +424,9 @@
         },
         {
           "name": "beside-a-handler",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "function mark(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
@@ -427,8 +440,9 @@
         },
         {
           "name": "in-an-ordinary-function",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "function mark(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
@@ -443,8 +457,9 @@
         },
         {
           "name": "after-an-error",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "function mark(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",

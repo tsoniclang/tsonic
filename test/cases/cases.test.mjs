@@ -61,6 +61,29 @@ test("the cases that wait for a target are exactly those of its list", async () 
         names[1] + " is in the list and does not wait", names[2] + " waits and is not in the list"]);
 });
 
+test("a checked program reaches emission once and every call has one answer", async () => {
+    const row = { name: "one", content: { library: true, source: "export function f(): void {}", accepted: ["f"], calls: [{ call: "f" }] } };
+    for (const count of [0, 1, 2]) {
+        let checked = 0, emitted = 0, seen;
+        const compiler = {
+            ...current,
+            prepare(project) {
+                checked += 1;
+                const result = current.prepare(project);
+                seen = result.program;
+                return result;
+            },
+            emit(project, calls, program) {
+                emitted += 1;
+                assert.ok(program && program === seen);
+                return {};
+            },
+        };
+        const result = await runCalls(compiler, [row], { runAll: () => [Array(count).fill({})] });
+        assert.deepEqual([checked, emitted, result.ran, result.wrong.length], [1, 1, 1, count === 1 ? 0 : 1]);
+    }
+});
+
 test("every case has the outcome that it says", async () => {
     const wrong = [];
     for (const [name, content] of cases) {

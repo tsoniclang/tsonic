@@ -5,8 +5,9 @@
       "cases": [
         {
           "name": "hooks-in-a-class",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -63,8 +64,9 @@
         },
         {
           "name": "hooks-in-an-optional-value",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -131,8 +133,9 @@
         },
         {
           "name": "hooks-in-a-union",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -189,8 +192,9 @@
         },
         {
           "name": "hooks-in-a-record",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -247,8 +251,9 @@
         },
         {
           "name": "hooks-in-a-list",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -305,8 +310,9 @@
         },
         {
           "name": "hooks-in-an-array",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
@@ -346,8 +352,9 @@
         },
         {
           "name": "hooks-in-a-map",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> { }",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",

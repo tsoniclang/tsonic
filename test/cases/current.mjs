@@ -39,15 +39,19 @@ export function outcomeOf(api, { program, issue, diagnostics, limit }) {
 
 // `emit` belongs to a backend, or is null without one.
 export function compiler(api, emit) {
+    function prepare(project) {
+        const result = api.checkSource(build(api, project));
+        return { outcome: outcomeOf(api, result), program: result.program };
+    }
     return {
-        check(project) { return outcomeOf(api, api.checkSource(build(api, project))); },
-        async emit(project, calls) {
-            const { program } = api.checkSource(build(api, project));
+        prepare,
+        check: project => prepare(project).outcome,
+        async emit(project, calls, program) {
             const [instance, module] = project.roots[0];
             const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
             return await emit(program, root, [...new Set(calls.map(row => row.call))]);
         },
-        async call(project, calls) { return emit === null ? null : callAll(await this.emit(project, calls), calls); },
+        async call(project, calls, program) { return emit === null ? null : callAll(await this.emit(project, calls, program), calls); },
     };
 }
 

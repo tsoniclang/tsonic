@@ -5,8 +5,9 @@
       "cases": [
         {
           "name": "arrow-double",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -43,8 +44,9 @@
         },
         {
           "name": "arrow-inside",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -81,8 +83,9 @@
         },
         {
           "name": "drop-double",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -119,8 +122,9 @@
         },
         {
           "name": "drop-inside",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -157,8 +161,9 @@
         },
         {
           "name": "finalizer-first",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -198,8 +203,9 @@
         },
         {
           "name": "handler-mark",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -235,8 +241,9 @@
         },
         {
           "name": "list-double",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -272,8 +279,9 @@
         },
         {
           "name": "list-inside",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -309,8 +317,9 @@
         },
         {
           "name": "many-returns",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -347,8 +356,9 @@
         },
         {
           "name": "ordinary-local",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -384,8 +394,9 @@
         },
         {
           "name": "ordinary-local2",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",
@@ -535,8 +546,9 @@
         },
         {
           "name": "task-double",
+          "turn": true,
           "source": [
-            "async function none(): Task<void> {}",
+            "import { later as none } from \"./turn\";",
             "async function start(): Task<void> {",
             "    try { await none(); } finally { throw new Error(\"close\"); }",
             "}",

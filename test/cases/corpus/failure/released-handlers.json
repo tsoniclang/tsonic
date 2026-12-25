@@ -250,8 +250,9 @@
       "cases": [
         {
           "name": "handler-that-returns",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -264,8 +265,9 @@
         },
         {
           "name": "handler-that-throws",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -278,8 +280,9 @@
         },
         {
           "name": "handler-that-goes-on",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -292,8 +295,9 @@
         },
         {
           "name": "finalizer",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -306,8 +310,9 @@
         },
         {
           "name": "finalizer-that-returns",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -320,8 +325,9 @@
         },
         {
           "name": "after-the-other-values",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -334,8 +340,9 @@
         },
         {
           "name": "region-further-out",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -348,8 +355,9 @@
         },
         {
           "name": "both-regions",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -362,8 +370,9 @@
         },
         {
           "name": "in-a-loop",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -376,8 +385,9 @@
         },
         {
           "name": "return-in-a-handler",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -390,8 +400,9 @@
         },
         {
           "name": "return-in-a-finalizer",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
@@ -417,8 +428,9 @@
         },
         {
           "name": "object-under-construction",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Shared<Log>; d: int32; constructor(l: Shared<Log>, d: int32) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",

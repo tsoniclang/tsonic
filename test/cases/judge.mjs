@@ -16,8 +16,8 @@ function checked(compiler, project, content, outcome) {
 export function found(compiler, content) {
     const project = projectOf(content);
     try {
-        const outcome = compiler.check(project);
-        return { project, outcome, differences: checked(compiler, project, content, outcome) };
+        const { outcome, program } = compiler.prepare ? compiler.prepare(project) : { outcome: compiler.check(project) };
+        return { project, outcome, program, differences: checked(compiler, project, content, outcome) };
     } catch (error) {
         const failed = error instanceof Error ? error.stack.split("\n").slice(0, 2).join(" ") : String(error);
         return { project, differences: ["failed: " + failed], failed };
@@ -27,11 +27,11 @@ export function found(compiler, content) {
 // `result` is "agrees" or "differs". `failed` is the text of an internal error of the compiler. `called` says whether the calls ran.
 export async function judge(compiler, content) {
     let called = false;
-    const { project, outcome, differences: findings, failed } = found(compiler, content);
+    const { project, outcome, program, differences: findings, failed } = found(compiler, content);
     if (failed !== undefined) return { result: "differs", differences: findings, failed, called };
     let differences = findings;
     if (differences.length === 0 && content.calls !== undefined) {
-        const results = await compiler.call(project, content.calls);
+        const results = await compiler.call(project, content.calls, program);
         called = results !== null;
         if (called) differences = results.failed === undefined ? compareCalls(content.calls, results.calls) : ["not emitted: " + results.failed];
     }

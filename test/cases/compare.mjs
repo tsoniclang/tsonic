@@ -60,6 +60,7 @@ export function compare(project, content, outcome) {
 }
 
 export function compareCalls(expected, found) {
+    if (!Array.isArray(found) || found.length !== expected.length) return [expected.length + " call results expected, found " + (found?.length ?? "none")];
     return expected.flatMap(({ call, with: inputs = [], gives, throws }, i) => {
         const wanted = gives !== undefined ? { gives } : throws !== undefined ? { throws } : {};
         return same(wanted, found[i]) ? [] : ["call " + (i + 1) + " " + call + "(" + inputs.map(show).join(", ") + ") " + show(wanted) + " expected, " + show(found[i]) + " found"];

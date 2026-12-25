@@ -122,8 +122,9 @@
         },
         {
           "name": "an-error-of-a-release",
+          "turn": true,
           "source": [
-            "async function tick(): Task<void> { }",
+            "import { later as tick } from \"./turn\";",
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Box<T> { @drop end(this: mut<Box<T>>): void { const t = bad(); } }",
             "export function run(): int32 { try { const x = new Box<int32>(); } catch { return 1; } return 2; }"
