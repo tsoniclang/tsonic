@@ -90,3 +90,27 @@ Success messages go to standard output. Findings and command errors go to standa
 | 3 | A system operation failed or the compiler reported a defect. |
 
 For a compiler defect, keep the version, settings, command and smallest program that reproduces the message. The command prints the address for reporting it.
+
+## Stop a script on failure
+
+In a shell, `&&` runs the command on its right only when the one on its left succeeds. This prevents a failed check or build from starting old output.
+
+```sh
+npx tsonic-js check && npx tsonic-js build && node out/js/start.mjs
+```
+
+Keep the same sequence as the `start` script in `package.json`. Add this property alongside the existing settings and dependencies.
+
+```json
+{
+    "scripts": {
+        "start": "npx tsonic-js check && npx tsonic-js build && node out/js/start.mjs"
+    }
+}
+```
+
+Run the script from the package directory.
+
+```sh
+npm start
+```

@@ -68,7 +68,13 @@ If either directory is already there, the command stops. First check whether ano
 
 ## Build functions for a JavaScript host
 
-A source library with no entry and no host exports has nothing to start. To produce JavaScript for a host, name the functions the host needs. This example tests a price calculation from an ES module.
+If the package is a source library, `build` returns status 2 and prints this message.
+
+```text
+This package is a library. It is installed with its sources, so there is nothing to build. Use check.
+```
+
+To produce JavaScript for a host, name the functions the host needs. This example tests a price calculation from an ES module.
 
 ```json {file="tsonic.json" project="price"}
 { "targets": { "js": { "exports": { "src/price.ts": ["net"] } } } }
