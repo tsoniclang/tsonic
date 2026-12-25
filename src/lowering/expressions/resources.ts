@@ -58,7 +58,7 @@ function look(frame: mut<Frame>, row: TypedExpression, map: TypeId, values: mut<
     frame.arm();
     const absence = frame.targets.primitive(kindAbsence);
     const nothing = constant(frame, absence, Scalar.absent());
-    const lost = stored(frame, row.node, absence, nothing);
+    const lost = stored(frame, row.node, absence, nothing, readPassing);
     const missing = widen(frame, row, absence, row.type, lost);
     install(frame, site, result, missing);
     const no = frame.end();

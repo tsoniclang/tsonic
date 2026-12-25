@@ -1,7 +1,7 @@
 import { PatternText } from "../../patterns/pattern.js";
 import { Arena } from "../../base/identity/arena.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
-import { CallableConstant, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, CallableConstant, FilledConstant, StaticConstant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
@@ -78,7 +78,7 @@ class Expressions {
         if (is<Scalar | OpenNumber | string | PatternText>(op)) {
             const value = constant(frame, row.type, op);
             const lent = visit.mode !== null && visit.mode.read() && is<Scalar>(op) && op.kind.same(kindAbsence);
-            this.put(lent ? stored(frame, row.node, row.type, value) : value);
+            this.put(lent ? stored(frame, row.node, row.type, value, readPassing) : value);
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
@@ -90,7 +90,9 @@ class Expressions {
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 const value = frame.constants.add(key);
-                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant | CallableConstant>(key) ? stored(frame, row.node, row.type, value) : value);
+                const mode = visit.mode ?? readPassing;
+                const slot = is<AggregateConstant | FilledConstant>(key) || (is<AbsentConstant>(key) && mode.read());
+                this.put(slot ? stored(frame, row.node, row.type, value, mode) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
@@ -366,7 +368,7 @@ class Expressions {
         } else if (is<ErrorValue>(op)) {
             value = createError(frame, row, popRow(this.values));
         } else if (is<Shown>(op)) {
-            value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values), visit.mode ?? ownedPassing);
+            value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values));
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.

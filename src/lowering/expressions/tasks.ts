@@ -148,7 +148,7 @@ export class CopiedInput implements ImplicitlyCopyable {
         if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
             return deliver(frame, source.node, converted, readPassing);
         }
-        return stored(frame, source.node, source.type, converted);
+        return stored(frame, source.node, source.type, converted, readPassing);
     }
 }
 

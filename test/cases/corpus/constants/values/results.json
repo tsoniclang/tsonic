@@ -1,6 +1,89 @@
 {
   "rules": [
     {
+      "rule": "A computed aggregate gives a fresh value for a transfer and a loan for a view.",
+      "cases": [
+        {
+          "name": "direct-computed-spread",
+          "source": [
+            "export function run(): int32[] { const l: int32[] = [...comptime([1, 2])]; return move(l); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [1, 2]}]
+        },
+        {
+          "name": "direct-computed-prefix",
+          "source": [
+            "function f(): int32[] { return [1, 2]; }",
+            "export function run(): int32[] { return [0, ...comptime(f())]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [0, 1, 2]}]
+        },
+        {
+          "name": "direct-computed-fixed",
+          "source": [
+            "function f(): int32[3] { return [0, 2, 0]; }",
+            "export function run(): int32[] { return [...comptime(f())]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [0, 2, 0]}]
+        },
+        {
+          "name": "direct-computed-slice",
+          "source": [
+            "function sum(l: Slice<int32>): int32 { let n = 0; for (const x of l) n += x; return n; }",
+            "export function run(): int32 { return sum(comptime([1, 2])); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "direct-computed-record",
+          "source": [
+            "export function run(): int32 { const r = { ...comptime({ a: 1, b: 2 }), a: 5 }; return r.a + r.b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "direct-computed-receiver",
+          "source": [
+            "class P implements ImplicitlyCopyable { x: int32; constructor(n: int32) { this.x = n; } n(): int32 { return this.x; } }",
+            "export function run(): int32 { return comptime(new P(3)).n(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "direct-computed-present",
+          "source": [
+            "function f(): int32[] | null { return [2]; }",
+            "export function run(): int32[] { return comptime(f()) ?? [3]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [2]}]
+        },
+        {
+          "name": "direct-computed-absent",
+          "source": [
+            "function f(): int32[] | null { return null; }",
+            "export function run(): int32[] { return comptime(f()) ?? [3]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [3]}]
+        }
+      ]
+    },
+    {
       "rule": "a comptime operand can give an object, an array, a text or an absent value",
       "cases": [
         {

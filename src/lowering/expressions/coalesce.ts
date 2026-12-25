@@ -8,7 +8,7 @@ import { is, type mut } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { readPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Building, Choice, Element, Payload, Present, Projection, Read, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
+import { Building, Choice, Element, Payload, Present, Projection, Read, Required, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
 import type { Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
 import { widen } from "../places/unions.js";
@@ -16,6 +16,7 @@ import { widen } from "../places/unions.js";
 // The present arm borrows a named place or takes the payload of an owned temporary.
 export function retained(rows: TypedRows, subject: ExpressionId, yes: ExpressionId, access: PassingMode): PassingMode | null {
     const form = rows.expressions.at(subject).meaning;
+    if (is<Required>(form)) return access;
     if (is<Choice>(form)) return access.mutable() && !rows.changes(subject) ? readPassing : access;
     if (!is<Building | Read | Element | Projection | View | Payload>(form)) return null;
     const present = rows.expressions.at(yes).meaning;

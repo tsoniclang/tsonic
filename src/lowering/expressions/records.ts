@@ -6,7 +6,7 @@ import { Unpack } from "../../core/operations/parts.js";
 import { FieldStep, Place, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Write } from "../../core/operations/transfer.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
@@ -16,7 +16,6 @@ import type { Frame } from "../frame/frame.js";
 import { extended, through } from "../places/places.js";
 import { read } from "../places/transfers.js";
 import { widen } from "../places/unions.js";
-import { stored } from "../values/values.js";
 
 // The number of values that the parts of the literal leave.
 function width(rows: TypedRows, literal: RecordValue): uint32 {
@@ -53,10 +52,9 @@ function fill(frame: mut<Frame>, result: SlotId, field: Filled, value: Taken | n
 // Leaves the source and after it each field that the literal takes, copied from a loan or taken out of a new value.
 export function takeFields(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, source: RecordSource,
     values: mut<List<Taken | null>>): void {
-    const given = popRow(values);
+    const held = popRow(values);
+    if (held !== null && !is<Id<Slot>>(held)) throw new Error("A record spread needs a slot");
     let slots = new IdList<Slot>();
-    let held: SlotId | null = null;
-    if (given !== null) held = is<Id<Slot>>(given) ? given : stored(frame, row.node, row.type, given);
     if (held !== null && !source.lent) {
         for (let at: uint32 = 0; at < source.count; at += 1) slots.append(frame.temporary(rows.sourceField(source, at).type));
         const parts = frame.builder.rows.pool.run(slots);
