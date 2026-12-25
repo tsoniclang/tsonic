@@ -426,7 +426,7 @@ A failed source blocks the declarations waiting on its type. Mark those declarat
 
 When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
 
-A refused declaration does not hide what is wrong elsewhere. `program/rows/intact` computes once, after the stage that failed, which declarations can be relied on. A declaration is **intact** if
+A refused declaration does not hide what is wrong elsewhere. Before deciding which declarations remain usable, settle the written applications of the available headers under [part 5](05-generics.md#2-bindings-and-identity). This also applies when a previous finding prevented completion of all headers. An initializer that would need a refused application cannot run independently. `program/rows/intact` computes once, after the stage that failed, which declarations can be relied on. A declaration is **intact** if
 
 - its header is published,
 - no finding lies in it, except in its body,
