@@ -27,10 +27,10 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/generated/chains.mjs` | long chains of owners and generated trees with their expected results | |
 | `test/cases/generated/constants.mjs` | choices of constants read after another call and across a wait, with their expected values | |
 | `test/cases/generated/run.mjs` | check generated sources, schedule batches and compare their outcomes | emission and platform settings |
-| `test/cases/generated/bodies.mjs`, `pairs.mjs` | model comparisons for bodies, twins and results, with reduction of failing bodies | |
-| `test/cases/generated/conditions.mjs`, `given-away.mjs`, `known-arms.mjs` | choices of paths and per-object accounting | |
-| `test/cases/generated/number-bounds.mjs`, `numeric.mjs` | numerical operations against written types and exact values | |
-| `test/cases/generated/unions.mjs`, `inputs.mjs`, `written.mjs` | union conversions, snapshots of inputs and generic instances compared to written types | |
+| `test/cases/generated/bodies.mjs`, `test/cases/generated/pairs.mjs` | model comparisons for bodies, twins and results, with reduction of failing bodies | |
+| `test/cases/generated/conditions.mjs`, `test/cases/generated/given-away.mjs`, `test/cases/generated/known-arms.mjs` | choices of paths and per-object accounting | |
+| `test/cases/generated/number-bounds.mjs`, `test/cases/generated/numeric.mjs` | numerical operations against written types and exact values | |
+| `test/cases/generated/unions.mjs`, `test/cases/generated/inputs.mjs`, `test/cases/generated/written.mjs` | union conversions, snapshots of inputs and generic instances compared to written types | |
 | `test/cases/generated/combinations.mjs` | the six holders in each control path, the calls and the independent calculation of their traces | creating a platform thread |
 | `test/cases/generated/forms/bodies.mjs` | statements for four forms of a function | |
 | `test/cases/generated/forms/programs.mjs` | four compilations for each seed and the comparison between them | |
@@ -383,7 +383,7 @@ Use one object with the number of the occurrence. The drop method records that n
 | Place | Paths that have to run |
 | --- | --- |
 | if | choose the first and the second arm |
-| switch | take a named case and the default |
+| switch | take a named case and the default. Each case ends by itself, so no break is written |
 | loop | leave immediately, or continue into the next round and then break |
 | try | leave normally, or throw to a handler. Both go through the finalizer |
 | await | resume after a turn of the target and use the saved value, or use two scopes as below |
@@ -395,7 +395,7 @@ The two arms have different numbers. An occurrence in the first round or the try
 
 #### What can cross
 
-A closure that owns its object, the owner itself and the interface that owns it live across the wait or the yield. They must be used on resumption. Closing at the yield must release them without another use. Borrowing the local object in the closure, keeping a named loan of it or keeping a guard across that point is SUSPEND03 ([part 9](09-concurrency.md)). In the accepted program for each of these three holders one scope has already ended at the suspension. A second scope starts after the body resumes. In the refused program the first holder stays across that same suspension and the program needs it afterwards or its release needs it at the suspension. There is no loop source or unnamed temporary that would allow the crossing.
+A closure that owns its object, the owner itself and the interface that owns it live across the wait or the yield. They must be used on resumption. Closing at the yield must release them without another use. Borrowing the local object in the closure, keeping a named loan of it or keeping a guard across that point is SUSPEND03 ([part 9](09-concurrency.md)). In the accepted program for each of these three holders one scope has already ended at the suspension. A second scope starts after the body resumes. In the refused program the first holder stays across that same suspension and the program needs it afterwards or its release needs it at the suspension. A guard that the body reads on resumption is needed twice. Its release on closing gives one SUSPEND03 at the suspension and the read of its payload gives a second at the use. The loan and the borrowing function each have only the use. There is no loop source or unnamed temporary that would allow the crossing.
 
 The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. A caller that gives up the pending task must never see an acquisition, a use or a release of something that was not made. A separate call waits for the result and checks all three. The task stays on the thread where it began ([part 9](09-concurrency.md#a-task-stays-on-its-thread)).
 
