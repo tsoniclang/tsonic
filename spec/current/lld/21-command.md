@@ -160,7 +160,7 @@ So there is no second list of the known fields, and a target reads its settings 
 | Field | Rule |
 | --- | --- |
 | `targets` | required; names of small letters, digits and `-`, each once, at least one; as an object, a name has an object |
-| `name` | does not begin like a path; not `tsonic`, `tsonic/…`, `tsonic:…`; required for an installed library |
+| `name` | required for an installed library, cannot begin like a path, and must have no `reservedLibraryReason` ([part 11](11-interface.md)) |
 | `main` | a path inside of the package that ends in `.ts` and lies in `source`. The path of the file for all targets is written, also if there is only one for the target. |
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
 | `files`, `native`, `output` | only the placeholders that the field allows, each once |

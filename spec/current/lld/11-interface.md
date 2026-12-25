@@ -180,6 +180,7 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
     answerUnknown(project, instance, specifier, reason)
     answerSeveral(project, instance, specifier, reason)
 
+- **Reserved names.** `reservedLibraryReason(name: string): string | null` returns “Names that begin with tsonic belong to no library.” for `tsonic`, `tsonic/…` and `tsonic:…`, and `null` otherwise. Such a library name already has its final answer. It is never in `wantedModules`. A caller that supplies an answer for it, even in the first round, gets IN10 for `answer`.
 - **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
 - **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01), by `answerUnknown` (LINK07) or by `answerSeveral` (LINK02). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02). `answerSeveral` says the same without a module, for a caller that knows the owners before it looks for one.
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.

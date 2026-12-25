@@ -47,7 +47,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/order/range | Check a slice without overflowing its end | allocation |
 | base/text/digits | Digit and radix recognition, decimal syntax and the decimal text of a number | choosing a numeric type |
 | base/order/stack | Mutable access to the last element | owning the stack |
-| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
+| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module, and the names reserved by the language | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as the caller sees them | parsing unreachable files |
 | source/span | Module key and half-open interval in units of the platform, comparison | line lookup |
 | source/cursor | Offsets in bytes of UTF-8 and in units of the platform, and line starts. Restore all three from a mark | token classification |
@@ -175,7 +175,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| names/modules/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
+| names/modules/paths | An address for each path and library name, its answer (already final for a reserved name), and what a missing answer reports | filesystem probing |
 | names/modules/relative | Logical segments and relative source suffix | crossing a package root |
 | names/declarations/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
 | names/declarations/standard | The number types, library types and capabilities of the language | type interning |
