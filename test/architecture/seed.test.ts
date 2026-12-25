@@ -64,22 +64,21 @@ test("the written files of each stage match the low-level design", () => {
     for (const file of readdirSync(directory).filter(name => /^\d+-.*\.md$/.test(name))) {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {
-            if (!/^\| [a-z][a-z0-9-]*\//.test(line)) continue;
-            const row = /^\| ([a-z][a-z0-9-]*)\/([a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
+            if (!/^\| (?:[a-z][a-z0-9-]*\/|index \|)/.test(line)) continue;
+            const row = /^\| ((?:[a-z][a-z0-9-]*\/)*[a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
             assert.ok(row, file + " has an invalid file row " + line);
-            const folder = row[1]!;
-            const path = folder + "/" + row[2] + ".ts";
+            const folder = row[1]!.split("/")[0]!;
+            const path = row[1] + ".ts";
             assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
             owners.add(folder);
-            (row[3] ? planned : written).add(path);
+            (row[2] ? planned : written).add(path);
         }
     }
-    // The external platform contract has its own inventory.
-    const files: string[] = [];
+    const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
+        .filter(entry => !entry.isDirectory())
+        .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
     for (const entry of readdirSync("src", { withFileTypes: true })) {
-        if (!entry.isDirectory() || entry.name === "platform") continue;
-        assert.ok(owners.has(entry.name), "missing design for " + entry.name);
-        for (const file of readdirSync(join("src", entry.name))) files.push(entry.name + "/" + file);
+        if (entry.isDirectory()) assert.ok(owners.has(entry.name), "missing design for " + entry.name);
     }
     for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
     assert.deepEqual(files.sort(), [...written].sort());
@@ -139,10 +138,10 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     checkCycles(graph);
     assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
     for (const [file, specifier] of [
-        ["base/id.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
-        ["base/id.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
-        ["syntax/tree.ts", "../names/scopes.js"], ["names/scopes.ts", "../types/formation.js"],
-        ["types/formation.ts", "../program/program.js"], ["core/body.ts", "../project/input.js"],
+        ["base/identity/id.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
+        ["base/identity/id.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree/tree.ts", "typescript"],
+        ["syntax/tree/tree.ts", "../../names/resolution/scopes.js"], ["names/resolution/scopes.ts", "../../types/formation/formation.js"],
+        ["types/formation/formation.ts", "../../program/rows/program.js"], ["core/bodies/body.ts", "../../project/input.js"],
     ] as const) {
         assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
     }
@@ -176,7 +175,7 @@ test("the grammar and operator labels are the names of their constants", () => {
         ["operators", "op", "NumericOperator", 19],
         ["terminals", "token", "Terminal", 68],
     ] as const) {
-        const source = readFileSync("src/syntax/" + file + ".ts", "utf8");
+        const source = readFileSync("src/syntax/tokens/" + file + ".ts", "utf8");
         const labels = new Set<string>();
         for (const [, key, type, label] of source.matchAll(/export const (\w+) = new (\w+)\("(\w+)"\);/g)) {
             assert.ok(label);

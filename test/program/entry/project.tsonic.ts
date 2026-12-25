@@ -1,8 +1,8 @@
-import type { Body } from "../../../src/core/body.js";
-import { Leave, ReturnExit } from "../../../src/core/control.js";
+import type { Body } from "../../../src/core/bodies/body.js";
+import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
 import { is, type borrow, type uint32 } from "../../src/platform/core.js";
-import type { Program } from "../../../src/program/program.js";
-import { typeName } from "../../../src/types/type-names.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import { typeName } from "../../../src/types/rows/type-names.js";
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
 export function constantCount(program: Program): uint32 { return program.rows.constants.count(); }

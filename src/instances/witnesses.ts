@@ -1,11 +1,11 @@
-import { PairIndex } from "../base/pair-index.js";
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { type RequirementTarget, SlotTarget } from "../core/call.js";
-import { type InstanceId, InstanceKey } from "../core/key.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { type RequirementTarget, SlotTarget } from "../core/operations/call.js";
+import { type InstanceId, InstanceKey } from "../core/storage/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import type { TypeId, TypeList, TypeRange, TypeRow } from "../types/type-rows.js";
+import type { TypeId, TypeList, TypeRange, TypeRow } from "../types/rows/type-rows.js";
 import { Keys } from "./keys.js";
 
 function selected(target: RequirementTarget): InstanceKey {

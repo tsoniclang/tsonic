@@ -1,16 +1,16 @@
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import type { BodyRows } from "../core/body.js";
-import { InterfaceBuild, Widen } from "../core/build.js";
-import { Test } from "../core/compute.js";
-import { ArmStep, Place, SharedStep, type Step, stepType } from "../core/place.js";
-import { Run } from "../core/run.js";
-import type { Slot } from "../core/slot.js";
-import { Write } from "../core/transfer.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import type { BodyRows } from "../core/bodies/body.js";
+import { InterfaceBuild, Widen } from "../core/operations/build.js";
+import { Test } from "../core/operations/compute.js";
+import { ArmStep, Place, SharedStep, type Step, stepType } from "../core/storage/place.js";
+import { Run } from "../core/storage/run.js";
+import type { Slot } from "../core/storage/slot.js";
+import { Write } from "../core/operations/transfer.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindUnion } from "../types/domains.js";
-import type { Types } from "../types/formation.js";
-import type { TypeRow } from "../types/type-rows.js";
+import { kindNever, kindUnion } from "../types/domains/domains.js";
+import type { Types } from "../types/formation/formation.js";
+import type { TypeRow } from "../types/rows/type-rows.js";
 import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
 

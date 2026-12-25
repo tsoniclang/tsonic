@@ -17,6 +17,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/sources.mjs` | the list of the source files | their contents |
 | `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
 | `bootstrap/statements.mjs` | the short form of the rules of a function, and the calls of the interface for it | check a rule |
+| platform/catalog | The declarations and operations supplied by the host | Read a project |
 | `bootstrap/catalog.mjs` | compiles `src/platform/catalog.ts` before everything else | |
 | `bootstrap/project.mjs` | the frontend as a project: files, roots, limits, findings as text | write files |
 | `bootstrap/emit.mjs` | writes what a compiler has emitted | choose names or modules |
@@ -28,7 +29,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/runtime.mjs`, `bootstrap/runtime.json` | the platform files of the released compiler and their digests | |
 | `bootstrap/integrity.mjs`, `scripts/check-dist.mjs` | that `dist` was built from these sources | |
 | `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |
-| `scripts/letters.mjs` | writes `src/evaluate/letter-rows.ts` and `src/patterns/name-rows.ts` | |
+| `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/CHAPTER` has packages that stand in for those of npm. | |

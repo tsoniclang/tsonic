@@ -1,4 +1,4 @@
-import type { Extent } from "../base/units.js";
+import type { Extent } from "../base/text/units.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Operation } from "../platform/vocabulary.js";

@@ -1,0 +1,143 @@
+import { Id } from "../../base/identity/id.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { NumberSet } from "../builtins/open-numbers.js";
+import { type TypeId, type TypeRow } from "../rows/type-rows.js";
+import { Error, type mut, type uint32 } from "../../platform/core.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+
+// The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
+const openEntry: uint32 = 0xffff_ffff;
+
+export class TypeBounds {
+    private kinds: PairIndex;
+    // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
+    private entries: PairIndex;
+    private staticDomains: PairIndex;
+    private sends: PairIndex | null;
+    private shares: PairIndex | null;
+    private copyRights: PairIndex;
+    private claims: List<TransferCapability>;
+    // The record type of a bound by shape.
+    private shapes: PairIndex;
+    // The numeric types of a bound.
+    private sets: PairIndex;
+    // The parameters with a default, and the types of those that are formed.
+    private defaulted: PairIndex;
+    private defaults: PairIndex;
+
+    constructor() {
+        this.kinds = new PairIndex();
+        this.entries = new PairIndex();
+        this.staticDomains = new PairIndex();
+        this.sends = null;
+        this.shares = null;
+        this.copyRights = new PairIndex();
+        this.claims = createList<TransferCapability>();
+        this.shapes = new PairIndex();
+        this.sets = new PairIndex();
+        this.defaulted = new PairIndex();
+        this.defaults = new PairIndex();
+    }
+
+    declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
+        if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) throw new Error("Invalid kind binder");
+    }
+
+    binderArity(owner: DeclarationId, position: uint32): uint32 {
+        return this.kinds.lookup(owner.position, position) ?? 0;
+    }
+
+    declareEntries(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, first: uint32): void {
+        if (this.entries.insert(owner.position, position, first) !== null) throw new Error("Duplicate entries");
+    }
+
+    hasEntries(owner: DeclarationId, position: uint32): boolean { return this.entries.lookup(owner.position, position) !== null; }
+
+    // The position of the hidden parameter that stands for an argument of the type constructor.
+    entry(owner: DeclarationId, position: uint32, argument: uint32): uint32 {
+        const first = this.entries.lookup(owner.position, position);
+        return first === null ? openEntry : first + argument;
+    }
+
+    declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
+        if (this.staticDomains.insert(owner.position, position, domain.position) !== null) throw new Error("Duplicate static binder");
+    }
+
+    binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
+        const index = this.staticDomains.lookup(owner.position, position);
+        return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
+        const claim = this.copyRights.lookup(owner.position, key);
+        return claim === null ? null : rowAt(this.claims, claim);
+    }
+
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
+        const key: uint32 = slot === null ? 0 : slot + 1;
+        if (this.copyRights.insert(owner.position, key, rowCount(this.claims)) !== null) {
+            throw new Error("Duplicate transfer bound");
+        }
+        appendRow(this.claims, capability);
+    }
+
+    declareShape(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, record: TypeId): void {
+        if (this.shapes.insert(owner.position, slot, record.position) !== null) throw new Error("Duplicate shape");
+    }
+
+    shape(owner: DeclarationId, slot: uint32): TypeId | null {
+        const index = this.shapes.lookup(owner.position, slot);
+        return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: NumberSet): void {
+        if (this.sets.insert(owner.position, slot, set.bits) !== null) throw new Error("Duplicate numeric bound");
+    }
+
+    numbers(owner: DeclarationId, slot: uint32): NumberSet | null {
+        const bits = this.sets.lookup(owner.position, slot);
+        return bits === null ? null : new NumberSet(bits);
+    }
+
+    // A default is written. Its type comes later, and never if it has a finding.
+    expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.defaulted.insert(owner.position, slot, 0); }
+    hasDefault(owner: DeclarationId, slot: uint32): boolean { return this.defaulted.lookup(owner.position, slot) !== null; }
+
+    declareDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, type: TypeId): void {
+        if (this.defaults.insert(owner.position, slot, type.position) !== null) throw new Error("Duplicate default");
+    }
+
+    defaultType(owner: DeclarationId, slot: uint32): TypeId | null {
+        const index = this.defaults.lookup(owner.position, slot);
+        return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
+        if (requirement.send) {
+            if (this.sends === null) this.sends = new PairIndex();
+            this.sends.insert(owner.position, slot, 0);
+        } else {
+            if (this.shares === null) this.shares = new PairIndex();
+            this.shares.insert(owner.position, slot, 0);
+        }
+    }
+
+    // A number can be sent, shared and copied.
+    threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
+        if (this.numbers(owner, slot) !== null) return true;
+        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
+        return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
+    }
+
+    threadConstrained(owner: DeclarationId, slot: uint32): boolean {
+        return this.threadBound(owner, slot, sendable) || this.threadBound(owner, slot, shareable);
+    }
+
+    transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
+        return this.numbers(owner, slot) !== null ? implicitlyCopyable : this.transfer(owner, slot + 1);
+    }
+
+    nominal(owner: DeclarationId): TransferCapability { return this.transfer(owner, 0) ?? movable; }
+}

@@ -1,29 +1,29 @@
-import { IdList } from "../../../src/base/id-list.js";
+import { IdList } from "../../../src/base/identity/list.js";
 import { Application, MadeText } from "../../../src/diagnostics/made.js";
 import type { Reports } from "../../../src/diagnostics/reports.js";
-import { Closure } from "../../../src/names/closure.js";
-import { Surroundings } from "../../../src/names/computed.js";
-import { type Declaration, type DeclarationId, spelling } from "../../../src/names/declaration.js";
-import { type Bindings, bindProject } from "../../../src/names/scopes.js";
+import { Closure } from "../../../src/names/bindings/closure.js";
+import { Surroundings } from "../../../src/names/resolution/computed.js";
+import { type Declaration, type DeclarationId, spelling } from "../../../src/names/declarations/declaration.js";
+import { type Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { unitLength } from "../../src/platform/strings.js";
 import { SourceText } from "../../../src/platform/text.js";
 import { appendText, createText, finishText } from "../../src/platform/unicode.js";
-import { Bodies } from "../../../src/program/bodies.js";
-import { Constants } from "../../../src/program/constants.js";
-import { Demand, demandCode } from "../../../src/program/demand.js";
-import { Evaluations } from "../../../src/program/outcomes.js";
-import { Order } from "../../../src/program/prerequisites.js";
-import { ProgramRows } from "../../../src/program/program.js";
+import { Bodies } from "../../../src/program/search/bodies.js";
+import { Constants } from "../../../src/program/evaluation/constants.js";
+import { Demand, demandCode } from "../../../src/program/applications/demand.js";
+import { Evaluations } from "../../../src/program/evaluation/outcomes.js";
+import { Order } from "../../../src/program/evaluation/prerequisites.js";
+import { ProgramRows } from "../../../src/program/rows/program.js";
 import type { Collection } from "../../../src/project/collection.js";
 import type { Progress, SourceProject } from "../../../src/project/project.js";
-import { type HeaderTasks, resolveHeaders } from "../../../src/signatures/headers.js";
-import { AliasHeader, ClassHeader } from "../../../src/signatures/publication.js";
-import { parseComputed } from "../../../src/syntax/computed.js";
-import { ClassType, type TypeId, type TypeRow } from "../../../src/types/type-rows.js";
-import { checkConstructors } from "../../../src/typing/construction.js";
-import { preparePrimitives } from "../../../src/typing/context.js";
+import { type HeaderTasks, resolveHeaders } from "../../../src/signatures/headers/headers.js";
+import { AliasHeader, ClassHeader } from "../../../src/signatures/types/publication.js";
+import { parseComputed } from "../../../src/syntax/declarations/computed.js";
+import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { checkConstructors } from "../../../src/typing/inputs/construction.js";
+import { preparePrimitives } from "../../../src/typing/context/context.js";
 
 // Texts in a project without `code`. The project says for each text what `code` would say: the function `place`, the types
 // `Own1`, `Own2` of the list, the types `Around1`, `Around2` for the type parameters around, and the function type `Form`.

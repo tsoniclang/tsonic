@@ -2,7 +2,7 @@
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import type { ModuleRow } from "@public/program";
-import type { Program } from "@program/program";
+import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

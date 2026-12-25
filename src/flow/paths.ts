@@ -1,5 +1,5 @@
-import { Id } from "../base/id.js";
-import { PairIndex } from "../base/pair-index.js";
+import { Id } from "../base/identity/id.js";
+import { PairIndex } from "../base/identity/pair-index.js";
 import { Error, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt } from "../platform/list.js";
 import { type Change, type Facts, sameFact } from "./facts.js";

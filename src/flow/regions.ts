@@ -1,8 +1,8 @@
-import { Arena } from "../base/arena.js";
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Arena } from "../base/identity/arena.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 class StepForm implements ImplicitlyCopyable {

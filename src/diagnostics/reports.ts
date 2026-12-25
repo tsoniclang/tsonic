@@ -2,9 +2,9 @@
 // A finding holds the source detail. A diagnostic adds line positions and related locations.
 // Problems keeps the first refusal while the project inputs are being admitted.
 import type { Dimension } from "../platform/vocabulary.js";
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { OrderedPositions } from "../base/order.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { OrderedPositions } from "../base/order/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { type Catalog, Extents } from "../source/catalog.js";

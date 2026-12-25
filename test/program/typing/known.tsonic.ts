@@ -1,15 +1,15 @@
-import { Id } from "../../../src/base/id.js";
-import { domainInt32 } from "../../../src/names/standard.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { domainInt32 } from "../../../src/names/declarations/standard.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { type mut, type uint32 } from "../../src/platform/core.js";
-import type { Node } from "../../../src/syntax/node.js";
-import { opDivide } from "../../../src/syntax/operators.js";
-import { modeWrapping, NumericOperation, relationLess } from "../../../src/types/operators.js";
-import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/type-rows.js";
-import { Scalar, truth } from "../../../src/types/value.js";
-import { TypedRows } from "../../../src/typing/body.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Negation, Read, ShortCircuit } from "../../../src/typing/expressions.js";
-import { Local } from "../../../src/typing/locals.js";
+import type { Node } from "../../../src/syntax/nodes/node.js";
+import { opDivide } from "../../../src/syntax/tokens/operators.js";
+import { modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
+import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { Scalar, truth } from "../../../src/types/domains/value.js";
+import { TypedRows } from "../../../src/typing/rows/body.js";
+import { Calculation, Choice, Comparison, type ExpressionId, Negation, Read, ShortCircuit } from "../../../src/typing/rows/expressions.js";
+import { Local } from "../../../src/typing/rows/locals.js";
 
 function number(rows: mut<TypedRows>, value: uint32): ExpressionId {
     const scalar = Scalar.number(domainInt32, new NumericBits(0, value));

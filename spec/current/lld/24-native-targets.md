@@ -10,18 +10,18 @@ The program analyses run after verification, on request. They cannot refuse a pr
 
 | File | Owns | Does not |
 | --- | --- | --- |
-| program/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
-| program/callers | which bodies, calls and releases reach something | what a target does with the answer |
-| program/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
-| program/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
-| program/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
-| program/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
-| program/releases | the release lists of a body without the steps that do nothing in this program, each different list with one number | writing a list |
-| program/exits | the exits of each operation, which of them exist with the types of this program, and which releases can fail | what a handler looks like |
-| program/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
-| program/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
-| program/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
-| program/refusal | the form of a refusal of a target, its place, and the refusal of what a target does not have yet | the other codes and texts of a target |
+| program/targets/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
+| program/targets/callers | which bodies, calls and releases reach something | what a target does with the answer |
+| program/targets/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
+| program/targets/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
+| program/targets/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
+| program/targets/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
+| program/targets/releases | the release lists of a body without the steps that do nothing in this program, each different list with one number | writing a list |
+| program/targets/exits | the exits of each operation, which of them exist with the types of this program, and which releases can fail | what a handler looks like |
+| program/targets/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
+| program/targets/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
+| program/targets/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
+| program/targets/refusal | the form of a refusal of a target, its place, and the refusal of what a target does not have yet | the other codes and texts of a target |
 
 All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
 
@@ -68,7 +68,7 @@ All of them are core and no interface: a backend in this repository family impor
 
 The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
 
-**What comes from outside** (`program/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
+**What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
 | Question | Begins at |
 | --- | --- |
@@ -172,7 +172,7 @@ No operation of the language starts a thread. So a value can only get there thro
 
 ## 8. Releases
 
-`program/releasing` computes release behavior for every backend. The target supplies only the storage obligations of its platform.
+`program/targets/releasing` computes release behavior for every backend. The target supplies only the storage obligations of its platform.
 
     export class Releasing {
         constructor(program: Program, bodies: BodyList, own: Uint32Vector);

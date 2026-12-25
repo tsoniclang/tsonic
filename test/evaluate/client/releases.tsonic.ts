@@ -1,10 +1,10 @@
-import { Id } from "../../../src/base/id.js";
-import { Finalizer, Handler, Leave, Protect, Scope, ThrowExit } from "../../../src/core/control.js";
-import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayReleased, wayYes } from "../../../src/core/edge.js";
-import { ScopeMark } from "../../../src/core/marks.js";
-import { OperationRow } from "../../../src/core/operation.js";
-import { localSlot } from "../../../src/core/slot.js";
-import { always, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../../src/core/release.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { Finalizer, Handler, Leave, Protect, Scope, ThrowExit } from "../../../src/core/operations/control.js";
+import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayReleased, wayYes } from "../../../src/core/bodies/edge.js";
+import { ScopeMark } from "../../../src/core/storage/marks.js";
+import { OperationRow } from "../../../src/core/operations/operation.js";
+import { localSlot } from "../../../src/core/storage/slot.js";
+import { always, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../../src/core/bodies/release.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
 import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { addSlot, type Draft } from "./bodies.tsonic.js";

@@ -10,53 +10,53 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| core/run | `Run<Row>` describes a range of identities in a pool | storage of the list |
-| core/pool | `Pool` stores lists of identities of any row type | meaning of a row |
-| core/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
-| core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
-| core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable, template-only static terms and template-only numbers of an open type, plus `ChangedElement` | literals without a type |
-| core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
-| core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
-| core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
-| core/transfer | `Move`, `Copy`, `Borrow`, `Write`, `Pin`, `Unpin` | |
-| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
-| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join`, `Quoted` | layout of a target |
-| core/call | `Call`, the union `Target` | choosing a target |
-| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
-| core/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](08-failure.md#2-which-operations-can-fail) |
-| core/block | `Block`: operations in order | |
-| core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
-| core/builder | helpers of lowering that write common rows | |
-| core/fillers | the one operation that fills a slot, the place that a temporary has lent, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
-| core/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
-| core/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
-| core/edge | `Edge { operation, way }` | |
-| core/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
-| core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
-| core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
-| core/signature | `CallSignature`, `Input`, `Definition` | |
-| core/function | `Instance`, `Application`, `Closure`, `BodyForm` | templates |
-| core/layout | `ClassLayout`, `ClassForm`, `RecordLayout`, `InterfaceLayout`, `Requirement`, `Field`, `Cleanup` and its parts | sizes and representation |
-| core/delivery | `Delivery` | choosing a function for a slot |
-| program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
-| program/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
-| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, which are lent for change, and which operations compute what nobody uses | |
-| program/read-rule | `ReadRule`: what `program/nesting` asks about the moment at which a target reads | |
-| program/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
-| program/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
-| program/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/walk` |
-| program/outline | `Outline`: the blocks of a body as a tree | |
-| program/operands | the constants that one operation reads | the slots, which are in `core/inputs` |
-| program/reach | `Reach`: what a list of entries needs from the program | what a target exports |
-| program/loan-nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
-| program/loan-place | the loan at which a place begins, and the loan that a place holds | |
-| program/loan-table | `LoanEdge`, and the edges and uses while they are collected | |
-| program/loan-scan | reading the operations, function types, interfaces and releases of a program for the edges and uses | |
-| program/loan-flow | `LoanFlow`: where each loan of a program comes from and goes to, and what is done through it | whether a target needs an address |
-| program/loan-sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
-| program/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
-| program/type-text | the text of a type and of an instance of a program for people | how a type is written: `types/type-text` |
-| program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
+| core/storage/run | `Run<Row>` describes a range of identities in a pool | storage of the list |
+| core/storage/pool | `Pool` stores lists of identities of any row type | meaning of a row |
+| core/storage/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
+| core/storage/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
+| core/storage/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable, template-only static terms and template-only numbers of an open type, plus `ChangedElement` | literals without a type |
+| core/storage/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
+| core/storage/slot | `Slot`, `SlotRole`, `SlotName` | releases |
+| core/storage/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
+| core/operations/transfer | `Move`, `Copy`, `Borrow`, `Write`, `Pin`, `Unpin` | |
+| core/operations/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
+| core/operations/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join`, `Quoted` | layout of a target |
+| core/operations/call | `Call`, the union `Target` | choosing a target |
+| core/operations/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
+| core/operations/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](08-failure.md#2-which-operations-can-fail) |
+| core/storage/block | `Block`: operations in order | |
+| core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
+| core/bodies/builder | helpers of lowering that write common rows | |
+| core/bodies/fillers | the one operation that fills a slot, the place that a temporary has lent, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
+| core/bodies/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
+| core/bodies/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
+| core/bodies/edge | `Edge { operation, way }` | |
+| core/bodies/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
+| core/bodies/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
+| core/bodies/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
+| core/storage/signature | `CallSignature`, `Input`, `Definition` | |
+| core/bodies/function | `Instance`, `Application`, `Closure`, `BodyForm` | templates |
+| core/storage/layout | `ClassLayout`, `ClassForm`, `RecordLayout`, `InterfaceLayout`, `Requirement`, `Field`, `Cleanup` and its parts | sizes and representation |
+| core/storage/delivery | `Delivery` | choosing a function for a slot |
+| program/rows/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
+| program/reads/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
+| program/reads/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, which are lent for change, and which operations compute what nobody uses | |
+| program/reads/read-rule | `ReadRule`: what `program/reads/nesting` asks about the moment at which a target reads | |
+| program/reads/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
+| program/rows/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
+| program/rows/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/bodies/walk` |
+| program/rows/outline | `Outline`: the blocks of a body as a tree | |
+| program/rows/operands | the constants that one operation reads | the slots, which are in `core/bodies/inputs` |
+| program/targets/reach | `Reach`: what a list of entries needs from the program | what a target exports |
+| program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
+| program/loans/place | the loan at which a place begins, and the loan that a place holds | |
+| program/loans/table | `LoanEdge`, and the edges and uses while they are collected | |
+| program/loans/scan | reading the operations, function types, interfaces and releases of a program for the edges and uses | |
+| program/loans/flow | `LoanFlow`: where each loan of a program comes from and goes to, and what is done through it | whether a target needs an address |
+| program/loans/sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
+| program/types/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
+| program/types/type-text | the text of a type and of an instance of a program for people | how a type is written: `types/relations/type-text` |
+| program/rows/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
 ## 2. Slots and places
 
@@ -175,7 +175,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request whose answer is not known in this body. Without the mark `made` it depends on open types, and only a template has it. With the mark it is a `code`, whose value is a function ([part 23](23-code.md)); a body that the compiler runs can have it too. |
 
-Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `insert`, `append`, `append owned`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `exchange`, `part` and `part to change`; for every place `replace value`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/builtins/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `insert`, `append`, `append owned`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `exchange`, `part` and `part to change`; for every place `replace value`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -194,7 +194,7 @@ A function that is used as a value is a constant: `CallableConstant` of an insta
 
 ## 4. Order
 
-A `Block` is a run of operations. They run in that order. `core/walk` defines what follows an operation: the next one, the first of a contained block, the error edge, or the destination of a `Leave`. Nothing else in the compiler knows it.
+A `Block` is a run of operations. They run in that order. `core/bodies/walk` defines what follows an operation: the next one, the first of a contained block, the error edge, or the destination of a `Leave`. Nothing else in the compiler knows it.
 
 Lowering keeps the written order. An operand that is read later than it was written in the source is copied to a temporary at the place where the source reads it.
 
@@ -384,7 +384,7 @@ Read only. All lists have a stable order that depends only on the sources, and n
 
 A type without a layout, such as a number, answers by its kind. The others are recorded with the layouts, which cover every type that a slot, a place, a signature or another layout of the program names. A class, a union or a record that is not among them throws.
 
-A signature is the closed one that callers see. Its types can be missing in the body: with `class Box {}` and `function* run(): Sequence<Box> {}`, the body of `run` gives no value and names no `Box`, and that of an `async` function has the type inside the task as its result. So `Source.define` in `program/translation` asks for the layouts of the signature after those of the body. `Source.translate` alone is for a constant or a question, which has no callers. An instance of a generic function needs nothing more: the call or the value that asks for it has the types of its closed signature.
+A signature is the closed one that callers see. Its types can be missing in the body: with `class Box {}` and `function* run(): Sequence<Box> {}`, the body of `run` gives no value and names no `Box`, and that of an `async` function has the type inside the task as its result. So `Source.define` in `program/applications/translation` asks for the layouts of the signature after those of the body. `Source.translate` alone is for a constant or a question, which has no callers. An instance of a generic function needs nothing more: the call or the value that asks for it has the types of its closed signature.
 
 `CallSignature { inputs, receiver, result, content, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract. `receiver` says that input 0 is the receiver. An origin names the receiver by null, and counts the inputs after it.
 
@@ -405,7 +405,7 @@ A closed instance appears once for each distinct declaration, owner type, argume
 | field | its position in `ClassLayout` or `RecordLayout`. No declaration identity leaves the frontend. |
 | origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
 
-**Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/nesting` answers for each temporary whether that is correct:
+**Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/reads/nesting` answers for each temporary whether that is correct:
 1. The temporary is written by one operation and taken or read once, in the same block. A `Write` of the whole temporary is such an operation.
 2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs. `Pin` and `Unpin` do not count, because they do nothing.
 3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
@@ -538,9 +538,9 @@ Who reaches the loop of the thread or a constant that is made once, what can lie
 | Stage | Writes | Reads |
 | --- | --- | --- |
 | lowering | `Body` through the builder | typed bodies |
-| verify | `Verified` | `Body`, `core/walk`, signatures |
+| verify | `Verified` | `Body`, `core/bodies/walk`, signatures |
 | instances | a new `Body` with closed types | `Verified` of a template |
-| evaluate | values | `Verified`, `core/walk` |
+| evaluate | values | `Verified`, `core/bodies/walk` |
 | program | `Program` | all of the above |
 | backend | its own tree | `Program` only |
 

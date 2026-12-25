@@ -71,7 +71,7 @@ export async function probes() {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
-        'import type { Literal as SyntaxLiteral } from "@syntax/leaves";',
+        'import type { Literal as SyntaxLiteral } from "@syntax/tokens/leaves";',
         ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",

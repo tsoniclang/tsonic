@@ -1,7 +1,7 @@
-import { Arena } from "../base/arena.js";
-import { Id } from "../base/id.js";
-import { PairIndex } from "../base/pair-index.js";
-import { type InstanceId, InstanceKey } from "../core/key.js";
+import { Arena } from "../base/identity/arena.js";
+import { Id } from "../base/identity/id.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { type InstanceId, InstanceKey } from "../core/storage/key.js";
 import { type mut, type uint32 } from "../platform/core.js";
 
 // A family is one callable declaration at one applied receiver. Zero denotes no receiver. If a call gives it arrows as an AST,

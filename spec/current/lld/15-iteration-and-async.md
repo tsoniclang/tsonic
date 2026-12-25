@@ -38,11 +38,11 @@ State: built for JavaScript and Mojo.
 
 **Syntax.** `ForEach(item, source, body)`. The item is a `Parameter` with the role `LoopItem`, as the name in a `catch`. It must be `const` and has no type: the source gives it. After `for (const name` the word `of` decides. A name of the loop is visible in the whole loop, also in the source, where it has no value yet (LOCAL01).
 
-**Typing.** `typing/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). A type that the table above does not have is LOOP03 at the source. The typed statement is `Iteration { source, item, bound, body, holds }`. The item of a map is the name of the key, and `typing/locals` knows the name of the value that belongs to it. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
+**Typing.** `typing/statements/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). A type that the table above does not have is LOOP03 at the source. The typed statement is `Iteration { source, item, bound, body, holds }`. The item of a map is the name of the key, and `typing/rows/locals` knows the name of the value that belongs to it. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
 
 `yield* source` is `Relaying { source, element }`. The operand has the type of the sequence of the body: another type is BODY02.
 
-**Lowering.** `lowering/iteration` makes the one loop of core. For an array or a list:
+**Lowering.** `lowering/statements/iteration` makes the one loop of core. For an array or a list:
 
     source = Borrow place              // a `loopSlot`
     count  = the size, or Call count   // a constant, or a `loopSlot`
@@ -74,7 +74,7 @@ The scope of the item is that of one round. The source, the count and the index 
 
 `Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
 
-1. **One source text inside of the compiler**, in `src/names/language.ts`, contains the interface and the functions of point 3. It is parsed and checked like every source and has a module key that no package can have. It cannot be imported. The list of names of the language points to its declaration, so the name keeps its low rank and there is still one list.
+1. **One source text inside of the compiler**, in `src/names/declarations/language.ts`, contains the interface and the functions of point 3. It is parsed and checked like every source and has a module key that no package can have. It cannot be imported. The list of names of the language points to its declaration, so the name keeps its low rank and there is still one list.
 2. **It belongs to a program only if a name of the program leads to `Indexed` of the language.** The resolved name decides, never the text: a class, an import, a type parameter or a local with this name does not bring it in. So the names of the program are resolved first, and the inner source comes after all other modules. Every other program has the same modules in the same order, the same identities and the same budgets as now, byte for byte. A test compares them.
 3. **Arrays, lists and slices** implement it with six small functions in that text, `count` and `at` for each of the three, for example
 
@@ -90,7 +90,7 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 
 ### How `Indexed` is built
 
-**The source.** `names/language` has its text: the part for `ast` from `names/ast-source`, then the interface, and behind it two functions for each of the three kinds, in the order of the functions of the interface. The kind of a pair is the type of its first input. So the compiler knows no name of this part except `Indexed`.
+**The source.** `names/declarations/language` has its text: the part for `ast` from `names/declarations/ast-source`, then the interface, and behind it two functions for each of the three kinds, in the order of the functions of the interface. The kind of a pair is the type of its first input. So the compiler knows no name of this part except `Indexed`.
 
 **The module.** Its key is `ModuleKey("", "")`. The input refuses an empty name, so no other module can have it, and `ModuleKey.compare` puts it behind all others. It is also behind the files for all targets that are not in force, and `Syntax.formEnd` is the end of these. In the program it is the last module. Therefore every file, node, name and declaration of a program has the same number with it and without it.
 
@@ -98,11 +98,11 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 2. `Heads.language(name)` gives the exported declaration for a name that the file neither declares nor imports. It is then an ordinary type or value, and nothing behind the names knows that it is special. What the compiler has by itself comes first, for types and for values separately. An ambient module cannot have one of these names either.
 3. The resolver notes the first place whose name leads there, and `Links` notes a list that passes it on. If there is none, `Syntax.withdraw` and `Declarations.withdraw` take the last file away again before anything else has read it. The program then has the same rows, the same work and the same result as without the word.
 
-**Who implements it.** `signatures/provided` makes one claim for each pair: the receiver is the type of the first input, such as `T[]`, the interface is applied to its first argument, and the evidence for each function of the interface is one of the two functions. It compares their inputs and results with the interface: input 0 of the function is the receiver, the others are the inputs, and `borrow<T, source>` stands for `borrow<T, this>`. A difference is a defect of the compiler and throws.
+**Who implements it.** `signatures/relations/provided` makes one claim for each pair: the receiver is the type of the first input, such as `T[]`, the interface is applied to its first argument, and the evidence for each function of the interface is one of the two functions. It compares their inputs and results with the interface: input 0 of the function is the receiver, the others are the inputs, and `borrow<T, source>` stands for `borrow<T, this>`. A difference is a defect of the compiler and throws.
 
-`ClaimSearch.matching` is the only search. For a class it looks into the group of the class. For an array, a list or a slice it takes the claim of that kind, and puts the arguments of the type, so also a constant length, in for the parameters of the function. All questions go through it: a bound, an interface value, and the implementation in an instance. `supplier` in `program/deliveries` makes the key of the instance: a method belongs to the class, and a function of the source has the arguments of the type as its own. A target does not take part in this.
+`ClaimSearch.matching` is the only search. For a class it looks into the group of the class. For an array, a list or a slice it takes the claim of that kind, and puts the arguments of the type, so also a constant length, in for the parameters of the function. All questions go through it: a bound, an interface value, and the implementation in an instance. `supplier` in `program/projection/deliveries` makes the key of the instance: a method belongs to the class, and a function of the source has the arguments of the type as its own. A target does not take part in this.
 
-**A loop.** `typing/indexed` finds the one `Indexed<T>` that a class, an interface value or a type parameter has, and selects `count` and `at` in the way of a written call. The two calls are rows like others, so everything that follows calls sees them. `Iteration.bound` holds them. The head of each round can fail, because `at` can. A direct loop over an array, a list or a slice does not ask for the interface and needs no declaration.
+**A loop.** `typing/collections/indexed` finds the one `Indexed<T>` that a class, an interface value or a type parameter has, and selects `count` and `at` in the way of a written call. The two calls are rows like others, so everything that follows calls sees them. `Iteration.bound` holds them. The head of each round can fail, because `at` can. A direct loop over an array, a list or a slice does not ask for the interface and needs no declaration.
 
 **What is not shown.** A finding at a place of this source is a defect and throws. A related place in it is left out. If a limit is reached in it, the first place of the program that uses the interface is reported, and an evaluation shows only the calls of the program. `programModules` leaves the module out. A target sees it in the rows of the program as the last module.
 
@@ -133,13 +133,13 @@ A program that waits for something begins with a `main` that gives a task:
 
 | Layer | What changes |
 | --- | --- |
-| `program/entries` | accepts the two results. The text of ENTRY02 becomes "The application entry must return void or Task<void>." |
+| `program/applications/entries` | accepts the two results. The text of ENTRY02 becomes "The application entry must return void or Task<void>." |
 | core, `verify` | nothing. `main` is a function like every other. |
 | start file of a target | reads the result of the entry from its signature, which has the declared one. The `result` slot of an `async` body is the one of its value and does not say it. For `Task<void>` it takes the task once in the ordinary way and waits for it. |
 
 ### How the frontend does it
 
-**Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/production` reads it from any of them. Nothing else asks what kind of function a body is.
+**Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/nodes/production` reads it from any of them. Nothing else asks what kind of function a body is.
 
 - The order in a class is `private`, `static`, `async`, `*`, the name. `async` is a modifier if a name or `*` follows in the same line. Otherwise it is the name of the member.
 - `async (x: int32): Task<int32> => …` and `async x => …` are arrows. `async` is one if `(` or a name follows in the same line and the arrow follows after it. `async(x)` stays a call of a function with this name.
@@ -149,7 +149,7 @@ A program that waits for something begins with a `main` that gives a task:
 
 **Bodies.** The result of a body that waits and gives no sequence is the argument of its `Task`. This is the same for an arrow. `BodyForm` in core has the two facts `waits` and `yields`. The rules ask `Evidence.form()`.
 
-**Captures.** An arrow owns or borrows what it has captured. A borrowed capture is a loan, which ends at the first suspension. An owned one stays in the arrow, and the task does not have it. So `verify/suspension` follows each capture as it follows an input. A use after a suspension is SUSPEND03 at the use with the declaration. A write is a use too. At the first suspension every capture is whole again, which is the rule for each way out of an arrow (ARROW02). So a second call finds all of them.
+**Captures.** An arrow owns or borrows what it has captured. A borrowed capture is a loan, which ends at the first suspension. An owned one stays in the arrow, and the task does not have it. So `verify/releases/suspension` follows each capture as it follows an input. A use after a suspension is SUSPEND03 at the use with the declaration. A write is a use too. At the first suspension every capture is whole again, which is the rule for each way out of an arrow (ARROW02). So a second call finds all of them.
 
     const greet = move(async (): Task<string> => {
         const own = copy(name);         // before the first await
@@ -265,7 +265,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 | File | Part |
 | --- | --- |
-| typing/unknowns | `Unknown.from` and the number type of `asNumber`. The members themselves are in `typing/offers`, as those of every type of the language. |
+| typing/resources/unknowns | `Unknown.from` and the number type of `asNumber`. The members themselves are in `typing/rows/offers`, as those of every type of the language. |
 
 ## 7. Generic code
 

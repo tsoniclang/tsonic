@@ -5,7 +5,7 @@ import { InputIssue } from "./diagnostics/input.js";
 import { type float64, is, move, type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
-import { Program } from "./program/program.js";
+import { Program } from "./program/rows/program.js";
 import { checkProject } from "./project/check.js";
 import { itemMember, itemType, itemWhole } from "./source/items.js";
 import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";

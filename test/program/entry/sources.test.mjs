@@ -33,12 +33,12 @@ test("one changed expression in its sources is refused at its place, and nothing
     const line = "return start <= length && width <= length - start;";
     let start = null;
     const { result } = await own((path, text) => {
-        if (path !== "base/range.ts") return text;
+        if (path !== "base/order/range.ts") return text;
         assert.equal(text.split(line).length, 2);
         start = text.indexOf(line) + "return ".length;
         return text.replace(line, "return width;");
     });
     assert.notEqual(start, null);
     assert.deepEqual(outcomeOf(host, result).refused.map(row => [row.code, row.module, row.start, row.end]),
-        [["BODY02", [instance, "base/range.ts"], start, start + "width".length]]);
+        [["BODY02", [instance, "base/order/range.ts"], start, start + "width".length]]);
 });

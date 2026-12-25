@@ -10,6 +10,7 @@ File names are relative to `src` and omit `.ts`.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| index | The entry functions exposed to the host | Decisions of a checking stage |
 | public/check | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
 | public/issue | `IssueRow` | checking an input |
 | public/diagnostic | `DiagnosticRow`, `SiteRow`, `TextRow`, `ApplicationRow` | choosing or sorting findings |

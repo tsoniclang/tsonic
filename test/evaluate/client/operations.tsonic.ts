@@ -1,26 +1,26 @@
-import { Id } from "../../../src/base/id.js";
-import { IdList } from "../../../src/base/id-list.js";
-import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/build.js";
-import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/call.js";
-import { builtAtomic, builtError, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade, builtWeaken } from "../../../src/types/operations.js";
-import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/compute.js";
-import type { Constant } from "../../../src/core/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../../src/core/control.js";
-import { Block } from "../../../src/core/block.js";
-import type { ClosureKey, DeliveryKey, ExternalKey, InstanceKey } from "../../../src/core/key.js";
-import { LoopMark } from "../../../src/core/marks.js";
-import { type Operation, OperationRow } from "../../../src/core/operation.js";
-import { Origin, roleWritten } from "../../../src/core/origin.js";
-import type { Operand, Taken } from "../../../src/core/place.js";
-import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/transfer.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { IdList } from "../../../src/base/identity/list.js";
+import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
+import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
+import { builtAtomic, builtError, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
+import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
+import type { Constant } from "../../../src/core/storage/constant.js";
+import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../../src/core/operations/control.js";
+import { Block } from "../../../src/core/storage/block.js";
+import type { ClosureKey, DeliveryKey, ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
+import { LoopMark } from "../../../src/core/storage/marks.js";
+import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
+import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
+import type { Operand, Taken } from "../../../src/core/storage/place.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operations/transfer.js";
 import { appendRow, popRow } from "../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
-    opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../../src/syntax/operators.js";
-import { arithmeticFails, conversionFails, unaryFails } from "../../../src/types/faults.js";
+    opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../../src/syntax/tokens/operators.js";
+import { arithmeticFails, conversionFails, unaryFails } from "../../../src/types/builtins/faults.js";
 import { compareIdentity, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
     type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
-    relationNotEqual } from "../../../src/types/operators.js";
-import type { Node } from "../../../src/syntax/node.js";
+    relationNotEqual } from "../../../src/types/domains/operators.js";
+import type { Node } from "../../../src/syntax/nodes/node.js";
 import { checked } from "./checked.tsonic.js";
 import { Error, type mut, type uint32 } from "../../src/platform/core.js";
 import { origin, passing, placeAt, slotAt, typeAt } from "./builder.tsonic.js";

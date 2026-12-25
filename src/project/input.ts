@@ -1,13 +1,13 @@
-import { IdList } from "../base/id-list.js";
-import { OrderedPositions } from "../base/order.js";
-import { PairIndex } from "../base/pair-index.js";
+import { IdList } from "../base/identity/list.js";
+import { OrderedPositions } from "../base/order/order.js";
+import { PairIndex } from "../base/identity/pair-index.js";
 import type { Problems } from "../diagnostics/admission.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
     budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../diagnostics/dimensions.js";
 import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Address, ModulePaths } from "../names/paths.js";
-import { validPackagePath } from "../names/relative.js";
+import { Address, ModulePaths } from "../names/modules/paths.js";
+import { validPackagePath } from "../names/modules/relative.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";

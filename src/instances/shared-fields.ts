@@ -1,12 +1,12 @@
-import type { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { PairIndex } from "../base/pair-index.js";
-import type { BodyRows } from "../core/body.js";
-import { FieldStep, MemberField, SharedStep } from "../core/place.js";
+import type { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import type { BodyRows } from "../core/bodies/body.js";
+import { FieldStep, MemberField, SharedStep } from "../core/storage/place.js";
 import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
-import { kindUnion } from "../types/domains.js";
-import type { Types } from "../types/formation.js";
-import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { kindUnion } from "../types/domains/domains.js";
+import type { Types } from "../types/formation/formation.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 
 // What a closed type offers by name.
 export interface Shapes {

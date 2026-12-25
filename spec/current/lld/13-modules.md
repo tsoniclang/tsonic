@@ -184,17 +184,17 @@ There is no fifth case, and no list of replacements in a configuration file.
 - `export * as n from` stays refused, because a module is no value (N6). If a `*` has a finding, a name that is missing in its file or in one that passes this on has none.
 - In a file for all targets the names count as exports of the module (F2, section 4), so a `*` is always followed.
 
-**How it is made.** A `*` becomes edges of `names/links`, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
+**How it is made.** A `*` becomes edges of `names/modules/links`, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
 
 1. `ModuleList` gets the mark `whole` for exports. It has a path and no `Link`.
-2. When discovery has all files and before their names get their final numbers, `names/stars` collects the candidates. It starts with the names that each file exports itself, by a declaration or in a list. A name goes from a file to those that have a `*` for it, and from there on, until nothing new comes. It ends at a file that exports the name itself, and it remembers whether one of the statements was an `export type *`. So each file has each pair of a name and its source at most twice, and a circle ends by itself. The result is a row `Passed { word, source, site, typeOnly }` for a file: `source` is the file that exports the name itself, and `site` the statement of this file that gives it on the shortest way, the first one if there are several. So the way behind a statement always gets shorter, and of two sources behind one statement a file on this way has them behind two. The word is added to the words of the file, if it does not have it. Several rows for one name stay, because here nobody knows what a name means. `names/closure` keeps the rows.
-3. `names/links` reads these rows as edges beside those of the written links, and resolves each of them as it resolves `export { name } from`. The edges of one name that come from a `*` then have to lead to one declaration. Their sides, type and value, are put together. BIND01 and LINK11 stand at the statement, and BIND01 once for a statement and a name. Two edges with the same statement give none, because the file behind it has the finding. Where another finding names the place of the export, it is the name in `source`.
+2. When discovery has all files and before their names get their final numbers, `names/modules/stars` collects the candidates. It starts with the names that each file exports itself, by a declaration or in a list. A name goes from a file to those that have a `*` for it, and from there on, until nothing new comes. It ends at a file that exports the name itself, and it remembers whether one of the statements was an `export type *`. So each file has each pair of a name and its source at most twice, and a circle ends by itself. The result is a row `Passed { word, source, site, typeOnly }` for a file: `source` is the file that exports the name itself, and `site` the statement of this file that gives it on the shortest way, the first one if there are several. So the way behind a statement always gets shorter, and of two sources behind one statement a file on this way has them behind two. The word is added to the words of the file, if it does not have it. Several rows for one name stay, because here nobody knows what a name means. `names/bindings/closure` keeps the rows.
+3. `names/modules/links` reads these rows as edges beside those of the written links, and resolves each of them as it resolves `export { name } from`. The edges of one name that come from a `*` then have to lead to one declaration. Their sides, type and value, are put together. BIND01 and LINK11 stand at the statement, and BIND01 once for a statement and a name. Two edges with the same statement give none, because the file behind it has the finding. Where another finding names the place of the export, it is the name in `source`.
 
 The work is one unit for each name that goes from one file to another. A file without a `*` costs nothing.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| names/stars | the candidates that a `*` passes on, with the restriction to types, and LINK11 | what a name means, and whether two of them are the same. Both are in `names/links` |
+| names/modules/stars | the candidates that a `*` passes on, with the restriction to types, and LINK11 | what a name means, and whether two of them are the same. Both are in `names/modules/links` |
 
 **Proof:** types, values and functions with several declarations; a `*` behind a `*`; an `export type *` at the beginning, in the middle and at the end of a way, and `new` behind it; two ways to the same declaration, also if one gives only the type, and in the other order; one declaration renamed twice to the same name, and two declarations renamed to one; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
 
@@ -218,12 +218,12 @@ The work is one unit for each name that goes from one file to another. A file wi
 - **A class without a body** (`declare class`) has none. TypeScript does not permit a value there. A property of a class of a platform is a method that reads it ([part 14](14-descriptions.md), section 7), and a value that a library knows can stand in a class of its own.
 - **The AST of a class** ([part 22](22-ast.md)) does not show it, as it does not show static functions.
 
-**How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. So typing, evaluation, `core` and the backends see a constant of a module and get nothing new. In `Program.constants()` it has its module, its class and the name `PI`. For a constant that stands in the module itself the class is null. So a target can give it a name that people recognise, such as `Math_PI`, and two constants of one module with the same name stay apart.
+**How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/bindings/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. So typing, evaluation, `core` and the backends see a constant of a module and get nothing new. In `Program.constants()` it has its module, its class and the name `PI`. For a constant that stands in the module itself the class is null. So a target can give it a name that people recognise, such as `Math_PI`, and two constants of one module with the same name stay apart.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `syntax/members` | the form, and what is refused in it | what a value can be |
-| names/class-constants | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
+| `syntax/declarations/members` | the form, and what is refused in it | what a value can be |
+| names/resolution/class-constants | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
 
 **Proof:** a number, a text, an array, an object of the class itself; without a written type; from another constant of the class, of another class and of the module, before and after it; both circles; `private` from inside, from outside and from another class of the module; a static function, a field and a method with the same name; a local that hides the class; in `comptime`, as a size, as a static argument, as a case; through `import`, `import * as`, `export { } from` and a library; a class with type parameters, and a constant that names one; two classes with the same name for a constant; a write, `mut` and `move`; a file for all targets with another value; each refused form.
 
@@ -369,17 +369,17 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 | project/collection | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
 | project/wanted | requests: modules that are missing, with the names used; candidates for ambient modules; spelled members | finding them |
 | project/places | the place of a finding, in a source or in the settings of a package | the text of the settings |
-| names/namespaces | `import * as`: names behind a point, and what is wrong with one that the module does not give | a value for a module |
-| names/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
-| names/ambient-names | a name that a file, its imports and the language do not explain | the order of the look-up |
-| names/outline | which imports of a file for all targets a header uses | resolving a name |
-| signatures/form | compares a file of a target with the file for all targets | choosing the file, values |
-| signatures/counterpart | the type in the file of the target that corresponds to a type of the other file | what has to be the same |
-| program/fixed-values | whether two computed constants are the same | computing them |
+| names/modules/namespaces | `import * as`: names behind a point, and what is wrong with one that the module does not give | a value for a module |
+| names/bindings/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
+| names/modules/ambient-names | a name that a file, its imports and the language do not explain | the order of the look-up |
+| names/declarations/outline | which imports of a file for all targets a header uses | resolving a name |
+| signatures/relations/form | compares a file of a target with the file for all targets | choosing the file, values |
+| signatures/relations/counterpart | the type in the file of the target that corresponds to a type of the other file | what has to be the same |
+| program/evaluation/fixed-values | whether two computed constants are the same | computing them |
 
 In the tree `n.File` in the place of a type or after `new` is one name with a point, because nothing else can stand there. `n.read` in an expression stays a member, because a local `n` can hide the module. `names` decides and records at the member which declaration it denotes. The later stages ask one function of `Bindings` whether a node is a name, and do not look at the form.
 
-`names/relative` takes paths with both endings and without one. `project/input` admits rows in several steps, and `source/catalog` finds a module by its key without a sorted list. `names/paths` has an address for each path and library name, with its answer. `names/discovery` finds the reached modules and can go on after new ones. `names/closure` holds only its result.
+`names/modules/relative` takes paths with both endings and without one. `project/input` admits rows in several steps, and `source/catalog` finds a module by its key without a sorted list. `names/modules/paths` has an address for each path and library name, with its answer. `names/modules/discovery` finds the reached modules and can go on after new ones. `names/bindings/closure` holds only its result.
 
 Every key of an external declaration contains the package, because two packages can have a module of the same name.
 

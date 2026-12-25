@@ -40,7 +40,7 @@ The [layers](../HLD.md#2-folders-of-tsonicsrc) fix the direction of imports. Eac
 
 Paths in the first column are relative to `src`. The two file columns give basenames without `.ts` in that folder. The entry module `.` contains only `src/index.ts`. A dash means an empty set. Each allowed import names the module relative to the layer. The platform supplies its host declarations as described in part 1. Those declarations have no files in `src`. Public here means available to another compiler module or the target. Only the entry functions form the host interface. Tests may inspect the module they exercise. The last column names the test folder relative to `test`.
 
-The paths below are planned until the source move. The parts give the owner of each file and the tests compare the module map, file tables, imports and source tree in both directions.
+The parts give the owner of each file in a row beginning with its path below `src`, without the extension. The tests compare the module map, file tables, imports and source tree in both directions.
 
 | Folder | Owns | May import | Public files | Private files | Parts | Tests |
 | --- | --- | --- | --- | --- | --- | --- |

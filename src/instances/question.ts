@@ -1,10 +1,10 @@
-import type { BodyRows } from "../core/body.js";
-import type { Test } from "../core/compute.js";
+import type { BodyRows } from "../core/bodies/body.js";
+import type { Test } from "../core/operations/compute.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
-import { kindBoolean } from "../types/domains.js";
-import type { TypeId } from "../types/type-rows.js";
-import type { Scalar } from "../types/value.js";
+import { kindBoolean } from "../types/domains/domains.js";
+import type { TypeId } from "../types/rows/type-rows.js";
+import type { Scalar } from "../types/domains/value.js";
 
 // What is known of a truth value before the program runs. Each of the two values that it can have is one bit.
 export const unwritten: uint32 = 0;

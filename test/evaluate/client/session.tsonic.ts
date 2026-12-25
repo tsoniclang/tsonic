@@ -1,26 +1,26 @@
-import { Id } from "../../../src/base/id.js";
-import type { IdList } from "../../../src/base/id-list.js";
-import { Uint32Vector } from "../../../src/base/uint32-vector.js";
+import { Id } from "../../../src/base/identity/id.js";
+import type { IdList } from "../../../src/base/identity/list.js";
+import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import { AbsentConstant, AggregateConstant, CallableConstant, type ChangedElement, type Constant, type ConstantId, FilledConstant,
-    ScalarConstant, TextConstant } from "../../../src/core/constant.js";
-import type { Delivery } from "../../../src/core/delivery.js";
-import type { Closure, Instance } from "../../../src/core/function.js";
-import type { ClosureId, DeliveryId, InstanceId, InstanceKey, ModuleConstantId } from "../../../src/core/key.js";
-import type { Cleanup, CleanupPart, Field } from "../../../src/core/layout.js";
-import type { Run } from "../../../src/core/run.js";
-import type { Verified } from "../../../src/core/verified.js";
-import { Account, resourceBytes, resourceFrames, resourceSteps, type Shortage } from "../../../src/evaluate/account.js";
-import { Machine } from "../../../src/evaluate/machine.js";
-import { Escaped, NeededConstant, NeededInstance, type Outcome, Produced, Prohibited, Refused } from "../../../src/evaluate/outcome.js";
-import { constantOf } from "../../../src/evaluate/result.js";
-import { run } from "../../../src/evaluate/run.js";
-import type { ConstantRows, Source } from "../../../src/evaluate/source.js";
-import type { TrailId } from "../../../src/evaluate/value.js";
+    ScalarConstant, TextConstant } from "../../../src/core/storage/constant.js";
+import type { Delivery } from "../../../src/core/storage/delivery.js";
+import type { Closure, Instance } from "../../../src/core/bodies/function.js";
+import type { ClosureId, DeliveryId, InstanceId, InstanceKey, ModuleConstantId } from "../../../src/core/storage/key.js";
+import type { Cleanup, CleanupPart, Field } from "../../../src/core/storage/layout.js";
+import type { Run } from "../../../src/core/storage/run.js";
+import type { Verified } from "../../../src/core/bodies/verified.js";
+import { Account, resourceBytes, resourceFrames, resourceSteps, type Shortage } from "../../../src/evaluate/state/account.js";
+import { Machine } from "../../../src/evaluate/state/machine.js";
+import { Escaped, NeededConstant, NeededInstance, type Outcome, Produced, Prohibited, Refused } from "../../../src/evaluate/state/outcome.js";
+import { constantOf } from "../../../src/evaluate/control/result.js";
+import { run } from "../../../src/evaluate/control/run.js";
+import type { ConstantRows, Source } from "../../../src/evaluate/state/source.js";
+import type { TrailId } from "../../../src/evaluate/state/value.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
-import type { Descriptions } from "../../../src/types/described.js";
-import type { Quotations } from "../../../src/types/quotations.js";
-import type { Types } from "../../../src/types/formation.js";
-import type { TypeId } from "../../../src/types/type-rows.js";
+import type { Descriptions } from "../../../src/types/rows/described.js";
+import type { Quotations } from "../../../src/types/formation/quotations.js";
+import type { Types } from "../../../src/types/formation/formation.js";
+import type { TypeId } from "../../../src/types/rows/type-rows.js";
 import type { Builder } from "./builder.tsonic.js";
 
 // The rows of the test program. What is not marked as ready has to be asked for.

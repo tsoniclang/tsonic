@@ -8,22 +8,22 @@ The same storage can be seen as a union or as the arm that a test established. A
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/application | Finish a selected call or intrinsic after evaluating its inputs, including the choice of each grant | Finding the target |
-| typing/tasks | Pending requests and continuations for the shared expression stack | Selection rules |
-| typing/paths | Stable source places mapped to regions, root and projection types | Which paths are reachable |
-| typing/narrowing | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
-| typing/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
-| typing/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
-| typing/arrays | Fixed extents, construction, literals, subscripts and `Index` checks | Runtime representation |
-| typing/offers | The members of a [list](17-arrays.md), a [text](18-text-and-maps.md), a position and a resource, and of a type name: constant, inputs and result as shapes | Checking inputs |
-| lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
-| lowering/unions | Test, payload step and widening | Selection of a source arm |
-| lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
-| lowering/pins | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
-| lowering/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
-| program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
+| typing/calls/application | Finish a selected call or intrinsic after evaluating its inputs, including the choice of each grant | Finding the target |
+| typing/expressions/tasks | Pending requests and continuations for the shared expression stack | Selection rules |
+| typing/rows/paths | Stable source places mapped to regions, root and projection types | Which paths are reachable |
+| typing/context/narrowing | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
+| typing/values/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
+| typing/choices/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
+| typing/collections/arrays | Fixed extents, construction, literals, subscripts and `Index` checks | Runtime representation |
+| typing/rows/offers | The members of a [list](17-arrays.md), a [text](18-text-and-maps.md), a position and a resource, and of a type name: constant, inputs and result as shapes | Checking inputs |
+| lowering/expressions/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
+| lowering/places/unions | Test, payload step and widening | Selection of a source arm |
+| lowering/expressions/coalesce | Single evaluation and conditional result of coalescing | Type inference |
+| lowering/places/pins | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
+| lowering/expressions/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
+| program/applications/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 
-Extend the typed rows in `typing/expressions`, statement walk in `typing/check`, shared expression stack in `typing/spine` and `lowering/expressions`, and the existing place and layout owners. Split the pending tasks out of the spine into `typing/tasks` as the choices grow. Each pending task holds only the ids and requests it needs.
+Extend the typed rows in `typing/rows/expressions`, statement walk in `typing/bodies/check`, shared expression stack in `typing/expressions/spine` and `lowering/expressions/expressions`, and the existing place and layout owners. Split the pending tasks out of the spine into `typing/expressions/tasks` as the choices grow. Each pending task holds only the ids and requests it needs.
 
 ## 2. Type formation during checking
 
@@ -37,7 +37,7 @@ A stable path has a root (local, input or receiver) and a sequence of fields or 
 
 Keep the storage type of the last step and the type of its current view. A test leaves the storage type alone. When one arm remains, an operation on that payload follows an `ArmStep`. A remaining union of multiple arms still uses the union storage. For a replacement, select against the storage type. For a call requesting mutable access, the offered place must have the exact requested storage type or a proved single arm of that type. A variable holding an integer alone cannot back a mutable loan of a nullable integer (ACCESS02).
 
-A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` and `undefined` are the same absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
+A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/relations/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` and `undefined` are the same absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
 
 ## 4. Facts over control
 

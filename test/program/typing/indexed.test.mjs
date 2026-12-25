@@ -64,7 +64,7 @@ test("a program that uses it has the same modules, nodes and bytes", () => {
 });
 
 test("no name of the program or of the project leads to the source", () => {
-    for (const name of ["language", "Indexed", "names/language"]) {
+    for (const name of ["language", "Indexed", "names/declarations/language"]) {
         const files = { [name]: "export interface Indexed<T> { size(): T; }", entry: `import * as other from "./${name}.ts";
             export function run(items: other.Indexed<int32>, more: Indexed<int32>): uint32 { return uint32(items.size()) + more.count(); }` };
         const result = check(files);

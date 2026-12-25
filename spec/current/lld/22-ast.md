@@ -12,17 +12,17 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 | File | Owns | Must not |
 | --- | --- | --- |
-| names/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
-| types/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
-| signatures/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
-| signatures/described-order | the order of the members of a union | use the number of a type or of a file |
-| signatures/ast-types | which types lead to an AST (section 7) | look at the body of a function |
-| evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
-| names/quoted | which parameters are `ast` parameters, and from a position in the signature to the written parameter and back | know a type |
-| typing/quoting | which arguments of a call are arrows for `ast` parameters, and what the types that they write say about the type arguments | decide by the body of the arrow |
-| typing/quotations | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
-| typing/compiling | which expressions and types stand only where the compiler runs code | ask what is reached |
-| types/quotations | the rows of such an arrow, and the same rows with the types of an instance | hold an arrow that somebody can call |
+| names/declarations/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
+| types/rows/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
+| signatures/descriptions/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
+| signatures/descriptions/described-order | the order of the members of a union | use the number of a type or of a file |
+| signatures/types/ast-types | which types lead to an AST (section 7) | look at the body of a function |
+| evaluate/operations/describe | the objects of a node, from a type or from rows | decide what is permitted |
+| names/bindings/quoted | which parameters are `ast` parameters, and from a position in the signature to the written parameter and back | know a type |
+| typing/calls/quoting | which arguments of a call are arrows for `ast` parameters, and what the types that they write say about the type arguments | decide by the body of the arrow |
+| typing/values/quotations | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
+| typing/bodies/compiling | which expressions and types stand only where the compiler runs code | ask what is reached |
+| types/formation/quotations | the rows of such an arrow, and the same rows with the types of an instance | hold an arrow that somebody can call |
 
 ## 2. The classes
 
@@ -137,7 +137,7 @@ An order that a library sees is the same for every target, every order of files 
 
 - **Fields of a class:** as they are declared.
 - **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
-- **Members of a union:** `types/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/described-order` compares two types so:
+- **Members of a union:** `types/rows/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/descriptions/described-order` compares two types so:
 
 1. The kind: basic, array, list, map, record, class, union.
 2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`, `string`, `null`.
@@ -230,15 +230,15 @@ The second form is for functions that a program calls when it runs, the third on
 
 `ast<F>` stands where `mut<…>` and `owned<…>` do: directly at a parameter of a function or a method with a body, and nowhere else. `F` is a function type. In the body the parameter is a `FunctionAst`, and can be used in the places of the compiler there. Nobody can assign to it, and it has no parts in a pattern.
 
-**The signature does not have the parameter.** The type of a function is that of the function that runs. So a position in a signature is not a position in the source, and `names/quoted` is the only place that goes from one to the other. The mode is found by what its name means, so `import { ast as Quote }` and `import * as p` with `p.ast<…>` give it too. The name of the parameter has a binding of its own. It is no local, no arrow captures it, and `borrow<T, test>` cannot name it.
+**The signature does not have the parameter.** The type of a function is that of the function that runs. So a position in a signature is not a position in the source, and `names/bindings/quoted` is the only place that goes from one to the other. The mode is found by what its name means, so `import { ast as Quote }` and `import * as p` with `p.ast<…>` give it too. The name of the parameter has a binding of its own. It is no local, no arrow captures it, and `borrow<T, test>` cannot name it.
 
 1. The argument is an arrow, written at the call, with one expression. A name, a call, `move(arrow)` and a block are AST03.
 2. The number of the arguments counts this one too. If some functions of one name take a value where others have an `ast` parameter, the form of the argument decides before any type is looked at: an arrow belongs to the `ast` parameter, and everything else to the value. So `orderBy("name")` and `orderBy(u => u.name)` can be two functions. The others are then chosen by the arguments that are left. Two functions of one name with the same number of parameters that are equal without their `ast` parameters are refused where the second one is declared (AST05). The type arguments have to be known without the arrow, or from the types that the arrow writes at its parameters and its result. Its body says nothing about them.
 3. The arrow is checked against `F` like every arrow, after the call is known, in a scope that has only its own parameters. Every other name of a value is AST04 at the name, and says that the value can be passed as a parameter.
 4. It makes no closure, no loan, no capture, no move and no release, and the function around keeps every right that it had.
-5. `typing/quotations` turns the typed expression into rows. Here everything outside of section 3 becomes AST04. A private field is refused by the field that was resolved, also inside of its own class. A test has made a type narrower at a use: the node there has the narrower type, and no node of its own shows the step.
+5. `typing/values/quotations` turns the typed expression into rows. Here everything outside of section 3 becomes AST04. A private field is refused by the field that was resolved, also inside of its own class. A test has made a type narrower at a use: the node there has the narrower type, and no node of its own shows the step.
 6. The types of the parameters follow section 4.
-7. In an instance the types of the rows are closed. `program/applications` does that when it projects the call into the instance.
+7. In an instance the types of the rows are closed. `program/projection/applications` does that when it projects the call into the instance.
 8. A function with an `ast` parameter cannot be a value, implement a member of an interface, or be a member of one (AST05). The same holds for a constructor, an arrow, a function type and an operation without a body.
 9. Such a function is always a template, also without a type parameter, because each place of a call gives it another body. It is no entry of a library.
 
@@ -265,15 +265,15 @@ One call in the source is one place, and the place is a part of the identity of 
     export declare function ast<T>(): TypeAst;
     export declare function ast(reference: TypeReference): TypeAst;
 
-So overloads, type arguments, templates and instances treat a call of them like every call of an external function, and no table of the checker or of core has a case for it. `names/language` gives them their contract: they need nothing, never fail and can be called on every thread.
+So overloads, type arguments, templates and instances treat a call of them like every call of an external function, and no table of the checker or of core has a case for it. `names/declarations/language` gives them their contract: they need nothing, never fail and can be called on every thread.
 
-- **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
-- **Rows.** `types/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
-- **Nodes.** `evaluate/call` gives a call of `ast` to `evaluate/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
+- **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/descriptions/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
+- **Rows.** `types/rows/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
+- **Nodes.** `evaluate/control/call` gives a call of `ast` to `evaluate/operations/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
 - No body that a backend gets has such a call, because of section 7, and the check of a finished program says so.
-- **Quotations.** `types/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The rows with closed types stand in one table for the whole compilation ([part 23](23-code.md#6-the-place-of-an-ast-argument)), for the instances of the functions with such a parameter.
-- `Quoted { type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of that table. `evaluate/describe` makes its objects in the same way, all of the arrow at once.
+- **Quotations.** `types/formation/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The rows with closed types stand in one table for the whole compilation ([part 23](23-code.md#6-the-place-of-an-ast-argument)), for the instances of the functions with such a parameter.
+- `Quoted { type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of that table. `evaluate/operations/describe` makes its objects in the same way, all of the arrow at once.
 
 ## 12. Findings
 

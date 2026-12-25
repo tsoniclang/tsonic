@@ -1,17 +1,17 @@
-import { Id } from "../base/id.js";
-import { PairIndex } from "../base/pair-index.js";
-import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
-import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
-import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
-import type { Operand, Taken } from "../core/place.js";
+import { Id } from "../base/identity/id.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/storage/constant.js";
+import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/storage/key.js";
+import type { Operand, Taken } from "../core/storage/place.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Types } from "../types/formation.js";
-import { OpenNumber } from "../types/open-numbers.js";
-import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { Types } from "../types/formation/formation.js";
+import { OpenNumber } from "../types/builtins/open-numbers.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
-import type { Quotation, QuotationId } from "../types/quotations.js";
+import type { Quotation, QuotationId } from "../types/formation/quotations.js";
 
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;

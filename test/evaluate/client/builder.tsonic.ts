@@ -1,18 +1,18 @@
-import { Id } from "../../../src/base/id.js";
-import { IdList } from "../../../src/base/id-list.js";
-import { ChangedElement, type Constant } from "../../../src/core/constant.js";
-import type { InstanceKey } from "../../../src/core/key.js";
-import { Origin, roleWritten } from "../../../src/core/origin.js";
-import { Place } from "../../../src/core/place.js";
-import { Slot } from "../../../src/core/slot.js";
-import { Module } from "../../../src/program/boundary.js";
-import { type CleanupPart, Field } from "../../../src/core/layout.js";
-import { ProgramRows } from "../../../src/program/program.js";
-import { Definition } from "../../../src/core/signature.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { IdList } from "../../../src/base/identity/list.js";
+import { ChangedElement, type Constant } from "../../../src/core/storage/constant.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
+import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
+import { Place } from "../../../src/core/storage/place.js";
+import { Slot } from "../../../src/core/storage/slot.js";
+import { Module } from "../../../src/program/rows/boundary.js";
+import { type CleanupPart, Field } from "../../../src/core/storage/layout.js";
+import { ProgramRows } from "../../../src/program/rows/program.js";
+import { Definition } from "../../../src/core/storage/signature.js";
 import type { ModuleKey } from "../../../src/source/project.js";
-import type { Node } from "../../../src/syntax/node.js";
-import { Types } from "../../../src/types/formation.js";
-import { mutablePassing, ownedPassing, ParameterList, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../../src/types/type-rows.js";
+import type { Node } from "../../../src/syntax/nodes/node.js";
+import { Types } from "../../../src/types/formation/formation.js";
+import { mutablePassing, ownedPassing, ParameterList, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { move, type mut, type uint32 } from "../../src/platform/core.js";
 
 // Writes a program from plain numbers. A list is gathered first and taken by the next row that needs it.

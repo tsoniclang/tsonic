@@ -1,11 +1,11 @@
-import { Id } from "../../../src/base/id.js";
+import { Id } from "../../../src/base/identity/id.js";
 import { AbsentConstant, AggregateConstant, CallableConstant, ChangedElement, type Constant, FilledConstant, ScalarConstant,
-    TextConstant } from "../../../src/core/constant.js";
-import type { ExternalKey, InstanceKey } from "../../../src/core/key.js";
-import { ModuleConstant } from "../../../src/program/boundary.js";
-import { Kind, kindAbsence, kindBoolean } from "../../../src/types/domains.js";
+    TextConstant } from "../../../src/core/storage/constant.js";
+import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
+import { ModuleConstant } from "../../../src/program/rows/boundary.js";
+import { Kind, kindAbsence, kindBoolean } from "../../../src/types/domains/domains.js";
 import { NumericBits } from "../../../src/platform/bits.js";
-import { Scalar } from "../../../src/types/value.js";
+import { Scalar } from "../../../src/types/domains/value.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
 import { type Builder, definition, typeAt } from "./builder.tsonic.js";
 import { domain } from "./types.tsonic.js";

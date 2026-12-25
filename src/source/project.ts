@@ -1,9 +1,9 @@
 import { type borrow, is, move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import { validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
-import type { Id } from "../base/id.js";
-import type { IdList } from "../base/id-list.js";
-import { compareScalars } from "../base/text-order.js";
+import type { Id } from "../base/identity/id.js";
+import type { IdList } from "../base/identity/list.js";
+import { compareScalars } from "../base/text/text-order.js";
 
 export type ModuleId = Id<ModuleKey>;
 

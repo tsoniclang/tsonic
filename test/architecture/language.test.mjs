@@ -7,12 +7,12 @@ const root = join(import.meta.dirname, "../..");
 const read = path => readFileSync(join(root, path), "utf8");
 
 test("the specification lists every name of the language, and no other", () => {
-    const core = read("src/names/core.ts"), all = core + read("src/names/standard.ts") + read("src/names/language.ts");
+    const core = read("src/names/declarations/core.ts"), all = core + read("src/names/declarations/standard.ts") + read("src/names/declarations/language.ts");
     const compiler = [...core.matchAll(/this\.declare\((\w+)\);/g)].map(([, constant]) =>
         new RegExp(`const ${constant} = new \\w+\\("(\\w+)"`).exec(all)?.[1] ?? assert.fail(constant));
     // Those of the source of the language are in its lists, and each is exported there.
     compiler.push(/indexedName = "(\w+)"/.exec(all)[1]);
-    const source = read("src/names/ast-source.ts");
+    const source = read("src/names/declarations/ast-source.ts");
     const names = [...source.matchAll(/appendRow\(names, "(\w+)"\)/g)].map(([, name]) => name);
     const exported = [...source.matchAll(/"(?:@reference )?export (?:declare )?(?:class|type|function) (\w+)/g)].map(([, name]) => name);
     names.push(...["astName", "quotedClass", "referenceName"].map(name => new RegExp(`${name} = "(\\w+)"`).exec(source)[1]));

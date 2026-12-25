@@ -1,23 +1,23 @@
-import { Id } from "../../../src/base/id.js";
-import { Uint32Vector, zeros } from "../../../src/base/uint32-vector.js";
-import type { Body } from "../../../src/core/body.js";
-import { InterfaceBuild } from "../../../src/core/build.js";
-import type { ClassLayout, Field } from "../../../src/core/layout.js";
-import type { InstanceKey } from "../../../src/core/key.js";
-import type { OperationRow } from "../../../src/core/operation.js";
-import type { Slot } from "../../../src/core/slot.js";
-import { Borrow } from "../../../src/core/transfer.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
+import type { Body } from "../../../src/core/bodies/body.js";
+import { InterfaceBuild } from "../../../src/core/operations/build.js";
+import type { ClassLayout, Field } from "../../../src/core/storage/layout.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import { Borrow } from "../../../src/core/operations/transfer.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
-import type { Entry } from "../../../src/program/boundary.js";
-import { BodyList } from "../../../src/program/body-list.js";
-import { LoanFlow } from "../../../src/program/loan-flow.js";
-import { LoanSources } from "../../../src/program/loan-sources.js";
-import { Outline } from "../../../src/program/outline.js";
-import type { Program } from "../../../src/program/program.js";
-import { TypeContents } from "../../../src/program/type-contents.js";
-import { textOfInstance, textOfType } from "../../../src/program/type-text.js";
-import { kindCallable } from "../../../src/types/domains.js";
-import type { TypeRow } from "../../../src/types/type-rows.js";
+import type { Entry } from "../../../src/program/rows/boundary.js";
+import { BodyList } from "../../../src/program/rows/body-list.js";
+import { LoanFlow } from "../../../src/program/loans/flow.js";
+import { LoanSources } from "../../../src/program/loans/sources.js";
+import { Outline } from "../../../src/program/rows/outline.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import { TypeContents } from "../../../src/program/types/type-contents.js";
+import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
+import { kindCallable } from "../../../src/types/domains/domains.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
 export function entryCount(program: Program): uint32 { return program.rows.entries.count(); }

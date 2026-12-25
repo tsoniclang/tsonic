@@ -20,5 +20,5 @@ test("the last Σ of a word looks over marks on both sides", () => {
 
 test("the table is what the script writes", async () => {
     assert.equal(process.versions.unicode, version);
-    assert.equal(await readFile(new URL("../../src/evaluate/letter-rows.ts", import.meta.url), "utf8"), letterRows());
+    assert.equal(await readFile(new URL("../../src/evaluate/operations/letter-rows.ts", import.meta.url), "utf8"), letterRows());
 });

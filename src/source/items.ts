@@ -1,7 +1,7 @@
 // The ids of a project: what a target describes, what it has left out, and the functions of a file that have statements.
-import { PairIndex } from "../base/pair-index.js";
-import { TextIndex } from "../base/text-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { TextIndex } from "../base/text/text-index.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";

@@ -1,4 +1,4 @@
-import { Id } from "../../../src/base/id.js";
+import { Id } from "../../../src/base/identity/id.js";
 import { Facts } from "../../../src/flow/facts.js";
 import { type Merge, Paths } from "../../../src/flow/paths.js";
 import { type mut, type uint32 } from "../../src/platform/core.js";

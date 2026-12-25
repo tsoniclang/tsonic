@@ -1,17 +1,17 @@
-import { Id } from "../../../src/base/id.js";
-import { IdList } from "../../../src/base/id-list.js";
-import type { InstanceKey } from "../../../src/core/key.js";
-import type { Declaration } from "../../../src/names/declaration.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { IdList } from "../../../src/base/identity/list.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
+import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
-    type NumericDomain } from "../../../src/names/standard.js";
-import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../../src/core/layout.js";
+    type NumericDomain } from "../../../src/names/declarations/standard.js";
+import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../../src/core/storage/layout.js";
 import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal,
-    kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../../src/types/domains.js";
-import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../../src/types/origins.js";
-import type { LoanStep } from "../../../src/types/steps.js";
-import type { TypeId, TypeRow } from "../../../src/types/type-rows.js";
+    kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../../src/types/domains/domains.js";
+import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../../src/types/rows/origins.js";
+import type { LoanStep } from "../../../src/types/domains/steps.js";
+import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { NumericBits } from "../../../src/platform/bits.js";
-import { Scalar } from "../../../src/types/value.js";
+import { Scalar } from "../../../src/types/domains/value.js";
 import { Error, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { type Builder, origin, passing, typeAt } from "./builder.tsonic.js";
 

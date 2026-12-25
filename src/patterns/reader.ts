@@ -1,7 +1,7 @@
-import { TextIndex } from "../base/text-index.js";
+import { TextIndex } from "../base/text/text-index.js";
 import { hasScalar, unitWidth } from "../platform/text.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import { digit } from "../base/digits.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import { digit } from "../base/text/digits.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { scalarAt, sliceUnits } from "../platform/strings.js";

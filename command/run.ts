@@ -1,7 +1,7 @@
 // The commands. A backend gives its target, and its `main` ends with the code that comes back.
 import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/program";
+import type { Program } from "@program/rows/program";
 import type { ModuleRow } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

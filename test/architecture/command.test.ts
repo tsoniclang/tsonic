@@ -59,7 +59,7 @@ test("a file of the command imports what the design allows, and never itself", (
         complete.add(file);
     }
     for (const file of sources.keys()) follow(file);
-    assert.throws(() => importsOf("run.ts", 'import { x } from "@typing/check";'), /imports @typing/);
+    assert.throws(() => importsOf("run.ts", 'import { x } from "@typing/bodies/check";'), /imports @typing/);
     assert.throws(() => importsOf("run.ts", 'import { x } from "node:child_process";'), /imports node:/);
     assert.throws(() => importsOf("settings/read.ts", 'import { x } from "../run";'), /imports/);
 });

@@ -1,4 +1,4 @@
-import { fits } from "../base/range.js";
+import { fits } from "../base/order/range.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { requestWidth } from "../platform/input.js";
 import type { Span } from "../source/span.js";

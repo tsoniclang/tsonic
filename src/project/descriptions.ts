@@ -1,14 +1,14 @@
 // The answer of a target. Its rows become one source for each described module and one item for each id. After parsing,
 // each item gets its declaration. What a statement means is decided later.
-import { Id } from "../base/id.js";
-import { appendNumber } from "../base/digits.js";
-import { IdList } from "../base/id-list.js";
-import { Uint32Vector, zeros } from "../base/uint32-vector.js";
+import { Id } from "../base/identity/id.js";
+import { appendNumber } from "../base/text/digits.js";
+import { IdList } from "../base/identity/list.js";
+import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Problems } from "../diagnostics/admission.js";
 import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { definitionName, spelling } from "../names/declaration.js";
-import { parameters } from "../names/inputs.js";
+import { definitionName, spelling } from "../names/declarations/declaration.js";
+import { parameters } from "../names/bindings/inputs.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { requestWidth } from "../platform/input.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
@@ -19,11 +19,11 @@ import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { classRole } from "../syntax/declaration-roles.js";
-import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/declaration.js";
-import type { NodeId } from "../syntax/node.js";
-import { externalClass } from "../syntax/production.js";
-import type { Syntax } from "../syntax/tree.js";
+import { classRole } from "../syntax/tokens/declaration-roles.js";
+import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/nodes/declaration.js";
+import type { NodeId } from "../syntax/nodes/node.js";
+import { externalClass } from "../syntax/nodes/production.js";
+import type { Syntax } from "../syntax/tree/tree.js";
 import type { DescribedInput, OmissionInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
 
 const space: uint32 = 0x20;

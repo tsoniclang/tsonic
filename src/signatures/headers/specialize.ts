@@ -1,0 +1,64 @@
+import type { Reports } from "../../diagnostics/reports.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { ImplicitlyCopyable, mut } from "../../platform/core.js";
+import type { Span } from "../../source/span.js";
+import type { Environment } from "../../types/rows/environments.js";
+import { noArguments, type TypeId, type TypeList, type TypeRange } from "../../types/rows/type-rows.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { Actuals, AppliedOperation, appliedRules } from "./applied.js";
+import type { Headers } from "../contracts/completed.js";
+import { CallableHeader } from "../types/publication.js";
+
+// A generic method can mention both its class's parameters and its own.
+// Substitute the owner first. The argument types themselves are already in the caller's scope.
+export class Specialization implements ImplicitlyCopyable {
+    readonly enclosing: Environment | null;
+    readonly callable: Environment | null;
+
+    constructor(enclosing: Environment | null, callable: Environment | null) {
+        this.enclosing = enclosing;
+        this.callable = callable;
+    }
+
+    actuals(): TypeRange {
+        return this.callable === null ? noArguments : this.callable.actuals;
+    }
+
+    project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        return new Actuals(this.enclosing, this.callable).project(headers, template, site, reports);
+    }
+
+    signature(bindings: Bindings, headers: mut<Headers>, template: CallableHeader, site: Span, reports: mut<Reports>): CallableHeader | null {
+        const signature = this.project(headers, template.signature, site, reports);
+        if (signature === null) return null;
+        const result = this.project(headers, template.bodyResult, site, reports);
+        if (result === null) return null;
+        const rules = template.external;
+        if (rules === null) return new CallableHeader(signature, template.receiver, result, null, template.suspension);
+        const operation = new AppliedOperation(rules, template.receiver, signature, new Actuals(this.enclosing, this.callable));
+        const closed = appliedRules(bindings, headers, operation, site, reports);
+        return closed === null ? null : new CallableHeader(signature, template.receiver, result, closed, template.suspension);
+    }
+}
+
+export class Application implements ImplicitlyCopyable {
+    private readonly declaration: DeclarationId;
+    private readonly owner: TypeId | null;
+
+    constructor(declaration: DeclarationId, owner: TypeId | null) {
+        this.declaration = declaration;
+        this.owner = owner;
+    }
+
+    bind(headers: mut<Headers>, argumentsList: TypeList, site: Span, reports: mut<Reports>): Specialization | null {
+        const owner = this.owner;
+        let enclosing: Environment | null = null;
+        if (owner !== null && headers.types().argumentCount(owner) !== 0) {
+            enclosing = headers.receiver(owner, reports, site);
+            if (enclosing === null) return null;
+        }
+        if (argumentsList.count() === 0) return new Specialization(enclosing, null);
+        const parameters = headers.bind(this.declaration, argumentsList, reports, site);
+        return parameters === null ? null : new Specialization(enclosing, parameters);
+    }
+}

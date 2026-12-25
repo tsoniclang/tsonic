@@ -1,17 +1,17 @@
-import { Arena } from "../../../src/base/arena.js";
-import type { Constant } from "../../../src/core/constant.js";
-import type { InstanceId } from "../../../src/core/key.js";
+import { Arena } from "../../../src/base/identity/arena.js";
+import type { Constant } from "../../../src/core/storage/constant.js";
+import type { InstanceId } from "../../../src/core/storage/key.js";
 import { Error, is, move, type borrow, type owned, type uint32 } from "../../src/platform/core.js";
 import type { InputBytes } from "../../src/platform/input.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
-import { Demand, demandCode } from "../../../src/program/demand.js";
-import { BodyEvidence } from "../../../src/program/sites.js";
-import { resolveHeaders } from "../../../src/signatures/headers.js";
-import { CallableHeader, ClassHeader } from "../../../src/signatures/publication.js";
-import { Constructor } from "../../../src/syntax/declaration.js";
-import type { TypeId } from "../../../src/types/type-rows.js";
-import type { Bindings } from "../../../src/names/scopes.js";
-import type { OriginPromise } from "../../../src/verify/evidence.js";
+import { Demand, demandCode } from "../../../src/program/applications/demand.js";
+import { BodyEvidence } from "../../../src/program/applications/sites.js";
+import { resolveHeaders } from "../../../src/signatures/headers/headers.js";
+import { CallableHeader, ClassHeader } from "../../../src/signatures/types/publication.js";
+import { Constructor } from "../../../src/syntax/nodes/declaration.js";
+import type { TypeId } from "../../../src/types/rows/type-rows.js";
+import type { Bindings } from "../../../src/names/resolution/scopes.js";
+import type { OriginPromise } from "../../../src/verify/state/evidence.js";
 import { readSource } from "../typing/expressions.tsonic.js";
 
 class Observation {

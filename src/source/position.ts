@@ -1,5 +1,5 @@
-import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Units } from "../base/units.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import type { Units } from "../base/text/units.js";
 import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 
 export class Position implements ImplicitlyCopyable {

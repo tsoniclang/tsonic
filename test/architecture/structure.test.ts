@@ -53,19 +53,19 @@ test("reject raw discriminants while allowing a typed payload", () => {
 
 test("terminal labels are unique and belong to the terminal vocabulary", () => {
     const token = 'const plus = new Terminal("Plus");';
-    inspect("syntax/terminals.ts", token);
-    assert.throws(() => inspect("syntax/terminals.ts", token + 'const other = new Terminal("Plus");'), /Duplicate/);
-    assert.throws(() => inspect("syntax/scan.ts", token));
+    inspect("syntax/tokens/terminals.ts", token);
+    assert.throws(() => inspect("syntax/tokens/terminals.ts", token + 'const other = new Terminal("Plus");'), /Duplicate/);
+    assert.throws(() => inspect("syntax/tokens/scan.ts", token));
 });
 
 test("a new identity needs the row it indexes", () => {
-    assert.throws(() => inspect("names/symbol.ts", "class SymbolDomain {}"), /row type/);
-    assert.throws(() => inspect("base/id.ts", "class TypeDomain {}"), /row type/);
+    assert.throws(() => inspect("names/declarations/symbol.ts", "class SymbolDomain {}"), /row type/);
+    assert.throws(() => inspect("base/identity/id.ts", "class TypeDomain {}"), /row type/);
 });
 
 test("each syntax choice has a unique reader label", () => {
     const labels = new Set<string>();
-    for (const name of ["leaves", "declaration-roles", "operation-roles", "precedence"]) {
+    for (const name of ["tokens/leaves", "tokens/declaration-roles", "tokens/operation-roles", "grammar/precedence"]) {
         const source = readFileSync("src/syntax/" + name + ".ts", "utf8");
         for (const [, label] of source.matchAll(/export const \w+ = new \w+\("(\w+)"\);/g)) {
             assert.ok(label && !labels.has(label), name + " repeats " + label);
@@ -77,27 +77,27 @@ test("each syntax choice has a unique reader label", () => {
 
 test("standard spellings and their public domain labels are unique", () => {
     const first = 'const small = new NumericDomain("int8", "Int8");';
-    const source = "names/standard.ts";
+    const source = "names/declarations/standard.ts";
     inspect(source, first + 'const medium = new NumericDomain("int16", "Int16");');
     for (const second of ['"int8", "Int16"', '"int16", "Int8"']) {
         assert.throws(() => inspect(source, first + "const other = new NumericDomain(" + second + ");"), /Duplicate/);
     }
     const type = 'const array = new Library("Index", true, 1);';
     assert.throws(() => inspect(source, type + type), /Duplicate/);
-    assert.throws(() => inspect("names/core.ts", type), /belongs to/);
-    assert.throws(() => inspect("names/core.ts", 'import { Library } from "./standard.js";' + type), /belongs to/);
-    inspect("names/core.ts", 'import { Library } from "../source/project.js";' + type);
-    inspect("names/core.ts", "class Library { constructor(readonly name: string) {} }" + type);
+    assert.throws(() => inspect("names/declarations/core.ts", type), /belongs to/);
+    assert.throws(() => inspect("names/declarations/core.ts", 'import { Library } from "./standard.js";' + type), /belongs to/);
+    inspect("names/declarations/core.ts", 'import { Library } from "../../source/project.js";' + type);
+    inspect("names/declarations/core.ts", "class Library { constructor(readonly name: string) {} }" + type);
 });
 
 test("signature dependencies run from validation through collection to formation", () => {
     for (const [source, dependency] of [
-        ["applications", "contracts"], ["contracts", "annotations"], ["completed", "annotations"],
-        ["annotations", "ranges"], ["ranges", "named-types"], ["ranges", "requests"],
-        ["named-types", "kinds"], ["requests", "publication"],
+        ["contracts/applications", "contracts/contracts"], ["contracts/contracts", "types/annotations"], ["contracts/completed", "types/annotations"],
+        ["types/annotations", "types/ranges"], ["types/ranges", "types/named-types"], ["types/ranges", "types/requests"],
+        ["types/named-types", "inputs/kinds"], ["types/requests", "types/publication"],
     ] as const) {
         const file = (name: string) => "signatures/" + name + ".ts";
-        const reference = (name: string) => 'import type { Value } from "./' + name + '.js";';
+        const reference = (name: string) => 'import type { Value } from "../' + name + '.js";';
         inspect(file(source), reference(dependency));
         assert.throws(() => inspect(file(dependency), reference(source)), /imports/);
     }

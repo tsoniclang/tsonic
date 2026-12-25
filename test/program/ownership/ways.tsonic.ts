@@ -1,23 +1,23 @@
-import { Id } from "../../../src/base/id.js";
-import { IdList } from "../../../src/base/id-list.js";
-import { type Uint32Vector, zeros } from "../../../src/base/uint32-vector.js";
-import type { ExternalKey, InstanceKey } from "../../../src/core/key.js";
-import type { ScopeMark } from "../../../src/core/marks.js";
-import type { OperationRow } from "../../../src/core/operation.js";
-import { Release, type ReleaseList, type ReleaseListId, type ReleaseStep, type ScopeExit } from "../../../src/core/release.js";
-import type { Slot } from "../../../src/core/slot.js";
-import type { Verified } from "../../../src/core/verified.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { IdList } from "../../../src/base/identity/list.js";
+import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
+import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
+import type { ScopeMark } from "../../../src/core/storage/marks.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import { Release, type ReleaseList, type ReleaseListId, type ReleaseStep, type ScopeExit } from "../../../src/core/bodies/release.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
-import { BodyList } from "../../../src/program/body-list.js";
-import { type Cases, Numbers } from "../../../src/program/cases.js";
-import { type ExitId, Exits, failure } from "../../../src/program/exits.js";
-import { Outline } from "../../../src/program/outline.js";
-import type { Program } from "../../../src/program/program.js";
-import { Regions } from "../../../src/program/regions.js";
-import { Releases } from "../../../src/program/releases.js";
-import { Releasing } from "../../../src/program/releasing.js";
-import { Supply } from "../../../src/program/supply.js";
+import { BodyList } from "../../../src/program/rows/body-list.js";
+import { type Cases, Numbers } from "../../../src/program/targets/cases.js";
+import { type ExitId, Exits, failure } from "../../../src/program/targets/exits.js";
+import { Outline } from "../../../src/program/rows/outline.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import { Regions } from "../../../src/program/targets/regions.js";
+import { Releases } from "../../../src/program/targets/releases.js";
+import { Releasing } from "../../../src/program/targets/releasing.js";
+import { Supply } from "../../../src/program/targets/supply.js";
 
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
 export function releasing(program: Program): Releasing { return new Releasing(program, new BodyList(program), zeros(program.types.count())); }

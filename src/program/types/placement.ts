@@ -1,0 +1,125 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import { ClassHeader, FieldHeader } from "../../signatures/types/publication.js";
+import { insideAt, type Kind, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
+    kindShared, kindUnion, kindWeak, produces } from "../../types/domains/domains.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import { Placing } from "../../verify/state/evidence.js";
+
+// Shared storage, and what still runs. It can be there after every loan.
+export function lastingKind(kind: Kind): boolean {
+    return kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindAtomic) || kind.same(kindWeak) || produces(kind);
+}
+
+// Any place can be behind such a loan, and any type inside of such a place. Only the object itself knows it.
+function hides(types: Types, type: TypeId): boolean { return types.kind(type).same(kindInterface) || types.arbitrary(type); }
+
+function elementOf(types: Types, type: TypeId): TypeId | null {
+    const kind = types.kind(type);
+    const at: uint32 | null = kind.same(kindArray) ? 0 : insideAt(kind);
+    return at === null ? null : types.argument(type, at);
+}
+
+// Whether a loan of the type `seen` can refer to a place of the type `place`. What is not known counts as yes.
+export function fits(headers: Headers, place: TypeId, seen: TypeId): boolean {
+    const types: borrow<Types> = headers.types();
+    if (place.same(seen)) return true;
+    const kind = types.kind(place);
+    const other = types.kind(seen);
+    if (hides(types, place) || hides(types, seen)) return true;
+    // One function type can stand for another one.
+    if (other.same(kindCallable) && kind.same(kindCallable)) return true;
+    if (other.same(kindUnion)) {
+        for (let position: uint32 = 0; position < types.partCount(seen); position += 1) {
+            if (fits(headers, place, types.part(seen, position))) return true;
+        }
+    }
+    if (kind.same(kindUnion)) {
+        for (let position: uint32 = 0; position < types.partCount(place); position += 1) {
+            if (fits(headers, types.part(place, position), seen)) return true;
+        }
+    }
+    if (other.same(kindRecord)) return kind.same(kindRecord) || kind.same(kindNominal);
+    // A slice shows the elements of something else.
+    const one = elementOf(types, place);
+    const two = elementOf(types, seen);
+    return one !== null && two !== null && one.same(two);
+}
+
+// A type that is a part of another one.
+class Part implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly lasting: boolean;
+    // It is not the whole.
+    readonly proper: boolean;
+    // A loan leads there.
+    readonly behind: boolean;
+
+    constructor(type: TypeId, lasting: boolean, proper: boolean, behind: boolean) {
+        this.type = type;
+        this.lasting = lasting;
+        this.proper = proper;
+        this.behind = behind;
+    }
+}
+
+// Where a place can be in a value of the type `outer` that a loan of the type `seen` refers to. `seen` is null if the type of the
+// loan is not known.
+export function placingOf(bindings: Bindings, headers: Headers, outer: TypeId, seen: TypeId | null): Placing {
+    const types: borrow<Types> = headers.types();
+    let holds = false;
+    let lasts = false;
+    let nested = false;
+    let behind = false;
+    let work: uint32 = 0;
+    let known = new PairIndex();
+    let pending = createList<Part>();
+    appendRow(pending, new Part(outer, false, false, false));
+    while (rowCount(pending) !== 0) {
+        const part = popRow(pending);
+        const first: uint32 = part.lasting ? 1 : 0;
+        const second: uint32 = part.proper ? 2 : 0;
+        const third: uint32 = part.behind ? 4 : 0;
+        const flags = first + second + third;
+        if (known.insert(part.type.position, flags, 0) !== null) continue;
+        work += 1;
+        const kind = types.kind(part.type);
+        const header = kind.same(kindNominal) ? headers.at(types.nominalOwner(part.type)) : null;
+        // Nobody says what is inside of a class of the platform.
+        const foreign = is<ClassHeader>(header) && header.rule !== null;
+        if (hides(types, part.type)) behind = true;
+        if (part.behind) {
+            if (seen === null || foreign || fits(headers, part.type, seen)) behind = true;
+        } else if (seen === null || foreign || fits(headers, part.type, seen)) {
+            holds = true;
+            if (part.lasting || foreign) lasts = true;
+            if (part.proper) nested = true;
+        }
+        const lasting = part.lasting || lastingKind(kind) || (is<ClassHeader>(header) && header.reference);
+        if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            for (let position: uint32 = 0; position < types.partCount(part.type); position += 1) {
+                appendRow(pending, new Part(types.part(part.type, position), lasting, true, part.behind));
+            }
+            continue;
+        }
+        const element = lastingKind(kind) ? types.argument(part.type, 0) : elementOf(types, part.type);
+        if (element !== null) appendRow(pending, new Part(element, lasting, true, part.behind));
+        if (header === null) continue;
+        const owner = types.nominalOwner(part.type);
+        for (let position: uint32 = 0; position < bindings.fieldCount(owner); position += 1) {
+            const id = bindings.fieldAt(owner, position);
+            const field = headers.at(id);
+            if (!is<FieldHeader>(field)) throw new Error("Expected the header of a field");
+            const type = headers.component(part.type, id);
+            if (type === null) return new Placing(true, true, true, true, work);
+            // What a loan refers to is somewhere else.
+            const own = field.access.value();
+            appendRow(pending, new Part(type, own && lasting, own, !own || part.behind));
+        }
+    }
+    return new Placing(holds, lasts, nested, behind, work);
+}

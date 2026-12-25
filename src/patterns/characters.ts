@@ -1,4 +1,4 @@
-import { has } from "../base/scalar-rows.js";
+import { has } from "../base/text/scalar-rows.js";
 import type { uint32 } from "../platform/core.js";
 import { nameParts, nameStarts } from "./name-rows.js";
 

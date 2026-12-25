@@ -1,0 +1,261 @@
+import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { IdList } from "../../base/identity/list.js";
+import { chargeFlow } from "../../diagnostics/dimensions.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { Facts } from "../../flow/facts.js";
+import { Fork as Forked, type Merge, Paths } from "../../flow/paths.js";
+import type { Passage } from "../../flow/routes.js";
+import type { Region, RegionId } from "../../flow/regions.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import type { Span } from "../../source/span.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { Types } from "../../types/formation/formation.js";
+import { partition } from "../../types/relations/patterns.js";
+import { kindNever } from "../../types/domains/domains.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypedRows } from "../rows/body.js";
+import { type ExpressionId, Negation, Read, Tested, View } from "../rows/expressions.js";
+
+// The place of the fact that nobody knows whether control gets here. No local has this number.
+const doubtRoot: uint32 = 0xffff_fffe;
+
+type States = Facts<Region, TypeRow>;
+export type Exits = Paths<Region, TypeRow>;
+
+export function exits(mark: uint32): Exits { return new Paths<Region, TypeRow>(mark); }
+
+// No fact means that every arm of the storage type is possible.
+export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
+    private types: mut<Types, types>;
+    private reports: mut<Reports, reports>;
+    private readonly site: Span;
+
+    constructor(types: mut<Types>, reports: mut<Reports>, site: Span) {
+        this.types = types;
+        this.reports = reports;
+        this.site = site;
+    }
+
+    admit(this: mut<Union>, work: uint32): boolean { return this.reports.admitWork(chargeFlow, work, this.site); }
+
+    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
+        const split = partition(this.types, path, end, this.reports, this.site);
+        return split === null || this.types.kind(split.matched).same(kindNever) ? end : split.matched;
+    }
+
+    merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
+        if (left === null || right === null || this.reports.stopped()) return null;
+        let arms = new IdList<TypeRow>();
+        arms.append(left);
+        arms.append(right);
+        return this.types.union(arms, this.reports, this.site);
+    }
+}
+
+export type Fork = Forked<Region, TypeRow>;
+
+export function forked(mark: uint32): Fork { return new Forked<Region, TypeRow>(mark); }
+
+class Answer {
+    readonly id: ExpressionId;
+    fork: Fork;
+
+    constructor(id: ExpressionId, fork: owned<Fork>) {
+        this.id = id;
+        this.fork = move(fork);
+    }
+}
+
+// What a constant local has: its static term, or its type if the value is not known. Null if a move or a join has ended it.
+export class StaticFact implements ImplicitlyCopyable {
+    readonly term: TypeId | null;
+
+    constructor(term: TypeId | null) { this.term = term; }
+}
+
+export class Narrowing {
+    facts: States;
+    // The declarations of the constant locals that a static argument or a request can read.
+    inputs: PairIndex;
+    // The same for the bodies around an arrow, with what holds where the arrow stands.
+    private outsides: PairIndex;
+    private outside: List<StaticFact>;
+    // The declarations of constant locals that have a finding. A static argument that names one says nothing more.
+    refused: PairIndex;
+    private latest: List<Answer>;
+    // The places whose fact a change has removed while a finalizer is open, and where each open finalizer starts.
+    written: IdList<Region>;
+    private watches: List<uint32>;
+
+    constructor() {
+        this.facts = new Facts<Region, TypeRow>();
+        this.inputs = new PairIndex();
+        this.outsides = new PairIndex();
+        this.outside = createList<StaticFact>();
+        this.refused = new PairIndex();
+        this.latest = createList<Answer>();
+        this.written = new IdList<Region>();
+        this.watches = createList<uint32>();
+    }
+
+    // Null if nobody has remembered the local.
+    staticFact(site: NodeId): StaticFact | null {
+        const region = this.inputs.lookup(site.position, 0);
+        if (region !== null) return new StaticFact(this.facts.get(new Id<Region>(region)));
+        const row = this.outsides.lookup(site.position, 0);
+        return row === null ? null : rowAt(this.outside, row);
+    }
+
+    private carry(this: mut<Narrowing>, site: uint32, fact: StaticFact | null): void {
+        if (fact === null) return;
+        this.outsides.insert(site, 0, rowCount(this.outside));
+        appendRow(this.outside, fact);
+    }
+
+    // `outer` belongs to the body around the arrow of this one.
+    enclose(this: mut<Narrowing>, outer: Narrowing): void {
+        for (let i: uint32 = 0; i < outer.outsides.count(); i += 1) this.carry(outer.outsides.leftAt(i), rowAt(outer.outside, i));
+        for (let i: uint32 = 0; i < outer.refused.count(); i += 1) this.refused.insert(outer.refused.leftAt(i), 0, 0);
+        for (let i: uint32 = 0; i < outer.inputs.count(); i += 1) {
+            const site = outer.inputs.leftAt(i);
+            this.carry(site, outer.staticFact(new Id<Node>(site)));
+        }
+    }
+
+    watch(this: mut<Narrowing>): void { appendRow(this.watches, this.written.count()); }
+
+    watched(): uint32 { return rowAt(this.watches, rowCount(this.watches) - 1); }
+
+    // An outer finalizer also sees what the inner one has changed.
+    unwatch(this: mut<Narrowing>): void {
+        popRow(this.watches);
+        if (rowCount(this.watches) === 0) this.written.truncate(0);
+    }
+
+    forgetAnswer(this: mut<Narrowing>): void {
+        if (rowCount(this.latest) !== 0) popRow(this.latest);
+    }
+
+    current(rows: TypedRows, id: ExpressionId): TypeId | null {
+        const place = rows.places.stable(id);
+        return place === null ? null : this.facts.get(place);
+    }
+
+    // Control goes on only if the function that was called gives something back, and its name has no meaning. This is a fact, so it
+    // holds where ways meet only if it holds on all of them.
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void { this.facts.set(rows.places.regions.root(doubtRoot), never); }
+
+    doubted(rows: TypedRows): boolean {
+        const place = rows.places.regions.rootAt(doubtRoot);
+        return place !== null && this.facts.get(place) !== null;
+    }
+
+    // A fact with the declared type of a local is about a function. Nobody can store another kind of function there.
+    exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
+        const view = rows.expressions.at(id).meaning;
+        const fact = is<Read>(view) ? this.current(rows, id) : null;
+        if (fact !== null && is<Read>(view) && fact.same(rows.locals.at(view.local).type)) return;
+        this.remove(rows, id, is<View>(view) && view.payload, site, reports);
+    }
+
+    // Something below the place has changed, but not which arm it holds.
+    contents(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
+        this.remove(rows, id, true, site, reports);
+    }
+
+    // The place has just got a value. The fact is what this value says about it.
+    assign(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, fact: TypeId | null, site: Span, reports: mut<Reports>): void {
+        this.invalidate(rows, id, site, reports);
+        const place = rows.places.stable(id);
+        if (place !== null && fact !== null) this.facts.set(place, fact);
+    }
+
+    // A write to a field cannot change its containing union's active arm.
+    invalidate(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
+        this.remove(rows, id, false, site, reports);
+    }
+
+    // `payload` says that the place keeps its own arm.
+    private remove(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, payload: boolean, site: Span,
+        reports: mut<Reports>): void {
+        const place = rows.places.at(id);
+        const watching = rowCount(this.watches) !== 0;
+        if (place === null || (this.facts.mark() === 0 && !watching)) return;
+        const reach = rows.places.regions.changed(place, payload);
+        if (!reports.admitWork(chargeFlow, reach.work, site)) return;
+        for (let i: uint32 = 0; i < reach.places.count(); i += 1) {
+            const current = reach.places.at(i);
+            this.facts.set(current, null);
+            if (watching) this.written.append(current);
+        }
+    }
+
+    collect(this: mut<Narrowing>, destination: mut<Exits>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
+        if (!reports.admitWork(chargeFlow, destination.cost(this.facts), site)) return false;
+        let union = new Union(types, reports, site);
+        return destination.collect(this.facts, union);
+    }
+
+    private edge(this: mut<Narrowing>, rows: TypedRows, test: ExpressionId, answer: boolean,
+        edge: mut<Exits>, join: mut<Union>): void {
+        const known = rows.known.test(rows.expressions, test);
+        if (known !== null && known !== answer) return;
+        const meaning = rows.expressions.at(test).meaning;
+        if (is<Tested>(meaning)) {
+            const path = rows.places.stable(meaning.subject);
+            if (path !== null) this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);
+            const shape = meaning.question.shape;
+            if (answer && shape !== null) {
+                for (let position: uint32 = 0; position < shape.count; position += 1) {
+                    const lesson = rowAt(rows.lessons, shape.first + position);
+                    this.facts.set(lesson.place, lesson.type);
+                }
+            }
+        }
+        edge.collect(this.facts, join);
+        this.facts.undo(edge.mark);
+    }
+
+    // An immediately enclosing condition may use the two answers of a logical expression separately.
+    split(this: mut<Narrowing>, rows: TypedRows, test: ExpressionId, types: mut<Types>, site: Span,
+        reports: mut<Reports>): Fork {
+        let id = test;
+        let inverted = false;
+        while (true) {
+            const meaning = rows.expressions.at(id).meaning;
+            if (!is<Negation>(meaning)) break;
+            inverted = !inverted;
+            id = meaning.operand;
+        }
+        if (rowCount(this.latest) !== 0) {
+            let last = popRow(this.latest);
+            if (last.id.same(id)) {
+                if (inverted) last.fork.reverse();
+                const empty = forked(0);
+                const fork = move(last.fork);
+                last.fork = move(empty);
+                return move(fork);
+            }
+        }
+        let fork = forked(this.facts.mark());
+        let join = new Union(types, reports, site);
+        this.edge(rows, id, !inverted, fork.yes, join);
+        this.edge(rows, id, inverted, fork.no, join);
+        return move(fork);
+    }
+
+    remember(this: mut<Narrowing>, id: ExpressionId, fork: owned<Fork>, types: mut<Types>, site: Span,
+        reports: mut<Reports>): void {
+        let all = exits(fork.yes.mark);
+        if (fork.enter(this.facts, true)) this.collect(all, types, site, reports);
+        if (fork.enter(this.facts, false)) this.collect(all, types, site, reports);
+        all.resume(this.facts);
+        if (rowCount(this.latest) !== 0) popRow(this.latest);
+        appendRow(this.latest, new Answer(id, move(fork)));
+    }
+}

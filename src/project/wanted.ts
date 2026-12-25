@@ -1,26 +1,26 @@
-import { Id } from "../base/id.js";
-import { OrderedPositions } from "../base/order.js";
-import { TextIndex } from "../base/text-index.js";
-import { compareScalars } from "../base/text-order.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import { Extent } from "../base/units.js";
-import type { Discovery } from "../names/discovery.js";
-import { CoreCatalog } from "../names/core.js";
-import { pointed } from "../names/declaration.js";
-import type { Address, AddressId, ModulePaths } from "../names/paths.js";
+import { Id } from "../base/identity/id.js";
+import { OrderedPositions } from "../base/order/order.js";
+import { TextIndex } from "../base/text/text-index.js";
+import { compareScalars } from "../base/text/text-order.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import { Extent } from "../base/text/units.js";
+import type { Discovery } from "../names/modules/discovery.js";
+import { CoreCatalog } from "../names/declarations/core.js";
+import { pointed } from "../names/declarations/declaration.js";
+import type { Address, AddressId, ModulePaths } from "../names/modules/paths.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Catalog } from "../source/catalog.js";
 import { ModuleKey } from "../source/project.js";
 import { compareSpans, type Span } from "../source/span.js";
-import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../syntax/declaration.js";
-import { contractClass, moduleExportList, moduleTypeExport, namespaceLink } from "../syntax/declaration-roles.js";
-import { Member } from "../syntax/expression.js";
-import type { ParsedFile } from "../syntax/file.js";
-import { constructorNameRole, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
-import { Parts } from "../syntax/parts.js";
-import { patternNames } from "../syntax/pattern-names.js";
-import { Identifier } from "../syntax/production.js";
+import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../syntax/nodes/declaration.js";
+import { contractClass, moduleExportList, moduleTypeExport, namespaceLink } from "../syntax/tokens/declaration-roles.js";
+import { Member } from "../syntax/nodes/expression.js";
+import type { ParsedFile } from "../syntax/events/file.js";
+import { constructorNameRole, typeHeadName, typeNameRole, valueNameRole } from "../syntax/tokens/leaves.js";
+import { Parts } from "../syntax/nodes/parts.js";
+import { patternNames } from "../syntax/grammar/pattern-names.js";
+import { Identifier } from "../syntax/nodes/production.js";
 
 // A module that is missing, with the names that are used from it and the first place that asks.
 export class WantedModule {

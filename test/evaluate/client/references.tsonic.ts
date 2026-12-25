@@ -1,28 +1,28 @@
-import { Id } from "../../../src/base/id.js";
-import { IdList } from "../../../src/base/id-list.js";
-import { Block } from "../../../src/core/block.js";
-import { Body, BodyRows } from "../../../src/core/body.js";
-import { ArrayBuild, ArrayFill, Begin, Widen } from "../../../src/core/build.js";
-import { BuiltInTarget, Call } from "../../../src/core/call.js";
-import { Arithmetic, OpenCompute, Test } from "../../../src/core/compute.js";
-import { ScopeMark } from "../../../src/core/marks.js";
-import { type Operation, OperationRow } from "../../../src/core/operation.js";
-import { Place, type Step, type Taken } from "../../../src/core/place.js";
-import { Run } from "../../../src/core/run.js";
-import { localSlot, Slot } from "../../../src/core/slot.js";
-import { Borrow, Write } from "../../../src/core/transfer.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { IdList } from "../../../src/base/identity/list.js";
+import { Block } from "../../../src/core/storage/block.js";
+import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { ArrayBuild, ArrayFill, Begin, Widen } from "../../../src/core/operations/build.js";
+import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { Arithmetic, OpenCompute, Test } from "../../../src/core/operations/compute.js";
+import { ScopeMark } from "../../../src/core/storage/marks.js";
+import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
+import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
+import { Run } from "../../../src/core/storage/run.js";
+import { localSlot, Slot } from "../../../src/core/storage/slot.js";
+import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { References } from "../../../src/instances/part.js";
 import { Relocation } from "../../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../../src/instances/shared-fields.js";
 import { substitute } from "../../../src/instances/substitute.js";
-import { domainInt8 } from "../../../src/names/standard.js";
+import { domainInt8 } from "../../../src/names/declarations/standard.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../src/platform/core.js";
-import { opAdd } from "../../../src/syntax/operators.js";
-import { Kind } from "../../../src/types/domains.js";
-import type { Types } from "../../../src/types/formation.js";
-import { OpenOperation } from "../../../src/types/open-numbers.js";
-import { builtError } from "../../../src/types/operations.js";
-import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/type-rows.js";
+import { opAdd } from "../../../src/syntax/tokens/operators.js";
+import { Kind } from "../../../src/types/domains/domains.js";
+import type { Types } from "../../../src/types/formation/formation.js";
+import { OpenOperation } from "../../../src/types/builtins/open-numbers.js";
+import { builtError } from "../../../src/types/builtins/operations.js";
+import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
 import { openType } from "./instances.tsonic.js";
 
@@ -128,7 +128,7 @@ export function closedTypes(name: string): uint32 {
     if (name === "OpenCompute") map.types.insert(sample.type(1).position, 0, sample.number.position);
     for (let i: uint32 = 0; i < references.types.count(); i += 1) close(map, references.types.at(i));
     for (let i: uint32 = 0; i < references.asked.count(); i += 1) close(map, references.asked.at(i));
-    // What the answer to the test leaves. `program/instantiate` asks for it with the closed types.
+    // What the answer to the test leaves. `program/applications/instantiate` asks for it with the closed types.
     map.matches.insert(0, 0, sample.type(count + 1).position);
     const types: borrow<Types> = sample.builder.types;
     const shapes = new Everything();

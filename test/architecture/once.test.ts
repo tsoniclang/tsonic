@@ -45,7 +45,7 @@ function asking(name: string, source: string): Set<string> {
 test("a check that runs once over the project has a decision for the functions out of texts", () => {
     const found = new Set<string>();
     for (const folder of folders) {
-        for (const file of readdirSync("src/" + folder, { encoding: "utf8" })) {
+        for (const file of readdirSync("src/" + folder, { encoding: "utf8", recursive: true }).filter(name => name.endsWith(".ts"))) {
             for (const name of asking(file, readFileSync("src/" + folder + "/" + file, "utf8"))) found.add(name);
         }
     }

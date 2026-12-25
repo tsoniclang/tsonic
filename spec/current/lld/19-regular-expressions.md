@@ -74,10 +74,10 @@ State: built for JavaScript and Mojo. JavaScript uses its platform engine. The [
 | patterns/pattern | the text and the flags of a pattern, and a mistake with its place and reason, as data | whether a pattern is right |
 | patterns/flags | the flags and what is wrong with a letter | the pattern |
 | patterns/reader | the grammar of a pattern, and the first mistake with its place | matching |
-| syntax/skim | going over source without a tree, for a preview and after a mistake: where a pattern can begin, and where a template ends | the tree |
-| syntax/pattern | a literal of the source: its token, and the report of a mistake | the grammar of a pattern |
+| syntax/grammar/skim | going over source without a tree, for a preview and after a mistake: where a pattern can begin, and where a template ends | the tree |
+| syntax/nodes/pattern | a literal of the source: its token, and the report of a mistake | the grammar of a pattern |
 
-**Operations.** They are constants of `types/operations` with the family `pattern`. The first input is what stands in front of the member. `create RegExp` has none.
+**Operations.** They are constants of `types/builtins/operations` with the family `pattern`. The first input is what stands in front of the member. `create RegExp` has none.
 
 | Constant | Inputs | Result | Can fail |
 | --- | --- | --- | --- |

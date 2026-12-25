@@ -1,0 +1,198 @@
+import { CaptureSlot } from "../../core/storage/slot.js";
+import type { Id } from "../../base/identity/id.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
+import { Call } from "../../core/operations/call.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
+import type { ModuleConstantKey } from "../../core/storage/key.js";
+import type { Operation, OperationId } from "../../core/operations/operation.js";
+import type { Parts } from "../../core/operations/parts.js";
+import { Split } from "../../core/operations/split.js";
+import type { Operand, Place } from "../../core/storage/place.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/transfer.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import { Error, is, type mut } from "../../platform/core.js";
+import { type Fault, platformPower } from "../../types/domains/operators.js";
+import type { Account } from "../state/account.js";
+import { Captures, Discarding, Draining, Elements, Replacing, Steps } from "../state/activity.js";
+import { build, outside } from "../operations/build.js";
+import { call, neededByCall, request } from "./call.js";
+import { compute } from "../operations/compute.js";
+import { control, ended, fail, through } from "./control.js";
+import { codeOf } from "../state/frame.js";
+import { change, ofList } from "../operations/lists.js";
+import { answer, ofText } from "../operations/texts.js";
+import { otherMember } from "../state/location.js";
+import type { Machine } from "../state/machine.js";
+import { enter, ofMap } from "../operations/maps.js";
+import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "../state/outcome.js";
+import { capture, discard, element, release } from "./release.js";
+import { divide } from "../operations/parts.js";
+import type { Source } from "../state/source.js";
+import { ofPlace, replace, store, transfer } from "../operations/transfer.js";
+
+// Only the operand of a request can stand behind a test that did not run. Everywhere else such a value is an error of the compiler.
+function behindTest(machine: Machine, source: Source): boolean { return machine.depth() === 1 && source.operand(); }
+
+// Only an access to a capture can need an environment. A private root has none.
+function unready(machine: mut<Machine>, source: Source, code: Verified,
+    operand: Operand): NeededConstant | Prohibited | null {
+    if (!is<Id<Place>>(operand)) return null;
+    const root = code.body.rows.places.at(operand).root;
+    if (is<Id<ModuleConstantKey>>(root)) {
+        return source.constant(root) === null ? new NeededConstant(root) : null;
+    }
+    if (is<CaptureSlot>(code.body.rows.slots.at(root).role) && machine.frame().environment === null) {
+        return new Prohibited(machine.keepTrail(source), false, null);
+    }
+    const other = behindTest(machine, source) ? otherMember(machine, source, code, operand) : null;
+    return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
+}
+
+// Check places before any transfer or release of the previous value.
+function needed(machine: mut<Machine>, source: Source, code: Verified,
+    operation: Operation): NeededInstance | NeededConstant | Prohibited | null {
+    if (is<Call>(operation)) return neededByCall(machine, source, code, operation);
+    if (is<Write>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Move>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Copy>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Borrow>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Widen>(operation)) {
+        const other = behindTest(machine, source) ? outside(machine, source, code, operation) : null;
+        return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
+    }
+    if (is<Test>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Find>(operation)) return unready(machine, source, code, operation.map) ?? unready(machine, source, code, operation.key);
+    if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
+    if (is<Unary>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Split>(operation)) return unready(machine, source, code, operation.at);
+    if (is<Convert>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
+    if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
+    if (is<Arithmetic>(operation)) {
+        if (platformPower(operation.operator, operation.domain)) return new Prohibited(machine.keepTrail(source), false, null);
+        return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
+    }
+    if (is<Compare>(operation)) return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
+    return null;
+}
+
+function write(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId, operation: Write): void {
+    const code = codeOf(source, machine.frame().code);
+    const previous = code.facts.operations.at(id).previous;
+    if (previous !== null) {
+        machine.push(new Draining(previous, new Replacing(id, operation), null));
+        return;
+    }
+    store(machine, source, account, code, operation);
+    machine.advance(source);
+}
+
+// Operations that are complete at once, or fail.
+function simple(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: Operation): Fault | null {
+    if (is<Move>(operation) || is<Copy>(operation) || is<Borrow>(operation)) {
+        transfer(machine, source, account, code, operation);
+        return null;
+    }
+    if (is<Begin>(operation) || is<Complete>(operation) || is<ArrayBuild>(operation) || is<ArrayFill>(operation)
+        || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)
+        || is<Join>(operation) || is<Quoted>(operation)) {
+        build(machine, source, account, code, operation);
+        return null;
+    }
+    if (is<Arithmetic>(operation) || is<Unary>(operation) || is<Compare>(operation) || is<Not>(operation)
+        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation) || is<Find>(operation)) {
+        return compute(machine, source, code, operation);
+    }
+    if (is<Parts>(operation)) return divide(machine, source, account, code, operation);
+    if (is<Pin>(operation) || is<Unpin>(operation)) return null;
+    throw new Error("Unexpected operation");
+}
+
+function operate(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId): Outcome | null {
+    const code = codeOf(source, machine.frame().code);
+    const operation = code.body.rows.operations.at(id).operation;
+    machine.current = id;
+    const missing = needed(machine, source, code, operation);
+    if (missing !== null) return missing;
+    if (!account.takeSteps(1)) return null;
+    if (is<Call>(operation)) {
+        if (ofText(operation)) {
+            const fault = answer(machine, source, account, code, operation);
+            if (fault === null) machine.advance(source);
+            else fail(machine, source, account, id, fault);
+            return null;
+        }
+        if (ofMap(source, operation)) {
+            enter(machine, source, account, code, operation);
+            return null;
+        }
+        if (ofPlace(operation)) {
+            replace(machine, source, account, code, operation);
+            machine.advance(source);
+            return null;
+        }
+        if (!ofList(operation)) return call(machine, source, account, code, operation);
+        const fault = change(machine, source, account, code, operation);
+        if (fault !== null) fail(machine, source, account, id, fault);
+        return null;
+    }
+    if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
+        || is<Leave>(operation)) {
+        control(machine, source, account, id, operation);
+    } else if (is<Write>(operation)) write(machine, source, account, id, operation);
+    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
+        return new Prohibited(machine.keepTrail(source), false, null);
+    } else {
+        const fault = simple(machine, source, account, code, operation);
+        if (fault === null) machine.advance(source);
+        else fail(machine, source, account, id, fault);
+    }
+    return null;
+}
+
+// One operation, one release or one end. Null if there is more to do.
+function step(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome | null {
+    const departure = machine.departure;
+    if (departure !== null) return through(machine, source, account, departure);
+    const activity = machine.top();
+    if (is<Steps>(activity)) {
+        const id = activity.cursor.current(codeOf(source, machine.frame().code).body);
+        if (id !== null) return operate(machine, source, account, id);
+        machine.pop();
+        return null;
+    }
+    if (is<Draining>(activity)) {
+        const list = activity.list;
+        if (list === null) ended(machine, source, account);
+        else release(machine, source, account, activity, list);
+        return null;
+    }
+    if (is<Discarding>(activity)) return discard(machine, source, account, activity);
+    if (is<Elements>(activity)) element(machine, account, activity);
+    else if (is<Captures>(activity)) capture(machine, source, account, activity);
+    else ended(machine, source, account);
+    return null;
+}
+
+function next(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome {
+    while (true) {
+        const shortage = account.shortage();
+        if (shortage !== null) {
+            return new Refused(shortage, machine.depth() === 0 ? null : machine.keepTrail(source));
+        }
+        const outcome = step(machine, source, account);
+        if (outcome !== null) return outcome;
+    }
+}
+
+// Runs until there is a result, or until something is needed. In that case the same machine can run again.
+export function run(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome {
+    if (!machine.started()) request(machine, source, account);
+    const outcome = next(machine, source, account);
+    if (is<NeededInstance>(outcome) || is<NeededConstant>(outcome)) return outcome;
+    for (let left = machine.depth(); left > 0; left -= 1) account.leave();
+    return outcome;
+}

@@ -1,8 +1,8 @@
-import { IdList } from "../../../src/base/id-list.js";
-import { Test } from "../../../src/core/compute.js";
-import { NamedElement, OtherElements, Unpack, UnpackList } from "../../../src/core/parts.js";
+import { IdList } from "../../../src/base/identity/list.js";
+import { Test } from "../../../src/core/operations/compute.js";
+import { NamedElement, OtherElements, Unpack, UnpackList } from "../../../src/core/operations/parts.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
-import type { TypeRow } from "../../../src/types/type-rows.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Draft } from "./bodies.tsonic.js";
 import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { add } from "./operations.tsonic.js";

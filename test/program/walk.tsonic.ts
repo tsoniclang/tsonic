@@ -1,21 +1,21 @@
-import { Id } from "../../src/base/id.js";
-import { IdList } from "../../src/base/id-list.js";
-import { Block } from "../../src/core/block.js";
-import { Builder } from "../../src/core/builder.js";
-import { BreakExit, ContinueExit, Leave, Loop, ReturnExit } from "../../src/core/control.js";
-import { Edge, wayCompleted, wayLeft, wayReleased } from "../../src/core/edge.js";
-import { LoopMark } from "../../src/core/marks.js";
-import { OperationRow } from "../../src/core/operation.js";
-import { Origin, roleWritten } from "../../src/core/origin.js";
-import { Release, ReleaseList, ScopeExit, always } from "../../src/core/release.js";
-import type { Place } from "../../src/core/place.js";
-import { SlotName } from "../../src/core/slot.js";
-import { Facts, Verified } from "../../src/core/verified.js";
+import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
+import { Block } from "../../src/core/storage/block.js";
+import { Builder } from "../../src/core/bodies/builder.js";
+import { BreakExit, ContinueExit, Leave, Loop, ReturnExit } from "../../src/core/operations/control.js";
+import { Edge, wayCompleted, wayLeft, wayReleased } from "../../src/core/bodies/edge.js";
+import { LoopMark } from "../../src/core/storage/marks.js";
+import { OperationRow } from "../../src/core/operations/operation.js";
+import { Origin, roleWritten } from "../../src/core/storage/origin.js";
+import { Release, ReleaseList, ScopeExit, always } from "../../src/core/bodies/release.js";
+import type { Place } from "../../src/core/storage/place.js";
+import { SlotName } from "../../src/core/storage/slot.js";
+import { Facts, Verified } from "../../src/core/bodies/verified.js";
 import { after, afterLoop, afterRelease, control, Cursor, enterBody, enterStep, exitOf, last, loopBody,
-    loopStep, propagate } from "../../src/core/walk.js";
+    loopStep, propagate } from "../../src/core/bodies/walk.js";
 import { is, move } from "../../src/platform/core.js";
-import type { Node } from "../../src/syntax/node.js";
-import { ownedPassing, type TypeRow } from "../../src/types/type-rows.js";
+import type { Node } from "../../src/syntax/nodes/node.js";
+import { ownedPassing, type TypeRow } from "../../src/types/rows/type-rows.js";
 
 export function phases(): boolean {
     const empty = new Block(0, 0);

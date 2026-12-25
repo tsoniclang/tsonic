@@ -187,7 +187,7 @@ The plan lists every owner that ends, also one without a cleanup method, and mar
 
 Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
 
-Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/walk`) defines execution order. Nothing else does.
+Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/bodies/walk`) defines execution order. Nothing else does.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
@@ -228,19 +228,19 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 
 The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
 
-The sketch shows three of the functions. The interface in `verify/rule` also has those for an edge that waits for a finalizer, for a result that is given up or lost, and for what a round of a loop has recorded. [Part 8](lld/08-failure.md) says when they are called.
+The sketch shows three of the functions. The interface in `verify/effects/rule` also has those for an edge that waits for a finalizer, for a result that is given up or lost, and for what a round of a loop has recorded. [Part 8](lld/08-failure.md) says when they are called.
 
 One driver, `Forward`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. What lives across a suspension is found at its use, so no walk goes against control. The drivers know control; the rules do not.
 
 | Owner | Decides | Codes |
 | --- | --- | --- |
-| `verify/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
-| `verify/loans`, a rule, with `verify/retention` and `verify/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
-| `verify/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
-| `verify/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
-| `verify/unfinished`, `verify/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
-| `verify/threads` | what may cross threads | SEND01 |
-| `program/groups` | whether a cleanup method lets an error out, after the effects of all functions are known | DROP03 |
+| `verify/checks/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
+| `verify/checks/loans`, a rule, with `verify/releases/retention` and `verify/obligations/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
+| `verify/releases/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
+| `verify/releases/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
+| `verify/obligations/unfinished`, `verify/releases/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
+| `verify/obligations/threads` | what may cross threads | SEND01 |
+| `program/templates/groups` | whether a cleanup method lets an error out, after the effects of all functions are known | DROP03 |
 
 `typing` and `signatures` report the codes of these groups that need only one expression or one header, such as LOAN01, ACCESS01, CAP01 or ORIGIN01.
 
@@ -303,7 +303,7 @@ The target owns the forms of platform names, the location and description of a p
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
 
-Example of the intended style (lowering/coalesce.ts):
+Example of the intended style (lowering/expressions/coalesce.ts):
 
     export function lowerCoalesce(body: mut<BodyBuilder>, node: Coalesce): Place {
         const result = body.temporary(node.type);

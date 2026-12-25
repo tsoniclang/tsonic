@@ -119,7 +119,7 @@ node --test test/program/entry/sources.test.mjs
 ```
 
 The first test checks the sources of the frontend with the compiler in `dist`. The second one changes one return
-expression in a copy of [`base/range.ts`](../../src/base/range.ts). The compiler must refuse it with `BODY02` at this
+expression in a copy of [`base/range.ts`](../../src/base/order/range.ts). The compiler must refuse it with `BODY02` at this
 expression, and with nothing else.
 
 ## Build the compiler with itself

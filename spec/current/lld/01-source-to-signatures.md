@@ -30,23 +30,23 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| base/id | `Id<Row>(position)` compares positions only in one row domain | allocation and program provenance |
-| base/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
-| base/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
-| base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
-| base/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate, `extend`, which appends zeros, and `last`, which finds the last row up to a number if the rows ascend. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
-| base/id-sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
-| base/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
-| base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
-| base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
-| base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
-| base/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
-| base/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
-| base/order | Stable index merge, ties retain input order | moving input rows |
-| base/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
-| base/range | Check a slice without overflowing its end | allocation |
-| base/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
-| base/stack | Mutable access to the last element | owning the stack |
+| base/identity/id | `Id<Row>(position)` compares positions only in one row domain | allocation and program provenance |
+| base/identity/arena | `Arena<Row>` owns rows, `add(owned row)` returns its id, `at(id)` borrows the row | replacement |
+| base/identity/table | `Table<Key, Value>` appends dense facts and supports typed read, edit and exchange | allocating a key |
+| base/identity/list | `IdList<Row>` stores an ordered run of positions | mixing domains |
+| base/identity/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate, `extend`, which appends zeros, and `last`, which finds the last row up to a number if the rows ascend. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
+| base/identity/sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
+| base/order/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
+| base/order/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
+| base/identity/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
+| base/text/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/text/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
+| base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
+| base/order/order | Stable index merge, ties retain input order | moving input rows |
+| base/text/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
+| base/order/range | Check a slice without overflowing its end | allocation |
+| base/text/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
+| base/order/stack | Mutable access to the last element | owning the stack |
 | source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as the caller sees them | parsing unreachable files |
 | source/span | Module key and half-open interval in units of the platform, comparison | line lookup |
@@ -54,6 +54,12 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | source/position | `Lines`, where the lines of a text begin; `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
 | source/limits | Source bounds, analysis bounds and evaluation bounds in the public record | spending a limit |
 | source/external | The one contract of an external operation: `ExternalRules(id, effects, parameters)` | who stated it |
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| platform/bits | Exact bit operations on the host representation | Selecting an arithmetic policy |
+| platform/text | Scalar widths, offsets and access to the units of a source | Tokenization |
+| platform/vocabulary | Names shared with the host interface | Assigning a diagnostic |
 
 **Modules of the platform.** Text, bytes, exact arithmetic and growing lists come from `platform`. A module in this table has no file in `src`. `bootstrap/declarations.mjs` declares it, and a backend supplies its functions. So it declares only what the source uses.
 
@@ -78,7 +84,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | Question | One answer |
 | --- | --- |
 | How many units does a character have? | `platform/text`: `unitWidth` on the platform, `width16` in UTF-16, `width8` in UTF-8. `unitWidth` asks the platform for the length of a text with one character, so no provider has a function for it. |
-| Which offset is this outside? | `base/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. `toOutside` and `toInside` keep nothing: they walk from the beginning of the text to one place, and say how many units they have read. If the platform has UTF-16, all of them read and keep nothing. |
+| Which offset is this outside? | `base/text/units`. `Units(text)` reads the text once and keeps both offsets behind each character with two different widths, so each conversion is a search in these rows. `toOutside` and `toInside` keep nothing: they walk from the beginning of the text to one place, and say how many units they have read. If the platform has UTF-16, all of them read and keep nothing. |
 
 A place is converted where it leaves. Each pass that gives places away makes the `Units` of a text once, and drops them at its end. So its cost grows with the texts and not with their number of places:
 
@@ -87,7 +93,7 @@ A place is converted where it leaves. Each pass that gives places away makes the
 | of a finding | `Reports.rejection`: `Places` of project/places for the sources, `MadePlaces` of diagnostics/made for the texts of `code` |
 | of a limit | `Reports.limit`: `Extents` of source/catalog, and `MadePlaces` |
 | of a wanted module | `Collection.open`. The rows are sorted by their places, so it has the `Units` of one file at a time, and makes none for a file without a row. A target asks after each answer, and the files that are answered cost nothing again |
-| of a node of a program, and the lines of its modules | program/compile gives `Syntax.offsets()` to both functions of program/sites |
+| of a node of a program, and the lines of its modules | program/assembly/compile gives `Syntax.offsets()` to both functions of program/applications/sites |
 
 The place of an entry of `ambient` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
 
@@ -117,45 +123,45 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| syntax/terminals | Unique terminal labels for token tests and diagnostics | decoded text |
-| syntax/token | Terminal, escaped name or quoted string, with token position | interning |
-| syntax/escapes | Escape decoding and first invalid range | accepting an invalid name |
-| syntax/numbers | Radix digits, separators, fractions and exponents | rounding |
-| syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
-| syntax/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
-| syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
-| syntax/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
-| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
-| syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
-| syntax/assignment | Assignment token to assignment operator | desugaring |
-| syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
-| syntax/modifier | The places of `async` and `*` | validating the result type |
-| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and `default` | universal form tags |
-| syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
-| syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
-| syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
-| syntax/node | Node and name identities | storing a row, type or binding |
-| syntax/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
-| syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
-| syntax/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
-| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, record literal and arrow | selected operations |
-| syntax/statement | Local, assignment, branch, `switch`, loop, protection, handler, exit and block edges | control-flow facts |
-| syntax/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
-| syntax/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
-| syntax/type-data | Place type edges and ordered argument runs | interpreting children or binding |
-| syntax/expression-data | Place operand edges and summarize literal operands | inferring operand roles or folding constants |
-| syntax/statement-data | Place local, loop, assignment and protected edges | recognizing a clause by its child case |
-| syntax/modules | Import and export lists, aliases, type markers and paths | forwarding |
-| syntax/declarations | Top-level grammar and brace-aware recovery | following imports |
-| syntax/members | Callable headers, bodies, decorators and class members | validating conformance |
-| syntax/types | Type grammar, constraints, record types, which are also the maps of origins, and static arguments | deciding whether a type is permitted |
-| syntax/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
-| syntax/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
-| syntax/statements | Statement grammar, line breaks, and the reader for a complete expression | reachability |
-| syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
-| syntax/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
-| syntax/file | Parsed file and its placement with node and name bases | resolution |
-| syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
+| syntax/tokens/terminals | Unique terminal labels for token tests and diagnostics | decoded text |
+| syntax/tokens/token | Terminal, escaped name or quoted string, with token position | interning |
+| syntax/tokens/escapes | Escape decoding and first invalid range | accepting an invalid name |
+| syntax/tokens/numbers | Radix digits, separators, fractions and exponents | rounding |
+| syntax/tokens/punctuation | Punctuation and contextual angle splitting | expression precedence |
+| syntax/tokens/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
+| syntax/grammar/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
+| syntax/grammar/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
+| syntax/grammar/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
+| syntax/grammar/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
+| syntax/tokens/assignment | Assignment token to assignment operator | desugaring |
+| syntax/tokens/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
+| syntax/tokens/modifier | The places of `async` and `*` | validating the result type |
+| syntax/tokens/leaves | Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and `default` | universal form tags |
+| syntax/tokens/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
+| syntax/tokens/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
+| syntax/nodes/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
+| syntax/nodes/node | Node and name identities | storing a row, type or binding |
+| syntax/nodes/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
+| syntax/nodes/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
+| syntax/nodes/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
+| syntax/nodes/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, record literal and arrow | selected operations |
+| syntax/nodes/statement | Local, assignment, branch, `switch`, loop, protection, handler, exit and block edges | control-flow facts |
+| syntax/events/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
+| syntax/events/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
+| syntax/events/type-data | Place type edges and ordered argument runs | interpreting children or binding |
+| syntax/tree/expression-data | Place operand edges and summarize literal operands | inferring operand roles or folding constants |
+| syntax/events/statement-data | Place local, loop, assignment and protected edges | recognizing a clause by its child case |
+| syntax/grammar/modules | Import and export lists, aliases, type markers and paths | forwarding |
+| syntax/declarations/declarations | Top-level grammar and brace-aware recovery | following imports |
+| syntax/declarations/members | Callable headers, bodies, decorators and class members | validating conformance |
+| syntax/grammar/types | Type grammar, constraints, record types, which are also the maps of origins, and static arguments | deciding whether a type is permitted |
+| syntax/expressions/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
+| syntax/expressions/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
+| syntax/declarations/statements | Statement grammar, line breaks, and the reader for a complete expression | reachability |
+| syntax/events/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
+| syntax/events/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
+| syntax/events/file | Parsed file and its placement with node and name bases | resolution |
+| syntax/tree/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
 
 A node has no object of its own. `FileTree` keeps the start and end of its text, the width of its subtree, its first child and its number of children in five columns of `uint32`. All nodes of a file have the same module, so `span(index)` makes a `Span` from the module of the file and two columns. The tree lives until the program is complete, because every later finding needs its spans. With one object for each node and one for its span, it was the largest part of the front end's memory after the bodies.
 
@@ -165,27 +171,27 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| names/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
-| names/relative | Logical segments and relative source suffix | crossing a package root |
-| names/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
-| names/standard | The number types, library types and capabilities of the language | type interning |
-| names/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
-| names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
-| names/closure | The files of the roots, and the file behind each import | finding it |
-| names/components | Iterative visit, low links, component order and limits | resolving symbols |
-| names/declaration | Declaration and scope rows, ids and declaration lists | type information |
-| names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
-| names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
-| names/members | Fields and slots, instance and static members, [constants of a class](13-modules.md#constants-of-a-class), operator groups, and the families of constructors, methods, static functions and of members without a body, also without the private ones | receiver typing |
-| names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
-| names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
-| names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
-| names/arguments | The bounds and the default of a type parameter, how many arguments a use writes, and how many it needs | forming a type |
-| names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
-| names/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
-| names/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
-| names/type-order | Iterative dependency order for aliases, constraints and default types, with their circles, and which names leave arguments out | rejecting a recursive function |
-| names/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
+| names/modules/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
+| names/modules/relative | Logical segments and relative source suffix | crossing a package root |
+| names/declarations/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
+| names/declarations/standard | The number types, library types and capabilities of the language | type interning |
+| names/declarations/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
+| names/modules/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
+| names/bindings/closure | The files of the roots, and the file behind each import | finding it |
+| names/modules/components | Iterative visit, low links, component order and limits | resolving symbols |
+| names/declarations/declaration | Declaration and scope rows, ids and declaration lists | type information |
+| names/declarations/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
+| names/bindings/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
+| names/bindings/members | Fields and slots, instance and static members, [constants of a class](13-modules.md#constants-of-a-class), operator groups, and the families of constructors, methods, static functions and of members without a body, also without the private ones | receiver typing |
+| names/modules/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
+| names/bindings/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
+| names/declarations/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
+| names/bindings/arguments | The bounds and the default of a type parameter, how many arguments a use writes, and how many it needs | forming a type |
+| names/bindings/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
+| names/modules/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
+| names/resolution/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
+| names/resolution/type-order | Iterative dependency order for aliases, constraints and default types, with their circles, and which names leave arguments out | rejecting a recursive function |
+| names/resolution/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
 
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. `ScopeId = Id<Scope>` identifies a lexical root and its parent. An occurrence indexes a table with its owner and scope.
 - A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
@@ -197,30 +203,30 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
-| types/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
-| types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
-| types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
-| types/type-names | Display names for types and scalar domains | equality by display name |
-| types/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
-| signatures/declared-text | the text of a type before there is a program, for a finding | identity |
-| types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
-| types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
-| types/formation | `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union | interpreting annotations |
-| types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
-| types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
-| types/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
-| types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
-| types/bounds | Binder constraints and implication | collecting source claims |
-| types/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
-| types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
-| types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
-| types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
-| types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
-| types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
-| types/numbers | Encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
-| types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
-| types/value | Exact scalar values and their domains | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
+| types/domains/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
+| types/relations/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
+| types/domains/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
+| types/builtins/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
+| types/rows/type-names | Display names for types and scalar domains | equality by display name |
+| types/relations/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
+| signatures/relations/declared-text | the text of a type before there is a program, for a finding | identity |
+| types/rows/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
+| types/rows/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
+| types/formation/formation | `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union | interpreting annotations |
+| types/rows/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
+| types/rows/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
+| types/relations/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
+| types/relations/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
+| types/formation/bounds | Binder constraints and implication | collecting source claims |
+| types/builtins/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
+| types/rows/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
+| types/relations/origin-projection | Project paths through actuals, fields and union arms | flow checks |
+| types/relations/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
+| types/relations/patterns | Possible and certain matches, matched and residual partitions | flow updates |
+| types/domains/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
+| types/domains/numbers | Encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
+| types/domains/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
+| types/domains/value | Exact scalar values and their domains | closed constants, which are in `core/storage/constant` because one can be a function; mutable evaluation frames |
 
 `TypeId = Id<TypeRow>` indexes an interned row with its shape and derived facts about open variables and patterns. The row stores the shape directly. Static values keep the domain id and the exact bits. Class and interface applications have separate keys. A callable's input types determine its overload domain. Passing modes also enter the callable's identity. The parameter mode uses the corresponding access of a local. A result binding has a typed id and an ordered set of providers. Each provider names a parameter or receiver, whether the loan is carried, and the input depth. A substitution uses a retained range of arguments, with a separate key space for substitutions that bind self. `Type` is the union of the following shapes.
 
@@ -238,12 +244,12 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
-`signatures/origin-paths` lists for each class the paths at which a value of it can hold a loan. It reads the written types of the fields. A path ends in one of two ways:
+`signatures/inputs/origin-paths` lists for each class the paths at which a value of it can hold a loan. It reads the written types of the fields. A path ends in one of two ways:
 
 - *At a loan*: a borrow, a function or an interface value. Every value of the class can have one there, whatever its type arguments are.
 - *At a type parameter.* Then the actual type answers. `Box<T>` with a field `T` holds a loan if `T` does.
 
-Below a list, an array, a map or a union the path is **opaque**: no step says which element or arm it is, so everything there shares the path of the container. `types/domains.insideAt` says for both readers, this one and the one for closed types, which library types have values inside and where their type stands. An opaque path keeps what is below it apart by these two ends. If there is a loan, the path ends at a loan. If there are only type parameters, the class has one row with this path for each parameter, and each row names its parameter. So `Stack<T>` with a field `T[]` holds a loan as `Stack<() => int32>`, and `Stack<int32>` holds none. For `(T | (() => int32))[]` there is always one.
+Below a list, an array, a map or a union the path is **opaque**: no step says which element or arm it is, so everything there shares the path of the container. `types/domains/domains.insideAt` says for both readers, this one and the one for closed types, which library types have values inside and where their type stands. An opaque path keeps what is below it apart by these two ends. If there is a loan, the path ends at a loan. If there are only type parameters, the class has one row with this path for each parameter, and each row names its parameter. So `Stack<T>` with a field `T[]` holds a loan as `Stack<() => int32>`, and `Stack<int32>` holds none. For `(T | (() => int32))[]` there is always one.
 
 ```ts
 class Stack<T> { items: T[]; constructor() { this.items = []; } }
@@ -253,7 +259,7 @@ function late(s: owned<Stack<() => int32>>): Stack<() => int32> { return move(s)
 
 A field of type `F<T>` has a row without the name of a parameter, because only the applied field type answers ([part 5](05-generics.md#2-bindings-and-identity)).
 
-Below a container the walk does not enter the classes that it meets. It asks `signatures/loan-contents`, which knows for each class and each alias what a value can have inside, at whatever depth: a loan, a value of which type parameters, or a value of a type like `F<T>`. These answers depend on each other, because a class can contain itself through a container, also with other type arguments. So they are found together, before the layouts, and grow until nothing changes. A type that is used with arguments passes on the arguments whose parameters it has inside.
+Below a container the walk does not enter the classes that it meets. It asks `signatures/inputs/loan-contents`, which knows for each class and each alias what a value can have inside, at whatever depth: a loan, a value of which type parameters, or a value of a type like `F<T>`. These answers depend on each other, because a class can contain itself through a container, also with other type arguments. So they are found together, before the layouts, and grow until nothing changes. A type that is used with arguments passes on the arguments whose parameters it has inside.
 
 ```ts
 class Tree<T> { value: T; kids: Tree<T>[]; }                    // has a T inside, so `kids` has one too
@@ -263,44 +269,44 @@ class Turn<T, U> { value: T | null; next: Turn<U, T>[]; }       // has a T and a
 
 A class whose answer is nothing has no paths at all.
 
-`types/origin-projection` expands the paths of a closed type. The fields of a record have a step each, as those of a class. An opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
+`types/relations/origin-projection` expands the paths of a closed type. The fields of a record have a step each, as those of a class. An opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 
 A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. Its syntax node already provides a stable identity. A static argument is interned in the type store with its domain. An ordinary typed value goes into the core constant pool during lowering. A runtime location or an unfinished aggregate cannot become a published constant. Interpreter frames, unfinished aggregates and runtime locations do not exist in the type store. Part 7 defines the evaluator over core constants.
 
-Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/capabilities`, `signatures/storage` and `signatures/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
+Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
 ## 7. Signatures
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| signatures/headers | `Headers` construction, declaration order and pass boundaries | checking a function body |
-| signatures/inputs | Typed task identities, states, ordered prerequisites and validated answers | evaluating a constant |
-| signatures/publication | Declaration records and member evidence | queue operations and pending state |
-| signatures/named-types | Constructor arguments, built-in and declared type applications from a resolved head | scheduling annotation ranges |
-| signatures/annotations | Form annotations from resolved sites under an owner, receiver and allowed role | inferring a call |
-| signatures/ranges | Form one prepared annotation in its written context, before publication or on a delayed body request | Resolving the value of a local |
-| signatures/completed | Queries over completed headers, instance formation and completion of prepared body types | Building declaration records |
-| signatures/requests | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
-| signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
-| signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference, forming a default |
-| signatures/defaults | The default of each type parameter once, formed in its declaration, and which names it can use | which arguments a use has written, circles |
-| signatures/static | Typed static literal or a prerequisite | reading runtime values |
-| signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
-| signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
-| signatures/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
-| signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
-| signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
-| signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
-| signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
-| signatures/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
-| signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
-| signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
-| signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
-| signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
-| signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
-| signatures/external | Match operation offsets and validate modes, writes, retention and conditions | loading providers |
+| signatures/headers/headers | `Headers` construction, declaration order and pass boundaries | checking a function body |
+| signatures/inputs/inputs | Typed task identities, states, ordered prerequisites and validated answers | evaluating a constant |
+| signatures/types/publication | Declaration records and member evidence | queue operations and pending state |
+| signatures/types/named-types | Constructor arguments, built-in and declared type applications from a resolved head | scheduling annotation ranges |
+| signatures/types/annotations | Form annotations from resolved sites under an owner, receiver and allowed role | inferring a call |
+| signatures/types/ranges | Form one prepared annotation in its written context, before publication or on a delayed body request | Resolving the value of a local |
+| signatures/contracts/completed | Queries over completed headers, instance formation and completion of prepared body types | Building declaration records |
+| signatures/types/requests | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
+| signatures/inputs/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
+| signatures/inputs/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference, forming a default |
+| signatures/contracts/defaults | The default of each type parameter once, formed in its declaration, and which names it can use | which arguments a use has written, circles |
+| signatures/inputs/static | Typed static literal or a prerequisite | reading runtime values |
+| signatures/inputs/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
+| signatures/inputs/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
+| signatures/inputs/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
+| signatures/types/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
+| signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
+| signatures/types/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
+| signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/inputs/numeric-bounds | Form the numeric types of a bound that is a union, before the layouts, and mark the parameter as one without a loan | reporting a union that is no such bound |
+| signatures/relations/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
+| signatures/contracts/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
+| signatures/contracts/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
+| signatures/contracts/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
+| signatures/types/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
+| signatures/inputs/external | Match operation offsets and validate modes, writes, retention and conditions | loading providers |
 
 ### Construction and queries
 
@@ -308,7 +314,7 @@ Within signatures, each arrow points from the importer to its dependency. The st
 
 ```text
 applications -> contracts -> annotations -> ranges -> named-types, requests
-named-types -> kinds, types/substitution
+named-types -> kinds, types/relations/substitution
 completed -> applications, threads, annotations, publication
 ```
 
@@ -320,7 +326,7 @@ Header construction owns the type store, open annotation work, declarations and 
 
 A published `Headers` borrows the sealed signature data and exposes queries over the annotation table, substitutions and delayed body requests. It exposes no way to start a declaration task. If no body request remains, discard the working tables at publication. Otherwise keep the prepared kinds, scratch list and requests for the body pass. A body supplies an ordered list of terms for a prepared range. Check each term against its static domain before assigning any of them. Resolve the range with the original reader. A retry forgets only the ranges completed since its mark.
 
-An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. A [default type](../GENERICS.md#default-types) is an annotation of its declaration. `signatures/defaults` forms it once. It adds a row to the applications, and `signatures/applications` checks it against the bound with the parameters before it as open types. `names/type-order` has two steps for a declaration: its constraints and the target of an alias, and its defaults. A use needs the second step only if it leaves an argument out, so a circle is found there, and the defaults on it are not formed. `types/substitution` completes a shorter list: it puts the arguments so far into each default that is left, from the left to the right. `signatures/named-types` asks it before a type gets a row, so no later stage knows whether an argument was written, and the site of a finding about such an argument is the application. What reads the written types before any type is formed (`signatures/numeric-bounds`, `signatures/loan-contents`, `signatures/origin-paths`) reads the written default instead, in the frame of the use that leaves the argument out. An application whose place asks for a type constructor is not completed. Typing asks the same operation for the arguments of `new`, a pattern and a claim. A bound [`typefn<[A, B]>`](../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor) declares one hidden parameter for each entry, with the bounds of the entry. It belongs to the declaration of `F` and has a position behind the parameters that are written, and no source can name it. All entries of `typefn<N>` are one hidden parameter without bounds. An entry names no type parameter, so its bounds are the same in every use, and no environment is needed to read them. The three questions about entries are then questions that exist. `F<X>` binds the hidden parameter to `X` and checks its bounds, as an application of a class does. A class fits if the hidden parameter itself fulfils the bounds of the parameter of the class. For numeric types this is the comparison of two sets that every bound uses ([part 5](05-generics.md#9-bounds-of-numeric-types)). A method takes every constructor that the method of its interface permits if the entries go the other way: each hidden parameter of the method fulfils the bounds of the entry in the interface. `signatures/kinds` reads the entries and gives them their bounds, and `signatures/contracts` adds the claims and the shape, as for every parameter. `signatures/constructor-bounds` asks the first two questions when all headers are there, and `signatures/interfaces` the third one. In a text of `code` the name `F` stands for a class already, so `F<X>` is checked as an application of this class. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
+An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. A [default type](../GENERICS.md#default-types) is an annotation of its declaration. `signatures/contracts/defaults` forms it once. It adds a row to the applications, and `signatures/contracts/applications` checks it against the bound with the parameters before it as open types. `names/resolution/type-order` has two steps for a declaration: its constraints and the target of an alias, and its defaults. A use needs the second step only if it leaves an argument out, so a circle is found there, and the defaults on it are not formed. `types/relations/substitution` completes a shorter list: it puts the arguments so far into each default that is left, from the left to the right. `signatures/types/named-types` asks it before a type gets a row, so no later stage knows whether an argument was written, and the site of a finding about such an argument is the application. What reads the written types before any type is formed (`signatures/inputs/numeric-bounds`, `signatures/inputs/loan-contents`, `signatures/inputs/origin-paths`) reads the written default instead, in the frame of the use that leaves the argument out. An application whose place asks for a type constructor is not completed. Typing asks the same operation for the arguments of `new`, a pattern and a claim. A bound [`typefn<[A, B]>`](../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor) declares one hidden parameter for each entry, with the bounds of the entry. It belongs to the declaration of `F` and has a position behind the parameters that are written, and no source can name it. All entries of `typefn<N>` are one hidden parameter without bounds. An entry names no type parameter, so its bounds are the same in every use, and no environment is needed to read them. The three questions about entries are then questions that exist. `F<X>` binds the hidden parameter to `X` and checks its bounds, as an application of a class does. A class fits if the hidden parameter itself fulfils the bounds of the parameter of the class. For numeric types this is the comparison of two sets that every bound uses ([part 5](05-generics.md#9-bounds-of-numeric-types)). A method takes every constructor that the method of its interface permits if the entries go the other way: each hidden parameter of the method fulfils the bounds of the entry in the interface. `signatures/inputs/kinds` reads the entries and gives them their bounds, and `signatures/contracts/contracts` adds the claims and the shape, as for every parameter. `signatures/relations/constructor-bounds` asks the first two questions when all headers are there, and `signatures/contracts/interfaces` the third one. In a text of `code` the name `F` stands for a class already, so `F<X>` is checked as an application of this class. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
 
 ### Task protocol
 
@@ -335,7 +341,7 @@ complete(tasks: mut<HeaderTasks>, id: HeaderId, answer: PrerequisiteAnswer,
 
 Only the currently requested prerequisite can advance a pending task. Another unresolved input yields a new pending state. A finished or failed task is terminal. A completed record is made once and never changes. `Headers` is a loan of the set of these records. The driver owns the remaining tasks and takes the next loan after new results. The working data beside the records, such as substitutions, delayed requests and claims, belongs to the tasks, can change through a mutable loan, and lives as long as the tasks. Typing asks the driver for `header(declaration, site)` and receives a finished header, a failure or a cycle. A cycle in demand for an inferred type is CONST01. A request for the same unfinished value during evaluation is CONST02. The driver reports the request chain once. No consumer of the query can observe the pending state.
 
-The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. The header of a field says whether the field is `readonly`; typing and `program/layouts` read it there. The header of a function has the marks `async` and `*` that its result was checked with, and `program` makes the `BodyForm` from them. Component lookup checks that the field belongs to the receiver before reading a type. Supplying a non-class receiver, a non-field declaration or a field of another class is an internal caller error. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
+The result maps each declaration to its applicable header. A callable records its binder shape, receiver if present, ordered inputs with read, mutable or owned modes, result and origin binding. An aggregate records its type, field slots, claims and hooks. A field has its declaring class, declared type and access. The header of a field says whether the field is `readonly`; typing and `program/types/layouts` read it there. The header of a function has the marks `async` and `*` that its result was checked with, and `program` makes the `BodyForm` from them. Component lookup checks that the field belongs to the receiver before reading a type. Supplying a non-class receiver, a non-field declaration or a field of another class is an internal caller error. A grouped access annotation and its application use the same convention, recorded during authorization. The published lookup needs only the annotation id. An alias retains its binders and translated target. A constant has a declared or pending type. A method match retains both declaration ids and the substituted requirement. A provider binding retains its external slot.
 
 First form the headers and their origin layouts. Check applications and inline storage under substitution. Check the public requirement against the complete candidate set. Reject duplicate domains after binder renaming, invalid operator ownership and incompatible hooks. Validate `Task` and `Sequence` returns and the input ownership required by a generator. Resolve each external against the exact admitted operation.
 
@@ -409,7 +415,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 
 The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
 
-**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
+**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/relations/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
 
 - A closed class needs the types of its fields, also those behind a `Shared`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
 - Each type parameter of a class or an interface is a node. If one of these types is `G<A>`, every type parameter in `A` has an edge to the parameter of `G` for which `A` stands. The edge grows if the type parameter stands in `A` below something that is not a union. A union has each member once, so `Node<T | null>` gives `Node<int32 | null>` and then the same type again. In `T | T[]` the parameter has both edges. A circle with a growing edge has no end. Without one, only finitely many types can arise.

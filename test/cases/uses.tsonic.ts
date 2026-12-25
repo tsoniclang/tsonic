@@ -1,26 +1,26 @@
 // Uses in the closed bodies of the client. The identity is the source declaration,
 // so a different imported name or a second generic instance makes no difference.
-import { Id } from "../../src/base/id.js";
-import type { BodyRows } from "../../src/core/body.js";
-import { bodyOfTarget, Call, externalOfTarget, SlotTarget } from "../../src/core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../src/core/compute.js";
-import { Choose } from "../../src/core/control.js";
-import type { InstanceKey } from "../../src/core/key.js";
-import type { Operation } from "../../src/core/operation.js";
-import type { Origin } from "../../src/core/origin.js";
-import { FieldStep, type Operand, type Place, type PlaceId, SharedStep, stepType } from "../../src/core/place.js";
-import { Release, type ReleaseStep } from "../../src/core/release.js";
-import type { Slot } from "../../src/core/slot.js";
-import { Split } from "../../src/core/split.js";
-import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
+import { Id } from "../../src/base/identity/id.js";
+import type { BodyRows } from "../../src/core/bodies/body.js";
+import { bodyOfTarget, Call, externalOfTarget, SlotTarget } from "../../src/core/operations/call.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../src/core/operations/compute.js";
+import { Choose } from "../../src/core/operations/control.js";
+import type { InstanceKey } from "../../src/core/storage/key.js";
+import type { Operation } from "../../src/core/operations/operation.js";
+import type { Origin } from "../../src/core/storage/origin.js";
+import { FieldStep, type Operand, type Place, type PlaceId, SharedStep, stepType } from "../../src/core/storage/place.js";
+import { Release, type ReleaseStep } from "../../src/core/bodies/release.js";
+import type { Slot } from "../../src/core/storage/slot.js";
+import { Split } from "../../src/core/operations/split.js";
+import { Borrow, Copy, Move, Write } from "../../src/core/operations/transfer.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
-import { BodyList } from "../../src/program/body-list.js";
-import { Entry } from "../../src/program/boundary.js";
-import { written } from "../../src/program/order.js";
-import { Reach } from "../../src/program/reach.js";
-import type { Program } from "../../src/program/program.js";
-import type { TypeId } from "../../src/types/type-rows.js";
+import { BodyList } from "../../src/program/rows/body-list.js";
+import { Entry } from "../../src/program/rows/boundary.js";
+import { written } from "../../src/program/rows/order.js";
+import { Reach } from "../../src/program/targets/reach.js";
+import type { Program } from "../../src/program/rows/program.js";
+import type { TypeId } from "../../src/types/rows/type-rows.js";
 
 class Use {
     readonly instance: string;

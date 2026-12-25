@@ -1,5 +1,5 @@
-import { Id } from "../../../src/base/id.js";
-import { IdList } from "../../../src/base/id-list.js";
+import { Id } from "../../../src/base/identity/id.js";
+import { IdList } from "../../../src/base/identity/list.js";
 import { Counter } from "../../../src/diagnostics/counter.js";
 import { budgetWork } from "../../../src/diagnostics/dimensions.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
@@ -10,17 +10,17 @@ import { SourceText } from "../../../src/platform/text.js";
 import { Items } from "../../../src/source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import { ModuleKey, SourcePaths, UnitSource } from "../../../src/source/project.js";
-import { ModuleConstant } from "../../../src/syntax/declaration.js";
-import { parseModule } from "../../../src/syntax/declarations.js";
-import type { ParsedFile } from "../../../src/syntax/file.js";
-import { Syntax } from "../../../src/syntax/tree.js";
-import { kindInt8, kindInt16, kindInt32, kindUInt8 } from "../../../src/types/domains.js";
-import { Types } from "../../../src/types/formation.js";
-import { typeName } from "../../../src/types/type-names.js";
-import type { TypeId, TypeRow } from "../../../src/types/type-rows.js";
-import { preparePrimitives } from "../../../src/typing/context.js";
-import { OpenNumber } from "../../../src/types/open-numbers.js";
-import { fitNumber, Unfit } from "../../../src/typing/literals.js";
+import { ModuleConstant } from "../../../src/syntax/nodes/declaration.js";
+import { parseModule } from "../../../src/syntax/declarations/declarations.js";
+import type { ParsedFile } from "../../../src/syntax/events/file.js";
+import { Syntax } from "../../../src/syntax/tree/tree.js";
+import { kindInt8, kindInt16, kindInt32, kindUInt8 } from "../../../src/types/domains/domains.js";
+import { Types } from "../../../src/types/formation/formation.js";
+import { typeName } from "../../../src/types/rows/type-names.js";
+import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
+import { preparePrimitives } from "../../../src/typing/context/context.js";
+import { OpenNumber } from "../../../src/types/builtins/open-numbers.js";
+import { fitNumber, Unfit } from "../../../src/typing/values/literals.js";
 
 function parsed(text: string, reports: mut<Reports>): Syntax {
     const paths = new SourcePaths("main.ts", "main.ts");
