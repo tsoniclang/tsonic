@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "failure/taken-inputs:two-owners-before-the-failure",
         "closures/arrow-inputs:released-in-order",
         "closures/arrow-inputs:released-with-an-error",
         "constants/cleanup-requests",
@@ -116,7 +117,13 @@ const left = [
         "records/places:the-old-value-ends",
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
+    ["A Shared handle is created only at run time.", [
+        "ownership/recursive-holders:through-a-list-and-a-map",
+        "ownership/recursive-holders:through-a-lock",
+        "ownership/recursive-holders:two-types-and-a-weak-handle",
+    ]],
     ["A generator runs only at run time.", [
+        "concurrency/closure-frames:between-items",
         "classes/several-methods:sequence",
         "loops/parts:a-generator-and-a-rest",
         "loops/parts:a-generator-gives-new-values",
@@ -125,6 +132,26 @@ const left = [
         "concurrency/waiting-loops",
     ]],
     ["A task runs only at run time.", [
+        "closures/function-ends:changed",
+        "closures/function-ends:choice",
+        "closures/function-ends:constant",
+        "closures/function-ends:field",
+        "closures/function-ends:input",
+        "closures/function-ends:known",
+        "closures/function-ends:list",
+        "closures/function-ends:nested",
+        "closures/function-ends:owned",
+        "closures/function-ends:replaced",
+        "closures/function-ends:three",
+        "concurrency/closure-frames:a-function-field",
+        "concurrency/closure-frames:automatic-in-a-loop",
+        "concurrency/closure-frames:between-async-items",
+        "concurrency/closure-frames:given-to-the-next-call",
+        "concurrency/closure-frames:wait-each-round",
+        "concurrency/closure-frames:wait-of-a-task",
+        "concurrency/threads:function-across-await-1",
+        "loans/constant-choices:task-outlives-the-call",
+        "loans/constant-choices:text-after-a-wait",
         "unions/value-cases:in-an-async-function",
         "failure/open-releases",
         "failure/replaced-values:the-first-value-of-a-local",

@@ -353,7 +353,8 @@
             "export async function f(k: owned<int32>): Task<int32> { const g = move((): int32 => k); const a = await w(); return a + g(); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [8], "gives": 9 }]
         },
         {
           "name": "function-across-await-2",
