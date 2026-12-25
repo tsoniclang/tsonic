@@ -189,7 +189,6 @@ export class Locals {
     // The first input behind the receiver.
     first(): uint32 { return this.receivers; }
     // The names after these belong to the body itself.
-    outerCount(): uint32 { return rowCount(this.outsides); }
     count(): uint32 { return this.rows.count(); }
     at(id: LocalId): Local { return this.rows.at(id); }
 }

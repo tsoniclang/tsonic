@@ -43,8 +43,6 @@ export class Builder {
         return id;
     }
 
-    inputCount(): uint32 { return this.inputs.count(); }
-
     local(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName, scope: ScopeId, mutable: boolean): SlotId {
         return this.rows.slots.add(new Slot(mutable ? localSlot : constantSlot, type, content, name, scope));
     }

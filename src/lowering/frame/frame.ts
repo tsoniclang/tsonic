@@ -120,9 +120,8 @@ export class Frame {
     private indices: PairIndex;
     private steps: IdList<Step>;
     builder: Builder;
-    // The parameters and the names of this body. The names from outside have no slot here, only the places that are captured.
-    private locals: IdList<Slot>;
-    private outer: uint32;
+    // One plus the slot at each typed local. An outer name or an omitted declaration has no slot here.
+    private locals: Uint32Vector;
     private captures: PairIndex;
     private readonly around: borrow<Surroundings, around>;
     readonly fragment: boolean;
@@ -142,12 +141,12 @@ export class Frame {
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
         let builder = new Builder();
-        let locals = new IdList<Slot>();
+        let locals = new Uint32Vector(0xffff_ffff);
         if (is<TypedBody>(body)) {
             for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
                 const input = body.rows.locals.at(new Id<Local>(i));
                 const role = body.rows.locals.isOmitted(new Id<Local>(i)) ? roleOmitted : roleWritten;
-                locals.append(builder.input(input.type, input.content, slotName(input, role)));
+                locals.append(builder.input(input.type, input.content, slotName(input, role)).position + 1);
             }
         }
         const output = is<BodyResult>(body) ? body : body.result;
@@ -166,7 +165,6 @@ export class Frame {
             captures.insert(input.region.position, 0, slot.position);
         }
         this.captures = move(captures);
-        this.outer = is<TypedBody>(body) ? body.rows.locals.outerCount() : 0;
         let blocks = createList<PendingBlock>();
         appendRow(blocks, new PendingBlock(builder.root, null));
         this.blocks = move(blocks);
@@ -230,23 +228,23 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
-        if (this.locals.count() + this.outer !== id.position) throw new Error("Unexpected order of local declarations");
+        if (id.position < this.locals.count()) throw new Error("Unexpected order of local declarations");
         const inner = this.scope();
-        if (local.name === null) {
-            this.locals.append(this.builder.loan(local.type, local.content, inner));
-            return;
-        }
         const scope = this.naming ?? inner;
-        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable));
+        const slot = local.name === null ? this.builder.loan(local.type, local.content, inner)
+            : this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable);
+        this.locals.extend(id.position);
+        this.locals.append(slot.position + 1);
     }
 
     slot(local: LocalId): SlotId {
-        const inputs = this.builder.inputCount();
-        return this.locals.at(local.position < inputs ? local.position : local.position - this.outer);
+        const entry = this.locals.at(local.position);
+        if (entry === 0) throw new Error("Expected a local of this body with a slot");
+        return new Id<Slot>(entry - 1);
     }
 
     // From here on the name means this slot, and not the input.
-    replace(this: mut<Frame>, input: LocalId, slot: SlotId): void { this.locals.replace(input.position, slot); }
+    replace(this: mut<Frame>, input: LocalId, slot: SlotId): void { this.locals.replace(input.position, slot.position + 1); }
 
     // The names of the pattern belong to the scope that is open now. Everything else ends with the pattern.
     beginPattern(this: mut<Frame>): void {
