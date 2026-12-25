@@ -479,6 +479,20 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A type parameter in a code string cannot shadow a built-in type",
+      "cases": [
+        {
+          "name": "code-parameter-shadows-string",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"<string>(x)=>x\",types:[ref(ast<int32[]>())]});return 1;}"
+          ],
+          "refused": [{"code": "CODE05", "at": "code", "start": 136, "end": 140, "text": {"at": "string", "start": 1, "end": 7}}]
+        }
+      ]
     }
   ]
 }

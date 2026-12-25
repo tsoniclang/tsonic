@@ -455,6 +455,16 @@
           "calls": [{"call": "run", "with": [4], "gives": 4}, {"call": "run", "with": [9], "gives": 9}]
         }
       ]
+    },
+    {
+      "rule": "A class with a drop hook cannot claim Copyable",
+      "cases": [
+        {
+          "name": "copyable-class-with-drop-receiver",
+          "source": "class A implements Copyable { @drop end(this: mut<A>): void {} } export function main(): void {}",
+          "refused": [{"code": "CAP02", "at": "Copyable", "start": 19, "end": 27, "related": [{"at": "@drop", "start": 30, "end": 35}]}]
+        }
+      ]
     }
   ]
 }

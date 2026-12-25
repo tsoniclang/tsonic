@@ -267,6 +267,97 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Shrinking a list keeps the prefix and growing it gives each new element a separate copy of the fill value",
+      "cases": [
+        {
+          "name": "resize-shrink-primitive-list",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    let list: int32[] = [1, 2, 3, 4];",
+            "    list.resize(2, 9);",
+            "    return `${list.count}:${list[0]},${list[1]}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "2:1,2"}]
+        },
+        {
+          "name": "resize-grow-copyable-independent-copies",
+          "library": true,
+          "source": [
+            "class Cell implements Copyable {",
+            "    x: int32;",
+            "    constructor(x: int32) { this.x = x; }",
+            "}",
+            "export function run(): string {",
+            "    let list: Cell[] = [new Cell(2)];",
+            "    const seed = new Cell(1);",
+            "    list.resize(3, seed);",
+            "    list[1].x = 9;",
+            "    return `${list.count}:${list[0].x},${list[1].x},${list[2].x}:${seed.x}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "3:2,9,1:1"}]
+        }
+      ]
+    },
+    {
+      "rule": "A byte list preserves the order of surviving elements and uses the new fill value after shrinking or clearing",
+      "cases": [
+        {
+          "name": "packed-bytes-remove-updates-content-and-count",
+          "library": true,
+          "source": [
+            "export function run(index: uint32): string {",
+            "    let a: uint8[] = [10, 20, 30, 40];",
+            "    const removed = a.remove(index);",
+            "    return `${removed}:${a.count}:${a[0]},${a[1]},${a[2]}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": "10:3:20,30,40"},
+            {"call": "run", "with": [1], "gives": "20:3:10,30,40"},
+            {"call": "run", "with": [3], "gives": "40:3:10,20,30"},
+            {"call": "run", "with": [4], "throws": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "packed-bytes-clear-empties-and-allows-new-content",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    let a: uint8[] = [9, 8, 7, 6];",
+            "    a.clear();",
+            "    const after = a.count;",
+            "    a.add(5);",
+            "    return `${after}:${a.count}:${a[0]}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "0:1:5"}]
+        },
+        {
+          "name": "packed-bytes-resize-grows-and-shrinks-with-fill",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    let a: uint8[] = [4, 5, 6];",
+            "    a.resize(5, 7);",
+            "    const last = a[4];",
+            "    a.resize(2, 9);",
+            "    a.resize(4, 1);",
+            "    return `${last}:${a.count}:${a[0]},${a[1]},${a[2]},${a[3]}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "7:4:4,5,1,1"}]
+        }
+      ]
     }
   ]
 }

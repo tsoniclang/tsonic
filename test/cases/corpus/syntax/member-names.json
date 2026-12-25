@@ -75,6 +75,37 @@
           "refused": [{ "code": "SYN03", "at": "class", "start": 19, "end": 24 }]
         }
       ]
+    },
+    {
+      "rule": "A shorthand assignment in a record pattern has to name a binding",
+      "cases": [
+        {
+          "name": "parenthesized-record-destructuring-assignment-shorthand-reserved",
+          "source": "export function f(s: { default: int32 }): void {\n    ({ default } = s);\n}",
+          "library": true,
+          "refused": [{"code": "SYN05", "at": "default", "start": 56, "end": 63}]
+        }
+      ]
+    },
+    {
+      "rule": "A shorthand field in a record expression has to name a binding",
+      "cases": [
+        {
+          "name": "reserved-shorthand-field",
+          "source": "export function main(): void { const x = { default }; }",
+          "refused": [{"code": "SYN05", "at": "default", "start": 43, "end": 50}]
+        }
+      ]
+    },
+    {
+      "rule": "A built-in type name cannot be used as a type parameter",
+      "cases": [
+        {
+          "name": "builtin-type-parameter-name",
+          "source": "export function f<string>(): void {}\nexport function main(): void {}",
+          "refused": [{"code": "SYN05", "at": "string", "start": 18, "end": 24}]
+        }
+      ]
     }
   ]
 }

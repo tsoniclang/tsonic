@@ -353,6 +353,17 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "An explicit type argument at a call must have the arity of the type constructor parameter",
+      "cases": [
+        {
+          "name": "call-supplies-binary-class-for-unary-type-constructor",
+          "source": "class Pair<A, B> {} function use<F extends typefn<1>>(): void {} export function go(): void { use<Pair>(); }",
+          "library": true,
+          "refused": [{"code": "KIND02", "at": "Pair", "start": 98, "end": 102, "related": [{"at": "F extends typefn<1>", "start": 33, "end": 52}]}]
+        }
+      ]
     }
   ]
 }
