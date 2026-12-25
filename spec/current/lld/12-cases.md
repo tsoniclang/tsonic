@@ -15,6 +15,12 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/judge.mjs` | one case with one compiler: agrees, differs | |
+| `test/cases/programs/run.mjs` | complete applications from `test/programs/<name>`, arguments, expected streams and exits | native files and build flags |
+| `test/cases/command/cases.mjs` | the steps of a command case and their observations | the executable of a target |
+| `test/cases/command/tree.mjs` | names, contents and links of a folder | |
+| `test/cases/command/faults.mjs` | failures and interruption at a selected filesystem call, confined to the test folder | |
+| `test/cases/command/contract.mjs` | the invented target, recovery, limits and competing builds | package installation |
+| `test/cases/command/packages.mjs` | the steps for a new application and library with the actual command | files of the platform and the invocation of a built application |
 | `test/cases/generated/random.mjs` | the repeatable sequence of choices for release trees and output trees | the shape of a tree |
 | `test/cases/generated/releases.mjs` | the nested owners, their expected order of release and the last error | |
 | `test/cases/generated/chains.mjs` | long chains of owners and generated trees with their expected results | |
@@ -75,7 +81,7 @@ The 104 cases that depend on closing a suspended task use this import. Their exp
 
 ### Programs, generated sets and commands
 
-Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
+Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. The inputs in `test/programs/<name>` are the source files and `expected.txt`, with `error.txt` when an error is expected. The printing declaration in `test/programs/console.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. The models and generators of [section 5](#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
 
