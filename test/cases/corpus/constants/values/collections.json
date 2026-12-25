@@ -207,6 +207,22 @@
           "calls": [{"call": "run", "gives": 13}]
         }
       ]
+    },
+    {
+      "rule": "The zero of a nullable union is its null member, including an unlisted element of a filled constant array.",
+      "cases": [
+        {
+          "name": "test-an-unlisted-member",
+          "library": true,
+          "source": [
+            "const row = new (uint32 | null)[2]();",
+            "const absent = is<null>(row[1]);",
+            "export function run(): boolean { return absent && row[1] === null; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        }
+      ]
     }
   ]
 }

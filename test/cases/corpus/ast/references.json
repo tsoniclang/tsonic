@@ -31,6 +31,7 @@
         },
         {
           "name": "constructor-may-transform-the-input",
+          "cuts": ["evaluationBytes"],
           "library": true,
           "source": [
             "class Pair{n:int32;items:string[];extra:int32;private state:int32;constructor(items:owned<string[]>,n:int32){this.n=n+1;this.items=move(items);this.extra=7;this.state=8;}}",

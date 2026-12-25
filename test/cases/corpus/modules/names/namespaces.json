@@ -307,6 +307,31 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A namespace cannot be exported as a value. A missing member in an incomplete file has no finding of its own.",
+      "cases": [
+        {
+          "name": "forward-a-namespace",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "app/entry.ts", "text": "import * as tools from \"./tools.ts\";\nexport { tools };"},
+            {"instance": "app", "module": "tools", "logical": "tools.ts", "path": "app/tools.ts", "text": "export function read(): void {}"}
+          ],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "BODY05", "at": "tools", "start": 46, "end": 51, "related": [{"at": "tools", "start": 12, "end": 17}]}]
+        },
+        {
+          "name": "member-of-an-incomplete-module",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "app/entry.ts", "text": "import * as tools from \"./tools.ts\";\nexport function run(): void { tools.missing(); }"},
+            {"instance": "app", "module": "tools", "logical": "tools.ts", "path": "app/tools.ts", "text": "export function read(): string { return \"\\d\"; }"}
+          ],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "SYN11", "module": ["app", "tools"], "at": "\\d", "start": 41, "end": 43}]
+        }
+      ]
     }
   ]
 }

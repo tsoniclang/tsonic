@@ -399,6 +399,79 @@
           "refused": [{ "code": "BIND04", "at": "now", "start": 65, "end": 68 }]
         }
       ]
+    },
+    {
+      "rule": "A file can forward an ambient name. A declaration in the file wins even when the ambient module forwards that declaration back.",
+      "cases": [
+        {
+          "name": "local-declaration-first-package",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "app/entry.ts", "text": "function now(): int32 { return 1; }\nexport { now };"},
+            {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["app", "entry"]],
+          "maps": [["app", "g", ["lib", "g"]], ["lib", "back", ["app", "entry"]]],
+          "ambient": {"app": ["g"]},
+          "accepted": ["now"],
+          "calls": [{"call": "now", "gives": 1}]
+        },
+        {
+          "name": "local-declaration-last-package",
+          "library": true,
+          "modules": [
+            {"instance": "client", "module": "entry", "logical": "entry.ts", "path": "client/entry.ts", "text": "function now(): int32 { return 1; }\nexport { now };"},
+            {"instance": "ambient", "module": "g", "logical": "g.ts", "path": "ambient/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["client", "entry"]],
+          "maps": [["client", "g", ["ambient", "g"]], ["ambient", "back", ["client", "entry"]]],
+          "ambient": {"client": ["g"]},
+          "accepted": ["now"],
+          "calls": [{"call": "now", "gives": 1}]
+        },
+        {
+          "name": "ambient-name-waits-for-an-export-list",
+          "library": true,
+          "modules": [
+            {"instance": "client", "module": "entry", "logical": "entry.ts", "path": "client/entry.ts", "text": "export const value: int32 = 7;\nexport { now };"},
+            {"instance": "ambient", "module": "g", "logical": "g.ts", "path": "ambient/g.ts", "text": "import { value } from \"back\";\nfunction now(): int32 { return value; }\nexport { now };"}
+          ],
+          "roots": [["client", "entry"]],
+          "maps": [["client", "g", ["ambient", "g"]], ["ambient", "back", ["client", "entry"]]],
+          "ambient": {"client": ["g"]},
+          "accepted": ["now"],
+          "calls": [{"call": "now", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "An ambient name that comes back to the same export is a cycle. The related place is the first binding on the active path.",
+      "cases": [
+        {
+          "name": "cycle-via-ambient-name",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "app/entry.ts", "text": "export { now };"},
+            {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["app", "entry"]],
+          "maps": [["app", "g", ["lib", "g"]], ["lib", "back", ["app", "entry"]]],
+          "ambient": {"app": ["g"]},
+          "refused": [{"code": "LINK04", "module": ["app", "entry"], "at": "now", "start": 9, "end": 12, "related": [{"module": ["lib", "g"], "at": "now", "start": 9, "end": 12}]}]
+        },
+        {
+          "name": "cycle-via-written-path",
+          "library": true,
+          "modules": [
+            {"instance": "client", "module": "entry", "logical": "entry.ts", "path": "client/entry.ts", "text": "export { now };"},
+            {"instance": "ambient", "module": "g", "logical": "g.ts", "path": "ambient/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["client", "entry"]],
+          "maps": [["client", "g", ["ambient", "g"]], ["ambient", "back", ["client", "entry"]]],
+          "ambient": {"client": ["g"]},
+          "refused": [{"code": "LINK04", "module": ["ambient", "g"], "at": "now", "start": 9, "end": 12, "related": [{"module": ["client", "entry"], "at": "now", "start": 9, "end": 12}]}]
+        }
+      ]
     }
   ]
 }
