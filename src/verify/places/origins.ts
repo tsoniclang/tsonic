@@ -81,14 +81,13 @@ export class Origins {
 // What the caller has provided behind an input.
 function provided(ledger: mut<Ledger>, input: SlotId, source: uint32 | null): RegionId {
     const slot: Slot = ledger.body.rows.slots.at(input);
-    const base = ledger.storage.slot(input);
-    if (slot.content.owned()) {
-        const cell = source === null ? base : ledger.storage.position(base, slot.type, source);
-        return ledger.storage.target(cell);
+    let value = ledger.storage.slot(input);
+    if (!slot.content.owned()) {
+        const own = ledger.storage.cell(value);
+        value = ledger.storage.target(own);
+        ledger.storage.typed(value, slot.type);
     }
-    const own = ledger.storage.cell(base);
-    const value = ledger.storage.target(own);
-    ledger.storage.typed(value, slot.type);
+    // An owned input supplies only a loan carried at a position within it.
     if (source === null) return value;
     const cell = ledger.storage.position(value, slot.type, source);
     return ledger.storage.target(cell);

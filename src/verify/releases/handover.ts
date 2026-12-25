@@ -68,7 +68,7 @@ class Exposure {
         const type = ledger.storage.typeOf(region);
         if (type === null) {
             // Loans of several types are behind it.
-            if (!ledger.storage.regions.at(region).refers() || !ledger.storage.behind(region)) return;
+            if (!ledger.storage.regions.at(region).refers()) return;
             const target = ledger.storage.target(region);
             if (first === null && !this.nested(ledger, region)) this.add(partBehind, target);
             return;

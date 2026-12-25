@@ -162,14 +162,12 @@ function asked(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, row:
     }
 }
 
-// A sequence keeps everything that it was called with, from its start on.
+// Start runs once before the statements. A sequence keeps every input, all of them owned.
 export function started(handover: mut<Handover>, ledger: mut<Ledger>, operation: OperationId): void {
-    if (!handover.active || !handover.first(operation)) return;
     const body: borrow<Body> = ledger.body;
     for (let position: uint32 = 0; position < body.inputs.count; position += 1) {
         const id = body.rows.pool.at(body.inputs, position);
         const slot: Slot = body.rows.slots.at(id);
-        if (!slot.content.owned()) continue;
         if (handover.keepsInput(ledger.evidence, position, slot.type)) continue;
         const site = declared(ledger, id, ledger.evidence.routine());
         handover.refuse(null, operation, Misuse.plain(issueORIGIN02, site, spanOf(ledger, operation)));
