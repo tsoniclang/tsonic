@@ -474,6 +474,23 @@
       "rule": "A deep expression in a selected branch evaluates only its own calls, in order",
       "cases": [
         {
+          "name": "an-owner-gets-a-name-at-the-end-of-a-branch",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function step(value: owned<Item>): Item { value.n += 1; return move(value); }",
+            "export function run(flag: boolean, seed: int32): int32 {",
+            "    const result = flag ? step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(new Item(seed)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) : new Item(17);",
+            "    return result.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true, 2], "gives": 99 },
+            { "call": "run", "with": [false, 2], "gives": 17 }
+          ]
+        },
+        {
           "name": "a-constant-test-at-the-end-of-a-choice",
           "source": [
             "export function run(first: boolean): int32 {",
