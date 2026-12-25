@@ -73,11 +73,14 @@ function placed(rows: BodyRows): boolean {
 }
 
 // For a body that was just written. Only a declared name can be idle there, with the rows for it. It reserves nothing.
-export function withoutIdleNames(body: owned<Body>): Body { return placed(body.rows) ? move(body) : withoutIdleRows(move(body)); }
-
-// Keeps all operations. Closing a body replaces some of its rows.
-export function withoutIdleRows(body: owned<Body>): Body {
+export function withoutIdleNames(body: owned<Body>): Body {
+    if (placed(body.rows)) return move(body);
     const all = allOf(body);
-    const uses = new Uses(body, all);
-    return complete(uses) ? move(body) : tidy(body, all, uses);
+    return withoutIdleRows(move(body), all);
+}
+
+// Closing a body can leave rows idle, including transfers of a result that has become void.
+export function withoutIdleRows(body: owned<Body>, kept: Kept): Body {
+    const uses = new Uses(body, kept);
+    return kept.count === body.rows.operations.count() && complete(uses) ? move(body) : tidy(body, kept, uses);
 }
