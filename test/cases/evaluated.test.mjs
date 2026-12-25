@@ -175,6 +175,7 @@ const left = [
         "concurrency/sequences/close-at-yield:generator-consumes-input-and-releases-on-close-paths",
         "concurrency/sequences/close-at-yield:closed-guard-precedes-yield-and-reacquires",
         "concurrency/sequences/close-at-yield:generator-close-unwinds-entered-scopes-in-order",
+        "concurrency/sequences/close-at-yield:finalizer-continue-never-step-handled-by-catch",
         "closures/callbacks/storage-substitutions:pass-a-sequence-through-both-callbacks",
         "closures/callbacks/views:pass-a-sequence-of-views-through-both-callbacks",
         "concurrency/threads/transfer:sequence-starts-on-demand",
