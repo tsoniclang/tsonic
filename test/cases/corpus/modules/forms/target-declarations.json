@@ -156,7 +156,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "class-under-the-same-other-name",
@@ -166,7 +166,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "class T { constructor() {} } export { T as S };" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "function-and-constant-from-another-module",
@@ -214,7 +214,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "class-that-both-pass-on",
@@ -225,7 +225,7 @@
             { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts", "text": "export class S { constructor() {} }" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "target-declares-class",

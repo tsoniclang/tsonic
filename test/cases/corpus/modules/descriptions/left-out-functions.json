@@ -477,7 +477,7 @@
             { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "one-that-is-not-named",
@@ -519,7 +519,7 @@
             { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function a(x: int32): void;"], "named": [{ "id": "a", "name": "a( boolean )", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "a(int32)", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }] }
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "overload-without-types",

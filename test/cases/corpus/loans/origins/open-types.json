@@ -30,7 +30,7 @@
             "export function run<T>(t: mut<T>, g: owned<(t: mut<T>) => mut<V, t>>): void { g(t).f = () => 7; }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "goes-on-in-a-result-of-the-same-type",
@@ -82,7 +82,7 @@
             "export function run<S extends Copyable, T extends Copyable>(t: owned<T>, s: owned<S>, g: (t: mut<T>) => mut<V, t>, to: (t: owned<T>) => S): void { let x = move(s); { const n = new Shared<int32>(1); let y = move(t); g(y).f = new View(n); x = to(move(y)); } const z = move(x); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "a-result-made-from-a-loan-is-a-number",
@@ -156,7 +156,7 @@
             "export function put<T>(to: mut<T[]>, t: owned<T>): void { to.add(move(t)); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "a-loan-for-a-list-of-the-caller",
@@ -178,7 +178,7 @@
             "export function run<T extends Copyable>(): void { pass<T>(async (t) => { await go(); return move(t); }); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "generic-put-array-output",

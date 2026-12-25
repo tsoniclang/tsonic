@@ -8,7 +8,7 @@
           "library": true,
           "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "class Local {}"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "class Common { static readonly size: uint32 = 2; }", "form": true}],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "explicit-and-computed",

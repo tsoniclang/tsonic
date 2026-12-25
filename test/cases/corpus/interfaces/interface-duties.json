@@ -269,7 +269,7 @@
             "export function f<T>(t: owned<W<T>>): Named { return move(t); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "interface-of-generic-class-3",

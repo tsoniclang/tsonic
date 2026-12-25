@@ -208,7 +208,7 @@
             "export function f<T>(a: owned<Shared<T>>, b: owned<Weak<T>>, c: owned<Mutex<T>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "finish-in-shared-storage-8",
@@ -225,7 +225,7 @@
             "export function f<T>(t: owned<T>): Shared<T> { return new Shared<T>(move(t)); }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         }
       ]
     },
@@ -238,7 +238,7 @@
             "export function f<T>(n: owned<Task<T>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "unfinished-result-2",
@@ -246,7 +246,7 @@
             "export function f<T>(n: owned<Sequence<T>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "unfinished-result-3",
@@ -277,7 +277,7 @@
             "export function f<T>(n: owned<W<Task<T>>>): void { }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "unfinished-result-6",
