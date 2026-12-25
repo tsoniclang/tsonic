@@ -90,7 +90,7 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 
 ## 4. Order and flow
 
-A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/values/peers. It carries the default floating or integer domain of unresolved inputs. It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
+A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/values/peers. It carries the default floating or integer domain of unresolved inputs. A literal that fits several alternatives of the expected union gives NUM02 unless one of them is its default type (`int32` for an integer, `float64` for a floating literal). It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
 
 The declaration is already part of the checking context.
 
