@@ -91,6 +91,7 @@ A rule about the description itself has to give its own modules, declarations, s
 | Operation | Contract |
 | --- | --- |
 | `size`, `mode`, `stop` | Count the characters of an ASCII input. A read mode gives 1 and a write mode 2. The last operation throws the error “stop”. |
+| `join` | Join the texts of the rest input in order with a slash between adjacent texts. An empty input gives the empty text. |
 | `same`, `first` | Return the input, or the first of two inputs. Preserve the caller's loans. |
 | `invoke`, `twice`, `each`, `map` | Call an owned function once, a mutable one twice in succession, each of a list once, or map a slice in order. |
 | `consumer`, `nested`, `forward`, `laterCall` | Return a function that calls its last argument. The nested form calls the outer argument before it returns the inner function. The delayed form calls the original argument only when its result is called. |
