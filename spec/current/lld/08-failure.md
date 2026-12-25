@@ -168,7 +168,7 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 
     try { try { } finally { return a(); } } finally { while (true) { try { return b(); } finally { break; } } }
 
-- In a constructor every return names the slot of the object under construction, also inside of a finalizer.
+- In a constructor every return names the slot of the object under construction, also inside of a finalizer. A plain `return;` ends construction along that path. `typing/bodies/check` reports FIELD07 at the expression of a return with a value, including `this`. A constructor returns the object it builds. Use a function to choose another object. An arrow inside a constructor has its own result.
 - A `return` without a value names null. If the result of the body is `void` only because a finalizer replaces the others, those with a value still name their slots.
 - **For a target.** A value that waits in a result slot can be replaced, and the slot can have another type than the result of the body. So a target keeps it in storage of the type of the slot. It writes to the place that the caller has given for a result, or returns natively, on the edge that really leaves the body, after every finalizer and cleanup on the way. It may write to that place earlier where neither the program nor the caller can see it: no path replaces the value afterwards, nothing on the way out reads the place, and the caller does not look at it after a failure. Result slots can have one number in the graph of loans. That says nothing about shared storage.
 - If the path ends in the value of a return, as in `return stop(x)` and `return 1 + stop(x)`, there is no `Leave`, and the return needs no slot.
