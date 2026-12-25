@@ -192,7 +192,7 @@ A group with several modules has a folder for each. Paths below are relative to 
 | --- | --- |
 | `arrays/index` | `evaluation.json`, `grants.json`, `reads.json`, `storage.json` |
 | `closures/arrows` | `context.json`, `control.json`, `cuts.json`, `grants.json`, `inputs.json`, `instances.json`, `lexical.json`, `sizes.json`, `unions.json` |
-| `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `retention.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
+| `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `persistent.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
 | `closures/calls` | `arguments.json`, `callables.json`, `changing-functions.json`, `contextual-calls.json`, `function-ends.json`, `inferred-results.json` |
 | `closures/captures` | `enclosing-constants.json`, `iteration-counters.json`, `lifetimes.json`, `moving-copies.json`, `request-captures.json`, `variables.json` |
 | `concurrency/async` | `arrows.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json` |
