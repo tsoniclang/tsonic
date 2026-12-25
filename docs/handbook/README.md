@@ -180,6 +180,16 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Building and running a program](command-line/build.md)
 - [Reading a compiler limit report](command-line/limits.md)
 
+### Worked projects
+
+- [Count words in files](projects/word-count.md)
+- [A calculator with a parser](projects/calculator.md)
+- [A cache with a fixed size](projects/cache.md)
+- [Read an application configuration](projects/configuration.md)
+- [Multiply matrices with checked sizes](projects/matrix.md)
+- [A web server that counts lines](projects/server.md)
+- [Build a query from an arrow function](projects/query.md)
+
 ### Reference
 
 - [List of types](reference/types.md)
