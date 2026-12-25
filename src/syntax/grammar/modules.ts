@@ -166,6 +166,7 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     }
     const data = moduleList(new Children(events, 0), form, path, star && !imports(form));
     events.close(data, scanner.range(start, semicolon ? scanner.end() : end), 0);
+    // The builder can refuse a declaration when charging its header. A module list paid above for all its nodes.
     if (!builder.appendItem(move(events), reports)) return false;
     return !semicolon || scanner.scan(reports);
 }

@@ -107,6 +107,7 @@ class Body {
         const group = this.scanner.kind().same(tokenLParen);
         if (!this.reports.admitNodes(chargeStatement, 3, this.scanner.span()) || (group && !this.next())) return false;
         if (!readPlaces(this.scanner, this.events, this.reports, depth, readValue)) return false;
+        // assignsParts saw the assignment after these brackets before readPlaces read the destinations.
         if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, this.reports, "Assign", "ExpressionStatement");
         if (!this.next() || !this.expression(depth)) return false;
         const data = write(new Children(this.events, mark.first), simpleAssignment);

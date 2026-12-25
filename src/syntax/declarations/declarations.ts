@@ -7,7 +7,7 @@ import { Members, Opening } from "./members.js";
 import { issueBIND01, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeClass, chargeModule, chargeType } from "../../diagnostics/dimensions.js";
 import { tokenAssign, tokenAt, tokenComma, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
-    tokenOther, tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "../tokens/terminals.js";
+    tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "../tokens/terminals.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import { SourceCursor } from "../../source/cursor.js";
@@ -208,6 +208,8 @@ class Parser {
         return (external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
     }
 
+    // A closing brace can still be followed by the path of an import or export.
+    // Resume only at a declaration start or after a top-level semicolon.
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
         this.scanner.leaveTemplates();
         let depth = this.scanner.braces;
@@ -215,22 +217,14 @@ class Parser {
         while (true) {
             skim.pass(this.scanner);
             const kind = this.scanner.kind();
-            if (kind.same(tokenEnd) || kind.same(tokenOther)) return false;
+            if (kind.same(tokenEnd)) return false;
             if (depth === 0 && (keyword(this.scanner, "const") || kind.same(tokenExport) || kind.same(tokenFunction)
                 || keyword(this.scanner, "type")
                 || kind.same(tokenAt) || keyword(this.scanner, "async") || keyword(this.scanner, "declare")
                 || keyword(this.scanner, "import") || keyword(this.scanner, "class") || keyword(this.scanner, "interface"))) return true;
             if (depth === 0 && kind.same(tokenSemicolon)) return this.scanner.scan(reports);
             if (kind.same(tokenLBrace)) depth += 1;
-            if (kind.same(tokenRBrace)) {
-                if (depth > 0) depth -= 1;
-                if (depth === 0) {
-                    if (!this.scanner.scan(reports)) return false;
-                    // After the braces of a type or of parts, the head of the declaration goes on.
-                    if (word(this.scanner.kind()) || this.scanner.kind().same(tokenEnd)) return true;
-                    continue;
-                }
-            }
+            if (kind.same(tokenRBrace) && depth > 0) depth -= 1;
             if (!this.scanner.scan(reports)) return false;
         }
     }

@@ -317,7 +317,7 @@
             }
           ],
           "roots": [["app", "main"]],
-          "refused": [{"code": "SYN03", "at": "as", "start": 23, "end": 25}, {"code": "SYN06", "at": "from", "start": 28, "end": 32}]
+          "refused": [{"code": "SYN03", "at": "as", "start": 23, "end": 25}]
         }
       ]
     }

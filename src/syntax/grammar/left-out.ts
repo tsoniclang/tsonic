@@ -36,10 +36,10 @@ function ofOperator(scanner: Scanner): string | null {
 }
 
 // Signs that are read as one token and have no meaning.
-function ofSign(scanner: Scanner): string | null {
+function ofSign(scanner: Scanner, production: Production): string | null {
     if (scanner.wordIs("==")) return "Write ===. Both sides have the same type.";
     if (scanner.wordIs("!=")) return "Write !==. Both sides have the same type.";
-    return scanner.wordIs("#") ? "Write private before the name." : null;
+    return production === "Class" && scanner.wordIs("#") ? "Write private before the name." : null;
 }
 
 // An assignment in the place of a value.
@@ -48,7 +48,7 @@ function assigns(kind: Terminal): boolean { return assignment(kind) !== null || 
 // For a token that the grammar does not know at this place.
 export function refusedForm(scanner: Scanner, production: Production): string | null {
     const kind = scanner.kind();
-    if (kind.same(tokenOther)) return ofSign(scanner);
+    if (kind.same(tokenOther)) return ofSign(scanner, production);
     if (kind.same(tokenPower)) return "Say what the sign belongs to: (-a) ** b, or -(a ** b).";
     if (production === "Declaration") {
         if (scanner.wordIs("default")) return noDefault;
