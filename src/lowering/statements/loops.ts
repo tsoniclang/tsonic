@@ -2,7 +2,7 @@ import { Block } from "../../core/storage/block.js";
 import { BreakExit, Choose, ContinueExit, Leave, Scope } from "../../core/operations/control.js";
 import type { LoopId } from "../../core/storage/marks.js";
 import { Origin, roleCondition, roleWritten } from "../../core/storage/origin.js";
-import { Error, type mut, type uint32 } from "../../platform/core.js";
+import type { mut, uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import type { ExpressionId } from "../../typing/rows/expressions.js";
@@ -30,7 +30,6 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
 
 export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {
     const loop = frame.loopBehind(passed);
-    if (loop === null) throw new Error("Jump outside checked loop");
     const origin = new Origin(node, roleWritten);
     if (breaking) frame.emit(origin, new Leave(new BreakExit(loop)));
     else frame.emit(origin, new Leave(new ContinueExit(loop)));

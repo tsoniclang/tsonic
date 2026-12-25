@@ -10,12 +10,12 @@ import { type borrow, Error, is, type mut, type uint32 } from "../../platform/co
 import { kindList } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type Fault, faultBounds } from "../../types/domains/operators.js";
-import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { isUnion, zeroOf } from "../state/constants.js";
 import { countAt, location } from "./lists.js";
-import { give, lentConstant, scalarAt, take } from "../state/location.js";
+import { give, scalarAt, take, takeLoan } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
 import { Cell, type ObjectId, ObjectMark, plainCell, SlicePlace } from "../state/value.js";
@@ -109,11 +109,9 @@ class Elements {
 }
 
 // Two views of the same elements.
-function split(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Split): Fault | null {
+function split(machine: mut<Machine>, source: Source, code: Verified, operation: Split): Fault | null {
     const at = scalarAt(machine, source, code, operation.at).bits.low;
-    const cell = lentConstant(operation.source, readPassing) ?? take(machine, source, account, code, operation.source);
-    if (cell === null) return null;
-    const place = location(cell);
+    const place = location(takeLoan(machine, code, operation.source));
     const count = countAt(machine, source, place);
     if (at > count) {
         if (!operation.fails) throw new Error("A split has failed that cannot fail");
@@ -128,7 +126,7 @@ function split(machine: mut<Machine>, source: Source, account: mut<Account>, cod
 
 // Takes the value and fills the slots of its parts.
 export function divide(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Parts): Fault | null {
-    if (is<Split>(operation)) return split(machine, source, account, code, operation);
+    if (is<Split>(operation)) return split(machine, source, code, operation);
     const value = partsOf(operation);
     const cell = take(machine, source, account, code, value);
     if (cell === null) return null;

@@ -32,6 +32,7 @@ function intern(tree: mut<FileTree>, event: Completion): Production | null {
     const span = event.span;
     const word = data.decoded ?? tree.source.text().slice(span.start(), span.end());
     if (word === null) throw new Error("Name outside source");
+    // Every distinct word already has an admitted node. Report a storage limit if the table cannot grow.
     const index = tree.words.intern(word);
     return index === null ? null : new Identifier(data.role, new Id<string>(index));
 }

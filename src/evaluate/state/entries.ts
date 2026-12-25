@@ -58,6 +58,7 @@ export class Entries {
         this.counts.replace(counted, count + 1);
     }
 
+    // The caller has found this key, or selected the live entry while clearing the map.
     remove(this: mut<Entries>, map: ObjectId, key: Value): void {
         const number = this.known(key);
         const row = number === null ? null : this.rows.lookup(map.position, number);

@@ -15,7 +15,7 @@ import { Breaking, Calling, Departure, Draining, Failing, Hooked, InBody, InChoi
 import { close, resultCell } from "./call.js";
 import { booleanAt } from "../operations/compute.js";
 import { codeOf } from "../state/frame.js";
-import { give, take } from "../state/location.js";
+import { give, takeFlat } from "../state/location.js";
 import { shrink } from "../operations/lists.js";
 import type { Machine } from "../state/machine.js";
 import { Escaped, type Outcome, Produced } from "../state/outcome.js";
@@ -50,9 +50,7 @@ function leave(machine: mut<Machine>, source: Source, account: mut<Account>, ope
         machine.departure = new Departure(edge, exit);
         return;
     }
-    const cell = take(machine, source, account, code, exit.error);
-    if (cell === null) return;
-    const value = cell.value;
+    const value = takeFlat(machine, source, code, exit.error);
     if (!is<ErrorValue>(value)) throw new Error("Expected an error");
     const error = thrown(machine, source, account, value);
     if (error === null) return;
@@ -283,16 +281,19 @@ function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>,
     return null;
 }
 
-function handlerOf(protect: Protect): Block | null {
+// Only a present handler gives an InHandler.
+function handlerOf(protect: Protect): Block {
     const handler = protect.handler;
-    return handler === null ? null : handler.body;
+    if (handler === null) throw new Error("InHandler requires a handler");
+    return handler.body;
 }
 
 // The only operation of a protected region.
 function scopeIn(code: Verified, region: Block): ScopeId {
     const id = last(code.body, region);
-    const operation = id === null ? null : code.body.rows.operations.at(id).operation;
-    if (operation === null || !is<Scope>(operation)) throw new Error("A protected region without a scope");
+    if (id === null) throw new Error("Empty protected region");
+    const operation = code.body.rows.operations.at(id).operation;
+    if (!is<Scope>(operation)) throw new Error("A protected region without a scope");
     return operation.mark;
 }
 

@@ -238,7 +238,7 @@ export class Syntax {
         return move(result);
     }
 
-    // The file in force for a file for all targets.
+    // Each common form was paired at admission with the file in force for its module.
     inForce(form: uint32): uint32 {
         const module = this.file(form).parsed.unit().inForce();
         const position = module === null ? null : this.places.lookup(module.position, 0);

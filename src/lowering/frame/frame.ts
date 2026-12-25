@@ -215,17 +215,18 @@ export class Frame {
     loop(): LoopId | null { return rowAt(this.blocks, rowCount(this.blocks) - 1).loop; }
 
     // The loop around this number of loops.
-    loopBehind(passed: uint32): LoopId | null {
-        let current = this.loop();
+    loopBehind(passed: uint32): LoopId {
+        let inner: LoopId | null = null;
         let left = passed;
-        for (let i = rowCount(this.blocks); i > 0 && left !== 0; i -= 1) {
-            const outer = rowAt(this.blocks, i - 1).loop;
-            if (outer === null || current === null) return null;
-            if (outer.same(current)) continue;
-            current = outer;
+        for (let i = rowCount(this.blocks); i > 0; i -= 1) {
+            const loop = rowAt(this.blocks, i - 1).loop;
+            if (loop === null) break;
+            if (inner !== null && inner.same(loop)) continue;
+            if (left === 0) return loop;
+            inner = loop;
             left -= 1;
         }
-        return left === 0 ? current : null;
+        throw new Error("Jump outside checked loop");
     }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {

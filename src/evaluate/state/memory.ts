@@ -227,7 +227,8 @@ function ascending(positions: Uint32Vector): Uint32Vector {
     const order = new OrderedPositions(positions.count(), (left, right) => {
         const first = positions.at(left);
         const second = positions.at(right);
-        return first === second ? 0 : first < second ? -1 : 1;
+        // Each written position occurs once and the two runs of the merge are disjoint.
+        return first < second ? -1 : 1;
     });
     let result = new Uint32Vector(0xffff_ffff);
     for (let index: uint32 = 0; index < order.count(); index += 1) result.append(positions.at(order.at(index)));

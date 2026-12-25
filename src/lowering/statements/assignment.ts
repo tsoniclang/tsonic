@@ -21,7 +21,7 @@ import { partsOf } from "../calls/joining.js";
 import { pinParent, unpin } from "../places/pins.js";
 import { projected, through } from "../places/places.js";
 import { test, widen } from "../places/unions.js";
-import { deliver, read } from "../places/transfers.js";
+import { deliverSlot, read } from "../places/transfers.js";
 import { operand } from "../values/values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
@@ -122,8 +122,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const mode = frame.targets.access(call.target, 0);
     const copied = rows.copies(rows.argument(call.first, 0));
     const previous = read(frame, target.node, held, copied ? ownedPassing : mode);
-    const lent = deliver(frame, target.node, previous, mode);
-    if (lent === null) return;
+    const lent = deliverSlot(frame, target.node, previous, mode);
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
     if (value !== null) frame.emit(origin, new Write(held, value, null));
