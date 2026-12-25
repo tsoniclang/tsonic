@@ -1,6 +1,50 @@
 {
   "rules": [
     {
+      "rule": "a failed import prevents evaluation of its users and preserves independent findings",
+      "cases": [
+        {
+          "name": "missing-module-in-inferred-result",
+          "source": [
+            "import { amount } from \"./math.js\";",
+            "const total = add(2);",
+            "function add(n: int32) { return amount; }"
+          ],
+          "library": true,
+          "refused": [{"code": "LINK01", "at": "\"./math.js\"", "start": 23, "end": 34}]
+        },
+        {
+          "name": "missing-export-in-closure-of-helper",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": [
+              "import { amount } from \"./math.js\";",
+              "const total = add();",
+              "function add(): int32 { const read = () => amount; return read(); }"
+            ]},
+            {"instance": "app", "module": "math.ts", "text": "export const other = 3;"}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "LINK03", "at": "amount", "start": 9, "end": 15}]
+        },
+        {
+          "name": "refused-export-in-nested-call",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": [
+              "import { amount } from \"./math.js\";",
+              "const total = add();",
+              "function add() { return read(); }",
+              "function read() { return amount; }"
+            ]},
+            {"instance": "app", "module": "math.ts", "text": "export const amount = missing;"}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "BIND04", "module": ["app", "math.ts"], "at": "missing", "start": 22, "end": 29}]
+        }
+      ]
+    },
+    {
       "rule": "a finding somewhere else leaves the values of the constants alone",
       "cases": [
         {

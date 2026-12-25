@@ -10,7 +10,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
 import { Quotations, type Quotes } from "../../types/formation/quotations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
-import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required, Joining,
+import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, Faulty, type Meaning, Required, Joining,
     type Lesson, ListValue, type RecordPart, type RecordSource, RecordValue, ResourceCall, type SourceField, TypedExpression, ValueCall, View } from "./expressions.js";
 import { type SharedMember, SharedName } from "./field-rows.js";
 import { Known } from "./known.js";
@@ -94,6 +94,8 @@ export class TypedRows {
     // Whether the body, or an arrow in it, reads a value that was not known yet.
     awaiting: boolean;
     hasRequests: boolean;
+    // A use of an already refused name need not add another finding.
+    private firstFault: ExpressionId | null;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -132,6 +134,7 @@ export class TypedRows {
         this.captures = createList<CapturedPlace>();
         this.awaiting = false;
         this.hasRequests = false;
+        this.firstFault = null;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
@@ -172,14 +175,18 @@ export class TypedRows {
         while (rowCount(this.captures) > mark.captures) popRow(this.captures);
         while (rowCount(this.requirements) > mark.requirements) popRow(this.requirements);
         this.known.rewind(mark.expressions, mark.known);
+        if (this.firstFault !== null && this.firstFault.position >= mark.expressions) this.firstFault = null;
         while (this.expressions.count() > mark.expressions) this.expressions.pop();
         this.locals.discardFrom(mark.locals, mark.declarations);
     }
+
+    faulty(): boolean { return this.firstFault !== null; }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
         if (is<Required>(meaning)) this.hasRequests = true;
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
+        if (is<Faulty>(meaning) && this.firstFault === null) this.firstFault = id;
         this.places.record(id, meaning);
         return id;
     }

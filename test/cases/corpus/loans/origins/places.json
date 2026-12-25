@@ -121,6 +121,15 @@
             "export function run(): C { let c = new C(); const n = new Shared<int32>(1); { let e: mut<In> = c.i; e.f = () => n.value; } return move(c); }"],
           "library": true,
           "refused": [{ "code":"ORIGIN02","at":"() => n.value","start":238,"end":251,"related":[{"at":"const n = new Shared<int32>(1);","start":176,"end":207}] }] },
+        { "name": "no-place-in-the-input-has-the-type-of-the-returned-loan",
+          "source": [
+            "class In { f: () => int32; constructor() { this.f = () => 1; } }",
+            "class C { i: int32[]; constructor() { this.i = []; } }",
+            "function at(c: mut<C>): mut<In> { throw new Error(\"no place\"); }",
+            "export function run(): C { let c = new C(); const n = new Shared<int32>(1); at(c).f = () => n.value; return move(c); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "no place"}] },
         { "name": "a-loan-from-a-call",
           "source": [
             "class In { f: () => int32; constructor() { this.f = () => 1; } }",

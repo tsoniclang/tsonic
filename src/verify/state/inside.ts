@@ -186,11 +186,6 @@ export function landings(storage: mut<Storage>, supports: mut<Supports>, held: L
         }
         search.follow(storage, supports, held, row);
     }
-    if (rowCount(result) === 0) {
-        // No type on the way has such a place, so the whole region stands for it.
-        const region = storage.inner(rowAt(search.rows, 0).region, type);
-        appendRow(result, new Reached(region, entry.way));
-    }
     storage.work += rowCount(search.rows);
     return move(result);
 }

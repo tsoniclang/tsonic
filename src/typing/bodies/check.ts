@@ -513,7 +513,7 @@ function resulting(context: mut<Context>, checker: Checker, body: NodeId, open: 
 function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null,
     reports: mut<Reports>): TypedBody | null {
     if (root === null || reports.stopped()) return null;
-    const clean = reports.findingCount() === checker.before;
+    const clean = !checker.rows.faulty() && reports.findingCount() === checker.before;
     if (!clean && !is<BodyResult>(checker.output)) return null;
     const open = context.exits.active && !(context.tried && avoidable(context, checker.rows, root));
     const doubted = context.flow.doubted(checker.rows);

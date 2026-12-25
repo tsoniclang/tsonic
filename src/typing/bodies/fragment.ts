@@ -79,10 +79,10 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     const pattern = data.name.of(node);
     if (hasParts(context.bindings.syntax(), pattern)) {
         const parts = record(context, rows, new Given(pattern, source, annotation, expected), reports);
-        return parts === null || reports.stopped() || reports.findingCount() !== before ? null : divided(move(rows), pattern, parts);
+        return parts === null || rows.faulty() || reports.stopped() || reports.findingCount() !== before ? null : divided(move(rows), pattern, parts);
     }
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
-    if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
+    if (id === null || rows.faulty()) return null;
     const type = expected ?? rows.expressions.at(id).type;
     if (context.headers.types().kind(type).same(kindVoid)) {
         const syntax = context.bindings.syntax();
@@ -148,7 +148,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) return null;
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
-    if (id === null || is<Faulty>(rows.expressions.at(id).meaning) || !rows.known.settled(id)) return null;
+    if (id === null || rows.faulty() || !rows.known.settled(id)) return null;
     const type = expected ?? rows.expressions.at(id).type;
     const types = context.headers.types();
     if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;
