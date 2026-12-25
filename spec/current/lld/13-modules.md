@@ -36,6 +36,7 @@ All languages share one folder. The files of a target stand beside the files tha
     package.json                only for JavaScript
     app.csproj                  only for .NET
     pixi.toml                   only for Mojo
+    recipe.yaml                 for building a conda package for Mojo
     Cargo.toml                  only for Rust
     src/
         main.ts
@@ -267,6 +268,8 @@ An import without an owner is LINK07 with the reason, for example "no installed 
 **One name, several libraries.** Everyone can publish a library with any name, also with one that another library has. The project decides by installing one of them. So a library for .NET and one for Mojo can both be `acme`, and somebody else can replace either. The code that imports `acme` does not change.
 
 **Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. A package that is written in Tsonic alone contains the same sources everywhere. One for a single target is only in the package manager of that platform. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
+
+**Installed packages on Mojo.** A library author uses `rattler-build` and `recipe.yaml` to make a conda package. The recipe supplies the dependencies for the package. It installs the source tree and `tsonic.json` under `share/tsonic/<package>`. A program lists its direct dependencies in `pixi.toml`. The target reads the installed names, versions and dependencies from the records in `conda-meta`. Building a program needs neither a recipe nor another platform's package metadata.
 
 **Installed packages on JavaScript.** The JavaScript backend reads the types of an installed npm package. A program can import the package directly. It can use every declaration that the reader can express in Tsonic. At the use of a declaration it cannot express, the compiler reports `LINK10` with the reason. A native file can wrap that operation. The name `fs` asks for the platform module. The name `node:fs` asks for a Tsonic library that supplies `node:`, normally `@tsonic/node-js`. The same distinction holds for all `node:` names.
 
