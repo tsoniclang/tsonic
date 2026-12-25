@@ -1,0 +1,146 @@
+{
+  "rules": [
+    {
+      "rule": "reading two copies of a readonly value preserves both coordinates",
+      "cases": [
+        {
+          "name": "readonly-point",
+          "source": [
+            "export class Point implements ImplicitlyCopyable { readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }",
+            "export class Two { readonly first: Point; readonly second: Point; constructor(first: Point, second: Point) { this.first = first; this.second = second; } }",
+            "export function twice(p: Point): Two { return new Two(p, p); }",
+            "export function sum(t: Two): int32 { return t.first.x * 1000 + t.first.y * 100 + t.second.x * 10 + t.second.y; }",
+            "export function run(): int32 { return sum(twice(new Point(1, 2))); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 1212}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the result of copying a point has its own fields",
+      "cases": [
+        {
+          "name": "local-point",
+          "source": [
+            "export class Point implements ImplicitlyCopyable { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }",
+            "function raise(p: mut<Point>): void { p.y += 1; }",
+            "export function raised(p: Point): int32 { let q = p; raise(q); return p.y * 10 + q.y; }",
+            "export function run(): int32[] {",
+            "    const p = new Point(1, 2);",
+            "    const n = raised(p);",
+            "    return [n, p.y];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": [23, 2]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "copying from a module constant preserves its stored fields",
+      "cases": [
+        {
+          "name": "module-points",
+          "source": [
+            "export class Fixed implements ImplicitlyCopyable { readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }",
+            "export class Point implements ImplicitlyCopyable { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }",
+            "class Forward {",
+            "    fixed(p: Fixed): Fixed { return p; }",
+            "    open(p: Point): Point { return p; }",
+            "}",
+            "const through = new Forward();",
+            "const fixed = new Fixed(1, 2);",
+            "const open = new Point(1, 2);",
+            "export function oneFixed(): Fixed { return fixed; }",
+            "export function otherFixed(p: Fixed): Fixed { return p.x === 1 ? fixed : p; }",
+            "export function viaFixed(): Fixed { return through.fixed(fixed); }",
+            "export function viaOpen(): Point { return through.open(open); }",
+            "export function oneOpen(): Point { return open; }",
+            "export function otherOpen(p: Point): Point { return p.x === 1 ? open : p; }",
+            "export function run(): int32[] {",
+            "    let first = oneOpen();",
+            "    let second = otherOpen(first);",
+            "    let third = viaOpen();",
+            "    first.y = 5;",
+            "    second.y = 7;",
+            "    third.y = 9;",
+            "    return [first.y, second.y, third.y, viaOpen().y, oneOpen().y, otherOpen(first).y, otherFixed(oneFixed()).y, viaFixed().y];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": [5, 7, 9, 2, 2, 2, 2, 2]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a readonly field still owns the copied value in it",
+      "cases": [
+        {
+          "name": "readonly-container",
+          "source": [
+            "export class Point implements ImplicitlyCopyable { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }",
+            "export class Line implements ImplicitlyCopyable { readonly from: Point; constructor(from: Point) { this.from = from; } }",
+            "export class Maybe implements ImplicitlyCopyable { readonly from: Point | null; constructor(from: Point | null) { this.from = from; } }",
+            "export function lines(l: Line): Line[2] { return [l, l]; }",
+            "export function maybes(m: Maybe): Maybe[2] { return [m, m]; }",
+            "export function run(): int32[] {",
+            "    let a = lines(new Line(new Point(1, 2)));",
+            "    a[0].from.y = 5;",
+            "    let b = maybes(new Maybe(new Point(1, 2)));",
+            "    if (b[0].from === null || b[1].from === null) return [];",
+            "    b[0].from.y = 5;",
+            "    if (maybes(new Maybe(null))[1].from !== null) return [];",
+            "    return [a[0].from.y, a[1].from.y, b[0].from.y, b[1].from.y];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": [5, 2, 5, 2]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the closed type determines which fields can be changed",
+      "cases": [
+        {
+          "name": "closed-types",
+          "source": [
+            "class Fixed implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Open implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export class Box<T extends ImplicitlyCopyable> implements ImplicitlyCopyable { readonly v: T; constructor(v: T) { this.v = v; } }",
+            "export class Cell<T extends ImplicitlyCopyable> implements ImplicitlyCopyable { v: T; constructor(v: T) { this.v = v; } }",
+            "function two<T extends ImplicitlyCopyable>(v: T): T[2] { return [v, v]; }",
+            "export function fixed(v: Box<Fixed>): Box<Fixed>[2] { return two(v); }",
+            "export function open(v: Box<Open>): Box<Open>[2] { return two(v); }",
+            "export function cell(v: Cell<Fixed>): Cell<Fixed>[2] { return two(v); }",
+            "export function run(): int32[] {",
+            "    const a = fixed(new Box<Fixed>(new Fixed(1)));",
+            "    let b = open(new Box<Open>(new Open(1)));",
+            "    b[0].v.n = 5;",
+            "    let c = cell(new Cell<Fixed>(new Fixed(1)));",
+            "    c[0].v = new Fixed(5);",
+            "    return [a[0].v.n, a[1].v.n, b[0].v.n, b[1].v.n, c[0].v.n, c[1].v.n];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": [1, 1, 5, 1, 5, 1]}
+          ]
+        }
+      ]
+    }
+  ]
+}

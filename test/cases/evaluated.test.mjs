@@ -236,6 +236,7 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "failure/numeric-origins",
         "concurrency/close-at-yield:suspended-parent-cancellation-and-delivery",
         "concurrency/close-at-yield:borrowed-prefix-movable-state-and-task-failures",
         "concurrency/close-at-yield:moved-closure-carries-state-until-delivery-or-cancel",
