@@ -172,6 +172,8 @@ For positions compare two offsets of the same text. The result for a comparison 
 
 A generator star, a type argument of a construction and the part of an arrow after a typed parameter can precede a lexical error. A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
 
+Compare unresolved names with names of the wrong kind in static arguments and array extents. Include class, interface and function arguments, labels of a switch and an operand of `comptime`. Test which name receives the finding when a re-export or ambient module is incomplete. A finding in the source file can be the only one.
+
 Compare a sign after a complete expression with the same sign after a local annotation and a field name. Check the single lexical finding of an unfinished comment at each transition of the header of a computed arrow and at its end, at the place of `code` and inside the text. Compare a missing entry with null before checking the old value in a map.
 
 For syntax, lower the diagnostic limit where a lexical error interrupts a declaration, statement, type or module list. Check the exact first bad token, the absence of a second finding for the tail of the same item and the presence of an independent error in the next declaration. Exercise a declaration without a body at end of input. Include contextual names in a failed list, a lexical error after a label and a conditional whose chosen arrow has a conditional body of its own.
@@ -263,8 +265,8 @@ A group with several modules has a folder for each. Paths below are relative to 
 | `modules/classes` | `arguments.json`, `class-heads.json`, `classes.json`, `conditions.json`, `interfaces.json`, `loans.json`, `owners.json`, `results.json` |
 | `modules/descriptions` | `applied-externals.json`, `contracts.json`, `described-inputs.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |
 | `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json` |
-| `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json` |
-| `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `reader.json`, `settings.json`, `structure.json` |
+| `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json`, `resolution.json` |
+| `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `partial.json`, `reader.json`, `settings.json`, `structure.json` |
 | `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json` |
 | `numbers/expressions` | `arithmetic.json`, `core.json`, `literals.json`, `peers.json`, `power.json`, `steps.json`, `updates.json` |
 | `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
