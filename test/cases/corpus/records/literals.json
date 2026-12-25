@@ -4,6 +4,26 @@
       "rule": "a literal gives a record",
       "cases": [
         {
+          "name": "nested-records-with-an-empty-object-and-fields-in-written-order",
+          "source": [
+            "class Empty {}",
+            "class Counter {",
+            "    n: int32;",
+            "    constructor() { this.n = 0; }",
+            "    take(this: mut<Counter>): int32 { this.n += 1; return this.n; }",
+            "}",
+            "export function run(): int32 {",
+            "    let c = new Counter();",
+            "    const pair: { a: int32, z: int32 } = { z: c.take(), a: c.take() };",
+            "    const record = { y: { ...pair, m: c.take() }, empty: new Empty(), x: c.take() };",
+            "    return record.y.z * 1000 + record.y.a * 100 + record.y.m * 10 + record.x;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1234 }]
+        },
+        {
           "name": "inferred",
           "source": [
             "export function run(n: int32): int32 { const p = { x: n, done: true }; return p.done ? p.x + 1 : 0; }"
