@@ -117,6 +117,8 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
         circle(body: uint32): uint32 | null;
     }
 
+The designs of Mojo (part 1) and CIL (parts 1 and 5) use these answers to decide whether the frame of an awaited call can lie in the frame of its caller. No target requests `makerOf` or `Frames` yet.
+
 `makerOf` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
 
 `inside(call)` is true if all of this holds:
