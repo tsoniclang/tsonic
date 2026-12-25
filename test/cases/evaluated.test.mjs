@@ -104,7 +104,7 @@ const left = [
         "failure/results/taken-inputs:two-owners-before-the-failure",
         "closures/arrows/inputs:released-in-order",
         "closures/arrows/inputs:released-with-an-error",
-        "constants/failure/cleanup-requests",
+        "constants/failure/cleanup/requests",
         "failure/results/waiting:finalizer-gives-owner-away-1",
         "failure/results/waiting:finalizer-gives-owner-away-2",
         "failure/results/waiting:waiting-result-inner-leaves-1",
