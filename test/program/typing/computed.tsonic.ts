@@ -91,10 +91,9 @@ function add(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, order: mut<Order>
     const file = parseComputed(move(unit), surroundings.names(bindings), reports);
     if (file === null) return null;
     const task = tasks.taskCount();
-    const application = tasks.applicationCount();
     const id = surroundings.append(bindings, move(file), own, reports);
     if (id === null || !tasks.append(bindings, id, closed, form, reports) || !order.further(bindings, tasks, task, reports)
-        || !tasks.settle(bindings, application, reports)) return null;
+        || !tasks.settle(bindings, reports)) return null;
     return reports.hasErrors() ? null : id;
 }
 

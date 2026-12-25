@@ -37,7 +37,9 @@ function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<B
     if (reports.stopped()) return false;
     // The headers that are complete can be used, also through an interface.
     if (!ready && !tasks.membersReady(bindings, reports)) return false;
-    const intact = ready ? null : Intact.after(bindings, tasks, reports);
+    // A bound can refuse an application in an otherwise complete header, also on the way to independent work.
+    if (!tasks.settle(bindings, reports)) return false;
+    const intact = reports.hasErrors() ? Intact.after(bindings, tasks, reports) : null;
     return !reports.stopped() && order.types(bindings, tasks, intact, reports);
 }
 

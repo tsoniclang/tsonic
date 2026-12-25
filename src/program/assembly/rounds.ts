@@ -116,12 +116,11 @@ export class Rounds {
         const file = parseComputed(move(unit), around.names(this.bindings), reports);
         if (file === null) return null;
         const task = this.tasks.taskCount();
-        const application = this.tasks.applicationCount();
         const id = around.append(this.bindings, move(file), text.types.count(), reports);
         if (id === null) this.tasks.extend(this.bindings);
         if (id === null || !this.tasks.append(this.bindings, id, closed.types, closed.form, reports)) return null;
         let order = new Order(this.constants.evaluations, this.bodies, this.constants.requests);
-        if (!order.further(this.bindings, this.tasks, task, reports) || !this.tasks.settle(this.bindings, application, reports)) return null;
+        if (!order.further(this.bindings, this.tasks, task, reports) || !this.tasks.settle(this.bindings, reports)) return null;
         // A header with a finding is not there, so the body cannot be checked.
         if (reports.findingCount() !== before) return null;
         this.made.add(waiting.place, waiting.key(), new MadeFunction(new InstanceKey(id, null, noArguments, null), closed.form));

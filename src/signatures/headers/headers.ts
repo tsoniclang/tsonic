@@ -64,6 +64,7 @@ export class HeaderTasks {
     private rows: Declarations;
     private table: Types;
     private signatures: SignatureFormation;
+    private settled: uint32;
     private members: Members;
     private inputs: HeaderInputs;
     private claimed: List<ThreadClaim>;
@@ -79,6 +80,7 @@ export class HeaderTasks {
         this.given = new PairIndex();
         this.rows = new Declarations(syntax.definitionCount());
         this.signatures = new SignatureFormation(syntax.count());
+        this.settled = 0;
         this.table = new Types();
     }
 
@@ -149,18 +151,16 @@ export class HeaderTasks {
     // Each declaration has a place for its header, also one of a text with a finding in its names.
     extend(this: mut<HeaderTasks>, bindings: Bindings): void { this.rows.extend(bindings.count()); }
 
-    // How many applications of types the headers and the bodies have.
-    applicationCount(): uint32 { return rowCount(this.signatures.work().kinds.applications); }
-
-    // What the types need that a group of texts writes, from this application on.
-    settle(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
-        return this.bounds(bindings, first, reports)
-            && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
-    }
-
-    private bounds(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
-        let applications = new Applications(bindings.syntax(), this.members.contracts, this.claimed);
-        return applications.check(this.table, this.signatures, first, reports) && this.shapes(bindings, first, reports);
+    // The applications of the available headers, including the next group of texts.
+    settle(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        const end = rowCount(this.signatures.work().kinds.applications);
+        if (this.settled < end) {
+            let applications = new Applications(bindings.syntax(), this.members.contracts, this.claimed);
+            if (!applications.check(this.table, this.signatures, this.settled, reports)
+                || !this.shapes(bindings, this.settled, reports)) return false;
+            this.settled = end;
+        }
+        return this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
     }
 
     private computed(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
@@ -404,10 +404,9 @@ export class HeaderTasks {
         const syntax = bindings.syntax();
         this.inputs.assertComplete();
         if (this.claims !== null) throw new Error("Unchecked header set");
-        if (!this.bounds(bindings, 0, reports)) return false;
+        if (!this.settle(bindings, reports)) return false;
         let values = this.signatures.substitutions.requirements();
-        if (!values.finishRequirements(this.table, reports)
-            || !this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) return false;
+        if (!this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) return false;
         this.signatures.close();
         return true;
     }
