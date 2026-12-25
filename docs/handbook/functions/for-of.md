@@ -1,0 +1,131 @@
+---
+title: "Looping over values"
+description: "A `for…of` loop evaluates the source once and gives each item a fresh name. Use it when the values matter more than their positions."
+spec: ["LANGUAGE.md", "lld/15-iteration-and-async.md", "lld/20-records-and-patterns.md", "lld/18-text-and-maps.md"]
+---
+
+## Read each item
+
+A loop can read a fixed array, a list or a slice. Write `const` for the current item. The loop borrows the source for reading until it ends.
+
+```ts {file="sum.ts" call='sum()' gives='45'}
+export function sum(): int32 {
+    const minutes: int32[] = [20, 15, 10];
+    let total = 0;
+    for (const entry of minutes) total += entry;
+    return total;
+}
+```
+
+Even when the item is unused, changing the source would invalidate that borrow.
+
+```ts {file="append.ts" refused="LOAN02"}
+export function extend(): void {
+    let prices: int32[] = [100, 200];
+    for (const price of prices) prices.add(price);
+}
+```
+
+```errors
+for (const price of prices) prices.add(price);
+                            ^ LOAN02 This access conflicts with a loan that is still live.
+```
+
+Build a second list or use an [index loop](loops.md#update-an-element-by-index) with a fixed end.
+
+```ts {file="new.ts" call='length()' gives='4'}
+export function length(): uint32 {
+    const prices: int32[] = [100, 200];
+    let result: int32[] = [];
+    for (const price of prices) {
+        result.add(price);
+        result.add(price);
+    }
+    return result.count;
+}
+```
+
+## Read text by character
+
+Each character is a Unicode scalar value of type `uint32`. A character outside the basic multilingual plane still takes one round.
+
+```ts {file="text.ts" call='characters()' gives='3'}
+export function characters(): int32 {
+    let count = 0;
+    for (const character of "a🍎b") count++;
+    return count;
+}
+```
+
+## Read a map or a set
+
+Map entries arrive in insertion order. Use `key` and `value` in the loop or give them local names in a pattern. The entry itself cannot be saved as a value.
+
+```ts {file="map.ts" call='summary()' gives='"tea 2 milk 1 "'}
+export function summary(): string {
+    let cart = new Map<string, int32>();
+    cart.set("tea", 2);
+    cart.set("milk", 1);
+    let text = "";
+    for (const { key: product, value } of cart) {
+        text += `${product} ${value} `;
+    }
+    return text;
+}
+```
+
+A set supplies each key once, also in insertion order.
+
+```ts {file="set.ts" call='letters()' gives='"ba"'}
+export function letters(): string {
+    let seen = new Set<string>();
+    seen.add("b");
+    seen.add("a");
+    seen.add("b");
+    let order = "";
+    for (const letter of seen) order += letter;
+    return order;
+}
+```
+
+## Take the items of a sequence
+
+A sequence gives ownership of each item to the loop. A call can supply a new sequence directly. Use `move` for one you have named.
+
+```ts {file="jobs.ts" call='first()' gives='7'}
+function* jobs(): Sequence<int32> {
+    yield 7;
+    yield 9;
+}
+
+export function first(): int32 {
+    const queue = jobs();
+    for (const job of move(queue)) return job;
+    return 0;
+}
+```
+
+A `return`, `break` or error ends the current item and closes the sequence once. A `continue` ends just that item. A sequence can yield `null` as an item without ending.
+
+## Supply your own collection
+
+Implement `Indexed<T>` for one element type. The loop calls `count()` once and `at(position)` for each position starting at zero. Either call can fail.
+
+```ts {file="custom.ts" call='last()' gives='4'}
+class Row implements Indexed<int32> {
+    numbers: int32[2];
+    constructor() { this.numbers = [3, 4]; }
+    count(): uint32 { return 2; }
+    at(position: uint32): borrow<int32, this> {
+        return this.numbers[position];
+    }
+}
+
+export function last(): int32 {
+    let number = 0;
+    for (const item of new Row()) number = item;
+    return number;
+}
+```
+
+A class with just the two method names needs the explicit `implements` declaration. A borrowed collection cannot cross `await` or `yield` inside the loop unless this function owns the source.
