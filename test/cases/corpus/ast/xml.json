@@ -92,27 +92,31 @@
           "refused": [
             {
               "code": "CONST04",
-              "module": ["app", "xml.ts"],
-              "at": "code",
-              "start": 2842,
-              "end": 2846,
+              "module": ["app", "a.ts"],
+              "at": "xml<string[]>(x)",
+              "start": 125,
+              "end": 141,
+              "actual": "Throw",
+              "reason": "expected XML record",
               "related": [
+                { "module": ["app", "xml.ts"], "at": "code", "start": 2842, "end": 2846 },
                 { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), true)", "start": 2878, "end": 2901 },
-                { "module": ["app", "xml.ts"], "at": "throw new Error(\"expected XML record\");", "start": 2103, "end": 2142 },
-                { "module": ["app", "a.ts"], "at": "xml<string[]>(x)", "start": 125, "end": 141 }
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"expected XML record\");", "start": 2103, "end": 2142 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "xml.ts"],
-              "at": "code",
-              "start": 2842,
-              "end": 2846,
+              "module": ["app", "a.ts"],
+              "at": "xml<M>(x)",
+              "start": 206,
+              "end": 215,
+              "actual": "Throw",
+              "reason": "unsupported XML name",
               "related": [
+                { "module": ["app", "xml.ts"], "at": "code", "start": 2842, "end": 2846 },
                 { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), true)", "start": 2878, "end": 2901 },
                 { "module": ["app", "xml.ts"], "at": "xmlName(f.name)", "start": 1758, "end": 1773 },
-                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML name\");", "start": 899, "end": 939 },
-                { "module": ["app", "a.ts"], "at": "xml<M>(x)", "start": 206, "end": 215 }
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML name\");", "start": 899, "end": 939 }
               ]
             }
           ]
@@ -144,18 +148,18 @@
               "code": "CONST04",
               "module": ["app", "xml.ts"],
               "at": "code",
-              "start": 2693,
-              "end": 2697,
+              "start": 2842,
+              "end": 2846,
+              "text": {"at": "element<XmlField0>(\"a\",x.a)", "start": 42, "end": 69},
+              "actual": "Throw",
+              "reason": "unsupported XML node",
               "related": [
+                { "module": ["app", "xml.ts"], "at": "code", "start": 2693, "end": 2697 },
                 { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), false)", "start": 2729, "end": 2753 },
-                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML node\");", "start": 2435, "end": 2475 },
-                {
-                  "module": ["app", "xml.ts"],
-                  "at": "code",
-                  "start": 2842,
-                  "end": 2846,
-                  "text": { "at": "element<XmlField0>(\"a\",x.a)", "start": 42, "end": 69 }
-                }
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML node\");", "start": 2435, "end": 2475 }
+              ],
+              "applications": [
+                { "name": "xml<{ a: Map<string, int32> }>", "module": ["app", "a.ts"], "at": "xml<M>(x)", "start": 145, "end": 154 }
               ]
             }
           ]
@@ -182,18 +186,18 @@
               "code": "CONST04",
               "module": ["app", "xml.ts"],
               "at": "code",
-              "start": 2693,
-              "end": 2697,
+              "start": 2842,
+              "end": 2846,
+              "text": {"at": "element<XmlField0>(\"a\",x.a)", "start": 42, "end": 69},
+              "actual": "Throw",
+              "reason": "unsupported XML node",
               "related": [
+                { "module": ["app", "xml.ts"], "at": "code", "start": 2693, "end": 2697 },
                 { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), false)", "start": 2729, "end": 2753 },
-                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML node\");", "start": 2435, "end": 2475 },
-                {
-                  "module": ["app", "xml.ts"],
-                  "at": "code",
-                  "start": 2842,
-                  "end": 2846,
-                  "text": { "at": "element<XmlField0>(\"a\",x.a)", "start": 42, "end": 69 }
-                }
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML node\");", "start": 2435, "end": 2475 }
+              ],
+              "applications": [
+                { "name": "xml<{ a: string | null }>", "module": ["app", "a.ts"], "at": "xml<M>(x)", "start": 120, "end": 129 }
               ]
             }
           ]

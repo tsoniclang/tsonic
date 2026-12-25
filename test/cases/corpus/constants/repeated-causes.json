@@ -358,8 +358,8 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94, "related": [{ "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }, { "at": "u<3>(1)", "start": 212, "end": 219 }] },
-            { "code": "CONST04", "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94, "related": [{ "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }, { "at": "u<4>(1)", "start": 291, "end": 298 }] }
+            { "code": "CONST04", "at": "u<3>(1)", "start": 212, "end": 219, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94 }, { "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }] },
+            { "code": "CONST04", "at": "u<4>(1)", "start": 291, "end": 298, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94 }, { "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }] }
           ]
         }
       ]
@@ -410,8 +410,8 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "comptime(t())", "start": 153, "end": 166, "related": [{ "at": "t()", "start": 162, "end": 165 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] },
-            { "code": "CONST04", "at": "comptime(t())", "start": 228, "end": 241, "related": [{ "at": "t()", "start": 237, "end": 240 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] }
+            { "code": "CONST04", "at": "comptime(t())", "start": 153, "end": 166, "actual": "Throw", "reason": "no", "related": [{ "at": "t()", "start": 162, "end": 165 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] },
+            { "code": "CONST04", "at": "comptime(t())", "start": 228, "end": 241, "actual": "Throw", "reason": "no", "related": [{ "at": "t()", "start": 237, "end": 240 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] }
           ]
         },
         {
@@ -424,7 +424,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "comptime(1 / N)", "start": 58, "end": 73, "related": [{ "at": "1 / N", "start": 67, "end": 72 }, { "at": "u<0>()", "start": 191, "end": 197 }] }
+            { "code": "CONST04", "at": "u<0>()", "start": 191, "end": 197, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 58, "end": 73 }, { "at": "1 / N", "start": 67, "end": 72 }] }
           ]
         },
         {

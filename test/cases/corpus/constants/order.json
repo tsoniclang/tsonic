@@ -169,7 +169,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 68, "end": 89 }] }
+            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "actual": "Throw", "reason": "x", "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 68, "end": 89 }] }
           ]
         },
         {
@@ -183,7 +183,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 70, "end": 91 }] }
+            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "actual": "Throw", "reason": "x", "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 70, "end": 91 }] }
           ]
         },
         {
@@ -197,7 +197,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 70, "end": 91 }] }
+            { "code": "CONST04", "at": "bad", "start": 29, "end": 32, "actual": "Throw", "reason": "x", "related": [{ "at": "boom()", "start": 35, "end": 41 }, { "at": "throw new Error(\"x\");", "start": 70, "end": 91 }] }
           ]
         },
         {

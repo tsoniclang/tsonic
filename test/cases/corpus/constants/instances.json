@@ -151,7 +151,7 @@
           "name": "failed-specialization-identifies-operand-request-2",
           "source": "function use():int32{return f<string>()+f<int32>();}function f<T>():int32{return comptime(is<T>(0)?1/0:7);}export function main(): void {}",
           "refused": [
-            { "code": "CONST04", "at": "comptime(is<T>(0)?1/0:7)", "start": 81, "end": 105, "related": [{ "at": "1/0", "start": 99, "end": 102 }, { "at": "f<int32>()", "start": 40, "end": 50 }] }
+            { "code": "CONST04", "at": "f<int32>()", "start": 40, "end": 50, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(is<T>(0)?1/0:7)", "start": 81, "end": 105 }, { "at": "1/0", "start": 99, "end": 102 }] }
           ]
         },
         {

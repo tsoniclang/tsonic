@@ -31,22 +31,15 @@
           "refused": [
             {
               "code": "CONST04",
-              "at": "comptime(100 / N)",
-              "start": 94,
-              "end": 111,
+              "at": "f<{ v: int32 }, 0>({ v: 1 })",
+              "start": 175,
+              "end": 203,
+              "actual": "ZeroDivisor",
+              "reason": "Division by zero",
               "related": [
-                {
-                  "at": "100 / N",
-                  "start": 103,
-                  "end": 110
-                },
-                {
-                  "at": "f<{ v: int32 }, 0>({ v: 1 })",
-                  "start": 175,
-                  "end": 203
-                }
-              ],
-              "actual": "ZeroDivisor"
+                { "at": "comptime(100 / N)", "start": 94, "end": 111 },
+                { "at": "100 / N", "start": 103, "end": 110 }
+              ]
             }
           ]
         },

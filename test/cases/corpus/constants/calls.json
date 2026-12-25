@@ -295,7 +295,7 @@
           "name": "reached-arithmetic-failure-preserves-caller-1",
           "source": "const out=first();function first():int32{return fail(3);}function fail(n:int32):int32{return 1/(n-3);}export function main(): void {}",
           "refused": [
-            { "code": "CONST04", "at": "out", "start": 6, "end": 9, "actual": "ZeroDivisor", "related": [{ "at": "first()", "start": 10, "end": 17 }, { "at": "fail(3)", "start": 48, "end": 55 }, { "at": "1/(n-3)", "start": 93, "end": 100 }] }
+            { "code": "CONST04", "at": "out", "start": 6, "end": 9, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "first()", "start": 10, "end": 17 }, { "at": "fail(3)", "start": 48, "end": 55 }, { "at": "1/(n-3)", "start": 93, "end": 100 }] }
           ]
         },
         {

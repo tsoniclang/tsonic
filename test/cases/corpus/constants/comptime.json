@@ -170,17 +170,105 @@
       "rule": "requests have their own failure boundary, including under an unchosen runtime branch",
       "cases": [
         {
+          "name": "empty-error-message",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"\"))",
+              "start": 100,
+              "end": 118,
+              "actual": "Throw",
+              "reason": "",
+              "related": [
+                { "at": "fail(\"\")", "start": 109, "end": 117 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-whole-message-at-the-limit",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"0123456789012345678901234…",
+              "start": 100,
+              "end": 239,
+              "actual": "Throw",
+              "reason": "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀",
+              "related": [
+                { "at": "fail(\"0123456789012345678901234567890123…", "start": 109, "end": 238 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cut-after-the-last-whole-character",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀!\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"0123456789012345678901234…",
+              "start": 100,
+              "end": 240,
+              "actual": "Throw",
+              "reason": "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀…",
+              "related": [
+                { "at": "fail(\"0123456789012345678901234567890123…", "start": 109, "end": 239 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "an-error-message-with-two-lines",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"left\\nright\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"left\\nright\"))",
+              "start": 100,
+              "end": 129,
+              "actual": "Throw",
+              "reason": "left\nright",
+              "related": [
+                { "at": "fail(\"left\\nright\")", "start": 109, "end": 128 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
           "name": "requests-have-their-own-failure-1",
           "source": "const fault=true||comptime(1/0===0);export function main(): void {}",
           "refused": [
-            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 18, "end": 35, "actual": "ZeroDivisor", "related": [{ "at": "1/0", "start": 27, "end": 30 }] }
+            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 18, "end": 35, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 27, "end": 30 }] }
           ]
         },
         {
           "name": "requests-have-their-own-failure-2",
           "source": "function f():boolean{return true||comptime(1/0===0);}export function main(): void {}",
           "refused": [
-            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 34, "end": 51, "actual": "ZeroDivisor", "related": [{ "at": "1/0", "start": 43, "end": 46 }] }
+            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 34, "end": 51, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 43, "end": 46 }] }
           ]
         },
         {

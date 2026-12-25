@@ -347,7 +347,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "comptime(uint32(part<T>(64)))", "start": 129, "end": 158, "related": [{ "at": "part<T>(64)", "start": 145, "end": 156 }, { "at": "1 / (x * 4)", "start": 56, "end": 67 }, { "at": "f(int8(1))", "start": 201, "end": 211 }] }
+            { "code": "CONST04", "at": "f(int8(1))", "start": 201, "end": 211, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(uint32(part<T>(64)))", "start": 129, "end": 158 }, { "at": "part<T>(64)", "start": 145, "end": 156 }, { "at": "1 / (x * 4)", "start": 56, "end": 67 }] }
           ]
         },
         {

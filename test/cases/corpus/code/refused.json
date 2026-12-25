@@ -207,7 +207,12 @@
               "at": "code",
               "start": 128,
               "end": 132,
-              "related": [{ "at": "text()", "start": 146, "end": 152 }, { "at": "throw new Error(\"no text\");", "start": 60, "end": 87 }]
+              "actual": "Throw",
+              "reason": "no text",
+              "related": [
+                { "at": "text()", "start": 146, "end": 152 },
+                { "at": "throw new Error(\"no text\");", "start": 60, "end": 87 }
+              ]
             }
           ]
         },
@@ -224,14 +229,16 @@
           "refused": [
             {
               "code": "CONST04",
-              "at": "code",
-              "start": 232,
-              "end": 236,
+              "at": "print<string>(\"a\")",
+              "start": 316,
+              "end": 334,
+              "actual": "Throw",
+              "reason": "cannot be printed",
               "related": [
+                { "at": "code", "start": 232, "end": 236 },
                 { "at": "text(ast<T>())", "start": 255, "end": 269 },
                 { "at": "inner(type)", "start": 176, "end": 187 },
-                { "at": "throw new Error(\"cannot be printed\");", "start": 92, "end": 129 },
-                { "at": "print<string>(\"a\")", "start": 316, "end": 334 }
+                { "at": "throw new Error(\"cannot be printed\");", "start": 92, "end": 129 }
               ]
             }
           ]

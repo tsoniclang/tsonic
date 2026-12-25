@@ -452,93 +452,107 @@
           "refused": [
             {
               "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11767,
-              "end": 11771,
+              "module": ["app", "a.ts"],
+              "at": "parse<Missing>(\"{\\\"x\\\":1}\")",
+              "start": 465,
+              "end": 492,
+              "actual": "Throw",
+              "reason": "missing constructor input",
               "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11905, "end": 11909 },
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"missing constructor inp…", "start": 9024, "end": 9069 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "a.ts"],
+              "at": "stringify<Missing>(new Missing(1))",
+              "start": 567,
+              "end": 601,
+              "actual": "Throw",
+              "reason": "missing constructor input",
+              "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11767, "end": 11771 },
                 { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), false)", "start": 11790, "end": 11815 },
                 { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"missing constructor inp…", "start": 9024, "end": 9069 },
-                { "module": ["app", "a.ts"], "at": "stringify<Missing>(new Missing(1))", "start": 567, "end": 601 }
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"missing constructor inp…", "start": 9024, "end": 9069 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11767,
-              "end": 11771,
+              "module": ["app", "a.ts"],
+              "at": "parse<Hidden>(\"{\\\"x\\\":1}\")",
+              "start": 659,
+              "end": 685,
+              "actual": "Throw",
+              "reason": "hidden fields",
               "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11905, "end": 11909 },
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"hidden fields\");", "start": 8814, "end": 8847 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "a.ts"],
+              "at": "stringify<Hidden>(new Hidden(1))",
+              "start": 759,
+              "end": 791,
+              "actual": "Throw",
+              "reason": "hidden fields",
+              "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11767, "end": 11771 },
                 { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), false)", "start": 11790, "end": 11815 },
                 { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"hidden fields\");", "start": 8814, "end": 8847 },
-                { "module": ["app", "a.ts"], "at": "stringify<Hidden>(new Hidden(1))", "start": 759, "end": 791 }
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"hidden fields\");", "start": 8814, "end": 8847 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11767,
-              "end": 11771,
+              "module": ["app", "a.ts"],
+              "at": "parse<Finish>(\"{\\\"x\\\":1}\")",
+              "start": 849,
+              "end": 875,
+              "actual": "Throw",
+              "reason": "finish obligation",
               "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11905, "end": 11909 },
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"finish obligation\");", "start": 9103, "end": 9140 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "a.ts"],
+              "at": "parse<BadCtor>(\"{\\\"x\\\":1}\")",
+              "start": 968,
+              "end": 995,
+              "actual": "Throw",
+              "reason": "no public construction",
+              "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11905, "end": 11909 },
+                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
+                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"no public construction\"…", "start": 8943, "end": 8985 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "a.ts"],
+              "at": "stringify<BadCtor>(new BadCtor(1))",
+              "start": 1070,
+              "end": 1104,
+              "actual": "Throw",
+              "reason": "no public construction",
+              "related": [
+                { "module": ["app", "json.ts"], "at": "code", "start": 11767, "end": 11771 },
                 { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), false)", "start": 11790, "end": 11815 },
                 { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"no public construction\"…", "start": 8943, "end": 8985 },
-                { "module": ["app", "a.ts"], "at": "stringify<BadCtor>(new BadCtor(1))", "start": 1070, "end": 1104 }
-              ]
-            },
-            {
-              "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11905,
-              "end": 11909,
-              "related": [
-                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
-                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"missing constructor inp…", "start": 9024, "end": 9069 },
-                { "module": ["app", "a.ts"], "at": "parse<Missing>(\"{\\\"x\\\":1}\")", "start": 465, "end": 492 }
-              ]
-            },
-            {
-              "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11905,
-              "end": 11909,
-              "related": [
-                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
-                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"hidden fields\");", "start": 8814, "end": 8847 },
-                { "module": ["app", "a.ts"], "at": "parse<Hidden>(\"{\\\"x\\\":1}\")", "start": 659, "end": 685 }
-              ]
-            },
-            {
-              "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11905,
-              "end": 11909,
-              "related": [
-                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
-                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"finish obligation\");", "start": 9103, "end": 9140 },
-                { "module": ["app", "a.ts"], "at": "parse<Finish>(\"{\\\"x\\\":1}\")", "start": 849, "end": 875 }
-              ]
-            },
-            {
-              "code": "CONST04",
-              "module": ["app", "json.ts"],
-              "at": "code",
-              "start": 11905,
-              "end": 11909,
-              "related": [
-                { "module": ["app", "json.ts"], "at": "jsonCode(ast<T>(), true)", "start": 11928, "end": 11952 },
-                { "module": ["app", "json.ts"], "at": "objectBody(t, refs, reading)", "start": 11262, "end": 11290 },
-                { "module": ["app", "json.ts"], "at": "throw new Error(\"no public construction\"…", "start": 8943, "end": 8985 },
-                { "module": ["app", "a.ts"], "at": "parse<BadCtor>(\"{\\\"x\\\":1}\")", "start": 968, "end": 995 }
+                { "module": ["app", "json.ts"], "at": "throw new Error(\"no public construction\"…", "start": 8943, "end": 8985 }
               ]
             }
           ]

@@ -298,7 +298,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "comptime(1 / N)", "start": 70, "end": 85, "related": [{ "at": "1 / N", "start": 79, "end": 84 }, { "at": "f<0>(1)", "start": 106, "end": 113 }] }
+            { "code": "CONST04", "at": "f<0>(1)", "start": 106, "end": 113, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 70, "end": 85 }, { "at": "1 / N", "start": 79, "end": 84 }] }
           ]
         }
       ]
