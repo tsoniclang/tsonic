@@ -317,6 +317,12 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
+The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `check` and `build` with the actual command on packages for the backend. The backend supplies the files of its platform, its invocation, and the way to run a built application.
+
+- Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
+- Compare the folder before and after `check`. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
+- Only the backend knows a platform's launcher, process controls, packages, native files and installation. Its tests of these details use the same case reader where the observations have the same form.
+
 ## 11. Choices
 
 | Choice | Instead of |
