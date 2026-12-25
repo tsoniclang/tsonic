@@ -270,9 +270,10 @@ export class Requests {
     // The texts of all `code` in a function and its arrows. The proof of a generic function has them too, and otherwise a round
     // asks for the ones that it computes.
     made(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows): void {
-        const count: uint32 = outer.hasRequests ? bodyCount(outer) : 0;
+        const count = bodyCount(outer);
         for (let body: uint32 = 0; body < count; body += 1) {
             const rows: borrow<TypedRows> = bodyAt(outer, body);
+            if (!rows.hasRequests) continue;
             for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
                 const id = rows.expressionAt(i);
                 const operation = rows.expressions.at(id).meaning;

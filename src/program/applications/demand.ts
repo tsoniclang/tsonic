@@ -30,7 +30,7 @@ import { DescribedCall, Descriptions } from "../../types/rows/described.js";
 import { kindCallable, kindInterface, kindNominal } from "../../types/domains/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
-import { ArrowValue, Building, DirectCall, FunctionReference, Required, Shown, type TypedExpression } from "../../typing/rows/expressions.js";
+import { ArrowValue, Building, DirectCall, FunctionReference, Required, ResourceCall, Shown, type TypedExpression } from "../../typing/rows/expressions.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
 import { selectedKey, signature } from "../projection/applications.js";
@@ -361,6 +361,10 @@ export class Demand {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             this.layouts.include(headers, row.type);
             const meaning = row.meaning;
+            if (is<ResourceCall>(meaning)) {
+                const input = meaning.input;
+                if (input !== null && input.view !== null) this.layouts.include(headers, input.view);
+            }
             const site = this.span(row.node);
             if (is<FunctionReference>(meaning)) {
                 const target = this.enlist(headers, meaning.target, site, reports);
