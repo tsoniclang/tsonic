@@ -194,6 +194,8 @@ Start with a small program and work through the groups in order, or choose a cha
 ### Reference
 
 - [List of types](reference/types.md)
+- [Members of strings and collections](reference/members.md)
 - [Compiler errors](reference/errors.md)
-- [Targets](reference/targets.md)
+- [Limits on programs and compilation](reference/limits.md)
+- [Compilation targets](reference/targets.md)
 - [Names of the language](reference/library.md)

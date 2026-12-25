@@ -1,48 +1,88 @@
-# Targets
+---
+title: "Compilation targets"
+description: "A target turns a checked Tsonic program into code for a particular platform. The examples in this handbook run on JavaScript under Node."
+spec: ["HLD.md", "lld/13-modules.md", "lld/16-our-libraries.md", "lld/24-native-targets.md"]
+---
 
-The meaning of a program does not depend on the platform. The compiler checks the whole program first and then hands it to a target, which writes the output. A target cannot change a rule of the language.
+## Choose a target
 
-| Target | State | Output |
+| Target | What it builds | Where to start |
 | --- | --- | --- |
-| JavaScript | The published package is `@tsonic/javascript` 0.2.0. The repository has 0.3.0. | ES modules for Node |
-| .NET | Not available yet | |
-| Mojo | The frontend supplies checked programs to the backend. No package is available yet. | |
+| JavaScript | ES modules for Node, with an application entry point or selected library functions | [Install and run](../start/install.md) |
+| Mojo | Mojo modules that `mojo build` compiles to a native program | [Build the Mojo target](https://github.com/tsoniclang/tsonic-mojo#build-and-test) |
+| .NET | The [design for CIL](https://github.com/tsoniclang/tsonic-cil) describes a separate target. This handbook has no .NET build instructions. | [Target design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) |
 
-## JavaScript
+The JavaScript compiler for Tsonic 0.3.0 requires Node 26 starting at 26.13.1. The JavaScript target supports Node. Browsers have not been tested. The Mojo target uses Mojo 1.3.0. Its `node:` and `js:` libraries cover part of the JavaScript packages. Check the [module list](../libraries/modules.md) before choosing a platform for a project.
 
-- Whole numbers up to 32 bits are JavaScript numbers. The generated code keeps them in range.
-- `int64` and `uint64` are `BigInt`. They are exact and slower than the smaller types. Use them where the range is needed.
-- `float32` is rounded after each operation, as on other platforms.
-- An array of `uint8` is a `Uint8Array`. Other fixed arrays are ordinary JavaScript arrays.
-- Memory of objects is freed by JavaScript. [Cleanup](../failure/cleanup.md) still runs at the exact place that the language says.
-- The compiler checks moves and origins. A borrow can be a value or a place given by an object and a key. The [manifest](../libraries/embedding.md#changing-arguments) says which to pass.
+## Keep the same public interface
 
-## A file for one target
+Import the common file name. A [file for one target](../modules/targets.md) can replace the implementation while keeping the names and types of public declarations. Use the common name in the package settings too.
 
-A module can have a file for one target beside the file for all targets: `sort.cil.ts` beside `sort.ts`. A build for .NET uses the first one, and every other build uses `sort.ts`. An import always names [`./sort.ts`](../basics/modules.md), and so do `main` and `exports` in `tsonic.json`.
-
-```ts sketch
-// sort.ts
-export function sort(values: mut<int32[]>): void { /* for all targets */ }
-
-// sort.cil.ts
-export function sort(values: mut<int32[]>): void { /* for .NET */ }
+```ts {file="unit.ts" project="scale"}
+export function unit(): string { return "metres"; }
 ```
 
-Both files export the same names with the same types, and the same values of constants. Anything else is `LINK08`. Private functions and private members can differ. The bodies of `sort.ts` are not read in a build that uses `sort.cil.ts`.
+```ts {file="unit.js.ts" project="scale"}
+export function unit(): string { return "m"; }
+```
 
-A class of `sort.ts` is written in `sort.cil.ts` too, with the same name, and not passed on from another module. Its public fields stand in the same order, and the inputs of its public constructor have the same names. So the [structure of a type](../compile-time/ast.md) is the same for every target. Only `hidden` can differ, because it says whether there are private fields.
+```ts {file="label.ts" project="scale" call="label(3)" gives='"3 m"'}
+import { unit } from "./unit.ts";
 
-A library that is made for several targets cannot have such a file, and no [native file or rules](../libraries/external.md) either. That is `FILE02`, in the library itself and where it is installed. Make a library for each target, or put these files into the application.
+export function label(length: int32): string {
+    return `${length} ${unit()}`;
+}
+```
 
-## What a target may refuse
+The program uses the same rules for [integer arithmetic](../basics/arithmetic.md), [cleanup](../errors/cleanup.md) and [map order](../collections/maps.md) across targets. Calls into a native library and the scheduling of [tasks](../concurrency/tasks.md) use the platform. A program should not depend on a particular delay when a completed task is awaited.
 
-A target has limits of its own, and reports them with a code that starts with `JS_`. For example, two exported functions of one module cannot have the same name for JavaScript. Such an error is about the target. The program is still correct Tsonic.
+## Pass numbers to JavaScript
 
-| Code | Look at |
+Integer types through 32 bits and both floating-point types use a JavaScript `number`. The generated code keeps operations at the requested width. A `float32` rounds at each operation.
+
+```ts {file="reading.ts" call="steps(16777216)" gives="16777216"}
+export function steps(reading: float32): float32 {
+    return reading + 1;
+}
+```
+
+Both 64-bit integer types use a JavaScript `bigint`. In the call and result below, `n` belongs to the JavaScript literal. The Tsonic source has no such suffix.
+
+```ts {file="serial.ts" call="next(9007199254740992n)" gives="9007199254740993n"}
+export function next(number: uint64): uint64 {
+    return number + 1;
+}
+```
+
+## Pass bytes and writable inputs
+
+JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](../modules/embedding.md) lists the inputs and results for each selected function.
+
+```ts {file="packet.ts" call="first(new Uint8Array([42, 17]))" gives="42"}
+export function first(bytes: uint8[2]): uint8 {
+    return bytes[0];
+}
+```
+
+```ts {file="packet.ts" call="(() => { const cell = [10]; count(cell, 0); return cell[0]; })()" gives="11"}
+export function count(value: mut<int32>): void {
+    value += 1;
+}
+```
+
+The JavaScript build emits no TypeScript declaration files for the output. Keep the caller's argument types and access to borrowed values consistent with the manifest.
+
+## Read an error from the JavaScript target
+
+A program can pass the language checks and still have an interface that JavaScript cannot use. For example, JavaScript receives both `int32` and `float64` as numbers. A union of the two gives a caller no way to say which variant it supplies.
+
+| Code | What to check |
 | --- | --- |
-| `JS_ROOT`, `JS_NAME` | The names in `exports` in `tsonic.json` |
-| `JS_PROVIDER` | The [native file](../libraries/external.md) of an external function: it is missing, or it does not export the function |
-| `JS_ENTRY` | A type of an exported function: JavaScript cannot tell the members of a union apart |
-| `JS_LIMIT` | Nesting that is too deep |
-| `JS_INTERNAL` | A defect of the compiler. Please report it with the program. |
+| `JS_ROOT` | Select an application entry or concrete exported functions of a library. |
+| `JS_NAME` | Give each selected function a distinct export name. Avoid `then` because a dynamic import uses promises. |
+| `JS_ENTRY` | Expose a signature in which JavaScript can distinguish union members. |
+| `JS_PROVIDER` | Check the [native file](../modules/native-files.md) and the operations it exports. |
+| `JS_LIMIT` | Check the target's reported limit and the nesting of the selected types. |
+| `JS_INTERNAL` | Report the compiler failure with the input and the command. |
+
+For errors in the program itself, see [compiler errors](errors.md). For the settings file or the output folder, see [command errors](limits.md#check-the-project-settings).
