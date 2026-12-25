@@ -88,7 +88,7 @@ Write a [regular expression](../basics/regular-expressions.md) as a literal or c
 
 Group zero is the whole match. Asking for a group outside the pattern throws. A group that matches the empty string gives `""`.
 
-```ts {file="ticket.ts" call='ticket("Seat B-12")' gives='"12"'}
+```ts {file="ticket.ts" call='ticket("Seat D-12")' gives='"12"'}
 export function ticket(label: string): string {
     const found = /[A-Z]-(?<place>\d+)/.find(label);
     if (found === null) return "unassigned";
