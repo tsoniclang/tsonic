@@ -173,6 +173,8 @@ The machine never works out what to release. It looks for the row `(scope, edge)
 
 **Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking a number, text, position, entry or key reads the value directly or through its loan. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
 
+A callable constant denotes a declared function. A slot can also hold the loan of such a constant. A call reads either form without taking the function. Creating an error takes its text directly. The input of `ast(reference)` is in a slot, since the reference cannot leave its evaluation as a constant ([part 22](22-ast.md#7-where-an-ast-can-be)). Reading either input cannot fail for want of object storage. Making the nodes of the answer can still exhaust that allowance.
+
 **`replace value`** gives the result the cell of the place and stores the new one there. It pays like a `Move` and a `Write`. `exchange` pays the same for two elements.
 
 **A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, of the result of a `Widen`, and the access of an `InterfaceBuild`. The value of a capture always comes from an operation before.
