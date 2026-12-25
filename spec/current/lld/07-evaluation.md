@@ -167,6 +167,10 @@ The machine never works out what to release. It looks for the row `(scope, edge)
 
 **Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
 
+**Operations of the language.** The loop selects the family of the built-in target once and passes the target to the operation. Only the list family needs the collection type to select the implementation. On a map or set its `count`, `clear` and `reserve` belong to the map operations. A `replace` of a place belongs to transfer for every type, including a whole map or set. A list or map operation that starts releases takes the number of the operation from the loop.
+
+**Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking a number, text, position, entry or key reads the value directly or through its loan. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
+
 **`replace value`** gives the result the cell of the place and stores the new one there. It pays like a `Move` and a `Write`. `exchange` pays the same for two elements.
 
 **A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, of the result of a `Widen`, and the access of an `InterfaceBuild`. The value of a capture always comes from an operation before.

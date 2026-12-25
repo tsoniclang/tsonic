@@ -222,7 +222,7 @@ A group with several modules has a folder for each. Paths below are relative to 
 | `constants/failure` | `cleanup-in-constants.json`, `cleanup-requests.json`, `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
 | `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
 | `constants/requests` | `advice.json`, `comptime.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
-| `constants/values` | `calls.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `paths.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `writable-arguments.json` |
+| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
 | `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `open-releases.json`, `order.json`, `tasks.json` |
 | `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `several-lost-results.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
@@ -269,6 +269,10 @@ A group has a file for each subject. In particular, give these questions their o
 | `closures/callbacks/integers.json` | callback origins for signed and unsigned integers |
 | `concurrency/inputs/authority.json` | what a foreign declaration has to establish about its preconditions |
 | `concurrency/threads/transfer-bounds.json` | send and share bounds of tasks, views and protected state |
+| `constants/values/collections.json` | contents after copying, moving, removing, replacing a key or replacing the entire collection, including failure and lower evaluation limits |
+| `constants/values/number-text.json` | reading and writing numbers in the evaluator |
+| `constants/values/positions.json` | finding a position and testing its text, order and offset during evaluation |
+| `constants/values/unicode.json` | the values of the bytes and characters of a constant, malformed sequences and whitespace |
 | `failure/results/suspended-results.json` | results waiting for a finalizer in a task or sequence |
 | `failure/results/returned-before-handler.json` | the pending result when a release reaches a handler or finalizer |
 | `functions/selection/loops.json` | cycles through back edges and nested statements |
