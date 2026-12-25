@@ -319,6 +319,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
 | `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
+| During a build, let two names lead to one file, a link lead elsewhere, another writer take the place of the older output, or the marker change. Check what the build leaves there and what a retry does. | `test/cases/command/contract.mjs`, with `faults.mjs` |
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
