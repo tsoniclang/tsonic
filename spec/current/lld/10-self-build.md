@@ -86,7 +86,7 @@ A TypeScript fence starts with `ts` and attributes in braces. An attribute value
 | `{file="total.ts" refused="LOCAL01"}` | The compiler refuses it with the listed codes in order, separated by spaces. The following `errors` block shows the source lines and actual messages. |
 | `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
 
-`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Packages for a page can be supplied under its relative path without the extension in `test/handbook`. No downloaded code is needed.
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Packages for a page can be supplied under its relative path without the extension in `test/handbook`. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
 
 ### Coverage
 
