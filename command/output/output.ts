@@ -36,6 +36,8 @@ export class Output {
     // The folders of the files.
     private folders: Set<string>;
     refusals: Refusal[];
+    // An internal failure of the target stops the build before any file is written.
+    failure: string | null;
     // The files that the target has read for itself.
     used: string[];
     // What to do after the build.
@@ -45,6 +47,7 @@ export class Output {
         this.files = new Map<string, Contents>();
         this.folders = new Set<string>();
         this.refusals = [];
+        this.failure = null;
         this.used = [];
         this.lines = [];
     }
@@ -57,6 +60,7 @@ export class Output {
     link(this: mut<Output>, path: string, instance: string): void { this.add(path, new LinkedFolder(instance)); }
     // A file that the target has read, so that the build does not remove it.
     uses(this: mut<Output>, path: string): void { this.used.add(path); }
+    fail(this: mut<Output>, message: string): void { this.failure = message; }
     refuse(this: mut<Output>, code: string, sentence: string): void { this.refusals.add(new Refusal("", null, 0, code, sentence)); }
 
     // `start` is an offset in the source of the module.

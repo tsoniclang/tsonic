@@ -143,6 +143,36 @@ $ build
 = 1
 - out
 
+== a defect in the emitter leaves the older output intact
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { a } from "./broken";
+export function main(): void { a(); }
+-- src/broken.ts
+export function a(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+-- out/x/old.txt
+old
+$ check
+! The compiler failed. This is a compiler defect. Please report it at https://github.com/tsoniclang/tsonic/issues.
+! The test emitter failed.
+= 3
+$ build
+! The compiler failed. This is a compiler defect. Please report it at https://github.com/tsoniclang/tsonic/issues.
+! The test emitter failed.
+= 3
++ out/x/.tsonic
+x
+tsonic-x 0.9.0
++ out/x/old.txt
+old
+- out/x/partial.txt
+- out/x.old
+- out/x.new
+
 == the number of findings has a limit
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }

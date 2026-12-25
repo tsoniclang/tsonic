@@ -92,6 +92,11 @@ export class Invented<Backend extends Target> implements Target {
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
             const row: borrow<ModuleRow> = rowAt(rows, position);
             lines.add(`${row.instance} ${row.module} ${row.path}`);
+            if (row.module === "broken.ts") {
+                output.text("partial.txt", "partial");
+                output.fail("The test emitter failed.");
+                return;
+            }
             if (row.module === "refused.ts") output.refuseAt(row.instance, row.module, 7, "X01", "The platform x cannot build this.");
             if (row.module === "native.ts") {
                 const native = plan.native(row.instance, row.module) ?? "";
