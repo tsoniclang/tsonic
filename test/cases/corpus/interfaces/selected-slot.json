@@ -4,6 +4,28 @@
       "rule": "a program with a call through an interface that no class has runs",
       "cases": [
         {
+          "name": "call-with-no-implementer-and-no-return",
+          "source": [
+            "interface Stop { fail(): never; }",
+            "function call(s: Stop | null): int32 { if (s !== null) s.fail(); return 10; }",
+            "export function run(): int32 { return call(null); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        },
+        {
+          "name": "call-with-no-implementer-and-an-owned-argument",
+          "source": [
+            "interface Sink { put(s: owned<string>, n: int32): void; }",
+            "function write(sink: Sink | null, s: owned<string>): void { if (sink !== null) sink.put(move(s), 4); }",
+            "export function run(t: string): int32 { write(null, t + \"!\"); return 9; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["ok"], "gives": 9 }]
+        },
+        {
           "name": "r465-a-program-with-a-call-through-an",
           "source": [
             "interface Shape { area(): int32; }",

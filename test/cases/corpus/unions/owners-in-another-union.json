@@ -4,6 +4,17 @@
       "rule": "an owner goes from one union into the other",
       "cases": [
         {
+          "name": "take-absence-from-a-different-optional",
+          "source": [
+            "function read(y: owned<string | null>): int32 { return y === null ? 0 : 1; }",
+            "function change(x: owned<int32 | null>): int32 { if (x !== null) return x; return read(move(x)); }",
+            "export function run(): int32 { return change(null) + change(8); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
           "name": "narrow-move-and-read",
           "source": [
             "import { record as note, notes } from \"./boundary\";",
