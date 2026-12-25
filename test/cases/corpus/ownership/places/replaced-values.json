@@ -4,6 +4,31 @@
       "rule": "The known type of a displaced value has a layout even if no variable names it.",
       "cases": [
         {
+          "name": "old-layout-array", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { const z = copy(all[0] ?? y); all[0] = y; return 3; }", "export function run(): int32 { let p: int32[] = [1, 2]; const r=f<int32>(p, 4);return 10*r+p[0]; }"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 34}]
+        },
+        {
+          "name": "old-layout-other-element", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { const z = copy(all[0] ?? all[1]); all[0] = y; return 3; }", "export function run(): int32 { let p: int32[] = [1, 2]; return f<int32>(p, 4); }"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "old-layout-union", "library": true,
+          "source": ["type A = { a: int32 }; type B = { b: int32 };", "function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { if (!has<A>(copy(all[1] ?? all[1]))) return 2; all[1] = y; return 3; }", "export function run(): int32 { let p: (A | B)[] = [{ a: 1 }, { a: 2 }]; return f<A | B>(p, { b: 1 }); }"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "old-layout-arrow", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(y:T):int32{const g=(all:mut<T[]>,z:T):int32=>{const k=copy(all[0]??z);all[0]=z;return 5;};let p:T[]=[y];return g(p,y);}export function run():int32{return f<int32>(4);}"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 5}]
+        },
+        {
+          "name": "old-layout-conditional", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(p:mut<(T|null)[]>,y:T):void{p[0]??=y;}export function run():int32{let p:(int32|null)[]=[null];f<int32>(p,7);return p[0]??0;}"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 7}]
+        },
+        {
           "name": "collected-layout", "library": true,
           "source": [
             "function stop():never{throw new Error(\"bad\")}",

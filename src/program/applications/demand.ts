@@ -31,6 +31,7 @@ import { kindCallable, kindInterface, kindNominal } from "../../types/domains/do
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { ArrowValue, Building, DirectCall, FunctionReference, Required, ResourceCall, Shown, type TypedExpression } from "../../typing/rows/expressions.js";
+import { Settling, Store, type TypedStatement } from "../../typing/rows/statements.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
 import { selectedKey, signature } from "../projection/applications.js";
@@ -414,6 +415,12 @@ export class Demand {
     private read(this: mut<Demand>, headers: mut<Headers>, body: TypedBody, reports: mut<Reports>): boolean {
         this.layouts.include(headers, body.result.type);
         const rows: borrow<TypedRows> = body.rows;
+        // A write can release a narrowed value that no expression reads.
+        for (let i: uint32 = 0; i < rows.statements.count(); i += 1) {
+            const action = rows.statements.at(new Id<TypedStatement>(i)).action;
+            const store = is<Store>(action) ? action : is<Settling>(action) ? action.store : null;
+            if (store !== null && store.view !== null) this.layouts.include(headers, store.view);
+        }
         const range = new Range(rows, 0, rows.expressions.count());
         return this.references(headers, rows, range, reports);
     }
