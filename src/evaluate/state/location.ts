@@ -10,8 +10,9 @@ import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "./account.js";
-import { armOf, copyOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
+import { armOf, type Copied, copyOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
 import type { Machine } from "./machine.js";
+import { Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
 import { Cell, CellPlace, ConstantPlace, emptyCell, EntryValue, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
     ZeroPlace, placeOf, SlicePlace } from "./value.js";
@@ -265,13 +266,20 @@ export function present(machine: Machine, source: Source, spot: Spot, type: Type
 }
 
 // Only a constant that needs objects has no cell. Both it and a copy can run out of space.
-export function copyAt(machine: mut<Machine>, source: Source, account: mut<Account>, spot: Spot, type: TypeId): Cell | null {
+export function copyPlace(machine: mut<Machine>, source: Source, account: mut<Account>, spot: Spot, type: TypeId): Copied {
     const known = present(machine, source, spot, type);
-    if (known !== null) return copyOf(machine.memory, account, known);
+    if (known !== null) return copyOf(source, machine.memory, account, known);
     const location = spot.location;
     if (!is<ConstantPlace>(location)) throw new Error("Expected a constant");
     const made = valueOf(source, machine.memory, account, location.constant);
     return made === null || spot.arm === null ? made : new Cell(made.value, spot.arm);
+}
+
+// Lists and maps require a copy grant for the element type.
+export function copyAt(machine: mut<Machine>, source: Source, account: mut<Account>, spot: Spot, type: TypeId): Cell | null {
+    const cell = copyPlace(machine, source, account, spot, type);
+    if (is<Prohibited>(cell)) throw new Error("Expected a copyable element");
+    return cell;
 }
 
 // A value that an operation reads and does not take.

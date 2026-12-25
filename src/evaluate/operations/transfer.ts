@@ -8,8 +8,9 @@ import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Account } from "../state/account.js";
 import { isUnion } from "../state/constants.js";
-import { copyAt, give, inputOf, lentConstant, owned, present, put, resolve, resultOf, Spot, take, takeLoan } from "../state/location.js";
+import { copyPlace, give, inputOf, lentConstant, owned, present, put, resolve, resultOf, Spot, take, takeLoan } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
+import { Prohibited } from "../state/outcome.js";
 import type { Source } from "../state/source.js";
 import { Cell, CellPlace, emptied, placeOf, ShownValue } from "../state/value.js";
 
@@ -37,7 +38,7 @@ function moved(machine: mut<Machine>, source: Source, account: mut<Account>, cod
 }
 
 export function transfer(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    operation: Move | Copy | Borrow): void {
+    operation: Move | Copy | Borrow): Prohibited | null {
     if (is<Borrow>(operation)) {
         const loan = lent(machine, source, code, operation.place);
         give(machine, operation.result, loan);
@@ -47,9 +48,11 @@ export function transfer(machine: mut<Machine>, source: Source, account: mut<Acc
     } else {
         const place = operation.place;
         const spot = resolve(machine, source, code, place);
-        const cell = copyAt(machine, source, account, spot, code.body.rows.places.at(place).type);
+        const cell = copyPlace(machine, source, account, spot, code.body.rows.places.at(place).type);
+        if (is<Prohibited>(cell)) return cell;
         if (cell !== null) give(machine, operation.result, cell);
     }
+    return null;
 }
 
 function stepAt(code: Verified, place: Place, position: uint32): Step {

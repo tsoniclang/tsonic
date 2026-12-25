@@ -1,11 +1,10 @@
-import { codeOf } from "../state/frame.js";
-import type { Body } from "../../core/bodies/body.js";
+import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../../core/storage/layout.js";
 import { ByFlag, Either, type ReleaseListId, type ReleaseStep } from "../../core/bodies/release.js";
 import { Id } from "../../base/identity/id.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
-import { InterfaceType, Signature, type TypeId } from "../../types/rows/type-rows.js";
+import { Error, is, type mut } from "../../platform/core.js";
+import { InterfaceType, Signature } from "../../types/rows/type-rows.js";
 import type { Account } from "../state/account.js";
 import { Captures, Departure, Discarding, Draining, Elements, Selected } from "../state/activity.js";
 import { hook } from "./call.js";
@@ -141,18 +140,12 @@ export function element(machine: mut<Machine>, account: mut<Account>, elements: 
     machine.push(new Discarding(new CellPlace(elements.object, position), elements.type, 0));
 }
 
-function capturedType(source: Source, captures: Captures, position: uint32): TypeId | null {
-    const body: borrow<Body> = source.closure(captures.closure).code.body;
-    const slot = body.rows.slots.at(body.rows.pool.at(body.captures, position));
-    return slot.content.owned() && source.cleanup(slot.type) !== null ? slot.type : null;
-}
-
 export function capture(machine: mut<Machine>, source: Source, account: mut<Account>, captures: Captures): void {
     let left = captures.left;
     while (left !== 0) {
         left -= 1;
-        const type = capturedType(source, captures, left);
-        if (type === null) continue;
+        const type = ownedCapture(source.closure(captures.closure).code.body, left);
+        if (type === null || source.cleanup(type) === null) continue;
         if (!account.takeSteps(1)) return;
         machine.replace(new Captures(captures.environment, captures.closure, left));
         machine.push(new Discarding(new CellPlace(captures.environment, left), type, 0));

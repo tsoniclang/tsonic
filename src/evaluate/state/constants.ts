@@ -1,7 +1,9 @@
 import { Id } from "../../base/identity/id.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { ClosureKey } from "../../core/storage/key.js";
 import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId,
     FilledConstant, ScalarConstant, TextConstant, PatternConstant } from "../../core/storage/constant.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { NumericBits } from "../../platform/bits.js";
 import { kindAbsence, kindBoolean, kindList, kindString, numeric } from "../../types/domains/domains.js";
@@ -9,9 +11,11 @@ import type { Types } from "../../types/formation/formation.js";
 import { type TypeId, UnionType } from "../../types/rows/type-rows.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { Account } from "./account.js";
+import { ownedCapture } from "./frame.js";
 import type { Memory } from "./memory.js";
+import { Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ErrorValue, FunctionValue, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue,
+import { Cell, CellPlace, FunctionValue, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue,
     type Value, PatternValue } from "./value.js";
 
 export function isUnion(types: Types, type: TypeId): boolean { return is<UnionType>(types.at(type).shape); }
@@ -156,11 +160,18 @@ function likeness(memory: mut<Memory>, account: mut<Account>, object: ObjectId):
     return account.takeFilled() && account.takeElements(written) ? memory.fill(length, zero) : null;
 }
 
-// A value without an object can be used again.
-function repeated(cell: Cell): Cell {
+// A repeated environment or interface must not give two owners the same storage.
+function repeated(source: Source, cell: Cell): Cell | Prohibited {
     const value = cell.value;
-    if (value === null || is<ErrorValue>(value) || (is<ShownValue>(value) && value.owner)) {
-        throw new Error("The value cannot be copied");
+    if (value === null) throw new Error("The place is empty");
+    if (is<ShownValue>(value) && value.owner) return new Prohibited(null, false, null);
+    if (is<FunctionValue>(value) && value.environment !== null) {
+        const target = value.target;
+        if (!is<Id<ClosureKey>>(target)) throw new Error("Expected a closure");
+        const body: borrow<Body> = source.closure(target).code.body;
+        for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+            if (ownedCapture(body, i) !== null) return new Prohibited(null, false, null);
+        }
     }
     return cell;
 }
@@ -176,28 +187,31 @@ class Pair implements ImplicitlyCopyable {
     }
 }
 
-// Null if the account does not have enough.
-function copyCell(memory: mut<Memory>, account: mut<Account>, waiting: mut<List<Pair>>, cell: Cell): Cell | null {
+// Null only if the account does not have enough.
+export type Copied = Cell | Prohibited | null;
+
+function copyCell(source: Source, memory: mut<Memory>, account: mut<Account>, waiting: mut<List<Pair>>, cell: Cell): Copied {
     const value = cell.value;
-    if (!is<Id<ObjectMark>>(value)) return repeated(cell);
+    if (!is<Id<ObjectMark>>(value)) return repeated(source, cell);
     const object = likeness(memory, account, value);
     if (object === null) return null;
     appendRow(waiting, new Pair(value, object));
     return new Cell(object, cell.arm);
 }
 
-// An independent value. Null if the account does not have enough.
-export function copyOf(memory: mut<Memory>, account: mut<Account>, cell: Cell): Cell | null {
+// Publish the copy only after all its cells have been copied.
+export function copyOf(source: Source, memory: mut<Memory>, account: mut<Account>, cell: Cell): Copied {
     let waiting = createList<Pair>();
-    const result = copyCell(memory, account, waiting, cell);
+    const result = copyCell(source, memory, account, waiting, cell);
+    if (!is<Cell>(result)) return result;
     while (rowCount(waiting) !== 0) {
         const next = popRow(waiting);
         const positions = memory.positions(next.from);
         for (let index: uint32 = 0; index < positions.count(); index += 1) {
             const position = positions.at(index);
             const part = memory.read(next.from, position);
-            const copied = copyCell(memory, account, waiting, part);
-            if (copied === null) return null;
+            const copied = copyCell(source, memory, account, waiting, part);
+            if (!is<Cell>(copied)) return copied;
             memory.write(next.into, position, copied);
         }
     }

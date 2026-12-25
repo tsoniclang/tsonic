@@ -141,6 +141,181 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A request copies the active value of a projection and cannot give a second owner to hidden storage",
+      "cases": [
+        {
+          "name": "error-element",
+          "library": true,
+          "source": [
+            "export function run(): void { const value = comptime([new Error(\"seven\")][0]); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime([new Error(\"seven\")][0])", "start": 44, "end": 77}]
+        },
+        {
+          "name": "second-error",
+          "library": true,
+          "source": [
+            "export function run(): void { const value = comptime([new Error(\"a\"), new Error(\"b\")][1]); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime([new Error(\"a\"), new Error(\"b\")…", "start": 44, "end": 89}]
+        },
+        {
+          "name": "error-field",
+          "library": true,
+          "source": [
+            "export function run(): void { const value = comptime({ issue: new Error(\"seven\") }.issue); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime({ issue: new Error(\"seven\") }.i…", "start": 44, "end": 89}]
+        },
+        {
+          "name": "nested-error-field",
+          "library": true,
+          "source": [
+            "export function run(): void { const value = comptime({ result: { issue: new Error(\"seven\") } }.result.issue); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime({ result: { issue: new Error(\"s…", "start": 44, "end": 108}]
+        },
+        {
+          "name": "array-of-errors",
+          "library": true,
+          "source": [
+            "export function run(): void { const value = comptime([[new Error(\"a\")]][0]); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime([[new Error(\"a\")]][0])", "start": 44, "end": 75}]
+        },
+        {
+          "name": "returned-error",
+          "library": true,
+          "source": [
+            "function make(): Error[1] { return [new Error(\"seven\")]; }",
+            "export function run(): void { const value = comptime(make()[0]); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(make()[0])", "start": 103, "end": 122}]
+        },
+        {
+          "name": "error-message",
+          "library": true,
+          "source": [
+            "export function run(): string { return comptime([new Error(\"seven\")][0].message); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": "seven"}]
+        },
+        {
+          "name": "union-error",
+          "library": true,
+          "source": [
+            "function make(): (Error | int32)[1] { return [new Error(\"a\")]; }",
+            "export function run(): void { const value = comptime(make()[0]); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(make()[0])", "start": 109, "end": 128}]
+        },
+        {
+          "name": "union-number",
+          "library": true,
+          "source": [
+            "function make(): (Error | int32)[1] { return [5]; }",
+            "export function run(): int32 {",
+            "    const value = comptime(make()[0]);",
+            "    if (is<int32>(value)) return value;",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 5}]
+        },
+        {
+          "name": "owned-interface-element",
+          "library": true,
+          "source": [
+            "interface I { get(): int32; }",
+            "class Item implements I { get(): int32 { return 3; } }",
+            "function make(): I[1] { return [new Item()]; }",
+            "export function run(): void { const value = comptime(make()[0]); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(make()[0])", "start": 176, "end": 195}]
+        },
+        {
+          "name": "owned-interface-method",
+          "library": true,
+          "source": [
+            "interface I { get(): int32; }",
+            "class Item implements I { get(): int32 { return 3; } }",
+            "function make(): I[1] { return [new Item()]; }",
+            "export function run(): int32 { return comptime(make()[0].get()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 3}]
+        },
+        {
+          "name": "owned-interface-field",
+          "library": true,
+          "source": [
+            "interface I { get(): int32; }",
+            "class Item implements I { get(): int32 { return 3; } }",
+            "class Box {",
+            "    item: I;",
+            "    constructor(item: owned<I>) { this.item = move(item); }",
+            "}",
+            "export function run(): void { const value = comptime(new Box(new Item()).item); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(new Box(new Item()).item)", "start": 216, "end": 250}]
+        },
+        {
+          "name": "interface-before-cleanup",
+          "library": true,
+          "source": [
+            "interface I { get(): int32; }",
+            "class Item implements I { get(): int32 { return 3; } }",
+            "function make(): I { return new Item(); }",
+            "class Bad { @drop end(this: mut<Bad>): void { throw new Error(\"drop\"); } }",
+            "export function run(): void { const value = comptime(({ err: new Bad(), v: make() }).v); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(({ err: new Bad(), v: make() })…", "start": 246, "end": 289}]
+        },
+        {
+          "name": "interfaces-before-cleanup",
+          "library": true,
+          "source": [
+            "interface I { get(): int32; }",
+            "class Item implements I { get(): int32 { return 3; } }",
+            "function make(): I { return new Item(); }",
+            "class Bad { @drop end(this: mut<Bad>): void { throw new Error(\"drop\"); } }",
+            "export function run(): void { const value = comptime(({ err: new Bad(), v: [make()] }).v); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(({ err: new Bad(), v: [make()] …", "start": 246, "end": 291}]
+        },
+        {
+          "name": "owned-capture-before-cleanup",
+          "library": true,
+          "source": [
+            "class Bad { @drop end(this: mut<Bad>): void { throw new Error(\"drop\"); } }",
+            "class Item {",
+            "    n: int32;",
+            "    constructor() { this.n = 7; }",
+            "    @drop end(this: mut<Item>): void {}",
+            "}",
+            "function read(item: Item): int32 { return item.n; }",
+            "function make(): () => int32 {",
+            "    const item = new Item();",
+            "    return move((): int32 => read(item));",
+            "}",
+            "export function run(): void { const value = comptime(({ err: new Bad(), v: [make()] }).v); }"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(({ err: new Bad(), v: [make()] …", "start": 378, "end": 423}]
+        },
+        {
+          "name": "number-reaches-cleanup",
+          "library": true,
+          "source": [
+            "class Bad { @drop end(this: mut<Bad>): void { throw new Error(\"drop\"); } }",
+            "export function run(): void { const value = comptime(({ err: new Bad(), v: 3 }).v); }"
+          ],
+          "refused": [{"code": "DROP03", "at": "{ throw new Error(\"drop\"); }", "start": 44, "end": 72, "related": [{"at": "@drop end(this: mut<Bad>): void { throw …", "start": 12, "end": 72}]}]
+        }
+      ]
     }
   ]
 }
