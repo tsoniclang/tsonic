@@ -234,6 +234,8 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. The lim
 
 ## 11. Tests
 
+The instance test reads every file of `src/core/operations` from the portable inventory. It checks that the type fields of all operations are accounted for when an instance is closed.
+
 Bodies are written by hand, as for the backend, so the tests do not wait for lowering. These files of `test/evaluate/client` write them:
 
 | File | Writes |
