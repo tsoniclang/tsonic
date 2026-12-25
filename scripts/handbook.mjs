@@ -58,7 +58,7 @@ function attributes(info) {
     if (!result.file || !/^(?:[\w.-]+\/)*[\w.-]+$/.test(result.file) || result.file.split("/").some(name => name === "." || name === "..")) {
         throw new Error("Expected a relative file name");
     }
-    if (kind === "js" && !/\.[cm]?js$/.test(result.file)) throw new Error("Expected a JavaScript file name");
+    if (kind === "js" && !/\.(?:[cm]?js|d\.[cm]?ts)$/.test(result.file)) throw new Error("Expected a JavaScript file or its declarations");
     if (kind === "json" && !result.file.endsWith(".json")) throw new Error("Expected a JSON file name");
     if (kind !== "ts") return result;
     if (!result.file.endsWith(".ts")) throw new Error("Expected a TypeScript file name relative to src");
