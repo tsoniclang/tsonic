@@ -1,102 +1,140 @@
-# Sequences
+---
+title: "Producing a sequence"
+description: "Write a generator to give its caller one item at a time. The caller chooses how many items to read."
+spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "RESOURCES.md"]
+---
 
-A function with `function*` produces values one at a time. Its result is a `Sequence`.
+## Give the caller one item
 
-```ts run [...count(3)] = [0, 1, 2]
-export function* count(limit: owned<uint32>): Sequence<uint32> {
-    for (let i: uint32 = 0; i < limit; i += 1) yield i;
+Write `function*` for a generator. Calling it gives a `Sequence<T>`, where `T` is the type of each item. A [`for…of` loop](../functions/for-of.md) starts the body when it asks for the first item.
+
+```ts {file="tickets.ts" call="labels()" gives='"A1 A2 A3"'}
+function* tickets(): Sequence<string> {
+    yield "A1";
+    yield "A2";
+    yield "A3";
+}
+
+export function labels(): string {
+    let result = "";
+    for (const ticket of tickets()) {
+        if (result !== "") result += " ";
+        result += ticket;
+    }
+    return result;
 }
 ```
 
-The function runs up to a `yield`, hands over the value and stops there until the next value is asked for. A call alone runs nothing.
+Each `yield` hands over one value and pauses the generator. The next request resumes after the `yield`. Reaching the end finishes the sequence. Unlike a TypeScript generator, a Tsonic generator receives no value in return for a `yield`.
 
-## Reading one
+## Give the generator its inputs
 
-`for...of` asks for one value after the other.
+The caller can store the sequence before the body starts. This means the body cannot borrow a caller's object. Give it [ownership](../ownership/ownership.md) of the inputs it needs.
 
-```ts run example() = 3
-function* count(limit: owned<uint32>): Sequence<uint32> {
-    for (let i: uint32 = 0; i < limit; i += 1) yield i;
-}
-
-export function example(): uint32 {
-    let sum: uint32 = 0;
-    for (const n of count(3)) sum += n;
-    return sum;
-}
-```
-
-The loop owns the sequence and each item. A sequence with a name has to be moved into the loop: `for (const n of move(numbers))`. After a `break`, a `return` or a `throw` in the loop, the sequence is closed.
-
-`yield*` passes on all values of another sequence.
-
-```ts run [...both()] = [1, 2, 2]
-function* pair(first: owned<int32>): Sequence<int32> {
-    yield first;
-    yield 2;
-}
-
-export function* both(): Sequence<int32> {
-    yield* pair(1);
-    yield 2;
-}
-```
-
-Outside of Tsonic, a sequence is what the platform has for this. In JavaScript it is an iterator.
-
-## Parameters are owned
-
-The function runs after the call has returned. So it cannot borrow from its caller.
-
-```ts fails SUSPEND01
+```ts {file="rows.ts" refused="SUSPEND01"}
 class Range {
-    readonly end: uint32;
-    constructor(end: uint32) { this.end = end; }
+    size: int32;
+    constructor(size: int32) { this.size = size; }
 }
 
-export function* count(range: Range): Sequence<uint32> {
-    for (let i: uint32 = 0; i < range.end; i += 1) yield i;
+export function* rows(range: Range): Sequence<int32> {
+    for (let i = 1; i <= range.size; i += 1) yield i;
 }
 ```
 
 ```errors
-export function* count(range: Range): Sequence<uint32> {
-                       ^ SUSPEND01 The result or an input does not fit a function that waits or yields. A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.
+export function* rows(range: Range): Sequence<int32> {
+                      ^ SUSPEND01 The result or an input does not fit a function that waits or yields. A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.
 ```
 
-With `range: owned<Range>` it is correct. A text needs it too:
+An `owned` input belongs to the sequence. If a variable holds the sequence, move it into the loop. Each iteration owns the item it gets. A generator can never yield a borrow.
 
-```ts run [...lines("a", 2)] = ["a1", "a2"]
-export function* lines(name: owned<string>, count: owned<uint32>): Sequence<string> {
-    for (let i: uint32 = 1; i <= count; i += 1) yield `${name}${i}`;
+```ts {file="rows.ts" call="last()" gives="3"}
+class Range {
+    size: int32;
+    constructor(size: int32) { this.size = size; }
+}
+
+function* rows(range: owned<Range>): Sequence<int32> {
+    for (let i = 1; i <= range.size; i += 1) yield i;
+}
+
+export function last(): int32 {
+    const values = rows(new Range(3));
+    let number = 0;
+    for (const row of move(values)) number = row;
+    return number;
 }
 ```
 
-The values are owned as well: a sequence cannot yield a borrow.
+## Pass on another sequence
 
-## Stopping early
+Use `yield*` to pass on every item of another sequence with the same item type. An ordinary `yield` adds one item. The JavaScript caller here collects an exported sequence into an array.
 
-If the reader stops, the function ends at the `yield` where it waits. Its objects are cleaned up and its `finally` blocks run. These blocks cannot `yield` again.
+```ts {file="route.ts" call="[...route()]" gives='["Depot", "Mill", "Lake", "Depot"]'}
+function* stops(): Sequence<string> {
+    yield "Mill";
+    yield "Lake";
+}
 
-```ts fails CLOSE01
-export function* broken(): Sequence<int32> {
+export function* route(): Sequence<string> {
+    yield "Depot";
+    yield* stops();
+    yield "Depot";
+}
+```
+
+## Stop early
+
+A `break`, `return` or error that leaves the loop closes its sequence. The generator runs its [`finally` blocks](../errors/finally.md) and releases its local values. A `finally` reached while closing cannot ask the caller to wait for one more item.
+
+```ts {file="report.ts" refused="CLOSE01"}
+export function* report(): Sequence<string> {
     try {
-        yield 1;
+        yield "Data";
     } finally {
-        yield 2;
+        yield "End";
     }
 }
 ```
 
 ```errors
-yield 2;
+yield "End";
 ^ CLOSE01 Cleanup reached while closing a sequence cannot suspend again.
 ```
 
-## Restrictions
+Put the last item on the normal path, outside the cleanup. If a generator throws, the loop receives the error when it asks for the next item. The [rules for borrowed values](borrows.md) apply whenever the generator pauses. An item requiring [explicit completion](../errors/finish.md) has to be finished on every iteration. The loop cannot abandon the rest of such a sequence.
 
-- A `yield` follows the same [rules for borrows](async.md#borrows-end-before-await) as an `await`. A lock cannot cross it.
-- `yield` has no result. The reader cannot send values in.
-- A method can be a sequence if it owns its object: `*items(this: owned<Bag>): Sequence<int32>`. An arrow function cannot.
-- A function that waits between its values is an [async function](async.md#values-that-arrive-one-after-another).
-- A value that [must be finished](../failure/finish.md) cannot be alive at a `yield`.
+## Read the first matching label
+
+A generator method owns its receiver. The `*` goes before the method name. This method marks the end of a complete report with `"End"`. A reader looking for just one label never asks for that marker.
+
+```ts {file="press.ts" call='[find("B2"), find("B8")]' gives='["B2", "Missing"]'}
+class Press {
+    prefix: string;
+    count: int32;
+
+    constructor(prefix: string, count: int32) {
+        this.prefix = prefix;
+        this.count = count;
+    }
+
+    *labels(this: owned<Press>): Sequence<string> {
+        for (let n = 1; n <= this.count; n += 1) {
+            yield `${this.prefix}${n}`;
+        }
+        yield "End";
+    }
+}
+
+export function find(wanted: string): string {
+    const machine = new Press("B", 5);
+    for (const label of move(machine).labels()) {
+        if (label === "End") break;
+        if (label === wanted) return label;
+    }
+    return "Missing";
+}
+```
+
+The first call ends after two items. The second reaches the marker. If making the next item itself needs to wait, use an [async sequence](async-sequences.md).

@@ -1,71 +1,66 @@
-# Atomic and Mutex
+---
+title: "Protecting a value with a mutex"
+description: "Let one part of the program inspect and change a value at a time. A scoped guard releases the lock when the block ends."
+spec: ["lld/09-concurrency.md", "RESOURCES.md"]
+---
 
-Both let several owners change something. They are used inside a [`Shared`](shared.md).
+## Hold a lock for a calculation
 
-## Atomic
+A mutex owns the value it protects. Write `using guard = balance.lock()` to wait for exclusive access. The guard is permission to work with that value. Read and change it through `guard.value`.
 
-`Atomic<T>` holds one integer or boolean.
-
-```ts run example() = 2
-function finish(count: Shared<Atomic<int32>>): void {
-    count.value.store(count.value.load() + 1);
-}
-
-export function example(): int32 {
-    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const other = copy(count);
-    finish(count);
-    finish(other);
-    return count.value.load();
+```ts {file="balance.ts" call="deposit()" gives="45"}
+export function deposit(): int32 {
+    const balance = new Mutex<int32>(25);
+    using guard = balance.lock();
+    guard.value += 20;
+    return guard.value;
 }
 ```
 
-`load()` reads and `store(x)` writes. Each of them is a single step that other threads cannot see half done. `load` followed by `store` is two steps, so another thread can come in between. When that matters, use a `Mutex`.
+The read, addition and write all happen while the guard holds the lock. With an [atomic cell](atomic.md) only the separate read and write would be indivisible.
 
-A `const` holds the `Atomic` in this example and it can still be changed. This is the exception that these two types exist for.
+## Give the guard a scope
 
-## Mutex
+Only a `using` declaration can take a lock. An ordinary local variable cannot hold a guard.
 
-`Mutex<T>` owns a value and lets one user at a time have it.
-
-```ts compiles
-class Account {
-    balance: int64;
-    constructor(balance: int64) { this.balance = balance; }
-}
-
-export function open(balance: int64): Mutex<Account> {
-    return new Mutex<Account>(new Account(balance));
-}
-
-export function pay(account: Mutex<Account>, amount: int64): boolean {
-    using guard = account.lock();
-    if (guard.value.balance < amount) return false;
-    guard.value.balance -= amount;
-    return true;
-}
-```
-
-`lock()` waits until nobody else has the value. The result is a guard, and `guard.value` is the value. `using` ends the guard at the end of the block, also after a `return` or an error. The value cannot be reached in another way, so it is not possible to forget the lock.
-
-The value can be a list, a map, a class or a function. It cannot depend on a loan or be a value that [must be finished](../failure/finish.md). `Shared<Mutex<T>>` is the way in which several owners change one value, also in a program with a single thread, for example a cache that two request handlers use.
-
-```ts fails LOCK01
-export function example(total: Mutex<int32>): void {
-    const guard = total.lock();
+```ts {file="balance.ts" refused="LOCK01"}
+export function deposit(): void {
+    const balance = new Mutex<int32>(25);
+    const guard = balance.lock();
 }
 ```
 
 ```errors
-const guard = total.lock();
+const guard = balance.lock();
               ^ LOCK01 Acquire and release this guard through its scoped using binding.
 ```
 
-A place in the value cannot leave the block.
+The guard lasts until its block ends, even if the last access happened earlier. A `return` or an error also releases the lock. Changes already made stay made.
 
-```ts fails ORIGIN02
-export function escape(total: Mutex<int32>): borrow<int32> {
-    using guard = total.lock();
+```ts {file="ledger.ts" call="balance()" gives="45"}
+function update(account: Mutex<int32>): void {
+    using guard = account.lock();
+    guard.value += 20;
+    throw new Error("Receipt failed");
+}
+
+export function balance(): int32 {
+    const account = new Mutex<int32>(25);
+    try {
+        update(account);
+    } catch {
+        using guard = account.lock();
+        return guard.value;
+    }
+    return 0;
+}
+```
+
+A guard cannot be moved, passed to a function, captured by an arrow or held [across a wait](borrows.md). A borrow of the protected data cannot leave the block. Return a number by value as in `balance`.
+
+```ts {file="escape.ts" refused="ORIGIN02"}
+export function read(account: Mutex<int32>): borrow<int32> {
+    using guard = account.lock();
     return guard.value;
 }
 ```
@@ -75,14 +70,70 @@ return guard.value;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
 
-## Deadlocks
+## Avoid taking a lock twice
 
-- Locking a `Mutex` that the same function already holds is an error of the compiler where it can be seen, and throws otherwise.
-- A lock cannot be held [across an `await`](async.md).
-- Two threads that lock two mutexes in a different order can still wait for each other forever. Always lock in the same order.
+The compiler rejects a second lock when it can see the first one still in use.
 
-## Restrictions
+```ts {file="ledger.ts" refused="LOCK02"}
+export function ledger(): void {
+    const balance = new Mutex<int32>(25);
+    using first = balance.lock();
+    using second = balance.lock();
+}
+```
 
-- `Atomic<T>` works for integers and booleans. Floats are refused.
-- A `Mutex` cannot be moved while it is locked.
-- Without worker output a JavaScript program has one thread and never waits for a lock. With worker output it can wait for a lock held by another thread. A `Mutex` that is [shared with a worker](../libraries/embedding.md#workers) needs output made with the setting `"worker": true` and a value of a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these.
+```errors
+using second = balance.lock();
+^ LOCK02 The same mutex is already held in this scope.
+```
+
+When a helper hides the second attempt, the same thread gets an error immediately. A different thread would wait. If a program needs more than one lock, take them in a consistent order to avoid two threads waiting for each other.
+
+```ts {file="read.ts" call="nested()" throws="The lock is already held"}
+function read(balance: Mutex<int32>): int32 {
+    using guard = balance.lock();
+    return guard.value;
+}
+
+export function nested(): int32 {
+    const balance = new Mutex<int32>(25);
+    using guard = balance.lock();
+    return read(balance);
+}
+```
+
+## Keep the check and change together
+
+The mutex below owns a box office. The helper reads the seat count, decides and deducts seats while holding one lock. Both a successful booking and a refusal release the guard before the caller returns to the queue.
+
+```ts {file="box-office.ts" call="remaining()" gives="2"}
+class Office {
+    seats: int32;
+    constructor(seats: int32) { this.seats = seats; }
+}
+
+function book(office: Mutex<Office>, count: int32): boolean {
+    using ticket = office.lock();
+    if (count <= 0 || count > ticket.value.seats) {
+        return false;
+    }
+    ticket.value.seats -= count;
+    return true;
+}
+
+function available(office: Mutex<Office>): int32 {
+    using ticket = office.lock();
+    return ticket.value.seats;
+}
+
+export function remaining(): int32 {
+    const office = new Mutex<Office>(new Office(8));
+    const requests = [5, 4, 1];
+    for (const count of requests) {
+        book(office, count);
+    }
+    return available(office);
+}
+```
+
+The mutex requires a value it can keep and release on its own. A borrow from a caller or a value that [must be finished](../errors/finish.md) would break that promise. To give several owners access, share the mutex with [`Shared`](shared.md).

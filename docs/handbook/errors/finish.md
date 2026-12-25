@@ -33,7 +33,7 @@ Each method takes only the object, returns `void` and cannot wait for a task. A 
 
 ## Find the forgotten path
 
-Here the reader can decline the request. That path leaves the request unfinished.
+Here the caller can decline the request, and that path forgets to finish it.
 
 ```ts {file="request.ts" refused="FINISH02"}
 class Request {

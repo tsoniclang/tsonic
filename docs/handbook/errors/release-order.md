@@ -6,7 +6,7 @@ spec: ["RESOURCES.md", "lld/00-core-and-program.md", "lld/08-failure.md", "lld/0
 
 ## Release the last owner first
 
-When leaving a block, the program releases the values it still owns in reverse order of declaration. This example records the room numbers in the order their passes expire. A [shared counter](../concurrency/shared.md) lets both passes write into one log. All the work here takes place on one thread.
+When leaving a block, the program releases the values it still owns in reverse order of declaration. This example records the room numbers in the order their passes expire. A [shared counter](../concurrency/shared.md) lets both passes write into one log. All the work here takes place on one thread. Room 2 closes first, then room 1, so appending the two digits gives 21.
 
 ```ts {file="passes.ts" call="closeRooms()" gives="21"}
 type Log = Shared<Atomic<int32>>;
@@ -36,7 +36,7 @@ export function closeRooms(): int32 {
 }
 ```
 
-The second pass records 2. The first appends 1. An inner scope ends before an outer one. A loop jump only ends the scopes it leaves. A [move](../ownership/ownership.md) transfers the obligation to release the value.
+An inner scope ends before an outer one. A loop jump only ends the scopes it leaves. A [move](../ownership/ownership.md) transfers the obligation to release the value.
 
 ## Replace a value
 

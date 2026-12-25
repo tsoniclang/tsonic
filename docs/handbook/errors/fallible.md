@@ -64,7 +64,7 @@ export function shade(level: float64): uint8 {
 
 ## Recognize an error from the language
 
-Unlike the message of a library or an error you create, these messages have fixed text. A [handler](throwing.md) reads it from `error.message`.
+The operations of the language throw errors with a fixed text. A [handler](throwing.md) reads it from `error.message`.
 
 | Operation | Message |
 | --- | --- |

@@ -1,0 +1,125 @@
+---
+title: "Starting several tasks"
+description: "Start independent operations together. Decide where to take each result and what to do with unfinished work."
+spec: ["lld/09-concurrency.md", "RESOURCES.md"]
+---
+
+## Start both before waiting
+
+Each call to an [async function](async.md) starts work. Keep the resulting tasks in separate variables. Wait for the first result with `await move(first)`. The other task can make progress while you wait.
+
+```ts {file="quotes.ts" call="finished(lowest)" gives="80"}
+import { schedulerWait } from "node:timers/promises";
+
+async function quote(cents: int32): Task<int32> {
+    await schedulerWait(1);
+    return cents;
+}
+
+export async function lowest(): Task<int32> {
+    const first = quote(95);
+    const second = quote(80);
+    const a = await move(first);
+    const b = await move(second);
+    return a < b ? a : b;
+}
+```
+
+The program takes the results in the order written. Either quote can be ready first. Starting several tasks does not start several [threads](threads.md). Avoid depending on the order in which two ready tasks resume.
+
+## Keep the result for repeated use
+
+An `await` consumes the task even when it throws. A second attempt to wait for it is a use after a move.
+
+```ts {file="fee.ts" refused="LOCAL01"}
+async function fee(): Task<int32> { return 12; }
+
+export async function both(): Task<int32> {
+    const pending = fee();
+    const outward = await move(pending);
+    return outward + await move(pending);
+}
+```
+
+```errors
+return outward + await move(pending);
+                            ^ LOCAL01 This binding may be uninitialized or already consumed.
+```
+
+For a round trip at one rate, take the number once and use that number twice.
+
+```ts {file="fee.ts" call="finished(both)" gives="24"}
+async function fee(): Task<int32> { return 12; }
+
+export async function both(): Task<int32> {
+    const pending = fee();
+    const rate = await move(pending);
+    return rate + rate;
+}
+```
+
+## Close work you no longer need
+
+A task belongs to one owner. If the owner lets it go while it waits, closing runs the [`finally` blocks](../errors/finally.md) and releases the local values of the waiting function. Closing passes over its `catch` blocks. An error from cleanup goes to the code that closed the task.
+
+```ts {file="backup.ts" call="preferLocal()" gives='"Closing backup"'}
+import { schedulerWait } from "node:timers/promises";
+
+async function backup(): Task<string> {
+    try {
+        await schedulerWait(100);
+        return "Remote";
+    } finally {
+        throw new Error("Closing backup");
+    }
+}
+
+export function preferLocal(): string {
+    try {
+        const pending = backup();
+        return "Local";
+    } catch (error) {
+        return error.message;
+    }
+}
+```
+
+The pending return of `"Local"` is [discarded](../errors/release-order.md). The example throws on purpose to make the close visible. Closing a task ends the wait. Work outside the program might continue. A late result is discarded.
+
+## Compare offers even if one supplier fails
+
+If one wait throws and the function exits, it will also release any other task it still owns. To consider both suppliers, handle a failure separately for each offer. Here `usable` takes ownership of a task and returns a missing price on failure.
+
+```ts {file="suppliers.ts" call="finished(compare)" gives='"Order at 125"'}
+import { schedulerWait } from "node:timers/promises";
+
+async function offer(cents: int32): Task<int32> {
+    await schedulerWait(1);
+    if (cents <= 0) throw new Error("No stock");
+    return cents;
+}
+
+async function usable(task: owned<Task<int32>>): Task<int32 | null> {
+    try {
+        return await move(task);
+    } catch {
+        return null;
+    }
+}
+
+export async function compare(): Task<string> {
+    const first = offer(0);
+    const second = offer(125);
+    const a = await usable(move(first));
+    const b = await usable(move(second));
+    if (a === null) {
+        if (b === null) return "No offers";
+        return `Order at ${b}`;
+    }
+    if (b === null) return `Order at ${a}`;
+    const best = a < b ? a : b;
+    return `Order at ${best}`;
+}
+```
+
+Both offers start before the first wait. The failure of the first supplier does not close the second task.
