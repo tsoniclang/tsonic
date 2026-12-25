@@ -57,6 +57,7 @@ The function made from it is an ordinary function, and calls two other instances
 
 - The names in `<…>` stand for the types of the list, in its order. There are as many as types, and no `<…>` if the list is empty. They are names of closed types, and the made function is not generic. So `new A(…)`, `is<A>(x)` and `new T(…)` can stand in a text, with the rules that they have for the type itself. The names give the class of `new` its type arguments, so none can stand behind them. Type parameters at an arrow exist only in a text.
 - `<A>(x) => x` and `x => x` are texts, and `<A>x => x` is CODE02 at `x`. **Reason:** every form of the language is valid TypeScript, and TypeScript reads `<A>x` as an assertion.
+- A lexical error supplies no token. In the list of names, behind it and at the end of the arrow the lexical finding stands alone, without CODE02. There is no next declaration to recover. A successful read has reached the end of the text.
 - A bound, a default, an `async` arrow, an `await`, a `yield`, a second arrow at any depth, and anything behind the end is CODE02. Spaces and comments can stand behind the arrow.
 - The arrow has no captures. `this` of the function around, its parameters and its locals are not visible.
 - `comptime`, `ast` and `code` in a text are CODE04, before the body is checked, by the declaration that the name leads to. The classes of an AST and functions of the compiler are AST01, because the body of a text is not a place of the compiler.

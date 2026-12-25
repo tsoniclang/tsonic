@@ -172,6 +172,8 @@ For positions compare two offsets of the same text. The result for a comparison 
 
 A generator star, a type argument of a construction and the part of an arrow after a typed parameter can precede a lexical error. A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
 
+Compare a sign after a complete expression with the same sign after a local annotation and a field name. Check the single lexical finding of an unfinished comment at each transition of the header of a computed arrow and at its end, at the place of `code` and inside the text. Compare a missing entry with null before checking the old value in a map.
+
 For syntax, lower the diagnostic limit where a lexical error interrupts a declaration, statement, type or module list. Check the exact first bad token, the absence of a second finding for the tail of the same item and the presence of an independent error in the next declaration. Exercise a declaration without a body at end of input. Include contextual names in a failed list, a lexical error after a label and a conditional whose chosen arrow has a conditional body of its own.
 
 For forwarding through an ambient module, vary which package comes first. Distinguish a declaration in the file, an actual dependency on the ambient export and a cycle of names. An incomplete module has its syntax finding without a second finding for a missing member. Test a duplicate binding with a lower diagnostic limit.
@@ -300,6 +302,7 @@ A group has a file for each subject. In particular, give these questions their o
 | `modules/classes/loans.json` | a loan in the result of a handle method |
 | `modules/classes/conditions.json` | conditions for comparing and sending handles |
 | `modules/classes/arguments.json` | arguments of a class provided by a library |
+| `syntax/incomplete-expressions.json` | interrupted expressions, arrow heads, type arguments and assignments to parts |
 | `syntax/declarations.json` | required parts of declarations, type signatures and module lists |
 | `syntax/diagnostic-limits.json` | a lexical error with and without the allowance for its diagnostic |
 | `syntax/statements.json` | missing tokens and reserved bindings in statements |
