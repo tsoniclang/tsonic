@@ -144,28 +144,13 @@ export function samePrice(): boolean {
 
 The sale price is 100 cents. The regular price stays at 125. You cannot use `===` on whole records, so compare the fields that matter to your decision.
 
-If a field holds a list, the record needs an explicit copy or a move to give someone else an independent owner. When you [move just one field](../ownership/partial.md), fill its place again on every path.
+A list and a record containing one both have to move to change owners. To keep the original, [build a new list](spread.md#decide-who-owns-the-fields) from elements that allow an implicit copy. When you [move just one field](../ownership/partial.md), fill its place again on every path.
 
 A field can hold a [class that stores a borrow](../ownership/views.md). A direct borrow or a `Slice` cannot itself be a record field. The fields also determine whether the record can cross a thread boundary or needs to be finished.
 
 ## Evaluate the fields in order
 
-The values run from left to right. Here the delivery gets the first ticket, even though `collection` comes first alphabetically.
-
-```ts {file="tickets.ts" call="tickets()" gives='"41, 42"'}
-function next(counter: mut<int32>): int32 {
-    counter += 1;
-    return counter;
-}
-
-export function tickets(): string {
-    let counter = 40;
-    const jobs = { delivery: next(counter), collection: next(counter) };
-    return `${jobs.delivery}, ${jobs.collection}`;
-}
-```
-
-The [order of release](../errors/release.md) depends on whether a later field throws or the record is complete.
+Values run from left to right, as in [a call with several inputs](../functions/assignment.md). The [order of release](../errors/release-order.md) depends on whether a later field throws or the record is complete.
 
 ## Call a function in a field
 
@@ -202,5 +187,38 @@ export function sections(): uint32 {
     let shop = new Category("Food");
     shop.section.children.add(new Category("Fruit"));
     return shop.section.children.count;
+}
+```
+
+## Print an order confirmation
+
+The shop keeps each item and its quantity in a line. An order has a customer and a list of lines. The total function reads the list so that the confirmation can still use the customer's name.
+
+```ts {file="order.ts" call="confirmation()" gives='"Mira, 2 lines, 650 cents"'}
+type Item = { name: string, cents: int32 };
+type Line = { item: Item, quantity: int32 };
+type Order = { customer: string, lines: Line[] };
+
+function amount(order: Order): int32 {
+    let sum = 0;
+    for (const line of order.lines) {
+        sum += line.item.cents * line.quantity;
+    }
+    return sum;
+}
+
+export function confirmation(): string {
+    const tea: Item = { name: "tea", cents: 250 };
+    const milk: Item = { name: "milk", cents: 150 };
+    const order: Order = {
+        customer: "Mira",
+        lines: [
+            { item: tea, quantity: 2 },
+            { item: milk, quantity: 1 }
+        ]
+    };
+    const cents = amount(order);
+    const count = order.lines.count;
+    return `${order.customer}, ${count} lines, ${cents} cents`;
 }
 ```

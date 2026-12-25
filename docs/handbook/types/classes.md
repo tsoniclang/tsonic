@@ -145,3 +145,39 @@ return distance(new Seconds(30));
 ```
 
 Pass `new Metres(30)` for a length. To share an operation across classes, declare an [interface](interfaces.md).
+
+## Run a box office
+
+A show has a capacity, a price and a changing number of seats. A method can keep the seat count valid by checking a booking before making a change. A rejected request leaves the seats available to the next caller.
+
+```ts {file="box-office.ts" call="matinee()" gives='"1800 cents, 2 seats left"'}
+class Show {
+    private available: int32;
+    readonly cents: int32;
+
+    constructor(seats: int32, cents: int32) {
+        this.available = seats;
+        this.cents = cents;
+    }
+
+    book(this: mut<this>, seats: int32): int32 {
+        if (seats <= 0 || seats > this.available) return 0;
+        this.available -= seats;
+        return seats * this.cents;
+    }
+
+    remaining(): int32 {
+        return this.available;
+    }
+}
+
+export function matinee(): string {
+    let show = new Show(5, 600);
+    const sold = show.book(3);
+    const rejected = show.book(4);
+    const income = sold + rejected;
+    return `${income} cents, ${show.remaining()} seats left`;
+}
+```
+
+Only `book` changes the receiver, the instance on which a method runs. See [methods](methods.md) for the meaning of `mut<this>` and [private fields](members.md) for the access check.

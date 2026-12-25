@@ -68,7 +68,7 @@ The access modes, [origins](../ownership/origins.md) and guarantees on return mu
 
 ## Permit a change
 
-When a method changes the value, both declarations say so. The caller supplies a writable receiver.
+The receiver is the value before the dot in a method call. When a method changes that value, both declarations say so. The caller supplies a writable receiver.
 
 ```ts {file="meter.ts" call='used()' gives='3'}
 interface Meter {
@@ -113,3 +113,39 @@ export function bill(): string {
 ```
 
 An interface has one requirement per method name. Leave fields, constructors, static functions and implementations in the class. To require fields directly, use a [field bound](../generics/fields.md). For a choice made at run time use an [interface value](interface-values.md).
+
+## Quote a hotel stay
+
+A hotel offers a flat rate or a fee for each night. Both classes promise the same operation. A booking form can calculate the bill without checking which rate the customer chose.
+
+```ts {file="hotel.ts" call="quote()" gives='"13500 or 12000"'}
+interface Rate {
+    bill(nights: int32): int32;
+}
+
+class Nightly implements Rate {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+
+    bill(nights: int32): int32 {
+        return nights * this.cents;
+    }
+}
+
+class Weekend implements Rate {
+    bill(nights: int32): int32 {
+        if (nights <= 3) return 12000;
+        return 12000 + (nights - 3) * 4500;
+    }
+}
+
+function stay(rate: Rate): int32 {
+    return rate.bill(3);
+}
+
+export function quote(): string {
+    const regular = stay(new Nightly(4500));
+    const special = stay(new Weekend());
+    return `${regular} or ${special}`;
+}
+```

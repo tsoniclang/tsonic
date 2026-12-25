@@ -105,7 +105,24 @@ return { ...cart, paid: true };
             ^ BODY04 expected ImplicitlyCopyable found string[] This place needs a value of its own, and a value of this type is not copied by itself. The field items is not copied by itself. Write ...move(…) to take the value apart, or give the field its own value after the ... here.
 ```
 
-If the caller keeps the cart, replace `items` with `copy(cart.items)`. Replaced fields need no implicit copy. To use up the old cart, transfer it instead.
+A list cannot be copied with `copy`. To keep the original cart, build a new list from its strings. Replacing `items` keeps the spread from trying to copy the list itself.
+
+```ts {file="receipt.ts" call="receipt()" gives='"2 paid, 3 in cart"'}
+type Cart = { items: string[], paid: boolean };
+
+function pay(cart: Cart): Cart {
+    return { ...cart, items: [...cart.items], paid: true };
+}
+
+export function receipt(): string {
+    let cart: Cart = { items: ["tea", "milk"], paid: false };
+    const sale = pay(cart);
+    cart.items.add("sugar");
+    return `${sale.items.count} paid, ${cart.items.count} in cart`;
+}
+```
+
+To use up the old cart, transfer it instead.
 
 ```ts {file="move.ts" call='paidCount()' gives='2'}
 type Cart = { items: string[], paid: boolean };

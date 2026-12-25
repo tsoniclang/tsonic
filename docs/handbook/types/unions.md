@@ -138,3 +138,35 @@ export function weight(): int32 {
 ```
 
 When you move a selected value you consume the whole union. To handle more than two alternatives in one place, use a [switch](../functions/switch.md).
+
+## Track a parcel through three states
+
+An order starts with a reference number. On dispatch it gets a tracking code. On delivery it gets a signature. Only a delivered parcel has a signature, so no other state needs an empty one.
+
+```ts {file="parcel.ts" call="journey()" gives='"booked / van 9 / signed by Ali"'}
+type Booked = { id: int32 };
+type OnRoad = { id: int32, van: int32 };
+type Delivered = { id: int32, signature: string };
+type Parcel = Booked | OnRoad | Delivered;
+
+function status(parcel: Parcel): string {
+    if (is<Booked>(parcel)) return "booked";
+    if (is<OnRoad>(parcel)) return `van ${parcel.van}`;
+    return "signed by " + parcel.signature;
+}
+
+function dispatch(parcel: Booked, van: int32): OnRoad {
+    return { id: parcel.id, van };
+}
+
+function accept(parcel: OnRoad, signature: string): Delivered {
+    return { id: parcel.id, signature };
+}
+
+export function journey(): string {
+    const first: Booked = { id: 103 };
+    const next = dispatch(first, 9);
+    const last = accept(next, "Ali");
+    return status(first) + " / " + status(next) + " / " + status(last);
+}
+```

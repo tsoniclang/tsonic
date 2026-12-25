@@ -56,7 +56,7 @@ export function credit(): int32 {
 
 ## Make a choice explicit
 
-Input names cannot distinguish signatures. Both constructors here take one `int32`.
+Both constructors here take one `int32`. The compiler reports a duplicate declaration of the constructor, even though the inputs have different names.
 
 ```ts {file="same.ts" refused="BIND01"}
 class Duration {

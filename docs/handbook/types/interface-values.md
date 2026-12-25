@@ -53,28 +53,6 @@ export function total(): int32 {
 
 Build the list with the expected element type. A list already typed `Packing[]` cannot become a `Service[]` because the latter could also receive a delivery.
 
-## Keep the interface visible in a union
-
-An exact alternative takes priority. Without an exact alternative, a class can supply one uniquely matching interface. A test then sees that interface. It cannot recover the hidden class.
-
-```ts {file="choice.ts" call='choice()' gives='"concrete, interface"'}
-interface Pass { days(): int32; }
-class Week implements Pass {
-    days(): int32 { return 7; }
-}
-
-function kind(pass: Week | Pass): string {
-    return is<Week>(pass) ? "concrete" : "interface";
-}
-
-export function choice(): string {
-    const hidden: Pass = new Week();
-    return kind(new Week()) + ", " + kind(hidden);
-}
-```
-
-Where two interface alternatives fit, put the chosen one on a local first. A value already held through one interface cannot switch to another just because its class implements both.
-
 ## Replace the whole value
 
 A writable input of type `mut<Pass>` could receive any other pass during the call. A variable that must always hold a `Week` cannot allow that.
@@ -118,4 +96,65 @@ export function days(): int32 {
 }
 ```
 
-The hidden value keeps its ownership and cleanup rules. It may hold a borrow. When a result could borrow from several inputs, state its [origins](../ownership/origins.md). Interfaces that need the hidden class in a method signature work as [bounds](generic-interfaces.md) only.
+The hidden value keeps its ownership and cleanup rules. It may hold a borrow. When a result could borrow from several inputs, state its [origins](../ownership/origins.md). Interfaces that need the hidden class in a method signature work as [bounds](generic-interfaces.md) only. A bound states which operations a type must provide.
+
+## Apply discounts in order
+
+Each entry in this list holds a different kind of discount. A fixed reduction of 100 cents brings the price down to 900. The membership discount then takes a tenth of that amount.
+
+```ts {file="discounts.ts" call="total()" gives="810"}
+interface Discount {
+    apply(cents: int32): int32;
+}
+
+class Coupon implements Discount {
+    amount: int32;
+    constructor(amount: int32) { this.amount = amount; }
+
+    apply(cents: int32): int32 {
+        if (cents < this.amount) return 0;
+        return cents - this.amount;
+    }
+}
+
+class Member implements Discount {
+    apply(cents: int32): int32 {
+        return cents - cents / 10;
+    }
+}
+
+export function total(): int32 {
+    const offers: Discount[] = [new Coupon(100), new Member()];
+    let price = 1000;
+    for (const offer of offers) {
+        price = offer.apply(price);
+    }
+    return price;
+}
+```
+
+## Keep the interface visible in a union
+
+Each possible type in a [union](unions.md) is an alternative. Here `Week` and `Pass` are the two alternatives. A new `Week` enters as a `Week` because that type matches exactly. When the variable `hidden` already holds a `Pass`, the test sees a `Pass` and cannot recover its hidden class.
+
+```ts {file="choice.ts" call="choice()" gives='"concrete, interface, pass"'}
+interface Pass { days(): int32; }
+class Week implements Pass {
+    days(): int32 { return 7; }
+}
+
+function kind(pass: Week | Pass): string {
+    return is<Week>(pass) ? "concrete" : "interface";
+}
+
+function sold(pass: Pass | null): string {
+    return pass === null ? "empty" : "pass";
+}
+
+export function choice(): string {
+    const hidden: Pass = new Week();
+    return kind(new Week()) + ", " + kind(hidden) + ", " + sold(new Week());
+}
+```
+
+The last call can only put the week into `Pass`, since `null` is the other choice. If two interfaces fit, give the variable your chosen interface type first, as with `hidden`.
