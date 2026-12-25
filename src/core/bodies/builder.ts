@@ -1,5 +1,5 @@
 import { IdList } from "../../base/identity/list.js";
-import { type mut, type owned, move, type uint32 } from "../../platform/core.js";
+import { type mut, type owned, move } from "../../platform/core.js";
 import type { Block } from "../storage/block.js";
 import { Body, BodyRows, type Result } from "./body.js";
 import { LoopMark, ScopeMark, type LoopId, type ScopeId } from "../storage/marks.js";
