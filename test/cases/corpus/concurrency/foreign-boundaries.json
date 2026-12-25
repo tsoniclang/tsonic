@@ -74,6 +74,21 @@
           "refused": [
             { "code": "UNSAFE02", "at": "abs(true)", "start": 135, "end": 144, "related": [{ "at": "abs", "start": 68, "end": 71 }] }
           ]
+        },
+        {
+          "name": "select-the-acknowledged-overload",
+          "source": [
+            "import { abs } from \"./boundary\";",
+            "export function run(n: int32): int32 {",
+            "    if (n === -2147483648) return 0;",
+            "    const magnitude = unsafe(() => abs(n));",
+            "    return abs(n < 0) ? magnitude : magnitude + 1;",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-5], "gives": 5}, {"call": "run", "with": [5], "gives": 6}, {"call": "run", "with": [-2147483648], "gives": 0}]
         }
       ]
     },
@@ -439,6 +454,37 @@
             }
           ],
           "accepted": true
+        },
+        {
+          "name": "call-after-the-creator-returns",
+          "source": [
+            "import { keep, callKept } from \"./boundary\";",
+            "class Cell { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function save(cell: owned<Shared<Cell>>): void {",
+            "    keep(move((): int32 => {",
+            "        const n = cell.value.n.load();",
+            "        if (n < 0) throw new Error(\"callback\");",
+            "        return n;",
+            "    }));",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let weak: Weak<Cell>;",
+            "    {",
+            "        const cell = new Shared<Cell>(new Cell());",
+            "        weak = cell.weak();",
+            "        save(copy(cell));",
+            "        cell.value.n.store(n);",
+            "    }",
+            "    if (weak.upgrade() === null) return -1;",
+            "    let result: int32;",
+            "    try { result = callKept(); } catch { result = -2; }",
+            "    return weak.upgrade() === null ? result : -3;",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [17], "gives": 17}, {"call": "run", "with": [-1], "gives": -2}, {"call": "run", "with": [23], "gives": 23}]
         }
       ]
     },
@@ -518,6 +564,25 @@
           "refused": [
             { "code": "SEND01", "at": "Handle", "start": 274, "end": 280, "related": [{ "at": "local()", "start": 77, "end": 84 }] }
           ]
+        },
+        {
+          "name": "count-one-failing-close",
+          "source": [
+            "import { failClose, drain, record } from \"./boundary\";",
+            "function close(): void { try { failClose(); } catch { record(2); } }",
+            "class Handle {",
+            "    @drop release(this: mut<Handle>): void { close(); }",
+            "}",
+            "function send<T extends Sendable>(h: owned<T>): T { return move(h); }",
+            "export function run(n: int32): int32 {",
+            "    { const h = send(new Handle()); }",
+            "    return n + drain();",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 11}, {"call": "run", "with": [0], "gives": 3}]
         }
       ]
     },
@@ -587,6 +652,23 @@
           "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
           "library": true,
           "accepted": ["main"]
+        },
+        {
+          "name": "constructor-sees-the-instance-argument",
+          "source": [
+            "import { B } from \"./boundary\";",
+            "function create<N extends comptime<int32>>(): int32 {",
+            "    const b = unsafe(() => new B(N));",
+            "    return b.value();",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    return n === 0 ? create<0>() : create<7>();",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 0}, {"call": "run", "with": [1], "gives": 7}]
         }
       ]
     }

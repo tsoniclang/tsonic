@@ -146,6 +146,14 @@ const left = [
         "loans/kept-inputs:sequence-independent",
         "concurrency/waiting-loops",
     ]],
+    ["An external operation runs only on the target.", [
+        "concurrency/external-finish:finish-records-the-changed-field",
+        "concurrency/foreign-boundaries:select-the-acknowledged-overload",
+        "concurrency/foreign-boundaries:call-after-the-creator-returns",
+        "concurrency/foreign-boundaries:count-one-failing-close",
+        "concurrency/foreign-boundaries:constructor-sees-the-instance-argument",
+        "concurrency/thread-releases:a-borrowed-callback-and-its-release",
+    ]],
     ["A task runs only at run time.", [
         "concurrency/advice:text-input",
         "concurrency/async-arrows:it-is-read-before",

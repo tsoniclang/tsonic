@@ -190,6 +190,21 @@
             }
           ],
           "accepted": true
+        },
+        {
+          "name": "finish-records-the-changed-field",
+          "source": [
+            "import { Tx, drain } from \"./boundary\";",
+            "export function run(n: int32): int32 {",
+            "    const tx = new Tx(n);",
+            "    move(tx).end();",
+            "    return drain();",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 8}, {"call": "run", "with": [2], "gives": 3}]
         }
       ]
     }

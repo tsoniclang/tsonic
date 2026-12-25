@@ -1,5 +1,6 @@
 import { textOf as libraryText } from "../../bootstrap/statements.mjs";
 import { readdir, readFile } from "node:fs/promises";
+import { boundary } from "./boundary.mjs";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
 const corpus = new URL("corpus/", import.meta.url);
@@ -12,7 +13,7 @@ export const limits = {
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
 const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
-    "libraries", "statements", "ambient", "turn"]);
+    "libraries", "statements", "ambient", "turn", "boundary"]);
 const details = new Set(["code", "module", "at", "start", "end", "text", "related", "applications", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
@@ -50,6 +51,7 @@ function* ambientOf({ instance, module, names, text }) {
 export function projectOf(content) {
     const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(moduleOf)
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
+    if (content.boundary) modules.push(moduleOf(boundary));
     if (content.turn) modules.push(moduleOf({
         instance: "app", module: "turn", logical: "turn.ts", path: "src/turn.ts",
         text: "export declare function later(): Task<void>;",
@@ -75,7 +77,9 @@ function checkCase(name, content) {
     for (const field of Object.keys(content)) if (!fields.has(field)) complain(name, "unknown field " + field);
     if (kinds.filter(kind => content[kind] !== undefined).length !== 1) complain(name, "needs one expectation");
     if ((content.source === undefined) === (content.modules === undefined)) complain(name, "needs a source or modules");
-    if (content.turn !== undefined && (content.turn !== true || content.source === undefined)) complain(name, "turn needs true and a single source");
+    for (const flag of ["turn", "boundary"]) {
+        if (content[flag] !== undefined && (content[flag] !== true || content.source === undefined)) complain(name, flag + " needs true and a single source");
+    }
     for (const dimension of [...content.cuts ?? [], ...Object.keys(content.limits ?? {})]) {
         if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
     }
