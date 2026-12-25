@@ -29,7 +29,9 @@ export function argumentsOf(frame: mut<Frame>, count: uint32, values: mut<List<T
 // Only the symbolic body reads a required value this way. A closed body has the answer.
 export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
     const result = resultOfExpression(frame, row.type);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, new Run<Taken>(0, 0)));
+    // A pending read must still wait for its answer when there is no result to pass on.
+    const read = result ?? frame.temporary(row.type);
+    frame.emit(new Origin(row.node, roleWritten), new Call(read, target, new Run<Taken>(0, 0)));
     return result;
 }
 

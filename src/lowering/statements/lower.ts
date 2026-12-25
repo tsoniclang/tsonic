@@ -63,11 +63,10 @@ function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operan
 // One test of a chain, with the block for the answer yes.
 class Decision {
     readonly node: NodeId;
-    // Null if control does not get past the test.
-    readonly test: Operand | null;
+    readonly test: Operand;
     readonly yes: Block;
 
-    constructor(node: NodeId, test: Operand | null, yes: Block) {
+    constructor(node: NodeId, test: Operand, yes: Block) {
         this.node = node;
         this.test = test;
         this.yes = yes;
@@ -81,6 +80,7 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
     while (true) {
         const test = condition(frame, rows, current.test);
         if (frame.stopped()) return;
+        if (test === null) break;
         frame.arm();
         statement(frame, rows, current.yes);
         if (frame.stopped()) return;
@@ -102,7 +102,7 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
     while (rowCount(chain) !== 0) {
         const decision = popRow(chain);
         const no = frame.end();
-        if (decision.test !== null) frame.emit(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no));
+        frame.emit(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no));
     }
 }
 
@@ -221,8 +221,9 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         const type = frame.output.type;
         const value = widen(frame, source, source.type, type, input);
         if (frame.stopped()) return;
-        // Without a value the path has ended in it, and nothing is left to return.
+        // Verification of a private operand also visits the other arm of a constant choice.
         if (value === null && !frame.targets.kind(source.type).same(kindVoid)) {
+            if (frame.fragment) frame.emit(origin, new Leave(new ReturnExit(null)));
             frame.endExpression(origin);
             return;
         }

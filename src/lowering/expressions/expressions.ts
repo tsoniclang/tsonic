@@ -316,6 +316,10 @@ class Expressions {
         const row = rows.expressions.at(visit.id);
         const computed = popRow(this.values);
         const test = predicate(frame, rows, task.choice.test, computed);
+        if (test === null) {
+            this.put(null);
+            return;
+        }
         const mode = visit.mode ?? ownedPassing;
         const scope = frame.scope();
         const result = mode.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, mode, scope);
@@ -372,10 +376,14 @@ class Expressions {
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.
-            if (op.question.retain) this.put(source);
+            if (op.question.retain && source !== null) this.put(source);
             value = tested(frame, rows.expressions.at(op.subject), op, source);
         } else if (is<Choice | ShortCircuit>(op)) {
             const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);
+            if (fork === null) {
+                this.put(null);
+                return;
+            }
             const yes = presentArm(frame, rows, row, fork, this.values);
             this.arm(frame, row, new Arm(visit, fork, yes, null));
             return;
