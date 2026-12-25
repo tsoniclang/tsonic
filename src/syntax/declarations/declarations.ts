@@ -235,3 +235,12 @@ class Parser {
         return false;
     }
 }
+
+export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
+    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
+    let cursor = new SourceCursor(unit.text());
+    const rows = new Parser(unit, cursor).parse(move(unit), reports);
+    if (rows === null) return null;
+    while (cursor.read() !== null) continue;
+    return new ParsedFile(move(rows), move(cursor));
+}
