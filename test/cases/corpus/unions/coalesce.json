@@ -347,6 +347,41 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "A mutable loan through ?? keeps the address of the selected place.",
+      "cases": [
+        {
+          "name": "retained-writable-place",
+          "library": true,
+          "source": [
+            "function put(a: mut<int32>, v: int32): void { a = v; }",
+            "export function run(flag: boolean): int32 {",
+            "    let x: int32 | null = flag ? 3 : null;",
+            "    let y = 4;",
+            "    let p: mut<int32> = x ?? y;",
+            "    put(p, 5);",
+            "    return (x ?? 0) * 10 + y;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 54 }, { "call": "run", "with": [false], "gives": 5 }]
+        },
+        {
+          "name": "retained-writable-known",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    let x = 3;",
+            "    let p: mut<int32> = x ?? x;",
+            "    p = 8;",
+            "    return x;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        }
+      ]
     }
   ]
 }

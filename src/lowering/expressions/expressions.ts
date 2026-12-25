@@ -262,7 +262,7 @@ class Expressions {
         const test = new Visit(choice.test, ownedPassing);
         if (is<Tested>(check) && check.question.retain) {
             this.push(new Finish(test));
-            const access = retained(rows.expressions.at(check.subject), mode);
+            const access = retained(rows, check.subject, choice.yes, mode);
             this.push(new Visit(check.subject, access));
         } else this.push(test);
     }
