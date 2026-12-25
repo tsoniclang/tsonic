@@ -178,6 +178,11 @@ export class Known {
         return this.settled(id) ? this.value(rows, id) : null;
     }
 
+    // An input list must have the same answer before and after evaluation.
+    written(rows: Arena<TypedExpression>, id: ExpressionId): Value {
+        return this.standings.at(id) === fixed ? this.value(rows, id) : null;
+    }
+
     standing(locals: Locals, local: LocalId): uint32 {
         const initializer = this.locals.get(local);
         if (initializer !== null) return locals.at(local).content.owned() ? this.standings.at(initializer) : varying;
@@ -241,9 +246,9 @@ export class Known {
     }
 
     record(this: mut<Known>, rows: Arena<TypedExpression>, locals: Locals, meaning: Meaning): void {
-        const standing = this.measure(locals, meaning);
-        this.standings.append(standing);
         const proof = this.derive(rows, meaning);
+        const folded = is<Required>(meaning) && proof !== null && this.standings.at(meaning.operand) === fixed;
+        this.standings.append(folded ? fixed : this.measure(locals, meaning));
         this.values.append(proof);
     }
 

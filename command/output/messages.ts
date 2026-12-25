@@ -152,7 +152,7 @@ const sentences = [
     "LOAN02", "This access conflicts with a loan that is still live.",
     "EXTERNAL01", "Nothing is stated about this function without a body.",
     "EXTERNAL02", "What is stated about this function does not fit its type, or something that has to be stated is missing.",
-    "EXTERNAL03", "The function takes only certain constants here, and this is none of them.",
+    "EXTERNAL03", "This input needs a value from its list that is known without running a function.",
     "UNSAFE01", "Acknowledge this unsafe operation at the call site.",
     "UNSAFE02", "The unsafe acknowledgement must cover an eligible operation directly.",
     "UNSAFE03", "A known argument violates the unsafe operation's precondition.",

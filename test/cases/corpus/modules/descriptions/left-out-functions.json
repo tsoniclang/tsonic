@@ -217,17 +217,83 @@
           "accepted": true
         },
         {
-          "name": "a-number-of-a-list",
+          "name": "fixed-omission-different",
           "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(1); }"] }
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(n:int32):void{size(1);}"]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32", "values": [2] }] }] }
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{"at": 0, "type": "int32", "values": [2]}]}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fixed-omission-same",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(n:int32):void{size(2);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{"at": 0, "type": "int32", "values": [2]}]}]}
           ],
           "refused": [
-            { "code": "LINK10", "at": "size(1)", "start": 58, "end": 65, "spelling": "size", "reason": "no form" }
+            {"code": "LINK10", "at": "size(2)", "start": 62, "end": 69, "spelling": "size", "reason": "no form"}
+          ]
+        },
+        {
+          "name": "fixed-omission-unknown",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(n:int32):void{size(n);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{"at": 0, "type": "int32", "values": [2]}]}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "size(n)", "start": 62, "end": 69, "spelling": "size", "reason": "no form"}
+          ]
+        },
+        {
+          "name": "fixed-omission-folded",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(n:int32):void{size(comptime(2 - 1));}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{"at": 0, "type": "int32", "values": [2]}]}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fixed-omission-requested",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "function get():int32{return 1;}export function f(n:int32):void{size(comptime(get()));}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{"at": 0, "type": "int32", "values": [2]}]}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "size(comptime(get()))", "start": 93, "end": 114, "spelling": "size", "reason": "no form"}
+          ]
+        },
+        {
+          "name": "fixed-omission-module",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "const k=1;export function f(n:int32):void{size(k);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{"at": 0, "type": "int32", "values": [2]}]}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "size(k)", "start": 72, "end": 79, "spelling": "size", "reason": "no form"}
           ]
         },
         {

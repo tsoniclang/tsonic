@@ -232,6 +232,641 @@
       "rule": "an input with a list takes only constants of the list",
       "cases": [
         {
+          "name": "fixed-input-int8-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-128);mode(127);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int8): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "-128"], ["stateNumber", "files.mode", 0, "127"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-int8-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(126);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int8): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "127"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "126", "start": 60, "end": 63, "related": [{"module": ["sys", "files"], "at": "name: int8", "start": 29, "end": 39}]}
+          ]
+        },
+        {
+          "name": "fixed-input-uint8-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(0);mode(255);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint8): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "0"], ["stateNumber", "files.mode", 0, "255"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-uint8-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(254);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint8): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "255"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "254", "start": 60, "end": 63, "related": [{"module": ["sys", "files"], "at": "name: uint8", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-int16-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-32768);mode(32767);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int16): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "-32768"], ["stateNumber", "files.mode", 0, "32767"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-int16-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(32766);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int16): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "32767"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "32766", "start": 60, "end": 65, "related": [{"module": ["sys", "files"], "at": "name: int16", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-uint16-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(0);mode(65535);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint16): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "0"], ["stateNumber", "files.mode", 0, "65535"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-uint16-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(65534);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint16): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "65535"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "65534", "start": 60, "end": 65, "related": [{"module": ["sys", "files"], "at": "name: uint16", "start": 29, "end": 41}]}
+          ]
+        },
+        {
+          "name": "fixed-input-int32-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-2147483648);mode(2147483647);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "-2147483648"], ["stateNumber", "files.mode", 0, "2147483647"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-int32-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(2147483646);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2147483647"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "2147483646", "start": 60, "end": 70, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-uint32-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(0);mode(4294967295);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "0"], ["stateNumber", "files.mode", 0, "4294967295"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-uint32-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(4294967294);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "4294967295"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "4294967294", "start": 60, "end": 70, "related": [{"module": ["sys", "files"], "at": "name: uint32", "start": 29, "end": 41}]}
+          ]
+        },
+        {
+          "name": "fixed-input-int64-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-9223372036854775808);mode(9223372036854775807);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "-9223372036854775808"], ["stateNumber", "files.mode", 0, "9223372036854775807"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-int64-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(9223372036854775806);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "9223372036854775807"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "9223372036854775806", "start": 60, "end": 79, "related": [{"module": ["sys", "files"], "at": "name: int64", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-uint64-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(0);mode(18446744073709551615);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "0"], ["stateNumber", "files.mode", 0, "18446744073709551615"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-uint64-one-below",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(18446744073709551614);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: uint64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "18446744073709551615"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "18446744073709551614", "start": 60, "end": 80, "related": [{"module": ["sys", "files"], "at": "name: uint64", "start": 29, "end": 41}]}
+          ]
+        },
+        {
+          "name": "fixed-input-float32-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-340282346638528859811704183484516925440.0);mode(340282346638528859811704183484516925440.0);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: float32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "340282346638528859811704183484516925440"], ["stateNumber", "files.mode", 0, "-340282346638528859811704183484516925440"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-float64-limits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0);mode(179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: float64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"], ["stateNumber", "files.mode", 0, "-179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-float32-rounded",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(0.1);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: float32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "0.100000001490116119384765625"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-negative-zero",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(-0.0);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: float32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "0"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-positive-exponent-from-client",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(1e26);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: float64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"values": [1e+26]}]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-negative-exponent-from-client",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{mode(1e-26);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: float64): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"values": [1e-26]}]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-leading-zero",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "01"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-missing-digits",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "-"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-exponent",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "1e2"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-plus",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "+1"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-fraction-in-integer",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "1.0"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-out-of-range",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2147483648"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-negative-leading-zero",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "-01"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-trailing-point",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2."]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-trailing-letter",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "1x"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-empty",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, ""]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "values", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-number-for-text",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: string): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "1"]],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.mode"}
+        },
+        {
+          "name": "fixed-input-function-value",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{const x=mode;}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "mode", "start": 63, "end": 67, "related": [{"module": ["sys", "files"], "at": "mode", "start": 24, "end": 28}]}
+          ]
+        },
+        {
+          "name": "fixed-input-unknown-truth",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f(flag:boolean):void{mode(flag);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: boolean): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"values": [true]}]}}]}
+          ],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "flag", "start": 72, "end": 76, "related": [{"module": ["sys", "files"], "at": "name: boolean", "start": 29, "end": 42}]}
+          ]
+        },
+        {
+          "name": "fixed-input-unknown-number",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f(n:int32):void{mode(n);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "n", "start": 67, "end": 68, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-local-and-folded",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f():void{const v=2;mode(v);mode(1+1);mode(comptime(1+1));}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "accepted": true
+        },
+        {
+          "name": "fixed-input-requested-call",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "function get():int32{return 2;}export function f():void{mode(comptime(get()));}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "comptime(get())", "start": 91, "end": 106, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-requested-truth",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "function get():boolean{return true;}export function f():void{mode(comptime(get()));}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: boolean): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"values": [true]}]}}]}
+          ],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "comptime(get())", "start": 96, "end": 111, "related": [{"module": ["sys", "files"], "at": "name: boolean", "start": 29, "end": 42}]}
+          ]
+        },
+        {
+          "name": "fixed-input-requested-text",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "function get():string{return \"2\";}export function f():void{mode(comptime(get()));}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: string): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"values": ["2"]}]}}]}
+          ],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "comptime(get())", "start": 94, "end": 109, "related": [{"module": ["sys", "files"], "at": "name: string", "start": 29, "end": 41}]}
+          ]
+        },
+        {
+          "name": "fixed-input-order-literal-before",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "function get():int32{return 2;}const value:int32=2;export function run():void{mode(value);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "value", "start": 113, "end": 118, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-order-literal-after",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function run():void{mode(value);}function get():int32{return 2;}const value:int32=2;"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "value", "start": 107, "end": 112, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-order-literal-imported",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "import {value} from \"./values\";export function run():void{mode(value);}"]},
+            {"instance": "app", "module": "values", "logical": "values.ts", "path": "src/values.ts", "text": "function get():int32{return 2;}export const value:int32=2;"}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "value", "start": 93, "end": 98, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-order-call-before",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "function get():int32{return 2;}const value:int32=get();export function run():void{mode(value);}"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "value", "start": 117, "end": 122, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-order-call-after",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function run():void{mode(value);}function get():int32{return 2;}const value:int32=get();"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "value", "start": 107, "end": 112, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
+          "name": "fixed-input-order-call-imported",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "import {value} from \"./values\";export function run():void{mode(value);}"]},
+            {"instance": "app", "module": "values", "logical": "values.ts", "path": "src/values.ts", "text": "function get():int32{return 2;}export const value:int32=get();"}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "files.mode", "name": "mode", "text": "export declare function mode(name: int32): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "statements": [["stateNumber", "files.mode", 0, "2"]],
+          "refused": [
+            {"code": "EXTERNAL03", "at": "value", "start": 93, "end": 98, "related": [{"module": ["sys", "files"], "at": "name: int32", "start": 29, "end": 40}]}
+          ]
+        },
+        {
           "name": "in-the-list",
           "modules": [
             { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { mode } from \"files\";", "export function f(n: string, t: boolean): void { mode(\"r\"); const w = \"w\"; mode(w); }"] }

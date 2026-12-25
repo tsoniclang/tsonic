@@ -97,7 +97,7 @@ $ check
 import { mode } from "./native";
 export function main(): void { mode("x"); }
 $ check
-! src/main.ts:2:37 EXTERNAL03 The function takes only certain constants here, and this is none of them.
+! src/main.ts:2:37 EXTERNAL03 This input needs a value from its list that is known without running a function.
 !   related src/native.ts:1:30
 = 1
 

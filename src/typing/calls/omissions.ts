@@ -162,7 +162,7 @@ function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, posi
             const kind = number === null ? inputFunction : inputNumber;
             if (!question.waiting(context.headers.types(), kind)) return false;
             if (number !== null && !question.literal(context, inputs.invocation.argument(context.bindings, place), reports)) return false;
-        } else if (question.excludes(rows.known.constant(rows.expressions, value)) || !question.takes(context, rows, value, reports)) return false;
+        } else if (question.excludes(rows.known.written(rows.expressions, value)) || !question.takes(context, rows, value, reports)) return false;
     }
     return true;
 }

@@ -145,7 +145,7 @@ export function allows(allowed: AllowedValue | null, value: Value): boolean {
 }
 
 function listed(rows: TypedRows, rule: ParameterRule, id: ExpressionId): boolean {
-    const value = rows.known.constant(rows.expressions, id);
+    const value = rows.known.written(rows.expressions, id);
     for (let slot: uint32 = 0; slot < rule.valueCount(); slot += 1) {
         if (allows(rule.value(slot), value)) return true;
     }
