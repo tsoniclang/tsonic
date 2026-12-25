@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { posix } from "node:path";
 import { test } from "node:test";
 import { checkFolders } from "./modules.ts";
-import { portable } from "./inventory.ts";
+import { host, portable } from "./inventory.ts";
 import * as rules from "./rules.ts";
 import { frontend } from "./structure.ts";
 
@@ -16,17 +15,11 @@ test("front end layers own their data and depend only on earlier stages", () => 
     checkStructure(files);
 });
 
-test("clients resolve frontend imports against the inventory including platform declarations", () => {
-    const sources = new Set(portable.map(file => "src/" + file));
-    for (const path of readdirSync("test", { recursive: true, encoding: "utf8" })) {
-        if (!path.endsWith(".tsonic.ts")) continue;
-        const client = "test/" + path.replaceAll("\\", "/");
-        const text = readFileSync(client, "utf8");
-        for (const [, name] of text.matchAll(/from "((?:\.\.\/)+src\/[^"]+)"/g)) {
-            const target = posix.join(posix.dirname(client), name).replace(/\.js$/, ".ts");
-            assert.ok(sources.has(target), client + " imports " + target);
-        }
-    }
+test("all relative imports in tests resolve to files or declared platform modules", () => {
+    const paths = readdirSync("test", { recursive: true, encoding: "utf8" });
+    rules.checkTestImports(paths.map(path => "test/" + path.replaceAll("\\", "/")), new Set(host.map(file => "src/" + file)));
+    const example = 'import type { A } from "./a.js"; export * from "../b.js"; import("./c.js"); const text = `import "./d.js";`;';
+    assert.deepEqual(rules.relativeImports("example.ts", example), ["./a.js", "../b.js", "./c.js"]);
 });
 
 test("the structure check includes type-only dependencies and re-exports", () => {

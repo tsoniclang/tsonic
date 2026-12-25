@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
 
@@ -119,6 +120,34 @@ export function checkFunctions(file: string, source: string): void {
         ts.forEachChild(node, visit);
     }
     visit(tree);
+}
+
+// Read actual imports, including types, without interpreting the programs in test strings.
+export function relativeImports(file: string, text: string): string[] {
+    const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest), found: string[] = [];
+    function visit(node: ts.Node): void {
+        if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+            node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) found.push(node.moduleSpecifier.text);
+        if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+            const first = node.arguments[0];
+            if (first && ts.isStringLiteralLike(first)) found.push(first.text);
+        }
+        ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    return found.filter(name => name.startsWith("./") || name.startsWith("../"));
+}
+
+export function checkTestImports(files: string[], declarations: ReadonlySet<string>): void {
+    for (const file of files) {
+        if (!/\.(?:[cm]?js|ts)$/.test(file)) continue;
+        for (const name of relativeImports(file, readFileSync(file, "utf8"))) {
+            const path = posix.join(posix.dirname(file), name);
+            const target = file.endsWith(".ts") ? path.replace(/\.js$/, ".ts") : path;
+            assert.ok(declarations.has(target) || statSync(target, { throwIfNoEntry: false })?.isFile(),
+                file + " imports absent " + name + " (" + target + ")");
+        }
+    }
 }
 
 // The files that this one imports. It throws at the first thing that breaks a rule.
