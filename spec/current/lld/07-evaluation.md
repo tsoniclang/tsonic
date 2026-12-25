@@ -265,7 +265,7 @@ Bodies are written by hand, as for the backend, so the tests do not wait for low
 
 The tests:
 - Every operation, each with its smallest body: result, fault, cost.
-- Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right.
+- Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right. In a body made by the client, cut the byte allowance just before each allocation in an array of constants, a conversion to a union, a store and copy of a nested or filled constant, and the separation of named and skipped elements. The earlier allocations have their exact charges and the refused allocation has none.
 - `NeededInstance` and `NeededConstant`, then `run` again: the same result and the same cost as if everything had been ready.
 - Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
 - Hand-built releases can fail even when a source hook would be refused under DROP03. Observe the old value and then the installed value when replacing an entry of a map, and all remaining entries in reverse order when clearing it. A failed release of an owner after a return in a protected region must release the abandoned result before the enclosing handler or finalizer. Use events from the hooks to distinguish these orders.
