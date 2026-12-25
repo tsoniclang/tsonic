@@ -1,0 +1,198 @@
+{
+  "rules": [
+    {
+      "rule": "A helper gives the same result before and during execution. A shorter allowance stops computation of its constant.",
+      "cases": [
+        {
+          "name": "resize-union-variable-fill",
+          "library": true,
+          "source": [
+            "function work(): int32 {",
+            "    let items: (int32 | null)[] = [];",
+            "    let v: int32 | null = 7;",
+            "    items.resize(2, v);",
+            "    v = null;",
+            "    const a = items[0];",
+            "    const b = items[1];",
+            "    return int32(items.count) * 100 + (a ?? 0) * 10 + (b ?? 0);",
+            "}",
+            "const answer: int32 = work();",
+            "export function run(): int32 { return answer; }",
+            "export function direct(): int32 { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": 277}, {"call": "direct", "gives": 277}]
+        },
+        {
+          "name": "clear-nonempty-map",
+          "library": true,
+          "source": [
+            "function work(): string {",
+            "    let m = new Map<string, int32>();",
+            "    m.set(\"a\", 1);",
+            "    m.set(\"b\", 2);",
+            "    m.set(\"c\", 3);",
+            "    const gone = m.remove(\"b\");",
+            "    m.clear();",
+            "    if (m.count !== 0 || m.has(\"a\") || m.has(\"c\")) return \"old entry\";",
+            "    m.set(\"c\", 4);",
+            "    m.set(\"a\", 5);",
+            "    let text = `${gone ?? 0}:${m.count}`;",
+            "    for (const item of m) text += ` ${item.key}${item.value}`;",
+            "    return text;",
+            "}",
+            "const answer: string = work();",
+            "export function run(): string { return answer; }",
+            "export function direct(): string { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": "2:2 c4 a5"}, {"call": "direct", "gives": "2:2 c4 a5"}]
+        },
+        {
+          "name": "count-of-empty-map-constant",
+          "library": true,
+          "source": [
+            "function work(): int32 {",
+            "    const m = new Map<string, int32>();",
+            "    return int32(m.count);",
+            "}",
+            "const answer: int32 = work();",
+            "export function run(): int32 { return answer; }",
+            "export function direct(): int32 { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": 0}, {"call": "direct", "gives": 0}]
+        },
+        {
+          "name": "split-of-slice-at-compile-time",
+          "library": true,
+          "source": [
+            "function work(): int32 {",
+            "    let row: int32[] = [1, 2, 3, 4];",
+            "    {",
+            "        let [a, b]: mut<Slice<int32>> = row.slice(1).split(2);",
+            "        if (a.count !== 2 || b.count !== 1) return 0;",
+            "        a[0] = 7;",
+            "        b[0] = 9;",
+            "    }",
+            "    return row[0] * 1000 + row[1] * 100 + row[2] * 10 + row[3];",
+            "}",
+            "const answer: int32 = work();",
+            "export function run(): int32 { return answer; }",
+            "export function direct(): int32 { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": 1739}, {"call": "direct", "gives": 1739}]
+        },
+        {
+          "name": "shrink-a-list",
+          "library": true,
+          "source": [
+            "function work(): int32 {",
+            "    let xs: int32[] = [2, 4, 6, 8];",
+            "    xs.resize(1, 0);",
+            "    return int32(xs.count) * 10 + xs[0];",
+            "}",
+            "const answer: int32 = work();",
+            "export function run(): int32 { return answer; }",
+            "export function direct(): int32 { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": 12}, {"call": "direct", "gives": 12}]
+        },
+        {
+          "name": "throw-a-new-error",
+          "library": true,
+          "source": [
+            "function work(): string {",
+            "    try { throw new Error(\"failure\"); }",
+            "    catch (e) { return e.message; }",
+            "}",
+            "const answer: string = work();",
+            "export function run(): string { return answer; }",
+            "export function direct(): string { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": "failure"}, {"call": "direct", "gives": "failure"}]
+        },
+        {
+          "name": "object-of-an-interface",
+          "library": true,
+          "source": [
+            "interface View { get(): int32; }",
+            "class Item implements View { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } }",
+            "function work(): int32 {",
+            "    const v: View = new Item(7);",
+            "    return v.get();",
+            "}",
+            "const answer: int32 = work();",
+            "export function run(): int32 { return answer; }",
+            "export function direct(): int32 { return work(); }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run", "direct"],
+          "calls": [{"call": "run", "gives": 7}, {"call": "direct", "gives": 7}]
+        },
+        {
+          "name": "pattern-in-union",
+          "library": true,
+          "source": [
+            "const p: RegExp | null = /a/;",
+            "const answer: boolean = is<RegExp>(p);",
+            "export function run(): boolean { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "array-written-in-reverse",
+          "library": true,
+          "source": [
+            "function fill(): int32[8] {",
+            "    let row = new int32[8]();",
+            "    row[7] = 6; row[3] = 5; row[1] = 4; row[3] = 8;",
+            "    return move(row);",
+            "}",
+            "const data = fill();",
+            "export function run(): int32 { return data[7] * 1000 + data[3] * 100 + data[1] * 10 + data[0]; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6840}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "described-fields",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: string };",
+            "function fields(t: TypeAst): uint32 { return is<RecordType>(t) ? t.fields.count : 0; }",
+            "const size = comptime(fields(ast<Pair>()));",
+            "export function run(): uint32 { return size; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "quoted-inputs",
+          "library": true,
+          "source": [
+            "function inputs(f: ast<(x: int32) => boolean>): uint32 { return comptime(f.inputs.count); }",
+            "const size = inputs(x => x > 0);",
+            "export function run(): uint32 { return size; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        }
+      ]
+    }
+  ]
+}

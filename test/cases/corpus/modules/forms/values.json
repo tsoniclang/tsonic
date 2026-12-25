@@ -49,6 +49,47 @@
           "refused": [{"code": "KIND03", "at": "size", "start": 78, "end": 82}]
         }
       ]
+    },
+    {
+      "rule": "Forms have the same constant pattern when its text and each flag agree. The order of the flags is immaterial.",
+      "cases": [
+        {
+          "name": "flags-in-different-order",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims; export function run(): boolean { return p.test(\"A\"); }"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/smi; export function run(): boolean { return p.test(\"A\"); }", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        },
+        {
+          "name": "different-pattern-text",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /b/ims;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "no-ignore-case",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/ms;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "no-every-line",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/is;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "no-dot-all",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/im;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        }
+      ]
     }
   ]
 }

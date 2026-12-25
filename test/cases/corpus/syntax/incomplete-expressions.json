@@ -128,6 +128,25 @@
           "refused": [{"code": "SYN06", "at": "`", "start": 0, "end": 1, "production": "Declaration", "reason": "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function."}]
         }
       ]
+    },
+    {
+      "rule": "When a comment or an escape ends with the file, finding its end can also exhaust the allowance for diagnostics.",
+      "cases": [
+        {
+          "name": "after-first-part",
+          "library": true,
+          "source": "function f(): void { const [a, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 31, "end": 33}]
+        },
+        {
+          "name": "unclosed-identifier-escape",
+          "library": true,
+          "source": "const \\u{00",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN07", "at": "\\u{00", "start": 6, "end": 11}]
+        }
+      ]
     }
   ]
 }

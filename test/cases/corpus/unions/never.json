@@ -358,6 +358,184 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "An abrupt operand stops the operation before its next operand, the bounds check and the store. The effects of earlier calls remain.",
+      "cases": [
+        {
+          "name": "array-literal-with-never-call",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    before(log);",
+            "    try { const row: int32[2] = [end(log), after(log)]; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "index-from-with-never-call",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    before(log);",
+            "    try { Index.from<3>(end(log)); }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "list-literal-never-then-spread",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    before(log);",
+            "    try { const row: int32[] = [end(log), ...[after(log)]]; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-an-update",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: int32[] = [7];",
+            "    before(log);",
+            "    try { items[end(log)] += after(log); }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[0] !== 7) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-a-boolean-assignment",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: boolean[] = [true];",
+            "    before(log);",
+            "    try { items[end(log)] &&= after(log) === 1; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || !items[0]) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-a-text-assignment",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: string[] = [\"a\"];",
+            "    before(log);",
+            "    try { items[end(log)] += `${after(log)}`; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[0] !== \"a\") return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-part-of-a-text-assignment",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: string[] = [\"a\"];",
+            "    before(log);",
+            "    try { items[0] += `${end(log)}`; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[0] !== \"a\") return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-a-split",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: int32[] = [1, 2];",
+            "    before(log);",
+            "    try { let [a, b]: mut<Slice<int32>> = items.slice(1).split(end(log)); }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[1] !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        }
+      ]
     }
   ]
 }
