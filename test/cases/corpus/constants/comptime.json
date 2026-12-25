@@ -150,6 +150,19 @@
           "name": "immutable-statically-known-input-not-11",
           "source": "const a=comptime(1<<32);export function main(): void {}",
           "refused": [{ "code": "NUM04", "at": "32", "start": 20, "end": 22, "related": [{ "at": "1", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "known-comptime-short-circuit",
+          "library": true,
+          "source": [
+            "function f():int32{",
+            "  if(comptime(true||1/0===0)){return 7;}",
+            "  ",
+            "}",
+            "export function run():int32{return f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -201,6 +214,7 @@
     },
     {
       "rule": "explicit requests stop at the actual charged operand and cannot become a runtime expression",
+      "noRuntime": "Only the compiler can stop at the charged operand of a required constant evaluation.",
       "cases": [
         {
           "name": "explicit-requests-stop-at-actual",

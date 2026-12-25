@@ -106,6 +106,25 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "object-identity-keeps-depends-run",
+          "library": true,
+          "source": [
+            "@reference",
+            "class Keep {",
+            "  k: () => int32;",
+            "  constructor(k: owned<() => int32>) { this.k = move(k); }",
+            "}",
+            "function make(n: int32): int32 {",
+            "  let x = n;",
+            "  const q = new Keep(move((): int32 => x));",
+            "  return q.k();",
+            "}",
+            "export function run(n: int32): int32 { return make(n); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 5}]
         }
       ]
     },
@@ -179,6 +198,26 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "function-hands-demand-callers-run",
+          "library": true,
+          "source": [
+            "class V implements Copyable {",
+            "  v: borrow<int32, x>;",
+            "  constructor(x: int32) {",
+            "    this.v = x;",
+            "  }",
+            "}",
+            "function pass(v: owned<V>): V { return move(v); }",
+            "function make(n: int32): V { return pass(new V(n)); }",
+            "export function run(n: int32): int32 {",
+            "  const v = make(n);",
+            "  return v.v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 8}]
         }
       ]
     },
@@ -208,6 +247,26 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "function-keeps-view-only-run",
+          "library": true,
+          "source": [
+            "class V implements Copyable {",
+            "  v: borrow<int32, x>;",
+            "  constructor(x: int32) {",
+            "    this.v = x;",
+            "  }",
+            "}",
+            "function s(v: V): V { return copy(v); }",
+            "export function run(n: int32): int32 {",
+            "  const v = new V(n);",
+            "  const w = s(v);",
+            "  return w.v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}]
         }
       ]
     },
@@ -250,6 +309,30 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "function-value-keeps-result-does-run",
+          "library": true,
+          "source": [
+            "class V implements Copyable {",
+            "  v: borrow<int32, x>;",
+            "  constructor(x: int32) {",
+            "    this.v = x;",
+            "  }",
+            "}",
+            "function get(v: V): int32 {",
+            "  return v.v;",
+            "}",
+            "function apply(k: (v: V) => int32, n: int32): int32 {",
+            "  const v = new V(n);",
+            "  return k(v);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  return apply(get, n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [9], "gives": 9}]
         }
       ]
     },
@@ -303,6 +386,26 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "function-keeps-input-not-return-run",
+          "library": true,
+          "source": [
+            "class V implements Copyable {",
+            "  v: borrow<int32, x>;",
+            "  constructor(x: int32) {",
+            "    this.v = x;",
+            "  }",
+            "}",
+            "function pass(v: owned<V>): V { return move(v); }",
+            "export function run(n: int32): int32 {",
+            "  const k: (v: owned<V>) => V = pass;",
+            "  const v = k(new V(n));",
+            "  return v.v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6], "gives": 6}]
         }
       ]
     },
@@ -336,6 +439,25 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-the-view-through-the-guard",
+          "library": true,
+          "source": [
+            "const seed: int32 = 19;",
+            "class View implements Copyable {",
+            "    value: borrow<int32, x>;",
+            "    constructor(x: int32) { this.value = x; }",
+            "}",
+            "function keep(v: owned<View>): int32 {",
+            "    const cell = new Mutex<View>(move(v));",
+            "    using read = cell.lock();",
+            "    return read.value.value;",
+            "}",
+            "export function run(): int32 { return keep(new View(seed)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 19}]
         }
       ]
     }

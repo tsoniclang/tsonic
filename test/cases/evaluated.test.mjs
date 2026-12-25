@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "failure/failed-releases:replace-and-release-the-function-supplied-by-the-caller",
         "failure/failed-releases:close-the-captured-owner-before-the-lent-value",
         "ownership/reinstall:self-move-and-replacement-release-in-order",
         "ownership/scope-ends:end-the-later-loan-before-releasing-the-earlier-one",
@@ -133,6 +134,7 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["The operation needs a mutex at run time.", [
+        "closures/retention:read-the-view-through-the-guard",
         "concurrency/guarded-values",
         "concurrency/owners-and-guards",
         "closures/callback-storage-substitutions:pass-a-mutex-through-both-callbacks",

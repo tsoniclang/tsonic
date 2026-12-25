@@ -121,6 +121,24 @@
           "name": "constructor-identities-survive-equal-expanded-4",
           "source": "class Box<T>{}type Wrap<T>=Box<T>;function consume<F extends typefn<1>,T>(box:F<T>):void{}class Narrow<X extends Copyable>{}function run(x:Narrow<int32>):void{consume<Narrow,int32>(x);}export function main(): void {}",
           "refused": [{ "code": "KIND02", "at": "Narrow", "start": 167, "end": 173, "related": [{ "at": "X extends Copyable", "start": 103, "end": 121 }] }]
+        },
+        {
+          "name": "distinguish-constructor-arguments-with-identical-bodies",
+          "library": true,
+          "source": [
+            "class Box<T> {}",
+            "type Wrap<T> = Box<T>;",
+            "class Tag<F extends typefn<1>> {}",
+            "function tag<F extends typefn<1>, T>(value: F<T>): Tag<F> { return new Tag<F>(); }",
+            "function pick(x: Tag<Box>): int32 { return 1; }",
+            "function pick(x: Tag<Wrap>): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const value = new Box<boolean>();",
+            "    return 100 * pick(tag<Box>(value)) + 10 * pick(tag<Wrap>(value)) + pick(tag<Box, boolean>(value));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 121}]
         }
       ]
     },
@@ -234,6 +252,17 @@
           "name": "void-permitted-as-result-but-5",
           "source": "function call<T>(run:()=>T):T{return run();}function noop():void{}function use():void{call<void>(noop);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "a-void-result-propagates-failure",
+          "library": true,
+          "source": [
+            "function call<T>(body: () => T): T { return body(); }",
+            "function fail(): void { throw new Error(\"called\"); }",
+            "export function run(): void { call<void>(fail); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "called"}]
         }
       ]
     },
@@ -259,6 +288,19 @@
           "name": "generic-implementation-cannot-add-value-4",
           "source": "interface Service{apply<T>():void;}class Concrete implements Service{apply<U>():void{}}function call<A extends Service>(a:A):void{a.apply<void>();}function run(c:Concrete):void{call(c);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "call-a-result-only-slot-with-void",
+          "library": true,
+          "source": [
+            "interface Service { apply<T>(): void; }",
+            "function sink<X>(): void { throw new Error(\"sink\"); }",
+            "class Concrete implements Service { apply<U>(): void { sink<U>(); } }",
+            "function invoke<A extends Service>(a: A): void { a.apply<void>(); }",
+            "export function run(): void { invoke(new Concrete()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "sink"}]
         }
       ]
     },
@@ -275,11 +317,29 @@
           "source": "class Cell<T>{}function loop<T>():void{loop<Cell<T>>();}function run():void{loop<int32>();}export function main(): void {}",
           "limits": { "instances": 32 },
           "limited": { "dimension": "instances" }
+        },
+        {
+          "name": "recursive-demand-dedup-output",
+          "library": true,
+          "source": [
+            "function loop<T>(n: int32): int32 {",
+            "  if (n > 0) { return loop<T>(n - 1); }",
+            "  if (is<T>(n)) { return 10; }",
+            "  return 20;",
+            "}",
+            "export function run(flag: boolean): int32 {",
+            "  if (flag) { return loop<int32>(2); }",
+            "  return loop<string>(3);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 10}, {"call": "run", "with": [false], "gives": 20}]
         }
       ]
     },
     {
       "rule": "every work prefix of generic interface dispatch is either refused without a partial program or complete",
+      "noRuntime": "Dispatch under an insufficient work allowance has no published program to execute.",
       "cases": [
         {
           "name": "work-prefix-generic-interface-dispatch",

@@ -7,6 +7,23 @@
           "name": "alias-substitution-respects-lexical-binders",
           "source": "type Use = Swap<string, boolean>; type Swap<T,U> = Arrow<U,T>; type Arrow<T,U> = (arg: T) => U; type Again<T> = Arrow<T,Arrow<T,T>>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "the-swapped-alias-is-the-argument-of-another-arrow",
+          "library": true,
+          "source": [
+            "type Use = Swap<string, boolean>;",
+            "type Swap<T, U> = Arrow<U, T>;",
+            "type Arrow<T, U> = (arg: T) => U;",
+            "type Test = Arrow<Use, string>;",
+            "function render(flag: boolean): string { return flag ? \"yes\" : \"no\"; }",
+            "export function run(flag: boolean): string {",
+            "    const apply: Test = f => f(flag);",
+            "    return apply(render);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "yes"}, {"call": "run", "with": [false], "gives": "no"}]
         }
       ]
     },
@@ -22,6 +39,27 @@
           "name": "normalized-substitution-shares-types-not-2",
           "source": "type Id<T> = T; function f(x: Id<string>):void {}function f(y: string):void {}export function main(): void {}",
           "refused": [{ "code": "BIND01", "at": "f", "start": 58, "end": 59, "related": [{ "at": "f", "start": 25, "end": 26 }] }]
+        },
+        {
+          "name": "flatten-optionals-and-erase-phantom-arguments",
+          "library": true,
+          "source": [
+            "type Optional<T> = T | undefined;",
+            "type Reverse<T> = null | T;",
+            "type Ignore<T> = string;",
+            "type A = Optional<Optional<string>>;",
+            "type B = Reverse<string>;",
+            "type C = Ignore<boolean>;",
+            "type D = Ignore<null>;",
+            "function shared(x: C): D { return copy(x); }",
+            "function join(a: A, b: B): string { return (a ?? \"-\") + (b ?? \"!\"); }",
+            "export function run(flag: boolean): string {",
+            "    if (flag) return join(shared(\"a\"), null);",
+            "    return join(undefined, shared(\"b\"));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "a!"}, {"call": "run", "with": [false], "gives": "-b"}]
         }
       ]
     },
@@ -96,6 +134,7 @@
     },
     {
       "rule": "an environment hit pays the key and lookup, not another traversal; every lower ceiling refuses",
+      "noRuntime": "Only the checker can measure the cost of an environment hit against the next lower limit.",
       "cases": [
         {
           "name": "environment-hit-pays-key-lookup",
@@ -146,6 +185,23 @@
           "name": "substitution-respects-value-positions-even-4",
           "source": "type Producer<T> = () => T; type Task = Producer<void>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "a-producer-of-void-performs-its-effect",
+          "library": true,
+          "source": [
+            "type Producer<T> = () => T;",
+            "type Action = Producer<void>;",
+            "function apply(f: mut<Action>): void { f(); }",
+            "export function run(n: int32): int32 {",
+            "    let total = n;",
+            "    let add: Action = () => { total += 3; };",
+            "    apply(add);",
+            "    return total;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 6}, {"call": "run", "with": [0], "gives": 3}]
         }
       ]
     },

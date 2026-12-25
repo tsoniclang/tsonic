@@ -170,6 +170,52 @@
           "name": "claims-require-actual-field-but-9",
           "source": "function invalid(value:Copyable):void{}export function main(): void {}",
           "refused": [{ "code": "CAP01", "at": "Copyable", "start": 23, "end": 31 }]
+        },
+        {
+          "name": "claims-actual-field-phantom-output",
+          "library": true,
+          "source": [
+            "class Shell implements ImplicitlyCopyable {",
+            "  private readonly part: Part|null;",
+            "  value: int32;",
+            "  constructor(part: Part|null, value: int32) {",
+            "    this.part = part;",
+            "    this.value = value;",
+            "  }",
+            "  get(): int32 {",
+            "    const part = this.part; if (part === null) return -1; return part.value + this.value;",
+            "  }",
+            "}",
+            "class Part implements ImplicitlyCopyable {",
+            "  value: int32;",
+            "  constructor(value: int32) { this.value = value; }",
+            "}",
+            "class Marker<T> implements ImplicitlyCopyable {",
+            "  tag: int32;",
+            "  constructor(tag: int32) { this.tag = tag; }",
+            "}",
+            "@reference class File {}",
+            "function pass(m: Marker<File>): Marker<File> {",
+            "  return copy(m);",
+            "}",
+            "function duplicate(s: Shell): Shell {",
+            "  return copy(s);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  if (n > 0) {",
+            "    let shell = new Shell(new Part(n), n);",
+            "    let other = duplicate(shell);",
+            "    shell.value = n + 100;",
+            "    return other.get();",
+            "  }",
+            "  let marker = new Marker<File>(20 - n);",
+            "  let copied = pass(marker);",
+            "  marker.tag = 999;",
+            "  return copied.tag;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 6}, {"call": "run", "with": [0], "gives": 20}]
         }
       ]
     },
@@ -207,6 +253,42 @@
           "name": "opt-canonical-order-independent-never-6",
           "source": "class First{constructor() implements Movable{}}export function main(): void {}",
           "refused": [{ "code": "SYN03", "at": "implements", "start": 26, "end": 36 }]
+        },
+        {
+          "name": "opt-in-canonical-order-output",
+          "library": true,
+          "source": [
+            "class First implements Copyable,Movable,ImplicitlyCopyable {",
+            "  value: int32;",
+            "  constructor(value: int32) { this.value = value; }",
+            "  get(): int32 { return this.value; }",
+            "}",
+            "class Second implements ImplicitlyCopyable,Movable,Copyable {",
+            "  value: int32;",
+            "  constructor(value: int32) { this.value = value; }",
+            "  get(): int32 { return this.value; }",
+            "}",
+            "function f(x: First|null): First|null { return x; }",
+            "function g(x: Second|null): Second|null { return x; }",
+            "export function run(n: int32): int32 {",
+            "  if (n > 0) {",
+            "    let first = new First(n);",
+            "    const held = f(first); if (held === null) return 0;",
+            "    first.value = 0; let copied = copy(held);",
+            "    let second = new Second(n + 1);",
+            "    let copied2 = copy(second);",
+            "    return copied.get() * 10 + copied2.get();",
+            "  }",
+            "  let a = new Second(-n);",
+            "  const held = g(a); if (held === null) return 0;",
+            "  let b = new First(-n + 1);",
+            "  let c = copy(b);",
+            "  a.value = 0; let d = copy(held);",
+            "  return d.get() * 10 + c.get();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [-4], "gives": 45}]
         }
       ]
     },
@@ -222,11 +304,26 @@
           "name": "scalar-copy-keeps-constant-bits-2",
           "source": "export function main():void{const width:uint32=7;let n:uint8=1;n<<=copy(width);}",
           "accepted": true
+        },
+        {
+          "name": "shift-by-the-copied-count",
+          "library": true,
+          "source": [
+            "export function run(n: uint8): int32 {",
+            "    const width: uint32 = 7;",
+            "    let value: uint8 = n;",
+            "    value <<= copy(width);",
+            "    return int32(value);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 128}, {"call": "run", "with": [0], "gives": 0}]
         }
       ]
     },
     {
       "rule": "each refusal before copying a closed union remains a resource outcome, not a copy error",
+      "noRuntime": "A check stopped before the copy publishes no code and must distinguish its limit from a copy diagnostic.",
       "cases": [
         {
           "name": "each-refusal-before-copying-closed",
@@ -248,6 +345,40 @@
           "name": "read-uses-implicit-receiver-field-2",
           "source": "class Picture implements Copyable{ pixel:Point;constructor(){this.pixel=new Point(0);}duplicate():Picture{return this;}read():Point{return this.pixel;}clone():Picture{return copy(this);} }class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}export function main(): void {}",
           "refused": [{ "code": "BODY04", "at": "this", "start": 113, "end": 117, "related": [{ "at": "Picture", "start": 6, "end": 13 }] }]
+        },
+        {
+          "name": "read-implicit-copy-distinct-output",
+          "library": true,
+          "source": [
+            "class Picture implements ImplicitlyCopyable {",
+            "  pixel: Point;",
+            "  constructor(x: int32) { this.pixel = new Point(x); }",
+            "  duplicate(): Picture { return this; }",
+            "  read(): Point { return this.pixel; }",
+            "  clone(): Picture { return copy(this); }",
+            "}",
+            "class Point implements ImplicitlyCopyable {",
+            "  x: int32;",
+            "  constructor(x: int32) { this.x = x; }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let a = new Picture(n);",
+            "  let readPoint: Point = a.read();",
+            "  a.pixel.x = n + 50;",
+            "  let readVal: int32 = readPoint.x;",
+            "  let b = new Picture(n);",
+            "  let dup: Picture = b.duplicate();",
+            "  b.pixel.x = n + 60;",
+            "  let dupVal: int32 = dup.pixel.x;",
+            "  let c = new Picture(n);",
+            "  let cloned: Picture = c.clone();",
+            "  c.pixel.x = n + 70;",
+            "  let cloneVal: int32 = cloned.pixel.x;",
+            "  return readVal + dupVal * 10 + cloneVal * 100;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 333}, {"call": "run", "with": [7], "gives": 777}]
         }
       ]
     },

@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "a project with no evaluation can deny every evaluator resource without denying compilation",
+      "noRuntime": "No evaluator is entered and the zero allowances apply only during compilation.",
       "cases": [
         {
           "name": "project-no-evaluation-can-deny-1",
@@ -23,6 +24,7 @@
     },
     {
       "rule": "a binary expression reuses active frame depth, not operation or storage budget",
+      "noRuntime": "Only constant evaluation counts active frames independently of operations and storage.",
       "cases": [
         {
           "name": "binary-expression-reuses-active-frame",
@@ -34,6 +36,7 @@
     },
     {
       "rule": "reached initializers share a single project account and retain exact dependency sites on refusal",
+      "noRuntime": "Which initializer exhausted the shared project allowance is reported before a program exists.",
       "cases": [
         {
           "name": "reached-initializers-share-single-project-1",

@@ -7,7 +7,8 @@
           "name": "of-the-program",
           "source": "export function run(n: int32): string { try { if (n < 0) throw new Error(\"negative\"); return \"fine\"; } catch (error) { return error.message; } }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-1], "gives": "negative"}, {"call": "run", "with": [1], "gives": "fine"}]
         },
         {
           "name": "of-an-input",
@@ -73,7 +74,8 @@
           "name": "it-is-no-loan-of-the-error",
           "source": "export function run(): string { let error = new Error(\"a\"); const text = error.message; error = new Error(\"b\"); return text; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "a"}]
         },
         {
           "name": "it-is-no-method",
@@ -129,7 +131,8 @@
             "export function texted(kind: int32): string { return fault(kind, 0, 40); }"
           ],
           "library": true,
-          "accepted": ["run", "text", "texted"]
+          "accepted": ["run", "text", "texted"],
+          "calls": [{"call": "text", "with": [0], "gives": "The index is out of range"}, {"call": "texted", "with": [0], "gives": "The index is out of range"}, {"call": "text", "with": [1], "gives": "Division by zero"}, {"call": "texted", "with": [1], "gives": "Division by zero"}, {"call": "text", "with": [2], "gives": "The value does not fit the type"}, {"call": "texted", "with": [2], "gives": "The value does not fit the type"}, {"call": "text", "with": [3], "gives": "The shift count is out of range"}, {"call": "texted", "with": [3], "gives": "The shift count is out of range"}, {"call": "text", "with": [4], "gives": "The result does not fit the type"}, {"call": "texted", "with": [4], "gives": "The result does not fit the type"}, {"call": "text", "with": [5], "gives": "own"}, {"call": "texted", "with": [5], "gives": "own"}]
         },
         {
           "name": "an-error-is-no-constant",

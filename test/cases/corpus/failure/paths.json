@@ -79,6 +79,17 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "handler-counts-when-block-can-fail",
+          "library": true,
+          "source": [
+            "function nonFailing(a: int32): int32 { try { return a / 2; } catch (e) { } }",
+            "function failing(a: int32): int32 { try { return 100 / a; } catch (e) { return 0; } }",
+            "export function run(a: int32): int32 { return nonFailing(a) + failing(a); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 51}, {"call": "run", "with": [0], "gives": 0}]
         }
       ]
     },
@@ -137,6 +148,28 @@
           "refused": [
             {"code":"BODY02","at":"1","start":53,"end":54,"related":[{"at":"throw 1;","start":47,"end":55}]}
           ]
+        },
+        {
+          "name": "finalizer-return-replaces-pending-return-throw-break",
+          "library": true,
+          "source": [
+            "function fromReturn(n: int32): int32 {",
+            "    try {",
+            "        if (n > 0) return n + 10;",
+            "        throw new Error(\"a\");",
+            "    } finally {",
+            "        return n + 1;",
+            "    }",
+            "}",
+            "function fromJump(): int32 {",
+            "    while (true) {",
+            "        try { break; } finally { return 7; }",
+            "    }",
+            "}",
+            "export function run(n: int32): int32 { return fromReturn(n) + fromJump(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 13}, {"call": "run", "with": [-1], "gives": 7}]
         }
       ]
     },
@@ -180,6 +213,23 @@
           "refused": [
             {"code":"BODY01","at":"}","start":83,"end":84,"related":[{"at":"int32","start":39,"end":44}]}
           ]
+        },
+        {
+          "name": "both-try-and-catch-end-with-result",
+          "library": true,
+          "source": [
+            "function f(n: int32): int32 {",
+            "    try {",
+            "        if (n < 0) throw new Error(\"negative\");",
+            "        return n + 1;",
+            "    } catch (e) {",
+            "        return 0;",
+            "    }",
+            "}",
+            "export function run(n: int32): int32 { return f(n); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 3}, {"call": "run", "with": [-1], "gives": 0}]
         }
       ]
     },
@@ -280,6 +330,18 @@
           "refused": [
             { "code": "BODY02", "at": "return;", "start": 44, "end": 51, "related": [{ "at": "never", "start": 14, "end": 19 }] }
           ]
+        },
+        {
+          "name": "do-not-reach-the-operand-to-the-right-of-never",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"first\"); }",
+            "function later(): int32 { throw new Error(\"second\"); }",
+            "function f(): int32 { const n = stop() + later(); }",
+            "export function run(): int32 { return f(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "first"}]
         }
       ]
     }

@@ -8,6 +8,22 @@
           "source": "function f(value: (flag: boolean, value: string | null) => string | undefined): void {}export function main(): void {}",
           "cuts": ["nodes"],
           "accepted": true
+        },
+        {
+          "name": "observe-the-callback-result-from-its-typed-inputs",
+          "library": true,
+          "source": [
+            "function f(value: (flag: boolean, value: string | null) => string | undefined, flag: boolean): string {",
+            "    return value(flag, null) ?? \"absent\";",
+            "}",
+            "function choose(flag: boolean, value: string | null): string | undefined {",
+            "    if (flag && value === null) return \"yes\";",
+            "    return undefined;",
+            "}",
+            "export function run(flag: boolean): string { return f(choose, flag); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "yes"}, {"call": "run", "with": [false], "gives": "absent"}]
         }
       ]
     },
@@ -21,6 +37,28 @@
             "=> () => (string)): void {}function f6(x: undefined | null): void {}function f7(x: never | never): void {}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "a-union-of-functions-differs-from-a-function-result",
+          "library": true,
+          "source": [
+            "type Read = () => string;",
+            "function read(value: Read | boolean): string {",
+            "    if (is<Read>(value)) return value();",
+            "    return value ? \"true\" : \"false\";",
+            "}",
+            "function flatten(value: string | (boolean | null) | string | never): string {",
+            "    if (value === null) return \"-\";",
+            "    if (is<string>(value)) return copy(value);",
+            "    return read(value);",
+            "}",
+            "function apply(f: () => string | boolean): string { return flatten(f()); }",
+            "export function run(): string {",
+            "    return read(() => \"a\") + apply(() => false) + flatten(null) + flatten(\"b\");",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "afalse-b"}]
         }
       ]
     },

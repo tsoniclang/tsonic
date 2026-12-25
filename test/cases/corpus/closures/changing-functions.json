@@ -479,6 +479,23 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "choice-functions-changes-if-one-run",
+          "library": true,
+          "source": [
+            "function choose(b: boolean): int32 {",
+            "  let n = 1;",
+            "  let k = b ? (): void => { n = 2; } : (): void => {};",
+            "  k();",
+            "  return n;",
+            "}",
+            "export function run(b: boolean): int32 {",
+            "  return choose(b);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 2}, {"call": "run", "with": [false], "gives": 1}]
         }
       ]
     },

@@ -275,6 +275,16 @@
           "name": "cyclic-values-do-not-become-7",
           "source": "function f():int32{return f();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "cyclic-recursion-safe-result",
+          "library": true,
+          "source": [
+            "function f(n:int32):int32{if(n===0)return 7;return f(n-1);}",
+            "export function run():int32{return f(2);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -332,6 +342,7 @@
     },
     {
       "rule": "call inputs and retained cursors share the one project account; a missing producer is never a fallback",
+      "noRuntime": "Only the constant evaluator reports a stop while charging inputs or holding its cursor.",
       "cases": [
         {
           "name": "call-inputs-retained-cursors-share-1",
