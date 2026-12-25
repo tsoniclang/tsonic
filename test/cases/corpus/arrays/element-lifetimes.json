@@ -371,21 +371,13 @@
             "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
             "function clear(items: mut<Item[]>): void { items.clear(); }",
             "export function run(): int32[] {",
-            "    let items = [new Item(1), new Item(2)];",
+            "    let items: Item[] = [new Item(1), new Item(2)];",
             "    clear(items); clear(items);",
             "    return notes();",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [
-            {
-              "call": "run",
-              "gives": [
-                2,
-                1
-              ]
-            }
-          ]
+          "calls": [{"call": "run", "gives": [2, 1]}]
         },
         {
           "name": "cleared-map",
@@ -403,15 +395,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [
-            {
-              "call": "run",
-              "gives": [
-                1,
-                2
-              ]
-            }
-          ]
+          "calls": [{"call": "run", "gives": [1, 2]}]
         },
         {
           "name": "cleared-nested",
@@ -428,55 +412,34 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [
-            {
-              "call": "run",
-              "gives": [
-                4,
-                3
-              ]
-            }
-          ]
+          "calls": [{"call": "run", "gives": [4, 3]}]
         },
         {
           "name": "cleared-other-module",
           "library": true,
-          "boundary": true,
           "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "import { Item, make } from \"./item\";",
-                "import { notes } from \"./boundary\";",
-                "function clear(items: mut<Item[]>): void { items.clear(); }",
-                "export function run(): int32[] { let items = make(); clear(items); return notes(); }"
-              ]
-            },
-            {
-              "instance": "app",
-              "module": "item",
-              "logical": "item.ts",
-              "path": "src/item.ts",
-              "text": [
-                "import { record as note, notes } from \"./boundary\";",
-                "export class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
-                "export function make(): Item[] { return [new Item(5), new Item(6)]; }"
-              ]
-            }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Item, Log, make } from \"./item\";",
+              "function clear(items: mut<Item[]>): void { items.clear(); }",
+              "export function run(): int32 {",
+              "    const log = new Shared<Log>(new Log());",
+              "    let items = make(log);",
+              "    clear(items);",
+              "    return log.value.n.load();",
+              "}"
+            ] },
+            { "instance": "app", "module": "item", "logical": "item.ts", "path": "src/item.ts", "text": [
+              "export class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+              "export class Item {",
+              "    log: Shared<Log>; n: int32;",
+              "    constructor(log: Shared<Log>, n: int32) { this.log = copy(log); this.n = n; }",
+              "    @drop end(this: mut<Item>): void { this.log.value.n.store(this.log.value.n.load() * 10 + this.n); }",
+              "}",
+              "export function make(log: Shared<Log>): Item[] { return [new Item(log, 5), new Item(log, 6)]; }"
+            ] }
           ],
           "accepted": ["run"],
-          "calls": [
-            {
-              "call": "run",
-              "gives": [
-                6,
-                5
-              ]
-            }
-          ]
+          "calls": [{ "call": "run", "gives": 65 }]
         },
         {
           "name": "cleared-only-use",
@@ -488,15 +451,7 @@
             "export function run(items: mut<Item[]>): int32[] { items.clear(); return notes(); }"
           ],
           "accepted": ["run"],
-          "calls": [
-            {
-              "call": "run",
-              "gives": [],
-              "with": [
-                []
-              ]
-            }
-          ]
+          "calls": [{"call": "run", "gives": [], "with": [[]]}]
         }
       ]
     }
