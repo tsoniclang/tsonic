@@ -8,7 +8,7 @@ A case is a program and what the language says about it: accepted, refused with 
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `test/cases/corpus/<group>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
+| `test/cases/corpus/<group>/<subject>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
@@ -186,26 +186,83 @@ This measures presence in the checked bodies of clients that run and whose resul
 | `concurrency` | locks, shared values, tasks, sequences, external modules |
 | `limits` | resource limits |
 
+A group with several modules has a folder for each. Paths below are relative to `test/cases/corpus`. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix.
+
+| Group and subject | Files |
+| --- | --- |
+| `arrays/index` | `evaluation.json`, `grants.json`, `reads.json`, `storage.json` |
+| `closures/arrows` | `context.json`, `control.json`, `cuts.json`, `grants.json`, `inputs.json`, `instances.json`, `lexical.json`, `sizes.json`, `unions.json` |
+| `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `retention.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
+| `closures/calls` | `arguments.json`, `callables.json`, `changing-functions.json`, `contextual-calls.json`, `function-ends.json`, `inferred-results.json` |
+| `closures/captures` | `enclosing-constants.json`, `iteration-counters.json`, `lifetimes.json`, `moving-copies.json`, `request-captures.json`, `variables.json` |
+| `concurrency/async` | `arrows.json`, `generator-items.json`, `generators.json`, `methods.json`, `names.json` |
+| `concurrency/guards` | `guarded-values.json`, `lifetime.json`, `locks.json`, `owners-and-guards.json`, `resource-grants.json`, `storage-operands.json` |
+| `concurrency/inputs` | `advice.json`, `authority.json`, `boundaries.json`, `closure-frames.json`, `evaluation.json`, `external-finish.json`, `own-inputs.json`, `unnamed-releases.json` |
+| `concurrency/sequences` | `close-at-yield.json`, `results-without-values.json`, `results.json`, `traversal.json` |
+| `concurrency/threads` | `atomic-domains.json`, `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json`, `weak-after-release.json` |
+| `concurrency/waiting` | `loans.json`, `loops.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
+| `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
+| `constants/failure` | `cleanup-in-constants.json`, `cleanup-requests.json`, `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
+| `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
+| `constants/requests` | `advice.json`, `comptime.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
+| `constants/values` | `calls.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `paths.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `writable-arguments.json` |
+| `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
+| `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `open-releases.json`, `order.json`, `tasks.json` |
+| `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `several-lost-results.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
+| `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
+| `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
+| `functions/overloads` | `literal-overloads.json`, `literal-ranking.json`, `resolution.json`, `slot-overloads.json` |
+| `functions/remaining` | `arguments.json`, `choices.json`, `declared.json`, `refusals.json` |
+| `functions/selection` | `cycles.json`, `loops.json`, `programs.json` |
+| `functions/trial` | `effects.json`, `inference.json`, `overloads.json` |
+| `generics/arguments` | `advice.json`, `aliases.json`, `annotation-types.json`, `calls.json`, `defaults.json`, `kinds.json`, `literal-arguments.json`, `type-constructors.json`, `union-arguments.json`, `wildcards.json` |
+| `generics/bounds` | `capabilities.json`, `expanded-bounds.json`, `insufficient-width.json`, `partitions.json`, `shape-bounds.json`, `transfer-bounds.json` |
+| `generics/constructors` | `bounds.json`, `container-classes.json`, `container-functions.json`, `findings.json`, `forms.json` |
+| `generics/instances` | `captured-projection.json`, `claims.json`, `cleanup-methods.json`, `endless-types.json`, `identity.json`, `origins.json`, `program-bodies.json`, `proofs-of-bodies.json`, `reads.json`, `templates.json` |
+| `generics/numbers` | `bounds.json`, `by-width.json`, `failures.json`, `known-members.json`, `matrix-selection.json`, `members.json`, `operators.json`, `tests.json`, `values.json` |
+| `generics/static` | `arguments.json`, `domains.json`, `extremes.json`, `imports.json`, `local-pattern-inputs.json`, `patterns.json`, `signatures.json` |
+| `loans/access` | `advice.json`, `argument-order.json`, `begun-loans.json`, `broken-writes.json`, `changed-fields.json`, `compound.json`, `exclusive-access.json`, `filled-fields.json`, `permission.json`, `read-before-change.json` |
+| `loans/choices` | `absent-arms.json`, `chosen-inputs.json`, `constant-choices.json`, `null-loans.json` |
+| `loans/origins` | `caller-storage.json`, `copied-inputs.json`, `exits.json`, `held-inputs.json`, `kept-inputs.json`, `loan-lifetimes.json`, `loan-sources.json`, `location-contracts.json`, `open-types.json`, `places.json`, `results.json`, `self-containing.json`, `waiting-loans.json` |
+| `modules/callbacks` | `given-functions.json`, `given-results.json`, `inputs.json`, `positions.json`, `returned-functions.json` |
+| `modules/classes` | `arguments.json`, `class-heads.json`, `classes.json`, `conditions.json`, `interfaces.json`, `loans.json`, `owners.json`, `results.json` |
+| `modules/descriptions` | `applied-externals.json`, `contracts.json`, `described-inputs.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |
+| `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json` |
+| `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json` |
+| `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `reader.json`, `settings.json`, `structure.json` |
+| `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json` |
+| `numbers/expressions` | `arithmetic.json`, `core.json`, `literals.json`, `peers.json`, `power.json`, `steps.json`, `updates.json` |
+| `numbers/floats` | `evaluation.json`, `operators.json`, `text.json` |
+| `numbers/integers` | `bit-operands.json`, `operators.json`, `oracle.json`, `ranges.json`, `unsigned-shift.json` |
+| `ownership/activation` | `begun-loans.json`, `callee.json`, `grants.json`, `hook-receivers.json`, `lent-values.json`, `owned.json`, `receiver.json`, `start.json` |
+| `ownership/control` | `branches.json`, `conditions.json`, `early-exits.json`, `known-arms.json`, `loops.json`, `short-circuit.json` |
+| `ownership/fields` | `calls.json`, `faults.json`, `grants.json`, `joins.json`, `loops.json`, `nested-fields.json`, `retry.json`, `whole.json` |
+| `ownership/finish` | `edges.json`, `finishing.json`, `scope-ends.json`, `terminal-ownership.json`, `when-leaving.json` |
+| `ownership/places` | `exchange-through-places.json`, `filled-places.json`, `held.json`, `idle-owners.json`, `reinstall.json`, `replace.json`, `replaced-values.json`, `roots.json` |
+| `ownership/transfers` | `advice.json`, `choice-fields.json`, `choices.json`, `fields.json`, `inputs.json`, `open-ownership.json`, `paths.json`, `recursive-holders.json`, `refused-moves.json`, `signatures.json`, `transfer.json` |
+| `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
+| `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
+
 A group has a file for each subject. In particular, give these questions their own cases. The check of each branch of a disjunction calls it for all four pairs of present and absent inputs, as for a conjunction.
 
 | File in `test/cases/corpus` | Subject |
 | --- | --- |
-| `closures/retaining-conversions.json` | the conversion that would give a retaining callback an input |
-| `closures/callback-views.json` | callback origins through a view held in another type |
-| `closures/callback-integers.json` | callback origins for signed and unsigned integers |
-| `concurrency/foreign-authority.json` | what a foreign declaration has to establish about its preconditions |
-| `concurrency/transfer-bounds.json` | send and share bounds of tasks, views and protected state |
-| `failure/suspended-results.json` | results waiting for a finalizer in a task or sequence |
-| `failure/returned-before-handler.json` | the pending result when a release reaches a handler or finalizer |
-| `functions/selection-loops.json` | cycles through back edges and nested statements |
+| `closures/callbacks/retaining-conversions.json` | the conversion that would give a retaining callback an input |
+| `closures/callbacks/views.json` | callback origins through a view held in another type |
+| `closures/callbacks/integers.json` | callback origins for signed and unsigned integers |
+| `concurrency/inputs/authority.json` | what a foreign declaration has to establish about its preconditions |
+| `concurrency/threads/transfer-bounds.json` | send and share bounds of tasks, views and protected state |
+| `failure/results/suspended-results.json` | results waiting for a finalizer in a task or sequence |
+| `failure/results/returned-before-handler.json` | the pending result when a release reaches a handler or finalizer |
+| `functions/selection/loops.json` | cycles through back edges and nested statements |
 | `interfaces/bound-arguments.json` | exact, dependent and wildcard arguments to a bound |
-| `modules/target-declarations.json` | the declarations supplied by each target |
-| `modules/constant-forms.json` | types and values of constants in different forms of a module |
-| `modules/callback-inputs.json` | function inputs inside collections, fields and interfaces |
-| `modules/callback-positions.json` | order, merging and expansion of positions in a function result |
-| `modules/handle-loans.json` | a loan in the result of a handle method |
-| `modules/handle-conditions.json` | conditions for comparing and sending handles |
-| `modules/library-arguments.json` | arguments of a class provided by a library |
+| `modules/forms/target-declarations.json` | the declarations supplied by each target |
+| `modules/forms/constant-forms.json` | types and values of constants in different forms of a module |
+| `modules/callbacks/inputs.json` | function inputs inside collections, fields and interfaces |
+| `modules/callbacks/positions.json` | order, merging and expansion of positions in a function result |
+| `modules/classes/loans.json` | a loan in the result of a handle method |
+| `modules/classes/conditions.json` | conditions for comparing and sending handles |
+| `modules/classes/arguments.json` | arguments of a class provided by a library |
 | `syntax/import-aliases.json` | aliases formed from names that are also keywords |
 | `unions/disjunctions.json` | both branches of a disjunction of presence tests |
 
@@ -232,7 +289,7 @@ A file is a list of rules. A rule is a sentence of the language and the cases th
 }
 ```
 
-The name of a case is unique in its file. Its full name is `group/file:name`.
+The name of a case is unique in its file. Its full name is the path below `test/cases/corpus` without `.json`, followed by `:` and its name, for example `group/subject/file:name`. A group with one subject omits the subject folder.
 
 ### Input
 
@@ -390,7 +447,7 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 | an item that a loop takes and gives away | the loop owns the items and lends them (MOVE01) |
 | a field that a constructor gives away | the object is not finished (MOVE01). It is in `no-owner.mjs` |
 
-A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/lent-places.json`.
+A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/origins/places.json`.
 
 ### A value at a change of control
 

@@ -203,8 +203,8 @@ Differences from 0.2.0: a function keeps inputs of every mode (section 8). Takin
 
 ## 11. Tests
 
-- `test/cases/corpus/closures/captures.json` and `capture-lifetimes.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
-- `test/cases/corpus/closures/retention.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
+- `test/cases/corpus/closures/captures/variables.json` and `capture-lifetimes.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
+- `test/cases/corpus/closures/callbacks/retention.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
 - `test/projects`: random programs with closures, compared with 0.2.0 ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.
