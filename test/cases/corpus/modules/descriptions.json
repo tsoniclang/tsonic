@@ -94,6 +94,42 @@
             { "instance": "sys", "module": "more", "native": "More", "content": "1", "items": [{ "id": "more.count", "name": "count", "text": "export declare function count(): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "passes": [["size", "files.size"]] }
           ],
           "accepted": true
+        },
+        {
+          "name": "call-an-imported-function-value",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { size } from \"files\";",
+                "function apply(f: (s: string) => int32): int32 { return f(\"check\"); }",
+                "export function run(): int32 { return apply(size); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },

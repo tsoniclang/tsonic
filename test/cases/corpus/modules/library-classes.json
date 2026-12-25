@@ -128,6 +128,58 @@
           "refused": [
             {"code": "CALL03", "at": "true", "start": 77, "end": 81, "related": [{"module": ["sys", "files"], "at": "path: string", "start": 71, "end": 83}]}
           ]
+        },
+        {
+          "name": "read-both-methods",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Stats } from \"files\";",
+                "export function f(): float64 { const s = new Stats(\"a\"); return s.size() + s.time(\"utc\"); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Stats.constructor",
+                      "text": "constructor(path: string);",
+                      "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                    },
+                    {
+                      "id": "boundary#Stats.size",
+                      "text": "size(): float64;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "boundary#Stats.time",
+                      "text": "time(zone: string): float64;",
+                      "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                    }
+                  ],
+                  "facts": {"category": "handle"}
+                }
+              ]
+            }
+          ],
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 4}]
         }
       ]
     },
@@ -335,6 +387,82 @@
           "refused": [
             {"code": "UNSAFE01", "at": "cast<int32>(n)", "start": 86, "end": 100, "related": [{"module": ["sys", "files"], "at": "cast", "start": 225, "end": 229}], "reason": "This has to hold: the address is valid"}
           ]
+        },
+        {
+          "name": "acknowledge-both-required-operations",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Port } from \"files\";",
+                "export function run(): int32 {",
+                "    const a = new Port();",
+                "    const b = unsafe(() => new Port(int64(21)));",
+                "    return unsafe(() => int32(a.raw(3) + b.raw(4)));",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Port",
+                  "name": "Port",
+                  "text": "export declare class Port implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Port.constructor",
+                      "text": "constructor();",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "boundary#Port.at.constructor",
+                      "text": "constructor(address: int64);",
+                      "facts": {"fails": true, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}
+                    },
+                    {
+                      "id": "boundary#Port.raw",
+                      "text": "raw(offset: int32): int64;",
+                      "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}
+                    },
+                    {
+                      "id": "P.of",
+                      "text": "static of(name: string): Port;",
+                      "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}
+                    }
+                  ],
+                  "facts": {"category": "handle"}
+                },
+                {
+                  "id": "open",
+                  "name": "open",
+                  "text": "export declare function open(): int64;",
+                  "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": []}
+                },
+                {
+                  "id": "cast",
+                  "name": "cast",
+                  "text": "export declare function cast<T extends ImplicitlyCopyable>(value: T): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}
+                }
+              ],
+              "omitted": [
+                {"id": "P.two", "owner": "Port", "name": "constructor", "count": 2, "reason": "no form", "inputs": ["other", "other"]}
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 28}]
         }
       ]
     },
@@ -366,6 +494,57 @@
           "refused": [
             {"code": "BODY03", "at": "a", "start": 87, "end": 88, "expected": "Scalar", "actual": "Nominal"}
           ]
+        },
+        {
+          "name": "one-handle-and-another",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Stats } from \"files\";",
+                "export function run(): boolean {",
+                "    const a = new Stats(\"same\");",
+                "    const b = a;",
+                "    return a === b && a !== new Stats(\"same\");",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Stats.constructor",
+                      "text": "constructor(path: string);",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                    },
+                    {
+                      "id": "boundary#Stats.size",
+                      "text": "size(): float64;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    }
+                  ],
+                  "facts": {"category": "handle", "identity": true}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
@@ -397,6 +576,58 @@
           "refused": [
             {"code": "BOUND01", "at": "s", "start": 121, "end": 122, "related": [{"at": "T extends Sendable", "start": 45, "end": 63}]}
           ]
+        },
+        {
+          "name": "sendable-handles-keep-their-methods",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Stats } from \"files\";",
+                "function requireSendable<T extends Sendable>(x: T): void {}",
+                "export function run(): float64 {",
+                "    const a = new Stats(\"abc\");",
+                "    requireSendable(a);",
+                "    return a.size();",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Stats.constructor",
+                      "text": "constructor(path: string);",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                    },
+                    {
+                      "id": "boundary#Stats.size",
+                      "text": "size(): float64;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    }
+                  ],
+                  "facts": {"category": "handle", "sendable": true, "shareable": true}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     }

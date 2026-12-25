@@ -74,6 +74,46 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "each", "name": "each", "text": "export declare function each(call: owned<() => Task<void>>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
           ],
           "accepted": true
+        },
+        {
+          "name": "map-a-slice-with-an-owned-capture",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { map } from \"g\";",
+                "export function run(t: string): string[] { const end = t.trim(); return map([\"a\", \"b\"], move((x) => `${x}${end}`)); }"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#map",
+                  "name": "map",
+                  "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];",
+                  "facts": {
+                    "fails": true,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"escapes": "no"}, {"keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [" ! "], "gives": ["a!", "b!"]}]
         }
       ]
     },
@@ -181,6 +221,46 @@
           "refused": [
             { "code": "LINK10", "at": "fill((next) => { })", "start": 54, "end": 73, "spelling": "fill", "reason": "a function with a `mut` input whose calls can overlap is not supported yet" }
           ]
+        },
+        {
+          "name": "two-successive-calls-update-one-place",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { run } from \"g\";",
+                "export function count(): int32 { let n: int32 = 3; run(() => { n = n * 2; }); return n; }"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#twice",
+                  "name": "run",
+                  "text": "export declare function run(call: mut<() => void>): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"calls": ["during", "repeated"], "accepts": "native", "escapes": "no"}]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": ["count"],
+          "calls": [{"call": "count", "gives": 12}]
         }
       ]
     },
@@ -288,6 +368,58 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "H", "name": "H", "text": "export declare class H implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }, { "id": "all", "name": "all", "text": "export declare function all(list: owned<H[]>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "accepted": true
+        },
+        {
+          "name": "call-each-function-in-the-list",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { all, record, drain } from \"g\";",
+                "export function run(): int32 { all([() => { record(2); }, () => { record(5); }]); return drain(); }"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#each",
+                  "name": "all",
+                  "text": "export declare function all(calls: owned<(() => void)[]>): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}]
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -383,6 +515,59 @@
           "refused": [
             { "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<Point>", "start": 92, "end": 107, "related": [{ "module": ["app", "native.ts"], "at": "export declare function take(x: owned<Po…", "start": 63, "end": 115 }] }
           ]
+        },
+        {
+          "name": "the-returned-class-has-a-callable-field",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { Box, pass, record, drain } from \"./native.ts\";",
+                "export function run(): int32 {",
+                "    const box = pass(new Box(() => { record(9); }));",
+                "    box.call();",
+                "    return drain();",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "export class Box { call: () => void; constructor(call: owned<() => void>) { this.call = move(call); } }",
+                "export declare function pass(x: owned<Box>): Box;",
+                "export declare function record(n: int32): void;",
+                "export declare function drain(): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "pass",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": false, "escapes": "result", "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}]
+                  }
+                },
+                {
+                  "id": "boundary#record",
+                  "name": "record",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "id": "boundary#drain",
+                  "name": "drain",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
         }
       ]
     },
@@ -422,6 +607,60 @@
           "refused": [
             { "code": "LINK10", "at": "take(new One())", "start": 139, "end": 154, "spelling": "take", "reason": "an interface value whose methods can be called while one of them runs is not supported yet" }
           ]
+        },
+        {
+          "name": "use-a-method-of-a-returned-interface",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { type Runs, pass, record, drain } from \"./native.ts\";",
+                "class One implements Runs { run(): void { record(3); } }",
+                "export function run(): int32 {",
+                "    const x = pass(new One());",
+                "    x.run();",
+                "    return drain();",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "export interface Runs { run(): void; }",
+                "export declare function pass(x: owned<Runs>): Runs;",
+                "export declare function record(n: int32): void;",
+                "export declare function drain(): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "pass",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": false, "escapes": "result", "calls": ["during", "repeated"], "accepts": "native"}]
+                  }
+                },
+                {
+                  "id": "boundary#record",
+                  "name": "record",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "id": "boundary#drain",
+                  "name": "drain",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     }

@@ -436,6 +436,64 @@
             }
           ],
           "accepted": true
+        },
+        {
+          "name": "delayed-call-through-the-returned-function",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { later, record, drain } from \"g\";",
+                "export function run(): int32 {",
+                "    const f = later(() => { record(4); });",
+                "    const before = drain();",
+                "    const answer = f();",
+                "    if (answer !== \"called\") return 0;",
+                "    return before * 10 + drain();",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#laterCall",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result"}]
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     }

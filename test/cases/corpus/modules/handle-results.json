@@ -438,6 +438,53 @@
             }
           ],
           "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "S.get" }
+        },
+        {
+          "name": "instantiate-a-handle-method",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { S } from \"g\";",
+                "export function run(): int32 { const cell = new S(13); return cell.get<int32>(); }"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Cell.constructor",
+                      "text": "constructor(n: int32);",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                    },
+                    {
+                      "id": "boundary#Cell.get",
+                      "text": "get<T>(): T;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result"}}
+                    }
+                  ],
+                  "facts": {"category": "handle"}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 13}]
         }
       ]
     },
@@ -507,6 +554,48 @@
             }
           ],
           "refused": [{ "code": "LINK10", "at": "s.get<V>()", "start": 186, "end": 196 }]
+        },
+        {
+          "name": "handle-passes-back-a-plain-class",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { Cell } from \"./native.ts\";",
+                "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+                "export function run(): int32 { const s = new Cell(); const value = s.get<C>(new C(18)); return value.n; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": ["export declare class Cell implements ImplicitlyCopyable { constructor(); get<T>(x: owned<T>): T; }"],
+              "named": [
+                {"id": "boundary#Cell", "name": "Cell", "facts": {"category": "handle"}},
+                {
+                  "id": "boundary#Cell.constructor",
+                  "name": "Cell.constructor",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                },
+                {
+                  "id": "boundary#Cell.echo",
+                  "name": "Cell.get",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": false, "escapes": "result"}],
+                    "receiver": {"escapes": "no"}
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 18}]
         }
       ]
     }

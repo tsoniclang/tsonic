@@ -84,6 +84,68 @@
           "refused": [
             {"code": "LINK10", "at": "new Stats(\"a\")", "start": 67, "end": 81, "spelling": "Stats.constructor", "reason": "no form"}
           ]
+        },
+        {
+          "name": "an-omitted-overload-excludes-text",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Stats } from \"files\";",
+                "export function run(): float64 { return new Stats(\"file\").time(\"utc\"); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Stats.constructor",
+                      "text": "constructor(path: string);",
+                      "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                    },
+                    {
+                      "id": "boundary#Stats.size",
+                      "text": "size(): float64;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "boundary#Stats.time",
+                      "text": "time(zone: string): float64;",
+                      "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                    }
+                  ],
+                  "facts": {"category": "handle"}
+                }
+              ],
+              "omitted": [
+                {
+                  "id": "S.time2",
+                  "owner": "Stats",
+                  "name": "time",
+                  "count": 1,
+                  "reason": "no form",
+                  "inputs": [{"at": 0, "kinds": ["object"]}]
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     },
@@ -319,6 +381,81 @@
           "refused": [
             {"code": "BODY03", "at": "a", "start": 78, "end": 79}
           ]
+        },
+        {
+          "name": "the-right-operand-is-an-object",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { A, B } from \"files\";",
+                "export function run(): int32 { return new A() + new B(); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "A",
+                  "name": "A",
+                  "text": "export declare class A implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Left.constructor",
+                      "text": "constructor();",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "boundary#add",
+                      "text": "static [operators.add](a: A, b: B): int32;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]}
+                    }
+                  ],
+                  "facts": {"category": "handle"}
+                },
+                {
+                  "id": "B",
+                  "name": "B",
+                  "text": "export declare class B implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Right.constructor",
+                      "text": "constructor();",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "B.add",
+                      "text": "static [operators.add](a: B, b: B): int32;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]}
+                    }
+                  ],
+                  "facts": {"category": "handle"}
+                }
+              ],
+              "omitted": [
+                {
+                  "id": "B.left",
+                  "owner": "B",
+                  "name": "operators.add",
+                  "count": 2,
+                  "inputs": [{"at": 0, "kinds": ["object"]}, {"at": 1, "kinds": ["number"]}],
+                  "reason": "no form"
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },

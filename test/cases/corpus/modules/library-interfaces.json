@@ -73,6 +73,84 @@
             ]}
           ],
           "accepted": true
+        },
+        {
+          "name": "sendable-container-with-a-sendable-argument",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Deque } from \"lib\";",
+                "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+                "function send<T extends Sendable>(x: T): void {}",
+                "export function run(): int32 {",
+                "    let d = new Deque<Camera>();",
+                "    d.push(new Camera(27));",
+                "    send(d);",
+                "    const c = d.pop();",
+                "    return c === null ? 0 : c.n;",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "lib",
+              "native": "Lib",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Deque",
+                  "name": "Deque",
+                  "text": "export declare class Deque<T>",
+                  "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]},
+                  "members": [
+                    {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                    {
+                      "id": "boundary#Deque.constructor",
+                      "text": "constructor();",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "boundary#Deque.count",
+                      "text": "count(): uint32;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}
+                    },
+                    {
+                      "id": "boundary#Deque.push",
+                      "text": "push(this: mut<Deque<T>>, item: owned<T>): void;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [{"keeps": true}],
+                        "receiver": {"escapes": "no", "writes": ["contents", "none"]}
+                      }
+                    },
+                    {
+                      "id": "boundary#Deque.pop",
+                      "text": "pop(this: mut<Deque<T>>): T | null;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {"escapes": "result", "writes": ["contents", "none"]}
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 27}]
         }
       ]
     },
@@ -208,6 +286,77 @@
           "refused": [
             {"code": "LINK10", "at": "all(new Ec())", "start": 131, "end": 144, "spelling": "E.each", "reason": "a function that must not fail is not supported yet"}
           ]
+        },
+        {
+          "name": "dispatch-to-the-empty-iterator",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { type Src, It } from \"lib\";",
+                "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+                "function first(s: mut<Src<Camera>>): int32 { const x = s.next(); return x === null ? 0 : x.n; }",
+                "export function run(): int32 { let s: Src<Camera> = new It<Camera>(); return first(s); }"
+              ]
+            }
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "lib",
+              "native": "Lib",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Src",
+                  "name": "Src",
+                  "text": "export interface Src<T>",
+                  "facts": {},
+                  "members": [
+                    {"id": "Src.0", "text": "next(this: mut<this>): T | null;", "facts": {}},
+                    {"id": "Src.1", "text": "name(): borrow<string, this>;", "facts": {}}
+                  ]
+                },
+                {
+                  "id": "It",
+                  "name": "It",
+                  "text": "export declare class It<T> implements Src<T>",
+                  "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]},
+                  "members": [
+                    {"id": "I.x", "text": "private x: T[];", "facts": {}},
+                    {
+                      "id": "boundary#It.constructor",
+                      "text": "constructor();",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                    },
+                    {
+                      "id": "boundary#It.next",
+                      "text": "next(this: mut<It<T>>): T | null;",
+                      "facts": {
+                        "fails": true,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {"escapes": "result", "writes": ["contents", "contents"]}
+                      }
+                    },
+                    {
+                      "id": "boundary#It.name",
+                      "text": "name(): borrow<string, this>;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result"}}
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
         }
       ]
     }

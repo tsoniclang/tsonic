@@ -210,6 +210,38 @@
           "refused": [
             {"code": "LINK10", "at": "make<Owner>()", "start": 179, "end": 192}
           ]
+        },
+        {
+          "name": "apply-at-a-number-and-text",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { same } from \"./native.ts\";",
+                "export function run(): string {",
+                "    const n = same<int32>(17);",
+                "    return same<string>(\"count=\") + `${n}`;",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": ["export declare function same<T>(x: owned<T>): T;"],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "same",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "count=17"}]
         }
       ]
     },
@@ -296,6 +328,41 @@
           "refused": [
             {"code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<T>", "start": 32, "end": 43, "related": [{"module": ["app", "native.ts"], "at": "export declare function take<T>(x: owned…", "start": 0, "end": 51}]}
           ]
+        },
+        {
+          "name": "invoke-the-function-given-for-T",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { invoke } from \"./native.ts\";",
+                "export function run(): int32 { return invoke<() => int32>(() => 23); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": ["export declare function invoke<T>(f: owned<T>): int32;"],
+              "named": [
+                {
+                  "id": "boundary#invoke",
+                  "name": "invoke",
+                  "facts": {
+                    "fails": true,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": true, "calls": ["during"], "accepts": "native"}],
+                    "reenters": true
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
         }
       ]
     }

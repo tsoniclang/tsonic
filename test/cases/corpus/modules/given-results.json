@@ -154,6 +154,59 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-callback-to-the-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { cors, record, drain } from \"g\";",
+                "export function run(): int32 { const f = cors(); f(3, () => { record(7); }); return drain(); }"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#consumer",
+                  "name": "cors",
+                  "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [{}, {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}],
+                    "inputs": []
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
         }
       ]
     },
@@ -223,6 +276,68 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(): (next: owned<(done: owned<(last: owned<() => void>) => void>) => void>, end: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
           ],
           "accepted": true
+        },
+        {
+          "name": "call-both-levels-of-the-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { get, record, drain } from \"g\";",
+                "export function run(): int32 {",
+                "    const f = get();",
+                "    const g = f(() => { record(2); });",
+                "    const first = drain();",
+                "    g(() => { record(3); });",
+                "    return 10 * first + drain();",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#nested",
+                  "name": "get",
+                  "text": "export declare function get(): (a: () => void) => (b: owned<() => void>) => void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [
+                      {"calls": ["during", "repeated"], "accepts": "native"},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}
+                    ],
+                    "inputs": []
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
         }
       ]
     },
@@ -294,6 +409,68 @@
           "refused": [
             { "code": "LINK10", "at": "get<(a: owned<() => void>) => void>()", "start": 80, "end": 117, "spelling": "get", "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called" }
           ]
+        },
+        {
+          "name": "two-arms-collapse-to-one-call",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { get, record, drain } from \"g\";",
+                "export function run(): int32 {",
+                "    const f = get<int32>();",
+                "    f(8, () => { record(2); });",
+                "    return drain();",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#consumer",
+                  "name": "get",
+                  "text": "export declare function get<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void);",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [
+                      {},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"},
+                      {},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}
+                    ],
+                    "inputs": []
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
         }
       ]
     },
@@ -386,6 +563,59 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": true
+        },
+        {
+          "name": "two-aliases-of-the-same-callback",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { get, record, drain } from \"./native.ts\";",
+                "export function run(): int32 { const f = get(); f(() => { record(4); }); return drain(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "type H = (next: owned<() => void>) => void;",
+                "export declare function get(): H | H;",
+                "export declare function record(n: int32): void;",
+                "export declare function drain(): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#forward",
+                  "name": "get",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [],
+                    "result": [
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}
+                    ]
+                  }
+                },
+                {
+                  "id": "boundary#record",
+                  "name": "record",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "id": "boundary#drain",
+                  "name": "drain",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     },
@@ -437,6 +667,60 @@
           "refused": [
             { "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called" }
           ]
+        },
+        {
+          "name": "the-class-field-is-outside-the-numbered-places",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { Box, pass, record, drain } from \"./native.ts\";",
+                "export function run(): int32 {",
+                "    const x = pass(new Box((n) => { record(n); }));",
+                "    x.call(11);",
+                "    return drain();",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "export class Box { call: (n: int32) => void; constructor(call: owned<(n: int32) => void>) { this.call = move(call); } }",
+                "export declare function pass(x: owned<Box>): Box;",
+                "export declare function record(n: int32): void;",
+                "export declare function drain(): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "pass",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": false, "escapes": "result", "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}],
+                    "result": []
+                  }
+                },
+                {
+                  "id": "boundary#record",
+                  "name": "record",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "id": "boundary#drain",
+                  "name": "drain",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 11}]
         }
       ]
     }

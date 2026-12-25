@@ -42,6 +42,42 @@
           "refused": [
             { "code": "LINK10", "at": "open", "start": 66, "end": 70, "spelling": "open", "reason": "no form" }
           ]
+        },
+        {
+          "name": "call-the-included-function",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { size } from \"files\";",
+                "export function f(): int32 { return size(\"a\"); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                }
+              ],
+              "omitted": [{"id": "files.open.1", "name": "open", "count": null, "reason": "no form", "inputs": []}]
+            }
+          ],
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 1}]
         }
       ]
     },
@@ -327,6 +363,42 @@
           "refused": [
             { "code": "CALL03", "at": "true", "start": 63, "end": 67, "related": [{ "module": ["sys", "files"], "at": "path: string", "start": 29, "end": 41 }] }
           ]
+        },
+        {
+          "name": "call-the-single-input-candidate",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { size } from \"files\";",
+                "export function run(): int32 { return size(\"file\"); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                }
+              ],
+              "omitted": [{"id": "files.size.1", "name": "size", "count": 2, "reason": "no form", "inputs": []}]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     },
@@ -416,6 +488,43 @@
           "refused": [
             { "code": "UNSAFE01", "at": "a(true)", "start": 108, "end": 115, "related": [{ "at": "a", "start": 24, "end": 25 }], "reason": "This has to hold: x: x is true" }
           ]
+        },
+        {
+          "name": "name-and-call-both-overloads",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { abs } from \"./native.ts\";",
+                "export function run(): int32 { return abs(true) ? abs(-21) : 0; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "export declare function abs(x: boolean): boolean;",
+                "export declare function abs(x: int32): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#abs(boolean)",
+                  "name": "abs( boolean )",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "id": "boundary#abs(int32)",
+                  "name": "abs(int32)",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "requires": "minimum"}]}
+                }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 21}]
         }
       ]
     }

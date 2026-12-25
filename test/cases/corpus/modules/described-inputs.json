@@ -190,6 +190,41 @@
             { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.stop", "name": "stop", "text": "export declare function stop(): never;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "ends": false } }] }
           ],
           "accepted": true
+        },
+        {
+          "name": "an-error-instead-of-returning",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { stop } from \"files\";",
+                "export function f(): int32 { stop(); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#stop",
+                  "name": "stop",
+                  "text": "export declare function stop(): never;",
+                  "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["f"],
+          "calls": [{"call": "f", "throws": "stop"}]
         }
       ]
     },
@@ -287,6 +322,41 @@
             { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: int32): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": ["a"] }] } }] }
           ],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.size" }
+        },
+        {
+          "name": "two-declared-modes",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { mode } from \"files\";",
+                "export function run(): int32 { const w = \"w\"; return 10 * mode(\"r\") + mode(w); }"
+              ]
+            }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#mode",
+                  "name": "mode",
+                  "text": "export declare function mode(name: string): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"values": ["r", "w"]}]}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
         }
       ]
     }
