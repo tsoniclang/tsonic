@@ -70,6 +70,8 @@ The program is closed, and a function type never becomes another one, so all fun
 
 **What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
+The two sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](00-core-and-program.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
+
 | Question | Begins at |
 | --- | --- |
 | `startsTask` | each body with the form of an async function or of an async generator, and each call of an external function whose result contains a `Task` or an `AsyncSequence` |

@@ -485,6 +485,8 @@ An edge without a place comes from an operation that names no place. It is `same
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
 | a release of a value of an interface | `released` of the interface | `released` of the class | a part |
 
+A function value can also come from outside or go to an outside caller. For every closed function type that crosses in either direction according to [part 24](24-native-targets.md), join its inputs and result with `outside` in both directions, once per type. This includes a function in another value and the inputs and result of a function that crosses. Every backend uses these nodes. Neither caller can know which body a value of this type will name. A type used only inside the program keeps just its local connections.
+
 A call through an interface can reach an implementation from outside. When there is no delivery in the program, its member inputs and result use `outside`. With a delivery, a missing member is an internal error. If `Outside.gives` also holds for the interface, a loan passed as an argument can go to both destinations and a borrowed result has both sources. The receiver is the object of the interface value.
 
 For each operation, check the edges just added for its own result slot or slots, including both halves of a split. Each loan result must have an incoming edge from this operation or start directly at a constant or an absent value. `Pin` only holds a place stable. An earlier edge to the same slot cannot satisfy this check. A missing edge is an internal compiler error. Inputs, fields, interface views and the shared result node of a body are outside this check.
