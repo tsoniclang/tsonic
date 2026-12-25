@@ -21,7 +21,7 @@ async function interactions() {
 
 // Every project by its name, `group/name`, with a function that reads it. `backend` is the folder of the present backend.
 export async function catalog({ backend, groups: selected = [] }) {
-    const groups = [await cases(), closures(), await recorded(backend), await samples(), compilers(backend)];
+    const groups = [await cases(), closures(), await recorded(backend), samples(), compilers(backend)];
     if (selected.includes("variants") || selected.includes("budgets")) groups.push(await variants(selected));
     if (selected.includes("interactions")) groups.push(await interactions());
     if (selected.includes("libraries")) groups.push(await libraries());
