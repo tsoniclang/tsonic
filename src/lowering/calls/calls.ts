@@ -10,7 +10,7 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { type DirectCall, type KnownBody, MadeBody, type TypedExpression, type ValueCall } from "../../typing/rows/expressions.js";
 import { Selected } from "../../typing/rows/targets.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
 import { resultOfExpression } from "../values/values.js";
 
@@ -28,7 +28,7 @@ export function argumentsOf(frame: mut<Frame>, count: uint32, values: mut<List<T
 
 // Only the symbolic body reads a required value this way. A closed body has the answer.
 export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
-    const result = resultOfExpression(frame, row.type);
+    const result = resultOfExpression(frame, row.type, ownedPassing);
     // A pending read must still wait for its answer when there is no result to pass on.
     const read = result ?? frame.temporary(row.type);
     frame.emit(new Origin(row.node, roleWritten), new Call(read, target, new Run<Taken>(0, 0)));
@@ -47,8 +47,7 @@ export function directed(frame: mut<Frame>, row: TypedExpression, call: DirectCa
     const selected = call.target;
     const quotes = call.quotes;
     const mode = frame.targets.resultAccess(selected);
-    const scope = frame.scope();
-    const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
+    const result = resultOfExpression(frame, row.type, mode);
     const target = frame.targets.call(selected, quotes === null ? null : quotes.place);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
@@ -72,8 +71,7 @@ export function invokeValue(frame: mut<Frame>, row: TypedExpression, type: TypeI
     const callee = popRow(values);
     if (run === null || callee === null) return null;
     const mode = frame.targets.output(type);
-    const scope = frame.scope();
-    const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
+    const result = resultOfExpression(frame, row.type, mode);
     const target = new ValueTarget(callee, knownOf(frame, call.known));
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;

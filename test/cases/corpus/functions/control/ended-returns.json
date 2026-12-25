@@ -103,6 +103,48 @@
           "calls": [{ "call": "f", "gives": 3 }]
         },
         {
+          "name": "never-loan-local",
+          "source": [
+            "function abort(x: mut<int32 | null>): never { throw new Error(\"a\"); }",
+            "export function run(): int32 { let x: int32 | null = 1; const y = x ?? abort(x ?? abort(x)); return y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "never-loan-input",
+          "source": [
+            "function abort(x: mut<int32 | null>): never { throw new Error(\"a\"); }",
+            "function choose(x: mut<int32 | null>): int32 { x ?? abort(x ?? abort(x)); return 1; }",
+            "export function run(): int32 { let x: int32 | null = 1; return choose(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "never-loan-returning",
+          "source": [
+            "function abort(x: mut<int32 | null>): never { throw new Error(\"a\"); }",
+            "function choose(x: mut<int32 | null>, y: mut<int32 | null>): int32 { x ?? abort(y ?? abort(y)); return 1; }",
+            "export function run(): int32 { let x: int32 | null = 1; let y: int32 | null = 1; return choose(x, y); }"
+          ],
+          "library": true,
+          "refused": [{"code": "ACCESS01", "at": "y ?? abort(y)", "start": 150, "end": 163, "related": [{"at": "x: mut<int32 | null>", "start": 15, "end": 35}]}]
+        },
+        {
+          "name": "never-loan-conditional",
+          "source": [
+            "function stop(): never { throw new Error(\"stop\"); }",
+            "function take(x: mut<int32 | null>): int32 { x = 0; return 1; }",
+            "export function run(): int32 { try { return take(true ? stop() : stop()); } catch (e) { return 9; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
+        },
+        {
           "name": "never-call-as-argument",
           "source": [
             "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",

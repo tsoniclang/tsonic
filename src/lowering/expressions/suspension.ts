@@ -38,7 +38,7 @@ export function own(frame: mut<Frame>, locals: Locals): void {
 
 export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null): SlotId | null {
     if (task === null) return null;
-    const result = resultOfExpression(frame, row.type);
+    const result = resultOfExpression(frame, row.type, ownedPassing);
     frame.emit(new Origin(row.node, roleWritten), new Await(result, task));
     return result;
 }

@@ -43,8 +43,7 @@ export class Fork implements ImplicitlyCopyable {
         const test = predicate(frame, rows, id, value);
         if (test === null) return null;
         const access = is<Choice>(source) && mode !== null ? mode : ownedPassing;
-        const scope = frame.scope();
-        const result = access.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, access, scope);
+        const result = resultOfExpression(frame, row.type, access);
         if (is<Choice>(source)) return new Fork(test, result, source.yes, source.no, access);
         if (source.decisive) return new Fork(test, result, null, source.right, access);
         return new Fork(test, result, source.right, null, access);

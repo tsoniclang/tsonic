@@ -21,10 +21,12 @@ export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNu
     return frame.constants.add(new ScalarConstant(type, value));
 }
 
-export function resultOfExpression(frame: mut<Frame>, type: TypeId): SlotId | null {
+export function resultOfExpression(frame: mut<Frame>, type: TypeId, mode: PassingMode): SlotId | null {
     const kind = frame.targets.kind(type);
     if (kind.same(kindVoid) || kind.same(kindNever)) return null;
-    return frame.temporary(type);
+    if (mode.owned()) return frame.temporary(type);
+    const scope = frame.scope();
+    return frame.builder.loan(type, mode, scope);
 }
 
 export function operand(frame: mut<Frame>, value: Taken): Operand {

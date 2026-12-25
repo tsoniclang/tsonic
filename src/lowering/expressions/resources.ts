@@ -105,9 +105,8 @@ export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceC
     if (call.operation.same(builtInsert)) admit(frame, row, call, values);
     const run = argumentsOf(frame, call.count, values);
     if (run === null) return null;
-    const scope = frame.scope();
-    const result = call.operation.effect.lends ? frame.builder.loan(row.type, call.operation.inputs.at(0), scope)
-        : resultOfExpression(frame, row.type);
+    const mode = call.operation.effect.lends ? call.operation.inputs.at(0) : ownedPassing;
+    const result = resultOfExpression(frame, row.type, mode);
     const last = call.input;
     const target = new BuiltInTarget(call.operation, call.type, last === null ? null : last.view);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));

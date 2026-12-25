@@ -35,7 +35,7 @@ import { binary, unary } from "../values/operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "../places/unions.js";
-import { constant, stored } from "../values/values.js";
+import { constant, resultOfExpression, stored } from "../values/values.js";
 import { Arm, Computed, ConvertInput, CopiedInput, Fill, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
@@ -322,8 +322,7 @@ class Expressions {
             return;
         }
         const mode = visit.mode ?? ownedPassing;
-        const scope = frame.scope();
-        const result = mode.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, mode, scope);
+        const result = resultOfExpression(frame, row.type, mode);
         const fork = new Fork(test, result, task.choice.yes, task.choice.no, mode);
         this.arm(frame, row, new Arm(visit, fork, null, task));
     }
