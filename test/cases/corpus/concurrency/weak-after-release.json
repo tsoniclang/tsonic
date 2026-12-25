@@ -1,0 +1,173 @@
+{
+  "rules": [
+    {
+      "rule": "strong copies and a successful upgrade keep the same payload until the last release",
+      "cases": [
+        {
+          "name": "upgrade-then-last-owner",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item {",
+            "    count: Atomic<int32>;",
+            "    constructor(n: int32) { this.count = new Atomic<int32>(n); }",
+            "    @drop close(this: mut<Item>): void { note(this.count.load()); }",
+            "}",
+            "export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }",
+            "export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }",
+            "export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }",
+            "export function release(s: owned<Shared<Item>>): void {}",
+            "export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }",
+            "export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }",
+            "export function read(s: Shared<Item>): int32 { return s.value.count.load(); }",
+            "export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }",
+            "export function run(): boolean {",
+            "    const first = create(41);",
+            "    const weak = observe(first);",
+            "    const moved = transfer(duplicate(first));",
+            "    write(moved, 42);",
+            "    if (read(first) !== 42) return false;",
+            "    const last = acquire(weak);",
+            "    if (last === null) return false;",
+            "    release(move(first));",
+            "    release(move(moved));",
+            "    note(8);",
+            "    if (read(last) !== 42) return false;",
+            "    const other = create(7);",
+            "    release(move(last));",
+            "    note(9);",
+            "    if (acquire(weak) !== null) return false;",
+            "    release(move(other));",
+            "    return acquire(weak) === null;",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "gives": true},
+            {"call": "events", "gives": [8, 42, 9, 7]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "releasing a record or its last shared owner releases both handles once",
+      "cases": [
+        {
+          "name": "nested-handles",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item {",
+            "    count: Atomic<int32>;",
+            "    constructor(n: int32) { this.count = new Atomic<int32>(n); }",
+            "    @drop close(this: mut<Item>): void { note(this.count.load()); }",
+            "}",
+            "export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }",
+            "export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }",
+            "export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }",
+            "export function release(s: owned<Shared<Item>>): void {}",
+            "export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }",
+            "export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }",
+            "export function read(s: Shared<Item>): int32 { return s.value.count.load(); }",
+            "export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }",
+            "class Group {",
+            "    a: Shared<Item>;",
+            "    b: Shared<Item>;",
+            "    constructor(a: owned<Shared<Item>>, b: owned<Shared<Item>>) { this.a = move(a); this.b = move(b); }",
+            "    @drop release(this:mut<Group>):void { note(3); }",
+            "}",
+            "@reference class Identity {}",
+            "class Ref {",
+            "    marker: Identity;",
+            "    constructor() { this.marker = new Identity(); }",
+            "    @drop release(this:mut<Ref>):void { note(5); }",
+            "}",
+            "export function ref():Shared<Ref> { return new Shared<Ref>(new Ref()); }",
+            "export function consume(s:owned<Shared<Ref>>):void {}",
+            "export function group(): Group { return new Group(create(1),create(2)); }",
+            "export function nested(): Shared<Group> { return new Shared<Group>(group()); }",
+            "export function dropGroup(g:owned<Group>):void {}",
+            "export function dropNested(g:owned<Shared<Group>>):void {}",
+            "export function run(): boolean {",
+            "    consume(ref());",
+            "    const pair = group();",
+            "    const weak = observe(pair.a);",
+            "    const owner = nested();",
+            "    const inside = observe(owner.value.a);",
+            "    dropGroup(move(pair));",
+            "    note(9);",
+            "    dropNested(move(owner));",
+            "    return acquire(weak) === null && acquire(inside) === null;",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "gives": true},
+            {"call": "events", "gives": [5, 3, 2, 1, 9, 3, 2, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a generic operation retains the same ownership counts for a closed box",
+      "cases": [
+        {
+          "name": "generic-upgrade",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item {",
+            "    count: Atomic<int32>;",
+            "    constructor(n: int32) { this.count = new Atomic<int32>(n); }",
+            "    @drop close(this: mut<Item>): void { note(this.count.load()); }",
+            "}",
+            "export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }",
+            "export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }",
+            "export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }",
+            "export function release(s: owned<Shared<Item>>): void {}",
+            "export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }",
+            "export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }",
+            "export function read(s: Shared<Item>): int32 { return s.value.count.load(); }",
+            "export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }",
+            "class Box<T> { value:T; constructor(v:owned<T>) { this.value=move(v); } }",
+            "function make<T>(v:owned<T>):Shared<T> { return new Shared<T>(move(v)); }",
+            "function dup<T>(s:Shared<T>):Shared<T> { return copy(s); }",
+            "function up<T>(w:Weak<T>):Shared<T>|null { return w.upgrade(); }",
+            "function finish<T>(s:owned<Shared<T>>):void {}",
+            "export function wrap():Shared<Box<Item>> { return make(new Box<Item>(new Item(5))); }",
+            "export function retain(s:Shared<Box<Item>>):Shared<Box<Item>> { return dup(s); }",
+            "export function weak(s:Shared<Box<Item>>):Weak<Box<Item>> { return s.weak(); }",
+            "export function get(w:Weak<Box<Item>>):Shared<Box<Item>>|null { return up(w); }",
+            "export function close(s:owned<Shared<Box<Item>>>):void { finish(move(s)); }",
+            "export function run(): boolean {",
+            "    const first = wrap();",
+            "    const pending = weak(first);",
+            "    const second = retain(first);",
+            "    const last = get(pending);",
+            "    if (last === null) return false;",
+            "    close(move(first));",
+            "    close(move(second));",
+            "    note(8);",
+            "    close(move(last));",
+            "    return get(pending) === null;",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "gives": true},
+            {"call": "events", "gives": [8, 5]}
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

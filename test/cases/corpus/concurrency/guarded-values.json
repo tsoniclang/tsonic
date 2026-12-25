@@ -1,0 +1,193 @@
+{
+  "rules": [
+    {
+      "rule": "publication on guard release includes a write before failure",
+      "cases": [
+        {
+          "name": "guard-exit",
+          "source": [
+            "export function create(n: int32): Mutex<int32> { return new Mutex<int32>(n); }",
+            "export function flag(): Atomic<int32> { return new Atomic<int32>(0); }",
+            "export function mark(a: Atomic<int32>, n: int32): void { a.store(n); }",
+            "export function observe(a: Atomic<int32>): int32 { return a.load(); }",
+            "export function hold(m: Mutex<int32>, gate: Atomic<int32>): int32 {",
+            "    using guard = m.lock();",
+            "    guard.value += 1;",
+            "    while (gate.load() === 0) {}",
+            "    return guard.value;",
+            "}",
+            "export function update(m: Mutex<int32>, d: int32): int32 {",
+            "    using guard = m.lock();",
+            "    guard.value += 1;",
+            "    return guard.value / d;",
+            "}",
+            "export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {",
+            "    using first = a.lock();",
+            "    using second = b.lock();",
+            "    return first.value + second.value;",
+            "}",
+            "export function reused(): int32[] {",
+            "    const m = create(40);",
+            "    const gate = flag();",
+            "    const initial = observe(gate);",
+            "    const first = update(m, 1);",
+            "    mark(gate, 1);",
+            "    const taken = hold(m, gate);",
+            "    const next = update(m, 1);",
+            "    try { update(m, 0); return []; } catch {}",
+            "    return [initial, first, taken, next, update(m, 1)];",
+            "}",
+            "export function failed(): void { update(create(40), 0); }",
+            "export function reentered(): int32 {",
+            "    const m = create(1);",
+            "    try { pair(m, m); } catch { return update(m, 1); }",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "reused", "gives": [0, 41, 42, 43, 45]},
+            {"call": "failed", "throws": "Division by zero"},
+            {"call": "reentered", "gives": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "payments through a guarded record observe earlier withdrawals",
+      "cases": [
+        {
+          "name": "balance",
+          "source": [
+            "class Account {",
+            "    balance: int64;",
+            "",
+            "    constructor(initial: int64) {",
+            "        this.balance = initial;",
+            "    }",
+            "}",
+            "",
+            "export function open(initial: int64): Mutex<Account> {",
+            "    return new Mutex<Account>(new Account(initial));",
+            "}",
+            "",
+            "function withdraw(account: mut<Account>, amount: int64): boolean {",
+            "    if (amount <= 0 || account.balance < amount) return false;",
+            "    account.balance -= amount;",
+            "    return true;",
+            "}",
+            "",
+            "export function pay(account: Mutex<Account>, amount: int64): boolean {",
+            "    using guard = account.lock();",
+            "    return withdraw(guard.value, amount);",
+            "}",
+            "",
+            "export function available(account: Mutex<Account>): int64 {",
+            "    using guard = account.lock();",
+            "    return guard.value.balance;",
+            "}",
+            "",
+            "export function remaining(): int64 {",
+            "    const balance = open(50);",
+            "    if (!pay(balance, 8) || pay(balance, 100)) return -1;",
+            "    return available(balance);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "remaining", "gives": {"integer": "42"}}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guarded union starts empty then holds each numeric type",
+      "cases": [
+        {
+          "name": "reading",
+          "source": [
+            "type Reading = int32 | float64 | null;",
+            "",
+            "export function sensor(): Mutex<Reading> {",
+            "    return new Mutex<Reading>(null);",
+            "}",
+            "",
+            "export function recordRaw(sensor: Mutex<Reading>, count: int32): void {",
+            "    using guard = sensor.lock();",
+            "    guard.value = count;",
+            "}",
+            "",
+            "export function calibrate(sensor: Mutex<Reading>, degrees: float64): void {",
+            "    using guard = sensor.lock();",
+            "    guard.value = degrees;",
+            "}",
+            "",
+            "export function temperature(sensor: Mutex<Reading>): float64 | null {",
+            "    using guard = sensor.lock();",
+            "    const reading = guard.value;",
+            "    if (reading === null) return null;",
+            "    if (is<int32>(reading)) return float64(reading) / 100.0;",
+            "    return reading;",
+            "}",
+            "",
+            "export function reading(): boolean {",
+            "    const meter = sensor();",
+            "    if (temperature(meter) !== null) return false;",
+            "    recordRaw(meter, 4200);",
+            "    if (temperature(meter) !== 42) return false;",
+            "    calibrate(meter, 7.5);",
+            "    return temperature(meter) === 7.5;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "reading", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guarded list and a number retain each change",
+      "cases": [
+        {
+          "name": "list-and-number",
+          "source": [
+            "export function create(n: int32): Mutex<int32> { return new Mutex<int32>(n); }",
+            "export function flag(): Atomic<int32> { return new Atomic<int32>(0); }",
+            "export function mark(a: Atomic<int32>, n: int32): void { a.store(n); }",
+            "export function observe(a: Atomic<int32>): int32 { return a.load(); }",
+            "export function hold(m: Mutex<int32>, gate: Atomic<int32>): int32 {",
+            "    using guard = m.lock();",
+            "    guard.value += 1;",
+            "    while (gate.load() === 0) {}",
+            "    return guard.value;",
+            "}",
+            "export function update(m: Mutex<int32>, d: int32): int32 {",
+            "    using guard = m.lock();",
+            "    guard.value += 1;",
+            "    return guard.value / d;",
+            "}",
+            "export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {",
+            "    using first = a.lock();",
+            "    using second = b.lock();",
+            "    return first.value + second.value;",
+            "}",
+            "export function names(): Mutex<string[]> { return new Mutex<string[]>([\"a\"]); }",
+            "export function name(m: Mutex<string[]>, text: string): uint32 { using guard = m.lock(); guard.value.add(text); return guard.value.count; }",
+            "export function append(): uint32 { return name(names(), \"b\"); }",
+            "export function change(): int32[] { const m = create(1); return [update(m, 1), update(m, 1)]; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "append", "gives": 2},
+            {"call": "change", "gives": [2, 3]}
+          ]
+        }
+      ]
+    }
+  ]
+}

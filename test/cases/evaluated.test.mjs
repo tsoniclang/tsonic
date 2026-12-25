@@ -133,6 +133,7 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["The operation needs a mutex at run time.", [
+        "concurrency/guarded-values",
         "concurrency/owners-and-guards",
         "closures/callback-storage-substitutions:pass-a-mutex-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-locked-view-through-both-callbacks",
@@ -142,6 +143,7 @@ const left = [
         "concurrency/suspension:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "unions/copy-on-membership",
         "concurrency/weak-after-release",
         "closures/callback-storage-substitutions:pass-a-shared-owner-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-weak-handle-through-both-callbacks",
@@ -158,6 +160,9 @@ const left = [
         "ownership/recursive-holders:two-types-and-a-weak-handle",
     ]],
     ["A generator runs only at run time.", [
+        "concurrency/close-at-yield:generator-consumes-input-and-releases-on-close-paths",
+        "concurrency/close-at-yield:closed-guard-precedes-yield-and-reacquires",
+        "concurrency/close-at-yield:generator-close-unwinds-entered-scopes-in-order",
         "closures/callback-storage-substitutions:pass-a-sequence-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-sequence-of-views-through-both-callbacks",
         "concurrency/threads:sequence-starts-on-demand",
@@ -231,6 +236,10 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "concurrency/close-at-yield:suspended-parent-cancellation-and-delivery",
+        "concurrency/close-at-yield:borrowed-prefix-movable-state-and-task-failures",
+        "concurrency/close-at-yield:moved-closure-carries-state-until-delivery-or-cancel",
+        "concurrency/close-at-yield:awaited-failure-unwinds-current-and-enclosing-scopes-once",
         "concurrency/wait-and-close",
         "concurrency/sequence-results",
         "syntax/statement-operands:await-a-value-from-a-generator",

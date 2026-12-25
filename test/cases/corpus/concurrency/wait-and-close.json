@@ -1,0 +1,263 @@
+{
+  "rules": [
+    {
+      "rule": "a temporary and a known function live across a suspension",
+      "cases": [
+        {
+          "name": "temporary-and-known-live-across-suspension",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
+            "function use(token: Token, n: int32): int32 { return token.id * n; }",
+            "function apply(f: (n: int32) => int32, n: int32): int32 { return f(n); }",
+            "export async function temporary(): Task<int32> { return use(new Token(1), await step(4)); }",
+            "export async function known(): Task<int32> { return apply((n: int32): int32 => n + 1, await step(4)); }",
+            "export function cancelTemporary(): void {",
+            "    const owner = temporary();",
+            "}",
+            "export function cancelKnown(): void {",
+            "    const owner = known();",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "temporary", "gives": 4},
+            {"call": "events", "gives": [1]},
+            {"call": "cancelTemporary"},
+            {"call": "events", "gives": [1]},
+            {"call": "known", "gives": 5},
+            {"call": "events", "gives": []},
+            {"call": "cancelKnown"},
+            {"call": "events", "gives": []}
+          ],
+          "turn": true,
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "nothing after a task without a value runs, and the handler gets its error",
+      "cases": [
+        {
+          "name": "task-without-value-and-direct-error",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function broken(): Task<never> { throw new Error(\"broken\"); }",
+            "export async function never(): Task<int32> {",
+            "    const token = new Token(1);",
+            "    try { return await broken(); } catch (error) { note(9); } finally { note(8); }",
+            "    return 5;",
+            "}",
+            "export async function direct(): Task<int32> { return await broken(); }",
+            "export function cancelNever(): void {",
+            "    const owner = never();",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "never", "gives": 5},
+            {"call": "events", "gives": [9, 8, 1]},
+            {"call": "cancelNever"},
+            {"call": "events", "gives": [8, 1]},
+            {"call": "direct", "throws": "broken"},
+            {"call": "events", "gives": []}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a weak handle gives an owner while there is one",
+      "cases": [
+        {
+          "name": "weak-handle-upgrade-and-gone",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
+            "export async function shared(): Task<int32> {",
+            "    const owner = new Shared<Token>(new Token(3));",
+            "    const weak = owner.weak();",
+            "    const first = await step(1);",
+            "    const again = weak.upgrade();",
+            "    if (again === null) return 0;",
+            "    return first + again.value.id;",
+            "}",
+            "export function gone(): boolean {",
+            "    let weak: Weak<Token> | null = null;",
+            "    { const owner = new Shared<Token>(new Token(3)); weak = owner.weak(); }",
+            "    return weak === null ? false : weak.upgrade() === null;",
+            "}",
+            "export function cancelShared(): void {",
+            "    const owner = shared();",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "shared", "gives": 4},
+            {"call": "events", "gives": [3]},
+            {"call": "cancelShared"},
+            {"call": "events", "gives": [3]},
+            {"call": "gone", "gives": true},
+            {"call": "events", "gives": [3]}
+          ],
+          "turn": true,
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a sequence closes the regions around each of its suspensions",
+      "cases": [
+        {
+          "name": "sequence-regions-at-suspensions",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "export function* leaves(): Sequence<int32> {",
+            "    let n: int32 = 0;",
+            "    while (n < 3) {",
+            "        n += 1;",
+            "        const token = new Token(n);",
+            "        try { yield n; } finally { note(10 + n); if (n === 2) { break; } }",
+            "    }",
+            "    note(99);",
+            "}",
+            "export function* nested(): Sequence<int32> {",
+            "    const outer = new Token(1);",
+            "    try {",
+            "        yield 1;",
+            "        const inner = new Token(2);",
+            "        try { yield 2; } finally { note(12); }",
+            "        yield 3;",
+            "    } finally { note(11); }",
+            "}",
+            "",
+            "export function takeLeaves(count: uint32): int32[] {",
+            "    const seq = leaves();",
+            "    if (count === 0) return [];",
+            "    let seen: int32[] = [];",
+            "    for (const n of move(seq)) {",
+            "        seen.add(n);",
+            "        if (seen.count === count) break;",
+            "    }",
+            "    return seen;",
+            "}",
+            "export function takeNested(count: uint32): int32[] {",
+            "    const seq = nested();",
+            "    if (count === 0) return [];",
+            "    let seen: int32[] = [];",
+            "    for (const n of move(seq)) {",
+            "        seen.add(n);",
+            "        if (seen.count === count) break;",
+            "    }",
+            "    return seen;",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "takeLeaves", "with": [0], "gives": []},
+            {"call": "events", "gives": []},
+            {"call": "takeLeaves", "with": [1], "gives": [1]},
+            {"call": "events", "gives": [11, 1]},
+            {"call": "takeLeaves", "with": [2], "gives": [1, 2]},
+            {"call": "events", "gives": [11, 1, 12, 2, 99]},
+            {"call": "takeNested", "with": [0], "gives": []},
+            {"call": "events", "gives": []},
+            {"call": "takeNested", "with": [1], "gives": [1]},
+            {"call": "events", "gives": [11, 1]},
+            {"call": "takeNested", "with": [2], "gives": [1, 2]},
+            {"call": "events", "gives": [12, 2, 11, 1]},
+            {"call": "takeNested", "with": [3], "gives": [1, 2, 3]},
+            {"call": "events", "gives": [12, 2, 11, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a release that fails while the body is closed passes its handlers",
+      "cases": [
+        {
+          "name": "release-failure-during-close-and-handlers",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { await later(); return n; }",
+            "function fail(n: int32): int32 { return 1 / n; }",
+            "async function child(n: owned<int32>): Task<int32> {",
+            "    try { return await step(1); } finally { note(2); fail(n); }",
+            "}",
+            "export async function parent(n: owned<int32>): Task<int32> {",
+            "    const token = new Token(1);",
+            "    try { const pending = child(n); const first = await step(5); return first + await move(pending); } catch (error) { note(3); }",
+            "    note(4);",
+            "    return 7;",
+            "}",
+            "export function cancelParentOne(): void {",
+            "    const owner = parent(1);",
+            "}",
+            "export function cancelParentZero(): void {",
+            "    const owner = parent(0);",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "parent", "with": [1], "gives": 6},
+            {"call": "events", "gives": [2, 1]},
+            {"call": "parent", "with": [0], "gives": 7},
+            {"call": "events", "gives": [2, 3, 4, 1]},
+            {"call": "cancelParentOne"},
+            {"call": "events", "gives": [2, 1]},
+            {"call": "cancelParentZero", "throws": "Division by zero"},
+            {"call": "events", "gives": [2, 1]}
+          ],
+          "turn": true,
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "rules": [
+    {
+      "rule": "a constant index outside the width is rejected at the access and identifies the specialization",
+      "cases": [
+        {
+          "name": "past-the-last-element",
+          "library": true,
+          "source": [
+            "export function none(n: uint32): boolean {",
+            "    const empty = new Index<0>[0]();",
+            "    return Index.from<0>(n) === null;",
+            "}",
+            "export function read(n: uint32): int32 | null {",
+            "    const data: int32[4] = [1, 2, 3, 4];",
+            "    const slot = Index.from<4>(n);",
+            "    if (slot === null) return null;",
+            "    return data[slot];",
+            "}",
+            "export function ordinary(n: uint32): int32 {",
+            "    const data: int32[4] = [1, 2, 3, 4];",
+            "    return data[4];",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "4",
+              "start": 407,
+              "end": 408,
+              "related": [
+                {
+                  "at": "data",
+                  "start": 402,
+                  "end": 406
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "too-narrow-for-library",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { recurse, sum, width } from \"./library.js\";",
+                "export function early(): int32 { return comptime(sum(6)) + comptime(recurse(6)); }",
+                "export function live(n: int32): int32 { return sum(n) + recurse(n); }",
+                "export function small(): uint32 { return width<3>(); }",
+                "export function large(): uint32 { return width<8>(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "text": [
+                "export function recurse(n: int32): int32 {",
+                "    if (n === 0) return 0;",
+                "    return checked(n + recurse(n - 1));",
+                "}",
+                "export function sum(n: int32): int32 {",
+                "    let value: int32 = 0;",
+                "    for (let i: int32 = 1; i <= n; i += 1) value = checked(value + i);",
+                "    return value;",
+                "}",
+                "export function width<N extends comptime<uint32>>(): uint32 {",
+                "    let values = new uint32[N]();",
+                "    values[3] = N;",
+                "    return values[3];",
+                "}"
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "3",
+              "start": 375,
+              "end": 376,
+              "module": [
+                "app",
+                "library"
+              ],
+              "related": [
+                {
+                  "at": "values",
+                  "start": 368,
+                  "end": 374,
+                  "module": [
+                    "app",
+                    "library"
+                  ]
+                },
+                {
+                  "at": "width<3>()",
+                  "start": 246,
+                  "end": 256
+                }
+              ]
+            },
+            {
+              "code": "INDEX01",
+              "at": "3",
+              "start": 401,
+              "end": 402,
+              "module": [
+                "app",
+                "library"
+              ],
+              "related": [
+                {
+                  "at": "values",
+                  "start": 394,
+                  "end": 400,
+                  "module": [
+                    "app",
+                    "library"
+                  ]
+                },
+                {
+                  "at": "width<3>()",
+                  "start": 246,
+                  "end": 256
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
