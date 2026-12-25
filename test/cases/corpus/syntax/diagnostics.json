@@ -163,6 +163,23 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "An unclosed comment after a label or a failed declaration gives its own finding without another error at the label.",
+      "cases": [
+        {
+          "name": "after-the-braces",
+          "library": true,
+          "source": "type T { } /*",
+          "refused": [{"code": "SYN03", "at": "{", "start": 7, "end": 8, "expected": "Assign"}, {"code": "SYN01", "at": "/*", "start": 11, "end": 13}]
+        },
+        {
+          "name": "after-a-label",
+          "library": true,
+          "source": "function run(): void { outer: /*",
+          "refused": [{"code": "SYN01", "at": "/*", "start": 30, "end": 32}]
+        }
+      ]
     }
   ]
 }

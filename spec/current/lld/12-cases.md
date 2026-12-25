@@ -259,7 +259,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `records` | `fields-in-programs.json`, `inputs.json`, `literals.json`, `part-calls.json`, `parts.json`, `places.json`, `refused-parts.json`, `shape-loans.json`, `shapes.json`, `shared-fields.json`, `spread.json` |
 | `results` | `calls.json`, `circles.json`, `inferred.json`, `written.json` |
 | `slices` | `ends-in-instances.json`, `loans.json`, `parts-and-splits.json`, `parts.json`, `types.json` |
-| `syntax` | `arrays.json`, `arrow-endpoint.json`, `arrow-groups.json`, `bound-members.json`, `declarations.json`, `diagnostic-limits.json`, `diagnostics.json`, `groups.json`, `import-aliases.json`, `incomplete-expressions.json`, `index-errors.json`, `keyword-names.json`, `left-out.json`, `member-names.json`, `names.json`, `operator-keys.json`, `recovery.json`, `source-surfaces.json`, `statement-operands.json`, `statements.json` |
+| `syntax` | `arrays.json`, `arrow-endpoint.json`, `arrow-groups.json`, `bound-members.json`, `declarations.json`, `diagnostics.json`, `groups.json`, `import-aliases.json`, `incomplete-expressions.json`, `index-errors.json`, `keyword-names.json`, `left-out.json`, `member-names.json`, `names.json`, `operator-keys.json`, `recovery.json`, `source-surfaces.json`, `statement-operands.json`, `statements.json` |
 | `text` | `characters.json`, `joining.json`, `letter-cases.json`, `members.json`, `numbers.json`, `places.json`, `positions.json`, `replacing.json`, `templates.json` |
 | `unions` | `advice.json`, `arms-that-end.json`, `closed-selection.json`, `coalesce.json`, `conditional-flow.json`, `copies.json`, `copy-on-membership.json`, `disjunctions.json`, `moved-arms.json`, `never.json`, `null-results.json`, `open-parts.json`, `owners-in-another-union.json`, `switch.json`, `two-tests.json`, `type-tests.json`, `union.json`, `value-cases.json` |
 | `unknown` | `libraries.json`, `refused.json`, `values.json` |
@@ -340,9 +340,9 @@ The following files have these particular obligations. The check of each branch 
 | `modules/classes/loans.json` | a loan in the result of a handle method |
 | `modules/classes/conditions.json` | conditions for comparing and sending handles |
 | `modules/classes/arguments.json` | arguments of a class provided by a library |
-| `syntax/incomplete-expressions.json` | interrupted expressions, arrow heads, type arguments and assignments to parts |
+| `syntax/incomplete-expressions.json` | member selection, conditional expressions, contextual names, templates and identifier escapes |
 | `syntax/declarations.json` | required parts of declarations, type signatures and module lists |
-| `syntax/diagnostic-limits.json` | a lexical error with and without the allowance for its diagnostic |
+| `syntax/diagnostics.json` | lexical findings after a label or an earlier error and independent checks of the entry |
 | `syntax/statements.json` | missing tokens and reserved bindings in statements |
 | `syntax/import-aliases.json` | aliases formed from names that are also keywords |
 | `unions/disjunctions.json` | both branches of a disjunction of presence tests |

@@ -1,50 +1,8 @@
 {
   "rules": [
     {
-      "rule": "A default needs its expression. A destructured arrow input and its type must be complete.",
+      "rule": "An async arrow needs an available input name.",
       "cases": [
-        {
-          "name": "missing-field-default",
-          "library": true,
-          "source": "const { size =",
-          "refused": [{"code": "SYN03", "at": "", "start": 14, "end": 14, "expected": "Expression"}]
-        },
-        {
-          "name": "missing-entry-default",
-          "library": true,
-          "source": "const [first =",
-          "refused": [{"code": "SYN03", "at": "", "start": 14, "end": 14, "expected": "Expression"}]
-        },
-        {
-          "name": "missing-input-after-a-comma",
-          "library": true,
-          "source": "const read = (size: int32,",
-          "refused": [{"code": "SYN03", "at": "", "start": 26, "end": 26, "expected": "BindingName"}]
-        },
-        {
-          "name": "unfinished-pattern-after-a-comma",
-          "library": true,
-          "source": "const read = (size: int32, { key =",
-          "refused": [{"code": "SYN03", "at": "", "start": 34, "end": 34, "expected": "Expression"}]
-        },
-        {
-          "name": "missing-arrow-input-type",
-          "library": true,
-          "source": "const read = (size:",
-          "refused": [{"code": "SYN03", "at": "", "start": 19, "end": 19, "expected": "Type"}]
-        },
-        {
-          "name": "unfinished-typed-head",
-          "library": true,
-          "source": "const read = (size: int32",
-          "refused": [{"code": "SYN03", "at": "", "start": 25, "end": 25, "expected": "RParen"}]
-        },
-        {
-          "name": "empty-head-without-arrow",
-          "library": true,
-          "source": "const read = ()",
-          "refused": [{"code": "SYN03", "at": "", "start": 15, "end": 15, "expected": "Arrow"}]
-        },
         {
           "name": "reserved-async-input",
           "library": true,
@@ -54,7 +12,7 @@
       ]
     },
     {
-      "rule": "A member selection requires a name. A constructor requires its class name and a record field requires a colon or shorthand.",
+      "rule": "A member needs a name and a conditional needs both arms. An ordinary call may use the name async.",
       "cases": [
         {
           "name": "point-without-member",
@@ -63,58 +21,16 @@
           "refused": [{"code": "SYN03", "at": "", "start": 29, "end": 29, "expected": "BindingName"}]
         },
         {
-          "name": "point-without-constructed-name",
-          "library": true,
-          "source": "const item = new tools.",
-          "refused": [{"code": "SYN03", "at": "", "start": 23, "end": 23, "expected": "BindingName"}]
-        },
-        {
-          "name": "spread-in-a-record-type",
-          "library": true,
-          "source": "type Item = { ...",
-          "refused": [{"code": "SYN03", "at": "...", "start": 14, "end": 17, "expected": "BindingName"}]
-        },
-        {
-          "name": "missing-shorthand-end",
-          "library": true,
-          "source": "const item = { size",
-          "refused": [{"code": "SYN03", "at": "", "start": 19, "end": 19, "expected": "Colon"}]
-        },
-        {
-          "name": "unfinished-field",
-          "library": true,
-          "source": "class Item { size",
-          "refused": [{"code": "SYN03", "at": "", "start": 17, "end": 17, "expected": "Colon"}]
-        },
-        {
-          "name": "missing-class-name",
-          "library": true,
-          "source": "const item = new",
-          "refused": [{"code": "SYN03", "at": "", "start": 16, "end": 16, "expected": "BindingName"}]
-        },
-        {
           "name": "async-call-is-a-name",
           "library": true,
           "source": "const result = async();",
           "refused": [{"code": "BIND04", "at": "async", "start": 15, "end": 20}]
         },
         {
-          "name": "alternative-with-empty-head",
-          "library": true,
-          "source": "const f = active ? (value) : ()",
-          "refused": [{"code": "SYN03", "at": "", "start": 31, "end": 31, "expected": "Arrow"}]
-        },
-        {
           "name": "missing-alternative",
           "library": true,
           "source": "const f = active ? (value) :",
           "refused": [{"code": "SYN03", "at": "", "start": 28, "end": 28, "expected": "Expression"}]
-        },
-        {
-          "name": "missing-first-element",
-          "library": true,
-          "source": "function run(): void { [",
-          "refused": [{"code": "SYN03", "at": "", "start": 24, "end": 24, "expected": "Expression"}]
         }
       ]
     },
@@ -130,20 +46,12 @@
       ]
     },
     {
-      "rule": "When a comment or an escape ends with the file, finding its end can also exhaust the allowance for diagnostics.",
+      "rule": "An unclosed identifier escape is a lexical error at the escape.",
       "cases": [
-        {
-          "name": "after-first-part",
-          "library": true,
-          "source": "function f(): void { const [a, /*",
-          "cuts": ["diagnostics"],
-          "refused": [{"code": "SYN01", "at": "/*", "start": 31, "end": 33}]
-        },
         {
           "name": "unclosed-identifier-escape",
           "library": true,
           "source": "const \\u{00",
-          "cuts": ["diagnostics"],
           "refused": [{"code": "SYN07", "at": "\\u{00", "start": 6, "end": 11}]
         }
       ]

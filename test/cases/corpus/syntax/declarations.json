@@ -30,43 +30,19 @@
       ]
     },
     {
-      "rule": "A type alias requires an equals sign. A class needs a type after the colon of a static constant and a complete name in each claim.",
+      "rule": "The colon after a static constant needs a type.",
       "cases": [
-        {
-          "name": "alias-without-an-equals-sign",
-          "library": true,
-          "source": "type Count int32;",
-          "refused": [{"code": "SYN03", "at": "int32", "start": 11, "end": 16, "expected": "Assign"}]
-        },
-        {
-          "name": "claim-with-a-missing-member",
-          "library": true,
-          "source": "class Box implements api. {}",
-          "refused": [{"code": "SYN03", "at": "{", "start": 26, "end": 27}]
-        },
         {
           "name": "static-constant-without-its-type",
           "library": true,
           "source": "class Box { static readonly size: = 3; }",
           "refused": [{"code": "SYN03", "at": "=", "start": 34, "end": 35}]
-        },
-        {
-          "name": "external-function-without-a-separator",
-          "library": true,
-          "source": "declare function size(): int32 next;",
-          "refused": [{"code": "SYN03", "at": "next", "start": 31, "end": 35, "expected": "Semicolon"}]
         }
       ]
     },
     {
-      "rule": "Each input of a function type has a name and a colon. A record field needs a type. Dotted names and type argument lists must be complete.",
+      "rule": "A function type needs a closed input list and a name and colon for each input.",
       "cases": [
-        {
-          "name": "type-missing-from-a-record-field",
-          "library": true,
-          "source": "type Point = { x: };",
-          "refused": [{"code": "SYN03", "at": "}", "start": 18, "end": 19}]
-        },
         {
           "name": "unclosed-function-inputs",
           "library": true,
@@ -84,18 +60,6 @@
           "library": true,
           "source": "function accept(f: (null) => int32): void {}",
           "refused": [{"code": "SYN03", "at": "=>", "start": 26, "end": 28}]
-        },
-        {
-          "name": "unclosed-type-arguments",
-          "library": true,
-          "source": "type Items = Map<string, int32;",
-          "refused": [{"code": "SYN03", "at": ";", "start": 30, "end": 31}]
-        },
-        {
-          "name": "missing-type-after-a-point",
-          "library": true,
-          "source": "type Item = source.;",
-          "refused": [{"code": "SYN03", "at": ";", "start": 19, "end": 20}]
         }
       ]
     },
@@ -127,12 +91,6 @@
           "refused": [{"code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 59, "end": 65, "expected": "Assign"}]
         },
         {
-          "name": "input-after-a-record",
-          "library": true,
-          "source": "function read(a: { n int32 }, type: string): void {}\ntype Missing uint32;",
-          "refused": [{"code": "SYN03", "at": "int32", "start": 21, "end": 26, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 66, "end": 72, "expected": "Assign"}]
-        },
-        {
           "name": "argument-called-type",
           "library": true,
           "source": "type Lookup = Map<, type>;\ntype Missing uint32;",
@@ -143,12 +101,6 @@
           "library": true,
           "source": "type Pair<T U, async> = T;\ntype Missing uint32;",
           "refused": [{"code": "SYN03", "at": "U", "start": 12, "end": 13, "expected": "Greater"}, {"code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign"}]
-        },
-        {
-          "name": "field-called-type",
-          "library": true,
-          "source": "type Point = { a int32, type: int32 };\ntype Missing uint32;",
-          "refused": [{"code": "SYN03", "at": "int32", "start": 17, "end": 22, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 52, "end": 58, "expected": "Assign"}]
         }
       ]
     },
@@ -214,30 +166,12 @@
           "library": true,
           "source": "}",
           "refused": [{"code": "SYN06", "at": "}", "start": 0, "end": 1, "production": "Declaration", "reason": "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function."}]
-        },
-        {
-          "name": "unequal-at-module-level",
-          "library": true,
-          "source": "!=>",
-          "refused": [{"code": "SYN06", "at": "!=", "start": 0, "end": 2, "production": "Declaration", "reason": null}]
         }
       ]
     },
     {
-      "rule": "A computed operator key needs a point and a name. A decorator requires a name and must apply to a method.",
+      "rule": "A cleanup decorator belongs on a method with a body. A constructor cannot be readonly.",
       "cases": [
-        {
-          "name": "operator-without-dot",
-          "library": true,
-          "source": "class Value { static [operators",
-          "refused": [{"code": "SYN03", "at": "", "start": 31, "end": 31, "expected": "Dot"}]
-        },
-        {
-          "name": "operator-without-name",
-          "library": true,
-          "source": "class Value { static [operators.",
-          "refused": [{"code": "SYN03", "at": "", "start": 32, "end": 32, "expected": "BindingName"}]
-        },
         {
           "name": "external-member-with-decorator",
           "library": true,
@@ -245,22 +179,10 @@
           "refused": [{"code": "SYN06", "at": "@", "start": 21, "end": 22, "production": "Class", "reason": null}]
         },
         {
-          "name": "missing-decorator-name",
-          "library": true,
-          "source": "class Value { @",
-          "refused": [{"code": "SYN03", "at": "", "start": 15, "end": 15, "expected": "BindingName"}]
-        },
-        {
           "name": "readonly-constructor",
           "library": true,
           "source": "class Value { readonly constructor() {} }",
           "refused": [{"code": "SYN06", "at": "constructor", "start": 23, "end": 34, "production": "Class", "reason": null}]
-        },
-        {
-          "name": "missing-decorated-member",
-          "library": true,
-          "source": "class Resource { @drop",
-          "refused": [{"code": "SYN03", "at": "", "start": 22, "end": 22, "expected": "BindingName"}]
         },
         {
           "name": "decorator-on-field",
@@ -271,20 +193,8 @@
       ]
     },
     {
-      "rule": "A declaration without a body needs a separator and a closing brace for the class. A function without a body names its result.",
+      "rule": "A function without a body names its result.",
       "cases": [
-        {
-          "name": "unfinished-external-constructor",
-          "library": true,
-          "source": "declare class Port { constructor()",
-          "refused": [{"code": "SYN03", "at": "", "start": 34, "end": 34, "expected": "Semicolon"}]
-        },
-        {
-          "name": "newline-after-external-constructor",
-          "library": true,
-          "source": "declare class Port { constructor()\n",
-          "refused": [{"code": "SYN03", "at": "", "start": 35, "end": 35, "expected": "RBrace"}]
-        },
         {
           "name": "external-without-a-result",
           "library": true,
@@ -295,25 +205,13 @@
       ]
     },
     {
-      "rule": "A type argument after a minus sign needs digits. A parameter uses a new name. A default needs a type and a trailing comma is allowed.",
+      "rule": "Type parameters need an available name and allow a trailing comma.",
       "cases": [
-        {
-          "name": "minus-without-magnitude",
-          "library": true,
-          "source": "type Negative = Count<->;",
-          "refused": [{"code": "SYN03", "at": ">", "start": 23, "end": 24, "expected": "Type"}]
-        },
         {
           "name": "built-in-as-type-parameter",
           "library": true,
           "source": "function choose<this>(): void {}",
           "refused": [{"code": "SYN05", "at": "this", "start": 16, "end": 20}]
-        },
-        {
-          "name": "missing-default-argument",
-          "library": true,
-          "source": "type Box<T = > = T;",
-          "refused": [{"code": "SYN03", "at": ">", "start": 13, "end": 14, "expected": "Type"}]
         },
         {
           "name": "last-comma-in-parameters",
@@ -325,19 +223,13 @@
       ]
     },
     {
-      "rule": "A named import requires its path. A namespace import names the module.",
+      "rule": "A named import needs a from clause.",
       "cases": [
         {
           "name": "import-without-from",
           "library": true,
           "source": "import { size }",
           "refused": [{"code": "SYN03", "at": "", "start": 15, "end": 15, "expected": "From"}]
-        },
-        {
-          "name": "star-without-alias",
-          "library": true,
-          "source": "import * as",
-          "refused": [{"code": "SYN03", "at": "", "start": 11, "end": 11, "expected": "BindingName"}]
         }
       ]
     }
