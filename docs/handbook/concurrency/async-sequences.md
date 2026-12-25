@@ -8,7 +8,7 @@ spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "RESOURCES.md"]
 
 An `async function*` can both wait for work with `await` and deliver an item with `yield`. The call gives an `AsyncSequence<T>`. Its reader asks for an item and waits for it on each pass through `for await`.
 
-```ts {file="readings.ts" call="finished(peak)" gives="21"}
+```ts {file="readings.ts" call="await peak()" gives="21"}
 import { schedulerWait } from "node:timers/promises";
 
 async function* readings(): AsyncSequence<int32> {
@@ -49,7 +49,7 @@ for await (const part of parts()) result += part;
 
 Use a plain loop if the items arrive immediately. Its body can still wait for work on each item.
 
-```ts {file="parts.ts" call="finished(total)" gives="8"}
+```ts {file="parts.ts" call="await total()" gives="8"}
 function* parts(): Sequence<int32> { yield 3; yield 5; }
 async function weigh(part: int32): Task<int32> { return part; }
 
@@ -67,7 +67,7 @@ export async function total(): Task<int32> {
 
 Inside an async generator, `yield*` can relay an ordinary sequence or an async sequence. Both must give the same item type.
 
-```ts {file="history.ts" call="finished(history)" gives='"saved new"'}
+```ts {file="history.ts" call="await history()" gives='"saved new"'}
 function* saved(): Sequence<string> { yield "saved"; }
 async function* recent(): AsyncSequence<string> { yield "new"; }
 
@@ -104,7 +104,7 @@ A waiting item has to survive until it is taken or released. It must own its con
 
 Here the caller needs three names. The source has four, then an error. Filling the page closes the sequence before that error. Asking for a larger page reaches it. The reader handles that failure around the whole loop.
 
-```ts {file="page.ts" call='Promise.all([finished(() => page(3)), finished(() => page(5))])' gives='["Ana, Raj, Li", "Ana, Raj, Li, Dan (Lost connection)"]'}
+```ts {file="page.ts" call='[await page(3), await page(5)]' gives='["Ana, Raj, Li", "Ana, Raj, Li, Dan (Lost connection)"]'}
 import { schedulerWait } from "node:timers/promises";
 
 async function* names(): AsyncSequence<string> {

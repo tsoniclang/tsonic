@@ -20,7 +20,7 @@ export function stopped(): boolean {
 }
 ```
 
-The `const` keeps the same cell. Its methods can still change the value inside. There is no direct access to that storage. Every reader goes through `load`.
+The `const` keeps the same cell. Its methods can still change the value inside. There is no direct access to that storage. Every reader goes through `load`. On JavaScript the program starts on a [single thread](threads.md).
 
 ## Choose a supported type
 

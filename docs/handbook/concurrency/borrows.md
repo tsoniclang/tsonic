@@ -29,7 +29,7 @@ return order.total + fee;
 
 Read the number before the wait. The task gets its own copy of the total. The order itself can go away.
 
-```ts {file="shipping.ts" call="finished(bill)" gives="46"}
+```ts {file="shipping.ts" call="await bill()" gives="46"}
 class Order {
     total: int32;
     constructor(total: int32) { this.total = total; }
@@ -54,7 +54,7 @@ Even a task like `postage` that already has its answer counts as a wait. An inpu
 
 An `owned` input transfers an object into the task. A local object made inside the task also belongs to it. Neither may carry a hidden borrow from the caller past the wait.
 
-```ts {file="order.ts" call="finished(bill)" gives="46"}
+```ts {file="order.ts" call="await bill()" gives="46"}
 class Order {
     total: int32;
     constructor(total: int32) { this.total = total; }
@@ -75,6 +75,38 @@ export async function bill(): Task<int32> {
 
 ## Wait before beginning a change
 
+When adding a value to a running total, wait for it first. `+=` begins changing its destination before it evaluates the right side. Even an ordinary local number cannot stay open for a change while the task waits.
+
+```ts {file="cartons.ts" refused="SUSPEND03"}
+async function count(row: int32): Task<int32> { return row * 2; }
+
+export async function cartons(): Task<int32> {
+    let sum = 0;
+    for (const row of [2, 3]) sum += await count(row);
+    return sum;
+}
+```
+
+```errors
+for (const row of [2, 3]) sum += await count(row);
+                                 ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
+```
+
+Save the answer and then add it.
+
+```ts {file="cartons.ts" call="await cartons()" gives="10"}
+async function count(row: int32): Task<int32> { return row * 2; }
+
+export async function cartons(): Task<int32> {
+    let sum = 0;
+    for (const row of [2, 3]) {
+        const n = await count(row);
+        sum += n;
+    }
+    return sum;
+}
+```
+
 In a call the receiver comes before the arguments. The following call already has `fees` for a change when the wait starts.
 
 ```ts {file="fees.ts" refused="SUSPEND03"}
@@ -94,7 +126,7 @@ fees.add(await fee());
 
 Finish the wait before taking the list for a change.
 
-```ts {file="fees.ts" call="finished(collect)" gives="6"}
+```ts {file="fees.ts" call="await collect()" gives="6"}
 async function fee(): Task<int32> { return 6; }
 
 export async function collect(): Task<int32> {
@@ -107,7 +139,7 @@ export async function collect(): Task<int32> {
 
 A temporary made right in the call can stay when only this call can reach it and it contains no borrow. The label here is such a temporary.
 
-```ts {file="label.ts" call="finished(printLabel)" gives='"Carton 4"'}
+```ts {file="label.ts" call="await printLabel()" gives='"Carton 4"'}
 class Label {
     name: string;
     constructor(name: string) { this.name = name; }
@@ -130,7 +162,7 @@ A loop over an array, list, string, map or set that the task owns can keep readi
 
 Here a reader owns the whole list of shipments. After each wait it can still read the name of the shipment it is processing.
 
-```ts {file="manifest.ts" call="finished(manifest)" gives='"Soap 3, Rice 2"'}
+```ts {file="manifest.ts" call="await manifest()" gives='"Soap 3, Rice 2"'}
 class Shipment {
     name: string;
     packs: int32;

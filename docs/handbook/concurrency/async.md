@@ -8,7 +8,7 @@ spec: ["lld/09-concurrency.md", "lld/15-iteration-and-async.md", "RESOURCES.md"]
 
 A normal function can return a price as an `int32`. An `async` function returns a task, a value that represents work that might still be running. Write `Task<int32>` for a task that delivers a price.
 
-```ts {file="price.ts" call="finished(invoice)" gives="240"}
+```ts {file="price.ts" call="await invoice()" gives="240"}
 async function price(): Task<int32> {
     return 80;
 }
@@ -21,7 +21,7 @@ export async function invoice(): Task<int32> {
 
 The call to `price` gives a task. The expression `await price()` gives the number 80. Inside an `async` function, return the number itself. The function delivers it through the task.
 
-In the example results, `finished(invoice)` means the JavaScript example runner calls `invoice` and waits for its task. In Tsonic write `await`. A task differs from a JavaScript promise in one important respect. Its owner can take the result only once.
+A JavaScript promise can have many readers. A Tsonic task has one owner, who can take the result only once.
 
 ## Give a task a name
 
@@ -41,7 +41,7 @@ return await pending;
              ^ BODY04 expected ImplicitlyCopyable found Task<int32> This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
-```ts {file="stock.ts" call="finished(remaining)" gives="17"}
+```ts {file="stock.ts" call="await remaining()" gives="17"}
 async function stock(): Task<int32> { return 20; }
 
 export async function remaining(): Task<int32> {
@@ -57,7 +57,7 @@ A call starts the function immediately. It runs until the first wait, a return o
 
 A failure inside the body reaches the caller through the task. This also applies when the body throws before its first wait. Put [`try`](../errors/throwing.md) around the wait.
 
-```ts {file="address.ts" call="finished(destination)" gives='"Ask for an address"'}
+```ts {file="address.ts" call="await destination()" gives='"Ask for an address"'}
 async function address(): Task<string> {
     throw new Error("No address");
 }
@@ -74,7 +74,7 @@ export async function destination(): Task<string> {
 
 An error in an argument happens earlier. In this example the lookup can fail before `format` gets called. The handler covers both the lookup and the wait.
 
-```ts {file="parcel.ts" call="finished(parcel)" gives='"No such parcel"'}
+```ts {file="parcel.ts" call="await parcel()" gives='"No such parcel"'}
 async function format(name: string): Task<string> {
     return "Parcel for " + name;
 }
@@ -96,7 +96,7 @@ A timer is useful for spacing retries. The [Node timer library](../libraries/glo
 
 This desk checks for a seat up to three times. The example models a seat that first becomes available on the second check.
 
-```ts {file="desk.ts" call="finished(reserve)" gives='"Seat 8 on check 2"'}
+```ts {file="desk.ts" call="await reserve()" gives='"Seat 8 on check 2"'}
 import { schedulerWait } from "node:timers/promises";
 
 async function freeSeat(attempt: int32): Task<int32 | null> {

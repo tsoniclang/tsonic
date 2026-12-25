@@ -8,7 +8,7 @@ spec: ["lld/09-concurrency.md", "RESOURCES.md"]
 
 Each call to an [async function](async.md) starts work. Keep the resulting tasks in separate variables. Wait for the first result with `await move(first)`. The other task can make progress while you wait.
 
-```ts {file="quotes.ts" call="finished(lowest)" gives="80"}
+```ts {file="quotes.ts" call="await lowest()" gives="80"}
 import { schedulerWait } from "node:timers/promises";
 
 async function quote(cents: int32): Task<int32> {
@@ -48,7 +48,7 @@ return outward + await move(pending);
 
 For a round trip at one rate, take the number once and use that number twice.
 
-```ts {file="fee.ts" call="finished(both)" gives="24"}
+```ts {file="fee.ts" call="await both()" gives="24"}
 async function fee(): Task<int32> { return 12; }
 
 export async function both(): Task<int32> {
@@ -86,11 +86,58 @@ export function preferLocal(): string {
 
 The pending return of `"Local"` is [discarded](../errors/release-order.md). The example throws on purpose to make the close visible. Closing a task ends the wait. Work outside the program might continue. A late result is discarded.
 
+## Wait for a list of tasks
+
+Tsonic has no built-in equivalent of JavaScript's `Promise.all` or `Promise.race`. To start one request per supplier, put the tasks into a list before waiting. A loop over a list lends each element. Even moving the list into a loop does not give the loop ownership of each task.
+
+```ts {file="quotes.ts" refused="MOVE01"}
+async function quote(n: int32): Task<int32> { return n; }
+
+export async function total(): Task<int32> {
+    let tasks: Task<int32>[] = [];
+    tasks.add(quote(95));
+    let sum = 0;
+    for (const task of move(tasks)) {
+        const cents = await move(task);
+        sum += cents;
+    }
+    return sum;
+}
+```
+
+```errors
+const cents = await move(task);
+                         ^ MOVE01 The source does not grant ownership for this move.
+```
+
+`remove(0)` takes the first task out of the list and hands it to the caller. This example takes each result in request order. If a wait throws, the remaining tasks still belong to the list and close when it goes away.
+
+```ts {file="quotes.ts" call="await total()" gives="250"}
+import { schedulerWait } from "node:timers/promises";
+
+async function quote(n: int32): Task<int32> {
+    await schedulerWait(1);
+    return n;
+}
+
+export async function total(): Task<int32> {
+    let tasks: Task<int32>[] = [];
+    for (const n of [95, 80, 75]) tasks.add(quote(n));
+    let sum = 0;
+    while (tasks.count > 0) {
+        const task = tasks.remove(0);
+        const cents = await move(task);
+        sum += cents;
+    }
+    return sum;
+}
+```
+
 ## Compare offers even if one supplier fails
 
 If one wait throws and the function exits, it will also release any other task it still owns. To consider both suppliers, handle a failure separately for each offer. Here `usable` takes ownership of a task and returns a missing price on failure.
 
-```ts {file="suppliers.ts" call="finished(compare)" gives='"Order at 125"'}
+```ts {file="suppliers.ts" call="await compare()" gives='"Order at 125"'}
 import { schedulerWait } from "node:timers/promises";
 
 async function offer(cents: int32): Task<int32> {

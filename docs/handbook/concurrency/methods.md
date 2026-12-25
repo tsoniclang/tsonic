@@ -8,7 +8,7 @@ spec: ["lld/15-iteration-and-async.md", "lld/06-closures.md", "lld/09-concurrenc
 
 Write `async` before the method name. As in an ordinary [method](../types/methods.md), `this` is the object of the call. Here the method borrows a price list. It reads the price before the wait and keeps a copy.
 
-```ts {file="shop.ts" call="finished(due)" gives="36"}
+```ts {file="shop.ts" call="await due()" gives="36"}
 async function tax(): Task<int32> { return 6; }
 
 class PriceList {
@@ -29,7 +29,7 @@ export async function due(): Task<int32> {
 
 Like any [borrow](borrows.md), a borrowed receiver cannot stay in use across a wait. A method can also take ownership of its receiver.
 
-```ts {file="bill.ts" call="finished(print)" gives='"A4 invoice"'}
+```ts {file="bill.ts" call="await print()" gives='"A4 invoice"'}
 async function paper(): Task<string> { return "A4"; }
 
 class Bill {
@@ -54,7 +54,7 @@ The caller gives away `bill`. Construct the object before starting the method. A
 
 A static method works without a receiver. Inside an ordinary function an [arrow](../functions/arrows.md) can start a task too. Write `async` before its parameter list.
 
-```ts {file="rates.ts" call="finished(price)" gives="24"}
+```ts {file="rates.ts" call="await price()" gives="24"}
 class Rates {
     static async rate(): Task<int32> { return 8; }
 }
@@ -94,7 +94,7 @@ return count * rate;
 
 Copy the rate into a local inside the arrow before its first wait. Each call now owns its rate and quantity. The same arrow can start another task before the first ends.
 
-```ts {file="invoice.ts" call="finished(invoice)" gives='"First 24, second 40, total 64"'}
+```ts {file="invoice.ts" call="await invoice()" gives='"First 24, second 40, total 64"'}
 import { schedulerWait } from "node:timers/promises";
 
 function line(label: string, cents: int32): string {

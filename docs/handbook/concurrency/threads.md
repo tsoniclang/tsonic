@@ -4,6 +4,10 @@ description: "Check which values a worker can take over and which it can read at
 spec: ["lld/09-concurrency.md", "RESOURCES.md", "lld/14-descriptions.md"]
 ---
 
+## Know where threads come from
+
+A Tsonic program on JavaScript starts on one thread. The language has no operation that starts another one. Libraries and hosts such as [Node with workers](../modules/embedding.md) can run code on several threads. That is when `Sendable`, `Shareable`, `Atomic` and `Mutex` matter.
+
 ## Separate the input from the work
 
 A thread runs a sequence of instructions. Two threads can run at the same time. A data race happens when they access the same storage without coordinating and at least one writes.
@@ -30,7 +34,7 @@ export function area(): int32 {
 }
 ```
 
-`handOff` checks the requirement. The example runs on one thread. A library or a host such as [Node with workers](../modules/embedding.md) starts the other thread. The language has no operator for starting one.
+`handOff` checks the requirement. The example runs on one thread.
 
 ## Let several threads read
 
