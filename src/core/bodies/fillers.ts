@@ -8,7 +8,8 @@ import type { Operation, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { type Place, type PlaceId, type Step, TargetStep } from "../storage/place.js";
 import { CaptureSlot, InputSlot, isTemporary, type Slot, type SlotId } from "../storage/slot.js";
-import { Borrow, Write } from "../operations/transfer.js";
+import { Widen } from "../operations/build.js";
+import { Borrow, Copy, Write } from "../operations/transfer.js";
 
 const several: uint32 = 0xffff_ffff;
 
@@ -86,6 +87,19 @@ export class Fillers {
     loan(slot: SlotId): Borrow | null {
         const operation = isTemporary(this.rows.slots.at(slot)) ? this.only(slot) : null;
         return is<Borrow>(operation) ? operation : null;
+    }
+
+    // The slot of the copy that a call gets a loan of, also as an arm of a union. Null if the input is something else.
+    inputCopy(input: SlotId): SlotId | null {
+        const loan = this.loan(input);
+        let slot = loan === null ? null : wholeSlot(this.rows, loan.place);
+        while (slot !== null) {
+            const operation = this.rows.slots.at(slot).name === null ? this.only(slot) : null;
+            if (is<Copy>(operation)) return operation.written ? null : slot;
+            const value = is<Widen>(operation) ? operation.value : null;
+            slot = is<Id<Slot>>(value) ? value : null;
+        }
+        return null;
     }
 
     // The only loan that ever comes into the slot, also if a temporary has brought it there. Null if there is none, or if it is
