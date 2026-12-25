@@ -44,8 +44,6 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
 | base/order/order | Stable index merge, ties retain input order | moving input rows |
 | base/text/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
-
-A query about copying checks a single type directly. Only records and unions need to walk their parts. Each distinct composite is charged once, in field or arm order, including the root.
 | base/order/range | Check a slice without overflowing its end | allocation |
 | base/text/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
 | base/order/stack | Mutable access to the last element | owning the stack |
@@ -223,7 +221,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/builtins/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
 | types/rows/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/relations/origin-projection | Project paths through actuals, fields and union arms | flow checks |
-| types/relations/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
+| types/relations/relations | Identity, bottom, inclusion, compatible absence and copy requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
 | types/relations/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/domains/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/domains/numbers | Encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |

@@ -342,7 +342,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
 | `spare(copy)` | for a copy that a reading input gets: the place stays as it is until the call has ended, so a target can pass the place and make no copy ([part 3](03-ownership.md#copies-for-inputs)) |
 
-The facts of every operation stay addressable by its id. With no previous release, live place or waiting continuation, only failure and completion vary. The four immutable answers can be shared across operations. An empty run begins at zero and names no row.
+The facts of every operation stay addressable by its id. With no previous release, live place or waiting continuation, only failure and completion vary. The four immutable answers can be shared across operations. These shared answers use empty runs starting at zero. An empty run names no row.
 
 `fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 

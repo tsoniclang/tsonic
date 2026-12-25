@@ -10,6 +10,7 @@ The platform test of the pair index checks ordered keys and unchanged values acr
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| `test/owners/collections.d.mts` | The declarations of PairIndex, TextIndex and Uint32Vector that `test/owners/client.d.mts` exports to tests | Implementing their operations |
 | `test/cases/corpus/<group>/<subject>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |

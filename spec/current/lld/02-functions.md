@@ -134,9 +134,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
-**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:
-
-An outcome is immutable. A reached operation that continues without suspending has one of two outcomes, according to whether it can fail. Both values are shared. The rule for the operation still decides failure and completion, including the effects of a call.
+**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
 | Call | State | Used for |
 | --- | --- | --- |
