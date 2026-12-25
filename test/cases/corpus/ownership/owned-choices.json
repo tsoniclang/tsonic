@@ -50,6 +50,22 @@
           "name": "read-loan-protects-possible-conditional-8",
           "source": "class Token{}function pair(first:Token,second:Token):void{}function run(flag:boolean,other:boolean):void{let left=new Token();let right=new Token();pair(flag?move(left):left,right);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "conditional-source-read-loan-observable",
+          "library": true,
+          "source": [
+            "class Token{tag:int32;constructor(tag:int32){this.tag=tag;}}",
+            "function pair(first:Token,second:Token):int32{return first.tag*10+second.tag;}",
+            "function use(n:int32):int32{",
+            "    let left=new Token(n);",
+            "    let right=new Token(n+100);",
+            "    return pair(false?left:right,move(left));",
+            "}",
+            "export function run(n:int32):int32{return use(n);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 1011}, {"call": "run", "with": [3], "gives": 1033}]
         }
       ]
     },
@@ -60,6 +76,29 @@
           "name": "alternative-read-does-not-conflict",
           "source": "function peek(value:int32):int32{return value;}function touch(value:mut<int32>):int32{value+=1;return value;}function run(flag:boolean,value:mut<int32>):int32{return peek(flag?value:touch(value));}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "alternative-read-sibling-evaluation-observable",
+          "library": true,
+          "source": [
+            "function peek(value:int32):int32{return value;}",
+            "function touch(value:mut<int32>):int32{value+=1;return value;}",
+            "function use(flag:boolean,value:mut<int32>):int32{",
+            "    let r:int32=peek(flag?value:touch(value));",
+            "    return r*10+value;",
+            "}",
+            "export function run(flag:boolean,n:int32):int32{",
+            "    let value:int32=n;",
+            "    return use(flag,value);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 1], "gives": 11},
+            {"call": "run", "with": [false, 1], "gives": 22},
+            {"call": "run", "with": [true, 3], "gives": 33},
+            {"call": "run", "with": [false, 3], "gives": 44}
+          ]
         }
       ]
     },
@@ -85,6 +124,27 @@
           "name": "owned-copies-independent-read-temporaries-3-lent",
           "source": "function take(input:int32,writer:mut<int32>):borrow<int32,input>{return input;}function run(flag:boolean):void{let value=4;take(flag?value:value,value);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "value", "start": 145, "end": 150, "related": [{ "at": "value", "start": 133, "end": 138 }] }]
+        },
+        {
+          "name": "owned-copies-read-temporaries-release-observable",
+          "library": true,
+          "source": [
+            "function makeValue():int32{return 4;}",
+            "function take(input:owned<int32>,writer:mut<int32>):int32{writer+=1;return input*10+writer;}",
+            "export function run(flag:boolean,n:int32):int32{",
+            "    let value:int32=n;",
+            "    let r:int32=take(flag?copy(value):makeValue(),value);",
+            "    value+=5;",
+            "    return r+value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 1], "gives": 19},
+            {"call": "run", "with": [false, 1], "gives": 49},
+            {"call": "run", "with": [true, 3], "gives": 43},
+            {"call": "run", "with": [false, 3], "gives": 53}
+          ]
         }
       ]
     },
@@ -179,6 +239,23 @@
           "name": "prior-exclusive-grant-blocks-only-16",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:owned<int32>):void{}function run(flag:boolean):void{let value=1;write(value,flag?spin(value):0);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "prior-exclusive-grant-unexecuted-nonreturning-arm",
+          "library": true,
+          "source": [
+            "function stop(slot: int32): never { throw new Error(\"arm\"); }",
+            "function write(first: mut<int32>, second: int32): int32 {",
+            "  first = first + second;",
+            "  return first;",
+            "}",
+            "export function run(x: int32): int32 {",
+            "  let value: int32 = x;",
+            "  return write(value, false ? stop(value) : 2);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 5}, {"call": "run", "with": [7], "gives": 9}]
         }
       ]
     },
@@ -199,6 +276,24 @@
           "name": "inactive-call-still-checks-own-3",
           "source": "function alias(writer:mut<int32>,input:int32):boolean{return true;}function run():boolean{let first=1;let second=2;return true||alias(first,first);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "inactive-call-own-aliases-unchosen-child",
+          "library": true,
+          "source": [
+            "function alias(writer: mut<int32>, input: int32): boolean {",
+            "  writer = writer + input;",
+            "  return true;",
+            "}",
+            "export function run(x: int32): int32 {",
+            "  let first: int32 = x;",
+            "  let second: int32 = x + 1;",
+            "  const ok: boolean = true || alias(first, false ? first : second);",
+            "  return ok ? first * 10 + 1 : first * 10 + 2;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 21}, {"call": "run", "with": [5], "gives": 51}]
         }
       ]
     },
@@ -214,6 +309,23 @@
           "name": "read-coalesce-retains-both-possible-lent",
           "source": "function pair(first:int32,second:mut<int32>):borrow<int32,first>{return first;}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;pair(input??fallbackValue,fallbackValue);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "fallbackValue", "start": 211, "end": 224, "related": [{ "at": "fallbackValue", "start": 197, "end": 210 }] }]
+        },
+        {
+          "name": "read-coalesce-both-local-sources-fallback-mutation",
+          "library": true,
+          "source": [
+            "function pair(first: int32, second: mut<int32>): int32 {",
+            "  second = second + first;",
+            "  return first * 10 + second;",
+            "}",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "  let input: int32 | null = flag ? n : null;",
+            "  let fallbackValue: int32 = n + 1;",
+            "  return pair(input ?? fallbackValue, fallbackValue);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, 2], "gives": 25}, {"call": "run", "with": [false, 5], "gives": 72}]
         }
       ]
     },
@@ -229,6 +341,28 @@
           "name": "read-coalesce-retains-local-input-lent",
           "source": "function pair(first:int32,second:mut<int32|null>):borrow<int32,first>{return first;}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;pair(input??fallbackValue,input);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "input", "start": 216, "end": 221, "related": [{ "at": "input", "start": 195, "end": 200 }] }]
+        },
+        {
+          "name": "read-coalesce-local-input-whole-slot-mutation",
+          "library": true,
+          "source": [
+            "function pair(first: int32, second: mut<int32 | null>): int32 {",
+            "  second = null;",
+            "  return first * 10;",
+            "}",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "  let input: int32 | null = flag ? n : null;",
+            "  let fallbackValue: int32 = 1;",
+            "  const r: int32 = pair(input ?? fallbackValue, input);",
+            "  return r + (input ?? 0);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 3], "gives": 30},
+            {"call": "run", "with": [true, 7], "gives": 70},
+            {"call": "run", "with": [false, 3], "gives": 10}
+          ]
         }
       ]
     },
@@ -254,6 +388,26 @@
           "name": "coalesce-tests-absent-conditional-leaf-3",
           "source": "function write(first:mut<int32|null>,second:int32):void{}function run(flag:boolean,input:owned<int32|null>,other:int32):void{if(input===null)write(input,(flag?input:other)??0);}export function main(): void {}",
           "accepted": []
+        },
+        {
+          "name": "coalesce-absent-conditional-leaf-no-retain",
+          "library": true,
+          "source": [
+            "function pair(first: int32, second: mut<int32 | null>): int32 {",
+            "  second = null;",
+            "  return first * 10 + 1;",
+            "}",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "  let input: int32 | null = null;",
+            "  let other: int32 = n + 1;",
+            "  if (input === null) {",
+            "    return pair((flag ? input : other) ?? 0, input);",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, 2], "gives": 1}, {"call": "run", "with": [false, 2], "gives": 31}]
         }
       ]
     },
@@ -269,6 +423,22 @@
           "name": "read-coalesce-known-absence-retains-lent",
           "source": "function pair(first:int32,second:mut<int32>):borrow<int32,first>{return first;}function choose():void{let fallbackValue:int32=1;pair(null??fallbackValue,fallbackValue);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "fallbackValue", "start": 153, "end": 166, "related": [{ "at": "fallbackValue", "start": 139, "end": 152 }] }]
+        },
+        {
+          "name": "read-coalesce-known-absence-fallback-mutation",
+          "library": true,
+          "source": [
+            "function pair(first: int32, second: mut<int32>): int32 {",
+            "  second = second + first;",
+            "  return first * 10 + second;",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let fallbackValue: int32 = n;",
+            "  return pair(null ?? fallbackValue, fallbackValue);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 24}, {"call": "run", "with": [5], "gives": 60}]
         }
       ]
     },
@@ -279,6 +449,30 @@
           "name": "read-coalesce-narrowed-presence-skips",
           "source": "function pair(first:int32,second:mut<int32>):void{}function choose(initialValue:int32|null):void{let input:int32|null=initialValue;let fallbackValue:int32=1;if(input!==null){pair(input??fallbackValue,fallbackValue);}}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "read-coalesce-narrowed-presence-skips-fallback",
+          "library": true,
+          "source": [
+            "function pair(first: int32, second: mut<int32>): int32 {",
+            "  second = second + first;",
+            "  return first * 10 + second;",
+            "}",
+            "export function run(present: boolean, n: int32): int32 {",
+            "  let input: int32 | null = present ? n : null;",
+            "  let fallbackValue: int32 = n + 1;",
+            "  if (input !== null) {",
+            "    return pair(input ?? fallbackValue, fallbackValue);",
+            "  }",
+            "  return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 2], "gives": 25},
+            {"call": "run", "with": [true, 5], "gives": 61},
+            {"call": "run", "with": [false, 3], "gives": -1}
+          ]
         }
       ]
     }

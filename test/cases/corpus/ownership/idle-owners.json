@@ -28,7 +28,8 @@
             "export function run(b: boolean): int32 { const w = open(b); if (w === null) return 0; const n = w.n; move(w).end(); return n; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 0}]
         },
         {
           "name": "after-the-choice",
@@ -155,6 +156,34 @@
             { "code": "FINISH02", "at": "h.w = null", "start": 210, "end": 220, "related": [{ "at": "w", "start": 87, "end": 88 }] },
             { "code": "FINISH02", "at": "}", "start": 222, "end": 223, "related": [{ "at": "h: owned<Holder>", "start": 158, "end": 174 }] }
           ]
+        },
+        {
+          "name": "finish-field-of-receiver-observable",
+          "library": true,
+          "source": [
+            "class Out { n: int32; constructor() { this.n = 0; } }",
+            "class Work {",
+            "  n: int32;",
+            "  out: mut<Out>;",
+            "  constructor(n: int32, out: mut<Out>) { this.n = n; this.out = out; }",
+            "  @finish end(this: owned<Work>): void { this.out.n = this.n; }",
+            "}",
+            "class Holder {",
+            "  w: Work | null;",
+            "  constructor(n: int32, out: mut<Out>) { this.w = new Work(n, out); }",
+            "  @finish end(this: owned<Holder>): void {",
+            "    if (this.w !== null) move(this.w).end();",
+            "  }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let out = new Out();",
+            "  const h = new Holder(n, out);",
+            "  move(h).end();",
+            "  return out.n * 2 + 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}, {"call": "run", "with": [8], "gives": 17}]
         }
       ]
     },
@@ -241,6 +270,28 @@
           "source": "export function run<T>(row: owned<T | null>, make: () => T, use: (value: owned<T>) => void): void { if (row === null) row = make(); use(move(row)); }",
           "library": true,
           "accepted": []
+        },
+        {
+          "name": "new-value-ends-optional-finish-observable",
+          "library": true,
+          "source": [
+            "class Out { n: int32; constructor() { this.n = 0; } }",
+            "class Work {",
+            "  n: int32;",
+            "  out: mut<Out>;",
+            "  constructor(n: int32, out: mut<Out>) { this.n = n; this.out = out; }",
+            "  @finish end(this: owned<Work>): void { this.out.n = this.n; }",
+            "}",
+            "export function run(n: int32, b: boolean): int32 {",
+            "  let out = new Out();",
+            "  let w: Work | null = b ? new Work(n, out) : null;",
+            "  if (w === null) { w = new Work(n + 10, out); }",
+            "  move(w).end();",
+            "  return out.n * 2 + 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, true], "gives": 7}, {"call": "run", "with": [3, false], "gives": 27}]
         }
       ]
     },
@@ -301,6 +352,25 @@
           "refused": [
             { "code": "ACCESS03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "new View(n)", "start": 224, "end": 235 }] }
           ]
+        },
+        {
+          "name": "discard-a-copyable-owner-without-finishing-it",
+          "library": true,
+          "source": [
+            "class Item implements Copyable {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "}",
+            "function dropCopy<T extends Copyable>(x: owned<T>): T { return copy(x); }",
+            "export function run(n: int32): int32 {",
+            "    let item = new Item(n);",
+            "    const saved = dropCopy(copy(item));",
+            "    item.n += 1;",
+            "    return saved.n * 10 + item.n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [7], "gives": 78}]
         }
       ]
     },

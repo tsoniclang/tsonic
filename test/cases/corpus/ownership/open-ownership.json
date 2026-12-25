@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "a value of an open type may need finishing, also if its bound allows implicit copies",
+      "rule": "an implicit copy bound excuses T from finishing but does not excuse an unbounded F<T>",
       "cases": [
         {
           "name": "value-open-type-may-need-1",
@@ -46,6 +46,22 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "an-implicit-copy-bound-permits-replacement",
+          "library": true,
+          "source": [
+            "function replace<T extends ImplicitlyCopyable>(a: mut<T>, b: T): void { a = b; }",
+            "function discard<T extends ImplicitlyCopyable>(x: owned<T>): void {}",
+            "export function run(n: int32): int32 {",
+            "    let x: int32 = n;",
+            "    replace(x, n + 2);",
+            "    discard(x);",
+            "    return x;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 5}, {"call": "run", "with": [5], "gives": 7}]
         }
       ]
     },
@@ -89,6 +105,25 @@
           "refused": [
             { "code": "FINISH02", "at": "}", "start": 181, "end": 182, "related": [{ "at": "t: owned<Tx>", "start": 138, "end": 150 }, { "at": "f<() => void>(new Shared<() => void>(mov…", "start": 267, "end": 324 }] }
           ]
+        },
+        {
+          "name": "release-instance-decides-fail-observable",
+          "library": true,
+          "source": [
+            "class Tx{n:int32;constructor(n:int32){this.n=n;}@finish commit(this:owned<Tx>):void{}}",
+            "function f<T>(m:owned<Shared<T>>,t:owned<Tx>):int32{",
+            " {const k=move(m);}",
+            " const n:int32=t.n;",
+            " move(t).commit();",
+            " return n;",
+            "}",
+            "export function run(x:int32):int32{",
+            " let tx:Tx=new Tx(x);",
+            " return f<int32>(new Shared<int32>(7),move(tx));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [5], "gives": 5}]
         }
       ]
     },
@@ -254,6 +289,26 @@
           "refused": [
             { "code": "FINISH02", "at": "}", "start": 113, "end": 114, "related": [{ "at": "n: owned<W<T>>", "start": 89, "end": 103 }] }
           ]
+        },
+        {
+          "name": "release-an-unobserved-task-of-a-plain-value",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function one(log: owned<Shared<Atomic<int32>>>): Task<int32> {",
+            "    try { await later(); return 1; }",
+            "    finally { log.value.store(7); }",
+            "}",
+            "function discard<T>(n: owned<Task<T>>): void {}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    discard<int32>(one(copy(log)));",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "turn": true
         }
       ]
     }

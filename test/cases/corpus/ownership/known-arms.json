@@ -73,6 +73,28 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "stored-value-known-by-type-finish-observable",
+          "library": true,
+          "source": [
+            "class Out { n: int32; constructor() { this.n = 0; } }",
+            "class Tx {",
+            "  n: int32;",
+            "  out: mut<Out>;",
+            "  constructor(n: int32, out: mut<Out>) { this.n = n; this.out = out; }",
+            "  @finish end(this: owned<Tx>): void { this.out.n = this.n; }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let out = new Out();",
+            "  let x: Tx | null = null;",
+            "  x = new Tx(n, out);",
+            "  move(x).end();",
+            "  return out.n * 2 + 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}, {"call": "run", "with": [5], "gives": 11}]
         }
       ]
     },
@@ -222,6 +244,32 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "finish-one-arm-and-release-the-other",
+          "library": true,
+          "source": [
+            "class Done {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
+            "    @finish end(this: owned<Done>): void { this.log.value.store(1); }",
+            "}",
+            "class Automatic {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Automatic>): void { this.log.value.store(this.log.value.load() + 2); }",
+            "}",
+            "function close(x: owned<Done | Automatic>): void {",
+            "    if (is<Done>(x)) move(x).end();",
+            "}",
+            "export function run(manual: boolean): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    close(manual ? new Done(log) : new Automatic(log));",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
         }
       ]
     },

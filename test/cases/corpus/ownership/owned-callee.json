@@ -7,6 +7,25 @@
           "name": "owned-callee-transfers-expose-checked",
           "source": "class Token{}function transfer(item:owned<Token>):Token{const first=move(item);item=move(first);return move(item);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "owned-callee-transfers-exact-slots-observable",
+          "library": true,
+          "source": [
+            "class Token{value:int32;constructor(value:int32){this.value=value;}}",
+            "function transfer(item:owned<Token>):Token{",
+            " const first=move(item);",
+            " item=move(first);",
+            " return move(item);",
+            "}",
+            "export function run(x:int32):int32{",
+            " let token:Token=new Token(x);",
+            " let out:Token=transfer(move(token));",
+            " return out.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [5], "gives": 5}]
         }
       ]
     },

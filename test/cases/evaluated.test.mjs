@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "ownership/known-arms:finish-one-arm-and-release-the-other",
         "failure/released-handlers:the-nonfailing-hook-leaves-the-ticket-for-its-owner",
         "ownership/finish-edges:a-finally-return-releases-the-pending-result",
         "generics/cleanup-methods:release-only-a-completed-initializer",
@@ -149,6 +150,7 @@ const left = [
         "concurrency/suspension:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "ownership/open-ownership:release-instance-decides-fail-observable",
         "failure/releases:clear-a-recursive-node-and-its-part-in-both-orders",
         "generics/endless-types:finite-recursive-type-fixed-argument-observable",
         "unions/copy-on-membership",
@@ -247,6 +249,7 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "ownership/open-ownership:release-an-unobserved-task-of-a-plain-value",
         "failure/released-handlers:a-release-enters-a-handler-that-throws-again",
         "failure/released-handlers:a-drop-may-catch-the-release-failure",
         "failure/releases:failing-release-reaches-handler",

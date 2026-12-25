@@ -22,6 +22,29 @@
           "name": "projected-conditional-reads-retain-selected-2-lent",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function pair(first:int32,second:int32):borrow<int32,first>{return first;}function use(flag:boolean):void{let left=new Item(1,2);let right=new Item(3,4);pair((flag?left:right).inner.value,move(left.inner.value));left.inner.value=1;}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "left.inner.value", "start": 456, "end": 472, "related": [{ "at": "left", "start": 427, "end": 431 }] }]
+        },
+        {
+          "name": "projected-conditional-reads-retain-selected-observable",
+          "library": true,
+          "source": [
+            "class Item { value: int32; other: int32; constructor(value: int32, other: int32) { this.value = value; this.other = other; } }",
+            "function pair(first:int32,second:int32):int32{return first*10+second;}",
+            "function use(flag:boolean,n:int32):int32{",
+            "    let left=new Item(n,n+1);",
+            "    let right=new Item(n+100,n+101);",
+            "    let r:int32=pair((flag?left:right).value,move(left.value));",
+            "    left.value=n+7;",
+            "    return r+left.value;",
+            "}",
+            "export function run(flag:boolean,n:int32):int32{return use(flag,n);}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 1], "gives": 19},
+            {"call": "run", "with": [false, 1], "gives": 1019},
+            {"call": "run", "with": [true, 3], "gives": 43},
+            {"call": "run", "with": [false, 3], "gives": 1043}
+          ]
         }
       ]
     },
@@ -37,6 +60,29 @@
           "name": "projected-conditional-reads-do-not-2",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function pair(first:int32,second:int32):void{}function use(flag:boolean):void{let left=new Item(1,2);let right=new Item(3,4);pair((flag?left:right).inner.value,move(left.inner.other));left.inner.other=2;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "projected-conditional-reads-disjoint-sibling-observable",
+          "library": true,
+          "source": [
+            "class Item { value: int32; other: int32; constructor(value: int32, other: int32) { this.value = value; this.other = other; } }",
+            "function pair(first:int32,second:int32):int32{return first*10+second;}",
+            "function use(flag:boolean,n:int32):int32{",
+            "    let left=new Item(n,n+5);",
+            "    let right=new Item(n+100,n+101);",
+            "    let r:int32=pair((flag?left:right).value,move(left.other));",
+            "    left.other=n+9;",
+            "    return r+left.other;",
+            "}",
+            "export function run(flag:boolean,n:int32):int32{return use(flag,n);}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 1], "gives": 26},
+            {"call": "run", "with": [false, 1], "gives": 1026},
+            {"call": "run", "with": [true, 3], "gives": 50},
+            {"call": "run", "with": [false, 3], "gives": 1050}
+          ]
         }
       ]
     },
@@ -72,6 +118,28 @@
           "name": "coalesced-receivers-retain-possible-fallback-4",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function take(input:int32,writer:mut<int32>):void{}function run(value:owned<Item|null>,fallback:owned<Item>):void{take((value??fallback).value,fallback.other);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "coalesced-receivers-fallback-projection-observable",
+          "library": true,
+          "source": [
+            "class Item { value: int32; other: int32; constructor(value: int32, other: int32) { this.value = value; this.other = other; } }",
+            "function take(input:int32,writer:mut<int32>):int32{return input*10+writer;}",
+            "function use(value:owned<Item|null>,fallback:owned<Item>):int32{return take((value??fallback).value,fallback.value);}",
+            "export function run(flag:boolean,n:int32):int32{",
+            "    let value:Item|null=null;",
+            "    if(flag)value=new Item(n,n+1);",
+            "    let fallback=new Item(n+10,n+11);",
+            "    return use(move(value),move(fallback));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, 1], "gives": 21},
+            {"call": "run", "with": [false, 1], "gives": 121},
+            {"call": "run", "with": [true, 3], "gives": 43},
+            {"call": "run", "with": [false, 3], "gives": 143}
+          ]
         }
       ]
     },
