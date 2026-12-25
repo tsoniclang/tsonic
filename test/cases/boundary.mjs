@@ -7,6 +7,7 @@ const text = `export class Tx {
 export declare function reset(tx: mut<Tx>): void;
 export declare function record(n: int32): void;
 export declare function drain(): int32;
+export declare function notes(): int32[];
 export declare function failClose(): void;
 export declare function abs(n: int32): int32;
 export declare function abs(flag: boolean): boolean;
@@ -29,6 +30,7 @@ export const boundary = {
         operation("reset", [{ ...input, writes: ["contents", "none"] }]),
         operation("record", [input]),
         operation("drain", []),
+        operation("notes", []),
         operation("failClose", [], { fails: true }),
         operation("abs(int32)", [nonminimum]),
         operation("abs(boolean)", [input]),

@@ -156,8 +156,6 @@ export function* sources(size, every) {
     let rows = [];
     const all = () => ({ source: [...declarations, ...rows.map(row => row.text)].join("\n"), rows });
     for (const { name, lines } of programs(every)) {
-        // In JavaScript a lock is around memory of a fixed size, and a `K` has none.
-        if (lines.includes("new Mutex")) continue;
         const number = rows.length;
         rows.push({ name, call: `run${number}`, text: lines.replace(/\b(run|work|inner|steps|wait|later|Work)\b/g, `$1${number}`) });
         if (rows.length === size) {
