@@ -171,7 +171,7 @@ A method that supplies a function of an interface is compared with it in the sam
 
 The conversion of an arrow is its `ClosureBuild`. The conversion of a declared function is its `FunctionReference`: `program` notes each one with its position while it collects the calls of a group, and adds the waiting finding after the bodies. The related position is the parameter.
 
-`Evidence` gets the questions `lasting(type)`, whether what is in a value of the type can be there after every loan, `inputCount(type)` and `input(type, position)` for a function type, and `parameter(body, position)` for the related position. External functions and built-in operations answer with `keeps(target, input)` in part 9.
+`Evidence` gets the questions `lasting(type)`, whether what is in a value of the type can be there after every loan, `inputCount(type)` and `input(type, position)` for a function type, and `parameter(body, position)` for the related position. For a trailing input left out of an arrow, this last answer is `null`. The input still belongs to the signature and the call. The body has no name for it and cannot keep it, so conversion adds no waiting finding for it. External functions and built-in operations answer with `keeps(target, input)` in part 9.
 
 ## 9. Core, facts and evaluation
 
