@@ -10,7 +10,8 @@ This part covers arrows with their captured places, calls of function values, an
 | typing/closures/enclosing | The names around an arrow as locals of its body: type, access, known value, and whether a call of a function only reads | Which places are captured |
 | typing/closures/captures | The places that a body needs from outside, with the access to each | Whether the outer body may give that access |
 | typing/closures/callables | Whether a call of a function expression changes what it captured, where such a function can go, and the target of a call through a value | Selection among declarations |
-| lowering/expressions/closures | `ClosureBuild` with its captured values, the root of a captured place in the body, and calls through a value | Access rules |
+| lowering/expressions/closures | The rows of the arrows, `ClosureBuild` with its captured values and the root of a captured place in the body | Access rules |
+| lowering/calls/calls | The target and inputs of a call through a value | Choice of the function type |
 | verify/places/demands | The graph over all bodies: nodes, edges, findings that wait for a node, and the solver. `verify/releases/handover` (03) and `verify/releases/retention` use it. | What a node stands for |
 | verify/releases/retention | What one body stores in a persistent place, and which inputs it keeps | The state of loans |
 | verify/effects/course | The callee and the inputs of a call in one body | What the call does |
@@ -24,14 +25,16 @@ This part covers arrows with their captured places, calls of function values, an
 | --- | --- | --- |
 | `ArrowValue` in typing/rows/expressions | arrow, body, first, count, moving | The node of the arrow, also if the expression is `move(…)` around it, the position of the body in `TypedRows.arrows`, and the run of its captures |
 | `CapturedPlace` in typing/rows/expressions | source, access, region, use | The place as an expression of the outer body, what the arrow needs, the same place in the body of the arrow, and the use that decided the access |
-| `ValueCall` in typing/rows/expressions | callee, first, count, exclusive, known | A call of a function value, and the arrow or declared function that it is known to be, or null |
+| `ValueCall` in typing/rows/expressions | callee, first, count, exclusive, known | A call of a function value and its `KnownBody`, or null if the body is unknown |
 | `FunctionReference` in typing/rows/expressions | target | A declared function used as a value |
-| `Arrows` in lowering/expressions/closures | first, nodes, types | Arrows with their function types, by the number of the closure. `first` is the number of the first one. |
+| `MadeBody` in typing/rows/expressions | node | The place of the `code` that makes a function ([part 23](23-code.md)) |
+| `ArrowRow` in lowering/expressions/closures | node, type, suspension | The arrow, its function type and its modifier, if any |
+| `Arrows` in lowering/expressions/closures | first, rows | One `ArrowRow` per closure, in order. `first` is the number of the first closure. |
 | `Conversion` in instances/template | target, type, site | A declared function as a value of a function type |
 
 Each arrow has its own `TypedBody` with its own rows. Nothing in it refers to an expression of the outer body. So an attempt can check an arrow and discard it, and a repeated loop round discards it with its other rows.
 
-A known body is a `Selected` function or the node of an arrow. `typing/rows/known` keeps it for a `const`, next to the known value. `lowering/expressions/closures` turns the node into the position in the group. In a private group for a required operand, an arrow from outside the group has no body number. The call still uses its value, so reading an unavailable capture gives CONST03 as in [part 7](07-evaluation.md). Every arrow built in the group must have its number.
+A `KnownBody` is a `Selected` function, the node of an arrow or a `MadeBody`. `typing/rows/known` keeps it for a `const`, next to the known value. For an arrow, `lowering/calls/calls` asks `Frame.knownClosure` for its number in the group. In a private group for a required operand, an arrow from outside the group has no body number. The call still uses its value, so reading an unavailable capture gives CONST03 as in [part 7](07-evaluation.md). Every arrow built in the group must have its number.
 
 The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured. A request alone makes no capture: the operand of a `comptime(…)` runs while the compiler runs, and the arrow has only its answer ([section 5](#5-captures)).
 
@@ -132,11 +135,11 @@ Only a `let` local whose declared type is a function type has such a fact. A uni
 
 The callee is evaluated before the arguments and is held until the call. It is a loan of the place, for change if the call changes a capture. A computed function is a temporary. The arguments follow the modes of the function type like those of a declared function. The result has the origins of the type.
 
-**A known body.** If the callee is an arrow, a declared function, or a `const` that was made from one of them, also by `move` or through another `const`, typing knows its body. `ValueTarget` gets a field `known`, an instance, a closure, an external operation or null. The call then fails only if this body can let an error out, and it keeps only what this body keeps. A known external operation fails, and is independent of its thread, as its contract says. What it may keep follows from the function type, as for a function that is not known. `verify/effects/effects` counts closures like instances, after them. A call of any other function value completes unless its type returns `never` (`Evidence.returns`). A target can call such a function directly. Every other call through a value can fail (part 8).
+**A known body.** Typing knows the body of an arrow, a declared function or a function made by `code`. It follows a transfer or a chain of `const` declarations back to that body. In the program, `ValueTarget.known` names an instance, a closure or an external operation, or is null. In a template or a body that the compiler runs, it can also name the place of a `code` until its function is known ([part 23](23-code.md#4-the-function-in-a-definition-and-in-an-instance)). A call of a known instance or closure fails only if its body can let an error out, and it keeps only what that body keeps. A known external operation fails, and is independent of its thread, as its contract says. What it may keep follows from the function type, as for a function that is not known. `verify/effects/effects` counts closures like instances, after them. A call of any other function value completes unless its type returns `never` (`Evidence.returns`). A target can call such a function directly. Every other call through a value can fail (part 8).
 
 CALL01 is at a callee that is not a function, CALL02 at a wrong number of arguments.
 
-A `Call` with a `ValueTarget` uses the slot of the callee. So `verify` sees all loans of the captures at every call, and a changed place gives LOAN02 at the next call.
+`ValueTarget.callee` is a `Taken` ([part 0](00-core-and-program.md)). When it is a slot, the `Call` uses that slot. So `verify` sees all loans of the captures at every call, and a changed place gives LOAN02 at the next call.
 
 A declared function as a value is a `CallableConstant`. A generic or overloaded one needs a context that selects one (BODY05, part 5).
 
