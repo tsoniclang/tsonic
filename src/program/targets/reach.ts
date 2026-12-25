@@ -4,7 +4,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../core/operations/build.js";
-import { Call, openTarget } from "../../core/operations/call.js";
+import { BuiltInTarget, Call, openTarget } from "../../core/operations/call.js";
 import { AggregateConstant, CallableConstant, FilledConstant, type Constant, type ConstantId } from "../../core/storage/constant.js";
 import { Yield } from "../../core/operations/control.js";
 import type { DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId } from "../../core/storage/key.js";
@@ -21,6 +21,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "../../platform/co
 import { BodyList } from "../rows/body-list.js";
 import type { Entry } from "../rows/boundary.js";
 import { Operands } from "../rows/operands.js";
+import { releasedElement } from "./releasing.js";
 import { written } from "../rows/order.js";
 import type { Program } from "../rows/program.js";
 
@@ -176,6 +177,10 @@ export class Reach {
             const target = operation.target;
             if (is<Id<InstanceKey>>(target)) this.instance(program, from, target);
             else if (is<Id<ExternalKey>>(target)) this.external(target, row.origin);
+            else if (is<BuiltInTarget>(target)) {
+                const element = releasedElement(program.types, operation);
+                if (element !== null) this.release(program, from, element);
+            }
             else if (openTarget(target) !== null) throw new Error("An open call in a program");
         } else if (is<ClosureBuild>(operation)) this.closure(program, rows, from, operation);
         else if (is<InterfaceBuild>(operation)) this.delivery(program, from, operation.delivery);

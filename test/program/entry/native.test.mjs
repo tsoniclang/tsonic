@@ -148,6 +148,19 @@ test("a target says what it does not have yet, with the place in the source", ()
     assert.deepEqual([row.site.instance, row.site.source, row.site.start], ["app", "entry.ts", 0]);
 });
 
+test("the release inside a call reaches the constants used by its hook", () => {
+    const program = compile(`
+class Item { @drop end(this: mut<Item>): void { const name = "marked"; } }
+export function clear(items: mut<Item[]>): void { items.clear(); }
+export function empty(items: mut<Map<string, Item>>): void { items.clear(); }
+export function count(items: Item[]): uint32 { return items.count; }
+`, { library: true });
+    const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
+    assert.ok(found.bodies.includes("clear"));
+    assert.ok(found.bodies.includes("empty"));
+    assert.ok(!found.bodies.includes("count"));
+});
+
 test("a constant is read directly, through a constant that contains it and through a call", () => {
     const program = compile(`
 const rows: string[2] = ["marked", "other"];

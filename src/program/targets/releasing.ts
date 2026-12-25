@@ -9,11 +9,21 @@ import { type Cleanup, partType } from "../../core/storage/layout.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { produces } from "../../types/domains/domains.js";
+import { type Call, elementUse } from "../../core/operations/call.js";
+import type { Types } from "../../types/formation/formation.js";
+import { insideAt, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
 import { TypeContents } from "../types/type-contents.js";
+
+// The call itself releases these values, even when it only borrows the collection.
+export function releasedElement(types: Types, call: Call): TypeId | null {
+    const target = elementUse(call.target);
+    if (target === null || !target.operation.effect.elements.releases) return null;
+    const at = insideAt(types.kind(target.type));
+    return at === null ? null : types.argument(target.type, at);
+}
 
 // From a type to a type that does not show that a value of it owns the first one. A function type owns what any arrow of this
 // type has captured, and an interface what any class behind it owns.

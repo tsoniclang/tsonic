@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
 import { Advance, Await, Yield } from "../../core/operations/control.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
@@ -18,6 +18,7 @@ import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import { Operands } from "../rows/operands.js";
+import { releasedElement } from "./releasing.js";
 import { Outside } from "./outside.js";
 import type { Program } from "../rows/program.js";
 import { TypeContents } from "../types/type-contents.js";
@@ -247,8 +248,8 @@ export class Callers {
             if (type !== null) this.graph.connect(this.nodes.requirement(requirementAt(program, type, target.position)), body);
         }
         else if (is<BuiltInTarget>(target)) {
-            const elements = elementUse(target);
-            if (elements !== null && elements.operation.effect.elements.releases) this.graph.connect(this.nodes.release(elements.type), body);
+            const element = releasedElement(program.types, call);
+            if (element !== null) this.graph.connect(this.nodes.release(element), body);
             if (target.operation.effect.calls) {
                 const last = rows.taken.at(rows.pool.at(call.inputs, call.inputs.count - 1));
                 this.value(valueType(program, rows, last), body);

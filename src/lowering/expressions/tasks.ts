@@ -89,7 +89,9 @@ export class Project implements ImplicitlyCopyable {
         const mode = this.visit.mode;
         if (mode === null) throw new Error("A named place needs an access");
         const form = row.meaning;
-        if (is<Present>(form) && form.temporary && mode.owned() && this.path.next === null) {
+        // A test can retain a loan of a constant even for an expression that gives a fresh value.
+        if (is<Present>(form) && form.temporary && mode.owned() && this.path.next === null
+            && frame.builder.rows.slots.at(root).content.owned()) {
             return takePresent(frame, row, place, stored);
         }
         // The rows of a path behind a choice do not say what each arm holds.

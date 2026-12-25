@@ -7,7 +7,7 @@ import { includes, partition } from "../../types/relations/patterns.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Read, Required, StaticRead,
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Read, StaticRead,
     type TypedExpression, ValueCall, type Meaning, ResourceCall } from "../rows/expressions.js";
 import { Rights } from "../rows/field-rows.js";
 
@@ -47,7 +47,6 @@ export function mayLend(meaning: Meaning): boolean {
 export function rights(context: Context, rows: TypedRows, value: TypedExpression): Rights {
     const meaning = value.meaning;
     if (is<ModuleRead>(meaning)) return new Rights(meaning.site, readPassing, false, false);
-    if (is<Required>(meaning) && !meaning.made) return new Rights(value.node, readPassing, false, false);
     if (is<Read>(meaning)) {
         const local = rows.locals.at(meaning.local);
         return new Rights(local.site, local.content, local.mutable, local.content.owned());

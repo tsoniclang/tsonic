@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { Call, elementUse } from "../../core/operations/call.js";
+import { Call } from "../../core/operations/call.js";
 import { Leave, ReturnExit, ThrowExit } from "../../core/operations/control.js";
 import { type Edge, wayCompleted, wayFailed, wayLeft, wayReleased } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -8,11 +8,10 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import type { ReleaseListId, ScopeExit } from "../../core/bodies/release.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
-import { hasElements, hasEntries, kindMap } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Outline } from "../rows/outline.js";
 import type { Releases } from "./releases.js";
-import type { Releasing } from "./releasing.js";
+import { releasedElement, type Releasing } from "./releasing.js";
 
 export type ExitId = Id<ScopeExit>;
 
@@ -25,11 +24,8 @@ export function failure(code: Verified, edge: Edge): boolean {
 
 // Whether the call releases elements of a list, or values of a map, with a release that can fail.
 function shortens(types: Types, releasing: Releasing, call: Call): boolean {
-    const target = elementUse(call.target);
-    if (target === null || !target.operation.effect.elements.releases) return false;
-    const kind = types.kind(target.type);
-    if (!hasElements(kind) && !hasEntries(kind)) return false;
-    return releasing.throws(types.argument(target.type, kind.same(kindMap) ? 1 : 0));
+    const element = releasedElement(types, call);
+    return element !== null && releasing.throws(element);
 }
 
 // The exits of each operation, from the inner scope to the outer ones.

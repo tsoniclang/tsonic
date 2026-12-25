@@ -358,6 +358,147 @@
           "calls": [{"call": "run", "gives": "7:4:4,5,1,1"}]
         }
       ]
+    },
+    {
+      "rule": "An operation that releases elements needs their hooks in the module of the call, even when the collection is borrowed.",
+      "cases": [
+        {
+          "name": "cleared-list",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
+            "function clear(items: mut<Item[]>): void { items.clear(); }",
+            "export function run(): int32[] {",
+            "    let items = [new Item(1), new Item(2)];",
+            "    clear(items); clear(items);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-map",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
+            "function clear(items: mut<Map<string, Item>>): void { items.clear(); }",
+            "export function run(): int32[] {",
+            "    let items = new Map<string, Item>();",
+            "    items.set(\"a\", new Item(1)); items.set(\"a\", new Item(2));",
+            "    clear(items);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                1,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-nested",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
+            "function clear<T>(items: mut<T[]>): void { items.clear(); }",
+            "export function run(): int32[] {",
+            "    let items: Item[][] = [[new Item(3)], [new Item(4)]];",
+            "    clear(items);",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                4,
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-other-module",
+          "library": true,
+          "boundary": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Item, make } from \"./item\";",
+                "import { notes } from \"./boundary\";",
+                "function clear(items: mut<Item[]>): void { items.clear(); }",
+                "export function run(): int32[] { let items = make(); clear(items); return notes(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "item",
+              "logical": "item.ts",
+              "path": "src/item.ts",
+              "text": [
+                "import { record as note, notes } from \"./boundary\";",
+                "export class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
+                "export function make(): Item[] { return [new Item(5), new Item(6)]; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                6,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-only-use",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Item>): void { note(this.n); } }",
+            "export function run(items: mut<Item[]>): int32[] { items.clear(); return notes(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [],
+              "with": [
+                []
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
