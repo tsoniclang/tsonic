@@ -98,7 +98,11 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
             const path = types.layouts.path(types.nominalOwner(type), row);
             if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
             for (let i: uint32 = 0; step.opaque === 0 && i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
-            if (path.shape.subtree()) {
+            // Until its field type is known the layout shares one position for the contents of a written union.
+            // The formed field itself decides whether there is still a container.
+            const field = path.opaque ? project(types, type, path.fields) : null;
+            if (field !== null && !field.same(type)) type = field;
+            else if (path.shape.subtree()) {
                 const actual = suffix(types, type, path);
                 if (actual === null) return null;
                 type = actual;
@@ -292,7 +296,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         if (!reports.admitWork(chargeSubstitution, width, site)) return null;
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
-        const actual = origin.access.value() && (origin.shape.subtree() || origin.shape.common()) ? project(types, result, fields) : null;
+        const actual = origin.shape.leaf() ? null : project(types, result, fields);
         const paths = actual === null || types.arbitrary(actual) ? null : expandOrigins(types, actual, true, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;

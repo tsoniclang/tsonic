@@ -1,6 +1,111 @@
 {
   "rules": [
     {
+      "rule": "A union with only one member has the loan positions of that member",
+      "cases": [
+        {
+          "name": "never-leaves-the-field-of-the-result",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function make(log: mut<Log>): Mark | never { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-repeated-member-in-an-alias",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "type Few = Mark | Mark;",
+            "function make(log: mut<Log>): Few { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "an-origin-map-uses-the-fields-of-the-only-member",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "type Same<T> = never | T;",
+            "function make(log: mut<Log>): origins<Same<Mark>, { log: log }> { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-reduced-union-in-a-record",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function make(log: mut<Log>): { item: Mark | never } | never { return { item: new Mark(log) }; }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.item.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-field-with-two-equal-members",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "class Box { m: Mark | Mark; constructor(log: mut<Log>) { this.m = new Mark(log); } }",
+            "function make(log: mut<Log>): Box { return new Box(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-field-of-an-applied-class",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "class Box<T> { m: T | never; constructor(v: owned<T>) { this.m = move(v); } }",
+            "function make(log: mut<Log>): Box<Mark> { return new Box<Mark>(new Mark(log)); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "the-reduced-loan-of-an-owned-input",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function pass(x: owned<Mark | never>): Mark | never { return move(x); }",
+            "function make(log: mut<Log>): Mark { return pass(new Mark(log)); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "the-actual-loan-still-prevents-a-write",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function make(log: mut<Log>): Mark | never { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); log.n = 1; return m.log.n; }"
+          ],
+          "library": true,
+          "refused": [{"code": "LOAN02", "at": "log.n = 1", "start": 295, "end": 304, "related": [{"at": "const m = make(log);", "start": 274, "end": 294}]}]
+        }
+      ]
+    },
+    {
       "rule": "what is lent to the payload of a union does not depend on a place without this payload",
       "cases": [
         {

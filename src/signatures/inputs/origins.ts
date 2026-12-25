@@ -161,11 +161,10 @@ function possible(bindings: Bindings, types: Types, input: TypeId, site: NodeId,
     const kind = types.kind(input);
     if (kind.same(kindCallable) || kind.same(kindInterface) || types.arbitrary(input)) return true;
     if (!kind.same(kindNominal) && insideAt(kind) === null && !kind.same(kindUnion) && !kind.same(kindRecord)) return false;
-    const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
-    if (annotation === null) {
-        const paths = expandOrigins(types, input, true, reports, syntax.span(site));
-        return paths === null || rowCount(paths) !== 0;
-    }
+    const paths = expandOrigins(types, input, true, reports, syntax.span(site));
+    if (paths !== null) return rowCount(paths) !== 0;
+    if (reports.stopped() || syntax.childCount(site) < 2) return true;
+    const annotation = syntax.child(site, 1);
     const leaves = loanPaths(bindings, annotation, null, types.layouts, reports);
     return leaves !== null && rowCount(leaves) > 0;
 }
@@ -365,7 +364,10 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
         && !form.same(kindRecord) && insideAt(form) === null) {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     }
-    const paths = loanPaths(bindings, annotation, constructing ? callable.owner : null, types.layouts, reports);
+    // A formed value has its own positions. A constructor, a direct loan or a field still waiting for its type needs the declaration.
+    const formed = !constructing && access.value() ? expandOrigins(types, callable.result, true, reports, syntax.span(annotation)) : null;
+    if (reports.stopped()) return null;
+    const paths = formed ?? loanPaths(bindings, annotation, constructing ? callable.owner : null, types.layouts, reports);
     if (paths === null) return null;
     if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     const transferable = callable.carried(bindings, types, reports);
