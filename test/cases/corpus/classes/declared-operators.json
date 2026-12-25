@@ -10,7 +10,7 @@
             "function f(): void { let cell = new Cell(); (0) /= cell; }"
           ],
           "library": true,
-          "refused": [{"code": "CALL03", "at": "(0)", "start": 132, "end": 135, "related": [{"at": "a: Cell", "start": 39, "end": 46}]}, {"code": "FIELD06", "at": "0", "start": 133, "end": 134}]
+          "refused": [{"code": "CALL03", "at": "(0)", "start": 132, "end": 135, "related": [{"at": "a: Cell", "start": 39, "end": 46}]}, {"code": "FIELD06", "at": "(0)", "start": 132, "end": 135}]
         },
         {
           "name": "a-bare-number-is-no-place",
