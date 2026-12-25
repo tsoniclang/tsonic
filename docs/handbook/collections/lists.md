@@ -186,7 +186,7 @@ An input can read the list that the method changes, and cannot change it, as for
 
 The values of a list are released with it, the last one first. `clear` and a smaller `resize` use the same order. A value that is replaced by `a[i] = value` is released at that moment.
 
-Values that must be [finished](../resources/finish.md) cannot be in a list.
+Values that must be [finished](../failure/finish.md) cannot be in a list.
 
 ## Lists in classes
 

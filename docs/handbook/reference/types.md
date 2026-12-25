@@ -24,7 +24,7 @@ The size is the size in memory where the platform lets the compiler choose. The 
 | `(n: A) => B` | A function | [Functions](../basics/functions.md) |
 | `Box<A>` | A generic class with its argument | [Generics](../types/generics.md) |
 | `A & B` | Both interfaces, only in a bound | [Interfaces](../types/interfaces.md) |
-| `type Name<T> = …` | Another name for a type | [Type functions](../types/hkt.md) |
+| `type Name<T> = …` | Another name for a type | [Type functions](../types/type-constructors.md) |
 
 ## How a value is passed
 
@@ -48,8 +48,8 @@ After `extends` in a list of type parameters:
 | `Movable` | can be moved |
 | `Copyable` | can be copied with `copy` |
 | `ImplicitlyCopyable` | is copied by assignment |
-| `Sendable`, `Shareable` | can be used by [other threads](../resources/threads.md) |
-| `typefn<N>` | is a [type function](../types/hkt.md) with `N` parameters |
+| `Sendable`, `Shareable` | can be used by [other threads](../concurrency/threads.md) |
+| `typefn<N>` | is a [type function](../types/type-constructors.md) with `N` parameters |
 | `typefn<[A, _]>` | is a type function with a bound for each parameter, and `_` for none |
 | `comptime<T>` | is a [value](../compile-time/static.md) of the integer type or boolean `T` |
 

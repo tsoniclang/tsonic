@@ -116,8 +116,8 @@ counter.add(1);
 
 Some places have no known end, and a view could be forgotten there while its source disappears. A view cannot be put into
 
-- a [`Shared`](../resources/shared.md) or a `@reference` object,
-- a variable that lives [across an `await` or `yield`](../suspension/async.md),
+- a [`Shared`](../concurrency/shared.md) or a `@reference` object,
+- a variable that lives [across an `await` or `yield`](../concurrency/async.md),
 - another thread.
 
 Store a value of your own, or the position of the thing you want to find again.

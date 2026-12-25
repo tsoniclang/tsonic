@@ -89,7 +89,7 @@ export function example(): int32 {
 }
 ```
 
-A value that needs [cleanup](../resources/cleanup.md) is cleaned up when its variable goes out of scope.
+A value that needs [cleanup](../failure/cleanup.md) is cleaned up when its variable goes out of scope.
 
 ## `const` covers the whole value
 

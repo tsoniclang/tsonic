@@ -99,4 +99,4 @@ yield 2;
 - `yield` has no result. The reader cannot send values in.
 - A method can be a sequence if it owns its object: `*items(this: owned<Bag>): Sequence<int32>`. An arrow function cannot.
 - A function that waits between its values is an [async function](async.md#values-that-arrive-one-after-another).
-- A value that [must be finished](../resources/finish.md) cannot be alive at a `yield`.
+- A value that [must be finished](../failure/finish.md) cannot be alive at a `yield`.

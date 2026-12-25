@@ -84,6 +84,6 @@ For trees and graphs there is a simpler way. Keep all nodes in one list and let 
 
 ## Restrictions
 
-- The value must be able to stand alone. A [view](../ownership/views.md) and a value that [must be finished](finish.md) cannot be shared.
+- The value must be able to stand alone. A [view](../ownership/views.md) and a value that [must be finished](../failure/finish.md) cannot be shared.
 - The value cannot be taken out again.
 - `Shared<Cat>` is not a `Shared<Animal>`. Make a `Shared<Animal>` from the start.

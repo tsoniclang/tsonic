@@ -138,6 +138,6 @@ for (const entry of ages) show(entry);
 
 A map and a set have one owner, as a [list](lists.md) has. They are moved or lent, and never copied.
 
-`set` releases the old value of the key. `clear` and the end of the map release the values from the last to the first. Values that must be [finished](../resources/finish.md) cannot be in a map.
+`set` releases the old value of the key. `clear` and the end of the map release the values from the last to the first. Values that must be [finished](../failure/finish.md) cannot be in a map.
 
 The result of `comptime` cannot be a map or a set. A function that runs in the compiler can use both.

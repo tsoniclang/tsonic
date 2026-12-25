@@ -104,7 +104,7 @@ A program starts at the exported function `main` of the file that `main` in [`ts
 export function main(): void {}
 ```
 
-A program that waits for something returns a `Task<void>`. It ends when the task has ended. [Async functions](../suspension/async.md#a-program-that-waits) has an example.
+A program that waits for something returns a `Task<void>`. It ends when the task has ended. [Async functions](../concurrency/async.md#a-program-that-waits) has an example.
 
 A library has no start. Its exported functions are called from outside.
 

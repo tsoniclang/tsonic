@@ -211,5 +211,5 @@ events.on(() => amount);
 
 - There are no closures that can be called only once.
 - `===` does not compare functions.
-- A value that [must be finished](../resources/finish.md) cannot be held by a closure, because the closure could be dropped.
+- A value that [must be finished](../failure/finish.md) cannot be held by a closure, because the closure could be dropped.
 - `this` in an arrow function is the `this` around it, as in JavaScript.

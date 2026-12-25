@@ -122,7 +122,7 @@ Output made with the setting [`"worker": true`](../start/install.md#settings) ru
 Handles are posted with `postMessage`.
 
 - A posted `Atomic` is the same one in every worker, and so is a posted `Mutex` whose value has a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these. Keep the handle that you posted until all workers have ended.
-- A [`Mutex`](../resources/locks.md) with another value, such as a list or a text, stays in its worker. Posting it throws a `DataCloneError`.
+- A [`Mutex`](../concurrency/locks.md) with another value, such as a list or a text, stays in its worker. Posting it throws a `DataCloneError`.
 - Posting a `Shared` gives this owner away. To keep one, make a copy first. If posting throws, the sender still owns it.
 - A worker that ends without releasing its owner leaves the object alive forever.
 - An object with an identity, a view, a function, an interface value, a task and a sequence cannot be posted. Node does not always refuse them: it may copy the fields and lose the methods.

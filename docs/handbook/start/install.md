@@ -19,7 +19,7 @@ The command is `tsonic-js`. It works on the package in the current folder.
 
 ## A program
 
-A program has one exported function called `main`, without parameters and without a result. A program that waits for something has [`async function main(): Task<void>`](../suspension/async.md#a-program-that-waits).
+A program has one exported function called `main`, without parameters and without a result. A program that waits for something has [`async function main(): Task<void>`](../concurrency/async.md#a-program-that-waits).
 
 `tsonic-js new` makes `src/main.ts` and `tsonic.json`, and also `package.json` for Node and `tsconfig.json` for the editor if they are not there.
 

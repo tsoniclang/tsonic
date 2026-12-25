@@ -78,7 +78,7 @@ return guard.value;
 ## Deadlocks
 
 - Locking a `Mutex` that the same function already holds is an error of the compiler where it can be seen, and throws otherwise.
-- A lock cannot be held [across an `await`](../suspension/async.md).
+- A lock cannot be held [across an `await`](async.md).
 - Two threads that lock two mutexes in a different order can still wait for each other forever. Always lock in the same order.
 
 ## Restrictions

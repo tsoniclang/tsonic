@@ -44,7 +44,7 @@ export function example(): string {
 | `m.group(1)`, `m.group("year")` | the text of a group, or `null` if the group took no part |
 | `m.groupStart(1)`, `m.groupEnd(1)` | the positions of a group, or `null` |
 
-Group 0 is the whole match. A number or a name that the pattern does not have is an [error](../resources/failure.md) when the program runs.
+Group 0 is the whole match. A number or a name that the pattern does not have is an [error](../failure/errors-in-programs.md) when the program runs.
 
 ## Replacing and splitting
 

@@ -160,7 +160,7 @@ await wait();
 
 ## Cleanup
 
-Objects that the function owns stay alive while it waits. They are cleaned up when it ends, or when the task is dropped. A `@drop` method cannot use `await`. A value that [must be finished](../resources/finish.md) cannot be alive during an `await`, because the task could be dropped there.
+Objects that the function owns stay alive while it waits. They are cleaned up when it ends, or when the task is dropped. A `@drop` method cannot use `await`. A value that [must be finished](../failure/finish.md) cannot be alive during an `await`, because the task could be dropped there.
 
 ## Methods and arrow functions
 
@@ -245,7 +245,7 @@ export async function example(): Task<int32> {
 ## Restrictions
 
 - `await` and `for await` work only in an `async` function.
-- The task that `await` takes has to be [`Sendable`](../resources/threads.md), and so its result.
+- The task that `await` takes has to be [`Sendable`](threads.md), and so its result.
 - Constructors and the methods with `@drop` and `@finish` cannot be `async`.
 - A value that must be finished cannot be yielded by an `async` function, because nobody may take it.
 - There is no built-in way to wait for several tasks at once, and no timer. These come from the [platform](../libraries/external.md).

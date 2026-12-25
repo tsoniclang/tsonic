@@ -211,7 +211,7 @@ See [owning, reading and changing](../ownership/ownership.md), [copying](../owne
 
 ## Resources
 
-See [cleanup](../resources/cleanup.md), [values that must be finished](../resources/finish.md), [locks](../resources/locks.md) and [values without a known type](../libraries/external.md#values-without-a-known-type).
+See [cleanup](../failure/cleanup.md), [values that must be finished](../failure/finish.md), [locks](../concurrency/locks.md) and [values without a known type](../libraries/external.md#values-without-a-known-type).
 
 | Code | Meaning |
 | --- | --- |
@@ -228,7 +228,7 @@ See [cleanup](../resources/cleanup.md), [values that must be finished](../resour
 
 ## Suspension and threads
 
-See [async functions](../suspension/async.md), [sequences](../suspension/sequences.md) and [threads](../resources/threads.md).
+See [async functions](../concurrency/async.md), [sequences](../concurrency/sequences.md) and [threads](../concurrency/threads.md).
 
 | Code | Meaning |
 | --- | --- |

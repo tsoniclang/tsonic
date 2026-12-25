@@ -70,7 +70,7 @@ export function example(): int32 { return size({ width: 3, height: 4, name: "doo
 
 A mistake in the body of a generic function is found in the body, also if nobody uses it. The type arguments do not choose other functions or overloads.
 
-Some rules depend on the type that a caller chooses: whether a value [must be finished](../resources/finish.md), whether it can be `null`, and whether it [borrows from something](../ownership/origins.md). These rules are checked again for each type. The error appears at the place in the body, and its related places name the call that chose the type.
+Some rules depend on the type that a caller chooses: whether a value [must be finished](../failure/finish.md), whether it can be `null`, and whether it [borrows from something](../ownership/origins.md). These rules are checked again for each type. The error appears at the place in the body, and its related places name the call that chose the type.
 
 ```ts fails FIELD04
 class Stack<T> {
@@ -194,7 +194,7 @@ export function example(): int32 {
 }
 ```
 
-A `T` may also be a value that [must be finished](../resources/finish.md), such as an open transaction. So a generic function cannot throw one away. It cannot do so in a hidden way either, by writing over a variable that still has one.
+A `T` may also be a value that [must be finished](../failure/finish.md), such as an open transaction. So a generic function cannot throw one away. It cannot do so in a hidden way either, by writing over a variable that still has one.
 
 ```ts fails FINISH02
 class Box<T> {

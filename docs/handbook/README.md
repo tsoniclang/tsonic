@@ -31,7 +31,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Type patterns](types/patterns.md)
 - [Interfaces](types/interfaces.md)
 - [Generics](types/generics.md)
-- [Higher-kinded types](types/hkt.md)
+- [Higher-kinded types](types/type-constructors.md)
 - [Overloads](types/overloads.md)
 - [Operators](types/operators.md)
 
@@ -59,19 +59,19 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Moving part of a value](ownership/partial.md)
 - [Closures](ownership/closures.md)
 
-### Resources
+### Failure
 
-- [Cleanup](resources/cleanup.md)
-- [Values that must be finished](resources/finish.md)
-- [Errors](resources/failure.md)
-- [Shared and Weak](resources/shared.md)
-- [Atomic and Mutex](resources/locks.md)
-- [Threads](resources/threads.md)
+- [Errors](failure/errors-in-programs.md)
+- [Cleanup](failure/cleanup.md)
+- [Values that must be finished](failure/finish.md)
 
-### Suspension
+### Concurrency
 
-- [Async functions](suspension/async.md)
-- [Sequences](suspension/sequences.md)
+- [Async functions](concurrency/async.md)
+- [Sequences](concurrency/sequences.md)
+- [Threads](concurrency/threads.md)
+- [Atomic and Mutex](concurrency/locks.md)
+- [Shared and Weak](concurrency/shared.md)
 
 ### Outside code
 

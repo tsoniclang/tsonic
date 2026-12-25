@@ -260,7 +260,7 @@ parent: Person | null;
         ^ SIG06 This type contains a recursive path with no finite storage layout.
 ```
 
-Use a position in a list, or a [`Shared`](../resources/shared.md) handle.
+Use a position in a list, or a [`Shared`](../concurrency/shared.md) handle.
 
 ## Restrictions
 

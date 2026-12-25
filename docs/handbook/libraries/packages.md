@@ -52,10 +52,10 @@ export function report(path: string): string {
 | `T[]` | a [slice](../collections/slices.md) as an input, a list as a result |
 | `...paths: string[]` | an [input for the remaining arguments](../basics/functions.md) with the type `Slice<string>`: `join(a, b)`, `join(...parts)`. With `any` it is `Slice<Unknown>`. |
 | `Uint8Array`, `Buffer` | `Slice<uint8>` as an input, `uint8[]` as a result |
-| `Promise<T>` as a result | [`Task<T>`](../suspension/async.md) |
+| `Promise<T>` as a result | [`Task<T>`](../concurrency/async.md) |
 | `any`, `unknown` | [`Unknown`](external.md#values-without-a-known-type). `Unknown.from` makes one from a text, a truth value, a number or `null`. |
 | an object with options | a class with these fields. Those that are not set are not passed. |
-| an exception | an [error](../resources/failure.md) that can be caught |
+| an exception | an [error](../failure/errors-in-programs.md) that can be caught |
 
 - An exported value and a field of an object are read with a call, as `EOL()` and `size()` above. It gives the value at this moment, because the platform can change it.
 - A type without a name is called after its place, such as `readFileSync_options` for the input `options` of `readFileSync`.

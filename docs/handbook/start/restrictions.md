@@ -42,11 +42,11 @@ These depend on the object model of JavaScript, where anything can change while 
 | Optional and default parameters | [Overloads](../types/overloads.md) |
 | Union of literal types, such as `"left" \| "right"` | A union of small classes, tested with [`switch`](../types/unions.md#all-cases) |
 | Enums | A union of classes, or named constants |
-| Conditional and mapped types | Generics, overloads, [type functions](../types/hkt.md) and [`comptime`](../compile-time/comptime.md) |
+| Conditional and mapped types | Generics, overloads, [type functions](../types/type-constructors.md) and [`comptime`](../compile-time/comptime.md) |
 | `push`, `map` and other methods of arrays | The [operations of a list](../collections/lists.md#operations), and loops |
 | Function expressions, functions and classes inside a function | [Arrow functions](../basics/functions.md#arrow-functions), and declarations of the module |
-| `throw` with something that is not an error | `throw new Error(text)`. See [Errors](../resources/failure.md). |
-| Assigning an object to share it | [`Shared<T>`](../resources/shared.md) |
+| `throw` with something that is not an error | `throw new Error(text)`. See [Errors](../failure/errors-in-programs.md). |
+| Assigning an object to share it | [`Shared<T>`](../concurrency/shared.md) |
 
 ## Not there yet
 
@@ -72,5 +72,5 @@ These are the rules that need getting used to. Each one is explained in its chap
 - A value that is not copied implicitly must be moved or copied by name. See [Copying and identity](../ownership/copying.md).
 - Two parts of a program cannot change the same place at the same time. See [Owning, reading and changing](../ownership/ownership.md).
 - A borrow cannot outlive the thing it borrows. See [Origins](../ownership/origins.md).
-- A borrow cannot be held across `await` or `yield`, except in a loop over a value that the function owns. See [Async functions](../suspension/async.md).
-- An object cannot refer to itself. Use positions in a list, or [`Shared` and `Weak`](../resources/shared.md).
+- A borrow cannot be held across `await` or `yield`, except in a loop over a value that the function owns. See [Async functions](../concurrency/async.md).
+- An object cannot refer to itself. Use positions in a list, or [`Shared` and `Weak`](../concurrency/shared.md).

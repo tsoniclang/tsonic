@@ -14,7 +14,7 @@ The meaning of a program does not depend on the platform. The compiler checks th
 - `int64` and `uint64` are `BigInt`. They are exact and slower than the smaller types. Use them where the range is needed.
 - `float32` is rounded after each operation, as on other platforms.
 - An array of numbers is a typed array.
-- Memory of objects is freed by JavaScript. [Cleanup](../resources/cleanup.md) still runs at the exact place that the language says.
+- Memory of objects is freed by JavaScript. [Cleanup](../failure/cleanup.md) still runs at the exact place that the language says.
 - Borrows, origins and moves do not exist in the output.
 
 ## A file for one target

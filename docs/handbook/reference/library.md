@@ -20,11 +20,11 @@ A declaration or an import with the same name comes first, in the file that has 
 | `ast<T>()`, `ast<F>` | [The structure of a type](../compile-time/ast.md), and [of an expression](../compile-time/ast.md#expressions), for code that runs in the compiler. The page has the classes. |
 | `code<F>({ text, types })` | Makes a [function from a text](../compile-time/code.md) |
 | `unsafe(() => f(x))` | Acknowledges one [unsafe call](../libraries/external.md) |
-| `typefn` | A bound for [type functions](../types/hkt.md) |
+| `typefn` | A bound for [type functions](../types/type-constructors.md) |
 | `operators` | Names for [defining operators](../types/operators.md) |
 | `@reference` | A class whose objects have [identity](../ownership/copying.md) |
-| `@drop` | The method for [cleanup](../resources/cleanup.md) |
-| `@finish` | A method that [finishes](../resources/finish.md) a value |
+| `@drop` | The method for [cleanup](../failure/cleanup.md) |
+| `@finish` | A method that [finishes](../failure/finish.md) a value |
 | `Movable` `Copyable` `ImplicitlyCopyable` `Sendable` `Shareable` | Bounds |
 
 ## Arrays and lists
@@ -55,12 +55,12 @@ A declaration or an import with the same name comes first, in the file that has 
 
 | Name | Members |
 | --- | --- |
-| [`Shared<T>`](../resources/shared.md) | `new Shared<T>(value)`, `.value`, `.weak()`, `copy(shared)` |
-| [`Weak<T>`](../resources/shared.md) | `.upgrade()` gives `Shared<T> \| null` |
-| [`Atomic<T>`](../resources/locks.md) | `new Atomic<T>(value)`, `.load()`, `.store(value)` |
-| [`Mutex<T>`](../resources/locks.md) | `new Mutex<T>(value)`, `using guard = mutex.lock()`, `guard.value` |
-| [`Error`](../resources/failure.md) | `new Error(text)`, `.message` |
+| [`Shared<T>`](../concurrency/shared.md) | `new Shared<T>(value)`, `.value`, `.weak()`, `copy(shared)` |
+| [`Weak<T>`](../concurrency/shared.md) | `.upgrade()` gives `Shared<T> \| null` |
+| [`Atomic<T>`](../concurrency/locks.md) | `new Atomic<T>(value)`, `.load()`, `.store(value)` |
+| [`Mutex<T>`](../concurrency/locks.md) | `new Mutex<T>(value)`, `using guard = mutex.lock()`, `guard.value` |
+| [`Error`](../failure/errors-in-programs.md) | `new Error(text)`, `.message` |
 | [`Unknown`](../libraries/external.md#values-without-a-known-type) | `.asString()`, `.asBoolean()`, `.asNumber<N>()`, each with `null` if it is something else; `.isAbsent()`, `Unknown.from(value)` |
-| [`Task<T>`](../suspension/async.md) | The result of an `async` function; `await` |
-| [`Sequence<T>`](../suspension/sequences.md) | The result of a `function*` |
-| [`AsyncSequence<T>`](../suspension/async.md#values-that-arrive-one-after-another) | The result of an `async function*`; `for await` |
+| [`Task<T>`](../concurrency/async.md) | The result of an `async` function; `await` |
+| [`Sequence<T>`](../concurrency/sequences.md) | The result of a `function*` |
+| [`AsyncSequence<T>`](../concurrency/async.md#values-that-arrive-one-after-another) | The result of an `async function*`; `for await` |

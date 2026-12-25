@@ -95,7 +95,7 @@ const b = a;
           ^ BODY04 expected ImplicitlyCopyable found Buffer This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
-A class with a method for [cleanup](../resources/cleanup.md), or one that [must be finished](../resources/finish.md), cannot be `Copyable`. Two copies would be cleaned up twice.
+A class with a method for [cleanup](../failure/cleanup.md), or one that [must be finished](../failure/finish.md), cannot be `Copyable`. Two copies would be cleaned up twice.
 
 ## Reading needs no copy
 
@@ -136,7 +136,7 @@ export function second(): boolean { const c = new Camera(); const d = new Camera
 
 - `===` asks whether two such objects are the same one.
 - An object with identity is never copied, only moved. It stays the same object when it moves.
-- It still has one owner. `@reference` does not make it shared. To have several owners, put it into a [`Shared`](../resources/shared.md).
+- It still has one owner. `@reference` does not make it shared. To have several owners, put it into a [`Shared`](../concurrency/shared.md).
 
 ## Restrictions
 

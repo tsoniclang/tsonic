@@ -100,7 +100,7 @@ export function firstRow(): int32 {
 
 ## for...of
 
-`for (const item of source)` goes through the values of an [array](../collections/arrays.md), a [list](../collections/lists.md), a [map or a set](../collections/maps.md), a [string](text.md), a [sequence](../suspension/sequences.md) or a value of a class that implements [`Indexed`](../types/interfaces.md#indexed). `for await` goes through a [sequence that waits](../suspension/async.md#values-that-arrive-one-after-another).
+`for (const item of source)` goes through the values of an [array](../collections/arrays.md), a [list](../collections/lists.md), a [map or a set](../collections/maps.md), a [string](text.md), a [sequence](../concurrency/sequences.md) or a value of a class that implements [`Indexed`](../types/interfaces.md#indexed). `for await` goes through a [sequence that waits](../concurrency/async.md#values-that-arrive-one-after-another).
 
 ```ts run example() = 60
 export function example(): int32 {
@@ -182,8 +182,8 @@ export function example(start: int32): int32 {
 
 ## Expressions as statements
 
-A call, an assignment and an `await` can stand alone. The result of a call is dropped, and [cleaned up](../resources/cleanup.md) if necessary. A value that [must be finished](../resources/finish.md) cannot be dropped.
+A call, an assignment and an `await` can stand alone. The result of a call is dropped, and [cleaned up](../failure/cleanup.md) if necessary. A value that [must be finished](../failure/finish.md) cannot be dropped.
 
 ## Errors
 
-`throw`, `try`, `catch` and `finally` are described in [Errors](../resources/failure.md).
+`throw`, `try`, `catch` and `finally` are described in [Errors](../failure/errors-in-programs.md).
