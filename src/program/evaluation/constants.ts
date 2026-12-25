@@ -21,7 +21,7 @@ import type { Span } from "../../source/span.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
-import { kindBoolean } from "../../types/domains/domains.js";
+import { kindBoolean, kindCallable, kindSlice } from "../../types/domains/domains.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { Bodies } from "../search/bodies.js";
 import { Demand, demandGroup } from "../applications/demand.js";
@@ -161,12 +161,32 @@ export class Execution {
         return true;
     }
 
+    // The same refusal whether the closed type rules the result out or the writer sees the value.
+    private prohibited(headers: Headers, position: uint32): Finding {
+        const syntax = this.bindings.syntax();
+        const node = this.bindings.definition(this.requests.at(position));
+        const data = syntax.production(node);
+        return is<ModuleConstant>(data)
+            ? Finding.hinted(issueCONST03, this.place(headers, position), syntax.span(data.value.of(node)), plainData)
+            : Finding.plain(issueCONST03, this.name(position), null);
+    }
+
     private start(this: mut<Execution>, headers: mut<Headers>, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
         if (this.refused(headers, position)) return false;
         if (this.supply(headers, position)) return true;
         const whole = this.requests.whole(position);
         if (whole !== position) return this.start(headers, whole, site, reports);
-        if (this.requests.root(position) === null) return this.absent(headers, position, reports);
+        const root = this.requests.root(position);
+        if (root === null) return this.absent(headers, position, reports);
+        if (position >= this.requests.count() && position < this.requests.end() && !this.requests.isText(position)) {
+            const kind = headers.types().kind(this.rows.instances.at(root).signature.result);
+            if (kind.same(kindSlice) || kind.same(kindCallable)) {
+                const before = reports.findingCount();
+                reports.report(this.prohibited(headers, position));
+                this.fail(headers, position, before, reports);
+                return false;
+            }
+        }
         if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
         const prior = this.active.insert(position, 0, rowCount(this.work));
         if (prior !== null) {
@@ -323,11 +343,8 @@ export class Execution {
         let output = new Writer(this.rows, headers.types());
         const value = constantOf(done.machine.memory, output, evaluations.account, result);
         if (is<Prohibited | Refused>(value)) {
-            const node = this.bindings.definition(id);
-            const data = syntax.production(node);
-            if (is<Prohibited>(value) && value.trail === null && is<ModuleConstant>(data)) {
-                reports.report(Finding.hinted(issueCONST03, this.place(headers, position), syntax.span(data.value.of(node)), plainData));
-            } else evaluations.failed(syntax, site, done.machine, value, reports);
+            if (is<Prohibited>(value) && value.trail === null) reports.report(this.prohibited(headers, position));
+            else evaluations.failed(syntax, site, done.machine, value, reports);
             this.fail(headers, position, before, reports);
             return false;
         }

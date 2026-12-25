@@ -122,8 +122,7 @@ export class Origin implements ImplicitlyCopyable {
         const form = rows.expressions.at(this.row).meaning;
         if (!is<Required>(form)) throw new Error("Missing required operand");
         const range = new Range(rows, form.first, this.row.position);
-        const result = headers.types().kind(resultOf(rows, this.row));
-        if (!range.eligible(demand.bindings.syntax(), rows, this.row, result, reports)) return null;
+        if (!range.eligible(demand.bindings.syntax(), rows, this.row, reports)) return null;
         const first = demand.layouts.count();
         if (!demand.references(headers, rows, range, reports)) return null;
         if (!demand.expand(headers, this.owner, first, reports)) return null;
