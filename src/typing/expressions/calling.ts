@@ -188,7 +188,7 @@ export class Calls {
         const written = invocation.typeArgument(syntax);
         if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
         else if (invocation.replacing(syntax, invocation.callee(syntax), reports)) {
-            const type = written === null ? null : argumentAt(context, written, reports);
+            const type = written === null ? null : argumentAt(context, written, invocation.callee(syntax), reports);
             if (written === null || type !== null) {
                 this.stack.push(new Replacing(invocation, type));
                 this.stack.push(new Request(invocation.argument(context.bindings, 0), null, invocation.checked, false));

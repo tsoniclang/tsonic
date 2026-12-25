@@ -300,14 +300,15 @@ export class ResourceUse implements ImplicitlyCopyable {
     static collection(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const operation = creation(value);
         if (operation === null) throw new Error("Expected a map or a set");
+        const head = context.bindings.syntax().child(target, 0);
         let actuals = new IdList<TypeRow>();
         for (let position: uint32 = 1; position <= value.arity(); position += 1) {
             const argument = context.bindings.syntax().child(target, position);
-            const inside = argumentAt(context, argument, context.bindings.syntax().child(target, 0), reports);
+            const inside = argumentAt(context, argument, head, reports);
             if (inside === null) return null;
             if (position === 1 && !isKey(context.headers.types().kind(inside))) {
                 const syntax = context.bindings.syntax();
-                reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(syntax.child(target, 0))));
+                reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(head)));
                 return null;
             }
             actuals.append(inside);
@@ -320,8 +321,9 @@ export class ResourceUse implements ImplicitlyCopyable {
     static construct(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const operation = creation(value);
         if (operation === null) throw new Error("Expected a resource with a constructor");
+        const head = context.bindings.syntax().child(target, 0);
         const argument = context.bindings.syntax().child(target, 1);
-        const inside = argumentAt(context, argument, context.bindings.syntax().child(target, 0), reports);
+        const inside = argumentAt(context, argument, head, reports);
         if (inside === null) return null;
         const syntax = context.bindings.syntax();
         const kind = context.headers.types().kind(inside);
