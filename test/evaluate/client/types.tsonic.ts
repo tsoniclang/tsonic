@@ -5,7 +5,7 @@ import type { Declaration } from "../../../src/names/declarations/declaration.js
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../../src/names/declarations/standard.js";
 import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../../src/core/storage/layout.js";
-import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal,
+import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMap, kindMutex, kindNominal,
     kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../../src/types/domains/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../../src/types/rows/origins.js";
 import type { LoanStep } from "../../../src/types/domains/steps.js";
@@ -53,6 +53,13 @@ export function array(builder: mut<Builder>, element: uint32, length: uint32): u
     actuals.append(typeAt(element));
     actuals.append(size);
     return builder.types.library(kindArray, actuals).position;
+}
+
+export function mapType(builder: mut<Builder>, key: uint32, value: uint32): uint32 {
+    let actuals = new IdList<TypeRow>();
+    actuals.append(typeAt(key));
+    actuals.append(typeAt(value));
+    return builder.types.library(kindMap, actuals).position;
 }
 
 export function listType(builder: mut<Builder>, element: uint32): uint32 { return resource(builder, kindList, element); }

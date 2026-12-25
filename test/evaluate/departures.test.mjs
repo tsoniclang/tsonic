@@ -193,26 +193,54 @@ test("a departure runs the releases, handlers and finalizers around it", () => {
     assert.ok(count > 15_000, String(count));
 });
 
+// The evaluator can receive a body with a failing hook even though the language would refuse the hook.
+function withFailure() {
+    const program = new Program(), log = new Log(program), broken = program.record("Broken", { number: program.int32, log: [log.type, "change"] });
+    program.cleanup(broken, [], log.closes(broken, code => { code.compute(code.temporary(program.int32), "Divide", 1, 0); }));
+    return { program, log, broken };
+}
+
 test("a result that was stored is released if a release fails after the return", () => {
-    // The owner with a hook that fails is in the root scope, or in a scope inside of it.
-    for (const nested of [false, true]) {
-        const program = new Program(), log = new Log(program), broken = program.record("Broken", { number: program.int32, log: [log.type, "change"] });
-        program.cleanup(broken, [], log.closes(broken, code => { code.compute(code.temporary(program.int32), "Divide", 1, 0); }));
+    for (const region of ["root", "scope", "protected"]) {
+        const { program, log, broken } = withFailure();
         const code = program.code(), list = code.input(log.type, "change"), place = [list, target(log.type)], out = code.output(log.owner);
         let end = 0, slot = 0;
         const inside = () => {
             slot = log.own(code, place, 1, broken);
             end = code.leave(out, log.make(code, place, 2));
         };
-        const mark = nested ? code.scope(inside) : (inside(), 0);
+        let mark = 0;
+        if (region === "protected") code.protect(scope => { mark = scope; inside(); }, null, () => log.note(code, place, 3));
+        else if (region === "scope") mark = code.scope(inside);
+        else inside();
         const exits = Array.from({ length: mark + 1 }, () => []);
         exits[mark].push([end, "left", [{ place: [slot], type: broken }]]);
-        if (nested) exits[0].push([end, "left", []]);
-        exits[0].push([end, "released", [{ place: [out], type: log.owner }]]);
+        if (mark !== 0) exits[0].push([end, "left", []]);
+        exits[region === "protected" ? mark : 0].push([end, "released", [{ place: [out], type: log.owner }]]);
         code.facts({ exits });
         const inner = code.done("inner", out, log.owner);
         assert.deepEqual(log.events((outer, at) => {
             outer.protect(() => outer.call(inner, [outer.loan(at, log.type)], outer.temporary(log.owner)), () => log.note(outer, at, -1));
-        }), [1, 2, -1], nested ? "inside" : "root");
+        }), region === "protected" ? [1, 2, 3, -1] : [1, 2, -1], region);
     }
+});
+
+test("replacing a map entry installs its new value even when releasing the old value fails", () => {
+    const { program, log, broken } = withFailure();
+    const map = program.map(program.int32, broken);
+    assert.deepEqual(log.events((code, at) => {
+        const items = code.local(map);
+        code.write([items], code.builtIn("map", map, [], code.temporary(map)));
+        const put = (key, value) => code.builtIn("put", map, [
+            code.loan([items], map), { constant: program.number(key) }, log.make(code, at, value, broken),
+        ]);
+        const clear = () => code.builtIn("clear", map, [code.loan([items], map)]);
+        put(1, 10);
+        put(2, 20);
+        code.protect(() => put(1, 11), () => log.note(code, at, -1));
+        code.protect(clear, () => log.note(code, at, -2));
+        code.protect(clear, () => log.note(code, at, -3));
+        log.note(code, at, 99);
+        code.facts({});
+    }), [10, -1, 20, 11, -2, 99]);
 });

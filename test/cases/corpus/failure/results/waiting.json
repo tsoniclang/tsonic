@@ -151,7 +151,7 @@
           "library": true,
           "source": [
             "function note(log: mut<int32[]>): void { log.add(7); }",
-            "function work(log: mut<int32[]>): void {",
+            "function work(log: mut<int32[]>) {",
             "    try { return note(log); } finally { log.add(8); return; }",
             "}",
             "export function run(): int32 {",
@@ -168,10 +168,11 @@
           "library": true,
           "source": [
             "function stop(log: mut<int32[]>): never { log.add(8); throw new Error(\"stop\"); }",
-            "export function run(): int32 {",
+            "function work() {",
             "    let log: int32[] = [];",
             "    try { return stop(log); } finally { return log[0]; }",
-            "}"
+            "}",
+            "export function run(): int32 { return work(); }"
           ],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": 8}]

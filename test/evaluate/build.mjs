@@ -263,6 +263,7 @@ export class Program {
     }
     union(...arms) { for (const arm of [...arms].sort((a, b) => a - b)) client.typeItem(this.builder, arm); return client.union(this.builder); }
     array(element, length) { return client.array(this.builder, element, length); }
+    map(key, value) { return client.mapType(this.builder, key, value); }
     list(element) { return client.listType(this.builder, element); }
     open() { return client.openType(this.builder); }
     shared(payload) { return client.shared(this.builder, payload); }
