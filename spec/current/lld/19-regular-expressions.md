@@ -41,10 +41,7 @@ State: built for JavaScript and Mojo. JavaScript uses its platform engine. The [
 - **The type.** `RegExp` and `Match` belong to the language, without an import. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
 - **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
 - **The Unicode version** is 17.0 on every target, as for `upper` and `lower` ([part 18](18-text-and-maps.md), section 1). It decides what `\p{…}`, and with `i` also a letter, matches. Another version comes only with a new version of the language.
-- **JavaScript is the exception.** Its target uses the engine of the platform, and that one has its own version: 16.0 in Node 22.18.0, 17.0 in Node 24.24.0 and 26.13.1. Nothing corrects the difference, neither for an older nor for a later version. These answers differ with 16.0:
-  - `\p{…}` for the 4803 characters that are new in 17.0. `/^\p{L}$/` does not match `𖺠` (U+16EA0).
-  - `\p{…}` for some characters that both versions know. In 16.0, `Extended_Pictographic` has 672 characters more, for example `★`. `ʕ` (U+0295) is a lower case letter. 39 marks are not `Diacritic`, and some marks have other values of `Script_Extensions`.
-  - A letter with `i`, if its other case is new. `/^𖺠$/i` does not match `𖺻`.
+- **JavaScript** uses Node's own engine. Node 26.13.1 has Unicode 17.0. A different Unicode version fails the checks of the platform before a new Node release can be supported.
 - **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
 
 ## 3. The frontend

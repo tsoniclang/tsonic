@@ -4,6 +4,8 @@ The compiler and the JavaScript backend are ets projects. The compiler checks an
 
 ## 1. Files
 
+The frontend and its launcher declare `>=26.13.1` in `engines.node`. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The bootstrap host stays pinned in `bootstrap/lock.json`. The tests of letters and Unicode data run unconditionally. They require Unicode 17.0 and compare the generated tables and the compiler's results with the platform.
+
 No stage of the compiler knows about the self build. There is no option and no branch for it.
 
 | File | Owns | Does not |
