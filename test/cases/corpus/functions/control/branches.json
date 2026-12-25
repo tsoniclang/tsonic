@@ -1,6 +1,31 @@
 {
   "rules": [
     {
+      "rule": "Coalescing a known truth value retains its presence and its value.",
+      "cases": [
+        {
+          "name": "choice-storage-returns",
+          "library": true,
+          "source": [
+            "function f():void{if(true??null??true)return;}",
+            "export function run():int32{f();return 1;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "choice-storage-continues",
+          "library": true,
+          "source": [
+            "function f():int32{if(false??null??true)return 1;return 2;}",
+            "export function run():int32{return comptime(f())*10+f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 22}]
+        }
+      ]
+    },
+    {
       "rule": "A test that never returns has no arms. Its enclosing choice and the call in the test still run.",
       "cases": [
         {

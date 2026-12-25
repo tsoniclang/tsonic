@@ -1,6 +1,101 @@
 {
   "rules": [
     {
+      "rule": "Copying the selected arm preserves its value and the tag of the resulting union.",
+      "cases": [
+        {
+          "name": "choice-storage-two-arms",
+          "library": true,
+          "source": [
+            "function pick(flag:boolean):int32|null{return copy(flag?1:null);}",
+            "function pair():int32{return (pick(true)??2)*10+(pick(false)??2);}",
+            "export function run():int32{return comptime(pair())*100+pair();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1212}]
+        },
+        {
+          "name": "choice-storage-nested",
+          "library": true,
+          "source": [
+            "function f(a:boolean,b:boolean):int32|null{return copy(a?(b?1:2):null);}",
+            "export function run():int32{return (comptime(f(true,false))??3)*10+(f(false,true)??3);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
+        },
+        {
+          "name": "choice-storage-field",
+          "library": true,
+          "source": [
+            "function f(b:boolean):int32{const x={v:1};const y={v:2};return copy((b?x:y).v);}",
+            "export function run():int32{return comptime(f(true))*10+f(false);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "choice-storage-borrowed",
+          "library": true,
+          "source": [
+            "function read(v:int32|null):int32{return v??3;}",
+            "function f(t:boolean):int32{return read(t?1:null);}",
+            "export function run():int32{return comptime(f(false))*10+f(true);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 31}]
+        },
+        {
+          "name": "choice-storage-receiver",
+          "library": true,
+          "source": [
+            "function f(b:boolean):int32{return (copy(b?\"abc\":null)??\"z\").startsWith(\"a\")?3:1;}",
+            "export function run():int32{return comptime(f(false))*10+f(true);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 13}]
+        },
+        {
+          "name": "choice-storage-text",
+          "library": true,
+          "source": [
+            "function pick(b:boolean):string{return `${copy(b?1:null)??3}`;}",
+            "export function run():string{return comptime(pick(true))+pick(false);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "13"}]
+        },
+        {
+          "name": "choice-storage-tests",
+          "library": true,
+          "source": [
+            "function f(b:boolean):int32{if(is<int32>(copy(b?1:null)))return 1;if(copy(b?1:null)===null)return 2;return 3;}",
+            "export function run():int32{return comptime(f(true))*10+comptime(f(false));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "choice-storage-module",
+          "library": true,
+          "source": [
+            "const s = \"a\"; const r = copy(s ?? null); export function run(): string { return r ?? \"b\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "a"}]
+        },
+        {
+          "name": "choice-storage-coalesce",
+          "library": true,
+          "source": [
+            "export function run(): int32 { const r = comptime(copy(1 ?? null)); return r ?? 2; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        }
+      ]
+    },
+    {
       "rule": "An explicit request checks both arms for grants. Only the selected arm can fail, run out of frames or wait for an answer.",
       "cases": [
         {
