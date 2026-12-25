@@ -479,10 +479,10 @@ export const intended = new Map([
     ["constants/failure/later-failures:the-value-is-zero", cleanup],
     ["constants/failure/cleanup-in-constants:a-generic-class-that-only-a-constant-uses-2", decided],
     ["constants/failure/later-failures:an-end-that-is-not-reached", exact],
-    ...["later-instances:a-shift-one-call-further", ...["for-a-type-argument-from-a-local", "for-a-type-argument-from-a-local-that-is-read-too",
+    ...["constants/applications/deferred:a-shift-one-call-further", ...["for-a-type-argument-from-a-local", "for-a-type-argument-from-a-local-that-is-read-too",
         "for-a-type-argument-that-runs-it", "for-a-local-and-a-constant-that-run-it", "operand-that-fails-when-it-runs",
-        "operand-that-fails-for-a-local-and-a-constant", "operand-that-fails-in-it"].map(name => "evaluated-applications:" + name)]
-        .map(name => ["constants/" + name,
+        "operand-that-fails-for-a-local-and-a-constant", "operand-that-fails-in-it"].map(name => "constants/applications/calls:" + name)]
+        .map(name => [name,
             "0.2.0 also relates the call that passes the type argument on. The application that names it is related (high-level design, section 11)."]),
     ...["parameter-in-local", "operand-in-local", "a-failed-local", "a-fault-in-an-ordinary-function", "a-failed-local-in-a-test-too",
         "two-failed-locals", "no-constant-beside-a-failed-local", "no-constant-in-another-function", "a-right-local-after-a-refused-function",
@@ -500,8 +500,8 @@ export const intended = new Map([
         "0.2.0 also refuses the locals that need the value, and relates the request to itself. The request has the finding (part 7, \"Independent failures\")."],
     ["constants/failure/repeated-causes:two-operands-of-one-function",
         "0.2.0 names only the first request that failed in the function, and refuses both locals. Each request has its own finding (part 7, \"Independent failures\")."],
-    ...["module-constants:faults-required-only-on-executed-1", "order:test-without-value-1", "repeated-causes:a-constant-behind-a-constant"]
-        .map(name => ["constants/" + name,
+    ...["constants/requests/module-constants:faults-required-only-on-executed-1", "constants/requests/order:test-without-value-1", "constants/failure/repeated-causes:a-constant-behind-a-constant"]
+        .map(name => [name,
             "0.2.0 names the constant that reads the failed one. The finding is at the one that failed (part 7, \"Independent failures\")."]),
     ["constants/failure/failed-questions:one-application-in-a-test-and-in-another-function",
         "0.2.0 also refuses the local whose request failed, and relates the application in the test. The first request outside of a trial is related."],
