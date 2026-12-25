@@ -12,6 +12,30 @@
           "name": "owned-formal-permits-partial-field-2",
           "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} take(this: owned<Packet>):Packet {const taken=move(this.value);const sibling=this.sibling;this.value=taken;return move(this);} }function relay(packet: owned<Packet>):Packet {return move(packet).take();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "restore-a-field-before-transferring-the-packet",
+          "library": true,
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Packet {",
+            "    item: Item;",
+            "    other: Item;",
+            "    constructor() { this.item = new Item(5); this.other = new Item(7); }",
+            "}",
+            "function restore(packet: owned<Packet>): Packet {",
+            "    const taken = move(packet.item);",
+            "    packet.other.n += 1;",
+            "    packet.item = move(taken);",
+            "    return move(packet);",
+            "}",
+            "export function run(): int32 {",
+            "    const result = restore(new Packet());",
+            "    return 10 * result.item.n + result.other.n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 58}]
         }
       ]
     },

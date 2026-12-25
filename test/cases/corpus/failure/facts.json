@@ -37,6 +37,26 @@
           "refused": [
             {"code":"CALL03","at":"o.v","start":209,"end":212,"related":[{"at":"n: int32","start":13,"end":21}]}
           ]
+        },
+        {
+          "name": "handler-knows-fact-at-fail",
+          "library": true,
+          "source": [
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = x;",
+            "  if (v !== null) {",
+            "    try {",
+            "      if (x > 0) { throw new Error(\"x\"); }",
+            "      v = null;",
+            "    } catch (e) {",
+            "      return v;",
+            "    }",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-1], "gives": 0}, {"call": "run", "with": [5], "gives": 5}]
         }
       ]
     },
@@ -127,6 +147,24 @@
           "refused": [
             {"code":"CALL03","at":"v","start":183,"end":184,"related":[{"at":"n: int32","start":38,"end":46}]}
           ]
+        },
+        {
+          "name": "finalizer-change-holds-after",
+          "library": true,
+          "source": [
+            "function note(): void {}",
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = x;",
+            "  try {",
+            "    try { v = null; } finally { v = x + 2; }",
+            "  } finally {",
+            "    note();",
+            "  }",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 7}]
         }
       ]
     },
@@ -162,6 +200,27 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "finalizer-preserves-path-fact",
+          "library": true,
+          "source": [
+            "function note(): void {}",
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = null;",
+            "  if (v === null) {",
+            "    try {",
+            "      v = x;",
+            "    } finally {",
+            "      note();",
+            "    }",
+            "    return v;",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
@@ -200,6 +259,25 @@
           "refused": [
             {"code":"CALL03","at":"v","start":171,"end":172,"related":[{"at":"n: int32","start":38,"end":46}]}
           ]
+        },
+        {
+          "name": "finalizer-test-joins-fact",
+          "library": true,
+          "source": [
+            "function note(): void {}",
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = x;",
+            "  if (x < 0) { v = null; }",
+            "  try {",
+            "    note();",
+            "  } finally {",
+            "    if (v === null) { return 0; }",
+            "  }",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-1], "gives": 0}, {"call": "run", "with": [5], "gives": 5}]
         }
       ]
     },
@@ -248,6 +326,19 @@
           "refused": [
             {"code":"CALL03","at":"k","start":108,"end":109,"related":[{"at":"n: int32","start":13,"end":21}]}
           ]
+        },
+        {
+          "name": "assignment-narrows-to-value-arm",
+          "library": true,
+          "source": [
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = null;",
+            "  v = x + 4;",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 9}]
         }
       ]
     },
@@ -271,6 +362,23 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "unreachable-catch-says-nothing",
+          "library": true,
+          "source": [
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = null;",
+            "  try {",
+            "    v = x + 1;",
+            "  } catch (e) {",
+            "    v = null;",
+            "  }",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     }

@@ -7,6 +7,33 @@
           "name": "aliased-core-owned-import-type",
           "source": "function read(plain:int32):void{}function change(value:mut<int32>):void{}function take(value:owned<int32>):void{}export function main():void{let value:int32=1;read(1);change(value);take(2);}",
           "accepted": true
+        },
+        {
+          "name": "an-aliased-owned-import-keeps-the-transfer",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 35}],
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import type { Take } from \"./modes\";",
+                "class Token { n: int32; constructor(n: int32) { this.n = n; } }",
+                "function read(item: Token): int32 { return item.n; }",
+                "function change(item: mut<Token>): void { item.n += 2; }",
+                "function consume(item: Take<Token>): int32 { return item.n; }",
+                "export function run(): int32 {",
+                "    let token = new Token(3);",
+                "    const before = read(token);",
+                "    change(token);",
+                "    return before * 10 + consume(move(token));",
+                "}"
+              ]
+            },
+            {"instance": "app", "module": "modes", "logical": "modes.ts", "text": "export type { owned as Take };"}
+          ]
         }
       ]
     },
@@ -56,6 +83,18 @@
           "refused": [
             { "code": "OP02", "at": "add", "start": 29, "end": 32, "related": [{ "at": "Cell", "start": 6, "end": 10 }] }
           ]
+        },
+        {
+          "name": "ordinary-alias-does-not-take-the-argument",
+          "library": true,
+          "source": [
+            "type owned<T> = T;",
+            "class Token { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function read(token: owned<Token>): int32 { return token.n; }",
+            "export function run(): int32 { const t = new Token(5); return read(t) + t.n; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
         }
       ]
     }

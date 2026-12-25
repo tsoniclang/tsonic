@@ -42,6 +42,17 @@
           "name": "fresh-moved-explicitly-copied-owners-3",
           "source": "class Token implements Copyable{}function finish(item:owned<Token>):void{}export function main():void{let item=new Token();finish(true ? (false ? item : new Token()) : new Token());}",
           "refused": [{ "code": "BODY04", "at": "item", "start": 146, "end": 150, "related": [{ "at": "item", "start": 106, "end": 110 }] }]
+        },
+        {
+          "name": "fresh-moved-copied-owners-supply-owned",
+          "library": true,
+          "source": [
+            "class Token implements Copyable { value:int32; constructor(value:int32){this.value=value;} }",
+            "function finish(item:owned<Token>):int32{return item.value;}",
+            "export function run(input:int32):int32{let item=new Token(input);const a=finish(new Token(1));const b=finish(copy(item));const c=finish(move(item));return a*100+b*10+c;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 155}]
         }
       ]
     },
@@ -66,6 +77,17 @@
           "refused": [
             { "code": "LOCAL01", "at": "token", "start": 170, "end": 175, "related": [{ "at": "token", "start": 123, "end": 128 }] }
           ]
+        },
+        {
+          "name": "constructor-handoff-selected-owned-slot",
+          "library": true,
+          "source": [
+            "class Token { value:int32; constructor(value:int32){this.value=value;} }",
+            "class Holder { item:Token; constructor(item:owned<Token>){this.item=move(item);} }",
+            "export function run(input:int32):int32{let token=new Token(input);let holder=new Holder(move(token));return holder.item.value;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
@@ -81,6 +103,18 @@
           "name": "exact-owned-overload-not-retried-2",
           "source": "class Token{}function finish(value:owned<Token>):void{}function finish(value:Token|null):void{}export function main():void{let item=new Token();finish(item);}",
           "refused": [{ "code": "BODY04", "at": "item", "start": 151, "end": 155, "related": [{ "at": "item", "start": 127, "end": 131 }] }]
+        },
+        {
+          "name": "exact-owned-overload-not-retried-union",
+          "library": true,
+          "source": [
+            "class Token {}",
+            "function choose(value:owned<Token>):int32{return 11;}",
+            "function choose(value:Token|null):int32{return 22;}",
+            "export function run():int32{let token=new Token();return choose(move(token));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 11}]
         }
       ]
     }

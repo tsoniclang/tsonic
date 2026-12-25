@@ -169,6 +169,39 @@
             "    export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "close-the-nested-transaction-on-both-exits",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class Tx {",
+            "    log: Shared<Log>;",
+            "    constructor(log: Shared<Log>) { this.log = copy(log); }",
+            "    @finish commit(this: owned<Tx>): void { this.log.value.add(1); }",
+            "    @finish rollback(this: owned<Tx>): void { this.log.value.add(2); }",
+            "}",
+            "class Group {",
+            "    tx: Tx;",
+            "    constructor(log: Shared<Log>) { this.tx = new Tx(log); }",
+            "    @finish close(this: owned<Group>, fail: boolean): void {",
+            "        if (fail) { move(this.tx).rollback(); throw new Error(\"abort\"); }",
+            "        move(this.tx).commit();",
+            "    }",
+            "}",
+            "export function run(fail: boolean): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    try { const g = new Group(log); move(g).close(fail); }",
+            "    catch (e) { if (e.message !== \"abort\") return 0; log.value.add(3); }",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 23}, {"call": "run", "with": [false], "gives": 1}]
         }
       ]
     },

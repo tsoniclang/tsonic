@@ -104,6 +104,39 @@
           "refused": [
             { "code": "LOCAL01", "at": "token", "start": 199, "end": 204, "related": [{ "at": "token", "start": 136, "end": 141 }] }
           ]
+        },
+        {
+          "name": "a-skipped-arm-does-not-consume-the-token",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class Item {",
+            "    log: Shared<Log>;",
+            "    id: int32;",
+            "    constructor(log: Shared<Log>, id: int32) { this.log = copy(log); this.id = id; }",
+            "    @drop end(this: mut<Item>): void { this.log.value.add(this.id); }",
+            "}",
+            "function consume(item: owned<Item>): boolean { return true; }",
+            "export function run(): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    const a = new Item(log, 1);",
+            "    const b = new Item(log, 2);",
+            "    const c = new Item(log, 3);",
+            "    false && consume(move(a));",
+            "    true || consume(move(b));",
+            "    false ? consume(move(c)) : false;",
+            "    consume(move(c));",
+            "    consume(move(b));",
+            "    consume(move(a));",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 321}]
         }
       ]
     },
@@ -143,6 +176,34 @@
             "function inspect(value: Token): boolean { return true; }function run(flag:boolean):void{let token=new Token();flag?inspect(move(token)):false;token=new Token();inspect(move(token));}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "either-move-precedes-the-next-owner",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class Item {",
+            "    log: Shared<Log>;",
+            "    id: int32;",
+            "    constructor(log: Shared<Log>, id: int32) { this.log = copy(log); this.id = id; }",
+            "    @drop end(this: mut<Item>): void { this.log.value.add(this.id); }",
+            "}",
+            "function consume(item: owned<Item>): int32 { return item.id; }",
+            "export function run(flag: boolean): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    let token = new Item(log, 3);",
+            "    const n = flag ? consume(move(token)) : 2 * consume(move(token));",
+            "    token = new Item(log, 4);",
+            "    consume(move(token));",
+            "    return n * 100 + log.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 334}, {"call": "run", "with": [false], "gives": 634}]
         }
       ]
     }

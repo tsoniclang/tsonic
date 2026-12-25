@@ -69,6 +69,13 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "failure/failed-releases:close-the-captured-owner-before-the-lent-value",
+        "ownership/reinstall:self-move-and-replacement-release-in-order",
+        "ownership/scope-ends:end-the-later-loan-before-releasing-the-earlier-one",
+        "ownership/scope-ends:a-return-on-another-path-does-not-end-the-loan",
+        "ownership/short-circuit:a-skipped-arm-does-not-consume-the-token",
+        "ownership/short-circuit:either-move-precedes-the-next-owner",
+        "ownership/terminal-ownership:close-the-nested-transaction-on-both-exits",
         "failure/cleanup:record-each-path-in-the-hook",
         "closures/callback-storage-substitutions:pass-a-counter-through-both-callbacks",
         "concurrency/traversal:observe-each-part-of-the-library",
@@ -126,6 +133,7 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["The operation needs a mutex at run time.", [
+        "concurrency/owners-and-guards",
         "closures/callback-storage-substitutions:pass-a-mutex-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-locked-view-through-both-callbacks",
         "concurrency/guards:guard-released-on-return",
@@ -134,6 +142,7 @@ const left = [
         "concurrency/suspension:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "concurrency/weak-after-release",
         "closures/callback-storage-substitutions:pass-a-shared-owner-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-weak-handle-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-nullable-owner-through-both-callbacks",
@@ -222,6 +231,8 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "concurrency/wait-and-close",
+        "concurrency/sequence-results",
         "syntax/statement-operands:await-a-value-from-a-generator",
         "functions/arguments-on-entry",
         "arrays/element-lifetimes:elements-release-failures",

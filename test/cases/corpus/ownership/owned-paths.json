@@ -33,6 +33,17 @@
           "name": "copyable-coalesce-leaves-passed-owned",
           "source": "function choose(input:int32|null,fallback:int32):void{accept(input??fallback);}function accept(value:owned<int32>):void{}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "copyable-coalesce-owned-leaves",
+          "library": true,
+          "source": [
+            "function accept(value:owned<int32>):int32{return value;}",
+            "function choose(input:int32|null,fallback:int32):int32{return accept(input??fallback);}",
+            "export function run(input:int32,fallback:int32,useInput:boolean):int32{const maybe:int32|null=useInput?input:null;return choose(maybe,fallback);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5, 9, true], "gives": 5}, {"call": "run", "with": [5, 9, false], "gives": 9}]
         }
       ]
     },
@@ -43,6 +54,18 @@
           "name": "noncopyable-conditional-accepted-when-both",
           "source": "class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(flag:boolean):void{let left:Packet=new Packet(1);let right:Packet=new Packet(2);accept(flag?move(left):move(right));}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "noncopyable-conditional-both-moves",
+          "library": true,
+          "source": [
+            "class Packet{value:int32;constructor(value:int32){this.value=value;}}",
+            "function accept(value:owned<Packet>):int32{return value.value;}",
+            "function choose(flag:boolean):int32{let left:Packet=new Packet(10);let right:Packet=new Packet(20);return accept(flag?move(left):move(right));}",
+            "export function run(flag:boolean):int32{return choose(flag);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 10}, {"call": "run", "with": [false], "gives": 20}]
         }
       ]
     },

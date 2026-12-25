@@ -269,6 +269,23 @@
           "refused": [
             {"code":"BIND04","at":"e","start":82,"end":83,"related":[]}
           ]
+        },
+        {
+          "name": "handler-owned-local-assignment",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "  try {",
+            "    try { throw new Error(\"x\"); }",
+            "    catch (e) { e = new Error(\"y\"); throw move(e); }",
+            "  } catch (e) {",
+            "    return 2;",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     }

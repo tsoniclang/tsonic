@@ -247,6 +247,39 @@
           ],
           "library": true,
           "refused": [{ "code": "LOAN02", "at": "return;", "start": 369, "end": 376, "related": [{ "at": "let g = new H(r0);", "start": 309, "end": 327 }] }]
+        },
+        {
+          "name": "end-the-later-loan-before-releasing-the-earlier-one",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class R {",
+            "    c: borrow<C, c>;",
+            "    log: Shared<Log>;",
+            "    constructor(c: C, log: Shared<Log>) { this.c = c; this.log = copy(log); }",
+            "    @drop end(this: mut<R>): void { this.log.value.add(this.c.n); }",
+            "}",
+            "class V { c: mut<C, c>; constructor(c: mut<C>) { this.c = c; } }",
+            "export function run(): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    let c = new C(7);",
+            "    {",
+            "        const p = new V(c);",
+            "        const r = new R(p.c, log);",
+            "        const later: borrow<C> = p.c;",
+            "        log.value.add(later.n);",
+            "    }",
+            "    c.n = 2;",
+            "    return log.value.n.load() + c.n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 79}]
         }
       ]
     },
@@ -266,6 +299,38 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "a-return-on-another-path-does-not-end-the-loan",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class Cell { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class End {",
+            "    c: borrow<Cell, c>;",
+            "    log: Shared<Log>;",
+            "    constructor(c: Cell, log: Shared<Log>) { this.c = c; this.log = copy(log); }",
+            "    @drop end(this: mut<End>): void { this.log.value.add(this.c.n); }",
+            "}",
+            "function read(early: boolean, log: Shared<Log>): int32 {",
+            "    const c = new Cell(5);",
+            "    const end = new End(c, log);",
+            "    const v: borrow<Cell> = c;",
+            "    if (early) return 0;",
+            "    return v.n;",
+            "}",
+            "export function run(early: boolean): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    const result = read(early, log);",
+            "    return 10 * result + log.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 5}, {"call": "run", "with": [false], "gives": 55}]
         }
       ]
     },

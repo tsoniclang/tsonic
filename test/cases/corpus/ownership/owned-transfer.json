@@ -72,6 +72,18 @@
           "refused": [
             { "code": "CALL03", "at": "observeMut", "start": 282, "end": 292, "related": [{ "at": "consume:(value:owned<T>)=>void", "start": 168, "end": 198 }] }
           ]
+        },
+        {
+          "name": "an-instantiated-callable-takes-the-packet",
+          "library": true,
+          "source": [
+            "class Token { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function take(value: owned<Token>): int32 { return value.n; }",
+            "function send<T>(read: (v: owned<T>) => int32, item: owned<T>): int32 { return read(move(item)); }",
+            "export function run(): int32 { return send<Token>(take, new Token(7)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     }

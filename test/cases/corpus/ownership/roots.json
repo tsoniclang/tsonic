@@ -7,6 +7,25 @@
           "name": "explicit-move-retains-core-operation",
           "source": "@reference class File{}function consume():File{const owner=new File();return (move)(owner);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "explicit-move-nominal-result-run",
+          "library": true,
+          "source": [
+            "@reference class File {",
+            "  get(): int32 { return 7; }",
+            "}",
+            "function consume(): File {",
+            "  const owner = new File();",
+            "  return (move)(owner);",
+            "}",
+            "export function run(): int32 {",
+            "  const file: File = consume();",
+            "  return file.get();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
