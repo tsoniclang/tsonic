@@ -290,7 +290,7 @@ class Derivation {
                 || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
                 || kind.same(kindUnknown)) {
                 return false;
-            } else if (!free(kind)) throw new Error("Nobody has said whether this kind can go to another thread");
+            } else if (!free(kind)) throw new Error("Missing thread transfer rule for this kind of type");
         }
         return true;
     }

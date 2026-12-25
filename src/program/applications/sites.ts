@@ -419,7 +419,7 @@ export class BodyEvidence implements Evidence {
     hook(): boolean { return this.releasing; }
     routine(): Span {
         const definition = this.definition;
-        if (definition === null) throw new Error("There is no body");
+        if (definition === null) throw new Error("Missing definition site of the routine");
         return definition;
     }
 

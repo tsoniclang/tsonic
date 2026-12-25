@@ -256,7 +256,7 @@ export class Storage {
 
     // The cell for a loan in this region.
     cell(this: mut<Storage>, region: RegionId): RegionId {
-        if (this.loose(region)) throw new Error("A place somewhere inside has several cells");
+        if (this.loose(region)) throw new Error("A loose region has no unique loan cell");
         const holder = this.holders.at(region.position);
         const cell = holder === 0 ? region : new Id<Region>(holder - 1);
         if (this.listed.at(cell.position) === 0) {

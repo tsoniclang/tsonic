@@ -132,7 +132,7 @@ export function persist(handover: mut<Handover>, ledger: Ledger, loans: List<Sup
 
 function given(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, slot: SlotId, callee: DemandId | null): void {
     const by = ledger.scopes.filler(slot);
-    if (by === null) throw new Error("A value that nobody has made is given away");
+    if (by === null) throw new Error("The slot given away has no operation that filled it");
     let contents = new Contents();
     contents.read(ledger, held, slot);
     for (let position: uint32 = 0; position < rowCount(contents.rows); position += 1) {

@@ -226,7 +226,7 @@ export class Handover {
         let exposure = new Exposure();
         exposure.read(ledger, held, slot);
         const filler = ledger.scopes.filler(slot);
-        if (filler === null) throw new Error("A value that nobody has made is given away");
+        if (filler === null) throw new Error("The slot given away has no operation that filled it");
         for (let position: uint32 = 0; position < rowCount(exposure.rows); position += 1) {
             const row = rowAt(exposure.rows, position);
             const callee = owner === null ? null : this.demands.node(owner, input, row.part);

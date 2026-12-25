@@ -139,7 +139,7 @@ export class Threads {
 
     private known(row: uint32): Span {
         const reason: Span | null = rowAt(this.reasons, row);
-        if (reason === null) throw new Error("Expected a reason");
+        if (reason === null) throw new Error("Missing source of the thread requirement for this body");
         return reason;
     }
 

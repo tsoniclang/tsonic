@@ -38,7 +38,7 @@ function numbered(marks: Uint32Vector): Uint32Vector {
 
 function renumbered<Row>(numbers: Uint32Vector, id: Id<Row>): Id<Row> {
     const number = numbers.at(id.position);
-    if (number === 0) throw new Error("A row that is left names one that is not");
+    if (number === 0) throw new Error("A retained row refers to a removed row");
     return new Id<Row>(number - 1);
 }
 

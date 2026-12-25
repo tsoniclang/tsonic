@@ -318,7 +318,7 @@ export class Loans {
 
     count(type: TypeId): uint32 {
         const row = this.lookup.lookup(type.position, 0);
-        if (row === null) throw new Error("Nobody has asked which loans the type has");
+        if (row === null) throw new Error("The loans of this type have not been computed");
         return row === 0 ? 0 : rowAt(this.stored, row - 1).count();
     }
 

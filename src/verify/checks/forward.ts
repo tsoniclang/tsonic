@@ -329,7 +329,7 @@ export class Forward<K, V> {
             return true;
         }
         const finalizer = frame.protect.finalizer;
-        if (finalizer === null) throw new Error("Nothing holds the edge");
+        if (finalizer === null) throw new Error("A pending exit has neither a matching handler nor a finalizer");
         const state = kept(course, frame, this.facts, reports);
         if (state === null) return false;
         const exit = way.exit;

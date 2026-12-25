@@ -37,7 +37,7 @@ export class Problems {
 
     admitModules(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
-        if (this.modules === null) throw new Error("No limits");
+        if (this.modules === null) throw new Error("The module limit has not been set");
         this.failure = this.modules.admit(count, Charge.inventory());
         return !this.stopped();
     }
@@ -50,13 +50,13 @@ export class Problems {
     }
 
     remainingBytes(): uint32 {
-        if (this.bytes === null) throw new Error("No limits");
+        if (this.bytes === null) throw new Error("The byte limit has not been set");
         return this.bytes.remaining();
     }
 
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
         if (this.stopped()) return null;
-        if (this.bytes === null) throw new Error("No limits");
+        if (this.bytes === null) throw new Error("The byte limit has not been set");
         const site = Charge.decode(key);
         const size = narrowWidth(count);
         if (size === null) {
@@ -69,7 +69,7 @@ export class Problems {
 
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (this.stopped()) return null;
-        if (this.bytes === null) throw new Error("No limits");
+        if (this.bytes === null) throw new Error("The byte limit has not been set");
         this.failure = this.bytes.capacity(count, Charge.decode(key));
         return null;
     }

@@ -78,7 +78,7 @@ export class PairIndex {
         if (width !== 0) {
             const row = rowAt(this.rows, count - 1);
             const index = bucket(row.left, row.right, width);
-            if (this.heads.at(index) !== count) throw new Error("Crossed bucket head");
+            if (this.heads.at(index) !== count) throw new Error("The last pair is not at the head of its bucket");
             this.heads.replace(index, row.prior);
         }
         popRow(this.rows);

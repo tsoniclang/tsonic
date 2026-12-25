@@ -218,8 +218,8 @@ export class DescribedOrder {
             for (let position: uint32 = 0; position < count; position += 1) {
                 if (before.at(position) === place) ordered.append(members.at(position));
             }
+            if (ordered.count() !== place + 1) throw new Error("Each position in a union must have exactly one member");
         }
-        if (ordered.count() !== count) throw new Error("The order of the members is not one");
         appendRow<Members | Unordered>(this.rows, new Members(move(ordered), absent));
         return true;
     }
