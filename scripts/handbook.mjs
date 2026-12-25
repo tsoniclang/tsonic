@@ -120,17 +120,37 @@ function described(sources, output) {
     return { codes: codes.join(" "), text: shown.join("\n") + "\n" };
 }
 
+// The JavaScript target returns a Tsonic Task. Consume it only at the await
+// in the call, including when several calls occur in one expression.
+function awaited(text) {
+    if (!text.includes("await")) return text;
+    const source = ts.createSourceFile("call.mjs", "(" + text + ")", ts.ScriptTarget.Latest);
+    function render(node) {
+        const start = node.getStart(source);
+        if (ts.isAwaitExpression(node)) return "(await this(" + render(node.expression) + "))";
+        let at = start, code = "";
+        ts.forEachChild(node, child => {
+            code += source.text.slice(at, child.getStart(source)) + render(child);
+            at = child.end;
+        });
+        return code + source.text.slice(at, node.end);
+    }
+    return render(source.statements[0].expression);
+}
+
 // Run each built example in its own process. Keep an exception from loading the
 // library or parsing an expression separate from an exception thrown by the call.
 const caller = `import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const library = { finished: start => new Promise((done, fail) => start().take(({ ok, value }) => ok ? done(value) : fail(value))) };
+const library = {};
+const take = task => new Promise((done, fail) => task.take(({ ok, value }) => ok ? done(value) : fail(value)));
 for (const { module, name } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).entries) {
     library[name] = (await import("./out/js/" + module))[name];
 }
 const outcome = JSON.parse(process.argv[2]);
-const call = new Function(...Object.keys(library), "return (" + outcome.call + ")");
-const invoke = async () => call(...Object.values(library));
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+const call = new AsyncFunction(...Object.keys(library), "return (" + outcome.call + ")");
+const invoke = () => call.apply(take, Object.values(library));
 if ("throws" in outcome) await assert.rejects(invoke, { message: outcome.throws });
 else assert.deepStrictEqual(await invoke(), await new Function("return (" + outcome.gives + ")")());
 `;
@@ -214,7 +234,7 @@ async function check({ place, sources, outcome, part, commands }) {
     }
     if (!outcome.call) return;
     writeFileSync(join(place, "call.mjs"), caller);
-    const ran = await run(["call.mjs", JSON.stringify(outcome)], place);
+    const ran = await run(["call.mjs", JSON.stringify({ ...outcome, call: awaited(outcome.call) })], place);
     if (ran.status !== 0) throw new Error(ran.text);
 }
 
