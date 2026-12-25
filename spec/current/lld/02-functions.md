@@ -231,6 +231,8 @@ At an exclusive argument, first check whether the value fits the written paramet
 
 In a compound assignment a target index can fail or have type `never`. Once a place has been read, its previous value has a slot. Giving this slot to the first parameter of an overloaded operator can change the mode of access and always supplies a slot. There is no second evaluation of the target.
 
+**Local numbers.** Typing numbers each local of a body, including the names in a loop. Lowering records a slot at the original number of each parameter or declaration that it reaches. A name from outside the body uses the captured place instead. If evaluating the source of a loop ends the path, the item and the body need no slots. A later declaration on another path, for example a parameter of `catch`, keeps its number. Looking up a local without a slot in the current body is an internal error.
+
 **Labels.** A label stands before `while`, `do` or `for`, and `break name` and `continue name` go to that loop. The name stands on the same line as the word.
 
 - The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes, and whether the word had a label: `LoopExit { breaking, loops, named }`. Only the rule for `break` in a `switch` asks for the last one ([part 20](20-records-and-patterns.md#5-switch)). No later stage knows the name of a label, and an arrow starts without any.
