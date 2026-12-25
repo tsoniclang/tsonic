@@ -485,6 +485,60 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Preview of a loop, arrow, member modifier or constructed type does not consume or duplicate a lexical diagnostic.",
+      "cases": [
+        {
+          "name": "interrupt-after-type-name",
+          "library": true,
+          "source": "function read(): Result/*",
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-constructor-type",
+          "library": true,
+          "source": "const value = new Map<'",
+          "refused": [{"code": "SYN09", "at": "'", "start": 22, "end": 23}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-array-head",
+          "library": true,
+          "source": "function run(): void { [1item",
+          "refused": [{"code": "SYN08", "at": "1item", "start": 24, "end": 29}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-group-head",
+          "library": true,
+          "source": "function run(): void { (1item",
+          "refused": [{"code": "SYN08", "at": "1item", "start": 24, "end": 29}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-group-name",
+          "library": true,
+          "source": "function run(): void { (name'",
+          "refused": [{"code": "SYN09", "at": "'", "start": 28, "end": 29}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-readonly",
+          "library": true,
+          "source": "class View { readonly /*",
+          "refused": [{"code": "SYN01", "at": "/*", "start": 22, "end": 24}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-record-head",
+          "library": true,
+          "source": "function run(): void { ({1item",
+          "refused": [{"code": "SYN08", "at": "1item", "start": 25, "end": 30}],
+          "cuts": ["diagnostics"]
+        }
+      ]
     }
   ]
 }

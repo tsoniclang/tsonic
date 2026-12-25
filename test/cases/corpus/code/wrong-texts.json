@@ -493,6 +493,53 @@
           "refused": [{"code": "CODE05", "at": "code", "start": 136, "end": 140, "text": {"at": "string", "start": 1, "end": 7}}]
         }
       ]
+    },
+    {
+      "rule": "An unfinished comment in a computed arrow is one lexical error, located at code and in its text.",
+      "cases": [
+        {
+          "name": "comment-at-start",
+          "library": true,
+          "source": "export function run(): int32 { return code<() => int32>({ text: \"/*\", types: [] })(); }",
+          "refused": [{"code": "SYN01", "at": "code", "start": 38, "end": 42, "text": {"at": "/*", "start": 0, "end": 2}}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "comment-after-opening-angle",
+          "library": true,
+          "source": "export function run(): int32 { return code<() => int32>({ text: \"</*\", types: [] })(); }",
+          "refused": [{"code": "SYN01", "at": "code", "start": 38, "end": 42, "text": {"at": "/*", "start": 1, "end": 3}}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "comment-after-type-name",
+          "library": true,
+          "source": "export function run(): int32 { return code<() => int32>({ text: \"<A/*\", types: [] })(); }",
+          "refused": [{"code": "SYN01", "at": "code", "start": 38, "end": 42, "text": {"at": "/*", "start": 2, "end": 4}}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "comment-after-comma",
+          "library": true,
+          "source": "export function run(): int32 { return code<() => int32>({ text: \"<A,/*\", types: [] })(); }",
+          "refused": [{"code": "SYN01", "at": "code", "start": 38, "end": 42, "text": {"at": "/*", "start": 3, "end": 5}}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "comment-after-closing-angle",
+          "library": true,
+          "source": "export function run(): int32 { return code<() => int32>({ text: \"<A>/*\", types: [] })(); }",
+          "refused": [{"code": "SYN01", "at": "code", "start": 38, "end": 42, "text": {"at": "/*", "start": 3, "end": 5}}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "comment-after-arrow",
+          "library": true,
+          "source": "export function run(): int32 { return code<() => int32>({ text: \"() => 1 /*\", types: [] })(); }",
+          "refused": [{"code": "SYN01", "at": "code", "start": 38, "end": 42, "text": {"at": "/*", "start": 8, "end": 10}}],
+          "cuts": ["diagnostics"]
+        }
+      ]
     }
   ]
 }

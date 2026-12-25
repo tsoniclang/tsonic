@@ -86,6 +86,41 @@
           "refused": [{"code": "SYN05", "at": "if", "start": 29, "end": 31}]
         }
       ]
+    },
+    {
+      "rule": "A loop must have a statement. A switch must have a block and complete type tests.",
+      "cases": [
+        {
+          "name": "do-without-statement",
+          "library": true,
+          "source": "function run(): void { do",
+          "refused": [{"code": "SYN03", "at": "", "start": 25, "end": 25, "expected": "Statement"}]
+        },
+        {
+          "name": "switch-without-block",
+          "library": true,
+          "source": "function run(): void { switch (true)",
+          "refused": [{"code": "SYN03", "at": "", "start": 36, "end": 36, "expected": "LBrace"}]
+        },
+        {
+          "name": "unfinished-field-test",
+          "library": true,
+          "source": "function run(value: int32): void { switch (value) { case has<{ size: int32",
+          "refused": [{"code": "SYN03", "at": "", "start": 74, "end": 74, "expected": "RBrace"}]
+        },
+        {
+          "name": "unfinished-type-test",
+          "library": true,
+          "source": "function run(value: int32): void { switch (value) { case is<int32",
+          "refused": [{"code": "SYN03", "at": "", "start": 65, "end": 65, "expected": "Greater"}]
+        },
+        {
+          "name": "class-inside-a-block",
+          "library": true,
+          "source": "function run(): void { class Item {} }",
+          "refused": [{"code": "SYN06", "at": "class", "start": 23, "end": 28, "production": "Block", "reason": "A class and an interface are declared in the module."}]
+        }
+      ]
     }
   ]
 }
