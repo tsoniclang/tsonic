@@ -72,6 +72,32 @@ export function example(): int32 {
 }
 ```
 
+With two inputs the signature leaves a choice. The caller cannot tell which input the returned function might borrow.
+
+```ts fails ORIGIN01
+export function makeRule(rate: int32, low: int32): (n: int32) => int32 {
+    return move((n: int32): int32 => n * rate + low);
+}
+```
+
+```errors
+export function makeRule(rate: int32, low: int32): (n: int32) => int32 {
+                                                   ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from. If it keeps the value, take the input as owned<T>.
+```
+
+Here the function keeps both numbers. Take both by value.
+
+```ts run example() = 17
+function makeRule(rate: owned<int32>, low: owned<int32>): (n: int32) => int32 {
+    return move((n: int32): int32 => n * rate + low);
+}
+
+export function example(): int32 {
+    const rule = makeRule(3, 2);
+    return rule(5);
+}
+```
+
 ```ts fails ORIGIN02
 export function counter(start: owned<int32>): () => int32 {
     return () => start + 1;
