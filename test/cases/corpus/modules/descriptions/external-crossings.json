@@ -7,7 +7,7 @@
           "name": "the-result-keeps-the-loan",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { same } from \"./native.ts\";", "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }", "export function run(a: string): string { const v = same(new View(a)); return copy(v.text); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function same<T>(x: owned<T>): T;", "named": [{"id": "same", "name": "same", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function same<T>(x: owned<T>): T", "named": [{"id": "same", "name": "same", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,

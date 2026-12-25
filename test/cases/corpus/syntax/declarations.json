@@ -1,0 +1,115 @@
+{
+  "rules": [
+    {
+      "rule": "Recovery after an invalid name skips the rest of that declaration and reports an independent error in the next one.",
+      "cases": [
+        {
+          "name": "punctuation-after-a-function-name",
+          "library": true,
+          "source": "function read#(): void {}\ntype Missing int32;",
+          "refused": [{"code": "SYN06", "at": "#", "start": 13, "end": 14, "production": "BindingName", "reason": null}, {"code": "SYN03", "at": "int32", "start": 39, "end": 44}]
+        },
+        {
+          "name": "import-alias-is-not-a-name",
+          "library": true,
+          "source": "import { value as 1 } from \"./items.ts\";\ntype Missing int32;",
+          "refused": [{"code": "SYN03", "at": "1", "start": 18, "end": 19, "expected": "BindingName"}, {"code": "SYN03", "at": "int32", "start": 54, "end": 59}]
+        },
+        {
+          "name": "export-alias-is-not-a-name",
+          "library": true,
+          "source": "export { value as 1 } from \"./items.ts\";\ntype Missing int32;",
+          "refused": [{"code": "SYN03", "at": "1", "start": 18, "end": 19, "expected": "BindingName"}, {"code": "SYN03", "at": "int32", "start": 54, "end": 59}]
+        },
+        {
+          "name": "default-as-a-type-name",
+          "library": true,
+          "source": "import { type default } from \"./items.ts\";",
+          "refused": [{"code": "SYN06", "at": "default", "start": 14, "end": 21, "production": "ModuleList"}]
+        }
+      ]
+    },
+    {
+      "rule": "A type alias requires an equals sign. A class needs a type after the colon of a static constant and a complete name in each claim.",
+      "cases": [
+        {
+          "name": "alias-without-an-equals-sign",
+          "library": true,
+          "source": "type Count int32;",
+          "refused": [{"code": "SYN03", "at": "int32", "start": 11, "end": 16, "expected": "Assign"}]
+        },
+        {
+          "name": "claim-with-a-missing-member",
+          "library": true,
+          "source": "class Box implements api. {}",
+          "refused": [{"code": "SYN03", "at": "{", "start": 26, "end": 27}]
+        },
+        {
+          "name": "static-constant-without-its-type",
+          "library": true,
+          "source": "class Box { static readonly size: = 3; }",
+          "refused": [{"code": "SYN03", "at": "=", "start": 34, "end": 35}]
+        },
+        {
+          "name": "external-function-without-a-separator",
+          "library": true,
+          "source": "declare function size(): int32 next;",
+          "refused": [{"code": "SYN03", "at": "next", "start": 31, "end": 35, "expected": "Semicolon"}]
+        }
+      ]
+    },
+    {
+      "rule": "Each input of a function type has a name and a colon. A record field needs a type. Dotted names and type argument lists must be complete.",
+      "cases": [
+        {
+          "name": "type-missing-from-a-record-field",
+          "library": true,
+          "source": "type Point = { x: };",
+          "refused": [{"code": "SYN03", "at": "}", "start": 18, "end": 19}]
+        },
+        {
+          "name": "unclosed-function-inputs",
+          "library": true,
+          "source": "type Read = (offset: int32 => string;",
+          "refused": [{"code": "SYN03", "at": "=>", "start": 27, "end": 29, "expected": "RParen"}]
+        },
+        {
+          "name": "second-input-without-a-colon",
+          "library": true,
+          "source": "type Sum = (a: int32, b float64) => int32;",
+          "refused": [{"code": "SYN03", "at": "float64", "start": 24, "end": 31, "expected": "Colon"}]
+        },
+        {
+          "name": "null-is-not-a-parameter",
+          "library": true,
+          "source": "function accept(f: (null) => int32): void {}",
+          "refused": [{"code": "SYN03", "at": "=>", "start": 26, "end": 28}]
+        },
+        {
+          "name": "unclosed-type-arguments",
+          "library": true,
+          "source": "type Items = Map<string, int32;",
+          "refused": [{"code": "SYN03", "at": ";", "start": 30, "end": 31}]
+        },
+        {
+          "name": "missing-type-after-a-point",
+          "library": true,
+          "source": "type Item = source.;",
+          "refused": [{"code": "SYN03", "at": ";", "start": 19, "end": 20}]
+        }
+      ]
+    },
+    {
+      "rule": "A trailing comma in the type arguments has no effect on the parameters of the map.",
+      "cases": [
+        {
+          "name": "trailing-comma-in-map-type",
+          "library": true,
+          "source": ["type Items = Map<string, int32,>;", "export function run(): int32 {", "    let items: Items = new Map<string, int32>();", "    items.set(\"x\", 8);", "    return items[\"x\"];", "}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        }
+      ]
+    }
+  ]
+}
