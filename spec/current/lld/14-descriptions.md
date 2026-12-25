@@ -242,7 +242,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | Mojo `ref` with open mutability, `out`, `deinit` | two overloads, the result, `owned`. If this does not fit exactly, it is left out. |
 | a bound that Tsonic does not have, such as `new()` | left out |
 
-**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. The Mojo reader uses `mojo doc` on installed sources. The .NET reader uses assembly metadata.
+**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. The Mojo reader uses `mojo doc` on an installed package, either as sources or as a compiled `.mojoc` file. The .NET reader uses assembly metadata.
 
 ## 7. One form for each kind of thing
 
