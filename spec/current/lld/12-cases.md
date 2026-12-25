@@ -15,6 +15,10 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/judge.mjs` | one case with one compiler: agrees, differs | |
+| `test/cases/generated/run.mjs` | check generated sources, schedule batches and compare their outcomes | emission and platform settings |
+| `test/cases/generated/forms/bodies.mjs` | statements for four forms of a function | |
+| `test/cases/generated/forms/programs.mjs` | four compilations for each seed and the comparison between them | |
+| `test/cases/generated/forms/values.mjs` | types, values and the release trace for the four forms | |
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
@@ -70,6 +74,10 @@ The 104 cases that depend on closing a suspended task use this import. Their exp
 Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. The models and generators of [section 5](#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
+
+Each set sends its prepared programs to `runBatch` in the same runner as the corpus. The runner matches pending names against actual refusals of the target and delivers each call's answer once. Checking and selection of generated sources precede this step. The comparison uses the model or the other members of the group. A missing member cannot make its siblings appear equal.
+
+The four forms of a generic function are the generic and written versions, each with and without guards. Each accepted form must give the same trace with no live owners at the end. The forms of seed seven instead require `CLOSE01` for suspension during close. Each seed is a separate group.
 
 The files by subject are:
 
