@@ -73,7 +73,7 @@ $ check
 
 == a column counts units of 16 bits, and an escape is read
 -- tsonic.json
-{ "\ud83d\ude00😀": 1, "targets": ["\u0078"] }
+{ "\uD83D\ude00😀": 1, "targets": ["\u0078"] }
 $ check
 ! tsonic.json:1:3 SET02 The field 😀😀 is not known.
 = 1
