@@ -392,6 +392,8 @@ const left = [
         "code/text-positions:a-real-transaction-is-closed",
         "code/text-values:an-ordinary-helper-hides-the-intrinsic",
         "code/reached:skip-in-a-builder",
+        "code/reached:collected-codeOk",
+        "code/reached:collected-codeNested",
         "constants/applications/calls:for-a-text-with-a-right-width",
     ]],
     ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/names/all-names:the-root-has-only-stars", "modules/names/all-names:the-same-names", "modules/projects/modules:a-forwarded-main-keeps-its-body"]],
