@@ -3,7 +3,7 @@
 import type { TokenKind, TypeKind } from "./vocabulary.js";
 import type { Choice, List } from "./providers.mjs";
 export type { TokenKind } from "./vocabulary.js";
-export * from "./collections.mjs";
+export { PairIndex, TextIndex, Uint32Vector } from "./collections.mjs";
 export * from "./constants.mjs";
 export * from "./headers.mjs";
 export * from "./providers.mjs";
