@@ -302,7 +302,7 @@
           "name": "alias-with-default-through-identity",
           "library": true,
           "source": "type Identity<T>=T;type Item<A,B=Identity<A>>=Item<int32>;export function run():int32{const x:Item<int32>=11;return x;}",
-          "refused": [{"code": "BIND03", "at": "Item", "start": 24, "end": 28, "related": [{"at": "Item", "start": 24, "end": 28}]}]
+          "refused": [{"code": "BIND03", "at": "Item", "start": 46, "end": 50, "related": [{"at": "Item", "start": 24, "end": 28}]}]
         },
         {
           "name": "alias-with-default-mutual",
