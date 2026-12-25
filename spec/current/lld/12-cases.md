@@ -54,6 +54,7 @@ The platform test of the pair index checks ordered keys and unchanged values acr
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the text of a number that [part 18](18-text-and-maps.md) fixes | a backend |
+| `test/cases/limits.test.mjs` | selected allowances and the first sufficient allowance of existing programs, including a stop inside nested record trials | a second copy of the source or an expected cost |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
@@ -347,7 +348,9 @@ For a place in a text of `code`, the place is that of the `code`, and `text` has
 
 `"cuts": ["work"]` in an accepted or refused case says: with any lower limit of this dimension the check stops with this dimension and gives neither a program nor diagnostics, and from the smallest sufficient limit on it gives the expectation. The runner finds the smallest sufficient limit. If it is at most 400, all lower limits are tried, otherwise 400 with equal distances and the last ones. The number itself is not part of a case, because each compiler counts its own steps.
 
-The cases exercise the lower limits of existing programs. They include nested record trials that succeed and a spread that fails to match any member. Every smaller allowance must give the limit even when the check stops inside a trial. The first sufficient allowance must give the same result as the full check.
+The separate test of selected limits refers to cases by their full names. This leaves them available to the tests with a different order and an added text. It takes representative settings that stop the compiler at different operations. They are inputs to the test. Each run finds the first sufficient limit again using the same search as `cuts`. Below it the only outcome is the requested limit. At that boundary and above it the result must be the full result of the ordinary check.
+
+The record cases exercise the lower limits across the trial. They include nested record trials that succeed and a spread that fails to match any member. Every smaller allowance must give the limit even when the check stops inside a trial. The first sufficient allowance must give the same result as the full check.
 
 ### Calls
 
