@@ -70,17 +70,26 @@
             "        this.a = new Part(log, 3);",
             "        if (fail) throw new Error(\"stopped\");",
             "        this.ready = true;",
+            "        this.observe();",
+            "    }",
+            "    observe(): void {",
+            "        this.a.log.value.n.store(this.a.log.value.n.load() * 10 + this.a.digit + this.b.digit);",
             "    }",
             "}",
-            "export function run(first: boolean): int32 {",
+            "export function run(first: boolean, fail: boolean): int32 {",
             "    const log = new Shared<Log>(new Log());",
-            "    try { const value = new SetUp(log, first, true); }",
+            "    try { const value = new SetUp(log, first, fail); }",
             "    catch { return log.value.n.load(); }",
-            "    return 0;",
+            "    return log.value.n.load();",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 123}, {"call": "run", "with": [false], "gives": 32}]
+          "calls": [
+            {"call": "run", "with": [true, true], "gives": 123},
+            {"call": "run", "with": [false, true], "gives": 32},
+            {"call": "run", "with": [true, false], "gives": 1523},
+            {"call": "run", "with": [false, false], "gives": 523}
+          ]
         }
       ]
     }
