@@ -23,7 +23,7 @@ import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
 import { coalesce, Fallback } from "../choices/coalesce.js";
-import { CheckedCall, operatorSite, OperatorUse } from "../calls/calls.js";
+import { CheckedCall, OperatorUse } from "../calls/calls.js";
 import type { Context, Expectation } from "../context/context.js";
 import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
@@ -173,8 +173,8 @@ class Spine {
         const operator = binaryOperator(task.data.operator);
         const declared = operatorOverloads(context, operator, type, null);
         if (declared !== null && (writtenNumber(context.bindings.syntax(), other) !== null || waitingArrow(context, other) !== null)) {
-            const site = operatorSite(request.node, request.checked);
-            this.declared(new OperatorUse(site, declared, task.rightFirst ? null : first, task.rightFirst ? first : null));
+            this.declared(new OperatorUse(request.node, request.checked, declared,
+                task.rightFirst ? null : first, task.rightFirst ? first : null));
             return;
         }
         let expected = task.second;
@@ -197,7 +197,7 @@ class Spine {
         if (use.left !== null) this.calls.stack.results.append(use.left);
         if (use.right !== null) this.calls.stack.results.append(use.right);
         const prior = this.calls.stack.checks;
-        this.calls.stack.push(new Apply(use.invocation, use.overloads, prior));
+        this.calls.stack.push(new Apply(use.invocation(), use.overloads, prior));
     }
 
     // The index of an element, or the key of an entry. The receiver says which type it has.
@@ -280,7 +280,8 @@ class Spine {
         if (overloads !== null) {
             this.calls.stack.results.append(inputs.left);
             this.calls.stack.results.append(inputs.right);
-            const apply = new Apply(operatorSite(pair.request.node, pair.request.checked), overloads, this.calls.stack.checks);
+            const use = new OperatorUse(pair.request.node, pair.request.checked, overloads, inputs.left, inputs.right);
+            const apply = new Apply(use.invocation(), overloads, this.calls.stack.checks);
             return apply.finish(context, rows, this.calls.stack.results, this.calls.stack.checks, reports);
         }
         const result = inputs.binary(context, rows, pair.request, pair.data, reports);

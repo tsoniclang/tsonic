@@ -182,14 +182,19 @@ export class Invocation implements ImplicitlyCopyable {
     private readonly like: DeclarationId | null;
     readonly quoted: uint32;
 
-    // An operator has only its operands.
-    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings | QuotingArguments, checked: boolean, expected: TypeId | null) {
+    readonly operator: OperatorUse | null;
+
+    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings | QuotingArguments | OperatorUse, checked: boolean, expected: TypeId | null) {
         this.expected = expected;
         this.node = node;
         this.call = call;
+        this.operator = is<OperatorUse>(data) ? data : null;
         this.like = is<QuotingArguments>(data) ? data.like : null;
         this.quoted = is<QuotingArguments>(data) ? data.quoted : 0;
-        if (is<QuotingArguments>(data)) {
+        if (is<OperatorUse>(data)) {
+            this.inputs = new Siblings(0, 2);
+            this.supplied = null;
+        } else if (is<QuotingArguments>(data)) {
             this.inputs = data.inputs;
             this.supplied = data.supplied;
         } else if (is<Call>(data)) {
@@ -565,21 +570,21 @@ export class Invocation implements ImplicitlyCopyable {
     }
 }
 
-export function operatorSite(node: NodeId, checked: boolean): Invocation {
-    return new Invocation(node, node, new Siblings(0, 2), checked, null);
-}
-
 // An operator that a class declares. An operand is null while it waits for the choice.
 export class OperatorUse implements ImplicitlyCopyable {
-    readonly invocation: Invocation;
+    readonly node: NodeId;
+    readonly checked: boolean;
     readonly overloads: Overloads;
     readonly left: ExpressionId | null;
     readonly right: ExpressionId | null;
 
-    constructor(invocation: Invocation, overloads: Overloads, left: ExpressionId | null, right: ExpressionId | null) {
-        this.invocation = invocation;
+    constructor(node: NodeId, checked: boolean, overloads: Overloads, left: ExpressionId | null, right: ExpressionId | null) {
+        this.node = node;
+        this.checked = checked;
         this.overloads = overloads;
         this.left = left;
         this.right = right;
     }
+
+    invocation(): Invocation { return new Invocation(this.node, this.node, this, this.checked, null); }
 }

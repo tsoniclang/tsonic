@@ -8,7 +8,7 @@ import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opM
     opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "../../syntax/tokens/operators.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { operatorSite, OperatorUse } from "../calls/calls.js";
+import { OperatorUse } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { fail } from "../branches/exits.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
@@ -108,7 +108,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
     // The old value is the first input.
     private declared(context: mut<Context>, rows: mut<TypedRows>, overloads: Overloads, right: ExpressionId | null,
         reports: mut<Reports>): Combine | null {
-        const use = new OperatorUse(operatorSite(this.node, false), overloads, this.place, right);
+        const use = new OperatorUse(this.node, false, overloads, this.place, right);
         const call = checkExpression(context, rows, use, reports);
         if (call === null) return null;
         const result: TypedExpression = rows.expressions.at(call);

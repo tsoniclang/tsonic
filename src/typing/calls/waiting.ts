@@ -45,11 +45,13 @@ export function waitingArrow(context: Context, node: NodeId): ArrowSite | null {
 
 export function waiting(context: Context, target: PartialCall | Overloads, invocation: Invocation, position: uint32): Waiting | null {
     const syntax = context.bindings.syntax();
+    // The operator has already put each typed operand on the stack, including a refused destination.
+    const operator = invocation.operator;
+    if (operator !== null && (position === 0 ? operator.left : operator.right) !== null) return null;
     const node = invocation.argument(context.bindings, position);
     const number = writtenNumber(syntax, node);
     if (number !== null) return number;
     if (is<ArrayLiteral>(syntax.production(ungroup(syntax, node)))) {
-        // An operand has been typed already.
         if (!is<Call | Construct>(syntax.production(invocation.call))) return null;
         const known = is<PartialCall>(target) && !context.headers.types().open(invocation.place(context, target, position).type);
         return known ? null : new ArraySite(node);
