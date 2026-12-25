@@ -18,7 +18,7 @@ The program `tsonic-TARGET` is taken from `node_modules/.bin` of the current fol
 
 The [handbook](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/README.md) describes the language and the commands.
 
-Node 22.18 or later is needed.
+Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests.
 
 ## License
 

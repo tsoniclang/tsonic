@@ -1,6 +1,6 @@
 # Installing and running
 
-The compiler for JavaScript is an npm package. It needs Node 22 from 22.18 on, Node 24 from 24.24 on, or Node 26.13.1 or later.
+The compiler for JavaScript is an npm package. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests.
 
 ```sh
 npm install --save-dev @tsonic/javascript

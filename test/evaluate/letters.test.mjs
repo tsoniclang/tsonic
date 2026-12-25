@@ -14,10 +14,11 @@ test("the last Σ of a word looks over marks on both sides", () => {
     for (const text of ["", "Σ", "ΑΣ", "ΑΣΑ", "Α.Σ", "Α.Σ.", "ΑΣ.Α", "ΑΣ'' Α", "\u0301Σ", "Α\u0301Σ\u0301", "ΣΣ", "😀Σ", "𐐀Σ", "Σ𐐀", "ʕΣ"]) {
         const changed = lowerText(text);
         assert.equal(changed.replaceAll("ς", "σ"), text.replaceAll("Σ", "σ").toLowerCase(), text);
-        if (process.versions.unicode === version) assert.equal(changed, text.toLowerCase(), text);
+        assert.equal(changed, text.toLowerCase(), text);
     }
 });
 
-test("the table is what the script writes", { skip: process.versions.unicode !== version && "this Node has other letters" }, async () => {
+test("the table is what the script writes", async () => {
+    assert.equal(process.versions.unicode, version);
     assert.equal(await readFile(new URL("../../src/evaluate/letter-rows.ts", import.meta.url), "utf8"), letterRows());
 });
