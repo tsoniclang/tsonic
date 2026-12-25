@@ -4,9 +4,27 @@ description: "Write one condition to filter a list of products and to prepare a 
 spec: ["lld/22-ast.md", "lld/23-code.md", "lld/07-evaluation.md"]
 ---
 
-## Choose the result
+## Write a condition for the shop
 
-A shop needs products with at least five units in stock. A database query has a fixed part, the SQL text, and a value for each question mark. Keep the value separate. A caller can change the threshold without changing the SQL text.
+A shop needs products with at least five units in stock. Put the comparison in an [arrow function](../functions/arrows.md). The caller supplies both the row and the limit. A product exactly at the limit qualifies.
+
+```ts {file="shop.ts" call="stocked()" gives="true"}
+type Product = { name: string, stock: int32, cents: int32 };
+
+function select(product: Product, threshold: int32,
+                keep: (row: Product, limit: int32) => boolean): boolean {
+    return keep(product, threshold);
+}
+
+export function stocked(): boolean {
+    const tea: Product = { name: "Tea", stock: 5, cents: 120 };
+    return select(tea, 5, (row, limit) => row.stock >= limit);
+}
+```
+
+## Choose the database result
+
+A database query has a fixed part, the SQL text, and a value for each question mark. Keep the value separate. A caller can change the threshold without changing the SQL text.
 
 ```ts {file="query.ts" call="example()" gives='"SELECT name FROM products WHERE stock >= ?"'}
 type Query = { text: string, value: int32 };

@@ -1,7 +1,7 @@
 ---
 title: "A cache with a fixed size"
 description: "Keep two price lookups for later use. Update a saved price in place and replace the oldest entry when a third item arrives."
-spec: ["lld/17-arrays.md", "lld/03-ownership.md", "lld/04-unions.md", "lld/20-records-and-patterns.md"]
+spec: ["lld/17-arrays.md", "lld/05-generics.md", "lld/03-ownership.md", "lld/04-unions.md", "lld/20-records-and-patterns.md"]
 ---
 
 ## Represent an empty slot
@@ -53,53 +53,63 @@ export function order(): string {
 }
 ```
 
-## Put the policy in one class
+## Store another type or change the size
 
-Save these files in `src` of a [program](../modules/programs.md) with the [globals library](../libraries/globals.md). Keep the two fields [private](../types/members.md). Only `put` changes them. The reader gets a price it can keep even when the cache replaces a slot.
+Keep the same replacement policy. Give the [class](../generics/classes.md) a type parameter for the value and a [size parameter](../generics/values.md) for the number of slots. One array remembers the item names and another their values. The two entries at the same index belong together. Only `put` changes them.
 
-```ts {file="prices.ts" project="prices"}
-type Price = { item: string, cents: int32 };
-type Slot = Price | null;
+`ImplicitlyCopyable` lets `get` return a copy. Choose a value type such as `string` or `int32` where `null` can mean a miss. A cache needs at least one slot. Keep the check in its constructor so a call of `put` always has a destination.
 
-export class Prices {
-    private slots: Slot[2];
+Save the two files below in `src` of a [program](../modules/programs.md) with the [globals library](../libraries/globals.md).
+
+```ts {file="cache.ts" project="prices"}
+export class Cache<T extends ImplicitlyCopyable, Size extends comptime<uint32>> {
+    private keys: (string | null)[Size];
+    private values: (T | null)[Size];
     private next: uint32;
 
     constructor() {
-        this.slots = [null, null];
+        if (Size === 0) throw new Error("A cache needs at least one slot");
+        this.keys = new (string | null)[Size]();
+        this.values = new (T | null)[Size]();
         this.next = 0;
     }
 
-    get(name: string): int32 | null {
-        for (const slot of this.slots) {
-            if (slot !== null && slot.item === name) return slot.cents;
+    private find(name: string): uint32 | null {
+        for (let i: uint32 = 0; i < Size; i++) {
+            const key = this.keys[i];
+            if (key !== null && key === name) return i;
         }
         return null;
     }
 
-    put(this: mut<Prices>, name: string, cents: int32): void {
-        for (let i: uint32 = 0; i < 2; i++) {
-            const previous = this.slots[i];
-            if (previous !== null && previous.item === name) {
-                this.slots[i] = { item: name, cents: cents };
-                return;
-            }
+    get(name: string): T | null {
+        const index = this.find(name);
+        if (index === null) return null;
+        return this.values[index];
+    }
+
+    put(this: mut<Cache<T, Size>>, name: string, value: T): void {
+        const index = this.find(name);
+        if (index !== null) {
+            this.values[index] = value;
+            return;
         }
-        this.slots[this.next] = { item: name, cents: cents };
-        this.next = (this.next + 1) % 2;
+        this.keys[this.next] = name;
+        this.values[this.next] = value;
+        this.next = (this.next + 1) % Size;
     }
 }
 ```
 
 ## See which entry leaves
 
-Make `main.ts` the entry file. Tea arrives before rice. A second price for tea changes the saved answer. The third distinct item still replaces tea because the rule is first in, first out.
+Make `main.ts` the entry file. Tea arrives before rice. A second price for tea changes the saved answer. The third distinct item still replaces tea because the rule is first in, first out. Another cache holds three shelf labels, so it still knows where to find tea.
 
-```ts {file="main.ts" project="prices" prints="Tea 110\nTea missing\nRice 90\nSample 0\n"}
+```ts {file="main.ts" project="prices" prints="Tea 110\nTea missing\nRice 90\nSample 0\nTea on shelf A\n"}
 import { console } from "js:globals";
-import { Prices } from "./prices.ts";
+import { Cache } from "./cache.ts";
 
-function show(prices: Prices, item: string): void {
+function show(prices: Cache<int32, 2>, item: string): void {
     const value = prices.get(item);
     if (value === null) {
         console.log(item + " missing");
@@ -109,7 +119,7 @@ function show(prices: Prices, item: string): void {
 }
 
 export function main(): void {
-    let prices = new Prices();
+    let prices = new Cache<int32, 2>();
     prices.put("Tea", 120);
     prices.put("Rice", 90);
     prices.put("Tea", 110);
@@ -118,7 +128,14 @@ export function main(): void {
     show(prices, "Tea");
     show(prices, "Rice");
     show(prices, "Sample");
+
+    let shelves = new Cache<string, 3>();
+    shelves.put("Tea", "A");
+    shelves.put("Rice", "B");
+    shelves.put("Sample", "C");
+    const shelf = shelves.get("Tea") ?? "unknown";
+    console.log("Tea on shelf " + shelf);
 }
 ```
 
-The bound is on the number of prices. A longer item name can still use more memory. A larger cache would also need more comparisons per lookup. A [map](../collections/maps.md) can locate an item by name when that cost matters.
+The bound is on the number of entries. A longer item name can still use more memory. A larger cache would also need more comparisons per lookup. A [map](../collections/maps.md) can locate an item by name when that cost matters.
