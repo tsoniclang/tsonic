@@ -14,11 +14,11 @@ export async function runSet(compiler, cases, options) {
     const modeled = new Set(), inspections = new Map();
     const counts = { programs: 0, refused: 0, calls: 0 };
     function* prepared() {
-        for (const { name, source, turn, checked, refused, calls, inspect } of cases) {
+        for (const { name, source, turn, boundary, checked, refused, calls, inspect } of cases) {
             assert.ok(!names.has(name), "duplicate program " + name);
             names.add(name);
             counts.programs += 1;
-            const { project, program, outcome } = checked ?? prepare(compiler, source, turn);
+            const { project, program, outcome } = checked ?? prepare(compiler, source, turn, boundary);
             if (refused) {
                 if (refused === true) assert.ok(outcome.refused?.length, name + " " + JSON.stringify(outcome));
                 else assert.deepEqual(outcome.refused?.map(row => row.code), refused, name);
