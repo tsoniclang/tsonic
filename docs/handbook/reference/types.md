@@ -1,66 +1,128 @@
-# List of types
+---
+title: "List of types"
+description: "Look up the spelling of a type and the values it can hold. A type written after a colon can also tell the compiler how to read a literal."
+spec: ["LANGUAGE.md", "VALUES.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"]
+---
 
-## Built in
+## Choose a scalar type
 
-| Type | Values | Size |
+| Type | Example | Meaning |
 | --- | --- | --- |
-| `int8` `int16` `int32` `int64` | Whole numbers with a sign | 1, 2, 4, 8 bytes |
-| `uint8` `uint16` `uint32` `uint64` | Whole numbers from 0 | 1, 2, 4, 8 bytes |
-| `float32` `float64` | Floating point numbers, IEEE 754 | 4, 8 bytes |
-| `boolean` | `true` and `false` | |
-| `string` | Text that does not change | |
-| `null` | No value. Also written `undefined`. | |
-| `void` | The result of a function that returns nothing | |
-| `never` | The result of a function that does not return | |
+| `int8`, `int16`, `int32`, `int64` | `const delta: int16 = -150` | [Signed integers](../basics/numbers.md) with the indicated number of bits |
+| `uint8`, `uint16`, `uint32`, `uint64` | `const channel: uint8 = 255` | [Unsigned integers](../basics/numbers.md) starting at zero |
+| `float32`, `float64` | `const mass: float64 = 2.5` | [Binary floating-point numbers](../basics/numbers.md#measure-a-fraction) |
+| `boolean` | `const ready = true` | [True or false](../basics/comparisons.md) |
+| `string` | `const city = "Pune"` | [Immutable text](../basics/strings.md) |
+| `null`, `undefined` | `const seat: int32 \| null = null` | Two spellings of [absence](../basics/absence.md) |
 
-The size is the size in memory where the platform lets the compiler choose. The range and the arithmetic are the same everywhere. See [Numbers](../basics/numbers.md).
+A number without a point or exponent usually starts as `int32`. A point or exponent gives `float64`. Keep a type on a value that needs a specific range.
 
-## Made from other types
+```ts {file="measurement.ts" call='describe()' gives='"Row 3, 1.5 kg"'}
+export function describe(): string {
+    const row: uint8 = 3;
+    const mass: float32 = 1.5;
+    return `Row ${row}, ${mass} kg`;
+}
+```
 
-| Written | Meaning | Chapter |
+## Describe a group of values
+
+| Form | Example | Meaning |
 | --- | --- | --- |
-| `A \| B` | One of several types | [Unions](../types/unions.md) |
-| `{ a: A, b: B }` | An object with exactly these fields | [Objects without a class](../types/records.md) |
-| `(n: A) => B` | A function | [Functions](../basics/functions.md) |
-| `Box<A>` | A generic class with its argument | [Generics](../types/generics.md) |
-| `A & B` | Both requirements, only in a bound. These can be interfaces, fields and capabilities | [Interfaces](../types/interfaces.md) |
-| `type Name<T> = …` | Another name for a type | [Type functions](../types/type-constructors.md) |
+| Record | `{ code: string, cents: int32 }` | Exactly the [named fields](../types/records.md) |
+| Union | `string \| int32` | One of the [listed alternatives](../types/unions.md) |
+| Parenthesized type | `(string \| int32)[]` | A list whose entries may have different types |
+| Class | `Invoice` | An instance of a [particular declaration](../types/classes.md) |
+| Interface | `Price` | A [value](../types/interface-values.md) whose class implements the requirement |
+| Generic application | `Box<string>` | A [declaration with its arguments supplied](../generics/classes.md) |
+| Alias | `type Cents = int32` | A [second name](../types/aliases.md) for exactly the same type |
 
-## How a value is passed
+Two records with the same field names and types are interchangeable. For two classes the declarations and arguments must agree. An alias keeps the identity of the underlying type.
 
-These are not types of values. They say how a value is given to a function, a result or a field.
+```ts {file="prices.ts" call='total()' gives='175'}
+type Cents = int32;
+type Item = { code: string, price: Cents };
 
-| Written | Meaning | Chapter |
+export function total(): Cents {
+    const tea: Item = { price: 125, code: "T" };
+    const bun = { code: "B", price: 50 };
+    const items: Item[] = [tea, bun];
+    return items[0].price + items[1].price;
+}
+```
+
+## Choose storage or a view
+
+| Type | Example | Use |
 | --- | --- | --- |
-| `mut<T>` | Access for reading and changing | [Ownership](../ownership/ownership.md) |
-| `owned<T>` | The parameter takes the value | [Ownership](../ownership/ownership.md) |
-| `borrow<T>` | Access for reading, for results, fields and local variables | [Returning a place](../ownership/places.md) |
-| `borrow<T, a \| b>` | The same, with its origin | [Origins](../ownership/origins.md) |
-| `origins<T, a>` | A value that holds something borrowed from `a` | [Origins](../ownership/origins.md) |
+| `T[N]` | `uint8[4]` | [Fixed array](../collections/arrays.md) of exactly four bytes |
+| `T[R][C]` | `float64[2][3]` | [Two rows](../collections/rows.md) of three numbers |
+| `T[]` | `string[]` | [List](../collections/lists.md) with a changing count |
+| `Slice<T>` | `Slice<int32>` | [Borrowed range](../collections/slices.md) within existing storage |
+| `Index<N>` | `Index<4>` | [Position known to fit](../collections/indexes.md) a length of four |
+| `Indexed<T>` | `Indexed<string>` | [Interface](../collections/indexed.md) for reading a count and an item |
+| `Map<K, V>` | `Map<string, int32>` | [Values by key](../collections/maps.md) |
+| `Set<K>` | `Set<string>` | [Distinct keys](../collections/sets.md) |
 
-## Bounds
+An array or list owns its elements. A slice borrows them. The brackets in `int32[][2]` describe a list of pairs, while `int32[2][]` describes two lists.
 
-After `extends` in a list of type parameters:
+```ts {file="pairs.ts" call='size()' gives='3'}
+export function size(): uint32 {
+    const pairs: int32[][2] = [[10, 20], [30, 40]];
+    const stops: int32[2][] = [[5], [15, 25]];
+    return pairs.count + stops[0].count;
+}
+```
 
-| Bound | The argument |
+## Read a function signature
+
+| Position | Example | Meaning |
+| --- | --- | --- |
+| Function type | `(n: int32) => string` | A [callable value](../functions/arrows.md) |
+| Read input | `prices: int32[]` | [Read](../ownership/ownership.md) for the call |
+| Writable input | `prices: mut<int32[]>` | Exclusive permission to change the caller's list |
+| Owned input | `prices: owned<int32[]>` | The function takes ownership |
+| Read result | `borrow<int32, prices>` | [Read an element](../ownership/returns.md) backed by `prices` |
+| Writable result | `mut<int32, prices>` | Change an element through the result |
+| Stored borrow | `origins<View, prices>` | A value carrying a [dependency](../ownership/origins.md) on `prices` |
+| No returned value | `void` | The call can finish without giving a value |
+| No normal return | `never` | The call cannot reach the following statement |
+
+Use [function results](../functions/functions.md) to distinguish returning nothing from returning a value that can be absent. A lookup can return `null` to its caller. A call of `missing` below cannot return to it.
+
+```ts {file="lookup.ts" call='[price("tea"),price("bun")]' gives='[90,null]'}
+function missing(): never { throw new Error("Missing menu"); }
+
+export function price(item: string): int32 | null {
+    if (item === "") missing();
+    return item === "tea" ? 90 : null;
+}
+```
+
+## Read a parameter after extends
+
+| Example | What a caller supplies |
 | --- | --- |
-| An interface | implements it |
-| `{ width: int32 }` | has the named [public fields](../types/records.md#fields-as-a-bound) |
-| `int32 \| float64` | is one of the [numeric types](../types/generics.md#numbers-of-several-types) |
-| `Movable` | can be moved |
-| `Copyable` | can be copied with `copy` |
-| `ImplicitlyCopyable` | is copied by assignment |
-| `Sendable`, `Shareable` | can be used by [other threads](../concurrency/threads.md) |
-| `typefn<N>` | is a [type function](../types/type-constructors.md) with `N` parameters |
-| `typefn<[A, _]>` | is a type function with a bound for each parameter, and `_` for none |
-| `comptime<T>` | is a [value](../compile-time/static.md) of the integer type or boolean `T` |
+| `T extends Priced` | A type that satisfies the [interface](../generics/bounds.md) |
+| `T extends { price: int32 }` | A type with at least that [public field](../generics/fields.md) |
+| `T extends Priced & Copyable` | A type that satisfies both [requirements](../generics/capabilities.md) |
+| `T extends int32 \| float64` | One of these [number types](../generics/numbers.md) |
+| `N extends comptime<uint32>` | A [known number](../generics/values.md) |
+| `F extends typefn<2>` | A [type constructor](../generics/type-constructors.md) with two arguments |
+| `F extends typefn<[Priced, _]>` | A constructor whose first argument can be any [priced type](../generics/constructor-bounds.md) |
 
-A class can claim `Copyable` and `ImplicitlyCopyable` with `implements`. The compiler decides about the others.
+Where a function needs the type parameter itself, it can return it. Where it needs only a field, the caller can keep the rest of the data.
 
-## Types of the language
+```ts {file="cost.ts" call='bill()' gives='250'}
+function cost<T extends { price: int32 }>(item: T, count: int32): int32 {
+    return item.price * count;
+}
 
-`T[N]`, `T[]`, `Slice`, `Index`, `Indexed`, `Position`, `Map`, `Set`, `Shared`, `Weak`, `Atomic`, `Mutex`, `RegExp`, `Match`, `Error`, `Unknown`, `Task`, `Sequence` and `AsyncSequence`. See [Names of the language](library.md).
+export function bill(): int32 {
+    return cost({ name: "tea", price: 125 }, 2);
+}
+```
 
-## Classes and records
+## Find other types
 
-Two classes are the same if they are the same declaration with the same arguments. Two classes with equal fields are different. The type of an [object without a class](../types/records.md) is its fields, so two of these are the same if their fields are. A type alias is only another name for its type.
+For [text positions and matches](names.md#read-text-and-patterns), [tasks and shared state](names.md#run-work-and-share-data), [external values](../modules/unknown.md) and the [types used inside the compiler](names.md#read-types-and-expressions-during-compilation), see the list of names.
