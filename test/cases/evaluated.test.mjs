@@ -141,6 +141,7 @@ const left = [
         "ownership/control/conditions",
         "ownership/control/early-exits",
         "ownership/control/known-arms",
+        "ownership/finish/arrival",
         "ownership/finish/scope-ends:three-fields-count-in-two-orders",
         "ownership/finish/scope-ends:two-fields-count-in-both-orders",
         "ownership/places/replace:replacement-defers-release-to-the-result",

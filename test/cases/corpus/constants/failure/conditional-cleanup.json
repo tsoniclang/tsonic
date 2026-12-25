@@ -1,0 +1,102 @@
+{
+  "rules": [
+    {
+      "rule": "A local is released on return only on paths where it received a value",
+      "cases": [
+        {
+          "name": "optional-ticket",
+          "library": true,
+          "source": [
+            "class Counter { n: int32; constructor() { this.n = 0; } }",
+            "class Ticket {",
+            "    tally: mut<Counter>;",
+            "    constructor(tally: mut<Counter>) { this.tally = tally; }",
+            "    @drop release(this: mut<Ticket>): void { this.tally.n += 1; }",
+            "}",
+            "function reserve(counter: mut<Counter>, busy: boolean): void {",
+            "    let ticket: Ticket;",
+            "    if (busy) ticket = new Ticket(counter);",
+            "}",
+            "function count(busy: boolean): int32 {",
+            "    let counter = new Counter();",
+            "    reserve(counter, busy);",
+            "    return counter.n;",
+            "}",
+            "export function run(): int32 { return comptime(count(true) * 10 + count(false)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 10}]
+        }
+      ]
+    },
+    {
+      "rule": "A failed constructor releases each initialized field once in either order",
+      "cases": [
+        {
+          "name": "two-orders",
+          "library": true,
+          "source": [
+            "class Counter { n: int32; constructor() { this.n = 0; } }",
+            "class Ticket {",
+            "    tally: mut<Counter>;",
+            "    constructor(tally: mut<Counter>) { this.tally = tally; }",
+            "    @drop release(this: mut<Ticket>): void { this.tally.n += 1; }",
+            "}",
+            "class Pair {",
+            "    a: origins<Ticket, first>;",
+            "    b: origins<Ticket, second>;",
+            "    ready: boolean;",
+            "    constructor(first: mut<Counter>, second: mut<Counter>, reverse: boolean, fail: boolean) {",
+            "        if (reverse) { this.b = new Ticket(second); this.a = new Ticket(first); }",
+            "        else { this.a = new Ticket(first); this.b = new Ticket(second); }",
+            "        if (fail) throw new Error(\"stopped\");",
+            "        this.ready = true;",
+            "    }",
+            "}",
+            "function count(reverse: boolean): int32 {",
+            "    let a = new Counter();",
+            "    let b = new Counter();",
+            "    try { const pair = new Pair(a, b, reverse, true); }",
+            "    catch { return a.n * 10 + b.n; }",
+            "    return 0;",
+            "}",
+            "export function run(): int32 { return comptime(count(true) * 100 + count(false)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 1111}]
+        }
+      ]
+    },
+    {
+      "rule": "A map releases only the entries left in it when the scope ends",
+      "cases": [
+        {
+          "name": "remove-one-of-two",
+          "library": true,
+          "source": [
+            "class Counter { n: int32; constructor() { this.n = 0; } }",
+            "class Ticket {",
+            "    tally: mut<Counter>;",
+            "    constructor(tally: mut<Counter>) { this.tally = tally; }",
+            "    @drop release(this: mut<Ticket>): void { this.tally.n += 1; }",
+            "}",
+            "function count(): int32 {",
+            "    let a = new Counter();",
+            "    let b = new Counter();",
+            "    {",
+            "        let tickets = new Map<string, Ticket>();",
+            "        tickets.set(\"a\", new Ticket(a));",
+            "        tickets.set(\"b\", new Ticket(b));",
+            "        tickets.remove(\"a\");",
+            "    }",
+            "    return a.n * 10 + b.n;",
+            "}",
+            "export function run(): int32 { return comptime(count()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 11}]
+        }
+      ]
+    }
+  ]
+}

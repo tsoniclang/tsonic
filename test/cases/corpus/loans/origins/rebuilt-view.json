@@ -1,0 +1,54 @@
+{
+  "rules": [
+    {
+      "rule": "A loan stored through an input can come through that input but must not depend on another local name",
+      "cases": [
+        {
+          "name": "keep-the-borrow-and-change-the-offset",
+          "library": true,
+          "source": [
+            "class View {",
+            "    n: borrow<int32, n>;",
+            "    offset: int32;",
+            "    constructor(n: int32, offset: int32) { this.n = n; this.offset = offset; }",
+            "}",
+            "function advance(view: mut<View>): void {",
+            "    view = new View(view.n, view.offset + 1);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let view = new View(n, 2);",
+            "    advance(view);",
+            "    return view.n + view.offset;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 10}]
+        },
+        {
+          "name": "through-a-local-alias",
+          "library": true,
+          "source": [
+            "class View {",
+            "    n: borrow<int32, n>;",
+            "    offset: int32;",
+            "    constructor(n: int32, offset: int32) { this.n = n; this.offset = offset; }",
+            "}",
+            "export function advance(view: mut<View>): void {",
+            "    const n: borrow<int32> = view.n;",
+            "    view = new View(n, view.offset + 1);",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new View(n, view.offset + 1)",
+              "start": 235,
+              "end": 263,
+              "related": [{"at": "view: mut<View>", "start": 162, "end": 177}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
