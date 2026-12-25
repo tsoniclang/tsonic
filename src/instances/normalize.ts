@@ -66,8 +66,7 @@ export function widen(map: Relocation, row: Widen, rows: mut<BodyRows>): Widen |
 // A type parameter can become the interface itself.
 export function build(map: Relocation, row: InterfaceBuild, rows: mut<BodyRows>): InterfaceBuild | Write {
     const delivery = map.delivery(row.delivery);
-    const value = map.taken(row.value);
-    if (delivery !== null) return new InterfaceBuild(row.result, delivery, value, row.access);
+    if (delivery !== null) return new InterfaceBuild(row.result, delivery, row.value, row.access);
     const type = rows.slots.at(row.result).type;
-    return new Write(rows.places.add(new Place(row.result, new Run<Step>(0, 0), type)), value, null);
+    return new Write(rows.places.add(new Place(row.result, new Run<Step>(0, 0), type)), row.value, null);
 }

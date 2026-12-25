@@ -216,8 +216,6 @@ export function closes(draft: mut<Draft>, result: uint32, body: uint32): void {
     add(draft, new ClosureBuild(slotAt(result), new Id<ClosureKey>(body), captures));
 }
 
-export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, mode: uint32): void {
-    const last = draft.taken.pop();
-    const value: Taken = draft.code.taken.at(last);
-    add(draft, new InterfaceBuild(slotAt(result), new Id<DeliveryKey>(delivery), value, passing(mode)));
+export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value: uint32, mode: uint32): void {
+    add(draft, new InterfaceBuild(slotAt(result), new Id<DeliveryKey>(delivery), slotAt(value), passing(mode)));
 }

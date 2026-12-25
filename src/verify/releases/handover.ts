@@ -216,8 +216,7 @@ export class Handover {
     captured(this: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: ClosureBuild): void {
         for (let position: uint32 = 0; position < row.captures.count; position += 1) {
             const capture: Capture = ledger.body.rows.captures.at(ledger.body.rows.pool.at(row.captures, position));
-            const value: Taken = capture.value;
-            if (is<Id<Slot>>(value)) this.give(ledger, held, value, closureOwner(row.body), captureNumber(position));
+            this.give(ledger, held, capture.value, closureOwner(row.body), captureNumber(position));
         }
     }
 

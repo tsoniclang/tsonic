@@ -202,7 +202,6 @@ export class Reach {
         this.homes.append(from);
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
             const value = rows.captures.at(rows.pool.at(build.captures, position)).value;
-            if (!is<Id<Slot>>(value)) continue;
             const slot = rows.slots.at(value);
             if (slot.content.owned()) this.release(program, from, slot.type);
         }

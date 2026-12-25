@@ -326,7 +326,7 @@ export function takeFlat(machine: mut<Machine>, source: Source, code: Verified, 
     return value;
 }
 
-function takeSlot(machine: mut<Machine>, code: Verified, taken: SlotId): Cell {
+export function takeSlot(machine: mut<Machine>, code: Verified, taken: SlotId): Cell {
     const place = slotPlace(machine, code, taken);
     const cell = machine.memory.read(place.object, place.position);
     // Lowering gives each taken slot a single use. A second take is a defect in the body.

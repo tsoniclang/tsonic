@@ -6,7 +6,6 @@ import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey, ExternalKey } from "../../core/storage/key.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { CallSignature } from "../../core/storage/signature.js";
-import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { kindCallable, kindShared, kindWeak } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -91,7 +90,7 @@ export class SharedOwners {
             const type = rows.slots.at(build.result).type.position;
             for (let capture: uint32 = 0; capture < build.captures.count; capture += 1) {
                 const value = rows.captures.at(rows.pool.at(build.captures, capture)).value;
-                if (is<Id<Slot>>(value)) this.inside.connect(type, rows.slots.at(value).type.position);
+                this.inside.connect(type, rows.slots.at(value).type.position);
             }
         }
     }

@@ -43,8 +43,10 @@ export class Inputs {
 
     private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, false)); }
 
+    private consume(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, true)); }
+
     private taken(this: mut<Inputs>, value: Taken): void {
-        if (is<Id<Slot>>(value)) appendRow(this.rows, new SlotInput(value, false, true));
+        if (is<Id<Slot>>(value)) this.consume(value);
     }
 
     private list(this: mut<Inputs>, body: BodyRows, values: Run<Taken>): void {
@@ -78,7 +80,7 @@ export class Inputs {
 
     private captures(this: mut<Inputs>, body: BodyRows, captures: Run<Capture>): void {
         for (let position: uint32 = 0; position < captures.count; position += 1) {
-            this.taken(body.captures.at(body.pool.at(captures, position)).value);
+            this.consume(body.captures.at(body.pool.at(captures, position)).value);
         }
     }
 
@@ -126,7 +128,7 @@ export class Inputs {
         else if (is<ArrayBuild>(operation)) this.list(body, operation.elements);
         else if (is<Join>(operation)) this.list(body, operation.parts);
         else if (is<ClosureBuild>(operation)) this.captures(body, operation.captures);
-        else if (is<InterfaceBuild>(operation)) this.taken(operation.value);
+        else if (is<InterfaceBuild>(operation)) this.consume(operation.value);
         else if (is<Widen>(operation)) this.taken(operation.value);
         else withoutInputs(operation);
     }

@@ -1,7 +1,7 @@
 import type { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { ArrayBuild, type Build, ClosureBuild, InterfaceBuild, Join, Widen } from "../../core/operations/build.js";
+import { ArrayBuild, type Build, Join, Widen } from "../../core/operations/build.js";
 import { Call, ValueTarget } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -99,12 +99,6 @@ export class Operands {
     private build(this: mut<Operands>, rows: BodyRows, operation: Build): void {
         if (is<ArrayBuild>(operation)) this.list(rows, operation.elements);
         else if (is<Join>(operation)) this.list(rows, operation.parts);
-        else if (is<ClosureBuild>(operation)) {
-            const captures = operation.captures;
-            for (let position: uint32 = 0; position < captures.count; position += 1) {
-                this.taken(rows.captures.at(rows.pool.at(captures, position)).value);
-            }
-        } else if (is<InterfaceBuild>(operation)) this.taken(operation.value);
         else if (is<Widen>(operation)) this.taken(operation.value);
     }
 

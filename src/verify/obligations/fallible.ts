@@ -7,7 +7,6 @@ import { ClosureBuild } from "../../core/operations/build.js";
 import { Call, elementUse, EvaluationTarget } from "../../core/operations/call.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import type { Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { FunctionEnd, FunctionEnds } from "../../core/bodies/verified.js";
 import { Write } from "../../core/operations/transfer.js";
@@ -216,7 +215,6 @@ export class Fallible {
 export function captured(course: Course, closure: ClosureBuild, slots: mut<IdList<Slot>>): void {
     const rows: borrow<BodyRows> = course.body.rows;
     for (let position: uint32 = 0; position < closure.captures.count; position += 1) {
-        const value: Taken = rows.captures.at(rows.pool.at(closure.captures, position)).value;
-        if (is<Id<Slot>>(value)) slots.append(value);
+        slots.append(rows.captures.at(rows.pool.at(closure.captures, position)).value);
     }
 }

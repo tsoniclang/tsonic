@@ -50,12 +50,12 @@ export class ArrayFill implements ImplicitlyCopyable {
 
 // The value came from the source by a `Move`, a `Copy` or a `Borrow`.
 export class Capture implements ImplicitlyCopyable {
-    readonly value: Taken;
+    readonly value: SlotId;
     readonly source: PlaceId;
     // A use of the value in the arrow.
     readonly use: Origin;
 
-    constructor(value: Taken, source: PlaceId, use: Origin) {
+    constructor(value: SlotId, source: PlaceId, use: Origin) {
         this.value = value;
         this.source = source;
         this.use = use;
@@ -77,10 +77,10 @@ export class ClosureBuild implements ImplicitlyCopyable {
 export class InterfaceBuild implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly delivery: DeliveryId;
-    readonly value: Taken;
+    readonly value: SlotId;
     readonly access: PassingMode;
 
-    constructor(result: SlotId, delivery: DeliveryId, value: Taken, access: PassingMode) {
+    constructor(result: SlotId, delivery: DeliveryId, value: SlotId, access: PassingMode) {
         this.result = result;
         this.delivery = delivery;
         this.value = value;

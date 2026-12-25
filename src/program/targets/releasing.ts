@@ -7,7 +7,6 @@ import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey } from "../../core/storage/key.js";
 import { type Cleanup, partType } from "../../core/storage/layout.js";
 import type { OperationRow } from "../../core/operations/operation.js";
-import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { type Call, elementUse } from "../../core/operations/call.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -42,7 +41,7 @@ function captured(rows: BodyRows, owners: mut<Graph>): void {
         const type = rows.slots.at(build.result).type;
         for (let capture: uint32 = 0; capture < build.captures.count; capture += 1) {
             const value = rows.captures.at(rows.pool.at(build.captures, capture)).value;
-            if (is<Id<Slot>>(value) && rows.slots.at(value).content.owned()) owners.connect(rows.slots.at(value).type.position, type.position);
+            if (rows.slots.at(value).content.owned()) owners.connect(rows.slots.at(value).type.position, type.position);
         }
     }
 }

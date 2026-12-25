@@ -254,7 +254,9 @@ test("a constant is lent where a loan for reading is expected", () => {
     code.write([around, field(0, holder)], inner);
     code.complete(around);
     code.write([made], around);
-    const read = place => code.copy(code.temporary(int32), place), seen = code.show(code.temporary(view, "read"), delivery, constant, "read");
+    const held = code.temporary(point, "read");
+    code.writeConstant([held], constant.constant);
+    const read = place => code.copy(code.temporary(int32), place), seen = code.show(code.temporary(view, "read"), delivery, held, "read");
     code.choose([code.testArm(code.temporary(truth), [wide, target(maybe)], absence)], () => code.compute(code.temporary(int32), "Divide", 1, 0));
     // The field gets a new loan in an object that is a part of another one.
     code.writeConstant([made, field(0, holder), field(1, point)], program.aggregate(point, [7, 8].map(value => program.number(value))));

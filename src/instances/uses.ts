@@ -156,7 +156,7 @@ export class Uses {
     private capture(this: mut<Uses>, rows: BodyRows, id: Id<Capture>): void {
         this.captures.replace(id.position, 1);
         const capture = rows.captures.at(id);
-        this.value(rows, capture.value);
+        this.slot(rows, capture.value);
         this.place(rows, capture.source);
     }
 
@@ -171,7 +171,7 @@ export class Uses {
         else if (is<ClosureBuild>(op)) {
             this.closures.append(op.body);
             for (let i: uint32 = 0; i < op.captures.count; i += 1) this.capture(rows, rows.pool.at(op.captures, i));
-        } else if (is<InterfaceBuild>(op)) this.value(rows, op.value);
+        } else if (is<InterfaceBuild>(op)) this.slot(rows, op.value);
         else if (is<Widen>(op)) this.value(rows, op.value);
     }
 

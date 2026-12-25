@@ -5,7 +5,6 @@ import type { ClosureBuild } from "../../core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import type { Taken } from "../../core/storage/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueORIGIN02 } from "../../diagnostics/codes.js";
 import type { RegionId } from "../../flow/regions.js";
@@ -255,8 +254,7 @@ export function received(demands: mut<Demands>, evidence: Evidence, body: Instan
 export function enclosed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: ClosureBuild, operation: OperationId): void {
     if (!handover.active) return;
     for (let position: uint32 = 0; position < row.captures.count; position += 1) {
-        const value: Taken = ledger.body.rows.captures.at(ledger.body.rows.pool.at(row.captures, position)).value;
-        if (!is<Id<Slot>>(value)) continue;
+        const value = ledger.body.rows.captures.at(ledger.body.rows.pool.at(row.captures, position)).value;
         const node = handover.demands.node(ownerOf(row.body), captureNumber(position), partKept);
         given(handover, ledger, held, value, node);
     }

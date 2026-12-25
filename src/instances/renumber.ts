@@ -121,7 +121,7 @@ export class Renumbering {
     }
 
     input(value: Taken): Taken { return this.value(value); }
-    captured(row: Capture): Capture { return new Capture(this.value(row.value), this.place(row.source), row.use); }
+    captured(row: Capture): Capture { return new Capture(this.slot(row.value), this.place(row.source), row.use); }
     element(row: NamedElement): NamedElement { return new NamedElement(row.position, this.slot(row.slot)); }
 
     private transfer(op: Transfer): Transfer {
@@ -164,7 +164,7 @@ export class Renumbering {
         if (is<ArrayFill>(op)) return new ArrayFill(result, op.type);
         if (is<ArrayBuild>(op)) return new ArrayBuild(result, op.type, this.run(pool, this.taken, op.elements));
         if (is<Join>(op)) return new Join(result, this.run(pool, this.taken, op.parts));
-        if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.value(op.value), op.access);
+        if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.slot(op.value), op.access);
         if (is<Quoted>(op)) return new Quoted(result, op.type, op.quotation);
         if (is<Widen>(op)) return new Widen(result, op.from, op.to, this.value(op.value));
         return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures));

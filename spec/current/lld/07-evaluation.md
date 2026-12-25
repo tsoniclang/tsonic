@@ -179,7 +179,7 @@ A callable constant denotes a declared function. A slot can also hold the loan o
 
 **`replace value`** gives the result the cell of the place and stores the new one there. It pays like a `Move` and a `Write`. `exchange` pays the same for two elements.
 
-**A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, of the result of a `Widen`, and the access of an `InterfaceBuild`. The value of a capture always comes from an operation before.
+**A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, or of the result of a `Widen`. A capture and an `InterfaceBuild` each take a slot from an earlier operation. For an interface over a constant the `Write` into that slot has already made the loan or given it the value.
 
 ## 5. Releases
 

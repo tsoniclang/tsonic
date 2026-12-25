@@ -53,7 +53,7 @@ export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): 
         const capture = body.rows.captures.at(body.rows.pool.at(row.captures, position));
         const root = body.rows.places.at(capture.source).root;
         const value = capture.value;
-        if (!is<Id<Slot>>(root) || !is<Id<Slot>>(value) || !refused(records, body, value)) continue;
+        if (!is<Id<Slot>>(root) || !refused(records, body, value)) continue;
         const source = body.rows.slots.at(root);
         // The arrow around this one has the finding.
         if (is<CaptureSlot>(source.role)) continue;

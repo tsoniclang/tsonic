@@ -163,7 +163,7 @@ function shows(flow: LoanFlow, code: Body, body: uint32, build: InterfaceBuild):
     const view = flow.nodes.view(code.rows.slots.at(build.result).type);
     if (view === null) return false;
     const value = build.value;
-    if (!is<Id<Slot>>(value) || code.rows.slots.at(value).content.owned()) return flow.owned(view);
+    if (code.rows.slots.at(value).content.owned()) return flow.owned(view);
     const result = flow.nodes.slot(body, build.result);
     return connected(flow, flow.nodes.slot(body, value), result) && connected(flow, result, view);
 }

@@ -217,7 +217,7 @@ class Code {
         client.closes(this.draft, result, body);
         return result;
     }
-    show(result, delivery, from, content = "change") { this.take([from]); client.shows(this.draft, result, delivery, mode[content]); return result; }
+    show(result, delivery, from, content = "change") { client.shows(this.draft, result, delivery, from, mode[content]); return result; }
 
     // Control leaves a body only through a `Leave`. Without a result it is written here.
     done(name, result = -1, type = this.program.nothing, content = "value") {

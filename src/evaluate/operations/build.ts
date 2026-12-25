@@ -11,7 +11,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Account } from "../state/account.js";
 import { quote } from "./describe.js";
 import { isUnion, zeroOf } from "../state/constants.js";
-import { armAt, give, includes, lentConstant, put, slotCell, Spot, take } from "../state/location.js";
+import { armAt, give, includes, lentConstant, put, slotCell, Spot, take, takeSlot } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
 import { join } from "./texts.js";
@@ -76,8 +76,7 @@ function fill(machine: mut<Machine>, source: Source, account: mut<Account>, oper
     }
 }
 
-function close(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    operation: ClosureBuild): void {
+function close(machine: mut<Machine>, account: mut<Account>, code: Verified, operation: ClosureBuild): void {
     const count = operation.captures.count;
     if (count === 0) {
         give(machine, operation.result, plainCell(new FunctionValue(operation.body, null)));
@@ -87,21 +86,17 @@ function close(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     const environment = machine.memory.make(count);
     for (let position: uint32 = 0; position < count; position += 1) {
         const capture = code.body.rows.captures.at(code.body.rows.pool.at(operation.captures, position));
-        const cell = take(machine, source, account, code, capture.value);
-        if (cell === null) return;
+        const cell = takeSlot(machine, code, capture.value);
         machine.memory.write(environment, position, cell);
     }
     give(machine, operation.result, plainCell(new FunctionValue(operation.body, environment)));
 }
 
 // An owned value gets a cell of its own, so that the functions behind the interface can have a loan of it.
-function show(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    operation: InterfaceBuild): void {
+function show(machine: mut<Machine>, account: mut<Account>, code: Verified, operation: InterfaceBuild): void {
     const owner = operation.access.owned();
     if (owner && !account.takeObject(1)) return;
-    const cell = lentConstant(operation.value, operation.access)
-        ?? take(machine, source, account, code, operation.value);
-    if (cell === null) return;
+    const cell = takeSlot(machine, code, operation.value);
     if (owner) {
         const place = new CellPlace(machine.memory.make(1), 0);
         put(machine, account, place, cell);
@@ -149,8 +144,8 @@ export function build(machine: mut<Machine>, source: Source, account: mut<Accoun
     if (is<Begin>(operation)) begin(machine, source, account, operation);
     else if (is<ArrayBuild>(operation)) array(machine, source, account, code, operation);
     else if (is<ArrayFill>(operation)) fill(machine, source, account, operation);
-    else if (is<ClosureBuild>(operation)) close(machine, source, account, code, operation);
-    else if (is<InterfaceBuild>(operation)) show(machine, source, account, code, operation);
+    else if (is<ClosureBuild>(operation)) close(machine, account, code, operation);
+    else if (is<InterfaceBuild>(operation)) show(machine, account, code, operation);
     else if (is<Join>(operation)) join(machine, source, account, code, operation);
     else if (is<Quoted>(operation)) {
         const cell = quote(machine, source, account, operation);

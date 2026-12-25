@@ -198,7 +198,7 @@ export class Callers {
         this.graph.connect(bodies.closure(arrow.body), this.nodes.value(type));
         for (let position: uint32 = 0; position < arrow.captures.count; position += 1) {
             const value = rows.captures.at(rows.pool.at(arrow.captures, position)).value;
-            if (is<Id<Slot>>(value) && rows.slots.at(value).content.owned()) {
+            if (rows.slots.at(value).content.owned()) {
                 this.graph.connect(this.nodes.release(rows.slots.at(value).type), this.nodes.release(type));
             }
         }
