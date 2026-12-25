@@ -37,7 +37,7 @@ function ofOperator(scanner: Scanner): string | null {
 
 // Signs that are read as one token and have no meaning.
 function ofSign(scanner: Scanner, production: Production, expected: Expectation | null): string | null {
-    if (production === "Class" && expected === null && scanner.wordIs("#")) return "Write private before the name.";
+    if (expected === null) return production === "Class" && scanner.wordIs("#") ? "Write private before the name." : null;
     // A comparison needs a left operand. The end of a name or a type supplies none.
     if (production === "Parameters" || production === "Class" || production === "Interface" || production === "TypeAlias"
         || production === "ModuleList" || production === "Declaration") return null;
