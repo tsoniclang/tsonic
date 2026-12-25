@@ -76,7 +76,7 @@ A page teaches one feature. It starts with the simplest use, describes the compl
 
 ### Examples
 
-A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The checker uses these forms:
+A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The checker uses these forms:
 
 | Example | Check |
 | --- | --- |
