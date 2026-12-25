@@ -63,6 +63,33 @@ export function afternoon(): int32 {
 
 Numbers start at zero, booleans at `false` and types that include `null` at `null`. An array of such arrays starts with a separate array in each position. For any other element type, supply the values yourself. An array of size zero needs no starting value.
 
+## Change an element
+
+An assignment to an element of a `const` fails even when the size stays the same.
+
+```ts {file="edit.ts" refused="FIELD06"}
+export function shorterShift(): int32 {
+    const hours = [8, 8, 8];
+    hours[1] = 6;
+    return hours[1];
+}
+```
+
+```errors
+hours[1] = 6;
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
+```
+
+Here “field” means the element at position 1. Use `let` for a schedule you plan to update.
+
+```ts {file="edit.ts" call="shorterShift()" gives="6"}
+export function shorterShift(): int32 {
+    let hours = [8, 8, 8];
+    hours[1] = 6;
+    return hours[1];
+}
+```
+
 ## Read a position chosen at run time
 
 Use a `uint32` for an index. The first invalid position is the size of the array. A known index outside the array is a compiler error.
@@ -79,7 +106,7 @@ return shifts[3];
               ^ INDEX01 expected 3 found 3 The index is outside the collection bounds.
 ```
 
-Use `shifts[2]` for the night shift. If a caller supplies the index, the program checks it when it reads the element. An invalid position throws an error. There is no `undefined` result.
+In `expected 3 found 3`, the first number is the size of the array and the second is the index you supplied. The valid positions are 0, 1 and 2. Use `shifts[2]` for the night shift. If a caller supplies the index, the program checks it when it reads the element. An invalid position throws an error. There is no `undefined` result.
 
 ```ts {file="shift.ts" call="shift(3)" throws="The index is out of range"}
 export function shift(position: uint32): string {
@@ -106,6 +133,52 @@ The array owns its elements. Moving one out would leave a hole. Use `replace` to
 export function coverShift(): string {
     let drivers = ["Sam", "Jo", "Mei"];
     return replace(drivers[1], "Kim");
+}
+```
+
+## Keep the original measurements
+
+An array has one owner, even if each of its elements is a number. Giving the array a second name would require a copy. A fixed array allows neither an automatic copy nor `copy(sides)`.
+
+```ts {file="packing.ts" refused="BODY04"}
+export function boxedWidth(): int32 {
+    const sides = [30, 20, 10];
+    let box = sides;
+    box[1] += 2;
+    return box[1];
+}
+```
+
+```errors
+let box = sides;
+          ^ BODY04 expected ImplicitlyCopyable found int32[3] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+```
+
+If you are done with `sides`, write `let box = move(sides)`. That hands the array to `box`. You cannot read `sides` afterwards.
+
+If you need both arrays, make a second one from the elements. A parameter such as `cm: int32[3]` lets the function read the array without copying it. Reading each number copies that number into the new array.
+
+```ts {file="packing.ts" call="widths()" gives='"20 and 22"'}
+function dimensions(cm: int32[3]): int32[3] {
+    return [cm[0], cm[1], cm[2]];
+}
+
+export function widths(): string {
+    const sides = [30, 20, 10];
+    let box = dimensions(sides);
+    box[1] += 2;
+    return `${sides[1]} and ${box[1]}`;
+}
+```
+
+When you need a list, `[...sides]` copies the numbers into one. It always gives a list, even when the source has a fixed size.
+
+```ts {file="quote.ts" call="quote()" gives="4"}
+export function quote(): uint32 {
+    const sides = [30, 20, 10];
+    let measurements = [...sides];
+    measurements.add(2);
+    return measurements.count;
 }
 ```
 
