@@ -252,7 +252,7 @@ export class Layouts {
         return true;
     }
 
-    // The same for a function that has no body.
+    // The same for a declared function, whose type no value has to have.
     signature(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const types = headers.types();
         for (let slot: uint32 = 0; slot < types.parameterCount(type); slot += 1) this.include(headers, types.parameterType(type, slot));

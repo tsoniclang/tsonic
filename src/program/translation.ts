@@ -101,6 +101,13 @@ export class Source {
         demand.arrows.append(arrows);
         return lowered === null ? null : stored(headers, demand, this.declaration, move(lowered), reports);
     }
+
+    // The same for the body of a declared function, which has callers.
+    define(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
+        reports: mut<Reports>): List<Body> | null {
+        const bodies = this.translate(headers, demand, constants, reports);
+        return bodies !== null && demand.declares(headers, this.declaration, reports) ? move(bodies) : null;
+    }
 }
 
 // What a check adds to the headers. An attempt that came to a function without a result leaves nothing but its work.
