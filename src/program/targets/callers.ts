@@ -13,11 +13,14 @@ import type { Taken } from "../../core/storage/place.js";
 import { Release, type ReleaseStep } from "../../core/bodies/release.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
+import { appendRow, createList } from "../../platform/list.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
+import type { Entry } from "../rows/boundary.js";
 import { Operands } from "../rows/operands.js";
+import { Reach } from "./reach.js";
 import { Outside } from "./outside.js";
 import type { Program } from "../rows/program.js";
 import { TypeContents } from "../types/type-contents.js";
@@ -102,6 +105,27 @@ export class Callers {
             }
             this.released(program, bodies, code, body);
         }
+    }
+
+    // What one entry can invoke. A body must both be available from this entry and have a path of calls or releases.
+    invoked(program: Program, bodies: BodyList, entry: Entry): Uint32Vector {
+        let entries = createList<Entry>();
+        appendRow(entries, entry);
+        const available = new Reach(program, entries);
+        let included = zeros(bodies.count);
+        for (let i: uint32 = 0; i < available.bodies.count(); i += 1) included.replace(available.bodies.at(i), 1);
+        let calls = new Graph(this.graph.count());
+        for (let node: uint32 = 0; node < this.graph.count(); node += 1) {
+            if (node < bodies.count && included.at(node) === 0) continue;
+            for (let edge = this.graph.first(node); edge !== 0; edge = this.graph.next(edge)) {
+                calls.connect(this.graph.target(edge), node);
+            }
+        }
+        let marks = zeros(calls.count());
+        marks.replace(bodies.instance(entry.instance), 1);
+        calls.spread(marks);
+        marks.truncate(bodies.count);
+        return move(marks);
     }
 
     // Who can start a task.
