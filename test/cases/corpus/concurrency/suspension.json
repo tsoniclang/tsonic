@@ -53,8 +53,10 @@
         {
           "name": "loan-ends-before-wait",
           "library": true,
+          "turn": true,
           "source": [
-            "async function pause(): Task<int32> { return 2; }",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<int32> { await later(); return 2; }",
             "async function read(xs: int32[]): Task<int32> {",
             "    const x = xs[0];",
             "    const y = await pause();",
@@ -587,9 +589,11 @@
       "cases": [
         {
           "name": "temporary-waits-1",
+          "turn": true,
           "source": [
+            "import { later } from \"./turn\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
-            "async function w(): Task<int32> { return 1; }",
+            "async function w(): Task<int32> { await later(); return 1; }",
             "function two(a: C, b: int32): int32 { return b; }",
             "export async function f(): Task<int32> { return two(new C(), await w()); }"
           ],
