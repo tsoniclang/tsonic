@@ -32,7 +32,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
-| `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/CHAPTER` has packages that stand in for those of npm. | |
+| `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/SUBJECT/CHAPTER` has packages that stand in for those of npm. | |
 | `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
@@ -63,3 +63,20 @@ Equal generations do not prove that the output is right. A fault that both the c
 The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
 
 A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).
+
+## Handbook chapters
+
+`docs/handbook/README.md` orders all chapters and is the source of navigation for the web site. The handbook runner and project comparisons read every chapter below the subject folders. Each sample keeps its chapter path. The package inputs for the libraries chapter are `test/handbook/libraries/packages/express/index.js` and `test/handbook/libraries/packages/express/package.json`. The same folder limits apply to handbook chapters and tests.
+
+| Subject | Files |
+| --- | --- |
+| `start` | `docs/handbook/start/from-typescript.md`, `docs/handbook/start/install.md`, `docs/handbook/start/restrictions.md` |
+| `basics` | `docs/handbook/basics/modules.md`, `docs/handbook/basics/variables.md`, `docs/handbook/basics/numbers.md`, `docs/handbook/basics/text.md`, `docs/handbook/basics/regular-expressions.md`, `docs/handbook/basics/absence.md`, `docs/handbook/basics/functions.md`, `docs/handbook/basics/control.md`, `docs/handbook/basics/classes.md` |
+| `types` | `docs/handbook/types/records.md`, `docs/handbook/types/unions.md`, `docs/handbook/types/patterns.md`, `docs/handbook/types/interfaces.md`, `docs/handbook/types/generics.md`, `docs/handbook/types/hkt.md`, `docs/handbook/types/overloads.md`, `docs/handbook/types/operators.md` |
+| `compile-time` | `docs/handbook/compile-time/comptime.md`, `docs/handbook/compile-time/static.md`, `docs/handbook/compile-time/ast.md`, `docs/handbook/compile-time/code.md` |
+| `collections` | `docs/handbook/collections/arrays.md`, `docs/handbook/collections/lists.md`, `docs/handbook/collections/slices.md`, `docs/handbook/collections/maps.md` |
+| `ownership` | `docs/handbook/ownership/ownership.md`, `docs/handbook/ownership/copying.md`, `docs/handbook/ownership/places.md`, `docs/handbook/ownership/origins.md`, `docs/handbook/ownership/views.md`, `docs/handbook/ownership/partial.md`, `docs/handbook/ownership/closures.md` |
+| `resources` | `docs/handbook/resources/cleanup.md`, `docs/handbook/resources/finish.md`, `docs/handbook/resources/failure.md`, `docs/handbook/resources/shared.md`, `docs/handbook/resources/locks.md`, `docs/handbook/resources/threads.md` |
+| `suspension` | `docs/handbook/suspension/async.md`, `docs/handbook/suspension/sequences.md` |
+| `libraries` | `docs/handbook/libraries/packages.md`, `docs/handbook/libraries/external.md`, `docs/handbook/libraries/embedding.md` |
+| `reference` | `docs/handbook/reference/types.md`, `docs/handbook/reference/library.md`, `docs/handbook/reference/errors.md`, `docs/handbook/reference/targets.md` |
