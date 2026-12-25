@@ -140,7 +140,7 @@ function allowed(bindings: Bindings, first: uint32, reports: mut<Reports>): void
         const target = type ? bindings.typeTarget(node) : null;
         const value = type ? null : bindings.value(node);
         const asked = (is<CoreDeclaration>(target) && target.isComptimeOperation()) || (is<CoreDeclaration>(value) && asks(value));
-        if (asked || bindings.isAst(target, value)) reports.report(Finding.hinted(issueCODE04, tree.span(node), null, refused));
+        if (asked || bindings.isAst(value)) reports.report(Finding.hinted(issueCODE04, tree.span(node), null, refused));
         else if (!type && value === null) bindings.requireValue(node, reports);
         if (reports.stopped()) return;
     }

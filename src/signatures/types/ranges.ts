@@ -67,13 +67,11 @@ export class Ranges {
         written: WrittenRange, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const start = written.root.position;
-        const end = written.end;
         const direct = written.direct;
-        const self = written.self;
         const role = written.role;
         const pattern = written.pattern(syntax);
         const behind: uint32 = pattern === null ? 0 : syntax.subtreeEnd(pattern);
-        for (let after = end; after > start; after -= 1) {
+        for (let after = written.end; after > start; after -= 1) {
             if (pattern !== null && after === behind) after = pattern.position;
             const node = new Id<Node>(after - 1);
             const kind = syntax.production(node);
@@ -85,9 +83,11 @@ export class Ranges {
                     this.annotations.assign(node, types.wildcard());
                     continue;
                 }
+                const named = is<Identifier>(kind) && kind.role.same(typeNameRole);
+                const target = named ? bindings.typeTarget(node) : null;
+                if (named && target === null && bindings.inputSource(node) === null) continue;
                 const domain = this.annotations.inputDomain(types, input);
                 if (domain === null) throw new Error("Missing static domain");
-                const target = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.sourceType(node) : null;
                 const term = isStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
                 if (reports.stopped()) return false;
@@ -102,7 +102,7 @@ export class Ranges {
                 continue;
             }
             if ((is<Primitive>(kind) && kind.same(primitiveSelfType))) {
-                if (self !== null) this.annotations.assign(node, self);
+                if (written.self !== null) this.annotations.assign(node, written.self);
                 else if (!reports.report(Finding.plain(issueSIG09, syntax.span(node), null))) return false;
                 continue;
             }

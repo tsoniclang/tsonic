@@ -547,6 +547,7 @@ export class Resolver {
         const place = this.rows.language;
         if (place !== null) {
             this.reports.standIn(this.syntax.span(place));
+            // The embedded declarations are valid. The walk still observes the same stopping rule as a user file.
             if (!this.nodes(end, count)) return false;
         }
         return this.unknowns();

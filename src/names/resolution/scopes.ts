@@ -64,10 +64,9 @@ export class Bindings {
     }
 
     // Whether a name leads to `ast` of the language, also under another name.
-    isAst(type: TypeTarget | null, value: ValueBinding | null): boolean {
-        if (!this.declared.heads.ofLanguage(this.tree, type, value)) return false;
-        const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
-        return owner !== null && spelling(this.tree, this.nameNode(owner)) === astName;
+    isAst(value: ValueBinding | null): boolean {
+        const owner = firstSource(value);
+        return owner !== null && this.ofLanguage(owner) && spelling(this.tree, this.nameNode(owner)) === astName;
     }
 
     // The unit of the next text of `code` in the file `home`.
@@ -135,6 +134,7 @@ export class Bindings {
 
     count(): uint32 { return this.declared.rows.count(); }
 
+    // Only positions of the allocated declaration table can become ids, including in a computed text.
     declarationAt(position: uint32): DeclarationId {
         if (position >= this.count()) invalidRange("Invalid declaration");
         return new Id<Declaration>(position);
@@ -310,6 +310,7 @@ export class Bindings {
 
     pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }
 
+    // A qualified read has a row for the whole member. All other queries require an identifier in a value role.
     value(node: NodeId): ValueBinding | null {
         if (this.pointed(node)) return this.rows.values.at(node);
         const data = this.tree.production(node);

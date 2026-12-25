@@ -125,9 +125,9 @@ class Stars {
     }
 
     private name(this: mut<Stars>, file: uint32, text: string): void {
-        this.words.intern(text);
-        const word = this.words.lookup(text);
-        if (word === null) return;
+        // Each word stands on at least one admitted node. Losing one would remove a real export.
+        const word = this.words.intern(text);
+        if (word === null) throw new Error("Too many exported names");
         const prior = this.own.insert(file, word, 0);
         if (prior === null) appendRow(this.offers, new Offer(file, word, file, false, null));
     }
