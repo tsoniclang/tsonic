@@ -1,0 +1,219 @@
+{
+  "rules": [
+    {
+      "rule": "A failed name or import has just its own finding. A known type or a constant of a different domain cannot be an extent.",
+      "cases": [
+        {
+          "name": "array-type",
+          "library": true,
+          "source": ["type Bytes = uint8[Missing];"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 19, "end": 26}]
+        },
+        {
+          "name": "index-type",
+          "library": true,
+          "source": ["type Slot = Index<Missing>;"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 18, "end": 25}]
+        },
+        {
+          "name": "array-parameter",
+          "library": true,
+          "source": ["function visit(xs: uint8[Missing]): void {}"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 25, "end": 32}]
+        },
+        {
+          "name": "local-array",
+          "library": true,
+          "source": ["function visit(): void { let xs: uint8[Missing]; }"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 39, "end": 46}]
+        },
+        {
+          "name": "new-array",
+          "library": true,
+          "source": ["function visit(): void { const xs = new uint8[Missing](); }"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 46, "end": 53}]
+        },
+        {
+          "name": "type-of-class",
+          "library": true,
+          "source": ["class Box<T> {} function visit(x: Box<Missing>): void {}"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 38, "end": 45}]
+        },
+        {
+          "name": "type-of-interface",
+          "library": true,
+          "source": ["interface View<T> { read(): T; } function visit(x: View<Missing>): void {}"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 56, "end": 63}]
+        },
+        {
+          "name": "type-of-function",
+          "library": true,
+          "source": ["function width<T>(): uint32 { return 1; } function visit(): void { width<Missing>(); }"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 73, "end": 80}]
+        },
+        {
+          "name": "extent-of-class",
+          "library": true,
+          "source": ["class Box<N extends comptime<uint32>> {} function visit(x: Box<Missing>): void {}"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 63, "end": 70}]
+        },
+        {
+          "name": "extent-of-interface",
+          "library": true,
+          "source": ["interface View<N extends comptime<uint32>> { read(): uint32; } function visit(x: View<Missing>): void {}"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 86, "end": 93}]
+        },
+        {
+          "name": "extent-of-function",
+          "library": true,
+          "source": ["function width<N extends comptime<uint32>>(): uint32 { return N; } function visit(): void { width<Missing>(); }"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 98, "end": 105}]
+        },
+        {
+          "name": "switch-label",
+          "library": true,
+          "source": ["function visit(x: int32): void { switch (x) { case Missing: return; default: return; } }"],
+          "refused": [{"code": "BIND04", "at": "Missing", "start": 51, "end": 58}]
+        },
+        {
+          "name": "comptime-operand",
+          "library": true,
+          "source": ["function visit(): void { const n = comptime(Missing); }"],
+          "refused": [{"code": "BIND04", "at": "Missing", "start": 44, "end": 51}]
+        },
+        {
+          "name": "no-member",
+          "library": true,
+          "source": ["class Limits {} function visit(x: uint8[Limits.width]): void {}"],
+          "refused": [{"code": "BIND02", "at": "Limits.width", "start": 40, "end": 52, "related": [{"at": "Limits", "start": 6, "end": 12}]}]
+        },
+        {
+          "name": "unresolved-source",
+          "library": true,
+          "source": ["import { Limits } from \"./sizes\"; function visit(): void { for (const item of new uint8[Limits.width]()) {} }"],
+          "refused": [{"code": "LINK01", "at": "\"./sizes\"", "start": 23, "end": 32}]
+        },
+        {
+          "name": "unresolved-namespace",
+          "library": true,
+          "source": ["import * as Limits from \"./sizes\"; type Line = uint8[Limits.width];"],
+          "refused": [{"code": "LINK01", "at": "\"./sizes\"", "start": 24, "end": 33}]
+        },
+        {
+          "name": "type-as-size",
+          "library": true,
+          "source": ["type Known = int32; function visit(xs: uint8[Known]): void {}"],
+          "refused": [{"code": "KIND03", "at": "Known", "start": 45, "end": 50}]
+        },
+        {
+          "name": "scalar-as-size",
+          "library": true,
+          "source": ["type Bytes = uint8[int32];"],
+          "refused": [{"code": "KIND03", "at": "int32", "start": 19, "end": 24}]
+        },
+        {
+          "name": "wrong-domain",
+          "library": true,
+          "source": ["const width: int32 = 4; function visit(xs: uint8[width]): void {}"],
+          "refused": [{"code": "KIND03", "at": "width", "start": 49, "end": 54}]
+        },
+        {
+          "name": "class-as-source",
+          "library": true,
+          "source": ["class Limits { static readonly width: uint32 = 3; } export function run(): uint32 { const bytes = new uint8[Limits.width](); return bytes.slice(0).count; }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "Overloads keep their exported subset. Resolve defaults, decorators, member qualifications and operator bases by their declarations.",
+      "cases": [
+        {
+          "name": "two-exported-functions",
+          "library": true,
+          "source": ["function pick(x: string): string { return x; } export function pick(x: int32): int32 { return x; } export function pick(): int32 { return 9; } export function run(): int32 { return pick(3) + pick(); }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "unknown-bound",
+          "library": true,
+          "source": ["type Word<N extends Missing<uint32>> = uint32; function read(x: Word<size>): void {} const size: uint32 = 4;"],
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 20, "end": 27}, {"code": "BIND02", "at": "size", "start": 69, "end": 73}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "two-short-bindings",
+          "library": true,
+          "source": ["const { x, x = 1 } = { x: 2 };"],
+          "refused": [{"code": "BIND01", "at": "x", "start": 11, "end": 12, "related": [{"at": "x", "start": 8, "end": 9}]}]
+        },
+        {
+          "name": "duplicate-field",
+          "library": true,
+          "source": ["type Pair = { left: int32, left: string };"],
+          "refused": [{"code": "BIND01", "at": "left", "start": 27, "end": 31, "related": [{"at": "left", "start": 14, "end": 18}]}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "class-as-decorator",
+          "library": true,
+          "source": ["class Marker {} @Marker class Item {}"],
+          "refused": [{"code": "BIND05", "at": "Marker", "start": 17, "end": 23, "production": "Decorator", "related": [{"at": "Marker", "start": 6, "end": 12}]}]
+        },
+        {
+          "name": "unbound-constructor",
+          "library": true,
+          "source": ["function visit(): void { new missing.Widget(); }"],
+          "refused": [{"code": "BIND02", "at": "missing.Widget", "start": 29, "end": 43}]
+        },
+        {
+          "name": "unbound-application",
+          "library": true,
+          "source": ["function visit(x: missing.Box<(n: int32) => boolean>): void {}"],
+          "refused": [{"code": "BIND02", "at": "missing.Box", "start": 18, "end": 29}]
+        },
+        {
+          "name": "type-as-namespace",
+          "library": true,
+          "source": ["type Record = { value: int32.Missing };"],
+          "refused": [{"code": "BIND02", "at": "int32.Missing", "start": 23, "end": 36}]
+        },
+        {
+          "name": "scalar-as-operator-table",
+          "library": true,
+          "source": ["class Money { static [int32.add](x: Money): Money { return x; } }"],
+          "refused": [{"code": "OP01", "at": "int32", "start": 22, "end": 27}]
+        },
+        {
+          "name": "absent-operator-table",
+          "library": true,
+          "source": ["class Money { static [missing.add](x: Money): Money { return x; } }"],
+          "refused": [{"code": "BIND04", "at": "missing", "start": 22, "end": 29}]
+        },
+        {
+          "name": "default-takes-an-application",
+          "library": true,
+          "source": ["type Identity<T> = T; type Item<A, B = Identity<A>> = B; export function run(): int32 { const x: Item<int32> = 11; return x; }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 11}]
+        },
+        {
+          "name": "method-hides-class-binder",
+          "library": true,
+          "source": ["class Printer<B> { constructor() {} private write<B>(x: B): int32 { return code<(x: B) => int32>({ text: \"(x: B) => x + 1\", types: [] })(x); } print(x: int32): int32 { return this.write(x); } } export function run(): int32 { return new Printer<boolean>().print(7); }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 8}]
+        },
+        {
+          "name": "grouped-type-in-pattern",
+          "library": true,
+          "source": ["class Box<T> { constructor() {} } function matches(x: Box<int32> | null): boolean { return is<Box<(int32)>>(x); } export function run(): boolean { return matches(new Box<int32>()) && !matches(null); }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": true}]
+        }
+      ]
+    }
+  ]
+}
