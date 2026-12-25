@@ -164,6 +164,8 @@ The following checks are independent. An accepted source by itself proves that t
 
 **Cases for a missing branch.** Check the outcome and the specific arm separately. A refusal includes the code and the exact location. A call observes the effect, such as the remaining elements and removed value, independent copies after a list grows, the selected field and its neighbours, or a loop step that fails when a suspended generator is closed. A count for a whole function gives no evidence about which arm ran.
 
+For syntax, lower the diagnostic limit where a lexical error interrupts a declaration, statement, type or module list. Check the exact first bad token, the absence of a second finding for the tail of the same item and the presence of an independent error in the next declaration. Exercise a declaration without a body at end of input.
+
 For forwarding through an ambient module, vary which package comes first. Distinguish a declaration in the file, an actual dependency on the ambient export and a cycle of names. An incomplete module has its syntax finding without a second finding for a missing member. Test a duplicate binding with a lower diagnostic limit.
 
 For the interpreter, test the null member of an unlisted element of a filled array. To test the storage for a type description, read its fields, union members or constructor inputs inside the request and return a value that can be a constant. Lower the byte limit on these same programs.
@@ -290,6 +292,9 @@ A group has a file for each subject. In particular, give these questions their o
 | `modules/classes/loans.json` | a loan in the result of a handle method |
 | `modules/classes/conditions.json` | conditions for comparing and sending handles |
 | `modules/classes/arguments.json` | arguments of a class provided by a library |
+| `syntax/declarations.json` | required parts of declarations, type signatures and module lists |
+| `syntax/diagnostic-limits.json` | a lexical error with and without the allowance for its diagnostic |
+| `syntax/statements.json` | missing tokens and reserved bindings in statements |
 | `syntax/import-aliases.json` | aliases formed from names that are also keywords |
 | `unions/disjunctions.json` | both branches of a disjunction of presence tests |
 
