@@ -23,22 +23,27 @@ function below(storage: mut<Storage>, type: TypeId, position: uint32, seen: Type
 }
 
 // The cells of the loans that can be in a place somewhere inside of a region.
-function spots(storage: mut<Storage>, region: RegionId): IdList<Region> {
-    let result = new IdList<Region>();
+function gather(storage: mut<Storage>, region: RegionId, result: mut<IdList<Region>>): void {
+    const first = result.count();
     const seen = storage.typeOf(region);
     const base = storage.regions.base(region);
     const type = storage.typeOf(base);
     if (type === null || storage.holder(base) !== null) {
         result.append(storage.cell(base));
-        return move(result);
+        return;
     }
     for (let position: uint32 = 0; position < storage.evidence.loanCount(type); position += 1) {
         if (!below(storage, type, position, seen)) continue;
         const cell = storage.position(base, type, position);
         // Positions with one cell follow each other.
-        if (result.count() === 0 || !result.at(result.count() - 1).same(cell)) result.append(cell);
+        if (result.count() === first || !result.at(result.count() - 1).same(cell)) result.append(cell);
     }
     storage.work += storage.evidence.loanCount(type);
+}
+
+function spots(storage: mut<Storage>, region: RegionId): IdList<Region> {
+    let result = new IdList<Region>();
+    gather(storage, region, result);
     return move(result);
 }
 
@@ -62,11 +67,9 @@ export class Cells {
 }
 
 // The cells of the loan that a place is itself.
-export function loanCells(storage: mut<Storage>, region: RegionId): IdList<Region> {
-    if (storage.loose(region)) return spots(storage, region);
-    let result = new IdList<Region>();
-    result.append(storage.cell(region));
-    return move(result);
+export function loanCells(storage: mut<Storage>, region: RegionId, result: mut<IdList<Region>>): void {
+    if (storage.loose(region)) gather(storage, region, result);
+    else result.append(storage.cell(region));
 }
 
 // The cells of a loan position in a value of this type.

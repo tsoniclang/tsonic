@@ -11,16 +11,17 @@ import type { OperationRow } from "../../core/operations/operation.js";
 import { Origin, roleClosing } from "../../core/storage/origin.js";
 import type { Parts } from "../../core/operations/parts.js";
 import { CaptureSlot, isResult, isTemporary, Slot, type SlotId } from "../../core/storage/slot.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { dutyNothing } from "./evidence.js";
 import type { Subject, SubjectId, Subjects } from "./subjects.js";
 
 // The slots of each scope. None of this depends on the path.
 export class Scopes {
     // All slots, and those with a release. Both in the order of release.
-    private slots: List<IdList<Subject>>;
-    private owners: List<IdList<Subject>>;
+    private slots: IdList<Subject>;
+    private ends: Uint32Vector;
+    private owners: IdList<Subject>;
+    private ownerEnds: Uint32Vector;
     // The position of each slot among all slots of its scope.
     private ranks: Uint32Vector;
     // One more than the `Scope` operation of each scope, or zero for the root.
@@ -32,18 +33,39 @@ export class Scopes {
 
     constructor(body: Body, subjects: Subjects) {
         const scopes = body.rows.scopes.count();
-        this.slots = createList<IdList<Subject>>();
-        this.owners = createList<IdList<Subject>>();
+        this.slots = new IdList<Subject>();
+        this.ends = zeros(scopes);
+        this.owners = new IdList<Subject>();
+        this.ownerEnds = new Uint32Vector(scopes);
         this.operations = zeros(scopes);
         this.ranks = zeros(body.rows.slots.count());
         this.fillers = zeros(body.rows.slots.count());
         this.builds = false;
+        // Start each run at its first slot. Each insertion advances it to the next free position.
+        for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+            const id = new Id<Slot>(position);
+            const scope = body.rows.slots.at(id).scope.position;
+            this.ends.replace(scope, this.ends.at(scope) + 1);
+            this.slots.append(subjects.slot(id));
+        }
+        let first: uint32 = 0;
         for (let scope: uint32 = 0; scope < scopes; scope += 1) {
-            appendRow(this.slots, new IdList<Subject>());
-            appendRow(this.owners, new IdList<Subject>());
+            const count = this.ends.at(scope);
+            this.ends.replace(scope, first);
+            first += count;
         }
         this.temporaries(body, subjects);
         this.named(body, subjects);
+        for (let scope: uint32 = 0; scope < scopes; scope += 1) {
+            const start = before(this.ends, scope);
+            for (let at = start; at < this.ends.at(scope); at += 1) {
+                const subject = this.slots.at(at);
+                this.ranks.replace(subject.position, at - start);
+                if (subjects.duty(subject).same(dutyNothing)) continue;
+                if (!is<CaptureSlot>(body.rows.slots.at(new Id<Slot>(subject.position)).role)) this.owners.append(subject);
+            }
+            this.ownerEnds.append(this.owners.count());
+        }
     }
 
     // The last fill of a slot is the first one seen here. Its operation also gives the release order of temporaries.
@@ -70,7 +92,6 @@ export class Scopes {
         const known = body.rows.slots.at(slot);
         if (!isTemporary(known)) return;
         this.list(known.scope, subjects.slot(slot));
-        this.own(body, slot, subjects);
     }
 
     // The one that was declared last comes first.
@@ -81,23 +102,19 @@ export class Scopes {
             // A temporary that nothing fills holds nothing.
             if (isTemporary(slot) && this.fillers.at(id.position) !== 0) continue;
             this.list(slot.scope, subjects.slot(id));
-            this.own(body, id, subjects);
         }
     }
 
     private list(this: mut<Scopes>, scope: ScopeId, slot: SubjectId): void {
-        this.ranks.replace(slot.position, rowAt(this.slots, scope.position).count());
-        appendTo(this.slots, scope, slot);
+        const at = this.ends.at(scope.position);
+        this.slots.replace(at, slot);
+        this.ends.replace(scope.position, at + 1);
     }
 
-    private own(this: mut<Scopes>, body: Body, id: SlotId, subjects: Subjects): void {
-        const subject = subjects.slot(id);
-        if (subjects.duty(subject).same(dutyNothing) || is<CaptureSlot>(body.rows.slots.at(id).role)) return;
-        appendTo(this.owners, body.rows.slots.at(id).scope, subject);
-    }
-
-    all(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.slots, scope.position); }
-    owning(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.owners, scope.position); }
+    count(scope: ScopeId): uint32 { return this.ends.at(scope.position) - before(this.ends, scope.position); }
+    at(scope: ScopeId, rank: uint32): SubjectId { return this.slots.at(before(this.ends, scope.position) + rank); }
+    ownerCount(scope: ScopeId): uint32 { return this.ownerEnds.at(scope.position) - before(this.ownerEnds, scope.position); }
+    owner(scope: ScopeId, rank: uint32): SubjectId { return this.owners.at(before(this.ownerEnds, scope.position) + rank); }
 
     rank(slot: SlotId): uint32 { return this.ranks.at(slot.position); }
 
@@ -120,7 +137,4 @@ export class Scopes {
     }
 }
 
-function appendTo(lists: mut<List<IdList<Subject>>>, scope: ScopeId, subject: SubjectId): void {
-    let list: mut<IdList<Subject>> = editRow(lists, scope.position);
-    list.append(subject);
-}
+function before(ends: Uint32Vector, scope: uint32): uint32 { return scope === 0 ? 0 : ends.at(scope - 1); }

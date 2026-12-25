@@ -1,4 +1,4 @@
-import type { IdList } from "../../base/identity/list.js";
+import { IdList } from "../../base/identity/list.js";
 import { noMembers } from "../../base/identity/sets.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { SlotId } from "../../core/storage/slot.js";
@@ -24,8 +24,10 @@ class Goal implements ImplicitlyCopyable {
 
 // A write into a filled loan goes through the loan, so this one installs the first loan.
 export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
+    let cells = new IdList<Region>();
     for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-        const cells = loanCells(ledger.storage, rowAt(reach.ends, position).region);
+        cells.clear();
+        loanCells(ledger.storage, rowAt(reach.ends, position).region, cells);
         for (let next: uint32 = 0; next < cells.count(); next += 1) {
             const support = ledger.supportOf(held, cells.at(next));
             if (ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
@@ -62,9 +64,11 @@ export function install(ledger: mut<Ledger>, held: mut<Lending>, loans: List<Sup
 }
 
 // The value goes to the slot of a result.
-export function fill(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, result: SlotId): void {
+export function fill(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, result: SlotId, cells: mut<IdList<Region>>): void {
     const region = ledger.storage.slot(result);
-    const cells = ledger.storage.ofSlot(result);
+    const row = ledger.body.rows.slots.at(result);
+    cells.clear();
+    ledger.storage.gather(region, row.type, row.content.owned(), cells);
     put(ledger, held, loans, cells, new Goal(new Reached(region, by(noMembers<Region>())), true));
 }
 

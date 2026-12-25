@@ -1,4 +1,5 @@
 import { Id } from "../../base/identity/id.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../operations/build.js";
 import type { BodyRows } from "./body.js";
@@ -6,15 +7,15 @@ import { Call, ValueTarget } from "../operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
 import { Advance, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
-import type { Operation } from "../operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../operations/parts.js";
 import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "../storage/place.js";
 import type { Run } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import { Split } from "../operations/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, type Write } from "../operations/transfer.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 
 // A slot that an operation reads. `fixed` is true if only the loan in the slot matters and not what it refers to.
 // `taken` is true if the operation takes the value over, so the slot is empty afterwards.
@@ -142,7 +143,11 @@ export class Inputs {
     }
 
     read(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
-        this.rows = createList<SlotInput>();
+        while (this.count() !== 0) popRow(this.rows);
+        this.append(body, operation);
+    }
+
+    append(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
         if (is<Transfer>(operation)) this.transfer(body, operation);
         else if (is<Compute>(operation)) this.compute(body, operation);
         else if (is<Build>(operation)) this.build(body, operation);
@@ -152,6 +157,42 @@ export class Inputs {
         }
         else if (is<Call>(operation)) this.call(body, operation);
         else this.control(body, operation);
+    }
+}
+
+// A read-only run of inputs in evaluation order. Repeated slots are distinct inputs.
+export class InputRun {
+    private readonly rows: borrow<Inputs, rows>;
+    private readonly first: uint32;
+    private readonly size: uint32;
+
+    constructor(rows: Inputs, first: uint32, end: uint32) {
+        this.rows = rows;
+        this.first = first;
+        this.size = end - first;
+    }
+
+    count(): uint32 { return this.size; }
+    at(position: uint32): SlotInput { return this.rows.at(this.first + position); }
+}
+
+// One reading of the operations for all the rules of a walk.
+export class OperationInputs {
+    private rows: Inputs;
+    private ends: Uint32Vector;
+
+    constructor(body: BodyRows) {
+        this.rows = new Inputs();
+        this.ends = new Uint32Vector(body.operations.count());
+        for (let position: uint32 = 0; position < body.operations.count(); position += 1) {
+            this.rows.append(body, body.operations.at(new Id<OperationRow>(position)).operation);
+            this.ends.append(this.rows.count());
+        }
+    }
+
+    of(operation: OperationId): origins<InputRun, this> {
+        const first: uint32 = operation.position === 0 ? 0 : this.ends.at(operation.position - 1);
+        return new InputRun(this.rows, first, this.ends.at(operation.position));
     }
 }
 

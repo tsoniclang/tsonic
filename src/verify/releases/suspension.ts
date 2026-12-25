@@ -6,7 +6,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { Inputs, resultOf, returnedTo, partSlots } from "../../core/bodies/inputs.js";
+import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Parts } from "../../core/operations/parts.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -177,7 +177,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private chains: Chains;
     survivors: Survivors;
     journal: Journal;
-    private inputs: Inputs;
+    private readonly inputs: borrow<OperationInputs, course>;
     // The slots that had a value when the log of the facts had the length `followed`, each once.
     private held: IdList<Slot>;
     private listed: Uint32Vector;
@@ -197,7 +197,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.chains = new Chains();
         this.survivors = new Survivors(course.body);
         this.journal = new Journal();
-        this.inputs = new Inputs();
+        this.inputs = course.inputs;
         this.held = new IdList<Slot>();
         this.listed = new Uint32Vector(count);
         this.followed = 0;
@@ -254,13 +254,13 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
 
     take(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
-        this.inputs.read(this.body.rows, row);
-        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
-            const slot = this.inputs.at(position).slot;
+        const inputs = this.inputs.of(operation);
+        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
+            const slot = inputs.at(position).slot;
             this.use(facts, slot, operation);
         }
-        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
-            const input = this.inputs.at(position);
+        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
+            const input = inputs.at(position);
             if (input.taken) facts.set(input.slot, null);
         }
         const written = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : null;
@@ -369,9 +369,9 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     }
 
     forget(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
-        const count = this.records.scopes.all(scope).count();
+        const count = this.records.scopes.count(scope);
         for (let position: uint32 = 0; position < count; position += 1) {
-            facts.set(new Id<Slot>(this.records.scopes.all(scope).at(position).position), null);
+            facts.set(new Id<Slot>(this.records.scopes.at(scope, position).position), null);
         }
         return this.charge(operation, count, reports);
     }

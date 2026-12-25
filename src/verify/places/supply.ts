@@ -3,7 +3,7 @@ import { noMembers } from "../../base/identity/sets.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, type Call } from "../../core/operations/call.js";
 import { Advance, Await } from "../../core/operations/control.js";
-import { type Inputs, resultOf } from "../../core/bodies/inputs.js";
+import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region } from "../../flow/regions.js";
@@ -24,7 +24,7 @@ export function join(ledger: mut<Ledger>, loans: mut<List<SupportId>>, position:
 }
 
 // All loans of what the operation takes over can be anywhere in the result.
-export function pooled(ledger: mut<Ledger>, held: Lending, inputs: Inputs, row: Operation, loans: mut<List<SupportId>>): void {
+export function pooled(ledger: mut<Ledger>, held: Lending, inputs: InputRun, row: Operation, loans: mut<List<SupportId>>): void {
     if (!is<ArrayBuild | ClosureBuild | InterfaceBuild | Widen>(row)) {
         // A new object, a new text, an AST and zero values have no loan. What a task or a sequence gives was checked where it came from.
         if (resultOf(row) === null || is<Begin | ArrayFill | Join | Quoted | Await | Advance>(row)) return;

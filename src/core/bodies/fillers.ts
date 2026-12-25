@@ -3,7 +3,7 @@ import type { IdList } from "../../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { BodyRows } from "./body.js";
-import { type Inputs, partSlots, resultOf } from "./inputs.js";
+import { type InputRun, partSlots, resultOf } from "./inputs.js";
 import type { Operation, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { type Place, type PlaceId, type Step, TargetStep } from "../storage/place.js";
@@ -110,7 +110,7 @@ export class Fillers {
 
     // Finds the places that somebody else can change from this operation on, because a loan for change of them begins: a new one
     // that does not wait, one that the operation takes, and one that it writes through.
-    begins(operation: Operation, inputs: Inputs, places: mut<IdList<Place>>): void {
+    begins(operation: Operation, inputs: InputRun, places: mut<IdList<Place>>): void {
         places.clear();
         if (is<Borrow>(operation) && operation.access.mutable() && !this.waits(operation.result)) this.add(operation.place, places);
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {

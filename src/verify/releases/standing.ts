@@ -6,7 +6,7 @@ import type { Body } from "../../core/bodies/body.js";
 import type { ScopeId, ScopeMark } from "../../core/storage/marks.js";
 import { type Slot, type SlotId } from "../../core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { dutyFinish, dutyNothing } from "../state/evidence.js";
 import { needOf, stateOf } from "../obligations/holdings.js";
 import { type ListId, type ListRow, noReleases } from "../places/lists.js";
@@ -73,6 +73,8 @@ export class Standing {
     // What each slot contributed the last time, and one if it is pending.
     private pieces: IdList<ListRow>;
     private asked: Uint32Vector;
+    // One more than the chain for each scope, or zero until its first pending owner.
+    private numbers: Uint32Vector;
     private chains: List<Chain>;
     // The length of the log of the facts when it was read the last time.
     private seen: uint32;
@@ -82,14 +84,14 @@ export class Standing {
         this.ranks = zeros(slots);
         this.pieces = new IdList<ListRow>();
         this.asked = zeros(slots);
+        this.numbers = zeros(body.rows.scopes.count());
         this.chains = createList<Chain>();
         this.seen = 0;
         for (let slot: uint32 = 0; slot < slots; slot += 1) this.pieces.append(noReleases());
         for (let position: uint32 = 0; position < body.rows.scopes.count(); position += 1) {
-            appendRow(this.chains, new Chain());
-            const count = scopes.owning(new Id<ScopeMark>(position)).count();
+            const count = scopes.ownerCount(new Id<ScopeMark>(position));
             for (let rank: uint32 = 0; rank < count; rank += 1) {
-                this.ranks.replace(scopes.owning(new Id<ScopeMark>(position)).at(rank).position, rank + 1);
+                this.ranks.replace(scopes.owner(new Id<ScopeMark>(position), rank).position, rank + 1);
             }
         }
     }
@@ -98,7 +100,11 @@ export class Standing {
         const rank = this.ranks.at(slot.position);
         if (rank === 0 || this.asked.at(slot.position) !== 0) return;
         this.asked.replace(slot.position, 1);
-        let chain: mut<Chain> = editRow(this.chains, scope.position);
+        if (this.numbers.at(scope.position) === 0) {
+            appendRow(this.chains, new Chain());
+            this.numbers.replace(scope.position, rowCount(this.chains));
+        }
+        let chain: mut<Chain> = editRow(this.chains, this.numbers.at(scope.position) - 1);
         chain.pending.append(rank - 1);
     }
 
@@ -130,14 +136,16 @@ export class Standing {
         this.follow(records, held);
         if (call.late(records)) return this.undelivered(records, held, call);
         const scope = call.scope;
-        const looked = sorted(rowAt(this.chains, scope.position).pending);
-        let chain: mut<Chain> = editRow(this.chains, scope.position);
+        const number = this.numbers.at(scope.position);
+        if (number === 0) return noReleases();
+        const looked = sorted(rowAt(this.chains, number - 1).pending);
+        let chain: mut<Chain> = editRow(this.chains, number - 1);
         chain.pending.clear();
         // One more than the last position with another contribution.
         let end: uint32 = 0;
         for (let position: uint32 = 0; position < looked.count(); position += 1) {
             const rank = looked.at(position);
-            const subject = records.scopes.owning(scope).at(rank);
+            const subject = records.scopes.owner(scope, rank);
             const own = this.look(records, held, subject, call);
             if (own === null) return null;
             if (own.same(this.pieces.at(subject.position))) continue;
@@ -145,12 +153,12 @@ export class Standing {
             end = rank + 1;
         }
         if (end !== 0 && !this.rebuild(records, looked, end, call)) return null;
-        return rowAt(this.chains, scope.position).whole();
+        return rowAt(this.chains, number - 1).whole();
     }
 
     // Makes the lists before this position again. Both lists of positions begin with the first one in the order of release.
     private rebuild(this: mut<Standing>, records: mut<Records>, looked: Uint32Vector, end: uint32, call: mut<Request>): boolean {
-        let chain: mut<Chain> = editRow(this.chains, call.scope.position);
+        let chain: mut<Chain> = editRow(this.chains, this.numbers.at(call.scope.position) - 1);
         const old = chain.cut(end);
         let list = chain.whole();
         let first = old.count();
@@ -164,7 +172,7 @@ export class Standing {
             if (other === next) second -= 1;
             if (next > end) continue;
             const rank = next - 1;
-            const subject = records.scopes.owning(call.scope).at(rank);
+            const subject = records.scopes.owner(call.scope, rank);
             const piece = this.pieces.at(subject.position);
             if (piece.same(noReleases())) continue;
             list = records.lists.append(piece, list);

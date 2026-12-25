@@ -4,7 +4,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Await, Start } from "../../core/operations/control.js";
 import { type Edge, wayCompleted } from "../../core/bodies/edge.js";
-import { Inputs, resultOf } from "../../core/bodies/inputs.js";
+import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { InputSlot, isLoop, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Pin, Write } from "../../core/operations/transfer.js";
@@ -70,7 +70,7 @@ function ofInput(ledger: Ledger, root: SlotId, code: DiagnosticCode): string | n
 }
 
 // Whether the operation reads this slot.
-function reads(inputs: Inputs, value: SlotId): boolean {
+function reads(inputs: InputRun, value: SlotId): boolean {
     for (let position: uint32 = 0; position < inputs.count(); position += 1) {
         if (inputs.at(position).slot.same(value)) return true;
     }
@@ -81,11 +81,10 @@ function reads(inputs: Inputs, value: SlotId): boolean {
 function arrives(ledger: Ledger, by: OperationId, user: OperationId): boolean {
     const rows: borrow<BodyRows> = ledger.body.rows;
     let value = resultOf(rows.operations.at(by).operation);
-    let inputs = new Inputs();
     for (let next = by.position + 1; next <= user.position && value !== null; next += 1) {
-        const operation = rows.operations.at(new Id<OperationRow>(next)).operation;
-        inputs.read(rows, operation);
-        if (!reads(inputs, value)) continue;
+        const id = new Id<OperationRow>(next);
+        const operation = rows.operations.at(id).operation;
+        if (!reads(ledger.inputs.of(id), value)) continue;
         if (next === user.position) return true;
         const result = resultOf(operation);
         value = result !== null && !ledger.storage.bare(result) ? result : null;

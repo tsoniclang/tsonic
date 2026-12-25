@@ -8,15 +8,14 @@ import { rootScope, type ScopeId, type ScopeMark } from "../../core/storage/mark
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region } from "../../flow/regions.js";
-import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt } from "../../platform/list.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Ledger } from "../places/access.js";
 import { Blame } from "./blame.js";
 import type { Course } from "../effects/course.js";
 import type { Evidence } from "../state/evidence.js";
 import { givenBy, returnOf, Returns } from "../state/returns.js";
 import type { Scopes } from "../state/scopes.js";
-import type { Subject } from "../state/subjects.js";
 import type { Lending } from "../state/supports.js";
 
 // Whether the release of a slot can use a loan. Only a function or an interface value itself knows what it owns.
@@ -27,16 +26,6 @@ function cleans(slot: Slot, evidence: Evidence): boolean {
         if (loan.cleanup || loan.access.owned()) return true;
     }
     return false;
-}
-
-// Those of the slots whose release can use a loan.
-function cleaning(body: Body, evidence: Evidence, slots: IdList<Subject>): IdList<Slot> {
-    let result = new IdList<Slot>();
-    for (let position: uint32 = 0; position < slots.count(); position += 1) {
-        const slot = new Id<Slot>(slots.at(position).position);
-        if (cleans(body.rows.slots.at(slot), evidence)) result.append(slot);
-    }
-    return move(result);
 }
 
 function guards(body: Body): boolean {
@@ -51,8 +40,8 @@ export class Closing {
     private readonly body: borrow<Body, course>;
     private readonly scopes: borrow<Scopes, scopes>;
     // The slots of each scope whose release uses loans, in the order of release.
-    private hooks: List<IdList<Slot>>;
-    private hooked: boolean;
+    private hooks: IdList<Slot>;
+    private ends: Uint32Vector;
     // Something can happen between a return and the end of the body. Then the return that waits is known.
     private readonly guarded: boolean;
     private waiting: Returns;
@@ -61,31 +50,36 @@ export class Closing {
         const body: borrow<Body> = course.body;
         this.body = body;
         this.scopes = scopes;
-        this.hooks = createList<IdList<Slot>>();
-        this.hooked = false;
+        this.hooks = new IdList<Slot>();
+        this.ends = new Uint32Vector(body.rows.scopes.count());
         this.guarded = guards(body);
         this.waiting = new Returns(body);
         for (let position: uint32 = 0; position < body.rows.scopes.count(); position += 1) {
-            const found = cleaning(body, course.evidence, scopes.all(new Id<ScopeMark>(position)));
-            if (found.count() !== 0) this.hooked = true;
-            appendRow(this.hooks, move(found));
+            const scope = new Id<ScopeMark>(position);
+            const count = scopes.count(scope);
+            for (let rank: uint32 = 0; rank < count; rank += 1) {
+                const slot = new Id<Slot>(scopes.at(scope, rank).position);
+                if (cleans(body.rows.slots.at(slot), course.evidence)) this.hooks.append(slot);
+            }
+            this.ends.append(this.hooks.count());
         }
     }
 
     // Whether an edge out of a scope can use a loan.
-    asked(): boolean { return this.guarded || this.hooked; }
+    asked(): boolean { return this.guarded || this.hooks.count() !== 0; }
 
     // The slots end one after the other. The hook of an owner is the last use of its loans. False if no hook uses one.
     leave(ledger: mut<Ledger>, blame: mut<Blame>, held: Lending, scope: ScopeId, edge: Edge): boolean {
         // The caller owns this one.
         const result = givenBy(this.body, edge);
         if (this.guarded && result !== null && scope.same(rootScope())) blame.waited(ledger, held, result, edge.operation);
-        if (!this.hooked) return false;
+        if (this.hooks.count() === 0) return false;
         blame.endings.leave(scope, edge);
-        const count = rowAt(this.hooks, scope.position).count();
-        ledger.work += count;
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const slot = rowAt(this.hooks, scope.position).at(position);
+        const first: uint32 = scope.position === 0 ? 0 : this.ends.at(scope.position - 1);
+        const end = this.ends.at(scope.position);
+        ledger.work += end - first;
+        for (let position = first; position < end; position += 1) {
+            const slot = this.hooks.at(position);
             if (result !== null && slot.same(result)) continue;
             blame.endings.until(this.scopes.rank(slot));
             const region = ledger.storage.slot(slot);
@@ -142,9 +136,9 @@ export class Closing {
 
     // The slots of the scope hold nothing any more.
     empty(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId): void {
-        const count = this.scopes.all(scope).count();
+        const count = this.scopes.count(scope);
         for (let position: uint32 = 0; position < count; position += 1) {
-            const slot = this.scopes.all(scope).at(position).position;
+            const slot = this.scopes.at(scope, position).position;
             ledger.work += 1;
             for (let cell = ledger.storage.first(slot); cell !== null; cell = ledger.storage.after(cell)) {
                 held.set(cell, null);

@@ -10,7 +10,7 @@ import type { Compute } from "../core/operations/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/storage/constant.js";
 import type { Control } from "../core/operations/control.js";
 import { Fillers } from "../core/bodies/fillers.js";
-import { type Inputs, resultOf } from "../core/bodies/inputs.js";
+import { InputRun, type Inputs, resultOf } from "../core/bodies/inputs.js";
 import type { Operation } from "../core/operations/operation.js";
 import type { Parts } from "../core/operations/parts.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/storage/place.js";
@@ -150,7 +150,9 @@ export class Members {
     }
 
     // Finds the places whose loans begin at the operation.
-    begins(this: mut<Members>, operation: Operation, inputs: Inputs): void { this.fillers.begins(operation, inputs, this.begun); }
+    begins(this: mut<Members>, operation: Operation, inputs: Inputs): void {
+        this.fillers.begins(operation, new InputRun(inputs, 0, inputs.count()), this.begun);
+    }
 
     // Ends the entries of the places that the operation changes, and of those that somebody else can change from here on.
     change<Q extends Question>(this: mut<Members>, question: mut<Q>, operation: Operation, reports: mut<Reports>): void {

@@ -5,7 +5,7 @@ import type { Body } from "../../core/bodies/body.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
 import { type Build, ClosureBuild } from "../../core/operations/build.js";
 import type { Compute } from "../../core/operations/compute.js";
-import { Inputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
+import { type InputRun, type OperationInputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
 import type { PlaceId } from "../../core/storage/place.js";
@@ -41,7 +41,7 @@ export class Quiet {
     private operations: Uint32Vector;
 
     // `asked` is false if nobody asks which loans hold when an operation fails.
-    constructor(body: Body, evidence: Evidence, fallible: Fallible, spares: Spares, asked: boolean) {
+    constructor(body: Body, evidence: Evidence, fallible: Fallible, spares: Spares, asked: boolean, inputs: OperationInputs) {
         this.slots = new Uint32Vector(body.rows.slots.count());
         this.operations = new Uint32Vector(body.rows.operations.count());
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
@@ -54,12 +54,11 @@ export class Quiet {
             else if (is<Pin>(operation)) this.lend(body, operation.place);
             else if (is<Copy>(operation) && spares.watches(operation.result)) this.lend(body, operation.place);
         }
-        let inputs = new Inputs();
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
             const id = new Id<OperationRow>(row);
             const operation = body.rows.operations.at(id).operation;
             const failing = asked && (fails(operation) || fallible.at(null, id));
-            const quiet = !failing && this.apart(body, operation, inputs);
+            const quiet = !failing && this.apart(body, operation, inputs.of(id));
             this.operations.append(quiet ? 1 : 0);
         }
     }
@@ -78,11 +77,10 @@ export class Quiet {
         return true;
     }
 
-    private apart(body: Body, operation: Operation, inputs: mut<Inputs>): boolean {
+    private apart(body: Body, operation: Operation, inputs: InputRun): boolean {
         if (is<ClosureBuild>(operation) || !is<Copy | Move | Write | Compute | Build | Parts>(operation)) return false;
         const result = resultOf(operation);
         if (result !== null && this.slots.at(result.position) === 0) return false;
-        inputs.read(body.rows, operation);
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
             if (this.slots.at(inputs.at(position).slot.position) === 0) return false;
         }

@@ -4,6 +4,8 @@ import { noMembers, type SetId } from "../../base/identity/sets.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
+import type { OperationInputs } from "../../core/bodies/inputs.js";
+import type { Course } from "../effects/course.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -11,7 +13,7 @@ import { ArmStep, ElementStep, EntryStep, FieldStep, type Place, type PlaceId, S
 import { InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId, Regions } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { meet, relays } from "../state/arms.js";
 import { by, Entry, Reached, Touch, Way } from "../state/entries.js";
@@ -48,11 +50,12 @@ export class Reach {
 
 // All loans of a body, and which of them an access breaks.
 export class Ledger {
-    readonly body: borrow<Body, body>;
-    readonly evidence: borrow<Evidence, evidence>;
+    readonly body: borrow<Body, course>;
+    readonly evidence: borrow<Evidence, course>;
+    readonly inputs: borrow<OperationInputs, course>;
     readonly scopes: borrow<Scopes, scopes>;
     readonly suppliers: borrow<Suppliers, suppliers>;
-    storage: origins<Storage, body | evidence>;
+    storage: origins<Storage, course>;
     supports: Supports;
     // The cells whose loans can depend on each root: one more than the first and the last pair of root and cell, and than the
     // pair after each one. Zero ends the list.
@@ -63,7 +66,10 @@ export class Ledger {
     // One if the pair is in the list of its root.
     private present: Uint32Vector;
     // For each scope the pairs with a root in it and a cell that lives longer.
-    private outer: List<Uint32Vector>;
+    private outerFirst: Uint32Vector;
+    private outerLast: Uint32Vector;
+    private outerNext: Uint32Vector;
+    private following: IdList<Region>;
     // The cells whose loans have been broken, each once while its scope is open.
     private struck: IdList<Region>;
     private listed: Uint32Vector;
@@ -82,7 +88,10 @@ export class Ledger {
     // What the current operation has cost.
     work: uint32;
 
-    constructor(body: Body, evidence: Evidence, scopes: Scopes, suppliers: Suppliers) {
+    constructor(course: Course, scopes: Scopes, suppliers: Suppliers) {
+        const body: borrow<Body> = course.body;
+        const evidence: borrow<Evidence> = course.evidence;
+        this.inputs = course.inputs;
         this.body = body;
         this.evidence = evidence;
         this.scopes = scopes;
@@ -94,8 +103,10 @@ export class Ledger {
         this.nexts = new Uint32Vector(0xffff_ffff);
         this.pairs = new PairIndex();
         this.present = new Uint32Vector(0xffff_ffff);
-        this.outer = createList<Uint32Vector>();
-        for (let scope: uint32 = 0; scope < body.rows.scopes.count(); scope += 1) appendRow(this.outer, new Uint32Vector(0xffff_ffff));
+        this.outerFirst = new Uint32Vector(body.rows.scopes.count());
+        this.outerLast = new Uint32Vector(body.rows.scopes.count());
+        this.outerNext = new Uint32Vector(0xffff_ffff);
+        this.following = new IdList<Region>();
         this.struck = new IdList<Region>();
         this.listed = new Uint32Vector(0xffff_ffff);
         this.makers = new Makers();
@@ -199,22 +210,29 @@ export class Ledger {
         const first = this.scopes.end(scope);
         const later = this.scopes.end(this.body.rows.slots.at(this.rootOf(cell)).scope);
         if (first === null || (later !== null && later.position <= first.position)) return;
-        let list: mut<Uint32Vector> = editRow(this.outer, scope.position);
-        list.append(pair);
+        this.outerFirst.extend(scope.position + 1);
+        this.outerLast.extend(scope.position + 1);
+        this.outerNext.extend(pair + 1);
+        const last = this.outerLast.at(scope.position);
+        if (last === 0) this.outerFirst.replace(scope.position, pair + 1);
+        else this.outerNext.replace(last - 1, pair + 1);
+        this.outerLast.replace(scope.position, pair + 1);
     }
 
     // The slots of the scope end. That breaks the loans of them outside of it, except those in the cells of `kept`.
     part(this: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
-        const count = rowAt(this.outer, scope.position).count();
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const pair = rowAt(this.outer, scope.position).at(position);
+        if (scope.position >= this.outerFirst.count()) return;
+        let next = this.outerFirst.at(scope.position);
+        while (next !== 0) {
+            const pair = next - 1;
+            next = this.outerNext.at(pair);
+            this.work += 1;
             const cell = new Id<Region>(this.pairs.rightAt(pair));
             if (this.supports.cells.contains(kept, cell)) continue;
             const region = this.storage.slot(new Id<Slot>(this.pairs.leftAt(pair)));
             const at = new Reached(region, by(kept));
             this.test(held, cell, at, new Touch(true, true, false));
         }
-        this.work += count;
     }
 
     private over(cell: RegionId): boolean {
@@ -328,8 +346,12 @@ export class Ledger {
         reach.type = type;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end: Reached = rowAt(reach.ends, position);
-            const cells = loanCells(this.storage, end.region);
-            for (let next: uint32 = 0; next < cells.count(); next += 1) this.cross(held, reach, end, cells.at(next), ends);
+            this.following.clear();
+            loanCells(this.storage, end.region, this.following);
+            for (let next: uint32 = 0; next < this.following.count(); next += 1) {
+                const cell = this.following.at(next);
+                this.cross(held, reach, end, cell, ends);
+            }
         }
         reach.ends = move(ends);
         reach.content = ownedPassing;

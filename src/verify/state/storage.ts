@@ -325,13 +325,17 @@ export class Storage {
     // The cells of all loans in a place. There is one for each loan position, or one if the place is a loan itself.
     all(this: mut<Storage>, region: RegionId, type: TypeId, owned: boolean): IdList<Region> {
         let result = new IdList<Region>();
+        this.gather(region, type, owned, result);
+        return move(result);
+    }
+
+    gather(this: mut<Storage>, region: RegionId, type: TypeId, owned: boolean, result: mut<IdList<Region>>): void {
         if (!owned) {
             result.append(this.cell(region));
-            return move(result);
+            return;
         }
         const count = this.evidence.loanCount(type);
         for (let position: uint32 = 0; position < count; position += 1) result.append(this.position(region, type, position));
-        return move(result);
     }
 
     ofSlot(this: mut<Storage>, id: SlotId): IdList<Region> {

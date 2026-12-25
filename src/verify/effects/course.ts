@@ -1,4 +1,5 @@
 import { Id } from "../../base/identity/id.js";
+import { OperationInputs } from "../../core/bodies/inputs.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import type { BodyId } from "../../core/storage/key.js";
@@ -31,6 +32,7 @@ export const askBefore = new Asking("before");
 
 // What a walk reads and nothing changes.
 export class Course {
+    readonly inputs: OperationInputs;
     readonly body: borrow<Body, body>;
     readonly effects: borrow<Effects, effects>;
     readonly evidence: borrow<Evidence, evidence>;
@@ -38,6 +40,7 @@ export class Course {
 
     constructor(body: Body, effects: Effects, evidence: Evidence, asking: Asking) {
         this.body = body;
+        this.inputs = new OperationInputs(body.rows);
         this.effects = effects;
         this.evidence = evidence;
         this.asking = asking;

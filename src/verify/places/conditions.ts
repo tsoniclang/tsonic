@@ -8,7 +8,6 @@ import { Not, Test } from "../../core/operations/compute.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { Choose, Leave, Scope } from "../../core/operations/control.js";
 import { type Fillers, wholeSlot } from "../../core/bodies/fillers.js";
-import { Inputs } from "../../core/bodies/inputs.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { ArmStep, FieldStep, type Operand, Place, type PlaceId, type Step, stepType, type Taken, TargetStep } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
@@ -229,7 +228,6 @@ class Search {
     private readonly course: borrow<Course, course>;
     private readonly body: borrow<Body, course>;
     private readonly fillers: borrow<Fillers, fillers>;
-    private inputs: Inputs;
     private begun: IdList<Place>;
     found: Conditions;
     private at: Cursor;
@@ -247,7 +245,6 @@ class Search {
         this.course = course;
         this.body = body;
         this.fillers = fillers;
-        this.inputs = new Inputs();
         this.begun = new IdList<Place>();
         this.found = new Conditions(body);
         this.at = new Cursor(body.root, 0);
@@ -298,7 +295,7 @@ class Search {
         }
         const loan = this.loan;
         this.loan = is<Borrow>(row) && !row.access.mutable() ? row : null;
-        this.changes(row);
+        this.changes(id, row);
         const answer = this.follow(row, loan);
         this.answer = answer;
         if (answer !== null) return;
@@ -318,9 +315,8 @@ class Search {
     }
 
     // Notes the slots in which the operation, or somebody who gets a loan, can put another value somewhere.
-    private changes(this: mut<Search>, row: Operation): void {
-        this.inputs.read(this.body.rows, row);
-        this.fillers.begins(row, this.inputs, this.begun);
+    private changes(this: mut<Search>, id: OperationId, row: Operation): void {
+        this.fillers.begins(row, this.course.inputs.of(id), this.begun);
         if (is<Move>(row)) this.begun.append(row.place);
         else if (is<Write>(row)) this.begun.append(row.place);
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) {
