@@ -45,6 +45,37 @@ export function length(): uint32 {
 }
 ```
 
+## Change a local copy
+
+The item binding must use `const`. TypeScript also accepts `let` here.
+
+```ts {file="binding.ts" refused="SYN03"}
+export function sum(): int32 {
+    let total = 0;
+    for (let n of [2, 4]) total += n;
+    return total;
+}
+```
+
+```errors
+for (let n of [2, 4]) total += n;
+     ^ SYN03 expected Const found let The next token does not match the required syntax.
+```
+
+For a number, assign the item to a local `let` inside the loop. Changing the copy leaves the original element alone.
+
+```ts {file="local.ts" call="sum()" gives="8"}
+export function sum(): int32 {
+    let total = 0;
+    for (const n of [2, 4]) {
+        let adjusted = n;
+        adjusted++;
+        total += adjusted;
+    }
+    return total;
+}
+```
+
 ## Read text by character
 
 Each character is a Unicode scalar value of type `uint32`. A character outside the basic multilingual plane still takes one round.
@@ -129,3 +160,36 @@ export function last(): int32 {
 ```
 
 A class with just the two method names needs the explicit `implements` declaration. A borrowed collection cannot cross `await` or `yield` inside the loop unless this function owns the source.
+
+## Count orders by product
+
+The first loop reads lines from a receipt and adds their quantities to a map. The second loop reads the map in the order the products first appeared. Repeating a product changes its count and keeps its place.
+
+```ts {file="receipt.ts" call="summary()" gives='"tea 5, milk 1"'}
+type Line = { product: string, units: int32 };
+
+function inventory(lines: Line[]): Map<string, int32> {
+    let stock = new Map<string, int32>();
+    for (const line of lines) {
+        const key = line.product;
+        const previous = stock.get(key) ?? 0;
+        stock.set(key, previous + line.units);
+    }
+    return move(stock);
+}
+
+export function summary(): string {
+    const lines: Line[] = [
+        { product: "tea", units: 2 },
+        { product: "milk", units: 1 },
+        { product: "tea", units: 3 }
+    ];
+    const totals = inventory(lines);
+    let report = "";
+    for (const { key, value } of totals) {
+        if (report !== "") report += ", ";
+        report += `${key} ${value}`;
+    }
+    return report;
+}
+```

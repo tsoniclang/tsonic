@@ -127,3 +127,35 @@ export function colour(): string { return light("stop"); }
 ```
 
 A generic type usually needs a default unless the cases cover its entire [numeric bound](../generics/numbers.md). To leave a surrounding loop use a [label](labels.md).
+
+## Route a delivery request
+
+A shop has three ways to hand over an order. Each needs different information. The type of the request determines which fields are available to its case.
+
+```ts {file="route.ts" call="schedule()" gives='"desk 3, walk to Mill Road, van 7"'}
+type Pickup = { desk: int32 };
+type Local = { street: string };
+type Freight = { van: int32, weight: int32 };
+type Request = Pickup | Local | Freight;
+
+function route(order: Request): string {
+    switch (order) {
+        case is<Pickup>:
+            return `desk ${order.desk}`;
+        case is<Local>:
+            return "walk to " + order.street;
+        case is<Freight>:
+            if (order.weight > 100) return "book a truck";
+            return `van ${order.van}`;
+    }
+}
+
+export function schedule(): string {
+    const first = route({ desk: 3 });
+    const second = route({ street: "Mill Road" });
+    const third = route({ van: 7, weight: 40 });
+    return first + ", " +
+        second + ", " +
+        third;
+}
+```

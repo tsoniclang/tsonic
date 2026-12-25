@@ -91,38 +91,7 @@ export function ticket(): string {
 }
 ```
 
-## Call a generic function inside an arrow
-
-A generic function also needs a call to determine its type arguments. Even with the type of `print` in view, the compiler refuses the bare name.
-
-```ts {file="generic.ts" refused="BODY05"}
-function repeat<T extends int32 | float64>(value: T): T {
-    return value + value;
-}
-
-export function quantity(): int32 {
-    const print: (units: int32) => int32 = repeat;
-    return print(7);
-}
-```
-
-```errors
-const print: (units: int32) => int32 = repeat;
-                                       ^ BODY05 expected Callable This name cannot be a value here. Call the function, write new for a class, or name what the module contains.
-```
-
-The arrow gives the compiler a call with a typed input. Here `T` becomes `int32`.
-
-```ts {file="quantity.ts" call="quantity()" gives="14"}
-function repeat<T extends int32 | float64>(value: T): T {
-    return value + value;
-}
-
-export function quantity(): int32 {
-    const print: (units: int32) => int32 = n => repeat(n);
-    return print(7);
-}
-```
+A generic name also needs a call. See [passing a generic function through an arrow](callbacks.md#call-a-generic-function-inside-an-arrow).
 
 ## Narrow the argument first
 

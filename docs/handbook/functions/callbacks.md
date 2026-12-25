@@ -112,58 +112,70 @@ See [storing and returning functions](../ownership/retention.md) for the rules t
 
 ## Pass an overloaded function through an arrow
 
-Only a function with one declaration and no type parameters can be passed by name. The input of `use` cannot select a declaration from a group of [overloads](overloads.md).
-
-```ts {file="overloaded.ts" refused="BODY05"}
-function format(number: int32): string { return `Shelf ${number}`; }
-function format(text: string): string { return text; }
-function use(apply: (value: int32) => string): string { return apply(7); }
-
-export function shelf(): string { return use(format); }
-```
-
-```errors
-export function shelf(): string { return use(format); }
-                                             ^ BODY05 expected Callable This name cannot be a value here. Call the function, write new for a class, or name what the module contains.
-```
-
-Write the call inside the callback. This lets `format` choose its integer form when the compiler checks the body.
-
-```ts {file="shelf.ts" call="shelf()" gives='"Shelf 7"'}
-function format(number: int32): string { return `Shelf ${number}`; }
-function format(text: string): string { return text; }
-function use(apply: (value: int32) => string): string { return apply(7); }
-
-export function shelf(): string { return use(n => format(n)); }
-```
+A function with several declarations needs a call to select one. Pass [an arrow that makes the call](overloads.md#pass-an-overloaded-function-through-an-arrow).
 
 ## Call a generic function inside an arrow
 
-The callback here needs a fixed input type. The function `double` can accept several types, so its name alone gives the same error.
+The callback here needs a fixed input type. The function `double` can accept several types, so passing its name alone gives `BODY05`.
 
 ```ts {file="generic.ts" refused="BODY05"}
 function double<T extends int32 | float64>(value: T): T {
     return value + value;
 }
 
-function use(apply: (value: int32) => int32): int32 { return apply(7); }
+function resize(change: (value: int32) => int32): int32 { return change(7); }
 
-export function stock(): int32 { return use(double); }
+export function stock(): int32 { return resize(double); }
 ```
 
 ```errors
-export function stock(): int32 { return use(double); }
-                                            ^ BODY05 expected Callable This name cannot be a value here. Call the function, write new for a class, or name what the module contains.
+export function stock(): int32 { return resize(double); }
+                                               ^ BODY05 expected Callable This name cannot be a value here. Call the function, write new for a class, or name what the module contains.
 ```
 
-Now `use` receives one function of type `(value: int32) => int32`. Its body calls `double` with `int32`.
+Now `resize` receives one function of type `(value: int32) => int32`. Its body calls `double` with `int32`.
 
 ```ts {file="stock.ts" call="stock()" gives="14"}
 function double<T extends int32 | float64>(value: T): T {
     return value + value;
 }
 
-function use(apply: (value: int32) => int32): int32 { return apply(7); }
+function resize(change: (value: int32) => int32): int32 { return change(7); }
 
-export function stock(): int32 { return use(n => double(n)); }
+export function stock(): int32 { return resize(n => double(n)); }
+```
+
+## Price a basket with two different rules
+
+The basket supplies the quantities and prices. The caller chooses how to adjust each line. The same loop can give the regular total and the total during a promotion.
+
+```ts {file="basket.ts" call="compare()" gives='"600 regular, 550 today"'}
+type Line = { units: int32, cents: int32 };
+type Rule = (line: Line) => int32;
+
+function regular(line: Line): int32 {
+    return line.units * line.cents;
+}
+
+function promotion(line: Line): int32 {
+    const full = regular(line);
+    if (line.units >= 3) return full - 50;
+    return full;
+}
+
+function total(lines: Line[], price: Rule): int32 {
+    let cents = 0;
+    for (const line of lines) cents += price(line);
+    return cents;
+}
+
+export function compare(): string {
+    const basket: Line[] = [
+        { units: 3, cents: 100 },
+        { units: 2, cents: 150 }
+    ];
+    const usual = total(basket, regular);
+    const today = total(basket, promotion);
+    return `${usual} regular, ${today} today`;
+}
 ```

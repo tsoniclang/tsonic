@@ -22,13 +22,7 @@ Records and classes expose public fields. Name each field once. For a union, fir
 
 A comma can skip a position. A gap in a fixed array must still be within its length. A gap in a list does not read an element.
 
-```ts {file="score.ts" call='score()' gives='17'}
-export function score(): int32 {
-    const values = [8, 2, 9];
-    const [home, , away] = values;
-    return home + away;
-}
-```
+For example, `const [home, , away] = values` reads positions zero and two.
 
 An array position outside the length is always an error. A missing list element throws unless it has a default.
 
@@ -64,7 +58,41 @@ export function summary(): string {
 }
 ```
 
-From an existing place a `const` pattern borrows each part for reading or copies it when copying is implicit. A `let` pattern on an existing place needs implicit copies. A new value gives up its parts and releases the unused ones.
+## Borrow a field or take it
+
+When the source is an existing variable, `const` copies a number and borrows a list for reading. A `let` pattern needs a value it can change. A list field cannot give it an implicit copy.
+
+```ts {file="copy.ts" refused="BODY04"}
+type Batch = { names: string[], number: int32 };
+
+export function size(): uint32 {
+    const batch: Batch = { names: ["Lee"], number: 1 };
+    let { names } = batch;
+    return names.count;
+}
+```
+
+```errors
+let { names } = batch;
+      ^ BODY04 expected ImplicitlyCopyable found string[] This place needs a value of its own, and a value of this type is not copied by itself. It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.
+```
+
+Here the first pattern reads the original. The second takes the batch apart. Now the name `names` owns the list, and the old name `batch` is empty.
+
+```ts {file="own.ts" call="size()" gives='"1 then 2"'}
+type Batch = { names: string[], number: int32 };
+
+export function size(): string {
+    const batch: Batch = { names: ["Lee"], number: 1 };
+    const { names: original } = batch;
+    const before = original.count;
+    let { names } = move(batch);
+    names.add("Sam");
+    return `${before} then ${names.count}`;
+}
+```
+
+Taking apart a new value gives ownership of the named parts and releases the unused ones.
 
 ## Choose a source you can take apart
 
@@ -127,14 +155,7 @@ Function types and declarations without a body keep parameter names. Map loops h
 
 All right-hand values are ready before any destination is written. A direct bracket pair with matching positions can even hold values of different types. A default, rest, spread or written type makes the right side an ordinary collection instead.
 
-```ts {file="swap.ts" call='finish()' gives='"7 3"'}
-export function finish(): string {
-    let first = 3;
-    let second = 7;
-    [first, second] = [second, first];
-    return `${first} ${second}`;
-}
-```
+The exchange `[first, second] = [second, first]` uses both old values before storing either new one. See [swapping two owners](../ownership/replace.md#exchange-two-owners).
 
 Positions are then written left to right. If a later destination fails, an earlier write stands. The same destination twice is an error when the compiler can identify it.
 
@@ -148,3 +169,38 @@ export function value(): int32 {
 ```
 
 A failure while collecting parts leaves every destination alone. For owners that cannot be copied, move both right-hand values. The special `split` operation on slices lends two parts instead of taking them apart.
+
+## Prepare labels for a collection desk
+
+The order records use the field name `name` for both the customer and the product. Rename both as you read the fields. Give an order without a desk number the next free desk.
+
+```ts {file="labels.ts" call="labels()" gives='"Ali, tea, desk 4 / May, milk, desk 7"'}
+type Order = {
+    customer: { name: string },
+    product: { name: string },
+    desk: int32 | null
+};
+
+function ticket(order: Order, available: int32): string {
+    const {
+        customer: { name: person },
+        product: { name: item },
+        desk = available
+    } = order;
+    return `${person}, ${item}, desk ${desk}`;
+}
+
+export function labels(): string {
+    const first: Order = {
+        customer: { name: "Ali" },
+        product: { name: "tea" },
+        desk: null
+    };
+    const second: Order = {
+        customer: { name: "May" },
+        product: { name: "milk" },
+        desk: 7
+    };
+    return ticket(first, 4) + " / " + ticket(second, 5);
+}
+```

@@ -77,7 +77,7 @@ With [remaining arguments](rest.md) the call supplies individual items. Only tho
 
 ## Try a fixed signature first
 
-If any ordinary signature fits, a declaration collecting the remaining arguments waits out that call. Within each group the compiler tries inference without [claims](../generics/claims.md) before using them. A claim never settles a tie.
+A declaration collecting the remaining arguments is considered only if no ordinary signature fits. Within each group the compiler tries inference without [claims](../generics/claims.md) before using them. A claim never settles a tie.
 
 ```ts {file="fixed.ts" call='[one(),two()]' gives='["single","batch"]'}
 function pack(item: int32): string { return "single"; }
