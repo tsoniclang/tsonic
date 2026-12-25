@@ -31,6 +31,7 @@ export function slotPlace(machine: Machine, code: Verified, slot: SlotId): CellP
     const role = code.body.rows.slots.at(slot).role;
     const frame = machine.frame();
     if (!is<CaptureSlot>(role)) return new CellPlace(frame.slots, slot.position);
+    // An operand without an environment was stopped before looking up the capture.
     const environment = frame.environment;
     if (environment === null) throw new Error("A capture without an environment");
     return new CellPlace(environment, role.position);
@@ -58,11 +59,13 @@ export function inputOf(code: Verified, call: Call, position: uint32): Taken {
     return code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, position));
 }
 
+// A verified index or arithmetic operand is a scalar.
 function scalar(value: Value | null): Scalar {
     if (!is<Scalar>(value)) throw new Error("Expected a number or a truth value");
     return value;
 }
 
+// Filled arrays have their own lookup. Other compound constants list their parts.
 function component(source: Source, constant: Constant, position: uint32): ConstantId {
     if (!is<AggregateConstant>(constant)) throw new Error("Expected a constant with parts");
     return source.component(constant.components, position);
@@ -83,6 +86,7 @@ function element(source: Source, constant: Constant, position: uint32, type: Typ
     return new ZeroPlace(type);
 }
 
+// A field or element in writable storage belongs to an object of the machine.
 function objectAt(machine: Machine, place: CellPlace): ObjectId {
     const value = machine.memory.read(place.object, place.position).value;
     if (!is<Id<ObjectMark>>(value)) throw new Error("Expected an object");
@@ -98,6 +102,7 @@ export function armAt(machine: Machine, source: Source, spot: Spot): TypeId {
         const constant = source.value(location.constant);
         if (is<AggregateConstant>(constant)) arm = armOf(source, constant);
     }
+    // The only union with a zero has a null member. Its unlisted elements have that arm.
     if (arm === null && is<ZeroPlace>(location)) {
         const zero = zeroOf(source.types(), location.type);
         if (zero !== null) arm = zero.arm;
@@ -124,6 +129,7 @@ function payload(machine: Machine, source: Source, spot: Spot, step: ArmStep): S
     return new Spot(new ConstantPlace(component(source, source.value(location.constant), 0)), null);
 }
 
+// Only a cell holds a loan. A constant can be its target.
 function referent(machine: Machine, spot: Spot): Spot {
     const place = spot.location;
     if (!is<CellPlace>(place)) throw new Error("A constant holds no loan");
@@ -144,6 +150,7 @@ export function elementAt(machine: Machine, source: Source, location: Location, 
     return new Spot(element(source, source.value(place.constant), position, type), null);
 }
 
+// An entry step belongs to an iteration with a current entry of a live map.
 function entryAt(machine: Machine, code: Verified, location: Location, step: EntryStep): CellPlace {
     const entry = slotCell(machine, code, step.entry).value;
     if (!is<CellPlace>(location) || !is<EntryValue>(entry) || entry.position === null) throw new Error("Expected an entry");
@@ -177,6 +184,7 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
     if (is<FieldStep>(step)) return fieldAt(machine, source, location, step.position);
     if (is<SharedStep>(step)) return common(machine, source, code, spot, step);
     if (is<EntryStep>(step)) return new Spot(entryAt(machine, code, location, step), null);
+    // The only other step is through a shared value or a guard, both prohibited in the machine.
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
     const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.low;
@@ -186,6 +194,7 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
 function rooted(machine: Machine, source: Source, code: Verified, place: Place): Spot {
     const root = place.root;
     if (is<Id<Slot>>(root)) return new Spot(slotPlace(machine, code, root), null);
+    // A pending module constant stops the machine before the place is resolved.
     const constant = source.constant(root);
     if (constant === null) throw new Error("The constant is not ready");
     return new Spot(new ConstantPlace(constant), null);
@@ -243,6 +252,7 @@ export function present(machine: Machine, source: Source, spot: Spot, type: Type
     }
     if (is<ZeroPlace>(location)) {
         const zero = zeroOf(source.types(), location.type);
+        // Only an unlisted element of an array with a zero has this location.
         if (zero === null) throw new Error("The type has no zero value");
         return seen(source.types(), type, spot, zero);
     }

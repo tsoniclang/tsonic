@@ -40,6 +40,7 @@ class Asked implements ImplicitlyCopyable {
         this.star = role === null;
     }
 
+    // Only the Link children of a ModuleList reach this reader. Stars have their own requests.
     static link(syntax: Syntax, node: NodeId, typeOnly: boolean): Asked {
         const link = syntax.production(node);
         if (!is<Link>(link)) throw new Error("Expected a module link");
@@ -115,11 +116,13 @@ class Group {
         return is<Failed>(state) || (is<Active>(state) && state.failure !== null);
     }
 
+    // Collection of the whole component ends before the first group starts.
     add(this: mut<Group>, edge: Edge): void {
         if (!this.waiting()) throw new Error("Late named binding");
         appendRow(this.edges, edge);
     }
 
+    // A waiting group enters the stack once. Only active groups are on it.
     begin(this: mut<Group>): void {
         if (!this.waiting()) throw new Error("Repeated named binding");
         this.state = new Active(0, null);
@@ -127,6 +130,7 @@ class Group {
 
     first(): NodeId { return rowAt(this.edges, 0).asked.bound; }
 
+    // The top group advances after each answered edge and finishes only at the end.
     current(): Edge | null {
         const state = this.state;
         if (!is<Active>(state)) throw new Error("Inactive named binding");
@@ -196,27 +200,19 @@ function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Id<SyntaxFile
 // `export type *` does not pass on a name that is no type.
 class LeftOut implements ImplicitlyCopyable {}
 
-function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | null,
-    reports: mut<Reports>): NamedLink | LeftOut | null {
-    const source = edge.source;
-    if (source === null) return null;
-    if (edge.asked.star && edge.asked.typeOnly && available !== null && available.type === null) return new LeftOut();
-    if (available === null || (available.type === null && available.value === null)) {
-        missing(syntax, heads, edge, source, reports);
-        return null;
-    }
+function select(syntax: Syntax, asked: Asked, available: Targets, reports: mut<Reports>): NamedLink | null {
     if (is<NamespaceValue>(available.value)) {
-        reports.report(Finding.expected(issueBODY05, syntax.span(edge.asked.requested), syntax.span(available.value.site), "Callable"));
+        reports.report(Finding.expected(issueBODY05, syntax.span(asked.requested), syntax.span(available.value.site), "Callable"));
         return null;
     }
-    if (edge.asked.typeOnly && available.type === null) {
+    if (asked.typeOnly && available.type === null) {
         const first = firstSource(available.value);
         const name = first === null ? null : definitionName(syntax, syntax.definition(first.position));
-        reports.report(Finding.named(issueLINK05, syntax.span(edge.asked.requested),
-            edge.asked.name, name === null ? null : syntax.span(name)));
+        reports.report(Finding.named(issueLINK05, syntax.span(asked.requested),
+            asked.name, name === null ? null : syntax.span(name)));
         return null;
     }
-    return new NamedLink(available.type, edge.asked.typeOnly ? null : available.value);
+    return new NamedLink(available.type, asked.typeOnly ? null : available.value);
 }
 
 function twice(name: string): string {
@@ -319,6 +315,7 @@ export class Links {
                 this.add(edge, name, exporting, new Group(syntax, heads.direct(syntax, name, exporting)));
             }
         }
+        // Each list with a path consumes one path, even if none of its names is needed.
         if (path !== file.parsed.pathCount()) throw new Error("Missing module edge");
         if (closure.unsure(position)) this.unsure.insert(position, 0, 0);
         for (let next = closure.firstPassed(position); next < closure.firstPassed(position + 1); next += 1) {
@@ -352,20 +349,13 @@ export class Links {
                 stack.pop();
                 continue;
             }
-            const target = edge.key === null ? null : this.group(edge.key, edge.external);
-            const ambient = target === null && !edge.external ? this.unread(syntax, edge) : null;
-            if (ambient !== null) {
-                editRow(this.groups, ambient).begin();
-                stack.append(new Id<Group>(ambient));
-                continue;
-            }
-            if (target !== null && rowAt(this.groups, target).waiting()) {
-                editRow(this.groups, target).begin();
-                stack.append(new Id<Group>(target));
-                continue;
-            }
-            const link = this.follow(syntax, heads, edge, target, reports);
+            const link = this.follow(syntax, heads, edge, reports);
             if (reports.stopped()) return false;
+            if (is<Id<Group>>(link)) {
+                editRow(this.groups, link.position).begin();
+                stack.append(link);
+                continue;
+            }
             if (link === null) {
                 editRow(this.groups, position).advance(edge.asked.requested);
                 continue;
@@ -391,32 +381,46 @@ export class Links {
         return true;
     }
 
-    private follow(syntax: Syntax, heads: Heads, edge: Edge, target: uint32 | null, reports: mut<Reports>): NamedLink | LeftOut | null {
+    // Return the group to resolve first, or the answer to this request.
+    private follow(syntax: Syntax, heads: Heads, edge: Edge, reports: mut<Reports>): NamedLink | LeftOut | Id<Group> | null {
         const source = edge.source;
         if (source === null) return null;
-        if (edge.asked.whole) return new NamedLink(null, new NamespaceValue(edge.asked.bound, source, edge.asked.typeOnly));
-        if (target !== null) {
-            const group = rowAt(this.groups, target);
+        const asked = edge.asked;
+        if (asked.whole) return new NamedLink(null, new NamespaceValue(asked.bound, source, asked.typeOnly));
+        const target = edge.key === null ? null : this.group(edge.key, edge.external);
+        let available = target === null && edge.key !== null ? heads.direct(syntax, edge.key, edge.external) : null;
+        if (target === null && (available === null || (available.type === null && available.value === null))) {
+            if (edge.external) {
+                if (this.unsure.lookup(source.position, 0) !== null) return null;
+            } else available = heads.language(syntax, asked.name);
+        }
+        // Only a local name that the file and the language do not give needs the ambient modules.
+        const ambient = target === null && !edge.external && available === null;
+        const dependency = ambient ? this.unread(syntax, source, asked.name) : target;
+        if (dependency !== null) {
+            const group = rowAt(this.groups, dependency);
+            if (group.waiting()) return new Id<Group>(dependency);
             if (group.failed()) return null;
             if (group.resolving()) {
-                reports.report(Finding.named(issueLINK04, syntax.span(edge.asked.requested),
-                    edge.asked.name, syntax.span(group.first())));
+                reports.report(Finding.named(issueLINK04, syntax.span(asked.requested), asked.name, syntax.span(group.first())));
                 return null;
             }
-            return select(syntax, heads, edge, group.answer, reports);
+            available = group.answer;
+        } else if (ambient) {
+            const match = this.ambient(syntax, heads, source.position, asked.name);
+            if (match !== null && !is<Targets>(match)) {
+                const finding = ambientFinding(match, syntax.span(asked.requested), asked.name);
+                if (finding !== null) reports.report(move(finding));
+                return null;
+            }
+            available = match;
         }
-        const declared = edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
-        const absent = declared === null || (declared.type === null && declared.value === null);
-        if (absent && edge.external && this.unsure.lookup(source.position, 0) !== null) return null;
-        if (!absent || edge.external) return select(syntax, heads, edge, declared, reports);
-        // A list without a path can pass on a name of the language or of an ambient module.
-        const name = edge.asked.name;
-        const language = heads.language(syntax, name);
-        const match: AmbientMatch | null = language ?? this.ambient(syntax, heads, source.position, name);
-        if (match === null || is<Targets>(match)) return select(syntax, heads, edge, match, reports);
-        const finding = ambientFinding(match, syntax.span(edge.asked.requested), name);
-        if (finding !== null) reports.report(move(finding));
-        return null;
+        if (asked.star && asked.typeOnly && available !== null && available.type === null) return new LeftOut();
+        if (available === null || (available.type === null && available.value === null)) {
+            missing(syntax, heads, edge, source, reports);
+            return null;
+        }
+        return select(syntax, asked, available, reports);
     }
 
     broken(name: NameId, external: boolean): boolean {
@@ -438,17 +442,16 @@ export class Links {
         return new MissingMember(hidden === null ? null : definitionName(syntax, hidden));
     }
 
-    // An export of an ambient module that is asked for and was not read yet.
-    private unread(syntax: Syntax, edge: Edge): uint32 | null {
-        const source = edge.source;
-        if (source === null) return null;
-        const name = edge.asked.name;
+    // A waiting or active group still has no answer. Only a waiting group can be started.
+    private unread(syntax: Syntax, source: Id<SyntaxFile>, name: string): uint32 | null {
         const key = syntax.file(source.position).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, source.position, key);
             const word = row === null ? null : syntax.file(row.module.position).findName(name);
             const group = word === null ? null : this.group(word, true);
-            if (group !== null && rowAt(this.groups, group).waiting()) return group;
+            if (group === null) continue;
+            const binding = rowAt(this.groups, group);
+            if (binding.waiting() || binding.resolving()) return group;
         }
         return null;
     }
