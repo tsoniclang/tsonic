@@ -283,7 +283,7 @@ A target that is finished never uses `unsupported`. What it refuses then is a ru
 
 ## 14. Tests
 
-All of this is tested without a native backend, in `test/program/native.test.mjs` and, for the releases of a body and the links, `test/program/ways.test.mjs`:
+All of this is tested without a native backend, in `test/program/entry/native.test.mjs` and, for the releases of a body and the links, `test/program/ownership/ways.test.mjs`:
 
 - **Small programs with the expected answer** for each row of the tables and each example above, and for each rule one program that breaks only this rule.
 - **All shared cases.** Each answer is compared with a second calculation in the test that is slow and simple: a search from each body along the calls for `Callers`, and from each operation along the slots for `Stays` and `Frames`. They must be equal, or differ to the side that is always correct where the tables say so.

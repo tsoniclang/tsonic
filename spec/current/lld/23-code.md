@@ -400,7 +400,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | File | Contents |
 | --- | --- |
 | `test/architecture/once.test.ts` | section 10 |
-| `test/program/computed.test.mjs` | texts without `code`: a client gives the text, the types and `F`. The grammar, with each refused form and its place, also behind characters beyond ASCII; the order of names, CODE04 to CODE07; the comparison of the header; bounds and shapes of the types that a text writes |
+| `test/program/typing/computed.test.mjs` | texts without `code`: a client gives the text, the types and `F`. The grammar, with each refused form and its place, also behind characters beyond ASCII; the order of names, CODE04 to CODE07; the comparison of the header; bounds and shapes of the types that a text writes |
 | `test/cases/corpus/code/texts.json` | one text: `F` with each way of passing, origins, `void`, a block, `new A(…)` and `is<A>(x)`, no type, one, two equal ones, two in both orders, a record without a name, `Vec<3>`, `uint8[size]` in the header and the body, `Indexed` only in a text, a record type only in a text |
 | `test/cases/corpus/code/rounds.json` | types beside each other, nested types, a type that contains itself, two that contain each other, one that is reached after one text and after two, a method that only a claim about threads asks for (`send<Box<int32>>` with `T extends Sendable`, and the same with a type that gives SEND01), a generic function between two texts, two places with equal texts, one place reached on two ways |
 | `test/cases/corpus/code/wrong-texts.json` | CODE02, CODE04, CODE05 and CODE07, each with its place in the text |
@@ -416,7 +416,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/program/rounds.test.mjs` | the files and the roots in several orders give the same texts, the same first finding and the same output, also with several types at one place; the growing library ends at `depth`, one round earlier with one less; more rounds do not check the source of a body more often |
 | `test/cases/corpus/code/quotes.json` | functions with `ast` parameters: two places with equal types, a generic function between the call and the arrow, two such parameters, a method, a function that calls itself, an arrow around the call, constants, a function without another parameter, a module constant, and `code` with the text of an arrow |
 | `test/cases/corpus/code/quote-contexts.json` | what an arrow cannot have of the function or the class around it; AST02 for the types of an instance |
-| `test/program/quotes.test.mjs` | which calls have an instance of their own; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
+| `test/program/typing/quotes.test.mjs` | which calls have an instance of their own; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
 | `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no open target and no module more, and no made function that nothing runs; a project without `code` has no search |
 | `test/evaluate/instances.test.mjs` | the operations of section 4 |
 | `test/cases/corpus/code/findings.json` | the place in a text, also behind characters beyond ASCII, a related place, the applications through texts, functions and methods, one mistake in several texts, the private names of another package and of the own one |

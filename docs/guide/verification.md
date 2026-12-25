@@ -26,7 +26,7 @@ node test/cases/run.mjs current                 # the compiler in dist
 node test/cases/run.mjs released PACKAGE        # 0.2.0 in the folder PACKAGE
 ```
 
-`test/cases/intended.mjs` names the cases for which 0.2.0 has another outcome, each with its reason.
+`test/cases/comparison/intended.mjs` names the cases for which 0.2.0 has another outcome, each with its reason.
 
 ## Checks with a backend
 

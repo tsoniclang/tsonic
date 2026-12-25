@@ -115,7 +115,7 @@ Keep the variable set to use these bytes for subsequent builds.
 After the build, run this command. No backend is needed.
 
 ```sh
-node --test test/program/sources.test.mjs
+node --test test/program/entry/sources.test.mjs
 ```
 
 The first test checks the sources of the frontend with the compiler in `dist`. The second one changes one return

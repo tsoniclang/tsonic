@@ -399,7 +399,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 | `launcher/program.mjs` | where the program of a target is, and how each system is told to start it with its arguments. The system, the folders and the search path are inputs, so that a test can ask about Windows on every system. | starting it |
 | `launcher/package.json`, `launcher/README.md`, `launcher/LICENSE` | the package | |
 
-`test/launcher/launcher.test.mjs` starts it in projects with a stand-in for `tsonic-js`: arguments with blanks and quotes, input, output, exit codes, signals, the order of the folders, and programs that are not there. For Windows it checks the names, and that a line for `cmd.exe` gives the same arguments after both readings.
+`test/architecture/launcher.test.mjs` starts it in projects with a stand-in for `tsonic-js`: arguments with blanks and quotes, input, output, exit codes, signals, the order of the folders, and programs that are not there. For Windows it checks the names, and that a line for `cmd.exe` gives the same arguments after both readings.
 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript. That part is a native file in the sense of section 4. The reader for .NET reads the metadata itself and is written in Tsonic, so that one program runs on Node and as a native program. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 

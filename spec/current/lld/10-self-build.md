@@ -30,7 +30,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |
 | `scripts/letters.mjs` | writes `src/evaluate/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
-| `test/program/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
+| `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/CHAPTER` has packages that stand in for those of npm. | |
 | `test/projects/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 

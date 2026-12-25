@@ -163,7 +163,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 | `b ? w === null : false`, `w === null ? b : false`, `w === null && (d ?? false)` | no `Tx`, none | `Tx`, owed |
 | `(w === null) === true`, `yes(w)`, a name for a test | `Tx`, owed | `Tx`, owed |
 
-Here `w` is a `Tx | K | null`, `b` and `c` are truth values, and `d` is a `boolean | null`. The programs of `test/escapes/conditions.mjs` ([part 12](12-cases.md#programs-that-are-made)) build conditions of these forms at random and ask both questions about both ways.
+Here `w` is a `Tx | K | null`, `b` and `c` are truth values, and `d` is a `boolean | null`. The programs of `test/escapes/unions/conditions.mjs` ([part 12](12-cases.md#programs-that-are-made)) build conditions of these forms at random and ask both questions about both ways.
 
 **Rules for places**
 
@@ -354,7 +354,7 @@ What this body puts there is known for every type: if a function lends a place o
     class V { f: () => int32; … }
     function run<T>(t: mut<T>, g: (t: mut<T>) => mut<V, t>): void { const n = …; g(t).f = () => n.value; }    // ORIGIN02 at the arrow
 
-This is the answer for a class in place of `T`. `test/escapes/open-types.mjs` compares the two, and an instance with this class ([part 12](12-cases.md)).
+This is the answer for a class in place of `T`. `test/escapes/open/types.mjs` compares the two, and an instance with this class ([part 12](12-cases.md)).
 
 **The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. What a loan refers to below it is *somewhere inside* of it (next paragraph). A place that the source writes field by field from a slot is not cut.
 
