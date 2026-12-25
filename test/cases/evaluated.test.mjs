@@ -265,6 +265,7 @@ const left = [
         "concurrency/inputs/external-finish:finish-records-the-changed-field",
         "concurrency/inputs/boundaries:select-the-acknowledged-overload",
         "concurrency/inputs/boundaries:call-after-the-creator-returns",
+        "concurrency/inputs/boundaries:kept-callback-ends-on-success-and-failure",
         "concurrency/inputs/boundaries:count-one-failing-close",
         "concurrency/inputs/boundaries:constructor-sees-the-instance-argument",
         "concurrency/threads/releases:a-borrowed-callback-and-its-release",
