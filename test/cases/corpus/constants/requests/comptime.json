@@ -151,6 +151,75 @@
       ]
     },
     {
+      "rule": "a request may use a slice or function inside it and return only constant data",
+      "cases": [
+        {
+          "name": "request-value-slice",
+          "library": true,
+          "source": "const row: int32[3] = [1, 2, 3]; export function run(): uint32 { return comptime(row.slice(1)).count; }",
+          "refused": [{"code": "CONST03", "at": "comptime(row.slice(1))", "start": 72, "end": 94}]
+        },
+        {
+          "name": "request-value-list",
+          "library": true,
+          "source": "const row: int32[] = [1, 2, 3]; export function run(): int32 { return comptime(row.slice(1))[0]; }",
+          "refused": [{"code": "CONST03", "at": "comptime(row.slice(1))", "start": 70, "end": 92}]
+        },
+        {
+          "name": "request-value-choice",
+          "library": true,
+          "source": "function call<R>(run: () => R): R { return run(); } function noop(): void { } function stop9(): never { throw new Error(\"s\"); } export function run(): int32 { call(comptime((null ?? noop) ?? stop9())); return 1; }",
+          "refused": [{"code": "CONST03", "at": "comptime((null ?? noop) ?? stop9())", "start": 164, "end": 199}]
+        },
+        {
+          "name": "request-value-free",
+          "library": true,
+          "source": "function h(n: int32): int32 { return n; } export function run(x: int32): int32 { const j = h; const f = (): int32 => comptime(j(3)); return f(); }",
+          "refused": [{"code": "CONST03", "at": "comptime(j(3))", "start": 117, "end": 131, "related": [{"at": "j", "start": 126, "end": 127}], "reason": "It uses a value that is known only when the program runs."}]
+        },
+        {
+          "name": "request-value-immediate",
+          "library": true,
+          "source": "function h(n: int32): int32 { return n; } export function run(x: int32): int32 { const j = h; return (() => comptime(j(3)))(); }",
+          "refused": [{"code": "CONST03", "at": "comptime(j(3))", "start": 108, "end": 122, "related": [{"at": "j", "start": 117, "end": 118}], "reason": "It uses a value that is known only when the program runs."}]
+        },
+        {
+          "name": "request-value-double",
+          "library": true,
+          "source": "function h():int32{return 1;}export function run():int32{const j=h;return (()=>comptime((()=>j())()))();}",
+          "refused": [{"code": "CONST03", "at": "comptime((()=>j())())", "start": 79, "end": 100, "related": [{"at": "j", "start": 93, "end": 94}], "reason": "It uses a value that is known only when the program runs."}]
+        },
+        {
+          "name": "request-value-slice-length",
+          "library": true,
+          "source": "const row: int32[3] = [1, 2, 3]; export function run(): uint32 { return comptime(row.slice(1).count); }",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "request-value-function-use",
+          "library": true,
+          "source": "function call(run:()=>void):int32{run();return 2;}function noop():void{}function stop():never{throw new Error(\"s\");}export function run():int32{return comptime(call((null??noop)??stop()));}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "request-value-selected",
+          "library": true,
+          "source": "function h():int32{return 1;}function stop():never{throw new Error(\"s\");}export function run():int32{return comptime(((null??h)??stop())());}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "request-value-declared",
+          "library": true,
+          "source": "function h(n: int32): int32 { return n; } export function run(): int32 { return (() => comptime(h(3)))(); }",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        }
+      ]
+    },
+    {
       "rule": "A request can build its own arrows. A free arrow still needs an environment when read.",
       "cases": [
         {

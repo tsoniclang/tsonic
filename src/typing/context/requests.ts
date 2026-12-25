@@ -5,6 +5,8 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
+import { type Kind, kindCallable, kindSlice } from "../../types/domains/domains.js";
+import { Selected } from "../rows/targets.js";
 import type { TypedRows } from "../rows/body.js";
 import { type ExpressionId, Read, Required } from "../rows/expressions.js";
 
@@ -33,7 +35,12 @@ export class Range {
 
     next(position: uint32): uint32 { return this.skips.lookup(position, 0) ?? position; }
 
-    eligible(syntax: Syntax, rows: TypedRows, request: ExpressionId, reports: mut<Reports>): boolean {
+    eligible(syntax: Syntax, rows: TypedRows, request: ExpressionId, result: Kind, reports: mut<Reports>): boolean {
+        const site = syntax.span(rows.expressions.at(request).node);
+        if (result.same(kindSlice) || result.same(kindCallable)) {
+            reports.report(Finding.plain(issueCONST03, site, null));
+            return false;
+        }
         for (let i = this.first; i < this.end; i += 1) {
             i = this.next(i);
             const id = rows.expressionAt(i);
@@ -42,9 +49,9 @@ export class Range {
             if (!is<Read>(value) || rows.known.constant(rows.expressions, id) !== null) continue;
             if (rows.known.deferred(rows.expressions, id) !== null) continue;
             const origin = rows.known.reason(rows.expressions, value.local);
-            const site = syntax.span(rows.expressions.at(request).node);
-            if (origin === null) continue;
-            const related = rows.expressions.at(origin).node;
+            // The initializer of a captured function alias belongs to the enclosing body.
+            if (origin === null && !is<Selected>(rows.known.localBody(rows.expressions, value.local))) continue;
+            const related = origin === null ? row.node : rows.expressions.at(origin).node;
             reports.report(Finding.hinted(issueCONST03, site, syntax.span(related), runningValue));
             return false;
         }
