@@ -58,6 +58,19 @@ function first(known: mut<PairIndex>, place: uint32, edge: Edge): boolean {
     return known.insert(place, edge.operation.position, 0) === null;
 }
 
+// An operation with no replacement, crossing or pending finalizer has only these two answers.
+const noLive = new Run<LivePlace>(0, 0);
+const noWaiting = new Run<Continuation>(0, 0);
+const stopped = new OperationFacts(false, false, null, noLive, noWaiting);
+const returned = new OperationFacts(false, true, null, noLive, noWaiting);
+const failed = new OperationFacts(true, false, null, noLive, noWaiting);
+const eitherWay = new OperationFacts(true, true, null, noLive, noWaiting);
+
+function plain(outcome: Outcome): OperationFacts {
+    if (outcome.fails) return outcome.completes ? eitherWay : failed;
+    return outcome.completes ? returned : stopped;
+}
+
 // Makes the facts of an accepted body from the journal.
 class Publisher {
     private readonly records: borrow<Records, records>;
@@ -272,9 +285,10 @@ class Publisher {
         for (let row: uint32 = 0; row < count; row += 1) {
             const outcome: Outcome = rowAt(this.outcomes, row);
             const old = previous.at(row);
-            const waiting = this.continuations(row);
-            const live = this.survivors(survivors, row);
-            this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes,
+            const waiting = this.pauses.first.at(row) === 0 ? noWaiting : this.continuations(row);
+            const live = survivors.first(row) === 0 ? noLive : this.survivors(survivors, row);
+            if (old === 0 && waiting.count === 0 && live.count === 0) this.facts.operations.append(plain(outcome));
+            else this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes,
                 old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
             this.facts.spare.append(spares.at(row) !== 0);
         }

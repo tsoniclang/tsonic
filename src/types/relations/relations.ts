@@ -70,6 +70,8 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
 }
 
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
+    const root = types.kind(type);
+    if (!root.same(kindUnion) && !root.same(kindRecord)) return offersCopy(types, type, requirement);
     let seen = new PairIndex();
     let pending = new IdList<TypeRow>();
     pending.append(type);

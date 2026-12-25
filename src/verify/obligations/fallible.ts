@@ -127,24 +127,33 @@ export class Fallible {
 
     // A function that is known fails if something that it owns does.
     private examine(this: mut<Fallible>, slot: SlotId): boolean {
+        const row: Slot = this.course.body.rows.slots.at(slot);
+        if (!row.content.owned() || !this.type(row.type)) return false;
+        const source = this.suppliers.of(slot);
+        if (source === null) return true;
+        if (is<ClosureBuild>(source)) {
+            if (source.captures.count !== 0 && this.capturesFail(slot, source)) return true;
+            this.ends.note(slot, new FunctionEnd(source.body));
+        } else if (is<EvaluationTarget>(source) ? source.made : this.course.evidence.supplied(source) !== null) {
+            this.ends.note(slot, new FunctionEnd(null));
+        }
+        return false;
+    }
+
+    private capturesFail(this: mut<Fallible>, root: SlotId, closure: ClosureBuild): boolean {
         let seen = new PairIndex();
+        seen.insert(root.position, 0, 0);
         let pending = new IdList<Slot>();
-        pending.append(slot);
-        let known: FunctionEnd | null = null;
+        captured(this.course, closure, pending);
         while (pending.count() !== 0) {
             const id = pending.pop();
+            if (seen.insert(id.position, 0, 0) !== null) continue;
             const row: Slot = this.course.body.rows.slots.at(id);
-            if (!row.content.owned() || !this.type(row.type) || seen.insert(id.position, 0, 0) !== null) continue;
+            if (!row.content.owned() || !this.type(row.type)) continue;
             const source = this.suppliers.of(id);
             if (source === null) return true;
-            if (id.same(slot)) {
-                if (is<ClosureBuild>(source)) known = new FunctionEnd(source.body);
-                else if (is<EvaluationTarget>(source) ? source.made : this.course.evidence.supplied(source) !== null) known = new FunctionEnd(null);
-            }
             if (is<ClosureBuild>(source)) captured(this.course, source, pending);
         }
-        // Only after every owned capture passed the same test.
-        if (known !== null) this.ends.note(slot, known);
         return false;
     }
 

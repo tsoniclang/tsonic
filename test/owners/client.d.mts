@@ -309,6 +309,10 @@ export class OriginLayouts {
 export class PairIndex {
     private readonly brand: void; constructor();
     lookup(left: uint32, right: uint32): uint32 | null;
+    pop(this: mut<PairIndex>): void;
+    leftAt(row: uint32): uint32;
+    rightAt(row: uint32): uint32;
+    valueAt(row: uint32): uint32;
     insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null;
     count(): uint32;
 }

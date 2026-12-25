@@ -32,8 +32,7 @@ export function behind(rows: BodyRows, id: PlaceId): SlotId | null {
 }
 
 // The slot that an operation writes as a whole.
-export function filled(rows: BodyRows, id: Id<OperationRow>): SlotId | null {
-    const operation = rows.operations.at(id).operation;
+export function filled(rows: BodyRows, operation: Operation): SlotId | null {
     const result = resultOf(operation);
     return result !== null || !is<Write>(operation) ? result : wholeSlot(rows, operation.place);
 }
@@ -63,7 +62,7 @@ export class Fillers {
         }
         const lent = is<Borrow>(operation) && operation.access.mutable() ? wholeSlot(this.rows, operation.place) : null;
         if (lent !== null) this.sources.replace(lent.position, several);
-        const slot = filled(this.rows, id);
+        const slot = filled(this.rows, operation);
         if (slot !== null) this.fill(slot, id);
     }
 

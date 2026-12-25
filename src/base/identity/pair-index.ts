@@ -1,4 +1,5 @@
 import { Error, invalidRange, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { hashPair } from "../../platform/words.js";
 import { Uint32Vector, zeros } from "./uint32-vector.js";
 
@@ -9,80 +10,85 @@ function bucket(left: uint32, right: uint32, width: uint32): uint32 {
     return hashPair(left, right) & (width - 1);
 }
 
+class Pair {
+    readonly left: uint32;
+    readonly right: uint32;
+    readonly value: uint32;
+    // One more than the previous row of this bucket. Zero ends a chain.
+    prior: uint32;
+
+    constructor(left: uint32, right: uint32, value: uint32) {
+        this.left = left;
+        this.right = right;
+        this.value = value;
+        this.prior = 0;
+    }
+}
+
 export class PairIndex {
-    // One more than the last row of each bucket, and for each row one more than the one before it. Zero ends a chain.
-    // Both are empty while there are few rows.
+    private rows: List<Pair>;
+    // One more than the last row of each bucket. Empty until the first spread.
     private heads: Uint32Vector;
-    private links: Uint32Vector;
-    private lefts: Uint32Vector;
-    private rights: Uint32Vector;
-    private values: Uint32Vector;
 
     constructor() {
-        this.heads = new Uint32Vector(0xffff_ffff);
-        this.links = new Uint32Vector(0xffff_ffff);
-        this.lefts = new Uint32Vector(0xffff_ffff);
-        this.rights = new Uint32Vector(0xffff_ffff);
-        this.values = new Uint32Vector(0xffff_ffff);
+        this.rows = createList<Pair>();
+        this.heads = new Uint32Vector(0);
     }
 
-    count(): uint32 { return this.values.count(); }
+    count(): uint32 { return rowCount(this.rows); }
 
-    leftAt(row: uint32): uint32 { return this.lefts.at(row); }
-    rightAt(row: uint32): uint32 { return this.rights.at(row); }
-    valueAt(row: uint32): uint32 { return this.values.at(row); }
+    leftAt(row: uint32): uint32 { return rowAt(this.rows, row).left; }
+    rightAt(row: uint32): uint32 { return rowAt(this.rows, row).right; }
+    valueAt(row: uint32): uint32 { return rowAt(this.rows, row).value; }
 
     lookup(left: uint32, right: uint32): uint32 | null {
         const width = this.heads.count();
-        if (width === 0) return this.search(left, right);
+        if (width === 0) {
+            for (let position: uint32 = 0; position < this.count(); position += 1) {
+                const row = rowAt(this.rows, position);
+                if (row.left === left && row.right === right) return row.value;
+            }
+            return null;
+        }
         let link = this.heads.at(bucket(left, right, width));
         while (link !== 0) {
-            const row = link - 1;
-            if (this.lefts.at(row) === left && this.rights.at(row) === right) return this.values.at(row);
-            link = this.links.at(row);
+            const row = rowAt(this.rows, link - 1);
+            if (row.left === left && row.right === right) return row.value;
+            link = row.prior;
         }
         return null;
     }
 
-    private search(left: uint32, right: uint32): uint32 | null {
-        for (let row: uint32 = 0; row < this.count(); row += 1) {
-            if (this.lefts.at(row) === left && this.rights.at(row) === right) return this.values.at(row);
-        }
-        return null;
-    }
-
-    private link(this: mut<PairIndex>, row: uint32): void {
-        const index = bucket(this.lefts.at(row), this.rights.at(row), this.heads.count());
-        this.links.append(this.heads.at(index));
-        this.heads.replace(index, row + 1);
+    private link(this: mut<PairIndex>, position: uint32): void {
+        let row: mut<Pair> = editRow(this.rows, position);
+        const index = bucket(row.left, row.right, this.heads.count());
+        row.prior = this.heads.at(index);
+        this.heads.replace(index, position + 1);
     }
 
     private spread(this: mut<PairIndex>, width: uint32): void {
         this.heads = zeros(width);
-        this.links.clear();
-        for (let row: uint32 = 0; row < this.count(); row += 1) this.link(row);
+        for (let position: uint32 = 0; position < this.count(); position += 1) this.link(position);
     }
 
     pop(this: mut<PairIndex>): void {
         const count = this.count();
         if (count === 0) invalidRange("Empty pair index");
-        if (this.heads.count() !== 0) {
-            const index = bucket(this.lefts.at(count - 1), this.rights.at(count - 1), this.heads.count());
+        const width = this.heads.count();
+        if (width !== 0) {
+            const row = rowAt(this.rows, count - 1);
+            const index = bucket(row.left, row.right, width);
             if (this.heads.at(index) !== count) throw new Error("Crossed bucket head");
-            this.heads.replace(index, this.links.pop());
+            this.heads.replace(index, row.prior);
         }
-        this.lefts.pop();
-        this.rights.pop();
-        this.values.pop();
+        popRow(this.rows);
     }
 
     insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null {
         const existing = this.lookup(left, right);
         if (existing !== null) return existing;
         const row = this.count();
-        this.values.append(value);
-        this.lefts.append(left);
-        this.rights.append(right);
+        appendRow(this.rows, new Pair(left, right, value));
         const width = this.heads.count();
         const room = width === 0 ? few : width;
         // The width stays a power of two.

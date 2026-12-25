@@ -30,6 +30,11 @@ export const nowhere = new Outcome(false, false, false, false);
 // Of an operation with blocks, until control comes out of them.
 export const entered = new Outcome(true, false, false, false);
 
+const completes = new Outcome(true, false, true, false);
+const mayFail = new Outcome(true, true, true, false);
+
+function continuing(fails: boolean): Outcome { return fails ? mayFail : completes; }
+
 export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
@@ -45,8 +50,8 @@ function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body), false);
-    if (is<EvaluationTarget>(target)) return new Outcome(true, false, true, false);
-    if (is<BuiltInTarget>(target)) return new Outcome(true, target.operation.fails(row.inputs.count), true, false);
+    if (is<EvaluationTarget>(target)) return completes;
+    if (is<BuiltInTarget>(target)) return continuing(target.operation.fails(row.inputs.count));
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
@@ -56,13 +61,13 @@ function callOutcome(course: Course, row: Call): Outcome {
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
-    if (is<Compute>(operation)) return new Outcome(true, computeFails(operation) && !course.before(), true, false);
+    if (is<Compute>(operation)) return continuing(computeFails(operation) && !course.before());
     if (is<Await>(operation)) {
         const task = operation.task;
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, true, settles, true);
     }
     if (is<Advance>(operation)) return new Outcome(true, true, true, operation.waits);
-    if (is<Split>(operation)) return new Outcome(true, operation.fails && !course.before(), true, false);
-    return new Outcome(true, false, true, suspends(operation));
+    if (is<Split>(operation)) return continuing(operation.fails && !course.before());
+    return suspends(operation) ? new Outcome(true, false, true, true) : completes;
 }

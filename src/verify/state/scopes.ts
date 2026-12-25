@@ -16,9 +16,6 @@ import { appendRow, createList, editRow, type List, rowAt } from "../../platform
 import { dutyNothing } from "./evidence.js";
 import type { Subject, SubjectId, Subjects } from "./subjects.js";
 
-// The operation fills the slots of its parts.
-const parts: uint32 = 0xffff_ffff;
-
 // The slots of each scope. None of this depends on the path.
 export class Scopes {
     // All slots, and those with a release. Both in the order of release.
@@ -45,56 +42,33 @@ export class Scopes {
             appendRow(this.slots, new IdList<Subject>());
             appendRow(this.owners, new IdList<Subject>());
         }
-        // One more than the slot that each operation fills, `parts`, or zero.
-        let filling = zeros(body.rows.operations.count());
-        this.read(body, filling);
-        this.temporaries(body, subjects, filling);
+        this.temporaries(body, subjects);
         this.named(body, subjects);
     }
 
-    private read(this: mut<Scopes>, body: Body, filling: mut<Uint32Vector>): void {
-        for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
-            const id = new Id<OperationRow>(row);
-            const operation = body.rows.operations.at(id).operation;
-            if (is<Scope>(operation)) this.operations.replace(operation.mark.position, row + 1);
+    // The last fill of a slot is the first one seen here. Its operation also gives the release order of temporaries.
+    private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects): void {
+        for (let row = body.rows.operations.count(); row > 0; row -= 1) {
+            const operation = body.rows.operations.at(new Id<OperationRow>(row - 1)).operation;
+            if (is<Scope>(operation)) this.operations.replace(operation.mark.position, row);
             if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) this.builds = true;
             if (is<Parts>(operation)) {
                 const slots = partSlots(body.rows, operation);
-                for (let position: uint32 = 0; position < slots.count(); position += 1) {
-                    this.fillers.replace(slots.at(position).position, row + 1);
+                for (let position = slots.count(); position > 0; position -= 1) {
+                    this.fill(body, subjects, slots.at(position - 1), row);
                 }
-                filling.replace(row, parts);
-                continue;
+            } else {
+                const slot = filled(body.rows, operation);
+                if (slot !== null) this.fill(body, subjects, slot, row);
             }
-            const slot = filled(body.rows, id);
-            if (slot === null) continue;
-            this.fillers.replace(slot.position, row + 1);
-            filling.replace(row, slot.position + 1);
         }
     }
 
-    // The one that was filled last comes first.
-    private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects, filling: Uint32Vector): void {
-        for (let row = body.rows.operations.count(); row > 0; row -= 1) {
-            const entry = filling.at(row - 1);
-            if (entry === parts) this.several(body, subjects, new Id<OperationRow>(row - 1));
-            else if (entry !== 0) this.temporary(body, subjects, new Id<Slot>(entry - 1), row);
-        }
-    }
-
-    private several(this: mut<Scopes>, body: Body, subjects: Subjects, id: Id<OperationRow>): void {
-        const operation = body.rows.operations.at(id).operation;
-        if (!is<Parts>(operation)) throw new Error("Expected an operation with parts");
-        const slots = partSlots(body.rows, operation);
-        for (let position = slots.count(); position > 0; position -= 1) {
-            this.temporary(body, subjects, slots.at(position - 1), id.position + 1);
-        }
-    }
-
-    // `row` is one more than the operation that fills it.
-    private temporary(this: mut<Scopes>, body: Body, subjects: Subjects, slot: SlotId, row: uint32): void {
+    private fill(this: mut<Scopes>, body: Body, subjects: Subjects, slot: SlotId, row: uint32): void {
+        if (this.fillers.at(slot.position) !== 0) return;
+        this.fillers.replace(slot.position, row);
         const known = body.rows.slots.at(slot);
-        if (this.fillers.at(slot.position) !== row || !isTemporary(known)) return;
+        if (!isTemporary(known)) return;
         this.list(known.scope, subjects.slot(slot));
         this.own(body, slot, subjects);
     }

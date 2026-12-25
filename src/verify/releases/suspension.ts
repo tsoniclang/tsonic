@@ -147,18 +147,18 @@ export class Survivors {
         this.lasts = new Uint32Vector(body.rows.operations.count());
         this.links = new Uint32Vector(0xffff_ffff);
         this.known = new PairIndex();
-        for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) this.lasts.append(0);
     }
 
     add(this: mut<Survivors>, operation: OperationId, slot: SlotId): void {
         if (this.known.insert(slot.position, operation.position, 0) !== null) return;
+        this.lasts.extend(operation.position + 1);
         this.links.append(this.lasts.at(operation.position));
         this.slots.append(slot);
         this.lasts.replace(operation.position, this.slots.count());
     }
 
     // The entries of an operation form a chain that ends with zero.
-    first(operation: uint32): uint32 { return this.lasts.at(operation); }
+    first(operation: uint32): uint32 { return operation < this.lasts.count() ? this.lasts.at(operation) : 0; }
     has(operation: OperationId, slot: SlotId): boolean {
         return this.known.lookup(slot.position, operation.position) !== null;
     }
