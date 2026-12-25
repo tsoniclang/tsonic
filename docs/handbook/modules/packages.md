@@ -4,23 +4,44 @@ description: "Choose a library by its import name. Find out which package suppli
 spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 ---
 
-## Install the source libraries
+## Install one package
 
-For JavaScript, add dependencies to the project with npm. The examples below use the three source packages at version 0.1.0.
+In the folder containing your application's `package.json`, add the source library for Node.
 
 ```sh
-npm install @tsonic/node-js@0.1.0 @tsonic/globals-js@0.1.0 @tsonic/json@0.1.0
+npm install @tsonic/node-js@0.1.0
 ```
 
-The name to install is the npm package name. The name to import comes from the library's `tsonic.json`. For example, `@tsonic/node-js` supplies `node:` and `@tsonic/globals-js` supplies `js:`.
+Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
-```ts {file="receipt.ts" prints="report.txt\n"}
+```ts {file="main.ts" prints=""}
 import { basename } from "node:path";
-import { console } from "js:globals";
 
 export function main(): void {
-    console.log(basename("orders/report.txt"));
+    const file = basename("orders/report.txt");
+    if (file !== "report.txt") throw new Error(file);
 }
+```
+
+```sh
+npx tsonic-js build
+node out/js/start.mjs
+```
+
+This test finishes without output. To print the result, install the globals package and use the [console](../libraries/process.md).
+
+## Match the import to the package
+
+The name to install is the npm package name. The name to import comes from the library's `tsonic.json`.
+
+| Package and version | Import | What it supplies |
+| --- | --- | --- |
+| `@tsonic/node-js@0.1.0` | `node:path` | Operations on file names |
+| `@tsonic/globals-js@0.1.0` | `js:globals` | Console, dates and other JavaScript operations |
+| `@tsonic/json@0.1.0` | `@tsonic/json` | Reading and writing JSON |
+
+```sh
+npm install @tsonic/globals-js@0.1.0 @tsonic/json@0.1.0
 ```
 
 A name ending in `:` supplies the modules that start with it. A library with an ordinary name supplies that name and paths below it. Importing the name alone chooses its `index.ts`.

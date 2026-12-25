@@ -6,9 +6,11 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/09-concurrency.md", "BOUND
 
 ## Choose the functions JavaScript will call
 
+This page builds one library from three source files. Save the Tsonic files under `src` and the JavaScript files beside `tsonic.json`. Build the project after adding the last file.
+
 A library for JavaScript has no `main`. List the functions to expose by source file in `targets.js.exports`. Each name must select a single function with all its types known. Use a separate function name for the version of an overload or a generic that JavaScript needs.
 
-```ts {file="bill.ts" project="bill"}
+```ts {file="bill.ts" project="host"}
 export function gross(cents: int32): int32 { return cents + 20; }
 export function twice(n: int64): int64 { return n * 2; }
 export function charge(cents: mut<int32>): void { cents += 20; }
@@ -17,11 +19,16 @@ export function share(cents: int32, people: int32): int32 {
 }
 ```
 
-```json {file="tsonic.json" project="bill"}
+```json {file="tsonic.json" project="host"}
 {
     "targets": {
         "js": {
-            "exports": { "src/bill.ts": ["gross", "twice", "charge", "share"] }
+            "worker": true,
+            "exports": {
+                "src/bill.ts": ["gross", "twice", "charge", "share"],
+                "src/items.ts": ["price", "ids", "names"],
+                "src/counter.ts": ["create", "record", "read"]
+            }
         }
     }
 }
@@ -31,19 +38,33 @@ export function share(cents: int32, people: int32): int32 {
 
 The build writes `out/js/manifest.json`. Its `entries` give the module and name of each exported function and how to pass the inputs and result. The names of generated files can change. Make the caller read them from this manifest.
 
-```js {file="receipt.mjs" project="bill"}
+Put the loader the callers need in one file, `load.mjs`. This library uses distinct function names, so each name identifies one export. For a task, call its `take` method once. The loader turns the callback into a promise that the caller can await.
+
+```js {file="load.mjs" project="host"}
 import { readFileSync } from "node:fs";
-import assert from "node:assert/strict";
 
 const output = new URL("./out/js/", import.meta.url);
 const manifest = new URL("manifest.json", output);
 const { entries } = JSON.parse(readFileSync(manifest, "utf8"));
-const bill = {};
+export const library = {};
 
 for (const { name, module } of entries) {
     const code = await import(new URL(module, output));
-    bill[name] = code[name];
+    library[name] = code[name];
 }
+
+export function finished(task) {
+    return new Promise((resolve, reject) => {
+        task.take(({ ok, value }) => ok ? resolve(value) : reject(value));
+    });
+}
+```
+
+## Call ordinary functions
+
+```js {file="receipt.mjs" project="host"}
+import assert from "node:assert/strict";
+import { library as bill } from "./load.mjs";
 
 assert.equal(bill.gross(100), 120);
 assert.equal(bill.twice(21n), 42n);
@@ -59,11 +80,6 @@ try {
     assert.equal(error.category, "ZeroDivisor");
     assert.equal(error.source, "src/bill.ts");
 }
-```
-
-```sh {project="bill"}
-npx tsonic-js build
-node receipt.mjs
 ```
 
 The script checks the values and terminates without output. A failure reaches JavaScript as an exception. A language fault also gives `operation`, `source` and the offsets `start` and `end` of the expression in that source. The offsets count UTF-16 units, like a JavaScript string.
@@ -87,9 +103,9 @@ Keep the same [ownership rules](../ownership/ownership.md) in the caller. After 
 
 ## Wait for tasks and read sequences
 
-A Tsonic task at this boundary has a `take` method. Call it once. It passes the result or the error to the supplied callback. The JavaScript below turns the result into a promise. An ordinary sequence already works with `for…of`. An async sequence works with `for await`.
+Wait for `finished` to give the result of a task or throw its error. An ordinary sequence already works with `for…of`. An async sequence works with `for await`.
 
-```ts {file="items.ts" project="items"}
+```ts {file="items.ts" project="host"}
 export async function price(): Task<int32> { return 12; }
 
 export function* ids(): Sequence<int32> {
@@ -103,35 +119,17 @@ export async function* names(): AsyncSequence<string> {
 }
 ```
 
-```json {file="tsonic.json" project="items"}
-{ "targets": { "js": { "exports": { "src/items.ts": ["price", "ids", "names"] } } } }
-```
-
-```js {file="shop.mjs" project="items"}
-import { readFileSync } from "node:fs";
+```js {file="shop.mjs" project="host"}
 import assert from "node:assert/strict";
+import { library as shop, finished } from "./load.mjs";
 
-const { entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
-const shop = {};
-for (const { module, name } of entries) {
-    shop[name] = (await import("./out/js/" + module))[name];
-}
-
-const task = shop.price();
-const price = await new Promise((resolve, reject) => {
-    task.take(({ ok, value }) => ok ? resolve(value) : reject(value));
-});
+const price = await finished(shop.price());
 assert.equal(price, 12);
 assert.deepEqual([...shop.ids()], [1, 2]);
 
 const names = [];
 for await (const name of shop.names()) names.push(name);
 assert.deepEqual(names, ["Tea", "Rice"]);
-```
-
-```sh {project="items"}
-npx tsonic-js build
-node shop.mjs
 ```
 
 If a JavaScript consumer requests another async item before the previous request ends, it gets `SequenceBusy`. Closing the iterator releases the generator's work. A returned function that owns values needing cleanup has a `release` method. Call that method once after the last use.
@@ -148,7 +146,7 @@ Posting a `Shared` handle transfers that owner if the post succeeds. Copy it fir
 
 This program loads one module in the main thread and in a worker. The worker records a sale. After it exits, the main thread checks the same counter without relying on its JavaScript layout.
 
-```ts {file="counter.ts" project="worker"}
+```ts {file="counter.ts" project="host"}
 export function create(): Mutex<int32> { return new Mutex<int32>(0); }
 
 export function record(counter: Mutex<int32>): void {
@@ -162,25 +160,11 @@ export function read(counter: Mutex<int32>): int32 {
 }
 ```
 
-```json {file="tsonic.json" project="worker"}
-{
-    "targets": {
-        "js": {
-            "worker": true,
-            "exports": { "src/counter.ts": ["create", "record", "read"] }
-        }
-    }
-}
-```
-
-```js {file="sale.mjs" project="worker"}
+```js {file="sale.mjs" project="host"}
 import { Worker, isMainThread, workerData } from "node:worker_threads";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-
-const { entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
-const api = await import("./out/js/" + entries[0].module);
+import { library as api } from "./load.mjs";
 
 if (isMainThread) {
     const counter = api.create();
@@ -193,7 +177,9 @@ if (isMainThread) {
 }
 ```
 
-```sh {project="worker"}
+```sh {project="host"}
 npx tsonic-js build
+node receipt.mjs
+node shop.mjs
 node sale.mjs
 ```

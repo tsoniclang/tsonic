@@ -6,7 +6,7 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 ## Write the signature
 
-Most library calls need only an [import](packages.md). Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
+If an [npm package already has usable TypeScript declarations](packages.md), import it directly. You need none of the files below. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
 
 This project uses a JavaScript function to remove space from the start and end of a label. Put the three files named `label` together in `src`.
 

@@ -8,26 +8,31 @@ spec: ["lld/13-modules.md", "lld/15-iteration-and-async.md", "lld/21-command.md"
 
 A package has a `tsonic.json` file at its root. Give it a `main` path to build a program. The path starts in the package folder. Here the source goes in `src/greeting.ts`.
 
-```json {file="tsonic.json" project="welcome"}
+Install the [globals library](packages.md) for the console. The program prints one line.
+
+```ts {file="greeting.ts" prints="Ready\n"}
+import { console } from "js:globals";
+
+export function main(): void {
+    console.log("Ready");
+}
+```
+
+Select that file in `tsonic.json`.
+
+```json
 {
     "main": "src/greeting.ts",
     "targets": ["js"]
 }
 ```
 
-```ts {file="greeting.ts" project="welcome"}
-export function main(): void {
-    const open = true;
-    if (!open) throw new Error("Closed");
-}
-```
-
-```sh {project="welcome"}
+```sh
 npx tsonic-js build
 node out/js/start.mjs
 ```
 
-This program exits quietly. The compiler starts with the chosen file, then follows its imports. Other files are outside the program unless an import leads to them.
+The compiler starts with the chosen file, then follows its imports. Other files are outside the program unless an import leads to them.
 
 ## Export main without inputs
 
@@ -42,13 +47,16 @@ export function main(name: string): void {}
                      ^ ENTRY03 The application entry cannot take parameters.
 ```
 
-Here `main` supplies its own greeting and prints it through the [console](../libraries/process.md). The examples with printed output use the shown file as the entry file.
+Read arguments from the process inside the body. Node starts the list with the executable and script name. The example prints a default when there is no third entry.
 
-```ts {file="main.ts" prints="Ready\n"}
+```ts {file="main.ts" prints="Hello, visitor\n"}
 import { console } from "js:globals";
+import { argv } from "node:process";
 
 export function main(): void {
-    console.log("Ready");
+    const args = argv();
+    const name = args.count > 2 ? args[2] : "visitor";
+    console.log("Hello, " + name);
 }
 ```
 
