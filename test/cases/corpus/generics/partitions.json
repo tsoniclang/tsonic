@@ -222,6 +222,24 @@
           "refused": [
             { "code": "BODY02", "at": "x", "start": 179, "end": 180, "related": [{ "at": "int32|boolean", "start": 52, "end": 65 }] }
           ]
+        },
+        {
+          "name": "normal-join-remaining-arms",
+          "library": true,
+          "source": [
+            "function keep(x:int32|boolean|string, flag:boolean):int32|boolean{",
+            "    if(flag){if(!is<int32>(x))return false;}",
+            "    else {if(!is<boolean>(x)) return false;}",
+            "    return x;",
+            "}",
+            "export function run(x:int32, flag:boolean):int32{",
+            "    let r = keep(x, flag);",
+            "    if(is<int32>(r)){return r;}",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, true], "gives": 3}, {"call": "run", "with": [4, false], "gives": -1}]
         }
       ]
     },
@@ -347,6 +365,27 @@
           "name": "second-argument-sees-earlier-grant-2",
           "source": "function reset(n:mut<int32|null>):boolean{n=null;return true;}function take(a:boolean,b:int32):void{}function f(x:mut<int32|null>,y:mut<int32|null>):void{if(x!==null)take(reset(x),x);}export function main(): void {}",
           "refused": [{ "code": "CALL03", "at": "x", "start": 180, "end": 181, "related": [{ "at": "b:int32", "start": 86, "end": 93 }] }]
+        },
+        {
+          "name": "second-argument-sees-grant",
+          "library": true,
+          "source": [
+            "function reset(n:mut<int32|null>):boolean{n=null;return true;}",
+            "function take(a:boolean,b:int32):int32{if(a){return b;}return -1;}",
+            "function f(x:mut<int32|null>,y:mut<int32|null>):int32{",
+            "    if(x!==null){return take(reset(y),x);}",
+            "    return -1;",
+            "}",
+            "export function run(value:int32):int32{",
+            "    let a:int32|null=value;",
+            "    let b:int32|null=10;",
+            "    let r:int32=f(a,b);",
+            "    if(b===null){return r;}",
+            "    return -2;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}, {"call": "run", "with": [8], "gives": 8}]
         }
       ]
     },
@@ -377,11 +416,31 @@
           "name": "narrowed-constant-union-not-scalar-5",
           "source": "function f():void{const x:uint32=32;if(x!==null){1<<x;}}export function main(): void {}",
           "refused": [{ "code": "NUM04", "at": "x", "start": 52, "end": 53, "related": [{ "at": "1", "start": 49, "end": 50 }] }]
+        },
+        {
+          "name": "narrowed-constant-union-scalar-initializer",
+          "library": true,
+          "source": [
+            "function calc(flag:boolean):int32{",
+            "    if(flag){",
+            "        const x:int32|null=3;",
+            "        if(x!==null){return x+1;}",
+            "    } else {",
+            "        const x:int32|null=5;",
+            "        if(x!==null){return x+1;}",
+            "    }",
+            "    return -1;",
+            "}",
+            "export function run(flag:boolean):int32{return calc(flag);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 4}, {"call": "run", "with": [false], "gives": 6}]
         }
       ]
     },
     {
       "rule": "all cuts through a real partition, access and join withhold the entire program",
+      "noRuntime": "At an insufficient allowance the checker must stop inside the partition, access or join before publishing a program.",
       "cases": [
         {
           "name": "all-cuts-through-real-partition",

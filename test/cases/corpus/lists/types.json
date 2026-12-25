@@ -80,6 +80,30 @@
           "source": "export function run(a: int32[], b: int32[]): boolean { return a === b; }",
           "library": true,
           "refused": [{ "code": "BODY03", "at": "a", "start": 62, "end": 63, "expected": "Scalar", "actual": "List" }]
+        },
+        {
+          "name": "list-type-empty-brackets-generic-stack-run",
+          "library": true,
+          "source": [
+            "class Stack<T> {",
+            "    private items: T[];",
+            "    constructor() { this.items = []; }",
+            "    push(this: mut<Stack<T>>, value: owned<T>): void { this.items.add(move(value)); }",
+            "    size(): uint32 { return this.items.count; }",
+            "    top(): borrow<T, this> { return this.items[this.items.count - 1]; }",
+            "    clear(this: mut<Stack<T>>): void { this.items.clear(); }",
+            "}",
+            "export function run(value: int32): int32 {",
+            "    let all = new Stack<int32>();",
+            "    all.push(1);",
+            "    all.push(value);",
+            "    const last: int32 = copy(all.top());",
+            "    all.clear();",
+            "    return all.size() === 0 ? last : -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 5}, {"call": "run", "with": [8], "gives": 8}]
         }
       ]
     }

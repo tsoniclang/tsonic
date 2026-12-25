@@ -230,7 +230,8 @@
           "name": "a-word-that-is-no-type",
           "source": "export function run(Indexed: uint32): uint32 { return Indexed; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}, {"call": "run", "with": [9], "gives": 9}]
         },
         {
           "name": "not-a-value",
@@ -332,7 +333,8 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "library": true,
-          "accepted": ["sum", "run"]
+          "accepted": ["sum", "run"],
+          "calls": [{"call": "run", "gives": 3417}]
         },
         {
           "name": "another-element",

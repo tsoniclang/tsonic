@@ -22,6 +22,19 @@
           "name": "read-grants-reject-moved-owner-3",
           "source": "function pair(left:int32,right:int32):void{}export function main():void{let value:int32=1;pair(copy(value),move(value));}",
           "accepted": true
+        },
+        {
+          "name": "read-grants-moved-owner-copied-temporary-run",
+          "library": true,
+          "source": [
+            "function pair(left:int32,right:int32):int32{return left*10+right;}",
+            "export function run(v:int32):int32{",
+            "    let value:int32=v;",
+            "    return pair(copy(value),move(value));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 11}, {"call": "run", "with": [2], "gives": 22}]
         }
       ]
     },

@@ -83,6 +83,21 @@
           ],
           "library": true,
           "refused": [{ "code": "ACCESS01", "at": "names", "start": 66, "end": 71 }]
+        },
+        {
+          "name": "literal-list-place-types-run",
+          "library": true,
+          "source": [
+            "export function run(n: int32): int32 {",
+            "  const none: int32[] = [];",
+            "  const three: uint8[] = [1, 2, 3];",
+            "  const extra: int32[] = [n];",
+            "  const total: uint32 = none.count + three.count + extra.count;",
+            "  return int32(total) + extra[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 8}, {"call": "run", "with": [9], "gives": 13}]
         }
       ]
     }

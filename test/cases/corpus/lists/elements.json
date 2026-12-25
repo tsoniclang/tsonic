@@ -61,6 +61,17 @@
           "refused": [
             { "code": "FIELD06", "at": "a[0]", "start": 40, "end": 44, "related": [{ "at": "a", "start": 40, "end": 41 }] }
           ]
+        },
+        {
+          "name": "element-place-read-lent-changed-assigned-run",
+          "library": true,
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } raise(this: mut<Item>): void { this.n += 1; } }",
+            "function work(all: mut<Item[]>, i: int32): int32 { all[0].n = 3; all[0].raise(); all[1] = new Item(i); const item: borrow<Item> = all[0]; return item.n + all[1].n; }",
+            "export function run(i: int32): int32 { let all: Item[] = [new Item(1), new Item(2)]; return work(all, i); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 9}, {"call": "run", "with": [2], "gives": 6}]
         }
       ]
     },

@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "exact module, source and node requirements; function storage is indivisible",
+      "noRuntime": "Module, byte and node allowances stop the parser before it can publish a partial function.",
       "cases": [
         {
           "name": "exact-module-source-node-requirements-1",
@@ -59,6 +60,7 @@
     },
     {
       "rule": "the bytes of a module are counted as a whole, in the order of the keys, before its text is read",
+      "noRuntime": "Only the checker exposes which module exhausted the byte allowance before decoding.",
       "cases": [
         {
           "name": "decode-charge-for-entire-view-1",
@@ -167,6 +169,7 @@
     },
     {
       "rule": "the executable instance ceiling counts definitions, not uses or generic templates",
+      "noRuntime": "The executable instance limit counts compiler definitions, independent of how often the program calls them.",
       "cases": [
         {
           "name": "executable-instance-ceiling-counts-definitions",
@@ -178,6 +181,7 @@
     },
     {
       "rule": "every limit stops the check until it is large enough",
+      "noRuntime": "The minimum sufficient allowance for each dimension is observable only by repeating the check.",
       "cases": [
         {
           "name": "accepted-program",
@@ -202,6 +206,7 @@
     },
     {
       "rule": "written nesting ends at 128, also with a larger limit",
+      "noRuntime": "The source nesting limit is enforced while parsing and has no runtime representation.",
       "cases": [
         {
           "name": "parentheses-of-a-type-128",

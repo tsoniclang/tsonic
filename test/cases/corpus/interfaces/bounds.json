@@ -128,6 +128,34 @@
           "name": "project-requirement-s-own-arguments-5",
           "source": "interface Take<T>{use(v:mut<T>,w:T):void;}function f<T extends Take<uint32>>(o:T,x:mut<uint32>):void{o.use(x,2);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "project-requirement-args-self-no-receiver-alias",
+          "library": true,
+          "source": [
+            "interface Change<V> {",
+            "  patch(this: mut<this>, prior: V, other: this): origins<V, prior>;",
+            "}",
+            "class Cell implements Change<int32> {",
+            "  value: int32;",
+            "  constructor(value: int32) { this.value = value; }",
+            "  patch(this: mut<this>, prior: int32, other: this): int32 {",
+            "    this.value = this.value + other.value + prior;",
+            "    return prior;",
+            "  }",
+            "}",
+            "function update<T extends Change<int32>>(a: mut<T>, b: T): int32 {",
+            "  return a.patch(1, b);",
+            "}",
+            "export function run(x: int32): int32 {",
+            "  let a: Cell = new Cell(x);",
+            "  const b: Cell = new Cell(10);",
+            "  const p: int32 = update(a, b);",
+            "  return a.value * 10 + b.value + p;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 151}, {"call": "run", "with": [5], "gives": 171}]
         }
       ]
     },
@@ -167,6 +195,33 @@
           "name": "select-across-bounds-by-arguments-6",
           "source": "interface A<U>{f():U;}function test<T extends A<int32>&A<boolean>>(v:T):boolean{return v.f();}export function main(): void {}",
           "refused": [{ "code": "CALL04", "at": "v.f()", "start": 87, "end": 92, "related": [{ "at": "f", "start": 15, "end": 16 }] }]
+        },
+        {
+          "name": "select-bounds-by-arguments-not-result-order",
+          "library": true,
+          "source": [
+            "interface A { f(x: int32): int32; }",
+            "interface B { f(x: boolean): boolean; }",
+            "class Impl implements A, B {",
+            "  constructor() {}",
+            "  f(x: int32): int32 { return x + 100; }",
+            "  f(x: boolean): boolean { return x; }",
+            "}",
+            "function chooseInt<T extends A & B>(item: T, v: int32): int32 {",
+            "  return (item.f)(v);",
+            "}",
+            "function chooseBool<T extends B & A>(item: T, v: boolean): boolean {",
+            "  return (item.f)(v);",
+            "}",
+            "export function run(x: int32, b: boolean): int32 {",
+            "  const item: Impl = new Impl();",
+            "  const n: int32 = chooseInt(item, x);",
+            "  const r: boolean = chooseBool(item, b);",
+            "  return n + (r ? 1000 : 2000);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, true], "gives": 1103}, {"call": "run", "with": [5, false], "gives": 2105}]
         }
       ]
     },
@@ -305,6 +360,26 @@
             "    class A<T extends I<string> & Show>{}type Bad<T extends I<1>>=T;export function main(): void {}"
           ],
           "refused": [{ "code": "KIND03", "at": "1", "start": 212, "end": 213 }]
+        },
+        {
+          "name": "require-both-the-empty-claim-and-the-method",
+          "library": true,
+          "source": [
+            "interface I<X> {}",
+            "interface Show { show(): int32; }",
+            "class Good<T> implements I<T>, Show {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    show(): int32 { return this.n; }",
+            "}",
+            "type Erased<R extends Show & I<string>> = boolean;",
+            "function apply<T extends I<string> & Show>(x: T, enabled: Erased<T>): int32 {",
+            "    return enabled ? x.show() : 0;",
+            "}",
+            "export function run(n: int32): int32 { return apply(new Good<string>(n), true); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [8], "gives": 8}]
         }
       ]
     },
@@ -350,6 +425,32 @@
           "name": "recursive-dependent-bounds-use-full-8",
           "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface Owner{take<X extends I<this>>(v:X):void;}class Live implements Owner{take<Y extends I<Live>>(w:Y):void{}}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "recursive-dependent-bounds-full-vector",
+          "library": true,
+          "source": [
+            "interface I<X> {}",
+            "interface R<X extends I<X>> {}",
+            "class Good implements I<Good>, R<Good> {",
+            "  n: int32;",
+            "  constructor(n: int32) { this.n = n; }",
+            "}",
+            "class Bad implements I<Good> {",
+            "  m: int32;",
+            "  constructor(m: int32) { this.m = m; }",
+            "}",
+            "type Check<T extends I<U>, U> = T;",
+            "type Success = Check<Good, Good>;",
+            "type Also = Check<Bad, Good>;",
+            "export function run(x: int32): int32 {",
+            "  const g: Success = new Good(x);",
+            "  const b: Also = new Bad(x + 1);",
+            "  return g.n * 10 + b.m + 4;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 27}, {"call": "run", "with": [7], "gives": 82}]
         }
       ]
     },
@@ -380,6 +481,25 @@
           "name": "wildcards-nominal-pattern-compare-only-5",
           "source": "interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Good,int32>>(x);}export function main(): void {}",
           "refused": [{ "code": "BOUND01", "at": "Good", "start": 205, "end": 209, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+        },
+        {
+          "name": "compare-only-the-fixed-dependent-argument",
+          "library": true,
+          "source": [
+            "interface I<X> {}",
+            "class Good implements I<string> {}",
+            "class Other implements I<boolean> {}",
+            "class Box<T extends I<U>, U> {}",
+            "function matches(x: Box<Good, string> | Box<Other, boolean>): boolean {",
+            "    return is<Box<Good, _>>(x);",
+            "}",
+            "export function run(flag: boolean): boolean {",
+            "    if (flag) return matches(new Box<Good, string>());",
+            "    return matches(new Box<Other, boolean>());",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}, {"call": "run", "with": [false], "gives": false}]
         }
       ]
     },
@@ -427,11 +547,49 @@
           "refused": [
             { "code": "BOUND01", "at": "Pixel", "start": 175, "end": 180, "related": [{ "at": "Foreign", "start": 151, "end": 158 }] }
           ]
+        },
+        {
+          "name": "renamed-contract-cross-module-declaration",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export interface Show {show():int32;}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import type {Show as Foreign} from \"./library\";",
+                "interface Show {show():string;}",
+                "class Pixel implements Foreign {",
+                "  constructor() {}",
+                "  show(): int32 { return 3; }",
+                "}",
+                "type Only<T extends Foreign> = T;",
+                "type Ok = Only<Pixel>;",
+                "function show<T extends Foreign>(x: T): int32 { return x.show(); }",
+                "export function run(x: int32): int32 {",
+                "  const p: Ok = new Pixel();",
+                "  return show(p) + x;",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "entry"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 5}, {"call": "run", "with": [9], "gives": 12}]
         }
       ]
     },
     {
       "rule": "every restricted step through a bound claim, method selection and grant withholds publication",
+      "noRuntime": "The allowance for proving a bound, selecting its method and checking its grant belongs to the checker.",
       "cases": [
         {
           "name": "restricted-step-through-bound-claim",

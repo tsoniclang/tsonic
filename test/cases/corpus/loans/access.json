@@ -69,6 +69,17 @@
           "name": "only-resolved-outer-parameter-convention-9",
           "source": "function loan(value:mut<void>):void{}export function main(): void {}",
           "refused": [{ "code": "SIG01", "at": "mut<void>", "start": 20, "end": 29 }]
+        },
+        {
+          "name": "a-local-type-called-mut-allows-a-literal",
+          "library": true,
+          "source": [
+            "type mut<T> = T;",
+            "function read(value: mut<int32>): int32 { return value + 1; }",
+            "export function run(): int32 { return read(4); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -284,6 +295,26 @@
           "refused": [
             { "code": "ACCESS01", "at": "x", "start": 143, "end": 144, "related": [{ "at": "value:mut<int32>", "start": 17, "end": 33 }] }
           ]
+        },
+        {
+          "name": "update-the-original-places-without-a-temporary",
+          "library": true,
+          "source": [
+            "class Pixel { red: int32; constructor() { this.red = 1; } }",
+            "function advance(value: mut<int32>): void { value += 1; }",
+            "function clear(x: mut<int32 | null>): void { x = null; }",
+            "export function run(): int32 {",
+            "    let sample = new Pixel();",
+            "    let n: int32 = 3;",
+            "    let nullable: int32 | null = 1;",
+            "    advance(sample.red);",
+            "    advance(n);",
+            "    clear(nullable);",
+            "    return nullable === null ? 10 * sample.red + n : -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 24}]
         }
       ]
     }

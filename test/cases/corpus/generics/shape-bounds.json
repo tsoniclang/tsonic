@@ -302,6 +302,32 @@
           "library": true,
           "source": "export function l<T extends { a: int32 } & ImplicitlyCopyable>(x: T): void {} export function f(u: { a: int32 }): void { l(u); }",
           "accepted": true
+        },
+        {
+          "name": "public-fields-stand-for-bound",
+          "library": true,
+          "source": [
+            "function label<T extends { name: string }>(x: T): string { return x.name; }",
+            "class User {",
+            "    name: string; age: int32;",
+            "    constructor(name: string) { this.name = name; this.age = 1; }",
+            "}",
+            "class Team {",
+            "    size: int32; name: string;",
+            "    constructor(size: int32, name: string) { this.size = size; this.name = name; }",
+            "}",
+            "export function run(kind: boolean, name: string): string {",
+            "    if (kind) {",
+            "        let u = new User(name);",
+            "        return label(u);",
+            "    } else {",
+            "        let t = new Team(2, name);",
+            "        return label(t);",
+            "    }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, "ann"], "gives": "ann"}, {"call": "run", "with": [false, "bob"], "gives": "bob"}]
         }
       ]
     }

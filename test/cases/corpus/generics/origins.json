@@ -205,6 +205,28 @@
           "refused": [
             { "code": "ORIGIN02", "at": "app((v) => move(v), new View(z))", "start": 290, "end": 322, "related": [{ "at": "let z: int8 = 2;", "start": 266, "end": 282 }] }
           ]
+        },
+        {
+          "name": "live-view-passes-through-lambda",
+          "library": true,
+          "source": [
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "function ok(y: int8): int32 {",
+            "    let v: View = app((v) => move(v), new View(y));",
+            "    return int32(v.value);",
+            "}",
+            "export function run(y: int32): int32 {",
+            "    return ok(int8(y)) + 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}, {"call": "run", "with": [7], "gives": 8}]
         }
       ]
     },
@@ -235,6 +257,37 @@
             "    export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "owned-nested-view-field-order",
+          "library": true,
+          "source": [
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "class Pair {",
+            "    left: origins<View, a>; right: origins<View, b>;",
+            "    constructor(a: owned<View>, b: owned<View>) { this.left = move(a); this.right = move(b); }",
+            "}",
+            "class Box<T> {",
+            "    item: T;",
+            "    constructor(item: owned<T>) { this.item = move(item); }",
+            "}",
+            "function pass(v: owned<Box<Pair>>): Box<Pair> { return move(v); }",
+            "function call(v: owned<Box<Pair>>): Box<Pair> { return app(pass, move(v)); }",
+            "export function run(x: int32, y: int32): int32 {",
+            "    let vx: int8 = int8(x);",
+            "    let vy: int8 = int8(y);",
+            "    let b: Box<Pair> = call(new Box<Pair>(new Pair(new View(vx), new View(vy))));",
+            "    return int32(b.item.left.value) * 10 + int32(b.item.right.value);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1, 2], "gives": 12}, {"call": "run", "with": [4, 5], "gives": 45}]
         }
       ]
     },
@@ -258,6 +311,25 @@
             "    export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "substituted-callable-common-origin",
+          "library": true,
+          "source": [
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "type Reader = () => int8;",
+            "function pass(v: owned<Reader>): Reader { return move(v); }",
+            "function call(y: int8): Reader { return app(pass, (): int8 => y); }",
+            "export function run(y: int32): int32 {",
+            "    let arg: int8 = int8(y);",
+            "    let f: Reader = call(arg);",
+            "    return int32(f());",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [7], "gives": 7}]
         }
       ]
     }
