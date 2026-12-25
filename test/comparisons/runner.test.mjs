@@ -6,7 +6,7 @@ import * as host from "@tsonic/host";
 import { build, current } from "../cases/current.mjs";
 import { caseProject, cases } from "./cases.mjs";
 import { closureText } from "./closures.mjs";
-import { chosen } from "./catalog.mjs";
+import { chosen, read } from "./catalog.mjs";
 import { projectOfCommand } from "./command.mjs";
 import { entryFor } from "./intended.mjs";
 import { judge } from "./judge.mjs";
@@ -20,6 +20,20 @@ import { variants } from "./variants.mjs";
 const made = { outcome: { accepted: true }, output: { files: 1, bytes: 9 }, exports: [], runs: [{ status: 0, output: "1\n", error: null }] };
 const known = "known", crash = { error: "Lost place", reason: "known" };
 const finding = (code, start) => ({ code, module: ["app", "a"], start, end: start + 1, related: [], expected: null });
+
+test("the same catalog selects the sources for a comparison and a compiler measurement", async () => {
+    const ordinary = { modules: [{ text: "const a = 1;" }] };
+    const present = { modules: [{ named: true, text: "export function f(): void;" }] };
+    const projects = new Map([
+        ["old", () => ordinary],
+        ["new", () => present],
+        ["both", () => ({ ...present, released: ordinary })],
+    ]);
+    assert.deepEqual(await read(projects, "old", "released"), { name: "old", ...ordinary });
+    assert.equal(await read(projects, "new", "released"), null);
+    assert.deepEqual(await read(projects, "both", "released"), { name: "both", ...ordinary });
+    assert.deepEqual((await read(projects, "both", "rebuilt")).modules, present.modules);
+});
 
 test("a result is one of five, and the first difference is named", () => {
     assert.equal(judge(made, made, undefined).result, "agree");

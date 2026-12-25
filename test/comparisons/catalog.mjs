@@ -1,3 +1,4 @@
+import { comparable } from "../cases/released.mjs";
 import { readFileOfCases } from "../cases/read.mjs";
 import { cases } from "./cases.mjs";
 import { closures } from "./closures.mjs";
@@ -35,8 +36,12 @@ export function chosen(names, choices) {
 }
 
 // `shapes/<shape>/<size>` is a written program and is in no list.
-export async function read(projects, name) {
+export async function read(projects, name, compiler = "current") {
     const [group, kind, size] = name.split("/");
     const project = group === "shapes" ? shape(kind, Number(size)) : await projects.get(name)();
+    if (compiler === "released") {
+        if (project.released !== undefined) return { name, ...project.released };
+        if (!comparable(project)) return null;
+    }
     return { name, ...project };
 }
