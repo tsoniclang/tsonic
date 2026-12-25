@@ -164,6 +164,10 @@ The following checks are independent. An accepted source by itself proves that t
 
 **Cases for a missing branch.** Check the outcome and the specific arm separately. A refusal includes the code and the exact location. A call observes the effect, such as the remaining elements and removed value, independent copies after a list grows, the selected field and its neighbours, or a loop step that fails when a suspended generator is closed. A count for a whole function gives no evidence about which arm ran.
 
+For positions compare two offsets of the same text. The result for a comparison with another text must distinguish failure from either truth value. Check parsing by observing the number or null for each text, including a signed value with leading zeros and an exponent out of range. Exercise both the type and the value lookup of a qualified name, including a module constant as a static argument, a missing export and a class behind a type-only import.
+
+A generator star, a type argument of a construction and the part of an arrow after a typed parameter can precede a lexical error. A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
+
 For syntax, lower the diagnostic limit where a lexical error interrupts a declaration, statement, type or module list. Check the exact first bad token, the absence of a second finding for the tail of the same item and the presence of an independent error in the next declaration. Exercise a declaration without a body at end of input. Include contextual names in a failed list, a lexical error after a label and a conditional whose chosen arrow has a conditional body of its own.
 
 For forwarding through an ambient module, vary which package comes first. Distinguish a declaration in the file, an actual dependency on the ambient export and a cycle of names. An incomplete module has its syntax finding without a second finding for a missing member. Test a duplicate binding with a lower diagnostic limit.
