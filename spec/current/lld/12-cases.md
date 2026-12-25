@@ -164,6 +164,10 @@ The following checks are independent. An accepted source by itself proves that t
 
 **Cases for a missing branch.** Check the outcome and the specific arm separately. A refusal includes the code and the exact location. A call observes the effect, such as the remaining elements and removed value, independent copies after a list grows, the selected field and its neighbours, or a loop step that fails when a suspended generator is closed. A count for a whole function gives no evidence about which arm ran.
 
+For forwarding through an ambient module, vary which package comes first. Distinguish a declaration in the file, an actual dependency on the ambient export and a cycle of names. An incomplete module has its syntax finding without a second finding for a missing member. Test a duplicate binding with a lower diagnostic limit.
+
+For the interpreter, test the null member of an unlisted element of a filled array. To test the storage for a type description, read its fields, union members or constructor inputs inside the request and return a value that can be a constant. Lower the byte limit on these same programs.
+
 A rule whose result cannot be observed by running a program uses the optional string `noRuntime` on the rule. It is one sentence explaining why the result exists only during compilation. A platform limitation, the cost of a test or a missing adapter is not a reason. Reject empty reasons and reasons on rules with no accepted cases or with runtime evidence. The same rule can have both accepted and refused cases.
 
 A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify each check by removing the only observation of a rule, adding an unexercised form and introducing an unused runtime function, respectively.

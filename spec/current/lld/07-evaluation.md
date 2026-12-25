@@ -107,6 +107,8 @@ A **cell** holds a value or is empty. If its type is a union, `arm` names the ac
 
 `Widen` can work on a loan: a `Circle` that was lent is passed as `Circle | null`. Then the cell that holds the loan has the arm, and whoever follows the loan sees the referent with this arm. A cell that holds a location has no other use for its arm.
 
+A test of the member at a `ZeroPlace` of union type sees the null member. This is the zero of a nullable union, including when the element has no row of its own. A constant or such a zero can be the target of a loan but cannot hold one.
+
 An interface value that does not own its object is a loan already. `TargetStep` on it stays where it is, and a `Borrow` through it gives the same interface value again.
 
 A place is resolved step by step:
