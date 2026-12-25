@@ -1,4 +1,5 @@
 import { type borrow, is, move, Error, type mut, type uint32 } from "../../platform/core.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, typeNameRole, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -297,7 +298,12 @@ class Providers {
         const related = is<Constructor>(syntax.production(signature)) ? syntax.span(definitionName(syntax, signature)) : null;
         let advice = several;
         if (added === 0) advice = noInput;
-        else if (this.canKeep(path)) advice = `${several} If it keeps the value, take the input as owned<T>.`;
+        else if (this.canKeep(path)) {
+            let hint = createText();
+            appendText(hint, several);
+            appendText(hint, " If it keeps the value, take the input as owned<T>.");
+            advice = finishText(hint);
+        }
         reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), related, advice));
         return false;
     }
