@@ -156,6 +156,47 @@
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const x = { n: uint32(4) }; const m: uint32 = comptime(p(x.n)); return q<m>(); }"],
         "refused": [ { "code": "KIND03", "at": "m", "start": 212, "end": 213, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] }
+    ] },
+    { "rule": "A request reads a constant. The present arm of ?? can copy its payload.", "cases": [
+      { "name": "asked-function-parameter", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return comptime(x) ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function run(): uint32 { const m: uint32 = comptime(un(3)); return q<m>(); }"],
+        "refused": [{"code": "CONST03", "at": "comptime(x)", "start": 47, "end": 58, "related": [{"at": "x", "start": 56, "end": 57}]}] },
+      { "name": "asked-present", "library": true, "source": [
+        "function f(): uint32 | null { return 3; }",
+        "export function run(): uint32 { return comptime(f()) ?? 7; }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 3}] },
+      { "name": "asked-absent", "library": true, "source": [
+        "function f(): uint32 | null { return null; }",
+        "export function run(): uint32 { return comptime(f()) ?? 7; }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 7}] }
+    ] },
+    { "rule": "A private question needs a valid initializer and a valid transfer to its declared type.", "cases": [
+      { "name": "asked-invalid-input", "library": true, "source": [
+        "function q<N extends comptime<boolean>>(): boolean { return N; }",
+        "function run(): boolean { const n: uint32 = null; const m = comptime(n < 4); return q<m>(); }"],
+        "refused": [{"code": "BODY02", "at": "null", "start": 109, "end": 113, "related": [{"at": "uint32", "start": 100, "end": 106}]}] },
+      { "name": "asked-record-for-boolean", "library": true, "source": [
+        "function run(): int32 { const b: boolean = comptime({ b: \"x\" }); return b ? 1 : 2; }"],
+        "refused": [{"code": "BODY02", "at": "comptime({ b: \"x\" })", "start": 43, "end": 63, "related": [{"at": "boolean", "start": 33, "end": 40}]}] },
+      { "name": "asked-boolean", "library": true, "source": [
+        "function q<N extends comptime<boolean>>(): boolean { return N; }",
+        "export function run(): boolean { const n: uint32 = 3; const m = comptime(n < 4); return q<m>(); }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": true}] }
+    ] },
+    { "rule": "An operand needs the object under construction only if it actually reads it.", "cases": [
+      { "name": "asked-this", "library": true, "source": [
+        "class A { x: boolean; y: boolean; constructor() { this.x = true; this.y = comptime(this.x); } }"],
+        "refused": [{"code": "CONST03", "at": "comptime(this.x)", "start": 74, "end": 90, "related": [{"at": "this.x", "start": 83, "end": 89}]}] },
+      { "name": "asked-unused-this", "library": true, "source": [
+        "class A { x: boolean; y: boolean; constructor() { this.x = false; this.y = comptime(true || this.x); } }",
+        "export function run(): boolean { return new A().y; }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": true}] }
     ] }
   ]
 }

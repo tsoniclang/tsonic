@@ -139,6 +139,7 @@ function around(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, bef
 }
 
 function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
+    const start = reports.findingCount();
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
@@ -154,7 +155,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
-    if (reports.stopped()) return null;
+    if (reports.stopped() || reports.findingCount() !== start || rows.faulty()) return null;
     const exit = rows.statement(source, result);
     const root = ending(rows, source, move(before), exit);
     return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
