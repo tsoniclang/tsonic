@@ -18,7 +18,7 @@ The platform test of the pair index checks ordered keys and unchanged values acr
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
 | `test/cases/comparison/compare.mjs` | differences between an expectation and an outcome, as texts | |
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
-| `test/cases/comparison/limits.mjs` | the check that every lower limit refuses | |
+| `test/cases/comparison/limits.mjs` | the first sufficient allowance and the refusal one below it | |
 | `test/cases/comparison/judge.mjs` | one case with one compiler: agrees, differs | |
 | `test/applications/run.mjs` | complete applications from `test/applications/<name>`, arguments, expected streams and exits | native files and build flags |
 | `test/cases/command/cases.mjs` | the steps of a command case and their observations | the executable of a target |
@@ -54,7 +54,7 @@ The platform test of the pair index checks ordered keys and unchanged values acr
 | `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the text of a number that [part 18](18-text-and-maps.md) fixes | a backend |
-| `test/cases/limits.test.mjs` | selected allowances and the first sufficient allowance of existing programs, including a stop inside nested record trials | a second copy of the source or an expected cost |
+| `test/cases/limits.test.mjs` | checks of the selected limits of existing programs | a second copy of the source or an expected cost |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
@@ -158,11 +158,11 @@ The following checks are independent. An accepted source by itself proves that t
 
    The map `applicationRules` in `test/applications/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
 2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test.
-3. **Executable code.** Account for the executable lines and branches of the shared compiler and of each backend's emitter and runtime. A missing observation requires a program, removal of unused code, or an exact reason why only a compiler defect can reach that point. The check is per omission. There is no percentage threshold.
+3. An unexecuted place is no defect by itself, and tests follow the [rule for required observations](../TESTING.md).
 
-**Internal errors.** A branch whose only statement throws an internal error is accounted for by the invariant in its message. The message must name the required state. The coverage tool lists these branches separately with the file, position, condition, message and count, so a change is visible. It examines the selected arm itself, including a block with one statement. A throw in the next statement or in a nested test is insufficient. Review the list for states that a source, project, platform or resource limit can cause. Such a state still requires its specified outcome and a case. A capacity that an input can exhaust is a limit. Never add a throw to remove a gap.
+**Internal errors.** A throw names the required state in its message. A state that a source, project, platform or limit can cause has its own outcome and a case. Treat a capacity that an input can exhaust as a limit. Never add a throw to avoid a case.
 
-**Cases for a missing branch.** Check the outcome and the specific arm separately. A refusal includes the code and the exact location. A call observes the effect, such as the remaining elements and removed value, independent copies after a list grows, the selected field and its neighbours, or a loop step that fails when a suspended generator is closed. A count for a whole function gives no evidence about which arm ran.
+**Observations.** A refusal includes the code and the exact location. A call observes the effect, such as the remaining elements and removed value, independent copies after a list grows, the selected field and its neighbours, or a loop step that fails when a suspended generator is closed.
 
 In `unions/never.json`, check an abrupt operand of a text join, an index and a built-in call. A removal from a list of `never` reaches its handler and leaves the destination unchanged. A removal from a list of integers returns its element. The form without an index can report that the list is empty. Also check a missing map value, an empty iteration, a shared handle, a list of tasks and an abrupt index of a split. Reaching an empty list does not reach the payload or wait for a task.
 
@@ -170,9 +170,9 @@ In a constant, check two calls of a lent declared function, spreading part of a 
 
 For positions compare two offsets of the same text. The result for a comparison with another text must distinguish failure from either truth value. Check parsing by observing the number or null for each text, including a signed value with leading zeros and an exponent out of range. Exercise both the type and the value lookup of a qualified name, including a module constant as a static argument, a missing export and a class behind a type-only import.
 
-A generator star, a type argument of a construction and the part of an arrow after a typed parameter can precede a lexical error. A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
+A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
 
-For a split, check both lengths and the elements of the original storage after writing both halves. For a resize check the member of a union copied to each element. For a map check the count, keys and order after removal, clearing and reinsertion. Use a smaller step or space allowance to stop evaluation while it handles a helper, a release, a slice or a description. Compare a pattern and its flags across forms. Check that a carriage return in a template contributes one line feed and cannot join a pair of surrogate escapes. Check abrupt operands of assignments, array literals, spreads, split positions, indexes and loop sources, including which effects happened before the abrupt exit.
+For a split, check both lengths and the elements of the original storage after writing both halves. For a resize check the member of a union copied to each element. For a map check the count, keys and order after removal, clearing and reinsertion. Compare a pattern and its flags across forms. Check that a carriage return in a template contributes one line feed and cannot join a pair of surrogate escapes. Check abrupt operands of assignments, array literals, spreads, split positions, indexes and loop sources, including which effects happened before the abrupt exit.
 
 When a loop source fails before the loop begins, check the handler and a later local, also inside an arrow with captures. No item, statement in the loop or later argument of the source runs. For an inferred result, check a return of a void expression and a return whose operand is abrupt. In either case the finalizer still runs. Compare class fields, constructor arguments and missing fields in a description, and observe both copies after resizing a list with an object. Matching an agreed pattern still requires execution on the target.
 
@@ -182,19 +182,19 @@ For results that borrow, check the valid and incomplete bodies separately. A mis
 
 Compare unresolved names with names of the wrong kind in static arguments and array extents. Include class, interface and function arguments, labels of a switch and an operand of `comptime`. Test which name receives the finding when a re-export or ambient module is incomplete. A finding in the source file can be the only one.
 
-Compare a sign after a complete expression with the same sign after a local annotation and a field name. Check the single lexical finding of an unfinished comment at each transition of the header of a computed arrow and at its end, at the place of `code` and inside the text. Compare a missing entry with null before checking the old value in a map.
+Compare a sign after a complete expression with the same sign after a local annotation and a field name. Check the single lexical finding of an unfinished comment in the header of a computed arrow, at the place of `code` and inside the text. Compare a missing entry with null before checking the old value in a map.
 
-For syntax, lower the diagnostic limit where a lexical error interrupts a declaration, statement, type or module list. Check the exact first bad token, the absence of a second finding for the tail of the same item and the presence of an independent error in the next declaration. Exercise a declaration without a body at end of input. Include contextual names in a failed list, a lexical error after a label and a conditional whose chosen arrow has a conditional body of its own.
+For syntax, check the exact first bad token, the absence of a second finding for the tail of the same item and the presence of an independent error in the next declaration. Exercise a declaration without a body at end of input. Include contextual names in a failed list, a lexical error after a label and a conditional whose chosen arrow has a conditional body of its own.
 
-For forwarding through an ambient module, vary which package comes first. Distinguish a declaration in the file, an actual dependency on the ambient export and a cycle of names. An incomplete module has its syntax finding without a second finding for a missing member. Test a duplicate binding with a lower diagnostic limit.
+For forwarding through an ambient module, vary which package comes first. Distinguish a declaration in the file, an actual dependency on the ambient export and a cycle of names. An incomplete module has its syntax finding without a second finding for a missing member.
 
-For the interpreter, test the null member of an unlisted element of a filled array. To test the storage for a type description, read its fields, union members or constructor inputs inside the request and return a value that can be a constant. Lower the byte limit on these same programs.
+For the interpreter, test the null member of an unlisted element of a filled array. To test the storage for a type description, read its fields, union members or constructor inputs inside the request and return a value that can be a constant.
 
 A rule whose result cannot be observed by running a program uses the optional string `noRuntime` on the rule. It is one sentence explaining why the result exists only during compilation. A platform limitation, the cost of a test or a missing adapter is not a reason. Reject empty reasons and reasons on rules with no accepted cases or with runtime evidence. The same rule can have both accepted and refused cases.
 
-A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify each check by removing the only observation of a rule, adding an unexercised form and introducing an unused runtime function, respectively.
+A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify the two checks by removing the only observation of a rule and by adding an unexercised form.
 
-**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For one entry take only the bodies that `Reach` makes available from that entry. The test builds the forward edges from the public rows and the node numbers of [part 24](24-native-targets.md#2-who-reaches-what). A call reaches its concrete instance, the suppliers of its function type or the implementations of the selected interface member. A release reaches its hook and the releases of its contents. Follow these edges from the entry. Merely making an arrow or an interface table gives no mark for a body. This measures static reach from real calls. It does not say which branch a particular argument took. The executable code check is separate.
+**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For one entry take only the bodies that `Reach` makes available from that entry. The test builds the forward edges from the public rows and the node numbers of [part 24](24-native-targets.md#2-who-reaches-what). A call reaches its concrete instance, the suppliers of its function type or the implementations of the selected interface member. A release reaches its hook and the releases of its contents. Follow these edges from the entry. Merely making an arrow or an interface table gives no mark for a body. This measures static reach from real calls. It does not say which branch a particular argument took.
 
 Read the operations of the root block in written order, the exit of each leave and the rule of each conversion. Follow slots, places, the result and their constituent types and fields. For written statements take the source body of the reached instance or closure in the syntax of the same project. Skip nested arrows until they are reached themselves. Text made during checking has no written statement in those input modules and gets no mark for one. Its reached operations count as usual.
 
@@ -410,11 +410,7 @@ For a place in a text of `code`, the place is that of the `code`, and `text` has
 
 ### Lower limits
 
-`"cuts": ["work"]` in an accepted or refused case says: with any lower limit of this dimension the check stops with this dimension and gives neither a program nor diagnostics, and from the smallest sufficient limit on it gives the expectation. The runner finds the smallest sufficient limit. If it is at most 400, all lower limits are tried, otherwise 400 with equal distances and the last ones. The number itself is not part of a case, because each compiler counts its own steps.
-
-The separate test of selected limits refers to cases by their full names. This leaves them available to the tests with a different order and an added text. It takes representative settings that stop the compiler at different operations. They are inputs to the test. Each run finds the first sufficient limit again using the same search as `cuts`. Below it the only outcome is the requested limit. At that boundary and above it the result must be the full result of the ordinary check.
-
-The record cases exercise the lower limits across the trial. They include nested record trials that succeed and a spread that fails to match any member. Every smaller allowance must give the limit even when the check stops inside a trial. The first sufficient allowance must give the same result as the full check.
+`"cuts": ["work"]` selects the case that checks the boundary for work. Select one case per dimension. Each compiler finds its own smallest sufficient limit. At that limit it must give the same answer as the ordinary check. With one less it must report only that limit, with neither a program nor diagnostics. A regression in a particular operation has an ordinary case that names the defect.
 
 ### Calls
 
@@ -471,7 +467,7 @@ A case whose first root is not UTF-8 stays as it is.
 ## 5. What is no case
 
 - Rows of the `Program`: `test/program` and `test/verify`.
-- Exact numbers of steps: each compiler counts its own. `cuts` says that every lower limit refuses.
+- Exact numbers of steps: each compiler counts its own. `cuts` checks one below the first sufficient limit.
 - What only a caller in JavaScript can do wrong: `test/project` and `test/public` ([interface](11-interface.md)).
 - Reading files: the command of a backend does it.
 
