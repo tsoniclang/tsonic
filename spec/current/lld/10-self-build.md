@@ -72,11 +72,11 @@ A stage that needs much more time or memory than in the released compiler has a 
 | --- | --- |
 | `start` | `docs/handbook/start/from-typescript.md`, `docs/handbook/start/install.md`, `docs/handbook/start/restrictions.md` |
 | `basics` | `docs/handbook/basics/modules.md`, `docs/handbook/basics/variables.md`, `docs/handbook/basics/numbers.md`, `docs/handbook/basics/text.md`, `docs/handbook/basics/regular-expressions.md`, `docs/handbook/basics/absence.md`, `docs/handbook/basics/functions.md`, `docs/handbook/basics/control.md`, `docs/handbook/basics/classes.md` |
-| `types` | `docs/handbook/types/records.md`, `docs/handbook/types/unions.md`, `docs/handbook/types/patterns.md`, `docs/handbook/types/interfaces.md`, `docs/handbook/types/generics.md`, `docs/handbook/types/hkt.md`, `docs/handbook/types/overloads.md`, `docs/handbook/types/operators.md` |
+| `types` | `docs/handbook/types/records.md`, `docs/handbook/types/unions.md`, `docs/handbook/types/patterns.md`, `docs/handbook/types/interfaces.md`, `docs/handbook/types/generics.md`, `docs/handbook/types/type-constructors.md`, `docs/handbook/types/overloads.md`, `docs/handbook/types/operators.md` |
 | `compile-time` | `docs/handbook/compile-time/comptime.md`, `docs/handbook/compile-time/static.md`, `docs/handbook/compile-time/ast.md`, `docs/handbook/compile-time/code.md` |
 | `collections` | `docs/handbook/collections/arrays.md`, `docs/handbook/collections/lists.md`, `docs/handbook/collections/slices.md`, `docs/handbook/collections/maps.md` |
 | `ownership` | `docs/handbook/ownership/ownership.md`, `docs/handbook/ownership/copying.md`, `docs/handbook/ownership/places.md`, `docs/handbook/ownership/origins.md`, `docs/handbook/ownership/views.md`, `docs/handbook/ownership/partial.md`, `docs/handbook/ownership/closures.md` |
-| `resources` | `docs/handbook/resources/cleanup.md`, `docs/handbook/resources/finish.md`, `docs/handbook/resources/failure.md`, `docs/handbook/resources/shared.md`, `docs/handbook/resources/locks.md`, `docs/handbook/resources/threads.md` |
-| `suspension` | `docs/handbook/suspension/async.md`, `docs/handbook/suspension/sequences.md` |
+| `failure` | `docs/handbook/failure/errors-in-programs.md`, `docs/handbook/failure/cleanup.md`, `docs/handbook/failure/finish.md` |
+| `concurrency` | `docs/handbook/concurrency/async.md`, `docs/handbook/concurrency/sequences.md`, `docs/handbook/concurrency/threads.md`, `docs/handbook/concurrency/locks.md`, `docs/handbook/concurrency/shared.md` |
 | `libraries` | `docs/handbook/libraries/packages.md`, `docs/handbook/libraries/external.md`, `docs/handbook/libraries/embedding.md` |
 | `reference` | `docs/handbook/reference/types.md`, `docs/handbook/reference/library.md`, `docs/handbook/reference/errors.md`, `docs/handbook/reference/targets.md` |
