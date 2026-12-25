@@ -122,6 +122,51 @@
           ]
         },
         {
+          "name": "three",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function keep(f: () => void): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    {",
+            "        const f = (): void => { look(xs); };",
+            "        const g = move((): void => { keep(f); });",
+            "        const h = move((): void => { keep(g); });",
+            "        h();",
+            "    }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
           "name": "owned",
           "turn": true,
           "source": [

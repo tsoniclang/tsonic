@@ -67,7 +67,7 @@ test("in every shared case each exit has its list, once with and once without a 
 
 test("only the precise release of a known function loses the failure edge", async () => {
     const expected = new Map([
-        ["known", ["f", false]], ["constant", ["f", false]], ["nested", ["g", false]], ["owned", ["f", false]],
+        ["known", ["f", false]], ["constant", ["f", false]], ["nested", ["g", false]], ["three", ["h", false]], ["owned", ["f", false]],
         ["changed", ["g", true]], ["choice", ["f", true]], ["field", ["h", true]], ["list", ["fs", true]],
         ["input", ["f", true]], ["replaced", ["f", true]],
     ]);
