@@ -172,7 +172,7 @@
             "        seen.add(n);",
             "        if (seen.count === count) break;",
             "    }",
-            "    return seen;",
+            "    return move(seen);",
             "}",
             "export function takeNested(count: uint32): int32[] {",
             "    const seq = nested();",
@@ -182,7 +182,7 @@
             "        seen.add(n);",
             "        if (seen.count === count) break;",
             "    }",
-            "    return seen;",
+            "    return move(seen);",
             "}",
             "export function events(): int32[] { return notes(); }"
           ],

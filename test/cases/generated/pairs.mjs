@@ -25,9 +25,9 @@ export async function runPairs(compiler, [group, samples, members, inputs, minim
             const name = `${group} ${number++} / ${row.name}`;
             const source = row[members[0]], checked = prepare(compiler, source);
             if (!checked.program && members.length === 2) {
-                // The frontend also compares the findings. Neither of these programs can run.
-                for (const member of members) yield { name: name + " " + member, refused: true,
-                    checked: member === members[0] ? checked : prepare(compiler, row[member]) };
+                // If the open declaration itself is invalid, writing a concrete type can make it valid.
+                // The frontend compares diagnostics, including the declaration without that instantiation.
+                yield { name: name + " " + members[0], refused: true, checked };
                 continue;
             }
             const calls = inputs.map(given => ({ call: "run", with: given, ...modelled(source, "run", given) }));

@@ -215,7 +215,7 @@ const otherwise = new Set([
 ]);
 
 // A sibling that was refused must have diagnostics. A missing program or a limit is not a refusal.
-function* choices(compiler, samples, families, counts) {
+function* comparisons(compiler, samples, families, counts) {
     const seen = new Set();
     for (const { name, content } of samples) {
         const text = Array.isArray(content.source) ? content.source.join("\n") : content.source;
@@ -246,7 +246,7 @@ function* choices(compiler, samples, families, counts) {
 
 export async function writtenComparisons(compiler, options) {
     const families = [], extra = { unavailable: 0, equal: 0, thrown: 0 };
-    const { counts, answers } = await runSet(compiler, choices(compiler, await readCases(), families, extra), options);
+    const { counts, answers } = await runSet(compiler, comparisons(compiler, await readCases(), families, extra), options);
     for (const key of families) {
         const [first] = answers.get(key + " generic"), [second] = answers.get(key + " written");
         assert.deepEqual(first, second, key);

@@ -176,7 +176,7 @@
             "}",
             "export function afterChange(): boolean {",
             "    let box = new Box();",
-            "    if (change(box, 0) !== 42 || box.value !== 42 || box.other !== 3) return false;",
+            "    if (change(box, 0) !== 42 || (box.value ?? -1) !== 42 || box.other !== 3) return false;",
             "    if (change(box, 1) !== 0 || box.value !== null || box.other !== 3) return false;",
             "    if (change(box, 0) !== -1) return false;",
             "    box.value = 41;",

@@ -136,9 +136,9 @@
             "    const meter = sensor();",
             "    if (temperature(meter) !== null) return false;",
             "    recordRaw(meter, 4200);",
-            "    if (temperature(meter) !== 42) return false;",
+            "    if ((temperature(meter) ?? -1.0) !== 42) return false;",
             "    calibrate(meter, 7.5);",
-            "    return temperature(meter) === 7.5;",
+            "    return (temperature(meter) ?? -1.0) === 7.5;",
             "}"
           ],
           "library": true,

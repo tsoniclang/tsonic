@@ -7,7 +7,13 @@
           "name": "sequence-items-and-owners",
           "source": [
             "import { record as note, notes } from \"./boundary\";",
-            "for await",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "export async function* numbers(count: owned<int32>): AsyncSequence<int32> {",
             "    const held = new Token(100);",
             "    for (let n: int32 = 0; n < count; n += 1) yield await step(n * held.id);",
@@ -16,9 +22,9 @@
             "export async function* early(given: owned<Token>): AsyncSequence<int32> { yield given.id; }",
             "export function make(): AsyncSequence<int32> { return early(new Token(5)); }",
             "export async function* failing(): AsyncSequence<int32> { const held = new Token(3); yield 1; yield await fail(2); }",
-            "export async function values(): Task<int32[]> {",
-            "    let out: int32[] = [];",
-            "    for await (const n of numbers(2)) out.add(n);",
+            "export async function values(): Task<string> {",
+            "    let out = \"\";",
+            "    for await (const n of numbers(2)) out += `${n},`;",
             "    return out;",
             "}",
             "export function unopened(): void { const pending = numbers(9); }",
@@ -37,7 +43,7 @@
           "accepted": true,
           "calls": [
             {"call": "events", "gives": []},
-            {"call": "values", "gives": [0, 100]},
+            {"call": "values", "gives": "0,100,"},
             {"call": "events", "gives": [7, 100]},
             {"call": "unopened"},
             {"call": "events", "gives": []},
@@ -60,22 +66,32 @@
         {
           "name": "delivery-of-first-item",
           "source": [
-            "for await",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "export async function* tokens(): AsyncSequence<Token> { yield new Token(await step(1)); yield new Token(2); }",
             "export async function first(): Task<int32> {",
             "    for await (const t of tokens()) return t.id;",
             "    return -1;",
             "}",
-            "export function abandon(): void { const task = first(); }"
+            "export function abandon(): void { const task = first(); }",
+            "export function events(): int32[] { return notes(); }"
           ],
           "library": true,
           "accepted": true,
           "calls": [
+            {"call": "events", "gives": []},
             {"call": "first", "gives": 1},
             {"call": "events", "gives": [1]},
             {"call": "abandon"},
             {"call": "events", "gives": []}
-          ]
+          ],
+          "boundary": true
         }
       ]
     },
@@ -86,7 +102,13 @@
           "name": "loop-waits-cleanup",
           "source": [
             "import { record as note, notes } from \"./boundary\";",
-            "for await",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "async function* tokens(count: owned<int32>): AsyncSequence<Token> {",
             "    const held = new Token(90);",
             "    for (let n: int32 = 1; n <= count; n += 1) yield new Token(await step(n));",
@@ -131,7 +153,13 @@
           "name": "closing-waiting-body",
           "source": [
             "import { record as note, notes } from \"./boundary\";",
-            "for await",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "async function* tokens(): AsyncSequence<int32> { const held = new Token(1); try { yield await step(1); } finally { note(2); } }",
             "export async function consumer(): Task<int32> {",
             "    const own = new Token(3);",
@@ -172,7 +200,14 @@
         {
           "name": "method-arrow-task",
           "source": [
-            "for await",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "class Account {",
             "    total: int32;",
             "    constructor(n: int32) { this.total = n; }",
@@ -184,15 +219,18 @@
             "    const held = new Token(6);",
             "    const add = async (n: owned<int32>): Task<int32> => { const own = new Token(n); return await step(n) + own.id; };",
             "    return await add(2) + held.id;",
-            "}"
+            "}",
+            "export function events(): int32[] { return notes(); }"
           ],
           "library": true,
           "accepted": true,
           "calls": [
+            {"call": "events", "gives": []},
             {"call": "methods", "gives": 17},
             {"call": "arrows", "gives": 10},
             {"call": "events", "gives": [2, 6]}
-          ]
+          ],
+          "boundary": true
         }
       ]
     },
@@ -220,7 +258,14 @@
         {
           "name": "abandoned-inputs",
           "source": [
-            "for await",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "async function step(n: owned<int32>): Task<int32> { return n; }",
+            "async function fail(n: owned<int32>): Task<int32> { note(n); throw new Error(\"own\"); }",
             "async function use(call: (n: owned<int32>, first: owned<Token>, second: owned<Token>) => Task<int32>): Task<int32> { return await call(1, new Token(4), new Token(5)); }",
             "export async function short(fails: owned<boolean>): Task<int32> { return await use(async n => { const own = new Token(3); if (fails) await fail(2); return await step(n) + own.id; }); }",
             "export async function long(fails: owned<boolean>): Task<int32> { return await use(async (n, first, second) => { const own = new Token(3); if (fails) await fail(2); return await step(n) + own.id; }); }",
@@ -229,11 +274,13 @@
             "}",
             "export function cancelLongTask(): void {",
             "    const owner = long(false);",
-            "}"
+            "}",
+            "export function events(): int32[] { return notes(); }"
           ],
           "library": true,
           "accepted": true,
           "calls": [
+            {"call": "events", "gives": []},
             {"call": "short", "with": [false], "gives": 4},
             {"call": "events", "gives": [3, 5, 4]},
             {"call": "short", "with": [true], "throws": "own"},
@@ -246,7 +293,8 @@
             {"call": "events", "gives": [2, 3, 5, 4]},
             {"call": "cancelLongTask"},
             {"call": "events", "gives": [3, 5, 4]}
-          ]
+          ],
+          "boundary": true
         }
       ]
     }

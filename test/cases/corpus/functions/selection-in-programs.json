@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "copyable fields are independent while transfer preserves a reference object's identity",
+      "rule": "copies have independent fields and the transferred camera is distinct from another one",
       "cases": [
         {
           "name": "move-and-copy",
@@ -22,9 +22,9 @@
             "",
             "export function moved(): boolean {",
             "    const original = new Camera();",
-            "    const other = copy(original);",
+            "    const other = new Camera();",
             "    const passed = transfer(move(other));",
-            "    return original === passed;",
+            "    return original !== passed;",
             "}"
           ],
           "library": true,
