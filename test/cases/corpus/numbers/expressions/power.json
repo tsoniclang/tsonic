@@ -17,6 +17,26 @@
     {
       "rule": "checked fails if the result does not fit",
       "cases": [
+        {
+          "name": "checked-power-with-a-count-at-run-time",
+          "source": [
+            "export function run(base: int32, n: uint32): int32 {",
+            "    try { return checked(base ** n); }",
+            "    catch { return 17; }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2, 10], "gives": 1024 },
+            { "call": "run", "with": [2, 30], "gives": 1073741824 },
+            { "call": "run", "with": [-2, 31], "gives": -2147483648 },
+            { "call": "run", "with": [0, 0], "gives": 1 },
+            { "call": "run", "with": [2, 31], "gives": 17 },
+            { "call": "run", "with": [65536, 2], "gives": 17 },
+            { "call": "run", "with": [-1, 4294967295], "gives": -1 }
+          ]
+        },
         {"name":"fits","library":true,"source":"export function run(): int32 { return checked((-2) ** 31); }","accepted":["run"],"calls":[{"call":"run","gives":-2147483648}]},
         {"name":"last-square-is-not-formed","library":true,"source":"export function run(): int32 { return checked(2 ** 30); }","accepted":["run"],"calls":[{"call":"run","gives":1073741824}]},
         {"name":"zero","library":true,"source":"export function run(): int32 { const e: uint32 = 4000000000; const n: int32 = 0; return checked(n ** e); }","accepted":["run"],"calls":[{"call":"run","gives":0}]}

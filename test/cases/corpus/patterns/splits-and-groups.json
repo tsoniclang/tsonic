@@ -112,6 +112,32 @@
       "rule": "A group is found by number and by name",
       "cases": [
         {
+          "name": "positions-of-named-numbered-and-missing-groups",
+          "source": [
+            "export function run(t: string, name: string, number: uint32): string {",
+            "    const m = /(?<first>a)?(?<second>b)/.find(t);",
+            "    if (m === null) return \"none\";",
+            "    try {",
+            "        const start = m.groupStart(name);",
+            "        const end = m.groupEnd(number);",
+            "        return start === null || end === null ? \"absent\" : t.slice(start, end);",
+            "    } catch { return \"missing\"; }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["😀ab", "first", 2], "gives": "ab" },
+            { "call": "run", "with": ["😀ab", "second", 2], "gives": "b" },
+            { "call": "run", "with": ["b", "first", 2], "gives": "absent" },
+            { "call": "run", "with": ["b", "second", 1], "gives": "absent" },
+            { "call": "run", "with": ["ab", "first", 3], "gives": "missing" },
+            { "call": "run", "with": ["ab", "firsts", 2], "gives": "missing" },
+            { "call": "run", "with": ["ab", "other", 1], "gives": "missing" },
+            { "call": "run", "with": ["a", "first", 0], "gives": "none" }
+          ]
+        },
+        {
           "name": "outside-of-the-match",
           "source": "export function run(t: string): string { const m = /(?<=(a))b/.find(t); if (m === null) return \"none\"; const at = m.groupStart(1); return at === null ? \"null\" : `${t.offset16(at)}${t.offset16(m.start)}`; }",
           "library": true,
@@ -164,6 +190,28 @@
     {
       "rule": "A pattern from a text follows the same rules",
       "cases": [
+        {
+          "name": "single-argument-pattern-and-escaped-characters",
+          "source": [
+            "export function run(p: string, text: string): string {",
+            "    try { return new RegExp(p).test(text) ? \"yes\" : \"no\"; }",
+            "    catch { return \"invalid\"; }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["^\\t\\n\\v\\f\\r\\xaf{1}$", "\t\n\u000b\f\r¯"], "gives": "yes" },
+            { "call": "run", "with": ["^(?<\\u0061>b)\\k<a>$", "bb"], "gives": "yes" },
+            { "call": "run", "with": ["^\\p{gc=Lu}\\p{sc=Greek}\\p{scx=Hira}$", "Aαー"], "gives": "yes" },
+            { "call": "run", "with": ["^[\\0-\\b][a-\\x7a]$", "\ba"], "gives": "yes" },
+            { "call": "run", "with": ["^[a-\\x7a]$", "A"], "gives": "no" },
+            { "call": "run", "with": ["^\\uD800\\u{61}$", "a"], "gives": "no" },
+            { "call": "run", "with": ["^\\uD83D\\uDE00$", "😀"], "gives": "yes" },
+            { "call": "run", "with": ["^\\uD800\\u0061$", "a"], "gives": "no" },
+            { "call": "run", "with": ["[\\xZZ]", "a"], "gives": "invalid" }
+          ]
+        },
         {
           "name": "right-or-wrong",
           "source": "export function run(p: string, f: string, t: string): string { try { return new RegExp(p, f).test(t) ? \"yes\" : \"no\"; } catch { return \"wrong\"; } }",

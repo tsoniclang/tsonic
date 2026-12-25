@@ -4,6 +4,33 @@
       "rule": "Two texts are joined with a plus",
       "cases": [
         {
+          "name": "return-joined-text-through-a-union",
+          "source": [
+            "export function run(text: string, yes: boolean): string | int32 {",
+            "    return yes ? text + \"!\" : 7;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["Union_0 Union_1 Union_2 Union_3", true], "gives": "Union_0 Union_1 Union_2 Union_3!" },
+            { "call": "run", "with": ["Union_1", false], "gives": 7 }
+          ]
+        },
+        {
+          "name": "literal-names-and-escape-spellings",
+          "source": [
+            "export function run(text: string): string { return \"tsonic_program.\" + text; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["\\u0061\\b\\f"], "gives": "tsonic_program.\\u0061\\b\\f" },
+            { "call": "run", "with": ["\b\f\u0000\t\"\\a"], "gives": "tsonic_program.\b\f\u0000\t\"\\a" },
+            { "call": "run", "with": ["😀"], "gives": "tsonic_program.😀" }
+          ]
+        },
+        {
           "name": "literals-and-names",
           "source": "export function run(name: string): string { const greeting = \"Hello \" + name + \"!\"; return \"<\" + (greeting + \">\"); }",
           "library": true,

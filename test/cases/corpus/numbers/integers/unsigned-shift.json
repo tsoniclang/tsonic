@@ -3,6 +3,22 @@
     {
       "rule": ">>> fills with zeros in the width of the type",
       "cases": [
+        {
+          "name": "shift-through-the-high-word",
+          "source": [
+            "export function run(n: uint32): int32 {",
+            "    const negative: int64 = -9223372036854775808;",
+            "    return int32(negative >>> n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [63], "gives": 1 },
+            { "call": "run", "with": [33], "gives": 1073741824 },
+            { "call": "run", "with": [36], "gives": 134217728 }
+          ]
+        },
         {"name":"int32","library":true,"source":"export function run(): int32 { const m: int32 = -1; return m >>> 28; }","accepted":["run"],"calls":[{"call":"run","gives":15}]},
         {"name":"count-0","library":true,"source":"export function run(): int32 { const m: int32 = -5; return m >>> 0; }","accepted":["run"],"calls":[{"call":"run","gives":-5}]},
         {"name":"int8","library":true,"source":"export function run(): int8 { let m: int8 = -128; m >>>= 7; return m; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},

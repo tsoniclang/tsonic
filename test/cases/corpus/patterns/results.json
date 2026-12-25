@@ -222,6 +222,21 @@
       "rule": "A search for all goes on by characters",
       "cases": [
         {
+          "name": "stop-during-search",
+          "source": [
+            "export function run(text: string): string {",
+            "    for (const m of /a+/.findAll(text)) return m.text;",
+            "    return \"none\";",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["xaaa aa"], "gives": "aaa" },
+            { "call": "run", "with": ["x"], "gives": "none" }
+          ]
+        },
+        {
           "name": "empty-matches",
           "source": "export function run(t: string): string { let r = \"\"; for (const m of /(?:)/.findAll(t)) r += `${t.offset16(m.start)}-${t.offset16(m.end)}:${m.text};`; return r; }",
           "library": true,
@@ -364,6 +379,20 @@
     {
       "rule": "A replacement is put in as it is",
       "cases": [
+        {
+          "name": "callback-for-first-and-for-all-empty-matches",
+          "source": [
+            "export function run(text: string): string {",
+            "    return text.replace(/a/, (m) => m.text.upper()) + \"|\" + text.replaceAll(/(?:)/, (m) => \"-\");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["aa😀"], "gives": "Aa😀|-a-a-😀-" },
+            { "call": "run", "with": [""], "gives": "|-" }
+          ]
+        },
         {
           "name": "a-text",
           "source": "export function run(t: string): string { return t.replace(/b+/, \"-\") + \"|\" + t.replaceAll(/b+/, \"-\"); }",
