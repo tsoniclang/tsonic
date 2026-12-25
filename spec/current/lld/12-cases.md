@@ -12,7 +12,7 @@ The platform test of the pair index checks ordered keys and unchanged values acr
 | --- | --- | --- |
 | `test/owners/collections.d.mts` | The declarations of PairIndex, TextIndex and Uint32Vector that `test/owners/client.d.mts` exports to tests by name | Exposing the local type aliases or implementing their operations |
 | `test/owners/probes.mjs` | Read the declarations of the client and follow its re-exports of values once per declaration file to generate calls into the compiler | Type-only exports and direct platform operations of `providers.mjs`, which the JavaScript view supplies |
-| `test/cases/corpus/<group>/<subject>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
+| `test/cases/corpus/<group>/<name>.json` or `test/cases/corpus/<group>/<subject>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
 | `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
@@ -228,11 +228,39 @@ This measures presence in the checked bodies of clients that run and whose resul
 | `failure` | `throw`, `try`, `catch`, `finally`, errors, what holds in a handler and after a finalizer, cleanup on a failure |
 | `concurrency` | locks, shared values, tasks, sequences, external modules |
 | `limits` | resource limits |
+| `ast` | descriptions of types and arrows, references, operations and limits |
+| `code` | generated source, contexts, diagnostics and rounds of expansion |
+| `lists` | growing storage, insertion, removal, spread, release and loans |
+| `loops` | forms of iteration, labels, lending and changes of control |
+| `maps` | lookup, order, key and value types, loans and release |
+| `patterns` | regular expression literals, matches, captures and splitting |
+| `records` | shapes, fields, parts, spread, sharing and loans |
+| `results` | inference of result types, written results, calls and cycles |
+| `slices` | views, loans, ends and splitting |
+| `text` | characters, conversion, members, positions, templates and joining |
+| `unknown` | values of unknown type, accepted uses and refusals |
 
-A group with several modules has a folder for each. Paths below are relative to `test/cases/corpus`. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
+Paths below are relative to `test/cases/corpus`. A group can have files of its own and a folder for each larger subject. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
 
 | Group and subject | Files |
 | --- | --- |
+| `arrays` | `binders.json`, `build.json`, `element-lifetimes.json`, `factory.json`, `identity.json`, `literals.json`, `paths-in-programs.json`, `selection.json`, `static-collections.json`, `storage.json`, `whole-transfer.json` |
+| `ast` | `arrow-code.json`, `arrows.json`, `json-classes.json`, `json.json`, `nodes.json`, `not-shown.json`, `order.json`, `ordering-pairs.json`, `places.json`, `quoted-operations.json`, `references.json`, `remaining-input.json`, `sql.json`, `type-limits.json`, `types.json`, `xml.json` |
+| `classes` | `bound-methods.json`, `class-constants.json`, `classes.json`, `constructed-slots.json`, `constructor-access.json`, `declared-operators.json`, `declared-slot-identity.json`, `field-flow.json`, `field-storage.json`, `fields.json`, `hook-declarations.json`, `identity.json`, `methods.json`, `operator-slots.json`, `several-constructors.json`, `several-methods.json`, `under-construction.json` |
+| `code` | `bounds.json`, `closed-inputs.json`, `effects.json`, `findings.json`, `later-values.json`, `quote-contexts.json`, `quotes.json`, `reached.json`, `refused.json`, `requests.json`, `rounds.json`, `text-positions.json`, `text-values.json`, `texts.json`, `wrong-texts.json` |
+| `interfaces` | `bound-arguments.json`, `bounds.json`, `choices-by-arm.json`, `choices.json`, `computed-objects.json`, `indexed.json`, `interface-duties.json`, `interfaces.json`, `mutable-place.json`, `selected-slot.json`, `through-values.json`, `values.json` |
+| `limits` | `budgets.json`, `instances.json`, `work.json` |
+| `lists` | `elements.json`, `evaluation.json`, `exchange.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
+| `loops` | `do.json`, `evaluation.json`, `form.json`, `indexed.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `values.json` |
+| `maps` | `evaluation.json`, `generic.json`, `get-loans.json`, `loans.json`, `loops.json`, `operations.json`, `release.json`, `types.json` |
+| `patterns` | `literals.json`, `members.json`, `results.json`, `splits-and-groups.json` |
+| `records` | `fields-in-programs.json`, `inputs.json`, `literals.json`, `part-calls.json`, `parts.json`, `places.json`, `refused-parts.json`, `shape-loans.json`, `shapes.json`, `shared-fields.json`, `spread.json` |
+| `results` | `calls.json`, `circles.json`, `inferred.json`, `written.json` |
+| `slices` | `ends-in-instances.json`, `loans.json`, `parts-and-splits.json`, `parts.json`, `types.json` |
+| `syntax` | `arrays.json`, `arrow-endpoint.json`, `arrow-groups.json`, `bound-members.json`, `declarations.json`, `diagnostic-limits.json`, `diagnostics.json`, `groups.json`, `import-aliases.json`, `incomplete-expressions.json`, `index-errors.json`, `keyword-names.json`, `left-out.json`, `member-names.json`, `names.json`, `operator-keys.json`, `recovery.json`, `source-surfaces.json`, `statement-operands.json`, `statements.json` |
+| `text` | `characters.json`, `joining.json`, `letter-cases.json`, `members.json`, `numbers.json`, `places.json`, `positions.json`, `replacing.json`, `templates.json` |
+| `unions` | `advice.json`, `arms-that-end.json`, `closed-selection.json`, `coalesce.json`, `conditional-flow.json`, `copies.json`, `copy-on-membership.json`, `disjunctions.json`, `moved-arms.json`, `never.json`, `null-results.json`, `open-parts.json`, `owners-in-another-union.json`, `switch.json`, `two-tests.json`, `type-tests.json`, `union.json`, `value-cases.json` |
+| `unknown` | `libraries.json`, `refused.json`, `values.json` |
 | `arrays/index` | `evaluation.json`, `grants.json`, `reads.json`, `storage.json` |
 | `closures/arrows` | `context.json`, `control.json`, `cuts.json`, `grants.json`, `inputs.json`, `instances.json`, `lexical.json`, `sizes.json`, `unions.json` |
 | `closures/callbacks` | `class-substitutions.json`, `integers.json`, `retaining-conversions.json`, `persistent.json`, `retention.json`, `storage-substitutions.json`, `substitutions.json`, `views.json` |
@@ -286,7 +314,7 @@ A group with several modules has a folder for each. Paths below are relative to 
 | `records/instances` | `creation.json`, `handlers.json`, `members.json`, `values.json` |
 | `slices/split` | `forms.json`, `instances.json`, `loops.json`, `positions.json` |
 
-A group has a file for each subject. In particular, give these questions their own cases. The check of each branch of a disjunction calls it for all four pairs of present and absent inputs, as for a conjunction.
+The following files have these particular obligations. The check of each branch of a disjunction calls it for all four pairs of present and absent inputs, as for a conjunction.
 
 | File in `test/cases/corpus` | Subject |
 | --- | --- |
