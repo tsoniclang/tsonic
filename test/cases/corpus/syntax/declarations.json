@@ -306,8 +306,8 @@
         {
           "name": "built-in-as-type-parameter",
           "library": true,
-          "source": "function choose<int32>(): void {}",
-          "refused": [{"code": "SYN05", "at": "int32", "start": 16, "end": 21}]
+          "source": "function choose<this>(): void {}",
+          "refused": [{"code": "SYN05", "at": "this", "start": 16, "end": 20}]
         },
         {
           "name": "missing-default-argument",
