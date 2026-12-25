@@ -83,7 +83,8 @@ export class Project implements ImplicitlyCopyable {
             const call = rows.expressions.at(this.visit.id).node;
             const result = explicit(frame, call, place, transfer.moving);
             if (frame.targets.kind(stored).same(kindNever)) return null;
-            const converted = widen(frame, row, stored, row.type, result);
+            const destination = this.path.next === null ? row.type : rows.expressions.at(this.visit.id).type;
+            const converted = widen(frame, row, stored, destination, result);
             return deliver(frame, call, converted, this.visit.mode);
         }
         const mode = this.visit.mode;
@@ -103,10 +104,10 @@ export class Project implements ImplicitlyCopyable {
 
 export class Selection implements ImplicitlyCopyable {
     readonly project: Project;
-    readonly suffix: Id<Segment>;
+    readonly suffix: Id<Segment> | null;
     readonly choice: Choice;
 
-    constructor(project: Project, suffix: Id<Segment>, choice: Choice) {
+    constructor(project: Project, suffix: Id<Segment> | null, choice: Choice) {
         this.project = project;
         this.suffix = suffix;
         this.choice = choice;

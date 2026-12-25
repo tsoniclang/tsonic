@@ -302,7 +302,8 @@ class Expressions {
         const root = rootOf(frame, rows, task.path.leaf);
         const base = rows.expressions.at(root).meaning;
         if (is<Choice>(base)) {
-            const suffix = this.segments.add(task.path);
+            // The choice itself adds no step to the place of either arm.
+            const suffix = root.same(task.path.leaf) ? task.path.next : this.segments.add(task.path);
             this.push(new Selection(task, suffix, base));
             this.choose(rows, base, readPassing);
         } else {
@@ -313,7 +314,7 @@ class Expressions {
 
     private select(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Selection): void {
         const visit = task.project.visit;
-        const row = rows.expressions.at(visit.id);
+        const row = rows.expressions.at(task.suffix === null ? task.project.path.leaf : visit.id);
         const computed = popRow(this.values);
         const test = predicate(frame, rows, task.choice.test, computed);
         if (test === null) {
@@ -397,11 +398,12 @@ class Expressions {
     }
 
     private joined(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Arm): void {
-        const row = rows.expressions.at(task.visit.id);
+        const selection = task.selection;
+        const row = rows.expressions.at(selection !== null && selection.suffix === null ? selection.project.path.leaf : task.visit.id);
         const yes = task.yes;
         const child = yes === null ? task.fork.yes : task.fork.no;
         let value = popRow(this.values);
-        if (child !== null && task.selection === null) {
+        if (child !== null && (selection === null || selection.suffix === null)) {
             const source = rows.expressions.at(child);
             // The union of an absence is a value of its own, also if the choice gives loans.
             const wide = widen(frame, source, source.type, row.type, value);

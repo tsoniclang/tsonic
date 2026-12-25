@@ -8,6 +8,7 @@ import type { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Calculation as Arithmetic } from "../../types/domains/arithmetic.js";
+import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { orderOf, type NumericOperation, platformPower, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -252,7 +253,11 @@ export class Known {
         if (is<Required>(meaning)) return this.value(rows, meaning.operand);
         if (is<Read>(meaning)) return this.local(rows, meaning.local);
         if (is<Present>(meaning)) return this.value(rows, meaning.source);
-        if (is<Tested>(meaning)) return meaning.known === null ? null : truth(meaning.known);
+        if (is<Tested>(meaning)) {
+            if (meaning.known !== null) return truth(meaning.known);
+            const value = meaning.question.retain ? this.value(rows, meaning.subject) : null;
+            return value === null ? null : truth(is<string>(value) || !value.kind.same(kindAbsence));
+        }
         if (is<Negation>(meaning)) {
             const value = this.test(rows, meaning.operand);
             return value === null ? null : truth(!value);
