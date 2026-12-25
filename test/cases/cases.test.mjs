@@ -92,3 +92,21 @@ test("every case has the outcome that it says", async () => {
     }
     assert.deepEqual(wrong, []);
 });
+
+test("generated programs use the pending list and have exactly one answer per call", async () => {
+    const { runSet } = await import("./generated/run.mjs");
+    const source = "export function run(): int32 { return 1; }";
+    const cases = [{ name: "one", source }, { name: "two", source }];
+    const compiler = { ...current, emit: () => ({}) };
+    const output = { runAll: rows => rows.map(() => [{ gives: 1 }]) };
+    const listed = { ...output, pending: ["two"] };
+    await assert.rejects(runSet(compiler, cases, listed), /two is in the list and does not wait/);
+    let next = 0;
+    const waiting = { ...current, emit: () => ++next === 2 ? { failed: "TEST_UNSUPPORTED missing" } : {} };
+    const { answers, counts } = await runSet(waiting, cases, listed);
+    assert.deepEqual([...answers.keys()], ["one"]);
+    assert.deepEqual(counts, { programs: 2, calls: 1, refused: 0 });
+    for (const result of [[], [{}, {}], [{ failed: "build" }]]) {
+        await assert.rejects(runSet(compiler, cases, { runAll: rows => rows.map(() => result) }), /one/);
+    }
+});

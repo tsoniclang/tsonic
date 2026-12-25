@@ -1,0 +1,41 @@
+// The sets supply programs and comparisons. A set can compare a group of answers as well as each with a model.
+import assert from "node:assert/strict";
+import { projectOf } from "../read.mjs";
+import { runBatch } from "../runner.mjs";
+
+export function prepare(compiler, source, turn) {
+    const project = projectOf({ source, library: true, turn });
+    return { project, ...compiler.prepare(project) };
+}
+
+export async function runSet(compiler, cases, options) {
+    const names = new Set(), answers = new Map();
+    const counts = { programs: 0, refused: 0, calls: 0 };
+    function* prepared() {
+        for (const { name, source, turn, checked, refused, calls = [{ call: "run" }] } of cases) {
+            assert.ok(!names.has(name), "duplicate program " + name);
+            names.add(name);
+            counts.programs += 1;
+            const { project, program, outcome } = checked ?? prepare(compiler, source, turn);
+            if (refused) {
+                assert.deepEqual(outcome.refused?.map(row => row.code), refused, name);
+                counts.refused += 1;
+                continue;
+            }
+            assert.ok(program, name + " " + JSON.stringify(outcome));
+            yield { name, project, program, calls, differences: [] };
+        }
+    }
+    const { rows, results, wrong } = await runBatch(compiler, prepared(), options);
+    assert.deepEqual(wrong, []);
+    for (const [i, { name, calls }] of rows.entries()) {
+        const result = results[i];
+        assert.equal(result.length, calls.length, name);
+        for (const [index, value] of result.entries()) {
+            assert.ok(value && !("failed" in value), name + " " + JSON.stringify(calls[index]) + " " + JSON.stringify(value));
+        }
+        counts.calls += result.length;
+        answers.set(name, result);
+    }
+    return { answers, counts };
+}

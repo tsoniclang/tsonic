@@ -19,18 +19,30 @@ async function eachAlone(rows) {
     return results;
 }
 
-// `runAll` gets { name, calls, output } of all cases and gives the results of the calls of each. `pending` has the
-// names of the cases that wait for something that the target does not have yet.
-export async function runCalls(compiler, cases, { runAll = eachAlone, pending = [] } = {}) {
-    const rows = [], wrong = [], waiting = new Set();
+function* prepared(compiler, cases) {
     for (const { name, content } of cases) {
         const { project, program, differences } = found(compiler, content);
+        yield { name, project, program, differences, calls: content.calls };
+    }
+}
+
+export async function runCalls(compiler, cases, options) {
+    const { rows, results, wrong } = await runBatch(compiler, prepared(compiler, cases), options);
+    rows.forEach(({ name, calls }, i) => wrong.push(...compareCalls(calls, results[i]).map(text => name + " " + text)));
+    return { ran: rows.length, wrong };
+}
+
+// `runAll` gets { name, calls, output } of all cases and gives the results of the calls of each. `pending` has the
+// names of the cases that wait for something that the target does not have yet.
+export async function runBatch(compiler, cases, { runAll = eachAlone, pending = [] } = {}) {
+    const rows = [], wrong = [], waiting = new Set();
+    for (const { name, project, program, differences, calls } of cases) {
         if (differences.length > 0) {
             wrong.push(name + " " + differences.join("; "));
             continue;
         }
-        const output = await compiler.emit(project, content.calls, program);
-        if (output.failed === undefined) rows.push({ name, calls: content.calls, output });
+        const output = await compiler.emit(project, calls, program);
+        if (output.failed === undefined) rows.push({ name, calls, output });
         else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) waiting.add(name);
         else wrong.push(name + " not emitted: " + output.failed);
     }
@@ -40,8 +52,7 @@ export async function runCalls(compiler, cases, { runAll = eachAlone, pending = 
     for (const name of waiting) if (!listed.has(name)) wrong.push(name + " waits and is not in the list");
     const results = await runAll(rows);
     assert.equal(results.length, rows.length);
-    rows.forEach(({ name, calls }, i) => wrong.push(...compareCalls(calls, results[i]).map(text => name + " " + text)));
-    return { ran: rows.length, wrong };
+    return { rows, results, wrong };
 }
 
 // The same source as a library in which every function is exported.
