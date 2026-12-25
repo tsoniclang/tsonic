@@ -5,16 +5,20 @@ import type { BodyRows } from "../../src/core/body.js";
 import { bodyOfTarget, Call, externalOfTarget, SlotTarget } from "../../src/core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../src/core/compute.js";
 import { Choose } from "../../src/core/control.js";
-import type { ClosureKey, InstanceKey } from "../../src/core/key.js";
-import type { Operation, OperationRow } from "../../src/core/operation.js";
+import type { InstanceKey } from "../../src/core/key.js";
+import type { Operation } from "../../src/core/operation.js";
 import type { Origin } from "../../src/core/origin.js";
 import { FieldStep, type Operand, type Place, type PlaceId, SharedStep, stepType } from "../../src/core/place.js";
+import { Release, type ReleaseStep } from "../../src/core/release.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Split } from "../../src/core/split.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
 import { BodyList } from "../../src/program/body-list.js";
+import { Entry } from "../../src/program/boundary.js";
+import { written } from "../../src/program/order.js";
+import { Reach } from "../../src/program/reach.js";
 import type { Program } from "../../src/program/program.js";
 import type { TypeId } from "../../src/types/type-rows.js";
 
@@ -24,32 +28,34 @@ class Use {
     readonly start: uint32;
     // An interface keeps the declaration of its header and an ordered list of slots.
     readonly slot: uint32 | null;
+    readonly indirect: boolean;
 
-    constructor(instance: string, module: string, start: uint32, slot: uint32 | null) {
+    constructor(instance: string, module: string, start: uint32, slot: uint32 | null, indirect: boolean) {
         this.instance = instance;
         this.module = module;
         this.start = start;
         this.slot = slot;
+        this.indirect = indirect;
     }
 }
 
-function add(uses: mut<List<Use>>, program: Program, origin: Origin, slot: uint32 | null): void {
+function add(uses: mut<List<Use>>, program: Program, origin: Origin, slot: uint32 | null, indirect: boolean): void {
     const site = program.site(origin);
     const owner = program.rows.modules.at(site.module);
-    appendRow(uses, new Use(owner.packageInstance, owner.name, site.start, slot));
+    appendRow(uses, new Use(owner.packageInstance, owner.name, site.start, slot, indirect));
 }
 
-function call(uses: mut<List<Use>>, program: Program, rows: BodyRows, operation: Call): void {
+function call(uses: mut<List<Use>>, program: Program, rows: BodyRows, operation: Call, indirect: boolean): void {
     const target = operation.target;
     const instance = bodyOfTarget(target);
     const external = externalOfTarget(target);
-    if (is<Id<InstanceKey>>(instance)) add(uses, program, program.rows.instances.at(instance).origin, null);
-    else if (external !== null) add(uses, program, program.rows.externals.at(external).origin, null);
-    else if (is<SlotTarget>(target)) {
+    if (is<Id<InstanceKey>>(instance)) add(uses, program, program.rows.instances.at(instance).origin, null, indirect);
+    else if (external !== null) add(uses, program, program.rows.externals.at(external).origin, null, indirect);
+    else if (!indirect && is<SlotTarget>(target)) {
         const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return;
         const layout = program.rows.interfaceLayout(rows.slots.at(receiver).type);
-        if (layout !== null) add(uses, program, layout.origin, target.position);
+        if (layout !== null) add(uses, program, layout.origin, target.position, false);
     }
 }
 
@@ -57,7 +63,7 @@ function field(uses: mut<List<Use>>, program: Program, type: TypeId, position: u
     const fields = program.rows.fieldsOf(type);
     if (fields === null) return;
     const origin = program.rows.fields.at(program.rows.pool.at(fields, position)).origin;
-    if (origin !== null) add(uses, program, origin, null);
+    if (origin !== null) add(uses, program, origin, null, false);
 }
 
 function place(uses: mut<List<Use>>, program: Program, rows: BodyRows, id: PlaceId): void {
@@ -67,7 +73,7 @@ function place(uses: mut<List<Use>>, program: Program, rows: BodyRows, id: Place
     if (is<Id<Slot>>(root)) type = rows.slots.at(root).type;
     else {
         const item = program.rows.moduleConstants.at(root);
-        add(uses, program, item.origin, null);
+        add(uses, program, item.origin, null, false);
         type = item.type;
     }
     for (let i: uint32 = 0; i < value.steps.count; i += 1) {
@@ -91,8 +97,7 @@ function operand(uses: mut<List<Use>>, program: Program, rows: BodyRows, value: 
 // Only the operations that read or write a place. The verifier also makes places
 // for automatic release, which is not a client reading each field of the value.
 function visit(uses: mut<List<Use>>, program: Program, rows: BodyRows, op: Operation): void {
-    if (is<Call>(op)) call(uses, program, rows, op);
-    else if (is<Move>(op)) place(uses, program, rows, op.place);
+    if (is<Move>(op)) place(uses, program, rows, op.place);
     else if (is<Copy>(op)) place(uses, program, rows, op.place);
     else if (is<Borrow>(op)) place(uses, program, rows, op.place);
     else if (is<Write>(op)) place(uses, program, rows, op.place);
@@ -119,15 +124,30 @@ function visit(uses: mut<List<Use>>, program: Program, rows: BodyRows, op: Opera
 
 export function clientUses(program: Program, client: string): List<Use> {
     let result = createList<Use>();
+    const main = program.main;
+    if (main === null) return move(result);
+    let entries = createList<Entry>();
+    appendRow(entries, new Entry(program.rows.instances.at(main).module, "main", main));
+    const reach = new Reach(program, entries);
     const bodies = new BodyList(program);
-    for (let i: uint32 = 0; i < bodies.count; i += 1) {
-        const owner = i < bodies.instances ? new Id<InstanceKey>(i) : program.rows.closures.at(new Id<ClosureKey>(i - bodies.instances)).owner;
-        const caller = program.rows.instances.at(owner).module;
-        if (program.rows.modules.at(caller).packageInstance !== client) continue;
-        const rows: borrow<BodyRows> = bodies.code(program, i).body.rows;
-        for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
-            const item = rows.operations.at(new Id<OperationRow>(j));
-            visit(result, program, rows, item.operation);
+    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
+        const direct = program.rows.modules.at(reach.homes.at(i)).packageInstance === client;
+        const code = bodies.code(program, reach.bodies.at(i));
+        const rows: borrow<BodyRows> = code.body.rows;
+        const order = written(rows, code.body.root);
+        for (let j: uint32 = 0; j < order.count(); j += 1) {
+            const op = rows.operations.at(order.at(j)).operation;
+            if (is<Call>(op)) call(result, program, rows, op, !direct);
+            else if (direct) visit(result, program, rows, op);
+        }
+        if (!direct) continue;
+        for (let j: uint32 = 0; j < code.facts.releases.count(); j += 1) {
+            const step = code.facts.releases.at(new Id<ReleaseStep>(j));
+            if (!is<Release>(step) || step.plain) continue;
+            const cleanup = program.rows.cleanup(step.type);
+            if (cleanup === null) continue;
+            const hook = cleanup.hook;
+            if (hook !== null) add(result, program, program.rows.instances.at(hook).origin, null, false);
         }
     }
     return move(result);
