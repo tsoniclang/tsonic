@@ -127,6 +127,26 @@
           "accepted": true
         },
         {
+          "name": "a-write-invalidates-the-second-field",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { pair } from \"./native.ts\";", "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }", "export function run(): string { let a: string = \"hi\"; const p = pair<View>(new View(a)); a = \"other\"; return copy(p.second.text); }"]},
+            {"instance": "app", "module": "native.ts", "text": ["export class Pair<T, U> { first: origins<T, first>; second: origins<U, second>; constructor(first: owned<T>, second: owned<U>) { this.first = move(first); this.second = move(second); } }", "export declare function pair<T>(x: owned<T>): Pair<T, T>;"], "named": [{"id": "pair", "name": "pair", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "LOAN02", "at": "p.second.text", "start": 241, "end": 254, "related": [{"at": "const p = pair<View>(new View(a));", "start": 181, "end": 215}]}]
+        },
+        {
+          "name": "a-write-invalidates-the-first-field",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { pair } from \"./native.ts\";", "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }", "export function run(): string { let a: string = \"hi\"; const p = pair<View>(new View(a)); a = \"other\"; return copy(p.first.text); }"]},
+            {"instance": "app", "module": "native.ts", "text": ["export class Pair<T, U> { first: origins<T, first>; second: origins<U, second>; constructor(first: owned<T>, second: owned<U>) { this.first = move(first); this.second = move(second); } }", "export declare function pair<T>(x: owned<T>): Pair<T, T>;"], "named": [{"id": "pair", "name": "pair", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "LOAN02", "at": "p.first.text", "start": 241, "end": 253, "related": [{"at": "const p = pair<View>(new View(a));", "start": 181, "end": 215}]}]
+        },
+        {
           "name": "one-part-has-an-origin",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { pair } from \"./native.ts\";", "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }", "export function run(a: string): string { const p = pair<View, int32>(new View(a)); return copy(p.first.text); }"]},
