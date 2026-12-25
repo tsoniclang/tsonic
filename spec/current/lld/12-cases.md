@@ -18,6 +18,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/generated/random.mjs` | the repeatable sequence of choices for release trees and output trees | the shape of a tree |
 | `test/cases/generated/releases.mjs` | the nested owners, their expected order of release and the last error | |
 | `test/cases/generated/chains.mjs` | long chains of owners and generated trees with their expected results | |
+| `test/cases/generated/constants.mjs` | choices of constants read after another call and across a wait, with their expected values | |
 | `test/cases/generated/run.mjs` | check generated sources, schedule batches and compare their outcomes | emission and platform settings |
 | `test/cases/generated/forms/bodies.mjs` | statements for four forms of a function | |
 | `test/cases/generated/forms/programs.mjs` | four compilations for each seed and the comparison between them | |
@@ -77,6 +78,8 @@ The 104 cases that depend on closing a suspended task use this import. Their exp
 Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. The models and generators of [section 5](#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
+
+The choices of constants cover both arms of a conditional, a missing value, a switch, an optional projection and a block result. Use the result after another call, in a loop, across a wait and through a function returning a loan, wherever the source form can carry that loan. Include numbers, text, records, lists, slices, unions, absence and functions. Derive the expected answers from the choices of the generator.
 
 Each set sends its prepared programs to `runBatch` in the same runner as the corpus. The runner matches pending names against actual refusals of the target and delivers each call's answer once. Checking and selection of generated sources precede this step. The comparison uses the model or the other members of the group. A missing member cannot make its siblings appear equal.
 
