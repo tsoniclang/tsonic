@@ -56,7 +56,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
     const two = 2; const tx = new Tx(); share = n / two; move(tx).commit();    // accepted
     const tx = new Tx(); share = n / m; move(tx).commit();                     // FINISH02 at n / m
 
-**The release of a type.** `signatures/releases` has the one answer. Typing, the ways out, the ends of a body and verify all read it. An answer stays, and a type that contains one with an answer takes it over instead of opening that type again. So a chain `Box<Box<…>>` that grows by one costs the same at each step. An answer is kept only when its search has ended, so a type that contains itself never reads an incomplete one. Each part that is looked at for a program is a unit of work.
+**The release of a type.** `signatures/releases` has the one answer. Typing, the ways out, the ends of a body and verify all read it. An answer stays, and a type that contains one with an answer takes it over instead of opening that type again. This holds for a type argument and for a field whose type names no type parameter. So a chain `Box<Box<…>>` that grows by one costs the same at each step. An answer is kept only when its search has ended, so a type that contains itself never reads an incomplete one. Each part that is looked at for a program is a unit of work.
 
 | Type | Answer |
 | --- | --- |

@@ -3,15 +3,17 @@ import { ungroup } from "../names/resolution.js";
 import { issueEXTERNAL03, issueLINK10, issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { libraryName } from "../names/declaration.js";
+import { type DeclarationId, libraryName, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { ExternalRules, ParameterRule } from "../source/external.js";
-import { AllowedText, AllowedTruth } from "../source/facts.js";
+import { AllowedText, AllowedTruth, type Condition, Residual } from "../source/facts.js";
 import type { Span } from "../source/span.js";
 import { Arrow, Call, Construct } from "../syntax/expression.js";
+import { Parameter } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric } from "../types/domains.js";
@@ -64,6 +66,43 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
 export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
     return Finding.plain(issueUNSAFE02, syntax.span(call), whole);
 }
+
+// Whether there is a condition now.
+function appendCondition(words: mut<TextPieces>, after: boolean, name: string, condition: Condition): boolean {
+    if (condition === null) return after;
+    if (after) appendText(words, "; ");
+    appendText(words, name);
+    appendText(words, ": ");
+    appendText(words, is<Residual>(condition) ? condition.text : "not the smallest number of its type");
+    return true;
+}
+
+// What the author of the program has to make sure of, for the operation and then for its inputs.
+function conditionsOf(syntax: Syntax, definition: NodeId, rules: ExternalRules): string {
+    const list = parameters(syntax, definition);
+    if (list === null) throw new Error("Expected an external operation");
+    let words = createText();
+    appendText(words, "This has to hold: ");
+    const whole = rules.effects.condition;
+    if (whole !== null) appendText(words, whole);
+    let after = whole !== null;
+    if (rules.receiver !== null) after = appendCondition(words, after, "this", rules.receiver.condition);
+    for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
+        const input = syntax.child(definition, list.first + slot);
+        const data = syntax.production(input);
+        if (!is<Parameter>(data)) throw new Error("Expected an input");
+        after = appendCondition(words, after, spelling(syntax, data.name.of(input)), rules.parameter(slot).condition);
+    }
+    return finishText(words);
+}
+
+function unacknowledged(context: Context, declaration: DeclarationId, rules: ExternalRules, site: Span): Finding {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const reason = conditionsOf(syntax, bindings.definition(declaration), rules);
+    return Finding.hinted(issueUNSAFE01, site, syntax.span(bindings.nameNode(declaration)), reason);
+}
+
 // Why the name of a function cannot be a value: a function type has no place for a condition or a list of values.
 export function refusedValue(context: Context, target: Selected, site: Span): Finding | null {
     const bindings: borrow<Bindings> = context.bindings;
@@ -81,7 +120,7 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
         const shown = libraryName(bindings.syntax(), bindings.definition(target.declaration), name);
         return Finding.unavailable(issueLINK10, site, shown, reason);
     }
-    if (rules.unsafe) return Finding.plain(issueUNSAFE01, site, bindings.syntax().span(name));
+    if (rules.unsafe) return unacknowledged(context, target.declaration, rules, site);
     return rules.limited() ? Finding.plain(issueEXTERNAL03, site, bindings.syntax().span(name)) : null;
 }
 
@@ -153,8 +192,8 @@ export class ExternalUse implements ImplicitlyCopyable {
             return false;
         }
         if (rules.unsafe !== unsafe) {
-            const name = syntax.span(node);
-            reports.report(Finding.plain(unsafe ? issueUNSAFE02 : issueUNSAFE01, site, name));
+            reports.report(unsafe ? Finding.plain(issueUNSAFE02, site, syntax.span(node))
+                : unacknowledged(context, this.target.declaration, rules, site));
             return false;
         }
         return !context.exits.active || this.values(context, rows, inputs, reports);

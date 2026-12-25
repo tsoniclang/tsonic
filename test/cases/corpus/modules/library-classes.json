@@ -98,7 +98,21 @@
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.raw", "text": "raw(): void;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the file is open"}, "inputs": []}}], "facts": {"category": "handle"}}]}
           ],
           "refused": [
-            {"code": "UNSAFE01", "at": "s.raw()", "start": 67, "end": 74, "related": [{"module": ["sys", "files"], "at": "raw", "start": 59, "end": 62}]}
+            {"code": "UNSAFE01", "at": "s.raw()", "start": 67, "end": 74, "related": [{"module": ["sys", "files"], "at": "raw", "start": 59, "end": 62}], "reason": "This has to hold: the file is open"}
+          ]
+        },
+        {
+          "name": "method-with-a-condition-of-each-kind-that-nobody-acknowledged",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): void { s.raw(1, \"é\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.raw", "text": "raw(at: int32, name: string): void;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the file is open"}, "receiver": {"requires": {"text": "nobody has closed it"}}, "inputs": [{"requires": "minimum"}, {"requires": {"text": "a name without a slash"}}]}}], "facts": {"category": "handle"}}]}
+          ],
+          "refused": [
+            {"code": "UNSAFE01", "at": "s.raw(1, \"é\")", "start": 67, "end": 80, "related": [{"module": ["sys", "files"], "at": "raw", "start": 59, "end": 62}], "reason": "This has to hold: the file is open; this: nobody has closed it; at: not the smallest number of its type; name: a name without a slash"}
           ]
         },
         {
@@ -179,7 +193,7 @@
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Port", "name": "Port", "text": "export declare class Port implements ImplicitlyCopyable", "members": [{"id": "P.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "P.at", "text": "constructor(address: int64);", "facts": {"fails": true, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}, {"id": "P.raw", "text": "raw(offset: int32): int64;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}, {"id": "P.of", "text": "static of(name: string): Port;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}], "facts": {"category": "handle"}}, {"id": "open", "name": "open", "text": "export declare function open(): int64;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": []}}, {"id": "cast", "name": "cast", "text": "export declare function cast<T extends ImplicitlyCopyable>(value: T): int32;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}], "omitted": [{"id": "P.two", "owner": "Port", "name": "constructor", "count": 2, "reason": "no form", "inputs": ["other", "other"]}]}
           ],
           "refused": [
-            {"code": "UNSAFE01", "at": "new Port(n)", "start": 85, "end": 96, "related": [{"module": ["sys", "files"], "at": "constructor", "start": 73, "end": 84}]}
+            {"code": "UNSAFE01", "at": "new Port(n)", "start": 85, "end": 96, "related": [{"module": ["sys", "files"], "at": "constructor", "start": 73, "end": 84}], "reason": "This has to hold: the address is valid"}
           ]
         },
         {
@@ -207,7 +221,7 @@
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Port", "name": "Port", "text": "export declare class Port implements ImplicitlyCopyable", "members": [{"id": "P.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "P.at", "text": "constructor(address: int64);", "facts": {"fails": true, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}, {"id": "P.raw", "text": "raw(offset: int32): int64;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}, {"id": "P.of", "text": "static of(name: string): Port;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}], "facts": {"category": "handle"}}, {"id": "open", "name": "open", "text": "export declare function open(): int64;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": []}}, {"id": "cast", "name": "cast", "text": "export declare function cast<T extends ImplicitlyCopyable>(value: T): int32;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}], "omitted": [{"id": "P.two", "owner": "Port", "name": "constructor", "count": 2, "reason": "no form", "inputs": ["other", "other"]}]}
           ],
           "refused": [
-            {"code": "UNSAFE01", "at": "open()", "start": 99, "end": 105, "related": [{"module": ["sys", "files"], "at": "open", "start": 186, "end": 190}]}
+            {"code": "UNSAFE01", "at": "open()", "start": 99, "end": 105, "related": [{"module": ["sys", "files"], "at": "open", "start": 186, "end": 190}], "reason": "This has to hold: the address is valid"}
           ]
         },
         {
@@ -319,7 +333,7 @@
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Port", "name": "Port", "text": "export declare class Port implements ImplicitlyCopyable", "members": [{"id": "P.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "P.at", "text": "constructor(address: int64);", "facts": {"fails": true, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}, {"id": "P.raw", "text": "raw(offset: int32): int64;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}, {"id": "P.of", "text": "static of(name: string): Port;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}], "facts": {"category": "handle"}}, {"id": "open", "name": "open", "text": "export declare function open(): int64;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": []}}, {"id": "cast", "name": "cast", "text": "export declare function cast<T extends ImplicitlyCopyable>(value: T): int32;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the address is valid"}, "inputs": [{}]}}], "omitted": [{"id": "P.two", "owner": "Port", "name": "constructor", "count": 2, "reason": "no form", "inputs": ["other", "other"]}]}
           ],
           "refused": [
-            {"code": "UNSAFE01", "at": "cast<int32>(n)", "start": 86, "end": 100, "related": [{"module": ["sys", "files"], "at": "cast", "start": 225, "end": 229}]}
+            {"code": "UNSAFE01", "at": "cast<int32>(n)", "start": 86, "end": 100, "related": [{"module": ["sys", "files"], "at": "cast", "start": 225, "end": 229}], "reason": "This has to hold: the address is valid"}
           ]
         }
       ]

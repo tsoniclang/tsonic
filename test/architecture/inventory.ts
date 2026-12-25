@@ -9,7 +9,7 @@ export const portable = [
     "index.ts",
     "base/arena.ts", "base/circles.ts", "base/digits.ts", "base/graph.ts", "base/id-list.ts", "base/id-sets.ts", "base/id.ts",
     "base/order.ts", "base/pair-index.ts", "base/range.ts", "base/scalar-rows.ts", "base/stack.ts", "base/table.ts",
-    "base/text-index.ts", "base/text-order.ts", "base/uint32-vector.ts",
+    "base/text-index.ts", "base/text-order.ts", "base/uint32-vector.ts", "base/units.ts",
     "core/block.ts", "core/body.ts", "core/build.ts", "core/builder.ts", "core/call.ts", "core/compute.ts",
     "core/constant.ts", "core/control.ts", "core/delivery.ts", "core/edge.ts", "core/fillers.ts", "core/function.ts",
     "core/inputs.ts", "core/key.ts", "core/layout.ts", "core/marks.ts", "core/operation.ts", "core/origin.ts",

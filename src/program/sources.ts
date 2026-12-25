@@ -109,13 +109,13 @@ export class Sources {
     translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,
         output: mut<Arena<Constant>>, reports: mut<Reports>): List<Body> | null {
         const prior = this.positions.lookup(id.position, 0);
-        if (prior !== null) return this.checked.at(new Id<Source>(prior)).translate(headers, demand, output, reports);
+        if (prior !== null) return this.checked.at(new Id<Source>(prior)).define(headers, demand, output, reports);
         const before = reports.findingCount();
         const source = check(demand.bindings, headers, id, reports);
         if (reports.findingCount() !== before) this.refused.append(id);
         if (is<Unresolved>(source)) throw new Error("A function without a result in a program");
         if (source === null) return null;
-        const result = source.translate(headers, demand, output, reports);
+        const result = source.define(headers, demand, output, reports);
         if (this.saving) this.keep(id, move(source));
         return move(result);
     }

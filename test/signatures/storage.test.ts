@@ -1,4 +1,4 @@
-import { bindProject, resolveHeaders, typeName } from "../owners/client.mjs";
+import { Catalog, bindProject, resolveHeaders, typeName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discovered, entry, resolved } from "../fixtures/declarations.ts";
@@ -65,10 +65,10 @@ test("every storage work cut is sticky and separate from alias or signature admi
         }
         assert.equal(reports.stopped(), true);
         assert.equal(resolveHeaders(bindings, reports), null);
-        const issue = reports.limit();
+        const issue = reports.limit(new Catalog());
         if (issue.charge.operation() !== "storage") continue;
         assert.equal(issue.usage.dimension.name, "work");
-        stops.push(issue.charge.span(0)?.start() ?? -1);
+        stops.push(issue.charge.extent(0)?.start ?? -1);
     }
     assert.equal(completed, true);
     assert.deepEqual(stops, [text.indexOf("T;"), ...Array.from({ length: 7 }, () => text.indexOf("Inner<boolean"))]);

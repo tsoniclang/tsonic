@@ -1,3 +1,4 @@
+import { Extent, type Units } from "../base/units.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { Position, type LineLookup } from "../source/position.js";
 import type { UnitSource } from "../source/project.js";
@@ -7,16 +8,16 @@ export interface SourceIndex {
     location(span: Span): Location;
 }
 
-// A place in a text of `code`.
+// A place in a text of `code`, with offsets for the caller.
 export class TextPlace implements ImplicitlyCopyable {
     readonly text: string;
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(text: string, start: uint32, end: uint32) {
+    constructor(text: string, extent: Extent) {
         this.text = text;
-        this.start = start;
-        this.end = end;
+        this.start = extent.start;
+        this.end = extent.end;
     }
 }
 
@@ -24,27 +25,33 @@ export class TextPlace implements ImplicitlyCopyable {
 export class Location implements ImplicitlyCopyable {
     readonly path: string;
     readonly span: Span;
-    readonly line: uint32 | null;
-    readonly column: uint32 | null;
+    // The same place for the caller.
+    readonly extent: Extent;
+    readonly point: Position | null;
     // Null if the place itself is meant. The span is the place of the `code` otherwise.
     readonly inside: TextPlace | null;
 
-    private constructor(path: string, span: Span, line: uint32 | null, column: uint32 | null, inside: TextPlace | null) {
+    private constructor(path: string, span: Span, extent: Extent, point: Position | null, inside: TextPlace | null) {
         this.path = path;
         this.span = span;
-        this.line = line;
-        this.column = column;
+        this.extent = extent;
+        this.point = point;
         this.inside = inside;
     }
 
-    within(inside: TextPlace): Location { return new Location(this.path, this.span, this.line, this.column, inside); }
+    within(inside: TextPlace): Location { return new Location(this.path, this.span, this.extent, this.point, inside); }
 
-    static source(span: Span, unit: UnitSource, point: LineLookup): Location {
+    static source(span: Span, unit: UnitSource, units: Units, point: LineLookup): Location {
         if (!is<Position>(point) || span.key().compare(unit.key()) !== 0 || !span.within(unit.text().length)) {
             throw new Error("Location outside scanned text");
         }
-        return new Location(unit.diagnosticPath(), span, point.line, point.column, null);
+        const extent = units.extent(span.start(), span.end());
+        const column = extent.start - units.outside(span.start() - point.column);
+        return new Location(unit.diagnosticPath(), span, extent, new Position(point.line, column), null);
     }
 
-    static settings(span: Span): Location { return new Location(span.key().module, span, null, null, null); }
+    // The caller has given this place, and the compiler does not have the text.
+    static settings(span: Span): Location {
+        return new Location(span.key().module, span, new Extent(span.start(), span.end()), null, null);
+    }
 }

@@ -415,6 +415,15 @@ export class Demand {
         return this.read(headers, body, reports) && this.expand(headers, declaration, start, reports);
     }
 
+    // The types that callers see. The body of a generator has no value of its result.
+    declares(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, reports: mut<Reports>): boolean {
+        const header = headers.at(declaration);
+        if (!is<CallableHeader>(header)) throw new Error("Missing signature of a function");
+        const start = this.layouts.count();
+        this.layouts.signature(headers, header.signature);
+        return this.expand(headers, declaration, start, reports);
+    }
+
     // What the lowered bodies store. A declared name that nothing uses has no slot, so its type needs no layout.
     stores(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, bodies: List<Body>, reports: mut<Reports>): boolean {
         const start = this.layouts.count();

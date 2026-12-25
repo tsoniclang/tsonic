@@ -4,15 +4,20 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import { Extent, Units } from "../base/units.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
 import { type DescribedUnit, FormUnit, UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
+import type { Span } from "./span.js";
 
 // The modules of a project in the order in which they came. Their identities survive the transfer of their text to
 // the syntax trees.
 export class Catalog {
     private keys: Arena<ModuleKey>;
     private files: Table<ModuleKey, UnitSource | null>;
+    // Also of a file that was taken.
+    private texts: Table<ModuleKey, SourceText>;
     private packages: TextIndex;
     private names: TextIndex;
     private positions: PairIndex;
@@ -25,6 +30,7 @@ export class Catalog {
     constructor() {
         this.keys = new Arena<ModuleKey>();
         this.files = new Table<ModuleKey, UnitSource | null>();
+        this.texts = new Table<ModuleKey, SourceText>();
         this.packages = new TextIndex(0xffff_ffff);
         this.names = new TextIndex(0xffff_ffff);
         this.positions = new PairIndex();
@@ -45,6 +51,7 @@ export class Catalog {
             this.modules.insert(id.position, 0, role.module.position);
         }
         this.files.append(new UnitSource(id, key, paths, text, move(role)));
+        this.texts.append(text);
         this.restrictions.append(0);
         return id;
     }
@@ -56,6 +63,8 @@ export class Catalog {
         const position = this.positions.lookup(owner, name);
         return position === null ? null : new Id<ModuleKey>(position);
     }
+
+    offsets(id: ModuleId): Units { return new Units(this.texts.at(id).content()); }
 
     // A file for all targets that is not in force is no module of the program.
     module(key: ModuleKey): ModuleId | null {
@@ -94,6 +103,27 @@ export class Catalog {
         const file = this.files.exchange(id, null);
         if (file === null) throw new Error("Repeated source discovery");
         return move(file);
+    }
+}
+
+// Places as the caller sees them. Each text is read once, however many places are asked for.
+export class Extents {
+    private readonly catalog: borrow<Catalog, catalog>;
+    private units: List<Units>;
+
+    constructor(catalog: Catalog) {
+        this.catalog = catalog;
+        this.units = createList<Units>();
+        for (let position: uint32 = 0; position < catalog.count(); position += 1) {
+            appendRow(this.units, catalog.offsets(new Id<ModuleKey>(position)));
+        }
+    }
+
+    // A place without a text here comes from the caller, or is in the source of the language.
+    at(span: Span): Extent {
+        const id = this.catalog.find(span.key());
+        if (id === null) return new Extent(span.start(), span.end());
+        return rowAt(this.units, id.position).extent(span.start(), span.end());
     }
 }
 

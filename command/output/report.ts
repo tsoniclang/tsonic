@@ -1,6 +1,7 @@
 // The lines for what the frontend, the command and a target have found.
 import { ActualText, ExpectedText } from "@platform/vocabulary";
 import { List, rowAt, rowCount } from "@platform/list";
+import { width16 } from "@platform/text";
 import { Check } from "@public/check";
 import { ApplicationRow, DiagnosticRow, SiteRow, TextRow } from "@public/diagnostic";
 import { IssueRow } from "@public/issue";
@@ -242,7 +243,7 @@ class Excerpt {
             if (units < row.start) this.first += 1;
             if (units < row.end) this.last += 1;
             this.codes.add(code);
-            units += code > 0xffff ? 2 : 1;
+            units += width16(code);
             if (!ends || units > row.start) continue;
             this.codes = [];
             this.first = 0;

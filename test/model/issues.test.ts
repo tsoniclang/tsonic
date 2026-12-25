@@ -1,5 +1,6 @@
 import {
-    Finding, type Reports, SourceCursor, type Span, type UnitSource, chargeModule, kindBoolean, newSpan,
+    Catalog,
+    Finding, type Reports, SourceCursor, type UnitSource, chargeModule, kindBoolean, newSpan,
     unitRejection,
 } from "../owners/client.mjs";
 import { test } from "node:test";
@@ -10,11 +11,6 @@ function unitDiagnostics(reports: Reports, unit: UnitSource) {
     const cursor = new SourceCursor(unit.text());
     while (cursor.read() !== null) {}
     return unitRejection(reports, unit, cursor);
-}
-
-function spanStart(span: Span | null): number {
-    if (span === null) assert.fail("Missing span");
-    return span.start();
 }
 
 const sourceText = "export function main(): boolean {}";
@@ -35,14 +31,14 @@ test("zero diagnostic capacity stops at BODY01 without retaining it", () => {
     assert.equal(reports.report(entryFinding), false);
     assert.equal(reports.admitNodes(chargeModule, 1, newSpan(unit.key(), 0, 0)), false);
     assert.throws(() => unitDiagnostics(reports, unit), /truncated rejection/);
-    const firstStop = reports.limit();
+    const firstStop = reports.limit(new Catalog());
     assert.equal(firstStop.reason, "budget");
     assert.equal(firstStop.usage.dimension.name, "diagnostics");
     assert.equal(firstStop.usage.used, 0);
     assert.equal(firstStop.requested, 1n);
     assert.equal(firstStop.usage.ceiling, 0);
     assert.equal(firstStop.charge.operation(), "BODY01");
-    assert.equal(spanStart(firstStop.charge.span(0)), 33);
+    assert.equal(firstStop.charge.extent(0)?.start, 33);
 
     assert.equal(reports.errorCount(), 0);
     assert.equal(reports.nodeCount(), 0);
@@ -63,14 +59,14 @@ test("one diagnostic capacity retains BODY01 and stops at ENTRY02", () => {
     assert.equal(reports.report(entryFinding), false);
     assert.equal(reports.admitNodes(chargeModule, 1, newSpan(unit.key(), 0, 0)), false);
     assert.throws(() => unitDiagnostics(reports, unit), /truncated rejection/);
-    const firstStop = reports.limit();
+    const firstStop = reports.limit(new Catalog());
     assert.equal(firstStop.reason, "budget");
     assert.equal(firstStop.usage.dimension.name, "diagnostics");
     assert.equal(firstStop.usage.used, 1);
     assert.equal(firstStop.requested, 1n);
     assert.equal(firstStop.usage.ceiling, 1);
     assert.equal(firstStop.charge.operation(), "ENTRY02");
-    assert.equal(spanStart(firstStop.charge.span(0)), 24);
+    assert.equal(firstStop.charge.extent(0)?.start, 24);
 
     assert.equal(reports.errorCount(), 1);
     assert.equal(reports.nodeCount(), 0);

@@ -345,7 +345,7 @@ A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, 
 
 ## 7. Program
 
-Read only. All lists have a stable order that depends only on the sources. The names below describe the queries; lists are the public tables of `ProgramRows`.
+Read only. All lists have a stable order that depends only on the sources, and not on the platform that runs the compiler. The names below describe the queries; lists are the public tables of `ProgramRows`.
 
 | Query | Answer |
 | --- | --- |
@@ -363,8 +363,8 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. A call through an interface always leads to a function of the program, because a class of a library fulfils no interface. The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
-| `site(origin)` | package, module path, start and end in the source |
-| `position(module, offset)` | `Position { line, column }` of an offset in a module, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
+| `site(origin)` | package, module path, start and end in the source, in units of UTF-16 |
+| `position(module, offset)` | `Position { line, column }` of an offset in a module, as `site` gives it, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
 | `name(id)` | the written name of a slot, and where it is declared |
 
 **Which types have a copy.**
@@ -378,6 +378,8 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
 
 A type without a layout, such as a number, answers by its kind. The others are recorded with the layouts, which cover every type that a slot, a place, a signature or another layout of the program names. A class, a union or a record that is not among them throws.
+
+A signature is the closed one that callers see. Its types can be missing in the body: with `class Box {}` and `function* run(): Sequence<Box> {}`, the body of `run` gives no value and names no `Box`, and that of an `async` function has the type inside the task as its result. So `Source.define` in `program/translation` asks for the layouts of the signature after those of the body. `Source.translate` alone is for a constant or a question, which has no callers. An instance of a generic function needs nothing more: the call or the value that asks for it has the types of its closed signature.
 
 `CallSignature { inputs, receiver, result, content, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract. `receiver` says that input 0 is the receiver. An origin names the receiver by null, and counts the inputs after it.
 

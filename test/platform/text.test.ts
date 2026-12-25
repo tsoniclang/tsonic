@@ -1,4 +1,4 @@
-import { type SourceText, compareText, decodeSource, leftValue, validLabel } from "../owners/client.mjs";
+import { type SourceText, decodeSource, leftValue, validLabel } from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -36,7 +36,7 @@ test("SourceText content and slice", () => {
     assert.strictEqual(source.slice(Number.NaN, 1), null);
 });
 
-test("validLabel and compareText", () => {
+test("validLabel", () => {
     assert.strictEqual(validLabel(sample), true);
     assert.strictEqual(validLabel(""), false);
     assert.strictEqual(validLabel("\uD800"), false);
@@ -44,9 +44,4 @@ test("validLabel and compareText", () => {
     assert.strictEqual(validLabel("a\uD800b"), false);
     assert.strictEqual(validLabel("\u00e9"), true);
     assert.strictEqual(validLabel("e\u0301"), true);
-    assert.strictEqual(compareText("\u00e9", "e\u0301"), 1);
-    assert.strictEqual(compareText("e\u0301", "\u00e9"), -1);
-    assert.strictEqual(compareText(sample, sample), 0);
-    assert.strictEqual(compareText("😀", "\uFFFD"), -1);
-    assert.strictEqual(compareText("\uFFFD", "😀"), 1);
 });

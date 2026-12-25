@@ -17,7 +17,7 @@ test("IDs are nominal and spans may end at the last address", () => {
     assert.equal(end.within(0xffff_fffe), false);
 });
 
-test("module lookup uses two scalar strings in UTF-16 order, not display names", () => {
+test("a module key is two scalar strings in the order of their characters, not display names", () => {
     const key = new ModuleKey("ab", "c", 0);
     assert.equal(key.valid(), true);
     assert.equal(new ModuleKey("", "c", 0).valid(), false);
@@ -25,7 +25,7 @@ test("module lookup uses two scalar strings in UTF-16 order, not display names",
     assert.equal(key.compare(new ModuleKey("ab", "c", 0)), 0);
     assert.equal(key.compare(new ModuleKey("a", "bc", 0)), 1);
     assert.equal(key.compare(new ModuleKey("ac", "c", 0)), -1);
-    assert.equal(new ModuleKey("a", "😃", 0).compare(new ModuleKey("a", "\ue000", 0)), -1);
+    assert.equal(new ModuleKey("a", "😃", 0).compare(new ModuleKey("a", "\ue000", 0)), 1);
     const text = leftValue(decodeSource(new TextEncoder().encode("ok"), 2));
     const unit = new UnitSource(new ModuleId(7), key, "a.ts", "p/a.ts", text, null);
     assert.equal(unit.id().position, 7);

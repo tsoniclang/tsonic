@@ -193,6 +193,6 @@ export class Program {
         return new Site(site.module, origin.start(site.start, site.end), site.end);
     }
 
-    // The line and the column of an offset in a module, both from 0. A column counts units of UTF-16, as an offset does.
+    // The line and the column of an offset that a site has, both from 0. Offsets and columns count units of UTF-16.
     position(module: ModuleId, offset: uint32): Position { return rowAt(this.lines, module.position).at(offset); }
 }

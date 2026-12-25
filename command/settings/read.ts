@@ -1,4 +1,5 @@
 // Reads the text of a file of settings. Its form is that of JSON without `null`.
+import { width16 } from "@platform/text";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong } from "./value";
 
 const mostLevels: uint32 = 64;
@@ -29,7 +30,7 @@ class Cursor {
         const code = this.at.code;
         const after = this.at.next();
         if (code === null || after === null) return;
-        this.units += code > 0xffff ? 2 : 1;
+        this.units += width16(code);
         this.at = after;
     }
 

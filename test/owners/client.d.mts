@@ -53,8 +53,14 @@ export class ModuleIds {
     count(): uint32;
     at(position: uint32): ModuleId;
 }
+export class Extent {
+    private constructor(); private readonly brand: void; readonly start: uint32; readonly end: uint32;
+}
+export class MadeTexts { private readonly brand: void; constructor(); }
+export class MadePlaces { private readonly brand: void; constructor(made: MadeTexts); }
+export class Extents { private readonly brand: void; constructor(catalog: Catalog); }
 export class Catalog {
-    private constructor(); private readonly brand: void;
+    private readonly brand: void; constructor();
     count(): uint32;
     key(id: ModuleId): ModuleKey;
     unit(id: owned<ModuleId>): borrow<UnitSource>;
@@ -200,11 +206,10 @@ export class Charge {
     depth(): uint32;
     operation(): string;
     key(position: uint32): ModuleKey | null;
-    span(position: uint32): Span | null;
+    shown(place: Span | null, made: MadePlaces, places: Extents): Charge;
+    extent(position: uint32): Extent | null;
 }
-export class Closure {
-    private readonly brand: void; constructor();
-}
+export class Closure { private readonly brand: void; constructor(); }
 export class Components {
     private readonly brand: void; constructor(syntax: Syntax, closure: Closure);
     count(): uint32;
@@ -335,7 +340,7 @@ export class Reports {
     errorCount(): uint32;
     rejection(lines: Syntax): Check;
     stopped(): boolean;
-    limit(this: owned<Reports>): LimitIssue;
+    limit(this: owned<Reports>, catalog: Catalog): LimitIssue;
     report(this: mut<Reports>, finding: owned<Finding>): boolean;
     admitNodes(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean;
     nodeCount(): uint32;

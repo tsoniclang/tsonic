@@ -10,7 +10,7 @@ const files = readdirSync("command", { recursive: true, encoding: "utf8" }).map(
 const sources = new Map(files.filter(path => !path.startsWith("contract/")).sort().map(path => [path, readFileSync(join("command", path), "utf8")]));
 
 // What the command can use besides its own files: the interface of the frontend, and three libraries.
-const outside = [/^@index$/, /^@public\/[a-z-]+$/, /^@program\/program$/, /^@project\/project$/, /^@platform\/(input|list|vocabulary)$/,
+const outside = [/^@index$/, /^@public\/[a-z-]+$/, /^@program\/program$/, /^@project\/project$/, /^@platform\/(input|list|text|vocabulary)$/,
     /^node:(fs|path|process)$/];
 
 // The files of the command that this one imports.

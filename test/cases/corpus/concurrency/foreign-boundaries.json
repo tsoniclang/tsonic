@@ -49,7 +49,7 @@
             }
           ],
           "refused": [
-            { "code": "UNSAFE01", "at": "abs(x)", "start": 127, "end": 133, "related": [{ "at": "abs", "start": 24, "end": 27 }] }
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 127, "end": 133, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }
           ]
         },
         {
@@ -154,7 +154,7 @@
               ]
             }
           ],
-          "refused": [{ "code": "UNSAFE01", "at": "abs", "start": 83, "end": 86, "related": [{ "at": "abs", "start": 24, "end": 27 }] }]
+          "refused": [{ "code": "UNSAFE01", "at": "abs", "start": 83, "end": 86, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
         }
       ]
     },
@@ -178,7 +178,7 @@
               ]
             }
           ],
-          "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 96, "end": 102, "related": [{ "at": "abs", "start": 24, "end": 27 }] }]
+          "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 96, "end": 102, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
         }
       ]
     },
@@ -203,7 +203,7 @@
             }
           ],
           "refused": [
-            { "code": "UNSAFE01", "at": "abs(x)", "start": 91, "end": 97, "related": [{ "at": "abs", "start": 24, "end": 27 }] }
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 91, "end": 97, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }
           ]
         }
       ]
@@ -231,7 +231,7 @@
             }
           ],
           "refused": [
-            { "code": "UNSAFE01", "at": "abs(x)", "start": 162, "end": 168, "related": [{ "at": "abs", "start": 24, "end": 27 }] }
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 162, "end": 168, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }
           ]
         }
       ]
@@ -309,7 +309,7 @@
               ]
             }
           ],
-          "refused": [{ "code": "UNSAFE01", "at": "abs(n)", "start": 79, "end": 85, "related": [{ "at": "abs", "start": 24, "end": 27 }] }]
+          "refused": [{ "code": "UNSAFE01", "at": "abs(n)", "start": 79, "end": 85, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
         }
       ]
     },

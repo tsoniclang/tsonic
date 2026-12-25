@@ -7,7 +7,8 @@ import { move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ActualText, ExpectedText } from "../platform/vocabulary.js";
 
-// A place in a text of `code`, with the whole text. The positions count units of UTF-16, like every place.
+// A place in a text of `code`, with the whole text. The positions count units of UTF-16, as every offset and
+// every column here does.
 export class TextRow {
     readonly text: string;
     readonly start: uint32;
@@ -37,10 +38,11 @@ export class SiteRow {
         this.instance = key.instance;
         this.module = key.module;
         this.path = location.path;
-        this.line = location.line;
-        this.column = location.column;
-        this.start = location.span.start();
-        this.end = location.span.end();
+        const point = location.point;
+        this.line = point === null ? null : point.line;
+        this.column = point === null ? null : point.column;
+        this.start = location.extent.start;
+        this.end = location.extent.end;
         const inside = location.inside;
         this.text = inside === null ? null : new TextRow(inside);
     }

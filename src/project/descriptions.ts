@@ -13,7 +13,7 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { requestWidth } from "../platform/input.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { findUnits, scalarAt, unitLength, validLabel } from "../platform/strings.js";
-import { SourceText } from "../platform/text.js";
+import { SourceText, unitWidth, width8 } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
@@ -269,10 +269,8 @@ function byteLength(text: string): uint32 | null {
         const scalar = scalarAt(text, offset);
         if (scalar === null) return offset === unitLength(text) ? bytes : null;
         if (scalar >= firstHalf && scalar <= lastHalf) return null;
-        const width: uint32 = scalar < 0x80 ? 1 : scalar < 0x800 ? 2 : scalar < 0x1_0000 ? 3 : 4;
-        const units: uint32 = scalar < 0x1_0000 ? 1 : 2;
-        bytes += width;
-        offset += units;
+        bytes += width8(scalar);
+        offset += unitWidth(scalar);
     }
 }
 
@@ -361,8 +359,7 @@ function appendCompact(output: mut<TextPieces>, text: string): void {
         const scalar = scalarAt(text, offset);
         if (scalar === null) return;
         if (scalar !== space && scalar !== tab && scalar !== lineFeed && scalar !== carriageReturn) appendScalar(output, scalar);
-        const units: uint32 = scalar < 0x1_0000 ? 1 : 2;
-        offset += units;
+        offset += unitWidth(scalar);
     }
 }
 

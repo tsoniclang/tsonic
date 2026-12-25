@@ -331,7 +331,7 @@ After `Contents`, what is known about the place itself stays and what is known a
 
 | Finding | Where | Related |
 | --- | --- | --- |
-| UNSAFE01 | a call or a construction without it, or the name used as a value | the name in the declaration |
+| UNSAFE01 | a call or a construction without it, or the name used as a value. The reason names every condition: the text that was stated, or that an input must not be the smallest number of its type. One of an input begins with the name of the input. | the name in the declaration |
 | UNSAFE02 | `unsafe` around something that is not a call or a construction written in place; or the inner call or construction, if its operation has no condition. So `new` of a class of the program or of the language is refused. | the name in the declaration, if there is one |
 | UNSAFE03 | an input that is known to break a condition | the parameter |
 

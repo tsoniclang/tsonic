@@ -1,5 +1,5 @@
 {
-  "contracts": "ecaa2769baa6a671354db2cfde000394071316863ba5876944f683007abfc632",
+  "contracts": "526ea57b3e68d54cf1a174e0efb0075163c13656007b18a082922dc0c700edbb",
   "files": {
     "platform/bits.js": "b97e20c99f46c3e8ea70a0172b66fd0f4d53ab38ae5d07de9b54e2c232bdb7f9",
     "platform/choice.js": "3165a87d82dd76db5f4872e68a71494ed41b9aaae376115618397c616dab5fc4",
@@ -10,7 +10,7 @@
     "platform/strings.js": "8f6a3aba6383709abf2251bba493658c5cc10bc4bbea42bf1b48771ce1549d0f",
     "platform/unicode.js": "5ae7f588b726feddd68103bc32b206c709d25342091495f876a729404da0b89d",
     "platform/wide.js": "295162f50e0e0f8ed9de50e6125158e4ac414930b62d35ae4e54a87855c838ef",
-    "platform.mjs": "0af57617482b68e09e1d81ff4e8a7eca6cbe740514ee86430035a1fbee4beafe",
+    "platform.mjs": "16407c103e5d416cc7bc3d613efd2361c50b9c3494146ab087a8d12f965df874",
     "platform/format.js": "ab3857a5598d1c05088cd32faaf3b069936b447d5607469ff19bdcd179002f5d"
   }
 }

@@ -1,3 +1,5 @@
+import { width16 } from "@platform/text";
+
 // The line and the column of an offset. Both begin with 0 and count as the frontend does.
 export class Place implements ImplicitlyCopyable {
     readonly line: uint32;
@@ -22,7 +24,7 @@ export function placeIn(text: string, offset: uint32): Place {
             column = 0;
         }
         if (units >= offset) return new Place(line, column);
-        const width: uint32 = code > 0xffff ? 2 : 1;
+        const width = width16(code);
         units += width;
         column += width;
         last = code;

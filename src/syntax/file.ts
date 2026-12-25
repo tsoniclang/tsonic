@@ -1,5 +1,6 @@
 import { Id } from "../base/id.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Units } from "../base/units.js";
 import { Location } from "../diagnostics/location.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { SourceCursor } from "../source/cursor.js";
@@ -42,11 +43,11 @@ export class ParsedFile {
     unit(): borrow<UnitSource> { return this.rows.source; }
     count(): uint32 { return this.rows.count(); }
     complete(): boolean { return this.rows.complete; }
-    location(span: Span): Location {
-        return Location.source(span, this.unit(), this.cursor.lineAt(span.start()));
+    location(span: Span, units: Units): Location {
+        return Location.source(span, this.unit(), units, this.cursor.lineAt(span.start()));
     }
 
-    copiedLines(): Lines { return this.cursor.copiedLines(); }
+    outsideLines(units: Units): Lines { return this.cursor.outsideLines(units); }
 }
 
 // Where the names of a text of `code` are looked up: the file with the `code`, and the number there of each word of the text.

@@ -1,4 +1,4 @@
-import { Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
+import { Catalog, Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { limitsOf } from "../fixtures/project.ts";
@@ -189,7 +189,7 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     const unit = unitOf(text);
     const limited = reportsFor(unit, syntax.count() - 1);
     assert.equal(parseModule(unit, limited) === null, true);
-    assert.equal(limited.limit().usage.dimension.name, "nodes");
+    assert.equal(limited.limit(new Catalog()).usage.dimension.name, "nodes");
     const call = expression("read<| Box<| A | B> | undefined>(item)");
     const inputs = call.syntax.typeArguments(call.root);
     assert.ok(inputs);
@@ -229,7 +229,7 @@ test("expression and block arrows keep outer depth active to the last level", ()
         const valid = parse(depth, nodes);
         assert.equal(valid.stopped(), false);
         assert.equal(valid.nodeCount(), nodes);
-        assert.equal(parse(depth - 1, nodes).limit().usage.dimension.name, "depth");
-        assert.equal(parse(depth, nodes - 1).limit().usage.dimension.name, "nodes");
+        assert.equal(parse(depth - 1, nodes).limit(new Catalog()).usage.dimension.name, "depth");
+        assert.equal(parse(depth, nodes - 1).limit(new Catalog()).usage.dimension.name, "nodes");
     }
 });

@@ -89,6 +89,20 @@ export function other(value: Seen): string { return "x"; }
     assert.ok(types(program).has("(Named, mut<int32>, owned<string>) => int32 | null"), [...types(program).keys()].join("; "));
 });
 
+test("the types of a signature have a layout, also if the body gives no value of them", () => {
+    const named = ["class Named {}", "class Named { readonly n: int32; constructor() { this.n = 1; } }", "interface Named { show(): string; }"];
+    const forms = [["function*", "Sequence<Named>"], ["async function*", "AsyncSequence<Named>"], ["async function", "Task<Named>"],
+        ["function*", "Sequence<{ part: Named }>"], ["async function*", "AsyncSequence<Named | null>"], ["function", "Named"]];
+    for (const declared of named) for (const [form, result] of forms) for (const body of ["", "throw new Error(\"none\");"]) {
+        if (body === "" && !form.endsWith("*")) continue;
+        const source = `${declared}\nexport ${form} run(): ${result} { ${body} }`;
+        const program = compile({ "entry.ts": source });
+        assert.deepEqual([...range(api.classCount(program)).map(i => api.className(program, i)),
+            ...range(api.interfaceCount(program)).map(i => api.interfaceName(program, i))], ["Named"], source);
+        agrees(program);
+    }
+});
+
 test("the program says which types have a copy", () => {
     const source = `
 class Plain { readonly n: int32; constructor() { this.n = 1; } }

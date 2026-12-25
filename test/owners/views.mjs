@@ -61,7 +61,7 @@ Object.assign(owners, {
     leftValue:value => inspect(p.leftValue(value),choices.get(value)?.[0] ?? ""),
     rightValue:value => inspect(p.rightValue(value),choices.get(value)?.[1] ?? ""),
     createList:p.createList, rowCount:p.rowCount, appendRow:(rows,value) => p.appendRow([rows],0,value),
-    validLabel:p.validLabel, compareText:p.compareText, isUint32:p.isUint32, createFloatCodec:p.createFloatCodec,
+    validLabel:p.validLabel, isUint32:p.isUint32, createFloatCodec:p.createFloatCodec,
     packFloat:(codec,value,single) => p.packFloat([codec],0,value,single),
     unpackFloat:(codec,value,single) => p.unpackFloat([codec],0,value,single),
 });

@@ -1,0 +1,69 @@
+{
+  "rules": [
+    {
+      "rule": "A call that gives only null runs also where its result becomes a union",
+      "cases": [
+        {
+          "name": "with-a-text",
+          "source": [
+            "class Count { n: uint32; constructor() { this.n = 0; } }",
+            "function note(count: mut<Count>, by: uint32): null { count.n += by; return null; }",
+            "function made(count: mut<Count>): string | null { return note(count, 40); }",
+            "export function run(): uint32 { let count = new Count(); const value = made(count); return value === null ? count.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 40 }]
+        },
+        {
+          "name": "with-several-values",
+          "source": [
+            "class Count { n: uint32; constructor() { this.n = 0; } }",
+            "function note(count: mut<Count>, by: uint32): null { count.n += by; return null; }",
+            "function made(count: mut<Count>): uint32 | boolean | null { return note(count, 40); }",
+            "export function run(): uint32 { let count = new Count(); const value = made(count); return value === null ? count.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 40 }]
+        },
+        {
+          "name": "in-a-choice",
+          "source": [
+            "class Count { n: uint32; constructor() { this.n = 0; } }",
+            "function note(count: mut<Count>, by: uint32): null { count.n += by; return null; }",
+            "function made(count: mut<Count>, absent: boolean): string | null { return absent ? note(count, 40) : \"chosen\"; }",
+            "export function run(): uint32 { let count = new Count(); const value = made(count, true); return value === null ? count.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 40 }]
+        },
+        {
+          "name": "in-a-local",
+          "source": [
+            "class Count { n: uint32; constructor() { this.n = 0; } }",
+            "function note(count: mut<Count>, by: uint32): null { count.n += by; return null; }",
+            "function made(count: mut<Count>): string | null { const value: string | null = note(count, 40); return value; }",
+            "export function run(): uint32 { let count = new Count(); const value = made(count); return value === null ? count.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 40 }]
+        },
+        {
+          "name": "as-an-argument",
+          "source": [
+            "class Count { n: uint32; constructor() { this.n = 0; } }",
+            "function note(count: mut<Count>, by: uint32): null { count.n += by; return null; }",
+            "function made(value: string | null): string | null { return value; }",
+            "export function run(): uint32 { let count = new Count(); const value = made(note(count, 40)); return value === null ? count.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 40 }]
+        }
+      ]
+    }
+  ]
+}

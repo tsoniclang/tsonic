@@ -1,8 +1,9 @@
 import { type borrow, is, move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
-import { compareText, validLabel } from "../platform/strings.js";
+import { validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/id.js";
 import type { IdList } from "../base/id-list.js";
+import { compareScalars } from "../base/text-order.js";
 
 export type ModuleId = Id<ModuleKey>;
 
@@ -36,9 +37,9 @@ export class ModuleKey implements ImplicitlyCopyable {
     // That of the language comes last.
     compare(other: ModuleKey): int32 {
         if (this.language() !== other.language()) return this.language() ? 1 : -1;
-        const order = compareText(this.instance, other.instance);
+        const order = compareScalars(this.instance, other.instance);
         if (order !== 0) return order;
-        const second = compareText(this.module, other.module);
+        const second = compareScalars(this.module, other.module);
         return second !== 0 ? second : this.number < other.number ? -1 : this.number > other.number ? 1 : 0;
     }
 }

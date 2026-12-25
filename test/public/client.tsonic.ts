@@ -4,11 +4,13 @@ import { Charge } from "../../src/diagnostics/charge.js";
 import { Reference, type Detail, DiagnosticCode, Difference, ExpectedName, FaultReport, Decorator, Missing, Term, Unsupported,
     Wanted } from "../../src/diagnostics/detail.js";
 import { budgetEvaluationSteps } from "../../src/diagnostics/dimensions.js";
+import { MadePlaces, MadeTexts } from "../../src/diagnostics/made.js";
 import { LimitIssue, Usage } from "../../src/diagnostics/refusal.js";
 import { actualSource, actualValue, expectedSource, expectedValue, productionName, suppliedReason, writtenName } from "../../src/diagnostics/detail.js";
 import { requestWidth } from "../../src/platform/input.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { Check } from "../../src/public/check.js";
+import { Catalog, Extents } from "../../src/source/catalog.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
 
@@ -19,7 +21,11 @@ export function nested(): Check {
     let requests = createList<Span>();
     appendRow(requests, span("outer", 10));
     appendRow(requests, span("middle", 20));
-    const charge = Charge.evaluation(span("inner", 30), move(requests), 2);
+    const texts = new MadeTexts();
+    const catalog = new Catalog();
+    const made = new MadePlaces(texts);
+    const places = new Extents(catalog);
+    const charge = Charge.evaluation(span("inner", 30), move(requests), 2).shown(null, made, places);
     return Check.limited(LimitIssue.budget(new Usage(budgetEvaluationSteps, 7, 8), requestWidth(4), move(charge)));
 }
 

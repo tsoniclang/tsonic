@@ -1,6 +1,7 @@
 import { Id } from "../base/id.js";
 import { commonUnits, orderAt } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import { toInside, toOutside } from "../base/units.js";
 import type { Join } from "../core/build.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
 import type { Taken } from "../core/place.js";
@@ -10,7 +11,7 @@ import { domainInt32, domainUInt8, domainUInt32, type NumericDomain } from "../n
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../platform/strings.js";
-import { SourceText } from "../platform/text.js";
+import { SourceText, unitWidth, width8 } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../types/domains.js";
 import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
@@ -23,7 +24,7 @@ import { Scalar, truth } from "../types/value.js";
 import type { Account } from "./account.js";
 import { isUnion, valueOf, zeroOf } from "./constants.js";
 import { numberIn, numberText } from "./digits.js";
-import { before, lowerText, upperText, width } from "./letters.js";
+import { before, lowerText, upperText } from "./letters.js";
 import { give, present, Spot, take, elementAt, lentConstant, inputOf, resultOf } from "./location.js";
 import { countAt, location } from "./lists.js";
 import type { Machine } from "./machine.js";
@@ -35,8 +36,6 @@ export function ofText(call: Call): boolean {
     const target = call.target;
     return is<BuiltInTarget>(target) && target.operation.family.same(familyText);
 }
-
-function byteWidth(scalar: uint32): uint32 { return scalar < 0x80 ? 1 : scalar < 0x800 ? 2 : scalar < 0x10000 ? 3 : 4; }
 
 function part(text: string, start: uint32, end: uint32): string {
     const result = sliceUnits(text, start, end);
@@ -55,8 +54,16 @@ function blank(scalar: uint32 | null): boolean {
 function trimmed(text: string): string {
     let start: uint32 = 0;
     let end = unitLength(text);
-    while (start < end && blank(scalarAt(text, start))) start += 1;
-    while (end > start && blank(scalarAt(text, end - 1))) end -= 1;
+    while (start < end) {
+        const scalar = scalarAt(text, start);
+        if (scalar === null || !blank(scalar)) break;
+        start += unitWidth(scalar);
+    }
+    while (end > start) {
+        const last = before(text, end);
+        if (!blank(scalarAt(text, last))) break;
+        end = last;
+    }
     return part(text, start, end);
 }
 
@@ -67,9 +74,9 @@ function counted(text: string, bytes: boolean): uint32 {
     while (true) {
         const scalar = scalarAt(text, offset);
         if (scalar === null) return count;
-        if (bytes) count += byteWidth(scalar);
+        if (bytes) count += width8(scalar);
         else count += 1;
-        offset += width(scalar);
+        offset += unitWidth(scalar);
     }
 }
 
@@ -80,8 +87,8 @@ function encoded(text: string): Uint32Vector {
     while (true) {
         const scalar = scalarAt(text, offset);
         if (scalar === null) return move(bytes);
-        offset += width(scalar);
-        const size = byteWidth(scalar);
+        offset += unitWidth(scalar);
+        const size = width8(scalar);
         if (size === 1) bytes.append(scalar);
         else if (size === 2) bytes.append(0xc0 | (scalar >> 6));
         else if (size === 3) bytes.append(0xe0 | (scalar >> 12));
@@ -109,7 +116,7 @@ function decoded(bytes: Uint32Vector): string | null {
             scalar = (scalar << 6) | (byte & 0x3f);
         }
         // Each character has exactly one form.
-        if (!character(scalar) || byteWidth(scalar) !== size) return null;
+        if (!character(scalar) || width8(scalar) !== size) return null;
         appendScalar(output, scalar);
         position += size;
     }
@@ -357,7 +364,7 @@ class TextCall {
         if (operation.same(builtCode)) {
             return this.give(machine, source, scalar === null ? null : numberOf(scalar, domainUInt32));
         }
-        if (operation.same(builtNext)) return this.at(machine, source, text, scalar === null ? null : place.offset + width(scalar));
+        if (operation.same(builtNext)) return this.at(machine, source, text, scalar === null ? null : place.offset + unitWidth(scalar));
         if (operation.same(builtPrevious)) return this.at(machine, source, text, place.offset === 0 ? null : before(text, place.offset));
         const other = this.text(machine, source, account, 1);
         if (other === null) return null;
@@ -404,16 +411,21 @@ class TextCall {
         if (operation.same(builtOffset16)) {
             const place = this.place(machine, source, account, 1);
             if (place === null) return null;
-            return place.text === text ? this.count(machine, source, place.offset) : faultForeign;
+            if (place.text !== text) return faultForeign;
+            const outside = toOutside(text, place.offset);
+            if (!account.takeRead(outside.read)) return null;
+            if (outside.offset === null) throw new Error("No character begins here");
+            return this.count(machine, source, outside.offset);
         }
-        const offset = this.number(machine, source, account, 1);
+        const number = this.number(machine, source, account, 1);
         if (operation.same(builtCodeAt)) {
-            const scalar = scalarAt(text, offset);
+            const scalar = scalarAt(text, number);
             if (scalar === null) throw new Error("No character begins here");
             return this.count(machine, source, scalar);
         }
         if (!operation.same(builtAt16)) throw new Error("Unknown operation of a text");
-        return this.at(machine, source, text, offset === size || scalarAt(text, offset) !== null ? offset : null);
+        const inside = toInside(text, number);
+        return account.takeRead(inside.read) ? this.at(machine, source, text, inside.offset) : null;
     }
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
@@ -422,7 +434,7 @@ class TextCall {
         if (operation.same(builtFromBytes)) return this.fromBytes(machine, source, account);
         if (operation.same(builtWidth)) {
             const scalar = this.number(machine, source, account, 0);
-            return this.count(machine, source, width(scalar));
+            return this.count(machine, source, unitWidth(scalar));
         }
         if (operation.same(builtFromCode)) {
             const scalar = this.number(machine, source, account, 0);

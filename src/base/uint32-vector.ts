@@ -36,6 +36,19 @@ export class Uint32Vector {
         for (let row = this.count(); row < count; row += 1) appendRow(this.rows, 0);
     }
 
+    // The last row that is not above the number. The rows ascend, and the first one is not above it.
+    last(value: uint32): uint32 {
+        let first: uint32 = 0;
+        let end = this.count();
+        while (end - first > 1) {
+            const width = end - first;
+            const middle = first + (width - width % 2) / 2;
+            if (this.at(middle) <= value) first = middle;
+            else end = middle;
+        }
+        return first;
+    }
+
     replace(this: mut<Uint32Vector>, index: uint32, value: uint32): void {
         exchangeRow(this.rows, index, value);
     }

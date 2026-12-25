@@ -366,7 +366,7 @@ class Expressions {
         } else if (is<ErrorValue>(op)) {
             value = createError(frame, row, popRow(this.values));
         } else if (is<Shown>(op)) {
-            value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values));
+            value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values), visit.mode ?? ownedPassing);
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.
