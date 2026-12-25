@@ -40,7 +40,7 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | lowering/frame/frame | Local slots, current scopes and target loop identities | Source lookup |
 | lowering/values/values | Scalar constants, reads, taken inputs and results | Type inference |
 | lowering/values/operators | Selected computation to core | Choosing a domain |
-| lowering/calls/calls | Ordered preparation and handoff to the selected instance | Name lookup |
+| lowering/calls/calls | Ordered preparation and handoff to the selected instance, also the target and inputs of a call through a value | Name lookup, choice of the function type |
 | lowering/values/conditions | Tests, conditional results and short circuit blocks | Choosing a type |
 | lowering/expressions/expressions | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
 | lowering/statements/assignment | First store and compound read, compute and write | Deciding releases |

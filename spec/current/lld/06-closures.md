@@ -11,7 +11,6 @@ This part covers arrows with their captured places, calls of function values, an
 | typing/closures/captures | The places that a body needs from outside, with the access to each | Whether the outer body may give that access |
 | typing/closures/callables | Whether a call of a function expression changes what it captured, where such a function can go, and the target of a call through a value | Selection among declarations |
 | lowering/expressions/closures | The rows of the arrows, `ClosureBuild` with its captured values and the root of a captured place in the body | Access rules |
-| lowering/calls/calls | The target and inputs of a call through a value | Choice of the function type |
 | verify/places/demands | The graph over all bodies: nodes, edges, findings that wait for a node, and the solver. `verify/releases/handover` (03) and `verify/releases/retention` use it. | What a node stands for |
 | verify/releases/retention | What one body stores in a persistent place, and which inputs it keeps | The state of loans |
 | verify/effects/course | The callee and the inputs of a call in one body | What the call does |
