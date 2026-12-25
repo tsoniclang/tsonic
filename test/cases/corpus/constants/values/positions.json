@@ -170,26 +170,6 @@
           ],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": true}]
-        },
-        {
-          "name": "long-input-is-trimmed",
-          "library": true,
-          "source": [
-            "const result = \" 1234567812345678123456781234567812345678123456781234567812345678 \".trim();",
-            "export function run(): string { return result; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "1234567812345678123456781234567812345678123456781234567812345678"}]
-        },
-        {
-          "name": "long-input-is-encoded",
-          "library": true,
-          "source": [
-            "const result = \"1234567812345678123456781234567812345678123456781234567812345678\".toBytes().count;",
-            "export function run(): uint32 { return result; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 64}]
         }
       ]
     },

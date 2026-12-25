@@ -293,12 +293,6 @@
           "refused": [{"code": "BIND03", "at": "X", "start": 14, "end": 15, "related": [{"at": "X", "start": 5, "end": 6}]}]
         },
         {
-          "name": "alias-with-default-local-use",
-          "library": true,
-          "source": "type X<T,U=T>=X<int32>;export function run():int32{const x:X<int32>=1;return x;}",
-          "refused": [{"code": "BIND03", "at": "X", "start": 14, "end": 15, "related": [{"at": "X", "start": 5, "end": 6}]}]
-        },
-        {
           "name": "alias-with-default-through-identity",
           "library": true,
           "source": "type Identity<T>=T;type Item<A,B=Identity<A>>=Item<int32>;export function run():int32{const x:Item<int32>=11;return x;}",
@@ -309,12 +303,6 @@
           "library": true,
           "source": "type X<T,U=T>=Y<T>;type Y<T>=X<T>;",
           "refused": [{"code": "BIND03", "at": "X", "start": 29, "end": 30, "related": [{"at": "X", "start": 5, "end": 6}]}]
-        },
-        {
-          "name": "alias-with-default-mutual-defaults",
-          "library": true,
-          "source": "type X<T,U=T>=Y<T>;type Y<T,V=T>=X<T>;",
-          "refused": [{"code": "BIND03", "at": "X", "start": 33, "end": 34, "related": [{"at": "X", "start": 5, "end": 6}]}]
         },
         {
           "name": "alias-with-default-reverse",

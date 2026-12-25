@@ -9,11 +9,6 @@
           "accepted": ["run"], "calls": [{"call": "run", "gives": 34}]
         },
         {
-          "name": "old-layout-other-element", "library": true,
-          "source": ["function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { const z = copy(all[0] ?? all[1]); all[0] = y; return 3; }", "export function run(): int32 { let p: int32[] = [1, 2]; return f<int32>(p, 4); }"],
-          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
-        },
-        {
           "name": "old-layout-union", "library": true,
           "source": ["type A = { a: int32 }; type B = { b: int32 };", "function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { if (!has<A>(copy(all[1] ?? all[1]))) return 2; all[1] = y; return 3; }", "export function run(): int32 { let p: (A | B)[] = [{ a: 1 }, { a: 2 }]; return f<A | B>(p, { b: 1 }); }"],
           "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]

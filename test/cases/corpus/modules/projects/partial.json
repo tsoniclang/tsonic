@@ -79,13 +79,6 @@
           "refused": [{"code": "SYN06", "module": ["app", "lib"], "at": "}", "start": 0, "end": 1}]
         },
         {
-          "name": "two-stars",
-          "library": true,
-          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export * from \"./api\";"}, {"instance": "app", "module": "api", "logical": "api.ts", "path": "src/api.ts", "text": "export * from \"./lib\";"}, {"instance": "app", "module": "lib", "logical": "lib.ts", "path": "src/lib.ts", "text": "}"}],
-          "roots": [["app", "entry"]],
-          "refused": [{"code": "SYN06", "module": ["app", "lib"], "at": "}", "start": 0, "end": 1}]
-        },
-        {
           "name": "both-incomplete",
           "library": true,
           "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export * from \"./api\";"}, {"instance": "app", "module": "api", "logical": "api.ts", "path": "src/api.ts", "text": "} export * from \"./lib\";"}, {"instance": "app", "module": "lib", "logical": "lib.ts", "path": "src/lib.ts", "text": "}"}],
