@@ -1,5 +1,6 @@
 // Loaded before the command: the call number FAULT_AT that changes files fails. FAULT_MODE says how:
 //   one: only this call    on: this and all later ones    renames: this and all later ones that rename    stop: the program ends here
+// Without a call number, the mode selects a change between checks of the output.
 // A path outside of the folder of the test is refused before anything happens.
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
@@ -25,12 +26,31 @@ function fails(name) {
     return true;
 }
 
+// The command has checked the destination. Change it while it writes the new files.
+function change(name, inputs) {
+    if (name === "writeFileSync" && resolve(inputs[0]) === resolve("out/x.new/.tsonic")) {
+        if (mode === "collision") fs.writeFileSync("out/x.new/modules.txt", "taken");
+        if (mode === "old") fs.writeFileSync("out/x.old", "mine\n");
+        if (mode === "marker") fs.writeFileSync("out/x/.tsonic", "x\ntsonic-x 0.9.bad\n");
+    }
+    if (name === "symlinkSync" && mode === "link") inputs[0] = resolve("mine");
+}
+
+if (mode === "unreadable") {
+    const read = fs.readFileSync;
+    fs.readFileSync = (file, ...rest) => {
+        if (typeof file === "string" && resolve(file) === resolve("out/x.old/.tsonic")) throw new Error("fault reading the marker");
+        return read(file, ...rest);
+    };
+}
+
 // The positions of the paths that a call changes.
 for (const [name, ...changes] of [["mkdirSync", 0], ["writeFileSync", 0], ["copyFileSync", 1], ["symlinkSync", 1], ["renameSync", 0, 1], ["rmSync", 0]]) {
     const original = fs[name];
     fs[name] = (...inputs) => {
         for (const position of changes) guard(inputs[position]);
-        if (fails(name)) {
+        if (!Number.isInteger(at)) change(name, inputs);
+        else if (fails(name)) {
             // A removal can fail in the middle, and a file can be written in part.
             if (name === "rmSync" && fs.existsSync(inputs[0] + "/.tsonic")) original(inputs[0] + "/.tsonic");
             if (name === "writeFileSync") original(inputs[0], "");

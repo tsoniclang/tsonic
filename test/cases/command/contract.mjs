@@ -136,6 +136,37 @@ function interruptions(command, folder) {
 }
 
 function checks(command, folder) {
+    test("a path changes during a build and the command checks it again", async context => {
+        const old = { "out/x/.tsonic": "x\ntsonic-x 0.9.0\n", "out/x/deep/old.txt": "old\n" };
+        const expected = join(folder, "completed");
+        await write(expected, sources);
+        assert.equal((await command(expected, ["build"])).code, 0);
+        const made = await treeOf(join(expected, "out/x"));
+        for (const [mode, message] of [
+            ["collision", /modules\.txt is the same file/],
+            ["link", /The link native\/project does not lead to/],
+            ["old", /x\.old is there/],
+            ["marker", /is not the output of a build for x any more/],
+            ["unreadable", /fault reading the marker/],
+        ]) await context.test(mode, async () => {
+            const cwd = join(folder, "during-" + mode);
+            await write(cwd, { ...sources, ...old });
+            const before = await treeOf(cwd);
+            const env = { ...process.env, FAULT_MODE: mode };
+            const result = await command(cwd, ["build"], { before: ["--import", faults], env });
+            assert.equal(result.code, 3, result.errors);
+            assert.match(result.errors, message);
+            assert.match(result.errors, /out\/x is unchanged/);
+            if (mode === "old") before["out/x.old"] = "mine\n";
+            if (mode === "marker") before["out/x/.tsonic"] = "x\ntsonic-x 0.9.bad\n";
+            assert.deepEqual(await treeOf(cwd), before);
+            if (mode === "marker") {
+                assert.equal((await command(cwd, ["build"])).code, 1);
+                assert.deepEqual(await treeOf(cwd), before);
+            } else await recovery(command, cwd, made, mode === "old");
+        });
+    });
+
     test("check changes no file, and finds what build finds about the place of the output", async () => {
         const cwd = join(folder, "dry");
         await write(cwd, sources);
