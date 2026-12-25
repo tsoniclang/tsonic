@@ -237,7 +237,7 @@ A handler does not help, because the operation has run. A release runs the hooks
 
 ### A task stays on its thread
 
-Built: the frontend and the JavaScript target. Not built: what a native target has to guarantee.
+The frontend, JavaScript and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md) implement this rule. The .NET backend lists scheduling and thread transfer as pending. A callback invoked on another thread is a separate case covered by [part 14](14-descriptions.md#11-what-is-built-and-what-a-target-needs).
 
 **The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Sendable` or `Shareable`.
 
@@ -306,7 +306,7 @@ An arrow that does not move borrows the `Shared` and not a part of its payload: 
 
 **Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The walk over an expression keeps two nodes for this: the call that may take the lock, which only the initializer of `using` sets, and the receiver of the member that is being read. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
 
-The source of a loop is held in the same way until the loop is left ([part 15](15-iteration-and-async.md#how-the-frontend-does-it)): a change of it is LOAN02 at the change, and a suspension is SUSPEND03.
+The source of a loop is held in the same way until the loop is left ([part 15](15-iteration-and-async.md#how-the-frontend-does-it)): a change of it is LOAN02 at the change. A suspension is SUSPEND03 unless the loan satisfies [the rule for loops that wait](#loops-that-wait).
 
 A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
 
@@ -370,7 +370,7 @@ What the backend guarantees in return, also for a close and for a result that ar
 | --- | --- | --- |
 | SUSPEND01 | the result type and the inputs of an `async` function or a generator | signatures/type-syntax |
 | SUSPEND02 | `await` and `yield` only in the function they belong to | typing/suspension |
-| SUSPEND03 | no loan and no guard across a suspension | verify/suspension, reported by verify/blame |
+| SUSPEND03 | no guard or loan across a suspension except the loans allowed by section 5 | verify/suspension, reported by verify/blame |
 | CLOSE01 | no suspension while a sequence or a task is closed | verify/suspension |
 | LOCK01 | a lock is taken in a `using` | typing/guards |
 | LOCK02 | no second lock of the same mutex | verify/loans |

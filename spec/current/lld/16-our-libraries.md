@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Text and maps](18-text-and-maps.md)
 
-State: built for JavaScript.
+The JavaScript packages define the public contracts. The Mojo packages `node-mojo` and `globals-mojo` document their coverage by module. Ambient modules use the same compiler rules on both targets.
 
 ## 1. Three layers
 
@@ -18,31 +18,16 @@ For all other libraries, the [second condition](../HLD.md#second-condition-the-t
 
 ## 2. `node:` and `js:`
 
-| Name | For JavaScript | For .NET, Mojo and Rust, later |
-| --- | --- | --- |
-| `node:fs`, `node:path`, `node:process`, `node:os`, `node:crypto` | the library in the repository `node-js`: Tsonic code that calls Node | a library for each platform, for example `node-cil` |
-| `js:globals` | the library in the repository `globals-js` | the same, for example `globals-cil` |
+The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md). The reference for `js:`, including `js:globals` and `js:intl`, is the [scope of globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
 
-- **Each of them is an ordinary library**, also for JavaScript. It is installed, it has the `name` `node:` or `js:` in its `tsonic.json`, and it is found by step 2 of part 13, section 6. The compiler and the targets do not know them. Anybody can publish a library with one of these names, and a project installs that one instead.
-- **Reason for a library on JavaScript too**: if `node:fs` were Node itself on JavaScript and a library elsewhere, a program could use what the other platforms do not have, and nobody would notice before the first build for them.
-- **All libraries with one name offer the same**: the same modules, exports, types, rules and results. A result is that of JavaScript or Node, also where the platform has an operation of its own with another one: `Math.round(2.5)` is 3 and `Math.round(-2.5)` is -2 on every target, although `Math.Round` of .NET gives 2 for the first. **Reason:** who imports `js:` or `node:` asks for these functions. This holds for what the functions give and not for the language around them: values, memory, tasks, threads and errors are those of the target. When a program ends is no result of a function ([part 15](15-iteration-and-async.md#a-main-that-waits)). The list is the form of the library for JavaScript. One set of tests runs with each of them, and for `node:` also with Node itself. A function that one platform cannot have is in none of them.
-- **`node:fs` is never Node's own module.** If no installed library covers it, that is LINK07 on every target, with the library to install. On JavaScript, the target reads `"fs"` as the module of Node. The library uses these names, and so can every program that is made for JavaScript only. What Node has only with the prefix, such as `node:sqlite`, `node:test` and `node:sea`, is reached through a native file, or through the library if it has the module.
-- Each library is for one platform and has a repository of its own (part 13, P6).
+- **Installation.** Each target has ordinary packages for these names. They declare `node:` or `js:` as the `name` in `tsonic.json`. They are installed and found by [part 13, section 6](13-modules.md#6-finding-a-library-name). The compiler and its backends have no built-in list of packages. A project can install another implementation under the same name.
+- **Resolution.** `node:fs` asks for a Tsonic library even on JavaScript. Without an installed provider the result is LINK07. On JavaScript the bare name `fs` reaches Node itself. A Node module available only under a prefix can be reached through a native file or an export of the installed library. Keeping these paths distinct gives programs the same import contract on every target.
+- **Results.** The libraries implement JavaScript and Node behavior even where a native function gives another result. For example, `Math.round(2.5)` gives 3 and `Math.round(-2.5)` gives −2. For transcendental functions the last digits may depend on the platform within the documented accuracy. The special cases of `pow` still follow JavaScript. Values, memory, tasks and threads keep the native forms of the target. Process lifetime follows [part 15](15-iteration-and-async.md#a-main-that-waits).
+- **Deliberate differences.** The reference module must state a difference and its reason. All implementations then use the same rule. For example, the date API keeps years 0 through 99 as written and returns `null` for a nonexistent date or a time without a zone. This avoids implicit changes of year, calendar normalization and dependence on local time. A date alone uses UTC. An undocumented difference is a defect.
+- **Availability.** A platform that cannot provide an operation leaves that export out and records the platform restriction in its scope. An import then gets the ordinary missing-export finding. Implementation cost and unfinished work do not qualify as platform restrictions. The reference scope stays intact.
+- **Proof.** Compare signatures with the reference scope and account for each unavailable export. One set of programs checks every implementation and, for `node:`, compares the results with Node itself. [Section 6 of the node-js design](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#6-tests) describes the checks.
 
-**What Node's own types allow** (`@types/node` 25.9.1). `node:path` fits completely. The common functions of the other four fit with the general forms of part 14, section 7: several signatures, a fixed list of values, options as a class, values that a module exports.
-
-**`js:globals`** has the objects of JavaScript that a program often needs and that the language does not have. The names are those of JavaScript, the rules are those of Tsonic:
-
-| Name | Contents |
-| --- | --- |
-| `Math` | the functions for `float64`. `min`, `max` and `hypot` take any number of values. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
-| `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone, or a date alone, which means UTC. A date that does not exist gives `null`. |
-| `console` | `log`, `error` for a text |
-| `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |
-
-**There is no JSON:** neither the language nor our libraries have it. A tree of values is not worth its use, and a program that needs JSON takes a library. The command line has a small reader of its own for `tsonic.json`, which nobody else can import.
-
-It is written in Tsonic with a small native file. A name of the language, such as `Map`, is never in it, so there is one kind of map and one kind of array. `Proxy`, `Reflect`, `eval` and changes of prototypes are not offered. `Promise` is no type of Tsonic: a function of npm that returns one gives a `Task`.
+A name of the language such as `Map` is provided by the language alone. A function of npm that returns a promise gives a `Task`. JSON belongs to the separate library [`@tsonic/json`](https://github.com/tsoniclang/libs/tree/main/json). It is absent from the language, `node:` and `js:`. The command has its own private reader for `tsonic.json` so that it can report the place of each error.
 
 ## 3. Ambient modules
 
@@ -60,7 +45,6 @@ An ambient module is one whose exports can be used in every file of a package wi
 | M6 | A module that is not found is LINK07 at its place in `tsonic.json`. So is a path such as `"./own"`: the list has names of libraries. Unknown names of the package are not reported then, because they can be names of this module. |
 | M7 | The list holds for this package only, not for the libraries that it uses. |
 | M8 | It gives names and nothing more: no members for types that exist, and no code that runs. A name that is not used is not in the output. |
-
 | M9 | A module for one target can be in the list. A file for all targets that uses one of its names has LINK09 at the name. A file for this target can use it. |
 | M10 | A file can pass on an ambient name with `export { Math };`, as it can with an imported one. |
 
@@ -70,6 +54,6 @@ An ambient module is one whose exports can be used in every file of a package wi
 
 ## 4. Use
 
-- **Tsumo** replaces its folder `native`: lists, maps, text and patterns by the language, files and digests by `node:`, numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code is written in Tsonic too, in `src/highlight`, and is the same on every target.
+- **Tsumo** uses the language for lists, maps, text and patterns, `node:` for files, paths, processes and digests, and `js:globals` for mathematics and dates. Its preview uses a native bridge described in [the Tsumo design](https://github.com/tsoniclang/tsumo/blob/main/docs/design.md#6-the-command). The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code is written in Tsonic too, in `src/highlight`, and is the same on every target.
 - **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`. It reads `tsonic.json` with a reader of its own, which gives a place for each error. Its own code checks the fields.
 - The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.

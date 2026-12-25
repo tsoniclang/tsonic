@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript.
+State: built for JavaScript and Mojo.
 
 ## 1. Three forms
 
@@ -78,7 +78,7 @@ If the number is a static parameter, the count is checked for each closed use.
 - They are operations of the language with the rules of these signatures. So `a.add(a.count)` is accepted as for any method, and `a.add(a.pop() ?? 0)` is ACCESS03: the list can be read until the call begins, and not changed.
 - `pop` does not exist if `T` can be `null`, because the two would be mixed up. In generic code each instance is checked ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)).
 - What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `add`, `reserve` and `resize` do not fail by themselves. A smaller `resize` can fail by the release of an element.
-- A list has one owner and cannot be copied. It is not `Copyable`, because a copy of a list costs a block and a copy of each element. `a.clone()` can be added when a program needs it.
+- A list has one owner and cannot be copied. It is not `Copyable`, because a copy of a list costs a block and a copy of each element. For implicitly copyable elements, [`[...a]`](#11-elements-of-another-list) makes this cost explicit.
 - `a[i]` reads the count, checks the index and gives the place of the element, as for an array. It can be read, lent, changed and assigned. `move(a[i])` is refused, because it would leave a hole.
 - A class can contain a list of itself (`children: Node[]`), because the elements are not in the object.
 

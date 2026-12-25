@@ -2,7 +2,7 @@
 
 A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that .NET and Mojo need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
 
-Everything here is computed after the check, only if a backend asks for it. So it costs a build for JavaScript nothing, and it cannot refuse a program.
+The program analyses run after verification, on request. They cannot refuse a program. JavaScript requests the release and link analyses but pays nothing for queries used only by native targets.
 
 **The rule of all answers.** Each has one side that is always correct and costs something, such as an object on the heap or an input that is not needed. Where something is not known, the answer is that side. No answer is a guess, and no backend makes a second calculation of its own.
 
@@ -172,7 +172,7 @@ No operation of the language starts a thread. So a value can only get there thro
 
 ## 8. Releases
 
-`program/releasing` is what `tsonic-js` has in `layout/release` today, without anything of JavaScript. It moves here, and `tsonic-js` uses it from here.
+`program/releasing` computes release behavior for every backend. The target supplies only the storage obligations of its platform.
 
     export class Releasing {
         constructor(program: Program, bodies: BodyList, own: Uint32Vector);
@@ -197,7 +197,7 @@ A `Weak`, a loan and a guard own nothing. A `Task`, a `Sequence` and an `AsyncSe
 
 ### The releases of a body
 
-The facts have a list of releases for each [exit of a scope](00-core-and-program.md#5-releases). They hold for every program, so many steps do nothing in this one, and many exits cannot happen. Every target has to leave out the same ones, so the answer is here. These four files were in `tsonic-js` and are taken from there as they were proven.
+The facts have a list of releases for each [exit of a scope](00-core-and-program.md#5-releases). They hold for every program, so many steps do nothing in this one, and many exits cannot happen. Every target has to leave out the same ones, so the answer is here.
 
     export class Releases {
         constructor(code: Verified, releasing: Releasing, kept: Uint32Vector);
@@ -286,6 +286,6 @@ All of this is tested without a native backend, in `test/program/native.test.mjs
 - **Small programs with the expected answer** for each row of the tables and each example above, and for each rule one program that breaks only this rule.
 - **All shared cases.** Each answer is compared with a second calculation in the test that is slow and simple: a search from each body along the calls for `Callers`, and from each operation along the slots for `Stays` and `Frames`. They must be equal, or differ to the side that is always correct where the tables say so.
 - **The releases of every body of the shared cases,** once with zeros and once with ones in `kept`: each list has exactly the steps that a walk through the facts keeps, each exit belongs to its operation once, a failure with something to release is never without a handler, and the case that the number of an exit names has the list of this exit.
-- **JavaScript.** `Releasing`, `Releases`, `Exits`, `Regions`, `Cases` and `Supply` replace the files of `tsonic-js`. The output for the shared cases must not change by a byte.
+- **JavaScript.** The backend consumes `Releasing`, `Releases`, `Exits`, `Regions`, `Cases` and `Supply`. With the same program and options, the shared cases must give byte-identical output.
 
 **Only a running backend can prove** that a program without the additional input, with a plain count or with an environment in place runs correctly: the backend for Mojo with the address checker and the thread checker, on the shared cases.

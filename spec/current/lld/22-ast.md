@@ -103,7 +103,7 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 
 Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, `checked`, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
 
-A field that all members of a union share, as in `x => x.a` for `{ a: int32, b: int32 } | { a: int32, c: int32 }`, is AST04 until a test has left one member. **Reason:** a `FieldRead` belongs to one class or record, and here it would be more than one. It can be permitted later without changing a program.
+A field that all members of a union share, as in `x => x.a` for `{ a: int32, b: int32 } | { a: int32, c: int32 }`, is AST04 until a test has left one member. **Reason:** a `FieldRead` belongs to one class or record, and here it would be more than one.
 
 A library has to keep the meaning of each operation or refuse it. The document of the library for SQL says how it treats `null`, overflow, division and the order of texts.
 
@@ -158,7 +158,7 @@ The comparison knows no other kind of type:
 
 A member whose own kind is not in the first row, as in `string | Task<int32>`, is a type that is not shown, and the finding names it and not the union. Of several it is the first one by its text.
 
-Two examples of AST02 are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
+Two examples of AST02 are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs.
 
 The logical path and the name are used, and not the position in the file, because the file of another target can have another order.
 
@@ -288,7 +288,7 @@ So overloads, type arguments, templates and instances treat a call of them like 
 
 ## 13. Tests
 
-The three libraries are programs of the tests and of the handbook. None is published, and none is in our libraries.
+These three examples belong to the tests and the handbook. The JSON example generates code from a type. The separate package `@tsonic/json` described in [part 16](16-our-libraries.md) has its own implementation.
 
 | File | Contents |
 | --- | --- |
@@ -303,7 +303,7 @@ The three libraries are programs of the tests and of the handbook. None is publi
 | `test/cases/corpus/ast/places.json` | section 7 |
 | `test/cases/corpus/ast/json.tsonic.ts`, `test/cases/corpus/ast/xml.tsonic.ts`, `test/cases/corpus/ast/sql.tsonic.ts` | the three libraries |
 | `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | programs that use them |
-| `test/evaluate/described.test.mjs` | the later forms |
+| `test/evaluate/described.test.mjs` | unknown forms in the example libraries |
 
 - **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.
 - **XML**: elements for fields, a list as repeated elements, escapes in texts, a nested record.
@@ -318,6 +318,6 @@ These cases belong to single rules:
 | an arrow in a place of the compiler | an object that is changed and gets a reference, a local callback that calls `ast<User>()`, a helper that takes a callback, and a callback as the result of `comptime`, alone and in a record | places.json |
 | the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<int32> \| Key<Task<int32>> \| Key<string>` in every order, alone and inside of a list, a record and an argument, and `Key` of two function types that pass their input in two ways. An equal part of a kind that is not shown | order.json, `test/escapes/described.mjs` |
 | owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | nodes.json |
-| later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
+| unknown forms | The test widens the inputs of the example helpers in memory with a private class. JSON and XML must throw for an unknown type. SQL must throw for an unknown expression and for an unknown operation name. Each finding must identify the throw in the example. | `test/evaluate/described.test.mjs` |
 | names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
 | the account and the first finding | `Stable` with a limit of exactly its types, one less and one more, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | type-limits.json, not-shown.json |

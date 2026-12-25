@@ -141,7 +141,7 @@ An accepted library can have `calls`. They run in their order in one instance of
 ```json
 "calls": [
   { "call": "divide", "with": [7, 2], "gives": 3 },
-  { "call": "divide", "with": [7, 0], "throws": "ZeroDivisor" }
+  { "call": "divide", "with": [7, 0], "throws": "Division by zero" }
 ]
 ```
 
@@ -191,9 +191,11 @@ A case whose first root is not UTF-8 stays as it is.
 
 ### Programs that are made
 
-`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. Except for `known-arms.mjs` they come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
+`test/escapes` makes programs for rules that hold for many combinations. Some sets compare different forms of the same program. Others judge one program at a time by the rule or by a model.
 
-**Loans that try to get out.** Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
+For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong program with the given code. It must have exactly one finding unless the row says `more`, in which case the code must come first. Its twin differs only in what makes the first program wrong and must be accepted. The row has `right: null` only when the language refuses the operation for every choice of the value.
+
+**Loans that try to get out.** Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Where the operation allows a value without such a loan, the twin uses it and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
 
 | File | Has |
 | --- | --- |
