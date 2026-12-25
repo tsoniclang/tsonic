@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript, with the types of Node. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
+The JavaScript and Mojo readers use the same contract. [Section 11](#11-what-is-built-and-what-a-target-needs) distinguishes the shared checks from the scope of each reader.
 
 A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and JavaScript, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
@@ -242,7 +242,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | Mojo `ref` with open mutability, `out`, `deinit` | two overloads, the result, `owned`. If this does not fit exactly, it is left out. |
 | a bound that Tsonic does not have, such as `new()` | left out |
 
-**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. Mojo and .NET read compiled packages.
+**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. The Mojo reader uses `mojo doc` on installed sources. The .NET reader uses assembly metadata.
 
 ## 7. One form for each kind of thing
 
@@ -389,7 +389,7 @@ The facts are shortened to what is special.
    - A suspended call holds no loan of a capture: that is SUSPEND03 at the `await` ([part 9, section 6](09-concurrency.md)).
    - What a library has kept owns everything that it uses. So a call that comes back into the program during another one breaks no loan and no fact of a caller, as with `reenters`.
 2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. The statement contradicts the type, so it is EXTERNAL02 at the parameter, and IN10 for a described library. A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
-3. **A `mut` input of the function itself is not supported yet.** For `(buffer: mut<Buffer>) => void` nobody says that the library gives a different `buffer` to two calls that overlap. Each of them would have exclusive access to the same object. The contract has the reason "a function with a `mut` input whose calls can overlap is not supported yet". Rust can state later that it never happens, because `&mut` guarantees it. That needs a fact of its own and is not part of this step.
+3. **A `mut` input of the function itself is not supported yet.** For `(buffer: mut<Buffer>) => void` nobody says that the library gives a different `buffer` to two calls that overlap. Each of them would have exclusive access to the same object. The contract has the reason "a function with a `mut` input whose calls can overlap is not supported yet". The contract has no fact for a guarantee of exclusive access across calls such as Rust’s `&mut`.
 4. **A function at any depth is a function that is given.** `calls` and `accepts` belong to every input through which the library can get a function, and they hold for all functions that it gets there. Without a statement the use is LINK10. A statement at an input that can hold none is EXTERNAL02. `signatures/callbacks` gives the one answer. It follows what a value really contains, and in which direction it goes:
 
    | Reached | What follows |
@@ -503,7 +503,7 @@ The third one is right if the handle has a variable. The language has no signatu
 
 1. *Text.* `declareType` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.
 2. *Syntax.* `declare class` is a `Contract` with the role `contractExternalClass`. Its methods, static methods and constructors have no body and end with `;`. `body` of a `Constructor` can be null. A member with a body, a decorator, or `private` on anything but a constructor or a field is a finding of the grammar. In a file of a program it needs statements, as a function without a body does; otherwise it is EXTERNAL01.
-3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/declaration`. The role `routineExternalFunction` is gone, because it said the same a second time.
+3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/declaration`. The declaration needs no separate flag for this.
 4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements ImplicitlyCopyable` for a handle and a value, not for an owner. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
 5. *Contract.* `signatures/external` makes it as for a function. The receiver has a rule of its own (`subject` is `"receiver"`). It is lent, so it is never kept, and it can be changed only if it is `mut`. A constructor has no receiver, and its result is a new value.
 6. *Overloads.* Several constructors, methods or static methods of one name are a `Family`, and one is chosen as for a function. `names/members` finds the family from its first member, so everything that asks for a member by name is unchanged. Those with a body are the same kind of family. `Overloads` in `typing` holds the receiver or the constructed type for all its candidates.
@@ -542,11 +542,11 @@ A reader can also describe a class for the types that the library names, as one 
 | signatures/places | the parts of a result in the order of its declaration, with a number for each input of a function | statements |
 | signatures/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
 
-`signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
+`signatures/external` makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
 
 | Test | Shows |
 | --- | --- |
-| invented libraries in the form of .NET, Rust and Mojo with every row of sections 4 and 7, on an invented target that runs on JavaScript | one form is enough for all, before any of these backends exists |
+| invented libraries in the form of .NET, Rust and Mojo with every row of sections 4 and 7, on an invented target that runs on JavaScript | the same contract covers all targets independently of the installed readers |
 | for each fact: a program that is allowed and one that is forbidden, used directly, as a function value and through an interface; and the case without a statement | a fact is used on every way, and silence is never permission |
 | selected against full description | section 2 |
 | two versions of one library; the same library installed twice; a row for an old version | identity |
@@ -556,20 +556,17 @@ A reader can also describe a class for the types that the library names, as one 
 
 ## 11. What is built, and what a target needs
 
-Everything is built except `thread` with an input and calls from another thread, which come with the first target that needs them.
+**Shared checks.** The frontend checks the identities, declarations and facts above. This includes owners, generic classes, closed and static arguments, `takes`, interface suppliers and the callback rules of section 9. The presence of a form in the contract does not imply that every platform reader produces it.
 
-| Needed | First needed for |
+**Limits.** The checker cannot prove a requirement to run on the thread of an input or a callback invoked on another thread. An operation with either requirement gets LINK10 at use, including when the careful value permits a foreign call. Transferring a value under a `Sendable` bound does not prove that a callback can run on the receiving thread ([part 9](09-concurrency.md#6-threads)).
+
+| Reader | Scope |
 | --- | --- |
-| ids, content of a library, and the package in every key | JavaScript |
-| one contract from text and facts, statements that are missing | JavaScript |
-| `declare class`, handles, constructors, real copies of values that cross | JavaScript |
-| closed type arguments of external functions, with the check of section 5 for `T`; static arguments | JavaScript, and the operations that the compiler owns, such as those of its lists |
-| functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | JavaScript |
-| the supplier for iteration with `for…of` | JavaScript |
-| threads with aliases | .NET |
-| owners, classes with type parameters, `takes`, interfaces in the head of a class | Mojo, .NET |
+| [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) | TypeScript declarations, including Node types, handles, data values and callbacks on the program thread. |
+| [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md) | Module functions with a supported signature from `mojo doc`. A library struct or a coroutine needs a native file. The reader states the program thread for described calls. |
+| .NET and Rust | The platform rules and examples above specify requirements. They make no claim of a complete reader. |
 
-**The interface has the rows that are built.** A fact of the interface that needs a rule which the check does not have yet, such as a call on another thread, leaves the declaration out as well. So nothing is accepted without its proof. A target that needs a new row adds it, and no row that exists changes.
+A reader leaves out what it cannot describe with the available facts and gives a reason. New facts require a checker rule before they can authorize a use.
 
 ## 12. Loading, errors, and measurements
 

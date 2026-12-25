@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript.
+State: built for JavaScript and Mojo.
 
 ## 1. `for…of`
 
@@ -126,7 +126,7 @@ A program that waits for something begins with a `main` that gives a task:
 
 - `main` has no inputs and no type parameters, and its result is `void` or exactly `Task<void>`, after names for types are resolved. Every other result is ENTRY02, also `Task<int32>`, `Task<never>`, a task of a task and a task that can be `null`. The type decides, as for every call: a `main` that is not `async` and returns a `Task<void>` is the same for the program.
 - **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
-- **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same text on the error output and the same code.
+- **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same [uncaught error report and exit code](00-core-and-program.md#7-program).
 - **The end.** Every task has an owner. So after `main` has ended, with or without an error, no task of the program is left. That is all that the language says. Whether something that a library has opened, such as a server, keeps the program alive then is decided by the platform, and it is the same after a `main(): void`: Node goes on until nothing is open, and a program of .NET or Mojo ends. A program that has to go on waits in `main`, as in `await server.closed()`.
 - **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. The clean-up of the program is not promised then.
 - The task goes on as every other one of the target does (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.

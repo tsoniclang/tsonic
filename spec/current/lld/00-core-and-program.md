@@ -36,7 +36,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
 | core/signature | `CallSignature`, `Input`, `Definition` | |
 | core/function | `Instance`, `Application`, `Closure`, `BodyForm` | templates |
-| core/layout | `ClassLayout`, `InterfaceLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
+| core/layout | `ClassLayout`, `ClassForm`, `RecordLayout`, `InterfaceLayout`, `Requirement`, `Field`, `Cleanup` and its parts | sizes and representation |
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
 | program/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
@@ -76,7 +76,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 
 | `Step` | From | To |
 | --- | --- | --- |
-| `FieldStep(position)` | object | the field at this position of its class |
+| `FieldStep(position)` | object or record | the field at this position of its layout |
 | `SharedStep(name, type, members)` | union, or a type parameter in a template | the field with this name in the member that is active. `members` has a row `MemberField(member, position)` for each member that can be active here. The position is null only in a template, for a member that depends on a type parameter. In a closed body the step stands only below a union, and every row has its position. A row for a member that a test has excluded changes nothing. See [part 20](20-records-and-patterns.md#a-field-that-several-members-have). |
 | `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
 | `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
@@ -351,16 +351,18 @@ Read only. All lists have a stable order that depends only on the sources, and n
 | --- | --- |
 | `modules()` | key, path for display |
 | `types()` | The type store of part 1. Types of closed bodies contain no variables. |
-| `class(type)` | `ClassLayout { fields, form, name, external }`, also for a class that only a signature or a type argument mentions. `form` says whether it is a `@reference` class, which category a class of a library has, and whether two values can be compared as objects. `external` is the id that a target gave to a class of a library, or null; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
-| `interfaceLayout(type)` | `InterfaceLayout { type, name, external }` of a closed interface, also of one that only a signature mentions |
-| `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
+| `classLayout(type)` | `ClassLayout { origin, type, name, form, fields }`, also for a class that only a signature or type argument mentions. `form` records reference identity, the library category and whether objects can be compared. `form.external` is the id the target gave the class or null. |
+| `recordLayout(type)` | `RecordLayout { type, fields }` in the field name order of the [record type](20-records-and-patterns.md). |
+| `fieldsOf(type)` | The same `Run<Field>` as in the class or record layout, or null for other types. Each field has a name, type and content. `frozen` records `readonly` so a target knows what outside code may change. Record fields have no declaration origin and are never frozen. |
+| `interfaceLayout(type)` | `InterfaceLayout { origin, type, name, external, requirements }`, also for a closed interface that only a signature mentions. Each position in a delivery has one `Requirement` in order. The interface and each requirement have their own `external` id or null ([part 24](24-native-targets.md#9-interfaces-of-a-library)). |
+| `cleanup(type)` | `Cleanup { type, hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `copies(type)` | whether `copy(x)` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Copyable` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
 | `constants()`, `constant(id)` | module, `owner`, name, type and value of a module constant. `owner` is the declaration of the class in which it stands ([part 13](13-modules.md#constants-of-a-class)), as in the key of an instance, and null for one of the module itself. Two of one module can have the same name if their owners differ |
 | `value(id)` | scalar with domain and bits, text, pattern with its text and its flags, absence, aggregate with components, filled array, or the target of a function |
 | `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form has two answers that do not depend on each other: `waits`, whether the body can wait for a task, and `yields`, whether it gives a sequence. An async generator has both. |
 | `closure(id)` | owner, signature, form and body of an arrow. The owner is the instance that the arrow is written in, also for an arrow inside of an arrow. The form is that of an instance. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
-| `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. A call through an interface always leads to a function of the program, because a class of a library fulfils no interface. The rules have the id, the effects of the operation, and those of each input. |
+| `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. An interface slot leads to an instance. A supplier from a library uses the forwarding body of [part 14](14-descriptions.md#9-use-of-the-answer). The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source, in units of UTF-16 |
@@ -383,7 +385,7 @@ A signature is the closed one that callers see. Its types can be missing in the 
 
 `CallSignature { inputs, receiver, result, content, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract. `receiver` says that input 0 is the receiver. An origin names the receiver by null, and counts the inputs after it.
 
-Instances, classes, fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
+Instances, classes, class fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
 
 A closed instance appears once for each distinct declaration, owner type, arguments and place of an `ast` argument ([part 23](23-code.md)). Only what a root can reach is in the program.
 
@@ -397,7 +399,7 @@ A closed instance appears once for each distinct declaration, owner type, argume
 | closure, delivery | the operations `ClosureBuild` and `InterfaceBuild` |
 | type | slots, places, signatures, layouts. A client never forms a type. |
 | slot, place, operation, flag | the body that contains them. They mean nothing in another body. |
-| field | its position in `ClassLayout`. No declaration identity leaves the frontend. |
+| field | its position in `ClassLayout` or `RecordLayout`. No declaration identity leaves the frontend. |
 | origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
 
 **Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/nesting` answers for each temporary whether that is correct:
@@ -507,7 +509,7 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
 
-**Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` to the error output, and the exit code is 1. The text and the code are what a program says to the one who starts it, so they do not depend on the platform. The place where the error was thrown follows as the platform gives it, for example as a trace, or not at all.
+**Start and end of a program.** An uncaught error ends the program with exit code 1. For an error of the language or the program the report on the error output contains a line `Error: <text>`. A platform library error can keep its platform name. The platform may give the location and trace before or after the line. This keeps the program's message and exit code portable while preserving the platform's diagnostics.
 
 ## 8. What each stage uses
 

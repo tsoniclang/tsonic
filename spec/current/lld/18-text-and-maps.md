@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Arrays](17-arrays.md) · [Libraries](16-our-libraries.md) · [Values](../VALUES.md)
 
-State: built for JavaScript.
+State: built for JavaScript and Mojo.
 
 **Goal.** The full speed of the platform and the same result on every platform. If the two are in conflict, the result comes first, and the cost is written here.
 
@@ -96,7 +96,7 @@ The compiler does not use this type for its own source positions. Its offsets co
 | `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair, so `entry` alone is no value: it cannot be passed, stored or shown. |
 | `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
-- **Keys** are texts, whole numbers and `boolean`. Another type is MAP01, also a type parameter: a type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.
+- **Keys** are texts, whole numbers and `boolean`. Another type is MAP01, also a type parameter: a type of the program as a key needs an interface for equality and a hash. The language defines neither for user types. `float32` and `float64` are no keys.
 - **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
 - While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
@@ -188,10 +188,6 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 **`set`** releases the old value before it stores the new one. If that release fails, the new value is stored nevertheless and then the error goes on, as for a `Write`. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
 
 **Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
-
-**`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one.
-
-**Open:** one search for `m.has(k)` and `m[k]`, if nothing between them changes the map or the key; it would only make a program faster.
 
 | Mistake | Report |
 | --- | --- |

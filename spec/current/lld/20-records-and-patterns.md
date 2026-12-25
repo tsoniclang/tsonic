@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: built for JavaScript. Not built: the form of a record on other targets ([section 10](#10-targets)). Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
+State: built for JavaScript and Mojo. [Section 10](#10-targets) specifies the representation for each target. Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -152,7 +152,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - **Places:** `const`, also of a module, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. The origin of a result is found as for any input if only one input can be it. If the origin has to be written, the whole input needs a name: the name of a part does not stand for it in `origins`. A function without a body, as in an interface or for something outside, has a name there (SYN03), and so has a function type, because nothing takes the parts.
 - **Loops:** the item is a place for an array, a list, a slice and `Indexed`, and a new value for a `Sequence` or an `AsyncSequence`. The names end before the loop goes on.
 - **Maps:** an entry is no value (MAP02), so `{ key, value }` in the head of a loop over a map is a rule of its own: the two names of the entry, each once, one can be left out, with another name or a pattern below them. There is no default and no rest.
-- **Waiting:** a name that holds a loan cannot be used after an `await` or a `yield` (SUSPEND03). A copied part can.
+- **Waiting.** A name that holds a loan across an `await` or a `yield` is subject to SUSPEND03, including the [exception for parts of loop items](09-concurrency.md#loops-that-wait). A copied part with no loan can be used after the suspension.
 - **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch` and `using`.
 - **Limit 1.** A pattern has only declared names, or positions in arrays, lists and slices. It does not go through a `Sequence` or a class with `iterator()`. There is one rest, at the end, with one name, and it owns its parts. A default stands for an absent field or a missing position. JavaScript differs in three points: it takes any iterable, a rest can be a pattern, and `null` does not use the default.
 
@@ -224,7 +224,7 @@ The typed tree gets one row, `RecordValue`, with the values in the order of the 
 
 ### A field that several members have
 
-A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T extends { name: string }` the position depends on the member or on the instance. The place gets one step for this:
+A `FieldStep` has one position in a class or record. For `x: Cat | Person` and for `T extends { name: string }` the position depends on the member or on the instance. The place gets one step for this:
 
 `SharedStep { name, type, members }`: the field with this name in the member that is active. `members` has a row `MemberField { member, position }` for each member that is left at this place. The position is open for a member that depends on a type parameter, and only there.
 
@@ -240,14 +240,14 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 | Target | Cost of a shared step |
 | --- | --- |
 | JavaScript | none: `x.age` reads by name. Only if the members are stored in a wrapper, the wrapper is opened first, as for any member. |
-| .NET, Mojo, later Rust, a bound with a class or a record | none: a direct field |
-| .NET, Mojo, later Rust, a union | none if the field has the same offset in all members that are left. Otherwise one branch on the member for each read, or for each loan. The loan then has an address, and its uses have no branch. |
+| .NET, Mojo, Rust, a bound with a class or a record | none: a direct field |
+| .NET, Mojo, Rust, a union | none if the field has the same offset in all members that are left. Otherwise one branch on the member for each read, or for each loan. The loan then has an address, and its uses have no branch. |
 
 ### A `switch`
 
 `typing/switches` checks the cases in their order and makes a chain of ordinary branches from them, so no later stage has a row or a file for `switch`.
 
-- **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
+- **Operand.** If a case tests a type, a shape or absence, the operand must be a variable, field or element with a known index that keeps its facts. Otherwise the finding is SWITCH04. With [value cases alone](#cases-with-a-value), any expression is evaluated once. Each case reads it with the facts that the cases before it have left.
 - **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
 - **A parameter with numeric types as its bound.** `typing/switches` keeps which of them the cases have taken. If the type that is left is this parameter and all are taken, nothing is left, and the last case is the last branch without a test. A test on a `T` alone gives no fact about the operand. A `T | null` is narrowed as with every type parameter, and what is left after the last case is again asked for the types that no case has taken.
 - **`has`.** Outside of a `switch` an answer that is known is SHAPE01. In a case it is none: `has` can take every member that is left, and one that takes none is a dead case.
@@ -276,7 +276,7 @@ Two operations take a value completely and give its parts to slots. They cannot 
 | Operation | Fields | Effect |
 | --- | --- | --- |
 | `Unpack` | value, parts | takes a record or an object of a class. `parts` has a slot for each field in the order of the layout. Every slot is an owner afterwards, because a class with a loan as a field is refused before. Loans inside of a part stay in it with their origins. |
-| `UnpackList` | value, count, width, named, skipped, tail | takes an array or a list and gives the elements that are there. `width` is the number of positions in the pattern, gaps included. `count` is the slot for the number of elements that a list had, null for an array. `named` has a position and a slot for each name. For a list the slot has the type `T \| null`, and `null` if the position is missing. `tail` is the slot of a list with the elements behind the last position. `skipped` is the slot of an array or a list with the elements in gaps and, without a rest, of those behind the last position, in their order. It is null if there can be no such element, or if the elements owe nothing. |
+| `UnpackList` | value, count, width, named, others | takes an array or a list and gives the elements that are there. `width` is the number of positions in the pattern, gaps included. `count` is the slot for the number of elements that a list had, null for an array. `named` has a position and a slot for each name. For a list the slot has the type `T \| null`, and `null` if the position is missing. `others.tail` is the slot of a list with the elements behind the last position. `others.skipped` is the slot of an array or a list with the elements in gaps and, without a rest, of those behind the last position, in their order. It is null if there can be no such element, or if the elements owe nothing. |
 
 - `value` is `Taken`, so a variable is emptied by the `Move` before it, as in a call. An ordinary `move(row.file)` stays what it is and leaves a hole.
 - Lowering opens a scope for the pattern, unpacks into temporaries in it, and then gives each name its value from left to right, with a default as in `??`. When the scope ends, it releases the parts that nobody took. The order is that of the slots from the last one to the first: for a record the reverse order of the fields, for a list `tail`, then `skipped`, then the names from the last to the first. If a default fails, the ordinary lists of the edge release the names and the parts. There is no new rule for releases, and FINISH02 comes at the end of this scope.
@@ -344,7 +344,7 @@ Every target has one layout for each closed record type, with the same type and 
 | --- | --- |
 | JavaScript | a plain object with the names of its fields as own properties, also `__proto__` and `constructor`. A copy is a copy of the nested records too. If two members of a union look the same, such as `{ x: int32 } | { x: float64 }`, the member is stored beside the value, as for other members that look the same. An exported function with such a union is refused at the entry, because a caller outside cannot say which member they mean. |
 | .NET | one generated value type for each closed record in the program. The limits for the size of a value are those of its own design. |
-| Mojo, later Rust | one generated struct for each closed record, in a place that all modules can import |
+| Mojo, Rust | one generated struct for each closed record, in a place that all modules can import |
 
 ## 11. Files
 
@@ -421,7 +421,7 @@ Who else knows of these forms:
 - `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources` order the bodies whose results are inferred, and `program/constants` the constants of a pattern.
 - `core/layout`, `program/layouts`, `program/contents` and `program/type-text` have records in `Program`, and `signatures/counterpart` compares them in the two forms of a module.
 - `program/loan-place` and `program/loan-scan` read the shared step and the two operations.
-- For JavaScript, `docs/design/output.md` in tsonic-js names the files for the form of a record, the shared step, the two operations, the check of an entry and the declarations of exported records.
+- For JavaScript, [part 1 of the target design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md#1-directory-structure) names the files for the form of a record, the shared step, the two operations, the check of an entry and the declarations of exported records.
 
 ## 12. Codes
 

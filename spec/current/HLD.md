@@ -4,10 +4,7 @@ This is the design that the compiler is built to. Code that differs from it is a
 
 The language is described in the other chapters of this folder. The design does not change it.
 
-All of the low-level design is built, except for these parts:
-
-- what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs));
-- [what a native target gets](lld/24-native-targets.md).
+The [index of the low-level design](lld/README.md) records what is built. JavaScript and Mojo use the same checked program, including the on-demand answers of [part 24](lld/24-native-targets.md). Each target describes the libraries it can read. [Part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs) gives the limits on thread requirements and callbacks. Coverage of the separate platform packages is in [part 16](lld/16-our-libraries.md).
 
 ## First condition: native first
 
@@ -21,7 +18,7 @@ For a new decision of the design this means:
 
 **The first exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
 
-**The second exception** are our libraries `js:` and `node:`. Their functions give the results of JavaScript and Node on every target, because that is what they are for. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
+**The second exception** are our libraries `js:` and `node:`. They provide the JavaScript and Node contracts on every target, including the deliberate differences documented by the reference libraries. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
 
 ## Second condition: the tools of the platform build
 
@@ -112,7 +109,7 @@ Beside `src`, in the same repository:
 
 `Id<Expression>` cannot be used for a statement. Two million union nodes are added and scanned in 0.25 s on Node.
 
-**Closed unions.** Every kind is a class with exactly its own data; every choice is a union: Token, Expression, Statement, Declaration, TypeSyntax, Symbol, Type, Constant, TypedExpression, Operation, Diagnostic, and the JavaScript tree. Consequences:
+**Closed unions.** Every kind is a class with exactly its own data; every choice is a union: Token, Expression, Statement, Declaration, TypeSyntax, Symbol, Type, Constant, Meaning, Operation, Diagnostic, and the nodes of each target tree. Consequences:
 - no numbered kinds, no kind names as strings, no nullable field that is only valid for some kinds
 - a decision over a union tests all cases but the last and passes the last one to a function that takes exactly that class. A forgotten case is then a compile error.
 - a fact that exists only after a stage lives in that stage's output, not as null in an earlier one
@@ -135,7 +132,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 ## 4. Typing
 
-Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expression has a type and the selected meaning: `FieldRead`, `MethodCall(target)`, `Widen(arm)`, `Convert`, `Arithmetic(domain, policy)`. Parentheses, inferred types and candidate lists are gone.
+Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExpression` records its syntax node, type and selected `Meaning`. Examples include `Projection`, `DirectCall`, `ValueCall`, `Conversion`, `Calculation` and `OpenCalculation`. Parentheses, inferred types and candidate lists are gone.
 
 - One file per feature: literals, operators, calls, members, indexing, closures, conditionals, assignment, loops, failure, suspension, construction, static.
 - **Expected type** is an input (`Expectation`: none, a type, a type with binders), not state.
@@ -269,27 +266,29 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. A test that used the reader to observe a language rule is a case now.
 
-## 9. JavaScript backend (tsonic-js/src)
+## 9. Backends
+
+Each backend is a repository and a command `tsonic-<target>`. All use the same frontend and [command](lld/21-command.md). The backend reads [`Program`](lld/00-core-and-program.md) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
+
+The [JavaScript design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/01-output.md#1-directory-structure) defines the reference structure. Each target lists its own files. The table gives the import order. A folder can import from earlier folders. The structure tests check this order.
 
 | Folder | Owns |
 | --- | --- |
-| tree | JavaScript expressions and statements as unions |
-| printer | the only place that produces text |
-| layout | representation: numbers, unions, references, places that need an address, captures |
-| emit | core operation -> JavaScript tree, one file per operation group |
-| selection | what the caller selects, what of the program that needs, and the output module and the exported name of each part |
-| runtime | helpers that do not depend on a type, as real .mjs files. A program gets only the files it uses. |
-| project | the order of the steps, output files, manifest, launcher |
+| tree | expressions, statements or instructions of the target as data |
+| runtime | platform helpers used by the program |
+| printer | rendering the tree in the format of the target |
+| layout | representation of values, places and captures |
+| selection | entries, reachability, names and links to external declarations |
+| emit | operations of the checked program to nodes of the target tree |
+| project | order of the steps, files, manifest and launcher |
 
-The folders have the order tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones. `test/structure.test.mjs` checks this with the rules that also check the frontend, `test/architecture/rules.ts` in tsonic. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-js.
+**Execution order.** The project selects entries and finds what they reach. On [JavaScript](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/HLD.md), linking needs the shapes of values, so layout precedes linking. On [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/HLD.md), layout needs to know which external calls take the loop. On [.NET](https://github.com/tsoniclang/tsonic-cil), layout needs the assembly and method references. These targets resolve links before layout. Each target then emits its tree and prints it. The target designs give their implementation status.
 
-It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
+**Ownership.** The checked program decides release, copy, move and borrow. Layout decides how the platform represents them.
 
-**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads `.d.ts` files with the compiler of TypeScript, and runs no library. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
+**Libraries.** Beside `src`, a backend has a folder `libraries`. It finds installed libraries of its platform and describes them for the checker. Neither folder imports the other. The [JavaScript reader](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/06-libraries.md) reads declarations with the TypeScript compiler without running a library. Our [`node:` and `js:` packages](lld/16-our-libraries.md) are installed like every other library.
 
-**What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
-
-**Every backend has this shape.** A backend for another target is a repository of its own with the same seven folders and `libraries`, and is a program of its own, `tsonic-<target>`, with the same frontend and the same command line. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src or tsonic/command names a target. What a second backend would have to write again in the same way belongs in the frontend.
+The target owns the forms of platform names, the location and description of a platform library, the representation of values and the form of calls. The shared compiler decides whether a program is correct, what a relative import means and which installed Tsonic package covers a name. Neither `tsonic/src` nor `tsonic/command` makes a decision by target name.
 
 ## 10. Rules for the code
 

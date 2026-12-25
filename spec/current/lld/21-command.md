@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Interface](11-interface.md) · [Our libraries](16-our-libraries.md)
 
-State: built for `tsonic-js`. [Section 11](#11-choices) lists the choices and what they were made against.
+State: built for `tsonic-js` and `tsonic-mojo`. [Section 11](#11-choices) lists the choices and what they were made against.
 
 The command line of every backend: `tsonic-js`, `tsonic-cil`, `tsonic-mojo`, `tsonic-rust`. It is one Tsonic program part in the folder `command` of the repository `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
 
@@ -131,7 +131,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 
 ## 4. The reader for settings
 
-`tsonic.json` and `<name>.rules.json` have the form of JSON. The language and our libraries have no JSON ([part 16](16-our-libraries.md)). So `settings/read` reads this form for the command alone, and nobody can import it. It has no writer.
+`tsonic.json` and `<name>.rules.json` have the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
 
 | In the text | Value |
 | --- | --- |
@@ -193,6 +193,8 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `created` | in `new` | the files of the platform |
 
+If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
+
 `Plan` has the folder of the package, the folder of the output, the entries, each with its logical module, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
@@ -201,7 +203,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 
 A target that needs options for the next step, as `tsonic-mojo` does, prints the whole command with `next`. There is no command `options`.
 
-A target does not write, print or end the program. It starts a tool of the platform only in `describe` and `installed` (B1).
+A target does not write, print or end the program. It can use a platform tool to read dependencies in `installed` and library descriptions in `describe`. Only `emit` knows which native files the program reaches. There it can use a tool to read their declarations (B1). These inspections compile nothing, write nothing and run no code of the package. A library without entries gets no such inspection because its `check` skips `emit`.
 
 ## 6. Collecting
 
@@ -225,7 +227,7 @@ The package of the command is the instance `project`. One round answers every op
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
-**The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. A row that gets no answer, or two, is a defect of the target.
+**The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. Unless the target refuses the whole question, a row that gets no answer, or two, is a defect of the target.
 
 An input of an omission can be of several types. `Answer` makes one omission for each combination, up to 16. With more, the kinds of all types of an input stand for them, which can refuse a call but never lets a wrong one pass.
 
@@ -309,7 +311,8 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | --- | --- |
 | `command` imports only what section 3 allows, compares nothing with the name of a target or library, and has every file in the table | `test/architecture` of `tsonic` |
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
-| `check` and `build` give the same findings | for every case |
+| The invented target refuses the whole question with imports, without imports and for a library without entries. Only its finding appears. | `command/contract` |
+| `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
