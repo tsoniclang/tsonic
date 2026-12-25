@@ -283,7 +283,7 @@ export function read(text: string): ObjectValue | Wrong {
     let reader = new Reader(text);
     const value = reader.whole();
     if (value !== null) return move(value);
-    const wrong = move(reader.wrong);
+    const wrong = replace(reader.wrong, null);
     if (wrong === null) throw new Error("A failed read has no finding");
     return move(wrong);
 }
