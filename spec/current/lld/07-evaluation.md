@@ -234,7 +234,7 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. The lim
 
 ## 11. Tests
 
-Bodies are written by hand, as for the backend, so the tests do not wait for lowering. These files of `test/evaluate` write them:
+Bodies are written by hand, as for the backend, so the tests do not wait for lowering. These files of `test/evaluate/client` write them:
 
 | File | Writes |
 | --- | --- |
@@ -245,6 +245,9 @@ Bodies are written by hand, as for the backend, so the tests do not wait for low
 | `releases.tsonic.ts` | scopes and protected regions, and the facts of verify for a body that verify does not know yet |
 | `functions.tsonic.ts` | functions, instances, closures and deliveries |
 | `constants.tsonic.ts` | constants |
+| `instances.tsonic.ts` | instances of functions in the test program |
+| `parts.tsonic.ts` | components of operations and their operands |
+| `references.tsonic.ts` | references between the rows of the program |
 | `checked.tsonic.ts` | the facts from verify |
 | `session.tsonic.ts` | one evaluation with its answers |
 
