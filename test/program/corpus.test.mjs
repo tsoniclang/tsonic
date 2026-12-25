@@ -32,7 +32,7 @@ test("every program of the corpus has a text for each instance and answers about
     assert.ok(programs > 1000, String(programs));
 });
 
-test("clients cover selected declarations and no call made inside their library", async () => {
+test("client uses distinguish direct declarations and calls made inside their library", async () => {
     const api = await compileClient("test/cases/uses.tsonic.ts", { roots: ["src/index.ts"] });
     const declarations = [
         "export const initial: int32 = 2;",
@@ -66,12 +66,13 @@ test("clients cover selected declarations and no call made inside their library"
     api.addRoot(project, "app", "main.ts");
     const { program, diagnostics } = api.checkSource(project);
     assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start]), []);
-    const selected = new Set();
+    const selected = new Set(), indirect = new Set();
     for (const row of api.clientUses(program, "app")) {
         if (row.instance !== "lib") continue;
         assert.equal(row.module, "values.ts");
         assert.equal(row.slot, null);
-        selected.add(text.slice(0, row.start).split("\n").length);
+        (row.indirect ? indirect : selected).add(text.slice(0, row.start).split("\n").length);
     }
     assert.deepEqual(selected, new Set([1, 4, 6, 7, 8]));
+    assert.deepEqual(indirect, new Set([2]));
 });
