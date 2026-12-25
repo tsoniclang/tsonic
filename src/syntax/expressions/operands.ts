@@ -136,6 +136,7 @@ export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, rep
     read: ReadExpression): ArrowHead | null {
     const start = events.count();
     const depth = at.depth;
+    // Both ordinary and async heads previewed the first token after the opening parenthesis.
     if (!scanner.scan(reports)) return null;
     while (!scanner.kind().same(tokenRParen)) {
         const first = events.count();

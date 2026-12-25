@@ -28,6 +28,8 @@ function goesOn(terminal: Terminal): boolean {
     return word(terminal) || terminal.same(tokenLBracket) || terminal.same(tokenStar);
 }
 
+// After public, private or async is chosen, the following token is already known to scan.
+// The caller still returns on a stopped scanner, as at every advance.
 function sameLineMember(scanner: mut<Scanner>): boolean {
     const next = scanner.followingWord();
     return next !== null && !next.lineBefore && goesOn(next.terminal);
