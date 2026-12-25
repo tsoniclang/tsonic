@@ -169,3 +169,16 @@ function inner(x: P): int32 { return x.size; }`);
     api.mapModule(project, "app", "x:x", "x", "x.ts");
     assert.deepEqual(codes(api.checkSource(project)), []);
 });
+
+test("a common form asks for the names in its header even when an unused name shares the import", () => {
+    const project = start('import { read } from "./p"; export function main(): int32 { return read(1); }');
+    add(project, "p.t.ts", "export function read(n: int32): int32 { return n; }");
+    api.nameModule(project, "p.ts", "p.t.ts");
+    api.addForm(project, "app", "p.ts", Buffer.from('import { Size, unused } from "types"; export function read(n: Size): int32 { return unused(n); }'));
+    api.nameModule(project, "p.ts", "p.ts");
+    assert.deepEqual(open(project), ["app types: Size"]);
+    add(project, "types.ts", "export type Size = int32;", "types");
+    api.mapModule(project, "app", "types", "types", "types.ts");
+    assert.equal(stateOf(project), "complete");
+    assert.deepEqual(codes(api.checkSource(project)), []);
+});

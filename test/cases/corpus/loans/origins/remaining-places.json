@@ -1,0 +1,69 @@
+{
+  "rules": [
+    {
+      "rule": "A projection before initialization and a result without a body are diagnosed without consuming incomplete loan evidence.",
+      "cases": [
+        {
+          "name": "read-through-uninitialized-list",
+          "library": true,
+          "source": ["class Box { all: int32[]; constructor() { this.all[1]; } }"],
+          "refused": [{"code": "FIELD05", "at": "this.all[1]", "start": 42, "end": 53, "related": [{"at": "all", "start": 12, "end": 15}]}, {"code": "FIELD01", "at": "}", "start": 55, "end": 56, "related": [{"at": "all", "start": 12, "end": 15}]}]
+        },
+        {
+          "name": "missing-holder-in-normalized-result",
+          "library": true,
+          "source": ["class Log { constructor() {} }", "class Mark { log: mut<Log>; constructor(log: mut<Log>) { this; } }", "type Few = Mark | never;", "function make(log: mut<Log>): Few {}"],
+          "refused": [{"code": "FIELD03", "at": "this", "start": 88, "end": 92, "related": []}, {"code": "FIELD01", "at": "}", "start": 94, "end": 95, "related": [{"at": "log", "start": 44, "end": 47}]}, {"code": "BODY01", "at": "}", "start": 158, "end": 159, "related": [{"at": "Few", "start": 153, "end": 156}]}]
+        },
+        {
+          "name": "missing-function-and-loan",
+          "library": true,
+          "source": ["class In { f: () => int32; constructor() {} }", "class C { values: int32[]; constructor() {} }", "function at(c: mut<C>): mut<In> {}", "function run(): C { let c = new C(); const n = new Shared<int32>(1); at(c).f = () => n.value; return move(c); }"],
+          "refused": [{"code": "FIELD01", "at": "}", "start": 42, "end": 43, "related": [{"at": "f", "start": 11, "end": 12}]}, {"code": "FIELD01", "at": "}", "start": 88, "end": 89, "related": [{"at": "values", "start": 56, "end": 62}]}, {"code": "BODY01", "at": "}", "start": 125, "end": 126, "related": [{"at": "mut<In>", "start": 116, "end": 123}]}]
+        },
+        {
+          "name": "missing-list-of-functions",
+          "library": true,
+          "source": ["class T {", "    value: () => int32;", "    constructor() {}", "    all(this: mut<T>): mut<(() => int32)[]> {}", "    turn(this: mut<T>): void { const f = this.all().pop(); if (f !== null) this.all().add(move(f)); }", "}"],
+          "refused": [{"code": "FIELD01", "at": "}", "start": 53, "end": 54, "related": [{"at": "value", "start": 14, "end": 19}]}, {"code": "BODY01", "at": "}", "start": 100, "end": 101, "related": [{"at": "mut<(() => int32)[]>", "start": 78, "end": 98}]}]
+        }
+      ]
+    },
+    {
+      "rule": "A loan through a call can reach a function field. Writing a closure cannot outlive its capture. A stored loan below an element still reaches the original cell.",
+      "cases": [
+        {
+          "name": "loan-in-an-element",
+          "library": true,
+          "source": ["class Value { n: int32; constructor() { this.n = 2; } }", "class View { x: mut<Value>; constructor(x: mut<Value>) { this.x = x; } }", "class Outer { inner: View; constructor(x: mut<Value>) { this.inner = new View(x); } }", "export function run(): int32 { let value = new Value(); { let xs: Outer[] = [new Outer(value)]; xs[0].inner.x.n += 5; } return value.n; }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "different-functions-at-one-root",
+          "library": true,
+          "source": ["class A { f: () => Map<string, int32>; constructor() { this.f = () => new Map<string, int32>(); } }", "class B { f: () => int32; constructor() { this.f = () => 1; } }", "class Pair { a: A; b: B; constructor() { this.a = new A(); this.b = new B(); } }", "function get(p: mut<Pair>): mut<B> { return p.b; }", "function run(): int32 { let p = new Pair(); { const n = new Shared<int32>(1); get(p).f = () => n.value; } return p.b.f(); }"],
+          "refused": [{"code": "LOAN02", "at": "p.b.f", "start": 409, "end": 414, "related": [{"at": "let p = new Pair();", "start": 320, "end": 339}]}]
+        }
+      ]
+    },
+    {
+      "rule": "An uninitialized field has no valid path, including in the result of an external class and in the body of a hook.",
+      "cases": [
+        {
+          "name": "incomplete-field-in-an-external-result",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts", "text": "import { pair } from \"./native.ts\";\nclass View { text: borrow<string>; constructor(x: string) { this; } }\nfunction read(x: string): string { const p = pair<View, int32>(new View(x)); return copy(p.first.text); }"}, {"instance": "app", "module": "native.ts", "text": "export class Pair<T, U> { first: origins<T, first>; second: origins<U, second>; constructor(first: owned<T>, second: owned<U>) { this.first = move(first); this.second = move(second); } }\nexport declare function pair<T, U>(x: owned<T>): Pair<T, T>;", "named": [{"id": "pair", "name": "pair", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "FIELD03", "module": ["app", "entry.ts"], "at": "this", "start": 96, "end": 100}, {"code": "FIELD01", "module": ["app", "entry.ts"], "at": "}", "start": 102, "end": 103, "related": [{"at": "text", "start": 49, "end": 53}]}]
+        },
+        {
+          "name": "field-in-a-hook",
+          "library": true,
+          "source": ["class W { x: mut<H>; constructor(x: mut<H>) { this; } }", "class H { constructor() {} @drop end(this: mut<H>): void { const w = new W(this); } }"],
+          "refused": [{"code": "FIELD03", "at": "this", "start": 46, "end": 50, "related": []}, {"code": "FIELD01", "at": "}", "start": 52, "end": 53, "related": [{"at": "x", "start": 10, "end": 11}]}]
+        }
+      ]
+    }
+  ]
+}

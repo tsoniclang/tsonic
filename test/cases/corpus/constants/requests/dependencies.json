@@ -1,0 +1,106 @@
+{
+  "rules": [
+    {
+      "rule": "A generic conversion belongs only to the application that keeps it. A computed text uses its own header and a quoted method needs an argument before it has a body.",
+      "cases": [
+        {
+          "name": "callable-in-a-pruned-arm",
+          "library": true,
+          "source": ["class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }", "function add(log: Shared<Log>, n: int32): void { log.value.n.store(log.value.n.load() + n); }", "class Box<N extends comptime<int32>> {", "    log: Shared<Log>;", "    constructor(log: Shared<Log>) { this.log = copy(log); }", "    @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) { const write = add; write(this.log, 7); } else add(this.log, N); }", "}", "export function run(): int32 {", "    const log = new Shared<Log>(new Log());", "    { const u: Box<4> | null = new Box<4>(log); }", "    { const v: Box<0> | null = new Box<0>(log); }", "    return log.value.n.load();", "}"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 11}]
+        },
+        {
+          "name": "quoted-method-in-a-constraint",
+          "library": true,
+          "source": ["function accept<T extends Sendable>(value: T): void {}", "class Reader { constructor() {} count(f: ast<(n: int32) => int32>): uint32 { return comptime(f.inputs.count); } }", "export function run(): uint32 { const item = new Reader(); accept(item); return item.count(n => n + 1); }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "computed-input-with-extent",
+          "library": true,
+          "source": ["function count(): uint32 { return 3; }", "const size: uint32 = count();", "function read(): uint32 { return code<(x: uint8[]) => uint32>({ text: \"(x: uint8[size]) => uint32(x[size - 1])\", types: [] })([2]); }"],
+          "refused": [{"code": "CODE07", "at": "code", "start": 102, "end": 106, "related": [], "text": {"at": "uint8[size]", "start": 4, "end": 15}}],
+          "cuts": ["diagnostics"]
+        }
+      ]
+    },
+    {
+      "rule": "Evaluate the result of a helper once its members are ready. A failed prerequisite keeps its finding even when a shift count would have used it.",
+      "cases": [
+        {
+          "name": "changed-array-cells",
+          "library": true,
+          "source": ["const values: int32[4] = [3, 0, 8, 0];", "const answer: int32 = values[0] * 100 + values[1] * 10 + values[2] + values[3];", "export function run(): int32 { return answer; }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 308}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "inferred-helper-of-a-hook",
+          "library": true,
+          "source": ["class Item { constructor() {} @drop end(this: mut<Item>): void { helper(); } }", "function helper() { return 4; }", "function make() { const item = new Item(); return 5; }", "const size: uint32 = uint32(make());", "export function run(): uint32 { const xs = new int32[size](); return xs.slice(0).count; }"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 5}]
+        },
+        {
+          "name": "bad-result-in-a-hook",
+          "library": true,
+          "source": ["class Item { constructor() {} @drop end(this: mut<Item>): void { helper(); } }", "function helper() { return int32; }", "function make() { const item = new Item(); return 5; }", "const size: uint32 = uint32(make());"],
+          "refused": [{"code": "BODY05", "at": "int32", "start": 106, "end": 111, "related": []}]
+        },
+        {
+          "name": "missing-shift-count",
+          "library": true,
+          "source": ["const amount: uint32 = missing;", "function shifted(x: int32): int32 { return x << amount; }", "const fn = shifted;"],
+          "refused": [{"code": "BIND04", "at": "missing", "start": 23, "end": 30, "related": []}, {"code": "CONST03", "at": "fn", "start": 96, "end": 98, "related": [{"at": "shifted", "start": 101, "end": 108}]}]
+        },
+        {
+          "name": "constant-of-the-wrong-type",
+          "library": true,
+          "source": ["type Alias = Width<size>;", "const size: int32 | null = 4;", "class Width<N extends comptime<uint32>> implements ImplicitlyCopyable {}"],
+          "refused": [{"code": "KIND03", "at": "size", "start": 19, "end": 23, "related": [{"at": "N extends comptime<uint32>", "start": 68, "end": 94}]}]
+        },
+        {
+          "name": "cycle-through-a-static-local",
+          "library": true,
+          "source": ["function size<N extends comptime<uint32>>(): uint32 { return N; }", "function run(): uint32 { const x = comptime(run()); const m = ((x)); return size<m>(); }"],
+          "refused": [{"code": "CONST02", "at": "run", "start": 75, "end": 78, "related": [{"at": "run()", "start": 110, "end": 115}]}]
+        },
+        {
+          "name": "bad-value-in-a-shift",
+          "library": true,
+          "source": ["const shifted = 1 << amount;", "const amount: Sequence<int32> = 16;"],
+          "refused": [{"code": "BODY02", "at": "16", "start": 61, "end": 63, "related": [{"at": "Sequence<int32>", "start": 43, "end": 58}]}]
+        }
+      ]
+    },
+    {
+      "rule": "The condition of a do loop and the first operand of a logical assignment test a value. A local within that test belongs to the expression.",
+      "cases": [
+        {
+          "name": "local-in-a-test",
+          "library": true,
+          "source": ["export function run(): int32 {", "    const ready = (x: int32): boolean => x === 9;", "    if (ready(9)) return 1;", "    return 2;", "}"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "do-test",
+          "library": true,
+          "source": ["export function run(): int32 {", "    const again = comptime(2 > 3);", "    let n = 0;", "    do { n += 3; } while (again);", "    return n;", "}"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "logical-assignment-test",
+          "library": true,
+          "source": ["function stop(): boolean { throw new Error(\"unexpected\"); }", "export function run(): boolean {", "    let x = false;", "    x &&= stop();", "    x ||= true;", "    x ||= stop();", "    return x;", "}"],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": true}]
+        }
+      ]
+    }
+  ]
+}
