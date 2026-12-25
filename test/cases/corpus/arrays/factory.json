@@ -83,19 +83,23 @@
           "name": "checked-factory-holds-actual-read-only",
           "library": true,
           "source": [
-            "function touch(first: mut<uint32>, second: Index<2> | null): int32 {",
-            "    if (second === null) {",
-            "        return 0;",
-            "    }",
-            "    return 1;",
+            "function touch(first: mut<uint32>, second: Index<2> | null): uint32 {",
+            "    first += 1;",
+            "    if (second === null) return first;",
+            "    const numbers: uint32[2] = [3, 7];",
+            "    return 10 * first + numbers[second];",
             "}",
-            "export function run(): int32 {",
+            "export function run(input: uint32): uint32 {",
             "    let value: uint32 = 5;",
-            "    return touch(value, Index.from<2>(0));",
+            "    return touch(value, Index.from<2>(input));",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [
+            {"call": "run", "with": [0], "gives": 63},
+            {"call": "run", "with": [1], "gives": 67},
+            {"call": "run", "with": [2], "gives": 6}
+          ]
         }
       ]
     },

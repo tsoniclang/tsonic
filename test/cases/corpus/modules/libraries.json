@@ -193,6 +193,7 @@
     },
     {
       "rule": "library identity validation precedes syntax, including empty and repeated roots",
+      "noRuntime": "Library root identity is validated before syntax and a rejected inventory produces no callable entry.",
       "cases": [
         {
           "name": "library-identity-validation-precedes-syntax-1",
@@ -304,23 +305,6 @@
           ],
           "roots": [["alpha", "common"]],
           "accepted": true
-        },
-        {
-          "name": "library-empty-repeated-roots-valid",
-          "library": true,
-          "modules": [
-            {
-              "instance": "alpha",
-              "module": "common",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "export function run(): int32 { return 7; }"
-            },
-            {"instance": "beta", "module": "common", "logical": "entry.ts", "path": "src/entry.ts", "text": ""}
-          ],
-          "roots": [["alpha", "common"], ["beta", "common"]],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },

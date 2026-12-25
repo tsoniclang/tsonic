@@ -30,7 +30,7 @@ function literal(value, type) {
 function differs(place, value, type) {
     if (Array.isArray(value)) {
         const item = type.replace(/\[\w*\]$/, "");
-        return [`${place}.count !== ${value.length}`, ...value.map((part, i) => differs(`${place}[${i}]`, part, item))].join(" || ");
+        return [`${place}.slice(0).count !== ${value.length}`, ...value.map((part, i) => differs(`${place}[${i}]`, part, item))].join(" || ");
     }
     const missing = value !== null && /\bnull\b/.test(type) ? place + " === null || " : "";
     if (value?.float === "NaN") return `${missing}${place} === ${place}`;
@@ -212,7 +212,7 @@ const left = [
         "modules/given-functions:two-successive-calls-update-one-place",
         "modules/given-functions:call-each-function-in-the-list",
         "modules/given-functions:the-returned-class-has-a-callable-field",
-        "modules/given-functions:use-a-method-of-a-returned-interface",
+        "modules/given-functions:use-a-method-and-lend-the-interface-to-a-native-operation",
         "modules/given-results:pass-a-callback-to-the-result",
         "modules/given-results:call-both-levels-of-the-result",
         "modules/given-results:two-arms-collapse-to-one-call",
@@ -371,7 +371,7 @@ const left = [
         "code/reached:skip-in-a-builder",
         "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
-    ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars", "modules/modules:a-forwarded-main-keeps-its-body"]],
+    ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars", "modules/all-names:the-same-names", "modules/modules:a-forwarded-main-keeps-its-body"]],
     ["An `Unknown` is made only at run time.", [
         "arrays/element-lifetimes:map-missing-entry","unknown/values"]],
     ["The power of a float comes from the platform.", ["numbers/power:types", "numbers/power:float"]],
@@ -381,10 +381,12 @@ const left = [
 function evaluated(content, by = current) {
     const project = projectOf(content), [instance, module] = project.roots[0];
     const root = project.modules.find(row => row.instance === instance && row.module === module);
-    const texts = project.modules.filter(row => row.text !== null).map(row => row.text);
+    const texts = [root.text, ...project.modules.filter(row => row !== root && row.text !== null).map(row => row.text)];
     const checks = content.calls.map((row, index) => check(declared(texts, row.call), row, index));
-    const bytes = Buffer.from(root.text + "\n" + checks.join(""));
-    const outcome = by.check({ ...project, modules: project.modules.map(row => row === root ? { ...row, bytes } : row) });
+    const text = root.text + "\n" + checks.join("");
+    const bytes = Buffer.from(text);
+    const extended = { ...root, text, bytes, said: root.said === root.text ? text : root.said };
+    const outcome = by.check({ ...project, modules: project.modules.map(row => row === root ? extended : row) });
     if (outcome.accepted === undefined && outcome.refused === undefined) throw new Error(JSON.stringify(outcome));
     return (outcome.refused ?? []).map(({ code, start, end }) => ({ code, at: bytes.toString().slice(start, end) }));
 }
@@ -395,6 +397,13 @@ test("a call is read from the declaration, and an error without a text is still 
     assert.deepEqual(of({ call: "run", gives: 1 }, { call: "stop", throws: "" }), []);
     assert.deepEqual(of({ call: "run", throws: "" }, { call: "run", gives: 2 }), ["CONST04 checked0", "CONST04 checked1"]);
     assert.throws(() => of({ call: "missing", gives: 1 }), /no function missing/);
+});
+
+test("the interpreter checks fixed array lengths, also behind another dimension", () => {
+    const source = "export function run(): (int32[2])[1] { return [[3, 5]]; }";
+    const compare = gives => evaluated({ library: true, source, calls: [{ call: "run", gives }] });
+    assert.deepEqual(compare([[3, 5]]), []);
+    for (const wrong of [[], [[3]], [[3, 4]]]) assert.deepEqual(compare(wrong), [{ code: "CONST04", at: "checked0" }]);
 });
 
 test("every call of a case has the same result in the compiler, or a reason why it is left out", async () => {

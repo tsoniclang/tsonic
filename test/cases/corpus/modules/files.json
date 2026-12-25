@@ -299,10 +299,10 @@
               "text": [
                 "import { f } from \"./point\";",
                 "import { f as again } from \"./geometry/../point\";",
-                "import { Item } from \"data\";",
+                "import { type Item } from \"data\";",
                 "import { type Value } from \"plugin\";",
-                "function convert(x: Item): Value { return true; }",
-                "export function main(value: string): boolean { f(); again(); return convert(value); }"
+                "function convert(x: Item): Value { return f(x) === again(\"ok\"); }",
+                "export function main(value: string): boolean { return convert(value); }"
               ]
             },
             {
@@ -310,7 +310,7 @@
               "module": "point",
               "logical": "point.ts",
               "path": "app/point.ts",
-              "text": "export function f(): void {}"
+              "text": "export function f(value: string): string { return copy(value); }"
             },
             {
               "instance": "plugin",
@@ -337,7 +337,7 @@
           "roots": [["app", "root"]],
           "maps": [["app", "plugin", ["plugin", "entry"]], ["app", "data", ["first", "item"]], ["plugin", "data", ["second", "item"]]],
           "accepted": ["main"],
-          "calls": [{"call": "main", "with": ["ok"], "gives": true}]
+          "calls": [{"call": "main", "with": ["ok"], "gives": true}, {"call": "main", "with": ["other"], "gives": false}]
         }
       ]
     }

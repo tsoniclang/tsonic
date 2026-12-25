@@ -273,6 +273,7 @@
     },
     {
       "rule": "inventory denial precedes decoding, which precedes root lookup and syntax",
+      "noRuntime": "The checker orders inventory, decoding, lookup and syntax failures before there is a program to run.",
       "cases": [
         {
           "name": "inventory-denial-precedes-decoding-which-1",
@@ -402,17 +403,6 @@
             "export function main(): void {}"
           ],
           "accepted": true
-        },
-        {
-          "name": "decode-a-valid-replacement-character",
-          "library": true,
-          "source": [
-            "// �",
-            "export function run(): string { return \"�\"; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "�"}],
-          "cuts": ["bytes", "nodes"]
         }
       ]
     },

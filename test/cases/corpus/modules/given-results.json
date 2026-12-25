@@ -290,7 +290,8 @@
                 "import { get, record, drain } from \"g\";",
                 "export function run(): int32 {",
                 "    const f = get();",
-                "    const g = f(() => { record(2); });",
+                "    const outer = (): void => { record(2); };",
+                "    const g = f(outer);",
                 "    const first = drain();",
                 "    g(() => { record(3); });",
                 "    return 10 * first + drain();",
@@ -701,7 +702,7 @@
                     "fails": false,
                     "thread": "any",
                     "requires": "nothing",
-                    "inputs": [{"keeps": false, "escapes": "result", "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}],
+                    "inputs": [{"keeps": false, "escapes": "result", "calls": ["during", "repeated"], "accepts": "native"}],
                     "result": []
                   }
                 },

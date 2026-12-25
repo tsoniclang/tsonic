@@ -401,7 +401,9 @@
                 "export function run(): int32 {",
                 "    const a = new Port();",
                 "    const b = unsafe(() => new Port(int64(21)));",
-                "    return unsafe(() => int32(a.raw(3) + b.raw(4)));",
+                "    const x = unsafe(() => a.raw(3));",
+                "    const y = unsafe(() => b.raw(4));",
+                "    return int32(x + y);",
                 "}"
               ]
             }

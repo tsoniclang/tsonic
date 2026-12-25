@@ -7,8 +7,21 @@
           "name": "used-by-another",
           "library": true,
           "modules": [
-            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(): int32 { return 1; }" },
-            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f(): int32 { return 1; }", "form": true },
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(): int32 { return 1; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f(): int32 { return 2; }",
+              "form": true
+            },
             {
               "instance": "app",
               "module": "u.ts",

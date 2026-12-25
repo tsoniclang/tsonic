@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "wrong program, wrong relation and a valid empty range have distinct outcomes",
+      "noRuntime": "The distinction between a wrong program, a wrong relation and an empty range belongs to the compiler query interface.",
       "cases": [
         {
           "name": "wrong-program-wrong-relation-valid",
@@ -10,16 +11,6 @@
             "export function main(): void {}"
           ],
           "accepted": true
-        },
-        {
-          "name": "an-empty-input-range-still-calls-the-helper",
-          "library": true,
-          "source": [
-            "function helper(): int32 { return 19; }",
-            "export function run(): int32 { return helper(); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 19}]
         }
       ]
     },

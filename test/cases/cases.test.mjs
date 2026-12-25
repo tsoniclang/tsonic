@@ -4,10 +4,63 @@ import { current } from "./current.mjs";
 import { formOf } from "./forms.mjs";
 import { intended, reasonOf } from "./intended.mjs";
 import { judge } from "./judge.mjs";
-import { readCases } from "./read.mjs";
+import { applicationRules, applications } from "./programs/run.mjs";
+import { corpusRules } from "./read.mjs";
 import { calledCases, runCalls } from "./runner.mjs";
 
-const cases = new Map((await readCases()).map(({ name, content }) => [name, content]));
+const rules = await corpusRules();
+const cases = new Map(rules.flatMap(rule => rule.cases).map(({ name, content }) => [name, content]));
+
+function missingRuns(groups, references) {
+    const linked = new Set();
+    const accepted = new Map();
+    for (const group of groups) {
+        for (const { name, content } of group.cases) {
+            if (content.accepted === undefined) continue;
+            assert.ok(!accepted.has(name), "ambiguous case " + name);
+            accepted.set(name, group);
+        }
+    }
+    for (const [application, names] of references) {
+        assert.ok(applications.includes(application), "unknown application " + application);
+        assert.ok(names.length > 0, "empty list of rules for " + application);
+        for (const name of names) {
+            assert.ok(accepted.has(name), "unknown accepted case " + name);
+            linked.add(accepted.get(name));
+        }
+    }
+    const missing = [];
+    for (const group of groups) {
+        const identity = group.file + " " + group.rule;
+        const positive = group.cases.some(({ content }) => content.accepted !== undefined);
+        const runs = linked.has(group) || group.cases.some(({ content }) => content.calls?.length > 0);
+        if (group.noRuntime !== undefined) {
+            assert.ok(positive && !runs && typeof group.noRuntime === "string" && group.noRuntime.trim(), identity);
+        } else if (positive && !runs) missing.push(identity);
+    }
+    return missing;
+}
+
+test("each rule with an accepted case runs on every target", () => {
+    assert.deepEqual(missingRuns(rules, applicationRules), []);
+});
+
+test("a rule loses its observation when its last call or application goes away", () => {
+    const content = { accepted: ["f"], calls: [{ call: "f", gives: 3 }] };
+    const group = { file: "a", rule: "addition", cases: [{ name: "a:sum", content }] };
+    const linked = new Map([["primes", ["a:sum"]]]);
+    assert.deepEqual(missingRuns([group], []), []);
+    content.calls = [];
+    assert.deepEqual(missingRuns([group], []), ["a addition"]);
+    assert.deepEqual(missingRuns([group], linked), []);
+    assert.throws(() => missingRuns([], linked), /unknown accepted case/);
+    assert.throws(() => missingRuns([group, group], linked), /ambiguous case/);
+    assert.throws(() => missingRuns([group], [["absent", ["a:sum"]]]), /unknown application/);
+    assert.deepEqual(missingRuns([{ ...group, noRuntime: "Only during compilation." }], []), []);
+    assert.throws(() => missingRuns([{ ...group, cases: [], noRuntime: "Only during compilation." }], []));
+    assert.throws(() => missingRuns([{ ...group, noRuntime: "  " }], []));
+    assert.throws(() => missingRuns([{ ...group, noRuntime: "Only during compilation." }], linked));
+});
 
 test("the differences of 0.2.0 are those of cases that exist", () => {
     assert.deepEqual([...intended.keys()].filter(name => !cases.has(name)), []);

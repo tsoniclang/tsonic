@@ -554,11 +554,11 @@
             "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
             "    @drop end(this: mut<Counter>): void { this.log.value.store(1); }",
             "}",
-            "function finish(log: Shared<Atomic<int32>>): void { const count = new Counter(log); }",
+            "function countOnce(log: Shared<Atomic<int32>>): void { const count = new Counter(log); }",
             "export function run(): int32 {",
             "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
             "    const ticket = new Ticket();",
-            "    finish(log);",
+            "    countOnce(log);",
             "    move(ticket).end();",
             "    return log.value.load();",
             "}"

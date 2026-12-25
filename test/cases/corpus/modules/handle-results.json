@@ -571,7 +571,7 @@
             {
               "instance": "app",
               "module": "native.ts",
-              "text": ["export declare class Cell implements ImplicitlyCopyable { constructor(); get<T>(x: owned<T>): T; }"],
+              "text": ["export declare class Cell implements ImplicitlyCopyable { constructor(); get<T>(x: owned<T>): origins<T, x>; }"],
               "named": [
                 {"id": "boundary#Cell", "name": "Cell", "facts": {"category": "handle"}},
                 {

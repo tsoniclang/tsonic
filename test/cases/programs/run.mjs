@@ -8,6 +8,12 @@ export const printing = readFileSync(join(root, "console.tsonic.ts"), "utf8");
 export const applications = ["deep", "foreign", "holes", "lent", "mixed", "nulls", "primes", "weak"];
 assert.deepEqual(readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort(), applications);
 
+// Each entry names an accepted case of the rule exercised by the application.
+export const applicationRules = new Map([
+    ["primes", ["modules/entries:private-helper-before-main"]],
+    ["lent", ["modules/entries:async-main"]],
+]);
+
 // The adapter gets only source files and arguments. An exception while building is a test failure.
 export async function runApplication(name, runProgram) {
     const folder = join(root, name);

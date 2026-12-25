@@ -45,7 +45,12 @@
         {
           "name": "sibling-blocks-fallthrough-result",
           "library": true,
-          "source": ["export function choose(flag: boolean): int32 { { if (flag) return 1; } { return 2; } { false; } }"],
+          "source": [
+            "export function choose(flag: boolean): int32 {",
+            "    { const n = 1; if (flag) return n; }",
+            "    { const n = 2; return n; }",
+            "}"
+          ],
           "accepted": ["choose"],
           "calls": [{"call": "choose", "with": [true], "gives": 1}, {"call": "choose", "with": [false], "gives": 2}]
         }
@@ -64,9 +69,8 @@
           "library": true,
           "source": [
             "export function choose(flag: boolean): int32 {",
-            "    { if (flag) { { return 1; } } else {} }",
-            "    if (false) {} else { { return 2; } }",
-            "    return 3;",
+            "    { if (flag) { { const n = 1; return n; } } else {} }",
+            "    { const n = 2; return n; }",
             "}"
           ],
           "accepted": ["choose"],

@@ -383,6 +383,7 @@
             "class Ticket {",
             "    log: Shared<Log>;",
             "    constructor(log: Shared<Log>) { this.log = copy(log); }",
+            "    read(): int32 { return this.log.value.n.load() + 2; }",
             "    @drop end(this: mut<Ticket>): void { this.log.value.n.store(this.log.value.n.load() + 1); }",
             "}",
             "function swap(g: owned<() => int32>, log: Shared<Log>): int32 {",
@@ -393,7 +394,7 @@
             "export function run(): int32 {",
             "    const log = new Shared<Log>(new Log());",
             "    const t = new Ticket(log);",
-            "    return swap(move(() => t.log.value.n.load() + 2), log);",
+            "    return swap(move(() => t.read()), log);",
             "}"
           ],
           "accepted": ["run"],

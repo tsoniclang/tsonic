@@ -22,7 +22,7 @@
           "source": [
             "type Pair<T> = T[2];",
             "type Rows<T, N extends comptime<uint32>> = Pair<T>[N];",
-            "function cell<T extends ImplicitlyCopyable, N extends comptime<uint32>>(rows: Rows<T, N>, position: Index<N>): T {",
+            "function cell<T extends ImplicitlyCopyable, N extends comptime<uint32>>(rows: Rows<T, N>, position: Index<N>): origins<T, rows> {",
             "    return rows[position][1];",
             "}",
             "export function run(): int32 {",

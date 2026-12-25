@@ -58,8 +58,8 @@
           "library": true,
           "source": [
             "class Box<T> {",
-            "    shadow<T>(v: owned<T>): T { return move(v); }",
-            "    same(this: Box<T>, v: owned<T>): T { return move(v); }",
+            "    shadow<T>(v: owned<T>): origins<T, v> { return move(v); }",
+            "    same(this: Box<T>, v: owned<T>): origins<T, v> { return move(v); }",
             "    static same(v: string): string { return copy(v); }",
             "}",
             "export function run(v: boolean): string {",

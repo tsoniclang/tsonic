@@ -318,7 +318,7 @@
             "}",
             "class Finite {",
             "  item: Box<Box<Point>>;",
-            "  constructor(item: owned<Box<Box<Point>>) { this.item = move(item); }",
+            "  constructor(item: owned<Box<Box<Point>>>) { this.item = move(item); }",
             "}",
             "class Ignore<T> {",
             "  constructor() {}",

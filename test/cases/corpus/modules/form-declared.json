@@ -199,7 +199,10 @@
               "module": "p.t.ts",
               "logical": "p.ts",
               "path": "src/p.t.ts",
-              "text": "export class A { x: int32; private z: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.z = 1; this.y = y; } sum(): int32 { return this.x + this.y; } }\nexport function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }"
+              "text": [
+                "export class A { x: int32; private z: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.z = 1; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }"
+              ]
             },
             {
               "instance": "app",
@@ -207,12 +210,15 @@
               "form": true,
               "logical": "p.ts",
               "path": "src/p.ts",
-              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return this.x + this.y; } }\nexport function run(x: int32, y: int32): int32 { return x + y; }"
+              "text": [
+                "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { return 10 * x + y; }"
+              ]
             }
           ],
           "roots": [["app", "p.t.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [3, 4], "gives": 7}]
+          "calls": [{"call": "run", "with": [3, 4], "gives": 34}]
         }
       ]
     },
@@ -340,7 +346,10 @@
               "module": "p.t.ts",
               "logical": "p.ts",
               "path": "src/p.t.ts",
-              "text": "export class A { x: int32; y: int32; constructor(a: int32, b: int32) { this.x = a; this.y = b; } sum(): int32 { return this.x + this.y; } }\nexport function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }"
+              "text": [
+                "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }"
+              ]
             },
             {
               "instance": "app",
@@ -348,12 +357,15 @@
               "form": true,
               "logical": "p.ts",
               "path": "src/p.ts",
-              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return this.x + this.y; } }\nexport function run(x: int32, y: int32): int32 { return x + y; }"
+              "text": [
+                "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { return 10 * x + y; }"
+              ]
             }
           ],
           "roots": [["app", "p.t.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [2, 5], "gives": 7}]
+          "calls": [{"call": "run", "with": [2, 5], "gives": 25}]
         }
       ]
     },

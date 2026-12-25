@@ -112,27 +112,21 @@
           "library": true,
           "source": [
             "class Box<T, N extends comptime<uint32>> {",
-            "    items: T[N] | null;",
-            "    constructor() { this.items = null; }",
+            "    items: T[N];",
+            "    constructor(items: owned<T[N]>) { this.items = move(items); }",
             "}",
             "class Empty {",
-            "    field: Box<Empty, 0> | null;",
-            "    constructor() { this.field = null; }",
-            "}",
-            "class Finite {",
-            "    field: Box<Index<4>, 1> | null;",
-            "    constructor() { this.field = null; }",
+            "    field: Box<Empty, 0>;",
+            "    constructor() { this.field = new Box<Empty, 0>([]); }",
             "}",
             "export function run(): int32 {",
-            "    const e = new Empty();",
-            "    const f = new Finite();",
-            "    if (e.field !== null) return 0;",
-            "    if (f.field !== null) return 0;",
-            "    return 1;",
+            "    const empty = new Empty();",
+            "    const full = new Box<int32, 1>([7]);",
+            "    return int32(empty.field.items.slice(0).count) + full.items[0];",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [], "gives": 1}]
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     }

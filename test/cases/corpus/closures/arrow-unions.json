@@ -187,7 +187,7 @@
           "name": "infer-the-argument-of-an-optional-callable",
           "library": true,
           "source": [
-            "function accept<T extends ImplicitlyCopyable>(fn: ((x: T) => T) | undefined, value: T): T {",
+            "function accept<T extends ImplicitlyCopyable>(fn: ((x: T) => T) | undefined, value: T): origins<T, fn | value> {",
             "    if (fn === undefined) return value;",
             "    return fn(value);",
             "}",
@@ -276,8 +276,8 @@
           "name": "later-callable-arm-discriminator",
           "library": true,
           "source": [
-            "function combine<T, U, V>(first: ((x: U) => int32) | ((x: boolean) => V),",
-            "        second: ((x: T) => int8) | ((x: boolean) => U), seed: T): V {",
+            "function combine<T, U extends Copyable, V>(first: ((x: U) => int32) | ((x: boolean) => V),",
+            "        second: ((x: T) => int8) | ((x: boolean) => U), seed: T): origins<V, first> {",
             "    if (is<(x: boolean) => U>(second) && is<(x: boolean) => V>(first)) {",
             "        second(true);",
             "        return first(false);",

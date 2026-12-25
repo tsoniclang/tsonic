@@ -106,8 +106,7 @@
                 "  const a: Answer = run(x);",
                 "  const b: Value = again(x);",
                 "  return check(a) + b;",
-                "}",
-                "export function main(): void {}"
+                "}"
               ]
             },
             {
@@ -381,8 +380,7 @@
                 "  if (b) { const value: Flag = 1; return value; }",
                 "  const value: Flag = 2;",
                 "  return value;",
-                "}",
-                "export function main(): void {}"
+                "}"
               ]
             },
             {

@@ -15,7 +15,7 @@
             "export function run(flag: boolean): int32 {",
             "    const empty: int32[0] = [];",
             "    const made: int32[3] = new int32[3]();",
-            "    return int32(empty.count + made.count) + made[2] + (flag ? 1 : 0);",
+            "    return int32(empty.slice(0).count + made.slice(0).count) + made[2] + (flag ? 1 : 0);",
             "}"
           ],
           "accepted": ["run"],
@@ -128,7 +128,7 @@
             "export function run(flag: boolean): int32 {",
             "    const made: Width[Width] = [flag, flag];",
             "    const slot: Index<Width> | null = Index.from<Width>(1);",
-            "    return int32(made.count) + (made[0] ? 1 : 0) + (slot === null ? 0 : 5);",
+            "    return int32(made.slice(0).count) + (made[0] ? 1 : 0) + (slot === null ? 0 : 5);",
             "}"
           ],
           "accepted": ["run"],
@@ -208,7 +208,7 @@
             "export function run(flag: boolean): int32 {",
             "    const a = empty<0>();",
             "    const b = packed<2>();",
-            "    return int32(a.count + b.count) + (flag ? b[0] : b[1]);",
+            "    return int32(a.slice(0).count + b.slice(0).count) + (flag ? b[0] : b[1]);",
             "}"
           ],
           "accepted": ["run"],
@@ -338,7 +338,7 @@
           "library": true,
           "source": [
             "function touch(first: int32, second: mut<int32>): int32 {",
-            "    return first;",
+            "    second += 1; return first;",
             "}",
             "export function run(flag: boolean, n: int32): int32 {",
             "    let x: int32[2] = [n, 4];",
@@ -348,7 +348,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true, 3], "gives": 7}, {"call": "run", "with": [false, 3], "gives": 10}]
+          "calls": [{"call": "run", "with": [true, 3], "gives": 8}, {"call": "run", "with": [false, 3], "gives": 11}]
         }
       ]
     },

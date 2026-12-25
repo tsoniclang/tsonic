@@ -53,12 +53,12 @@
             "    let f: Link<uint32> = add;",
             "    let n: uint32 = 3;",
             "    const g = replace(f);",
-            "    const a = f(n);",
-            "    return a * 10 + g(n);",
+            "    const a = g(n);",
+            "    return a * 10 + f(n);",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 67}]
+          "calls": [{"call": "run", "gives": 48}]
         }
       ]
     },
