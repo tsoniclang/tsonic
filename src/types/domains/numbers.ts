@@ -83,7 +83,7 @@ export function numberIn(source: SourceText, domain: NumericDomain): NumericBits
     const negative = source.hasScalar(0, 0x2d);
     let begin: uint32 = negative || source.hasScalar(0, 0x2b) ? 1 : 0;
     const real = floating(domain);
-    const end = numberEnd(source, begin, real, real);
+    const end = numberEnd(source, begin, real);
     if (end === null || end !== source.length) return null;
     // A zero in front of other digits would name another base.
     while (!real && begin + 1 < end && source.hasScalar(begin, 0x30)) begin += 1;

@@ -28,18 +28,9 @@ function* valuesOf(id, position, values) {
     for (const value of values) yield [names[typeof value], id, position, value];
 }
 
-// A floating value supplied by the host has already been rounded. Pass its shortest decimal without an exponent.
-function decimal(value) {
-    const text = String(value);
-    const [body, exponent] = text.split("e");
-    if (exponent === undefined) return text;
-    const sign = value < 0 ? "-" : "", digits = body.replace(/[-.]/g, ""), point = 1 + Number(exponent);
-    return sign + (point <= 0 ? "0." + "0".repeat(-point) + digits : digits.padEnd(point, "0"));
-}
-
 export function state(api, project, rows) {
     for (const [name, ...values] of rows) {
-        if (name === "stateNumber" && typeof values[2] === "number") values[2] = decimal(values[2]);
+        if (name === "stateNumber" && typeof values[2] === "number") values[2] = String(values[2]);
         api[name](project, ...values);
     }
 }

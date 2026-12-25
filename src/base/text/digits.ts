@@ -44,7 +44,7 @@ function decimals(source: SourceText, begin: uint32): uint32 {
 }
 
 // The end of a number that begins with a digit, or null.
-export function numberEnd(source: SourceText, begin: uint32, real: boolean, exponent: boolean): uint32 | null {
+export function numberEnd(source: SourceText, begin: uint32, real: boolean): uint32 | null {
     let position = decimals(source, begin);
     if (position === begin) return null;
     if (real && source.hasScalar(position, 0x2e)) {
@@ -52,7 +52,7 @@ export function numberEnd(source: SourceText, begin: uint32, real: boolean, expo
         if (next === position + 1) return null;
         position = next;
     }
-    if (exponent && (source.hasScalar(position, 0x65) || source.hasScalar(position, 0x45))) {
+    if (real && (source.hasScalar(position, 0x65) || source.hasScalar(position, 0x45))) {
         position += 1;
         if (source.hasScalar(position, 0x2b) || source.hasScalar(position, 0x2d)) position += 1;
         const next = decimals(source, position);
