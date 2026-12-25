@@ -344,6 +344,24 @@
       "rule": "bounds, value namespace, ordinary types and higher kinds do not admit value lookalikes",
       "cases": [
         {
+          "name": "invalid-domain-missing",
+          "library": true,
+          "source": "class Dim<N extends comptime>{}function f(n:Dim<n>){}",
+          "refused": [{"code": "KIND01", "at": "comptime", "start": 20, "end": 28}, {"code": "KIND03", "at": "n", "start": 48, "end": 49, "related": [{"at": "N extends comptime", "start": 10, "end": 28}]}]
+        },
+        {
+          "name": "invalid-domain-wrong",
+          "library": true,
+          "source": "class Dim<N extends comptime<string>>{}function f(n:Dim<n>){}",
+          "refused": [{"code": "KIND01", "at": "comptime<string>", "start": 20, "end": 36}, {"code": "KIND03", "at": "n", "start": 56, "end": 57, "related": [{"at": "N extends comptime<string>", "start": 10, "end": 36}]}]
+        },
+        {
+          "name": "invalid-domain-two",
+          "library": true,
+          "source": "class Dim<Extent extends comptime>{}function run(first:Dim<4>,second:Dim<second>){}",
+          "refused": [{"code": "KIND01", "at": "comptime", "start": 25, "end": 33}, {"code": "KIND03", "at": "4", "start": 59, "end": 60}, {"code": "KIND03", "at": "second", "start": 73, "end": 79, "related": [{"at": "Extent extends comptime", "start": 10, "end": 33}]}]
+        },
+        {
           "name": "bounds-value-namespace-ordinary-types-1",
           "source": "function f<N extends comptime>():void{}export function main(): void {}",
           "refused": [{ "code": "KIND01", "at": "comptime", "start": 21, "end": 29 }]

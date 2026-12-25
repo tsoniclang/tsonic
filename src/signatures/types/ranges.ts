@@ -87,8 +87,8 @@ export class Ranges {
                 const target = named ? bindings.typeTarget(node) : null;
                 if (named && target === null && bindings.inputSource(node) === null) continue;
                 const domain = this.annotations.inputDomain(types, input);
-                if (domain === null) throw new Error("Missing static domain");
-                const term = isStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
+                const term = domain === null ? null
+                    : isStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);

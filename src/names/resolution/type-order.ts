@@ -186,7 +186,10 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
             if (bindings.staticInput(site) !== null) continue;
             const binding = bindings.typeTarget(site);
             if (!is<DeclaredType>(binding) || !needed(syntax, binding.site)) continue;
-            const target = new TypeStep(binding.owner, partial && hasDefaults(syntax, binding.site));
+            // Even a partial application needs the target before it can use its defaults.
+            const head = new TypeStep(binding.owner, false);
+            const target = partial && states.at(indexOf(head)) !== onPath && hasDefaults(syntax, binding.site)
+                ? new TypeStep(binding.owner, true) : head;
             const status = states.at(indexOf(target));
             if (status === notVisited) {
                 states.replace(indexOf(target), onPath);

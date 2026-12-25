@@ -287,6 +287,49 @@
           "refused": [{ "code": "BIND03", "at": "Loop", "start": 15, "end": 19, "related": [{ "at": "Loop", "start": 6, "end": 10 }] }, { "code": "BIND03", "at": "More", "start": 83, "end": 87, "related": [{ "at": "More", "start": 71, "end": 75 }] }]
         },
         {
+          "name": "alias-with-default-self",
+          "library": true,
+          "source": "type X<T,U=T>=X<int32>;",
+          "refused": [{"code": "BIND03", "at": "X", "start": 14, "end": 15, "related": [{"at": "X", "start": 5, "end": 6}]}]
+        },
+        {
+          "name": "alias-with-default-local-use",
+          "library": true,
+          "source": "type X<T,U=T>=X<int32>;export function run():int32{const x:X<int32>=1;return x;}",
+          "refused": [{"code": "BIND03", "at": "X", "start": 14, "end": 15, "related": [{"at": "X", "start": 5, "end": 6}]}]
+        },
+        {
+          "name": "alias-with-default-through-identity",
+          "library": true,
+          "source": "type Identity<T>=T;type Item<A,B=Identity<A>>=Item<int32>;export function run():int32{const x:Item<int32>=11;return x;}",
+          "refused": [{"code": "BIND03", "at": "Item", "start": 24, "end": 28, "related": [{"at": "Item", "start": 24, "end": 28}]}]
+        },
+        {
+          "name": "alias-with-default-mutual",
+          "library": true,
+          "source": "type X<T,U=T>=Y<T>;type Y<T>=X<T>;",
+          "refused": [{"code": "BIND03", "at": "X", "start": 29, "end": 30, "related": [{"at": "X", "start": 5, "end": 6}]}]
+        },
+        {
+          "name": "alias-with-default-mutual-defaults",
+          "library": true,
+          "source": "type X<T,U=T>=Y<T>;type Y<T,V=T>=X<T>;",
+          "refused": [{"code": "BIND03", "at": "X", "start": 33, "end": 34, "related": [{"at": "X", "start": 5, "end": 6}]}]
+        },
+        {
+          "name": "alias-with-default-reverse",
+          "library": true,
+          "source": "type Y<T>=X<T>;type X<T,U=T>=Y<T>;",
+          "refused": [{"code": "BIND03", "at": "Y", "start": 29, "end": 30, "related": [{"at": "Y", "start": 5, "end": 6}]}]
+        },
+        {
+          "name": "alias-with-default-complete",
+          "library": true,
+          "source": "type X<T,U=X<int32,uint32>>=U;export function run():uint32{const x:X<int32>=3;return x;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
           "name": "circle-of-two",
           "source": [
             "class A<T = B> { n: int32; constructor() { this.n = 1; } }",
