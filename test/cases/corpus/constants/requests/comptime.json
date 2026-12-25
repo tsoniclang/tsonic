@@ -1,6 +1,61 @@
 {
   "rules": [
     {
+      "rule": "An explicit request checks both arms for grants. Only the selected arm can fail, run out of frames or wait for an answer.",
+      "cases": [
+        {
+          "name": "operand-path-skipped-failure",
+          "library": true,
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "export function run():int32{return comptime(4??stop());}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "operand-path-recursive-fallback",
+          "source": "function stop():never{stop()}function f(){comptime(null??stop())}export function main():void{}",
+          "limits": {"evaluationFrames": 8},
+          "limited": {"dimension": "evaluationFrames", "used": 8, "requested": "1"}
+        },
+        {
+          "name": "operand-path-throwing-fallback", "library": true,
+          "source": "function stop():never{throw new Error(\"x\");}export function run():void{comptime(null??stop());}",
+          "refused": [
+            {"code": "CONST04", "actual": "Throw", "reason": "x", "at": "comptime(null??stop())", "start": 71, "end": 93,
+              "related": [{"at": "stop()", "start": 86, "end": 92}, {"at": "throw new Error(\"x\");", "start": 22, "end": 43}]}
+          ]
+        },
+        {
+          "name": "operand-path-skipped-grant",
+          "source": "function f():int32{return comptime(true?3:next(1));}function next(n:mut<int32>):int32{n+=1;return n;}export function main():void{}",
+          "refused": [
+            {"code": "ACCESS01", "at": "1", "start": 47, "end": 48,
+              "related": [{"at": "n:mut<int32>", "start": 66, "end": 78}]}
+          ]
+        },
+        {
+          "name": "operand-path-two-void-cycles",
+          "source": "function loop<T>(){comptime(loop<T>())}function run(){loop<int32>();for(const q of[2]){loop<string>()}}export function main():void{}",
+          "refused": [
+            {"code": "CONST02", "at": "comptime(loop<T>())", "start": 19, "end": 38,
+              "related": [{"at": "loop<T>()", "start": 28, "end": 37}, {"at": "loop<int32>()", "start": 54, "end": 67}]},
+            {"code": "CONST02", "at": "comptime(loop<T>())", "start": 19, "end": 38,
+              "related": [{"at": "loop<T>()", "start": 28, "end": 37}, {"at": "loop<string>()", "start": 87, "end": 101}]}
+          ]
+        },
+        {
+          "name": "operand-path-never-cycle", "library": true,
+          "source": "function rec<T>():never {return comptime(rec<T>());}export function run():void{rec<int32>();}",
+          "refused": [
+            {"code": "CONST02", "at": "comptime(rec<T>())", "start": 32, "end": 50,
+              "related": [{"at": "rec<T>()", "start": 41, "end": 49}, {"at": "rec<int32>()", "start": 79, "end": 91}]}
+          ]
+        }
+      ]
+    },
+    {
       "rule": "A request can build its own arrows. A free arrow still needs an environment when read.",
       "cases": [
         {

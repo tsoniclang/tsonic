@@ -1,6 +1,64 @@
 {
   "rules": [
     {
+      "rule": "A test that never returns has no arms. Its enclosing choice and the call in the test still run.",
+      "cases": [
+        {
+          "name": "operand-path-nested-if",
+          "library": true,
+          "source": [
+            "function read1(flag: boolean, a: boolean, b: () => never): int32 { let value: int32; if (flag) { if (a) value = 1; else return -2; } else { if (b()) return -3; else return -4; } return value; }",
+            "function stop():never{throw new Error(\"x\");}",
+            "export function run():int32{try{read1(false,true,stop);}catch{return read1(true,true,stop)*10+read1(true,false,stop);}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        },
+        {
+          "name": "operand-path-chained-if",
+          "library": true,
+          "source": [
+            "function read1(flag: boolean, a: boolean, b: () => never): int32 { let value: int32; if (flag) { if (a) value = 1; else return -2; } else if (b()) return -3; else return -4; return value; }",
+            "function stop():never{throw new Error(\"x\");}",
+            "export function run():int32{try{read1(false,true,stop);}catch{return read1(true,true,stop)*10+read1(true,false,stop);}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        },
+        {
+          "name": "operand-path-conditional",
+          "library": true,
+          "source": [
+            "function read1(flag: boolean, a: boolean, b: () => never): int32 { let value: int32; if (flag) { if (a) value = 1; else return -2; } else { return b() ? -3 : -4; } return value; }",
+            "function stop():never{throw new Error(\"x\");}",
+            "export function run():int32{try{read1(false,true,stop);}catch{return read1(true,true,stop)*10+read1(true,false,stop);}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        },
+        {
+          "name": "operand-path-projected",
+          "library": true,
+          "source": [
+            "function stop():never{throw new Error(\"x\");}",
+            "export function run():int32{try{return (stop()?{v:1}:{v:2}).v;}catch{return 6;}}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6}]
+        },
+        {
+          "name": "operand-path-logical",
+          "library": true,
+          "source": [
+            "function stop():never{throw new Error(\"x\");}",
+            "export function run():int32{try{if(stop()&&true)return 2;}catch{return 7;}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
       "rule": "a dangling else belongs to the nearest unmatched selection and each return keeps its own source",
       "cases": [
         {
