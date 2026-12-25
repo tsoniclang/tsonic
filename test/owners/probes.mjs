@@ -78,11 +78,16 @@ export async function probes() {
         "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
         "ConstantAnswer", "Scalar",
     ]);
-    for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
+    const declarations = new Set(["client.d.mts"]);
+    for (const file of declarations) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
         for (const node of tree.statements) {
-            if (ts.isClassDeclaration(node)) {
+            if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier) {
+                // The JavaScript view calls the platform providers directly.
+                const path = node.moduleSpecifier.text;
+                if (path !== "./providers.mjs") declarations.add(path.replace(/^\.\//, "").replace(/\.mjs$/, ".d.mts"));
+            } else if (ts.isClassDeclaration(node)) {
                 const owner = node.name.text;
                 fields[owner] = {};
                 for (const m of node.members) {
