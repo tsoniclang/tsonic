@@ -81,6 +81,19 @@
           "source": "export function run(a: void[2]): void {}",
           "library": true,
           "refused": [{ "code": "SIG01", "at": "void", "start": 23, "end": 27 }]
+        },
+        {
+          "name": "select-the-array-arm-of-the-union",
+          "library": true,
+          "source": [
+            "function read(value: string | int32[2]): int32 {",
+            "    if (is<string>(value)) return 0;",
+            "    return value[1];",
+            "}",
+            "export function run(): int32 { return read([1, 7]); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -91,7 +104,8 @@
           "name": "a-comma-at-the-end",
           "source": "export function run(): int32 { const a = [1, 2, ]; return a[1]; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         },
         {
           "name": "a-hole",

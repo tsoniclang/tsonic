@@ -105,6 +105,15 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "throw-owned-error-only",
+          "library": true,
+          "source": [
+            "export function run(flag: boolean): int32 { try { throw flag ? new Error(\"a\") : new Error(\"b\"); } catch (e) { return e.message === \"a\" ? 1 : e.message === \"b\" ? 2 : 0; } }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
         }
       ]
     },
@@ -170,11 +179,21 @@
             "export function main(): void {}"
           ],
           "refused": [{ "code": "BODY04", "at": "e", "start": 75, "end": 76, "related": [{ "at": "e", "start": 41, "end": 42 }] }]
+        },
+        {
+          "name": "error-from-one-text",
+          "library": true,
+          "source": [
+            "function make(flag: boolean): Error { return new Error(flag ? \"a\" : \"b\"); }",
+            "export function run(flag: boolean): int32 { try { throw make(flag); } catch (e) { return e.message === \"a\" ? 1 : e.message === \"b\" ? 2 : 0; } }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
         }
       ]
     },
     {
-      "rule": "the text of an Error cannot be read",
+      "rule": "reading error.message gives an owned string",
       "cases": [
         {
           "name": "text-error-cannot-be-read",
@@ -183,6 +202,18 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "read-the-owned-text-after-leaving-the-handler",
+          "library": true,
+          "source": [
+            "function read(): string {",
+            "    try { throw new Error(\"detail\"); } catch (e) { return e.message; }",
+            "}",
+            "export function run(): string { return read() + \"!\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "detail!"}]
         }
       ]
     },

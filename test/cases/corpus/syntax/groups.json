@@ -7,6 +7,13 @@
           "name": "source-reader-retains-type-group",
           "source": "export function main(): ((void)) {}",
           "accepted": true
+        },
+        {
+          "name": "parenthesized-return-type-group",
+          "library": true,
+          "source": ["export function run(): ((int32)) { return 3 + 4; }"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -44,6 +51,17 @@
           "source": "export function main(): (/*",
           "limits": { "diagnostics": 0 },
           "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
+        },
+        {
+          "name": "nested-groups-under-both-limits",
+          "library": true,
+          "source": [
+            "function twice(n: ((int32))): ((int32)) { return n * 2; }",
+            "export function run(): int32 { return twice(((4))); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}],
+          "cuts": ["depth", "nodes"]
         }
       ]
     },

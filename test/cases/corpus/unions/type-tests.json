@@ -36,6 +36,32 @@
             { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts", "text": "export {is as matches};" }
           ],
           "accepted": true
+        },
+        {
+          "name": "pattern-spelling-no-core-operation",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { matches } from \"./bridge\";",
+                "function is(value: boolean): boolean { return !value; }",
+                "export function run(): boolean { return is(false) && !(matches)<int64>(3); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "bridge",
+              "logical": "bridge.ts",
+              "path": "src/bridge.ts",
+              "text": "export {is as matches};"
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
@@ -108,6 +134,22 @@
           "source": "class Box<T>{} type Wrap<T>=Box<T>; function read(input:Box<Box<int32>> | Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}export function main(): void {}",
           "cuts": ["depth", "nodes"],
           "accepted": true
+        },
+        {
+          "name": "committed-type-list-actual-depth",
+          "library": true,
+          "source": [
+            "class Box<T>{}",
+            "type Wrap<T> = Box<T>;",
+            "function read(input: Box<Box<int32>> | Box<string>): boolean { return is<Wrap<Box<int32>>>(input); }",
+            "export function run(): boolean {",
+            "const input = new Box<Box<int32>>();",
+            "return read(input);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}],
+          "cuts": ["depth", "nodes"]
         }
       ]
     },
@@ -147,6 +189,20 @@
           "refused": [
             { "code": "ACCESS01", "at": "state", "start": 122, "end": 127, "related": [{ "at": "value:mut<boolean>", "start": 16, "end": 34 }] }
           ]
+        },
+        {
+          "name": "the-argument-is-changed-once",
+          "library": true,
+          "source": [
+            "function change(value: mut<int32>): int32 { value += 1; return value; }",
+            "export function run(): int32 {",
+            "    let n: int32 = 7;",
+            "    if (is<int32>(change(n))) return n;",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
         }
       ]
     }

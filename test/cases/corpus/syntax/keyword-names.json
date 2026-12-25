@@ -18,6 +18,18 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "type-and-as-ordinary-names-result",
+          "library": true,
+          "source": [
+            "type type = boolean;",
+            "function check(type: type): type { return type; }",
+            "function as(as: boolean): boolean { return as; }",
+            "export function run(): int32 { return as(check(true)) ? 7 : 9; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -47,6 +59,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type } from \"./words\";",
+                "export function run(): int32 { return type(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     },
@@ -76,6 +117,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-type",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type type } from \"./words\";",
+                "export function run(): int32 { const value: type = true; return value ? 5 : 0; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -105,6 +175,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type as } from \"./words\";",
+                "export function run(): int32 { const value: as = 7; return value; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -134,6 +233,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-as-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type as as } from \"./words\";",
+                "export function run(): int32 { return as(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     },
@@ -163,6 +291,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-as-t",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type as T } from \"./words\";",
+                "export function run(): int32 { return T(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     },
@@ -192,6 +349,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-as-as-t",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type as as T } from \"./words\";",
+                "export function run(): int32 { const value: T = 7; return value; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -221,6 +407,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-as-as-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type as as as } from \"./words\";",
+                "export function run(): int32 { const value: as = 7; return value; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -250,6 +465,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-type-type-as-t",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { type type as T } from \"./words\";",
+                "export function run(): int32 { const value: T = true; return value ? 5 : 0; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -279,6 +523,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-as-as-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { as as as } from \"./words\";",
+                "export function run(): int32 { return as(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 11}]
         }
       ]
     },
@@ -308,6 +581,35 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "call-with-from",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { from } from \"./words\";",
+                "export function run(): int32 { return from(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 13}]
         }
       ]
     },
@@ -337,6 +639,43 @@
           ],
           "roots": [["app", "main"]],
           "accepted": true
+        },
+        {
+          "name": "words-reexported-observable",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { from as getFrom } from \"./re.js\";",
+                "import { value as getValue } from \"./re.js\";",
+                "export function run(): boolean { return getFrom() && !getValue(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "re",
+              "logical": "re.ts",
+              "path": "src/re.ts",
+              "text": [
+                "export { type as from } from \"./words.js\";",
+                "export { as as value } from \"./words.js\";"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export function type(): boolean { return true; } export function as(): boolean { return false; }"
+            }
+          ],
+          "roots": [["app", "entry"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },

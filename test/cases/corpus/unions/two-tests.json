@@ -562,6 +562,28 @@
           "name": "both-edges-two-test-conjunction-112",
           "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(y!==null))return 0;return y;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "two-test-presence-conjunction-disjunction",
+          "library": true,
+          "source": [
+            "function chooseAnd(x: int32 | null, y: int32 | null): int32 { if (x !== null && !(y !== null)) return x; return 0; }",
+            "function chooseOr(x: int32 | null, y: int32 | null): int32 { if (x !== null || !(y !== null)) return 0; return y; }",
+            "export function run(xPresent: boolean, yPresent: boolean): int32 {",
+            "let x: int32 | null = null;",
+            "if (xPresent) { x = 10; }",
+            "let y: int32 | null = null;",
+            "if (yPresent) { y = 20; }",
+            "return chooseAnd(x, y) + chooseOr(x, y);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [false, false], "gives": 0},
+            {"call": "run", "with": [true, false], "gives": 10},
+            {"call": "run", "with": [false, true], "gives": 20},
+            {"call": "run", "with": [true, true], "gives": 0}
+          ]
         }
       ]
     }

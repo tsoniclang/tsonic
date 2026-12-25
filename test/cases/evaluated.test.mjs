@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "failure/cleanup:record-each-path-in-the-hook",
         "closures/callback-storage-substitutions:pass-a-counter-through-both-callbacks",
         "concurrency/traversal:observe-each-part-of-the-library",
         "concurrency/atomic-domains:atomics-through-parameters",
@@ -221,6 +222,7 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "syntax/statement-operands:await-a-value-from-a-generator",
         "functions/arguments-on-entry",
         "arrays/element-lifetimes:elements-release-failures",
         "closures/callback-storage-substitutions:pass-a-task-through-both-callbacks",
@@ -293,7 +295,7 @@ const left = [
         "loans/kept-inputs:across-wait-independent",
         "loans/kept-inputs:stored-before-wait-independent",
     ]],
-    ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
+    ["A pattern is matched only at run time.", ["patterns/literals", "patterns/members", "patterns/results", "patterns/splits-and-groups"]],
     ["`code` makes a function only for the program.", [
         "generics/constructor-bounds:in-a-text",
         "ast/json",

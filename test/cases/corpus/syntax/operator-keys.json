@@ -13,6 +13,22 @@
             "export function main():void{new Cell()+0;}"
           ],
           "accepted": true
+        },
+        {
+          "name": "call-the-formatted-operator",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    value: int32;",
+            "    constructor(n: int32) { this.value = n; }",
+            "    static [ /* before */ operators /* gap */ . /* dot */ add](left: Cell, right: uint8): int32 {",
+            "        return left.value - int32(right);",
+            "    }",
+            "}",
+            "export function run(): int32 { return new Cell(8) + 3; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },

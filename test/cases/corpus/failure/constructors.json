@@ -73,6 +73,17 @@
           "refused": [
             {"code":"FIELD01","at":"return;","start":55,"end":62,"related":[{"at":"x","start":19,"end":20}]}
           ]
+        },
+        {
+          "name": "readonly-field-once-each-path",
+          "library": true,
+          "source": [
+            "function set(q: boolean): int32 { if (q) { throw new Error(\"fail\"); } return 1; }",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { this.x = set(q); } catch (e) { this.x = 2; } } }",
+            "export function run(q: boolean): int32 { const a = new Q(q); return a.x; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [false], "gives": 1}, {"call": "run", "with": [true], "gives": 2}]
         }
       ]
     },
@@ -135,6 +146,16 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "new-object-return-finalizer-complete",
+          "library": true,
+          "source": [
+            "class Q { readonly x: int32; constructor(q: boolean) { try { if (q) return; throw new Error(\"a\"); } finally { this.x = 1; } } }",
+            "export function run(q: boolean): int32 { const a = new Q(q); return a.x; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "throws": "a"}]
         }
       ]
     }

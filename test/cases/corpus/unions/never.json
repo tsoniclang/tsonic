@@ -14,6 +14,22 @@
           "refused": [
             { "code": "CALL06", "at": "accept(fail())", "start": 89, "end": 103, "related": [{ "at": "T", "start": 52, "end": 53 }] }
           ]
+        },
+        {
+          "name": "infer-never-without-evaluating-an-abrupt-operand",
+          "library": true,
+          "source": [
+            "class Box<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function fail(): never { throw new Error(\"called\"); }",
+            "function accept<T>(item: Box<T>): int32 { return item.n; }",
+            "function receive<T>(item: () => T): int32 { return 1; }",
+            "export function run(): int32 {",
+            "    const item = new Box<never>(3);",
+            "    return accept(item) + accept<never>(item) + receive(fail);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -70,6 +86,18 @@
           "source": "export function f(stop: () => never): boolean { stop(); }",
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "a-throwing-bound-does-not-fall-through",
+          "library": true,
+          "source": [
+            "interface Stop { stop(): never; }",
+            "class Halt implements Stop { stop(): never { throw new Error(\"end\"); } }",
+            "function stop<S extends Stop>(s: S): boolean { s.stop(); }",
+            "export function run(): boolean { return stop(new Halt()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "end"}]
         }
       ]
     }

@@ -157,7 +157,8 @@
             "export function run(): uint32 { return a + b + c; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 137109}]
         },
         {
           "name": "two-characters",

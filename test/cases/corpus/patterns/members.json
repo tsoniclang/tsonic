@@ -25,7 +25,8 @@
           "name": "copied-by-itself",
           "source": "export function run(t: string): boolean { const r = /a/; const s = r; return r.test(t) && s.test(t); }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["a"], "gives": true}, {"call": "run", "with": ["b"], "gives": false}]
         },
         {
           "name": "a-constant-of-the-module",
@@ -133,6 +134,19 @@
           "source": "class Match { x: int32; constructor() { this.x = 1; } }\nexport function run(): int32 { return new Match().x; }",
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "read-both-the-number-and-the-name",
+          "library": true,
+          "source": [
+            "export function run(t: string): string {",
+            "    const m = /(?<y>a)/.find(t);",
+            "    if (m === null) return \"none\";",
+            "    return (m.group(1) ?? \"-\") + (m.group(\"y\") ?? \"-\");",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["a"], "gives": "aa"}, {"call": "run", "with": ["b"], "gives": "none"}]
         }
       ]
     },
@@ -143,7 +157,8 @@
           "name": "split",
           "source": "export function run(t: string): uint32 { return t.split(/,\\s*/).count + t.split(\"a\").count; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["a, b"], "gives": 4}]
         },
         {
           "name": "replace-by-a-text",
