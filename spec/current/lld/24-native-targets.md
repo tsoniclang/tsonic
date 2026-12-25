@@ -42,6 +42,8 @@ All of them are core and no interface: a backend in this repository family impor
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
 
+For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
+
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
 
 | Edge, from what is reached to who reaches it | |
@@ -49,7 +51,7 @@ All of them are core and no interface: a backend in this repository family impor
 | a call of a known function | the function → the body with the call |
 | a release in a list of the body that is not plain | the release of the type → the body |
 | in a body that waits: a result that nobody received, an item that nobody took | the release of its type → the body |
-| an operation of a list or a map that releases elements | the release of the type of the list → the body |
+| an operation of a list or a map that releases elements | the release of the element type or mapped value type → the body |
 | a call of an external function | the function → the body |
 | an external function that takes an owned input | the release of the type of the input → the function |
 | an arrow, and a declared function that becomes a value | its body → the value of its type |
