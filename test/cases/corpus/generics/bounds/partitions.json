@@ -1,0 +1,461 @@
+{
+  "rules": [
+    {
+      "rule": "root alternatives partition by identity after normalization, not numeric similarity",
+      "cases": [
+        {
+          "name": "root-alternatives-partition-by-identity-1",
+          "source": [
+            "type Either = int32|boolean|int32;",
+            "        function classify(x:int32|boolean|float64):float64{",
+            "            if(is<boolean|Either>(x)) return 0;",
+            "            return x;",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "root-alternatives-partition-by-identity-2",
+          "source": [
+            "type Either = int32|boolean|int32;",
+            "        function classify(x:int32|boolean|float64):float64{",
+            "            if(is<boolean>(x)) return 0;",
+            "            return x;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY02", "at": "x", "start": 155, "end": 156, "related": [{ "at": "float64", "start": 86, "end": 93 }] }]
+        },
+        {
+          "name": "alternatives-with-equal-numbers",
+          "source": [
+            "type Either=int32|boolean|int32;",
+            "function classify(x:int32|boolean|float64):float64{if(is<boolean|Either>(x))return -1;return x;}",
+            "export function whole(x:int32):float64{return classify(x);}",
+            "export function fraction(x:float64):float64{return classify(x);}",
+            "export function truth(x:boolean):float64{return classify(x);}"
+          ],
+          "library": true,
+          "accepted": ["whole", "fraction", "truth"],
+          "calls": [
+            { "call": "whole", "with": [3], "gives": -1 },
+            { "call": "fraction", "with": [3], "gives": 3 },
+            { "call": "truth", "with": [true], "gives": -1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a nominal argument union is not distributed and a redundant discriminator keeps its one source call",
+      "cases": [
+        {
+          "name": "nominal-argument-union-not-distributed-1",
+          "source": [
+            "class Box<T>{}",
+            "        function make():Box<int32>{return new Box<int32>();}",
+            "        export function choose():boolean{if(is<Box<int32|string>>(make()))return false;else return true;}export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [{ "call": "choose", "gives": true }]
+        },
+        {
+          "name": "nominal-argument-union-not-distributed-2",
+          "source": [
+            "class Box<T>{}",
+            "        function make():Box<int32>{return new Box<int32>();}",
+            "        export function choose():boolean{if(is<Box<int32>>(make()))return false;else return true;}export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [{ "call": "choose", "gives": false }]
+        },
+        {
+          "name": "nominal-argument-union-not-distributed-3",
+          "source": "function certain(x:int32):boolean{if(is<int32>(x))return true;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "nominal-argument-union-not-distributed-4",
+          "source": "function next():int32|null{return 1;}function f():int32{if(next()!==null)return next();return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "next()", "start": 80, "end": 86, "related": [{ "at": "int32", "start": 50, "end": 55 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a template retains possible overlap and removes only arms certainly matched",
+      "cases": [
+        {
+          "name": "template-retains-possible-overlap-removes-1",
+          "source": "function project<T>(value:T|int32):int32{if(is<T>(value))return 0;return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "template-retains-possible-overlap-removes-2",
+          "source": "function project<T>(value:T|int32):int32{if(is<string>(value))return 0;return value;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY04", "at": "value", "start": 78, "end": 83, "related": [{ "at": "value:T|int32", "start": 20, "end": 33 }] }
+          ]
+        },
+        {
+          "name": "template-retains-possible-overlap-removes-3",
+          "source": "class Box<T>{} function test<T>(x:Box<T>):void{if(is<Box<int32>>(x))return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "instances-of-an-open-test",
+          "source": [
+            "function project<T>(value:T|int32):int32{if(is<T>(value))return 0;return value;}",
+            "export function same(value:int32):int32{return project<int32>(value);}",
+            "export function other(value:int32):int32{return project<string>(value);}"
+          ],
+          "library": true,
+          "accepted": ["same", "other"],
+          "calls": [
+            { "call": "same", "with": [5], "gives": 0 },
+            { "call": "other", "with": [5], "gives": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "null, undefined and negation establish both edges by binding, even across shadowing and joins",
+      "cases": [
+        {
+          "name": "null-undefined-negation-establish-both-1",
+          "source": "export function get(value:int32|undefined|null):int32{if(value===null)return 0;return value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["get", "main"],
+          "calls": [
+            { "call": "get", "with": [null], "gives": 0 },
+            { "call": "get", "with": [4], "gives": 4 }
+          ]
+        },
+        {
+          "name": "null-undefined-negation-establish-both-2",
+          "source": "export function get(value:int32|undefined|null):int32{if(undefined===value)return 0;return value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["get", "main"],
+          "calls": [
+            { "call": "get", "with": [null], "gives": 0 },
+            { "call": "get", "with": [4], "gives": 4 }
+          ]
+        },
+        {
+          "name": "null-undefined-negation-establish-both-3",
+          "source": "export function get(value:int32|undefined|null):int32{if(!((value!==undefined)))return 0;return value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["get", "main"],
+          "calls": [
+            { "call": "get", "with": [null], "gives": 0 },
+            { "call": "get", "with": [4], "gives": 4 }
+          ]
+        },
+        {
+          "name": "null-undefined-negation-establish-both-4",
+          "source": [
+            "export function get(input:int32|null,flag:boolean):int32{",
+            "        let value=input;",
+            "        if(value===null)return 0;",
+            "        {const value=true; if(value){}}",
+            "        if(flag){value=null;return 0;}",
+            "        return value;",
+            "    }export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["get", "main"],
+          "calls": [
+            { "call": "get", "with": [4, false], "gives": 4 },
+            { "call": "get", "with": [4, true], "gives": 0 }
+          ]
+        },
+        {
+          "name": "null-undefined-negation-establish-both-5",
+          "source": [
+            "function get(input:int32|null,flag:boolean):int32{",
+            "        let value=input;",
+            "        if(value===null)return 0;",
+            "        {const value=true; if(value){}}",
+            "        if(flag){value=null;}",
+            "        return value;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY02", "at": "value", "start": 195, "end": 200, "related": [{ "at": "int32", "start": 44, "end": 49 }] }]
+        },
+        {
+          "name": "null-undefined-negation-establish-both-6",
+          "source": [
+            "function get(input:int32|null,flag:boolean):int32{",
+            "        let value=input;",
+            "        if(value===null)return 0;",
+            "        {const value:int32|null=null;return value;}",
+            "        if(flag){value=null;return 0;}",
+            "        return value;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY02", "at": "value", "start": 154, "end": 159, "related": [{ "at": "int32", "start": 44, "end": 49 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a normal join unions the remaining arms, not the whole declared universe",
+      "cases": [
+        {
+          "name": "normal-join-unions-remaining-arms-1",
+          "source": [
+            "function keep(x:int32|boolean|string, flag:boolean):int32|boolean{",
+            "        if(flag){if(!is<int32>(x))return false;}",
+            "        else {if(!is<boolean>(x)) return false;}",
+            "        return x;",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "normal-join-unions-remaining-arms-2",
+          "source": [
+            "function keep(x:int32|boolean|string, flag:boolean):int32|boolean{",
+            "        if(flag){if(!is<int32>(x))return false;}",
+            "        else {if(is<boolean>(x)) return false;}",
+            "        return x;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "x", "start": 179, "end": 180, "related": [{ "at": "int32|boolean", "start": 52, "end": 65 }] }
+          ]
+        },
+        {
+          "name": "normal-join-remaining-arms",
+          "library": true,
+          "source": [
+            "function keep(x:int32|boolean|string, flag:boolean):int32|boolean{",
+            "    if(flag){if(!is<int32>(x))return false;}",
+            "    else {if(!is<boolean>(x)) return false;}",
+            "    return x;",
+            "}",
+            "export function run(x:int32, flag:boolean):int32{",
+            "    let r = keep(x, flag);",
+            "    if(is<int32>(r)){return r;}",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, true], "gives": 3}, {"call": "run", "with": [4, false], "gives": -1}]
+        }
+      ]
+    },
+    {
+      "rule": "exclusive access distinguishes a case payload from the entire union, and replacement kills the fact",
+      "cases": [
+        {
+          "name": "exclusive-access-distinguishes-case-payload-1",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "    function reset(x:mut<int32|null>):void{x=null;}",
+            "    function update(x:mut<int32|null>):int32{",
+            "        if(x!==null){increment((x));reset(x);return 0;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-2",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "    function reset(x:mut<int32|null>):void{x=null;}",
+            "    function update(x:mut<int32|null>):int32{",
+            "        if(x!==null){increment((x));return x;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-3",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "    function reset(x:mut<int32|null>):void{x=null;}",
+            "    function update(x:mut<int32|null>):int32{",
+            "        if(x!==null){increment((x));reset(x);return x;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY02", "at": "x", "start": 195, "end": 196, "related": [{ "at": "int32", "start": 136, "end": 141 }] }]
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-4",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "    function reset(x:mut<int32|null>):void{x=null;}",
+            "    function update(x:mut<int32|null>):int32{",
+            "        if(x!==null){reset(x);increment(x);return 0;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "x", "start": 183, "end": 184, "related": [{ "at": "x:mut<int32>", "start": 19, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-5",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "    function reset(x:mut<int32|null>):void{x=null;}",
+            "    function update(x:mut<int32|null>):int32{",
+            "        if(x!==null){x=null;increment(x);return 0;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "x", "start": 181, "end": 182, "related": [{ "at": "x:mut<int32>", "start": 19, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-6",
+          "source": [
+            "function increment(x:mut<int32|string>):void{x=1;}",
+            "    function reset(x:mut<int32|string|null>):void{x=null;}",
+            "    function update(x:mut<int32|string|null>):int32|string{",
+            "        if(x!==null){increment((x));reset(x);return 0;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS02", "at": "(x)", "start": 201, "end": 204, "related": [{ "at": "x:mut<int32|string>", "start": 19, "end": 38 }] }
+          ]
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-7",
+          "source": "function replace(x:mut<null>):void{}function f(x:mut<int32|null>):void{if(x===null)replace(x);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS02", "at": "x", "start": 91, "end": 92, "related": [{ "at": "x:mut<null>", "start": 17, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "exclusive-access-distinguishes-case-payload-8",
+          "source": "function both(a:mut<int32>,b:mut<int32|null>):void{}function f(x:mut<int32|null>):void{if(x!==null)both(x,x);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 106, "end": 107, "related": [{ "at": "x", "start": 104, "end": 105 }] }]
+        },
+        {
+          "name": "payload-and-whole-union",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "function reset(x:mut<int32|null>):void{x=null;}",
+            "export function run(start:int32|null,clear:boolean):int32{let x:int32|null=start;if(x!==null){increment((x));if(clear)reset(x);}return x??-1;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [4, false], "gives": 5 },
+            { "call": "run", "with": [4, true], "gives": -1 },
+            { "call": "run", "with": [null, false], "gives": -1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a second argument sees an earlier grant but a call on an unrelated place cannot invalidate a fact",
+      "cases": [
+        {
+          "name": "second-argument-sees-earlier-grant-1",
+          "source": "function reset(n:mut<int32|null>):boolean{n=null;return true;}function take(a:boolean,b:int32):void{}function f(x:mut<int32|null>,y:mut<int32|null>):void{if(x!==null)take(reset(y),x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "second-argument-sees-earlier-grant-2",
+          "source": "function reset(n:mut<int32|null>):boolean{n=null;return true;}function take(a:boolean,b:int32):void{}function f(x:mut<int32|null>,y:mut<int32|null>):void{if(x!==null)take(reset(x),x);}export function main(): void {}",
+          "refused": [{ "code": "CALL03", "at": "x", "start": 180, "end": 181, "related": [{ "at": "b:int32", "start": 86, "end": 93 }] }]
+        },
+        {
+          "name": "second-argument-sees-grant",
+          "library": true,
+          "source": [
+            "function reset(n:mut<int32|null>):boolean{n=null;return true;}",
+            "function take(a:boolean,b:int32):int32{if(a){return b;}return -1;}",
+            "function f(x:mut<int32|null>,y:mut<int32|null>):int32{",
+            "    if(x!==null){return take(reset(y),x);}",
+            "    return -1;",
+            "}",
+            "export function run(value:int32):int32{",
+            "    let a:int32|null=value;",
+            "    let b:int32|null=10;",
+            "    let r:int32=f(a,b);",
+            "    if(b===null){return r;}",
+            "    return -2;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}, {"call": "run", "with": [8], "gives": 8}]
+        }
+      ]
+    },
+    {
+      "rule": "a narrowed constant union is not a scalar constant owner even when its initializer was a scalar",
+      "cases": [
+        {
+          "name": "narrowed-constant-union-not-scalar-1",
+          "source": "function f():void{const x:int32|null=null;if(x!==null){if (x+1===2) return;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "narrowed-constant-union-not-scalar-2",
+          "source": "function f():void{const x:int32|null=null;if(x!==null){const copy=x; if(copy+1===2)return;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "narrowed-constant-union-not-scalar-3",
+          "source": "function f():void{const x:int32|null=null;if(x!==null){1<<uint32(x);}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "narrowed-constant-union-not-scalar-4",
+          "source": "function f():void{const x:uint32|null=32;if(x!==null){1<<x;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "narrowed-constant-union-not-scalar-5",
+          "source": "function f():void{const x:uint32=32;if(x!==null){1<<x;}}export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "x", "start": 52, "end": 53, "related": [{ "at": "1", "start": 49, "end": 50 }] }]
+        },
+        {
+          "name": "narrowed-constant-union-scalar-initializer",
+          "library": true,
+          "source": [
+            "function calc(flag:boolean):int32{",
+            "    if(flag){",
+            "        const x:int32|null=3;",
+            "        if(x!==null){return x+1;}",
+            "    } else {",
+            "        const x:int32|null=5;",
+            "        if(x!==null){return x+1;}",
+            "    }",
+            "    return -1;",
+            "}",
+            "export function run(flag:boolean):int32{return calc(flag);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 4}, {"call": "run", "with": [false], "gives": 6}]
+        }
+      ]
+    },
+    {
+      "rule": "all cuts through a real partition, access and join withhold the entire program",
+      "noRuntime": "At an insufficient allowance the checker must stop inside the partition, access or join before publishing a program.",
+      "cases": [
+        {
+          "name": "all-cuts-through-real-partition",
+          "source": [
+            "function increment(x:mut<int32>):void{x+=1;}",
+            "    function reset(x:mut<int32|null>):void{x=null;}",
+            "    function update(x:mut<int32|null>):int32{",
+            "        if(x!==null){increment((x));reset(x);return 0;}",
+            "        return 1;",
+            "    }export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

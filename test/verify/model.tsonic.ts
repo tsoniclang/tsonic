@@ -1,14 +1,14 @@
-import { Id } from "../../src/base/id.js";
-import { IdList } from "../../src/base/id-list.js";
-import { Units } from "../../src/base/units.js";
-import { BuiltInTarget, type Target } from "../../src/core/call.js";
-import { builtLock } from "../../src/types/operations.js";
-import type { ConstantId } from "../../src/core/constant.js";
-import { type BodyForm, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
-import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/key.js";
-import { Field } from "../../src/core/layout.js";
-import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/origin.js";
-import { Slot, type SlotId } from "../../src/core/slot.js";
+import { Id } from "../../src/base/identity/id.js";
+import { IdList } from "../../src/base/identity/list.js";
+import { Units } from "../../src/base/text/units.js";
+import { BuiltInTarget, type Target } from "../../src/core/operations/call.js";
+import { builtLock } from "../../src/types/builtins/operations.js";
+import type { ConstantId } from "../../src/core/storage/constant.js";
+import { type BodyForm, ordinaryForm, sequenceForm, taskForm } from "../../src/core/bodies/function.js";
+import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/storage/key.js";
+import { Field } from "../../src/core/storage/layout.js";
+import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/storage/origin.js";
+import { Slot, type SlotId } from "../../src/core/storage/slot.js";
 import { Location, type SourceIndex } from "../../src/diagnostics/location.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../src/platform/list.js";
@@ -16,11 +16,11 @@ import { SourceText } from "../../src/platform/text.js";
 import { Position } from "../../src/source/position.js";
 import { ModuleKey, SourcePaths, UnitSource } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
-import type { Node } from "../../src/syntax/node.js";
+import type { Node } from "../../src/syntax/nodes/node.js";
 import { type Input, mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId,
-    type TypeRow } from "../../src/types/type-rows.js";
+    type TypeRow } from "../../src/types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence, LoanPosition,
-    OriginPromise, Placing } from "../../src/verify/evidence.js";
+    OriginPromise, Placing } from "../../src/verify/state/evidence.js";
 
 // What a test says about its types: their fields and loans, and what a signature promises.
 // Bodies from plain numbers. The operation in row n has node n. The closing brace of a scope is at closings + n, the name
@@ -188,6 +188,7 @@ export class Answers implements Evidence, SourceIndex {
     replaces(target: Target, input: uint32): boolean { return true; }
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return this.bodyForm; }
+    isNever(type: TypeId): boolean { return false; }
     settles(type: TypeId): boolean { return true; }
     // Even external operations can fail, and those from ten on are tied to their thread.
     mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
@@ -277,7 +278,7 @@ export class Answers implements Evidence, SourceIndex {
 
     inputCount(type: TypeId): uint32 { return 0; }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
-    parameter(body: BodyId | ExternalId, position: uint32): Span { return this.span(at(names + position)); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span | null { return this.span(at(names + position)); }
     named(body: InstanceId): Span { return this.span(at(names)); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     index(constant: ConstantId): uint32 | null { return constant.position; }

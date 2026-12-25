@@ -26,30 +26,21 @@
         },
         {
           "name": "an-empty-rest",
-          "source": [
-            "function make(): int32[] { return [1, 2]; }",
-            "export function run(): uint32 { const [a, b, ...others] = make(); return others.count; }"
-          ],
+          "source": ["function make(): int32[] { return [1, 2]; }", "export function run(): uint32 { const [a, b, ...others] = make(); return others.count; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 0 }]
         },
         {
           "name": "a-new-list-that-is-too-short",
-          "source": [
-            "function make(): int32[] { return [1]; }",
-            "export function run(): int32 { const [a, b] = make(); return a + b; }"
-          ],
+          "source": ["function make(): int32[] { return [1]; }", "export function run(): int32 { const [a, b] = make(); return a + b; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "throws": "The index is out of range" }]
         },
         {
           "name": "a-default-of-a-new-list",
-          "source": [
-            "function make(): int32[] { return [1]; }",
-            "export function run(): int32 { const [a, b = a + 8] = make(); return a * 10 + b; }"
-          ],
+          "source": ["function make(): int32[] { return [1]; }", "export function run(): int32 { const [a, b = a + 8] = make(); return a * 10 + b; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 19 }]
@@ -77,10 +68,7 @@
         },
         {
           "name": "a-lent-list-that-is-too-short",
-          "source": [
-            "function f(l: int32[]): int32 { const [a, b] = l; return a + b; }",
-            "export function run(): int32 { return f([1]); }"
-          ],
+          "source": ["function f(l: int32[]): int32 { const [a, b] = l; return a + b; }", "export function run(): int32 { return f([1]); }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "throws": "The index is out of range" }]
@@ -97,10 +85,7 @@
         },
         {
           "name": "an-array-that-is-lent",
-          "source": [
-            "function f(l: int32[3]): int32 { const [a, , c] = l; return a * 10 + c; }",
-            "export function run(): int32 { return f([1, 2, 3]); }"
-          ],
+          "source": ["function f(l: int32[3]): int32 { const [a, , c] = l; return a * 10 + c; }", "export function run(): int32 { return f([1, 2, 3]); }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 13 }]
@@ -128,40 +113,25 @@
         },
         {
           "name": "more-names-than-elements",
-          "source": [
-            "export function run(l: int32[2]): int32 { const [a, b, c] = l; return a; }"
-          ],
+          "source": ["export function run(l: int32[2]): int32 { const [a, b, c] = l; return a; }"],
           "library": true,
-          "refused": [
-            { "code": "INDEX01", "at": "c", "start": 55, "end": 56, "related": [{ "at": "l", "start": 60, "end": 61 }] }
-          ]
+          "refused": [{"code": "INDEX01", "at": "c", "start": 55, "end": 56, "related": [{"at": "l", "start": 60, "end": 61}]}]
         },
         {
           "name": "more-names-than-elements-of-a-new-array",
-          "source": [
-            "function make(): int32[2] { return [1, 2]; }",
-            "export function run(): int32 { const [a, b, c] = make(); return a; }"
-          ],
+          "source": ["function make(): int32[2] { return [1, 2]; }", "export function run(): int32 { const [a, b, c] = make(); return a; }"],
           "library": true,
-          "refused": [
-            { "code": "INDEX01", "at": "c", "start": 89, "end": 90, "related": [{ "at": "make()", "start": 94, "end": 100 }] }
-          ]
+          "refused": [{"code": "INDEX01", "at": "c", "start": 89, "end": 90, "related": [{"at": "make()", "start": 94, "end": 100}]}]
         },
         {
           "name": "a-default-of-an-array",
-          "source": [
-            "export function run(l: int32[2]): int32 { const [a, b = 1] = l; return a; }"
-          ],
+          "source": ["export function run(l: int32[2]): int32 { const [a, b = 1] = l; return a; }"],
           "library": true,
-          "refused": [
-            { "code": "PATTERN02", "at": "1", "start": 56, "end": 57, "related": [] }
-          ]
+          "refused": [{"code": "PATTERN02", "at": "1", "start": 56, "end": 57, "related": []}]
         },
         {
           "name": "values-opposite-names",
-          "source": [
-            "export function run(): int32 { const [a, b, [c, { d }]] = [1, \"ok\", [2, { d: 3 }]]; return b === \"ok\" ? a * 100 + c * 10 + d : 0; }"
-          ],
+          "source": ["export function run(): int32 { const [a, b, [c, { d }]] = [1, \"ok\", [2, { d: 3 }]]; return b === \"ok\" ? a * 100 + c * 10 + d : 0; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 123 }]
@@ -179,28 +149,20 @@
         },
         {
           "name": "different-numbers-of-values",
-          "source": [
-            "export function run(): int32 { const [a, b] = [1, 2, 3]; return a + b; }"
-          ],
+          "source": ["export function run(): int32 { const [a, b] = [1, 2, 3]; return a + b; }"],
           "library": true,
-          "refused": [
-            { "code": "PATTERN01", "at": "[a, b]", "start": 37, "end": 43, "related": [{ "at": "[1, 2, 3]", "start": 46, "end": 55 }] }
-          ]
+          "refused": [{"code": "PATTERN01", "at": "[a, b]", "start": 37, "end": 43, "related": [{"at": "[1, 2, 3]", "start": 46, "end": 55}]}]
         },
         {
           "name": "a-written-type-of-a-list",
-          "source": [
-            "export function run(): int32 { const [a, ...others]: int32[] = [1, 2, 3]; return others[1] * 10 + a; }"
-          ],
+          "source": ["export function run(): int32 { const [a, ...others]: int32[] = [1, 2, 3]; return others[1] * 10 + a; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 31 }]
         },
         {
           "name": "let-of-values",
-          "source": [
-            "export function run(): int32 { let [a, b] = [1, 2]; a = b * 10; return a + b; }"
-          ],
+          "source": ["export function run(): int32 { let [a, b] = [1, 2]; a = b * 10; return a + b; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 22 }]
@@ -235,33 +197,21 @@
       "cases": [
         {
           "name": "a-name-of-the-pattern-on-the-right",
-          "source": [
-            "export function run(): int32 { const [a, b] = [1, a + 1]; return b; }"
-          ],
+          "source": ["export function run(): int32 { const [a, b] = [1, a + 1]; return b; }"],
           "library": true,
-          "refused": [
-            { "code": "LOCAL01", "at": "a", "start": 50, "end": 51, "related": [{ "at": "a", "start": 38, "end": 39 }] }
-          ]
+          "refused": [{"code": "LOCAL01", "at": "a", "start": 50, "end": 51, "related": [{"at": "a", "start": 38, "end": 39}]}]
         },
         {
           "name": "a-name-of-the-pattern-and-one-outside",
-          "source": [
-            "export function run(): int32 { const a = 5; { const [a, b] = [1, a + 1]; return b; } }"
-          ],
+          "source": ["export function run(): int32 { const a = 5; { const [a, b] = [1, a + 1]; return b; } }"],
           "library": true,
-          "refused": [
-            { "code": "LOCAL01", "at": "a", "start": 65, "end": 66, "related": [{ "at": "a", "start": 53, "end": 54 }] }
-          ]
+          "refused": [{"code": "LOCAL01", "at": "a", "start": 65, "end": 66, "related": [{"at": "a", "start": 53, "end": 54}]}]
         },
         {
           "name": "a-name-of-a-nested-pattern-on-the-right",
-          "source": [
-            "export function run(): int32 { const [[a], b] = [[1], a + 1]; return b; }"
-          ],
+          "source": ["export function run(): int32 { const [[a], b] = [[1], a + 1]; return b; }"],
           "library": true,
-          "refused": [
-            { "code": "LOCAL01", "at": "a", "start": 54, "end": 55, "related": [{ "at": "a", "start": 39, "end": 40 }] }
-          ]
+          "refused": [{"code": "LOCAL01", "at": "a", "start": 54, "end": 55, "related": [{"at": "a", "start": 39, "end": 40}]}]
         },
         {
           "name": "defaults-come-after-all-values",
@@ -299,9 +249,7 @@
         },
         {
           "name": "a-default-sees-an-earlier-name",
-          "source": [
-            "export function run(x: int32 | null): int32 { const [a, { b = a + 1 }] = [10, { b: x }]; return b; }"
-          ],
+          "source": ["export function run(x: int32 | null): int32 { const [a, { b = a + 1 }] = [10, { b: x }]; return b; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [null], "gives": 11 }, { "call": "run", "with": [3], "gives": 3 }]
@@ -324,9 +272,7 @@
             "export function run(): int32 { let p = new Box(5); const [a, b] = [p, change(p)]; return a.n * 10 + b; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "p", "start": 202, "end": 203, "related": [{ "at": "p", "start": 192, "end": 193 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "p", "start": 202, "end": 203, "related": [{"at": "p", "start": 192, "end": 193}]}]
         },
         {
           "name": "two-places",
@@ -356,28 +302,20 @@
             "export function run(): int32 { const p = new Box(1); let [q] = [p]; return q.n; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "BODY04", "at": "p", "start": 135, "end": 136, "related": [{ "at": "p", "start": 135, "end": 136 }] }
-          ]
+          "refused": [{"code": "BODY04", "at": "p", "start": 135, "end": 136, "related": [{"at": "p", "start": 135, "end": 136}]}]
         },
         {
           "name": "a-function-that-changes-something",
-          "source": [
-            "export function run(): int32 { let n = 0; let [f, m] = [() => { n += 2; }, 5]; f(); f(); return n + m; }"
-          ],
+          "source": ["export function run(): int32 { let n = 0; let [f, m] = [() => { n += 2; }, 5]; f(); f(); return n + m; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 9 }]
         },
         {
           "name": "a-constant-cannot-hold-a-function-that-changes-something",
-          "source": [
-            "export function run(): int32 { let n = 0; const [f] = [() => { n += 2; }]; f(); return n; }"
-          ],
+          "source": ["export function run(): int32 { let n = 0; const [f] = [() => { n += 2; }]; f(); return n; }"],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "() => { n += 2; }", "start": 55, "end": 72, "related": [{ "at": "() => { n += 2; }", "start": 55, "end": 72 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "() => { n += 2; }", "start": 55, "end": 72, "related": [{"at": "() => { n += 2; }", "start": 55, "end": 72}]}]
         },
         {
           "name": "a-later-value-fails",
@@ -474,29 +412,19 @@
         },
         {
           "name": "a-gap-of-a-known-length",
-          "source": [
-            "export function run(): int32 { const xs: int32[1] = [1]; const [n, , ] = xs; return n; }"
-          ],
+          "source": ["export function run(): int32 { const xs: int32[1] = [1]; const [n, , ] = xs; return n; }"],
           "library": true,
-          "refused": [
-            { "code": "INDEX01", "at": ",", "start": 67, "end": 68, "related": [{ "at": "xs", "start": 73, "end": 75 }] }
-          ]
+          "refused": [{"code": "INDEX01", "at": ",", "start": 67, "end": 68, "related": [{"at": "xs", "start": 73, "end": 75}]}]
         },
         {
           "name": "a-gap-of-a-new-value-of-a-known-length",
-          "source": [
-            "export function run(): int32 { const [n, , ]: int32[1] = [1]; return n; }"
-          ],
+          "source": ["export function run(): int32 { const [n, , ]: int32[1] = [1]; return n; }"],
           "library": true,
-          "refused": [
-            { "code": "INDEX01", "at": ",", "start": 41, "end": 42, "related": [{ "at": "[1]", "start": 57, "end": 60 }] }
-          ]
+          "refused": [{"code": "INDEX01", "at": ",", "start": 41, "end": 42, "related": [{"at": "[1]", "start": 57, "end": 60}]}]
         },
         {
           "name": "a-gap-of-a-list",
-          "source": [
-            "export function run(): int32 { const xs: int32[] = [4]; const [n, , ] = xs; const [m, , ]: int32[] = [5]; return n * 10 + m; }"
-          ],
+          "source": ["export function run(): int32 { const xs: int32[] = [4]; const [n, , ] = xs; const [m, , ]: int32[] = [5]; return n * 10 + m; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 45 }]

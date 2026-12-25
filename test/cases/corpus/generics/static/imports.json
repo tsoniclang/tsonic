@@ -1,0 +1,241 @@
+{
+  "rules": [
+    {
+      "rule": "a renamed re-export supplies the original named constant to an explicit static call slot",
+      "cases": [
+        {
+          "name": "renamed-re-export-supplies-original-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { width as alias } from \"./relay.js\"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+                "export function readNamed():uint32{return named;}",
+                "export function readLiteral():uint32{return literal;}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent as width } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "export const extent:uint32 = 4;"
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readNamed", "readLiteral"],
+          "calls": [
+            { "call": "readNamed", "gives": 4 },
+            { "call": "readLiteral", "gives": 4 }
+          ]
+        },
+        {
+          "name": "renamed-re-export-supplies-original-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "export const extent:uint32 = 4;"
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent as width } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { width as alias } from \"./relay.js\"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}"
+            }
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "an exported int32 constant is rejected at the static argument with the binder related",
+      "cases": [
+        {
+          "name": "exported-int32-constant-rejected-at",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { width as alias } from \"./relay.js\"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent as width } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "export const extent:int32 = 4;"
+            }
+          ],
+          "refused": [
+            { "code": "KIND03", "at": "alias", "start": 62, "end": 67, "related": [{ "at": "N extends comptime<uint32>", "start": 111, "end": 137 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a named constant of another module is a static argument with its value",
+      "cases": [
+        {
+          "name": "foreign-instance-same-named-static",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { width as alias } from \"./relay.js\"; const named=pick<alias>(); const literal=pick<4>(); function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+                "export function readNamed():uint32{return named;}",
+                "export function readLiteral():uint32{return literal;}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent as width } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "export const extent:uint32 = 8;"
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readNamed", "readLiteral"],
+          "calls": [
+            { "call": "readNamed", "gives": 8 },
+            { "call": "readLiteral", "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "evaluated re-exports close aliases and signatures without erasing the supplied value",
+      "cases": [
+        {
+          "name": "evaluated-re-exports-close-aliases-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { extent } from \"./relay.js\";class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Four=Dim<extent>;function input(value:Four):Dim<4>{return value;}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}export const extent:uint32=comptime(identity<uint32>(4));"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "evaluated-re-exports-close-aliases-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}export const extent:uint32=comptime(identity<uint32>(4));"
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { extent } from \"./relay.js\";class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}type Four=Dim<extent>;function input(value:Four):Dim<4>{return value;}export function main(): void {}"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "evaluated-re-exports-close-aliases-run",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { extent } from \"./relay.js\";",
+                "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable { count(): uint32 { return N; } }",
+                "type Four = Dim<extent>;",
+                "function input(value: Four): Dim<4> { return value; }",
+                "export function run(): uint32 { return input(new Dim<extent>()).count(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { extent } from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}export const extent:uint32=comptime(identity<uint32>(4));"
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        }
+      ]
+    }
+  ]
+}

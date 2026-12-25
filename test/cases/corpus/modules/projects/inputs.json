@@ -1,0 +1,468 @@
+{
+  "rules": [
+    {
+      "rule": "canonical composite keys identify the only root, independently of path and input order",
+      "cases": [
+        {
+          "name": "canonical-composite-keys-identify-only-1",
+          "modules": [
+            {
+              "instance": "vendor",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-2",
+          "modules": [
+            {
+              "instance": "vendor",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "roots": [["vendor", "entry"]],
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 9, "end": 13 }]
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "vendor",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "vendor",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            }
+          ],
+          "roots": [["vendor", "entry"]],
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 9, "end": 13 }]
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-5",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "vendor",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "/*"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-6",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "vendor",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "/*"
+            }
+          ],
+          "roots": [["vendor", "entry"]],
+          "refused": [{ "code": "SYN01", "at": "/*", "start": 0, "end": 2 }]
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-7",
+          "modules": [
+            {
+              "instance": "ab",
+              "module": "c",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            },
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "roots": [["a", "bc"]],
+          "accepted": true
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-8",
+          "modules": [
+            {
+              "instance": "ab",
+              "module": "c",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            },
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "roots": [["ab", "c"]],
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 9, "end": 13 }]
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-9",
+          "modules": [
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "ab",
+              "module": "c",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            }
+          ],
+          "roots": [["a", "bc"]],
+          "accepted": true
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-10",
+          "modules": [
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "ab",
+              "module": "c",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function main(): void {}"
+            }
+          ],
+          "roots": [["ab", "c"]],
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 9, "end": 13 }]
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-11",
+          "modules": [
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "ab",
+              "module": "c",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "/*"
+            }
+          ],
+          "roots": [["a", "bc"]],
+          "accepted": true
+        },
+        {
+          "name": "canonical-composite-keys-identify-only-12",
+          "modules": [
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "ab",
+              "module": "c",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "/*"
+            }
+          ],
+          "roots": [["ab", "c"]],
+          "refused": [{ "code": "SYN01", "at": "/*", "start": 0, "end": 2 }]
+        },
+        {
+          "name": "canonical-root-composite-run",
+          "library": true,
+          "modules": [
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function run(x: int32): int32 { return x + 1; }"
+            },
+            {"instance": "ab", "module": "c", "logical": "entry.ts", "path": "src/entry.ts", "text": "/*"}
+          ],
+          "roots": [["a", "bc"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}]
+        }
+      ]
+    },
+    {
+      "rule": "inventory denial precedes decoding, which precedes root lookup and syntax",
+      "noRuntime": "The checker orders inventory, decoding, lookup and syntax failures before there is a program to run.",
+      "cases": [
+        {
+          "name": "inventory-denial-precedes-decoding-which-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "invalid": { "code": "IN04", "field": "key", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "different"
+            }
+          ],
+          "invalid": { "code": "IN04", "field": "key", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "bad",
+              "path": "bad.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "invalid": { "code": "IN04", "field": "key", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-4",
+          "modules": [
+
+          ],
+          "invalid": { "code": "IN06", "field": "root", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-5",
+          "modules": [
+            {
+              "instance": "pkg",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "/*"
+            }
+          ],
+          "invalid": { "code": "IN06", "field": "root", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-6",
+          "modules": [
+            {
+              "instance": "pkg",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "bad",
+              "path": "bad.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "bad.ts" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-7",
+          "modules": [
+            {
+              "instance": "pkg",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "bad",
+              "path": "bad.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "roots": [["pkg", "entry"]],
+          "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "bad.ts" }
+        },
+        {
+          "name": "inventory-denial-precedes-decoding-which-8",
+          "source": [
+            "//�",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a character outside the basic plane in a comment is text, other bytes are refused",
+      "cases": [
+        {
+          "name": "rechecking-mutated-buffers-inventory-does-1",
+          "source": [
+            "// 🪶\r",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "rechecking-mutated-buffers-inventory-does-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "a",
+              "path": "a.ts",
+              "bytes": "/////////////////////////////////////////////////////w=="
+            }
+          ],
+          "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "a.ts" }
+        },
+        {
+          "name": "nonbmp-comment-run",
+          "library": true,
+          "source": [
+            "// 🪶\r",
+            "export function run(x: int32): int32 { return x + 1; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}]
+        }
+      ]
+    },
+    {
+      "rule": "accepted, stopped by a limit and refused are three different outcomes",
+      "noRuntime": "Only the compiler reports which of acceptance, a resource limit and refusal ended the check.",
+      "cases": [
+        {
+          "name": "outcomes-do-not-expose-partial-1",
+          "source": "export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outcomes-do-not-expose-partial-2",
+          "source": "export function main(): void {}",
+          "limits": { "modules": 0 },
+          "limited": { "dimension": "modules", "used": 0, "requested": "1" }
+        },
+        {
+          "name": "outcomes-do-not-expose-partial-3",
+          "source": "",
+          "refused": [{ "code": "ENTRY01", "at": "", "start": 0, "end": 0 }]
+        }
+      ]
+    }
+  ]
+}

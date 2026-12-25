@@ -93,6 +93,22 @@
           ],
           "library": true,
           "refused": [{ "code": "SYN03", "at": "*", "start": 96, "end": 97, "expected": "Expression", "actual": "Star" }]
+        },
+        {
+          "name": "for-of-only-const-name-of-observable",
+          "library": true,
+          "source": [
+            "export function run(n: int32): int32 {",
+            "    let items: int32[] = [n, n + 1, n + 2];",
+            "    let sum: int32 = 0;",
+            "    for (const of of items) {",
+            "        sum = sum + of;",
+            "    }",
+            "    return sum;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 12}, {"call": "run", "with": [10], "gives": 33}]
         }
       ]
     }

@@ -1,0 +1,140 @@
+{
+  "rules": [
+    {
+      "rule": "Parsing reads the entire number. A decimal point and an exponent marker each require digits after them.",
+      "cases": [
+        {
+          "name": "uppercase-exponent-sign",
+          "library": true,
+          "source": [
+            "const result = float64.parse(\"1E+3\");",
+            "export function run(): float64 | null { return result; }"
+          ],
+          "cuts": ["evaluationSteps"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1000}]
+        },
+        {
+          "name": "float-dot-without-fraction",
+          "library": true,
+          "source": [
+            "const result = float64.parse(\"1.\");",
+            "export function run(): float64 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "leading-nondigit-rejected",
+          "library": true,
+          "source": [
+            "const result = int32.parse(\"x\");",
+            "export function run(): int32 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "integer-digits",
+          "library": true,
+          "source": [
+            "const result = int32.parse(\"12\");",
+            "export function run(): int32 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        }
+      ]
+    },
+    {
+      "rule": "A floating point constant has the shortest text that identifies it, with a separate spelling for NaN.",
+      "cases": [
+        {
+          "name": "not-a-number",
+          "library": true,
+          "source": [
+            "const result = `${0.0 / 0.0}`;",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "NaN"}]
+        },
+        {
+          "name": "tiny-value",
+          "library": true,
+          "source": [
+            "const result = `${9.95e-265}`;",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "9.95e-265"}]
+        }
+      ]
+    },
+    {
+      "rule": "A sign and leading zeros do not change the base. A missing exponent, a number outside its range and any suffix give null.",
+      "cases": [
+        {
+          "name": "missing-exponent",
+          "library": true,
+          "source": [
+            "const result = float64.parse(\"1e\");",
+            "export function run(): float64 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": null}
+          ]
+        },
+        {
+          "name": "exponent-too-large",
+          "library": true,
+          "source": [
+            "const result = float64.parse(\"1e999999999999999999999999999999\");",
+            "export function run(): float64 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": null}
+          ]
+        },
+        {
+          "name": "negative-integer",
+          "library": true,
+          "source": [
+            "const result = int32.parse(\"-12\");",
+            "export function run(): int32 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": -12}
+          ]
+        },
+        {
+          "name": "leading-zeros",
+          "library": true,
+          "source": [
+            "const result = int32.parse(\"+001\");",
+            "export function run(): int32 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 1}
+          ]
+        },
+        {
+          "name": "suffix-after-integer",
+          "library": true,
+          "source": [
+            "const result = int32.parse(\"12x\");",
+            "export function run(): int32 | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": null}
+          ]
+        }
+      ]
+    }
+  ]
+}

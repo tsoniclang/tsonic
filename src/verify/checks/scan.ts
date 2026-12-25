@@ -1,0 +1,149 @@
+import { Id } from "../../base/identity/id.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Body } from "../../core/bodies/body.js";
+import type { Build } from "../../core/operations/build.js";
+import { bodyOfTarget, Call } from "../../core/operations/call.js";
+import type { Compute } from "../../core/operations/compute.js";
+import type { Edge } from "../../core/bodies/edge.js";
+import { Fillers } from "../../core/bodies/fillers.js";
+import type { BodyId } from "../../core/storage/key.js";
+import { rootScope, type ScopeId } from "../../core/storage/marks.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import type { Parts } from "../../core/operations/parts.js";
+import { Split } from "../../core/operations/split.js";
+import type { Slot, SlotId } from "../../core/storage/slot.js";
+import type { Transfer } from "../../core/operations/transfer.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Facts } from "../../flow/facts.js";
+import type { Merge } from "../../flow/paths.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type origins, type uint32 } from "../../platform/core.js";
+import type { TypeRow } from "../../types/rows/type-rows.js";
+import { conditionsOf } from "../places/conditions.js";
+import type { Course } from "../effects/course.js";
+import type { Escaped, Summaries } from "../effects/effects.js";
+import { Escapes } from "../effects/escapes.js";
+import type { Evidence } from "../state/evidence.js";
+import { changing, Fallible, owning, uncertain } from "../obligations/fallible.js";
+import { Forward } from "./forward.js";
+import { computeFails } from "../effects/outcome.js";
+import { Ownership } from "./ownership.js";
+import type { Recording } from "../state/recording.js";
+import type { Rule } from "../effects/rule.js";
+import type { State } from "../state/state.js";
+import type { Subject } from "../state/subjects.js";
+import { Suppliers } from "../effects/suppliers.js";
+import type { Departing } from "../effects/waiting.js";
+
+class NoFact implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+// Collects the errors that leave a body in which no release can fail. It needs no facts.
+class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
+    private readonly body: borrow<Body, course>;
+    escapes: origins<Escapes, course>;
+
+    constructor(course: Course) {
+        this.body = course.body;
+        this.escapes = new Escapes(course);
+    }
+
+    skips(operation: OperationId): boolean {
+        const row = this.body.rows.operations.at(operation).operation;
+        if (is<Split>(row)) return !row.fails;
+        return is<Transfer | Build | Parts>(row) || (is<Compute>(row) && !computeFails(row));
+    }
+
+    take(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
+
+    give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
+
+    leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+        if (scope.same(rootScope())) this.escapes.leave(edge);
+        return true;
+    }
+
+    spills(scope: ScopeId | null, operation: OperationId): boolean { return false; }
+
+    record(this: mut<Calls>, recording: Recording): void {}
+
+    arrive(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, protect: OperationId, departing: Departing,
+        reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    resume(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, protect: OperationId, departing: Departing,
+        reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    abandon(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    lose(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    end(key: SlotId): OperationId | null { return null; }
+
+    quit(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    forget(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    enter(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, choice: OperationId, taken: boolean): void {}
+
+    // What a round of a loop has found stays.
+    mark(): uint32 { return 0; }
+    rewind(this: mut<Calls>, mark: uint32): void {}
+
+    merge(this: mut<Calls>, key: SlotId, left: Id<NoFact> | null, right: Id<NoFact> | null): Id<NoFact> | null {
+        return null;
+    }
+}
+
+// The errors that leave the body, with the effects of the course. Every edge counts: that of an operation, and that of a release.
+// So a handler that only a release leads to is walked like any other one. Null if the work is refused.
+export function scan(course: Course, reports: mut<Reports>): Escaped | null {
+    const fillers = new Fillers(course.body.rows);
+    const conditions = conditionsOf(course, fillers, reports);
+    if (conditions === null) return null;
+    const suppliers = new Suppliers(course.body.rows, fillers);
+    const changes = uncertain(course, changing(course.body, course.evidence));
+    if (changes || uncertain(course, owning(course.body))) {
+        let fallible = new Fallible(course, suppliers);
+        if (changes || fallible.any) {
+            let rule = new Ownership(course, fallible, conditions, fillers);
+            let walk = new Forward<Subject, State>(course.body, conditions);
+            rule.begin(walk.facts);
+            return walk.run(course, rule, reports) ? rule.escapes.found : null;
+        }
+    }
+    let calls = new Calls(course);
+    let walk = new Forward<Slot, NoFact>(course.body, conditions);
+    return walk.run(course, calls, reports) ? calls.escapes.found : null;
+}
+
+// Notes what a body names, and whether it releases a value of an open type.
+export function link(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence): void {
+    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+        const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        const callee = is<Call>(row) ? bodyOfTarget(row.target) : null;
+        if (callee !== null) summaries.relies(id, callee);
+    }
+    releases(summaries, id, owning(body), evidence);
+    releases(summaries, id, changing(body, evidence), evidence);
+}
+
+function releases(summaries: mut<Summaries>, id: BodyId, types: IdList<TypeRow>, evidence: Evidence): void {
+    for (let position: uint32 = 0; position < types.count(); position += 1) {
+        const type = types.at(position);
+        const hooks = evidence.hooks(type);
+        for (let next: uint32 = 0; next < hooks.count(); next += 1) summaries.relies(id, hooks.at(next));
+        if (evidence.doubtful(type)) summaries.doubt(id);
+    }
+}

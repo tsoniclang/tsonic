@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { before, test } from "node:test";
+import { test } from "node:test";
 import ts from "typescript";
 import { nameRows } from "../../scripts/letters.mjs";
-import { unicode, version } from "../../scripts/unicode.mjs";
+import { unicode } from "../../scripts/unicode.mjs";
 import { identifierPart, identifierStart } from "../owners/client.mjs";
 
 test("a name has the letters of the pinned TypeScript, whatever Node has", async () => {
@@ -17,13 +17,11 @@ test("a name has the letters of the pinned TypeScript, whatever Node has", async
     assert.equal(await readFile(new URL("../../src/patterns/name-rows.ts", import.meta.url), "utf8"), nameRows());
 });
 
-const other = process.versions.unicode !== version && "this Node has other data";
-let data;
-before(() => { if (!other) data = unicode(); });
+const data = unicode();
 const count = ranges => ranges.reduce((sum, [first, last]) => sum + last - first + 1, 0);
 const all = 0x110000 - 0x800;
 
-test("each character has one category, and at most one script", { skip: other }, () => {
+test("each character has one category, and at most one script", () => {
     const sizes = (names, list) => list.split(" ").reduce((sum, name) => sum + count(data.sets[names.get(name)]), 0);
     assert.equal(sizes(data.categories, "Cc Cf Cn Co Cs Ll Lm Lo Lt Lu Mc Me Mn Nd Nl No Pc Pd Pe Pf Pi Po Ps Sc Sk Sm So Zl Zp Zs"), all);
     // Scripts that are newer than the names have no set.
@@ -40,7 +38,7 @@ test("each character has one category, and at most one script", { skip: other },
     }
 });
 
-test("the characters that `i` makes equal have one representative", { skip: other }, () => {
+test("the characters that `i` makes equal have one representative", () => {
     const folded = new Map(data.folding), classes = Map.groupBy(data.folding, ([, first]) => first);
     for (const [first, rows] of classes) {
         assert.equal(first, Math.min(...rows.map(([code]) => code)));

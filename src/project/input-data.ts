@@ -147,7 +147,7 @@ export class InputLimits {
 
 function lastRow<Row>(rows: mut<List<Row>>): mut<Row, rows> {
     const count = rowCount(rows);
-    if (count === 0) throw new Error("Nothing was added before");
+    if (count === 0) throw new Error("Cannot select the last row of an empty list");
     return editRow(rows, count - 1);
 }
 

@@ -92,10 +92,11 @@ The compiler does not use this type for its own source positions. Its offsets co
 | `m.get(k)` | the value or `null`: a copy if the type of the value is copied by itself, otherwise a loan for reading, `borrow<V \| null>`, that comes from `m` |
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
 | `m.remove(k)` | the value or `null` |
-| `m.count`, `m.clear()`, `m.reserve(n)` | |
+| `m.count`, `m.clear()`, `m.reserve(n)` | the number of entries, remove all entries, ask for room for `n` entries in all |
 | `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair, so `entry` alone is no value: it cannot be passed, stored or shown. |
 | `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
+- `clear` and `reserve` follow the capacity rules of [lists](17-arrays.md). On JavaScript, maps and sets use the storage of the platform. A call of `reserve` evaluates its receiver and its argument in order and does nothing else.
 - **Keys** are texts, whole numbers and `boolean`. Another type is MAP01, also a type parameter: a type of the program as a key needs an interface for equality and a hash. The language defines neither for user types. `float32` and `float64` are no keys.
 - **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
@@ -120,7 +121,7 @@ The compiler does not use this type for its own source positions. Its offsets co
 
 ## 5. How the frontend does it
 
-**One constant for each operation.** `types/operations` has one `BuiltIn` for each operation of a text, a position, a list and a resource. Typing, core, verify, the evaluator and a backend use the same constant. It says
+**One constant for each operation.** `types/builtins/operations` has one `BuiltIn` for each operation of a text, a position, a list and a resource. Typing, core, verify, the evaluator and a backend use the same constant. It says
 
 - how the receiver and up to two more inputs are passed. A text, a position and a map are lent for reading, a number is given.
 - whether the operation can fail,
@@ -130,9 +131,9 @@ The compiler does not use this type for its own source positions. Its offsets co
 
 An operation with a second input that can be left out, such as `find(b, from)`, is one constant. The number of inputs of the `Call` says which form it is.
 
-**Members.** `typing/offers` is the only list of the members of these types. An `Offer` has the constant, the inputs and the result as shapes, and says whether it is a property. A shape is relative to the receiver: the type itself, its element, a `string`, a `uint32`, a `Position`, and the same with `null`. `typing/resources` makes types from the shapes and checks the inputs. A new member is one line there and one constant.
+**Members.** `typing/rows/offers` is the only list of the members of these types. An `Offer` has the constant, the inputs and the result as shapes, and says whether it is a property. A shape is relative to the receiver: the type itself, its element, a `string`, a `uint32`, a `Position`, and the same with `null`. `typing/resources/resources` makes types from the shapes and checks the inputs. A new member is one line there and one constant.
 
-**Whether an operation exists for a type** is one question, `allowed` in `types/keys`: an operation that says with `null` that there was no element is not allowed if an element can be `null`. Typing asks it when it looks for the member. `instances/checks` asks it again for each instance of a generic body, with the closed type, because an open `T` does not say whether it can be `null`. Without the second question the union `T | null` would become one `null`, and an entry with `null` could not be told from none.
+**Whether an operation exists for a type** is one question, `allowed` in `types/relations/keys`: an operation that says with `null` that there was no element is not allowed if an element can be `null`. Typing asks it when it looks for the member. `instances/checks` asks it again for each instance of a generic body, with the closed type, because an open `T` does not say whether it can be `null`. Without the second question the union `T | null` would become one `null`, and an entry with `null` could not be told from none.
 
 **Members of a type name.** `int32.parse(a)`, `string.fromCode(c)` and `string.fromBytes(data)` are offers without a receiver. `string` is a name in the list of the language that has a meaning only in front of such a member.
 
@@ -157,9 +158,9 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **`"a".code`** is a constant. The text has to be known in the checked body: a literal, or a `const` of the body with one. A constant of a module is not known there. Otherwise, and with another number of characters, the report is TEXT01.
 
-**Evaluation.** The compiler does all operations of this part. `evaluate/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
+**Evaluation.** The compiler does all operations of this part. `evaluate/operations/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/operations/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/operations/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
 
-**A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
+**A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/relations/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
 
 **An entry** is a value of the kind `Entry`, which has no name in the language and no place in a program: a number that means something only for one map and one backend, or none. `Find`, and `first` and `following` for a loop, give one. `found` tests it. The step `EntryStep` leads from the map to the key or to the value of the entry. An entry is good as long as nothing is added to the map or taken out of it. Lowering uses it at once, or holds the map until then, as it does for the index of a list.
 
@@ -223,7 +224,7 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | `builtNext`, `builtPrevious`, `builtCode` | P | P or `null`, P or `null`, N or `null` |
 | `builtUnits`, `builtCodeAt`, `builtWidth` | T; T, N; N | N. Only for a loop, see section 5. |
 
-- `find` with a start, `slice` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/operators`.
+- `find` with a start, `slice` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/domains/operators`.
 - `Join { result, parts }` takes its parts by copy, in order. A part is a text, a number or a truth value. It cannot fail.
 
 ## 7. What a backend does for maps and sets

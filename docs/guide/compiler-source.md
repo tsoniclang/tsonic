@@ -22,7 +22,7 @@ A file imports only from its own folder and from the folders before it in the li
 
 ## An id knows its table
 
-All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/id.ts):
+All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/identity/id.ts):
 
 ```ts
 export class Id<Row> implements ImplicitlyCopyable {
@@ -34,7 +34,7 @@ export class Id<Row> implements ImplicitlyCopyable {
 
 `Id<Slot>` and `Id<Place>` hold the same number and are different types, so the position of a slot cannot be used in the table of places. The type argument has no field and costs nothing in the output.
 
-[`Arena`](../../src/base/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/table.ts) holds further facts about rows of an arena. Its `at` lends the row and its `edit` lends it for change, both for as long as the table is lent:
+[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the row and its `edit` lends it for change, both for as long as the table is lent:
 
 ```ts
 at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }
@@ -49,7 +49,7 @@ The operations of a body are a union of classes, in groups:
 export type Operation = Transfer | Compute | Build | Call | Control;
 ```
 
-`is<T>` selects one of them. A function that has to handle all of them ends with a call that accepts only the rest. This is from [`core/walk`](../../src/core/walk.ts):
+`is<T>` selects one of them. A function that has to handle all of them ends with a call that accepts only the rest. This is from [`core/walk`](../../src/core/bodies/walk.ts):
 
 ```ts
 export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Sequential {
@@ -64,7 +64,7 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
 
 The parameter of `ordinary` is a union without these five. If the language gets another operation with blocks, this line has a type error until the function handles it.
 
-A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`core/slot`](../../src/core/slot.ts). `same` compares the labels.
+A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`core/slot`](../../src/core/storage/slot.ts). `same` compares the labels.
 
 ## Absence is a value
 
@@ -82,7 +82,7 @@ get(key: Id<K>): Id<V> | null {
 
 Typing and verification ask what holds at a point of a body. [`Facts<K, V>`](../../src/flow/facts.ts) stores this for keys of any type. It writes each change to a log. To check the second arm of a branch it goes back to the state before the first one with `undo(mark)`, and it does not copy the state.
 
-[`Forward<K, V>`](../../src/verify/forward.ts) walks over a body in the order in which it runs, with its branches, loops, handlers and finalizers. What an operation does to the facts is decided by an implementation of the interface [`Rule<K, V>`](../../src/verify/rule.ts):
+[`Forward<K, V>`](../../src/verify/checks/forward.ts) walks over a body in the order in which it runs, with its branches, loops, handlers and finalizers. What an operation does to the facts is decided by an implementation of the interface [`Rule<K, V>`](../../src/verify/effects/rule.ts):
 
 | Rule | Facts |
 | --- | --- |

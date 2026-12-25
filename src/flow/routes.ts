@@ -1,5 +1,5 @@
-import type { Id } from "../base/id.js";
-import type { IdList } from "../base/id-list.js";
+import type { Id } from "../base/identity/id.js";
+import type { IdList } from "../base/identity/list.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { type Facts, sameFact } from "./facts.js";

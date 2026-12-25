@@ -1,0 +1,360 @@
+import { TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
+import { Call } from "../../syntax/nodes/expression.js";
+import { Identifier } from "../../syntax/nodes/production.js";
+import { TypeAlias, ModuleConstant } from "../../syntax/nodes/declaration.js";
+import { evaluated } from "../../names/declarations/destructuring.js";
+import { bodyOf } from "../../names/bindings/locals.js";
+import { defaultOf } from "../../names/bindings/arguments.js";
+import { parameters, typeParameters } from "../../names/bindings/inputs.js";
+import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type ConstantValue, type Family, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
+import { Id } from "../../base/identity/id.js";
+import { chargeDependency } from "../../diagnostics/dimensions.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { ConstructorPlaces } from "../../names/resolution/type-order.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { type NodeId, type Node } from "../../syntax/nodes/node.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+
+import type { DiagnosticCode } from "../../diagnostics/detail.js";
+import type { Dimension } from "../../platform/vocabulary.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+
+export type HeaderId = Id<HeaderTask>;
+
+// What a task forms of a declaration.
+export class HeaderPart implements ImplicitlyCopyable {
+    readonly index: uint32;
+
+    constructor(index: uint32) { this.index = index; }
+    same(other: HeaderPart): boolean { return this.index === other.index; }
+}
+
+// The types of its static parameters, the defaults of its type parameters, and everything else.
+export const domainPart = new HeaderPart(0);
+export const defaultPart = new HeaderPart(1);
+export const headerPart = new HeaderPart(2);
+
+export class Subject implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly part: HeaderPart;
+
+    constructor(declaration: DeclarationId, part: HeaderPart) {
+        this.declaration = declaration;
+        this.part = part;
+    }
+}
+
+export class NeedConstant implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly constant: DeclarationId;
+
+    constructor(site: NodeId, constant: DeclarationId) {
+        this.site = site;
+        this.constant = constant;
+    }
+}
+
+export class NeedHeader implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly header: HeaderId;
+
+    constructor(site: NodeId, header: HeaderId) {
+        this.site = site;
+        this.header = header;
+    }
+}
+
+export type Prerequisite = NeedConstant | NeedHeader;
+
+export class Pending implements ImplicitlyCopyable {
+    readonly task: HeaderId;
+    readonly position: uint32;
+    readonly input: Prerequisite;
+
+    constructor(task: HeaderId, position: uint32, input: Prerequisite) {
+        this.task = task;
+        this.position = position;
+        this.input = input;
+    }
+
+    site(): NodeId {
+        const input = this.input;
+        if (is<NeedConstant>(input)) return input.site;
+        return input.site;
+    }
+}
+
+export class Finished implements ImplicitlyCopyable {
+    readonly header: Subject;
+
+    constructor(header: Subject) { this.header = header; }
+}
+
+export class Refused implements ImplicitlyCopyable {
+    readonly dimension: Dimension;
+
+    constructor(dimension: Dimension) { this.dimension = dimension; }
+}
+
+export class Failed implements ImplicitlyCopyable {
+    readonly reason: DiagnosticCode | Refused;
+    readonly site: NodeId;
+
+    constructor(reason: DiagnosticCode | Refused, site: NodeId) {
+        this.reason = reason;
+        this.site = site;
+    }
+}
+
+export type HeaderState = Pending | Finished | Failed;
+
+export class ConstantAnswer implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly term: TypeId;
+
+    constructor(declaration: DeclarationId, term: TypeId) {
+        this.declaration = declaration;
+        this.term = term;
+    }
+}
+
+export type Answer = ConstantAnswer | HeaderId | Failed;
+
+export class PrerequisiteAnswer implements ImplicitlyCopyable {
+    readonly request: Pending;
+    readonly answer: Answer;
+
+    constructor(request: Pending, answer: Answer) {
+        this.request = request;
+        this.answer = answer;
+    }
+}
+
+export class HeaderTask {
+    readonly subject: Subject;
+    inputs: List<Prerequisite>;
+    state: HeaderState;
+
+    constructor(id: HeaderId, subject: Subject, input: Prerequisite) {
+        this.subject = subject;
+        this.inputs = createList<Prerequisite>();
+        this.state = new Pending(id, 0, input);
+    }
+}
+
+export class HeaderInputs {
+    private tasks: List<HeaderTask>;
+    private arguments: List<NeedConstant>;
+    private sites: PairIndex;
+    private consumers: PairIndex;
+    private subjects: PairIndex;
+
+    constructor() {
+        this.tasks = createList<HeaderTask>();
+        this.arguments = createList<NeedConstant>();
+        this.sites = new PairIndex();
+        this.consumers = new PairIndex();
+        this.subjects = new PairIndex();
+    }
+
+    count(): uint32 { return rowCount(this.tasks); }
+    argumentCount(): uint32 { return rowCount(this.arguments); }
+    argument(position: uint32): NeedConstant { return rowAt(this.arguments, position); }
+
+    input(site: NodeId): NeedConstant | null {
+        const index = this.sites.lookup(site.position, 0);
+        return index === null ? null : this.argument(index);
+    }
+
+    consumer(site: NodeId): uint32 | null { return this.consumers.lookup(site.position, 0); }
+
+    private request(this: mut<HeaderInputs>, need: NeedConstant, owner: DeclarationId | null): void {
+        if (owner !== null) this.consumers.insert(need.site.position, 0, owner.position);
+        const index = this.argumentCount();
+        if (this.sites.insert(need.site.position, 0, index) === null) appendRow(this.arguments, need);
+    }
+
+    state(id: HeaderId): HeaderState { return rowAt(this.tasks, id.position).state; }
+    subject(id: HeaderId): Subject { return rowAt(this.tasks, id.position).subject; }
+
+    private lookup(id: DeclarationId, part: HeaderPart): HeaderId | null {
+        const index = this.subjects.lookup(id.position, part.index);
+        return index === null ? null : new Id<HeaderTask>(index);
+    }
+
+    forDeclaration(id: DeclarationId): HeaderId | null { return this.lookup(id, headerPart); }
+
+    pending(id: DeclarationId): boolean {
+        const key = this.forDeclaration(id);
+        return key !== null && is<Pending>(this.state(key));
+    }
+
+    require(request: Pending): Prerequisite {
+        const current = this.state(request.task);
+        if (!is<Pending>(current) || current.position !== request.position || !current.site().same(request.site())) {
+            throw new Error("Stale header answer");
+        }
+        return current.input;
+    }
+
+    fail(this: mut<HeaderInputs>, request: Pending, cause: Failed): Failed {
+        this.require(request);
+        editRow(this.tasks, request.task.position).state = cause;
+        return cause;
+    }
+
+    advance(this: mut<HeaderInputs>, request: Pending): Pending | null {
+        this.require(request);
+        let task = editRow(this.tasks, request.task.position);
+        const next = request.position + 1;
+        if (next === rowCount(task.inputs)) return null;
+        const result = new Pending(request.task, next, rowAt(task.inputs, next));
+        task.state = result;
+        return result;
+    }
+
+    finish(this: mut<HeaderInputs>, request: Pending): Finished {
+        this.require(request);
+        let task = editRow(this.tasks, request.task.position);
+        if (request.position + 1 !== rowCount(task.inputs)) throw new Error("Unanswered header prerequisite");
+        const result = new Finished(task.subject);
+        task.state = result;
+        return result;
+    }
+
+    assertComplete(): void {
+        for (let index: uint32 = 0; index < this.count(); index += 1) {
+            if (!is<Finished>(rowAt(this.tasks, index).state)) throw new Error("Incomplete header task");
+        }
+    }
+
+    private add(this: mut<HeaderInputs>, subject: Subject, input: Prerequisite): void {
+        const next = this.count();
+        const prior = this.subjects.insert(subject.declaration.position, subject.part.index, next);
+        if (prior === null) appendRow(this.tasks, new HeaderTask(new Id<HeaderTask>(next), subject, input));
+        appendRow(editRow(this.tasks, prior ?? next).inputs, input);
+    }
+
+    // An overload may use the type at this same site. Queue the value without choosing a binder.
+    private choices(this: mut<HeaderInputs>, bindings: Bindings, site: NodeId, call: Call,
+        owner: DeclarationId | null, reports: mut<Reports>): boolean {
+        if (call.typeArguments === null) return true;
+        const family = bindings.callTarget(site);
+        if (!is<Family>(family) || family.count() < 2) return true;
+        const syntax = bindings.syntax();
+        const list = call.typeArguments.of(site);
+        const count = syntax.childCount(list);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const argument = syntax.child(list, i);
+            const source = bindings.inputSource(argument);
+            if (!is<ConstantValue>(source)) continue;
+            for (let j: uint32 = 0; j < family.count(); j += 1) {
+                if (!reports.admitWork(chargeDependency, 1, syntax.span(argument))) return false;
+                const definition = bindings.definition(bindings.overload(family, j));
+                const inputs = parameters(syntax, definition);
+                if (inputs === null || inputs.count !== call.inputs.count) continue;
+                const binders = typeParameters(syntax, definition);
+                if (binders === null || syntax.childCount(binders) < count) continue;
+                if (bindings.staticBound(syntax.child(binders, i)) === null) continue;
+                this.request(new NeedConstant(argument, source.owner), owner);
+                break;
+            }
+        }
+        return true;
+    }
+
+    private collect(this: mut<HeaderInputs>, bindings: Bindings, subject: Subject, first: uint32,
+        end: uint32, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const id = subject.declaration;
+        const header = subject.part.same(headerPart);
+        if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
+        const definition = bindings.definition(id);
+        const kind = syntax.production(definition);
+        const consumer = is<ModuleConstant>(kind) ? id : null;
+        const block = bodyOf(syntax, definition);
+        const body = block === null ? end : block.position;
+        let places = new ConstructorPlaces();
+        let separate: NodeId | null = null;
+        for (let position = first; position < end; position += 1) {
+            const site = new Id<Node>(position);
+            const form = syntax.production(site);
+            if (separate !== null && separate.same(site)) {
+                position = syntax.subtreeEnd(site) - 1;
+                continue;
+            }
+            const runs = position >= body || (is<ModuleConstant>(kind) && evaluated(syntax, definition, kind, position));
+            if (header && is<TypeParameter>(form)) {
+                separate = defaultOf(syntax, site);
+                if (bindings.staticBound(site) === null) continue;
+                position = syntax.subtreeEnd(site) - 1;
+                continue;
+            }
+            if (runs && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
+            if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
+            const partial = places.leavesOut(bindings, site);
+            if (bindings.staticInput(site) !== null) {
+                const source = bindings.inputSource(site);
+                if (is<ConstantValue>(source)) {
+                    const need = new NeedConstant(site, source.owner);
+                    if (runs) this.request(need, consumer);
+                    else this.add(subject, need);
+                }
+                continue;
+            }
+            const target = bindings.sourceType(site);
+            if (target === null || is<TypeBinder>(target)) continue;
+            const owner = typeSource(target).owner;
+            const dependency = this.lookup(owner, is<TypeAlias>(syntax.production(typeSource(target).site)) ? headerPart : domainPart);
+            if (dependency !== null) this.add(subject, new NeedHeader(site, dependency));
+            const defaults = partial ? this.lookup(owner, defaultPart) : null;
+            if (defaults !== null) this.add(subject, new NeedHeader(site, defaults));
+        }
+        return true;
+    }
+
+    domains(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        if (!bindings.hasInputCandidates()) return true;
+        const list = typeParameters(syntax, bindings.definition(id));
+        if (list === null) return true;
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const bound = bindings.staticBound(syntax.child(list, slot));
+            if (bound === null || syntax.childCount(bound) !== 2) continue;
+            if (!this.collect(bindings, new Subject(id, domainPart), syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
+        }
+        return true;
+    }
+
+    waitsForDomain(id: DeclarationId): boolean { return this.lookup(id, domainPart) !== null; }
+
+    defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const list = typeParameters(syntax, bindings.definition(id));
+        if (!bindings.hasInputCandidates() || list === null) return true;
+        const subject = new Subject(id, defaultPart);
+        const domain = this.lookup(id, domainPart);
+        if (domain !== null) this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const written = defaultOf(syntax, syntax.child(list, slot));
+            if (written !== null && !this.collect(bindings, subject, written.position, syntax.subtreeEnd(written), reports)) return false;
+        }
+        return true;
+    }
+
+    defaultsOf(id: DeclarationId): HeaderId | null { return this.lookup(id, defaultPart); }
+
+    waitsForDefaults(id: DeclarationId): boolean { return this.defaultsOf(id) !== null; }
+
+    declaration(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        if (!bindings.hasInputCandidates()) return true;
+        const domain = this.lookup(id, domainPart);
+        const subject = new Subject(id, headerPart);
+        if (domain !== null) this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+        return this.collect(bindings, subject, bindings.definition(id).position, bindings.extent(id), reports);
+    }
+}

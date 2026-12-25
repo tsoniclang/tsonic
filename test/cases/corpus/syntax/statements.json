@@ -1,0 +1,126 @@
+{
+  "rules": [
+    {
+      "rule": "A do loop needs while and a parenthesized condition. Each for header has parentheses and both semicolons in its counted form.",
+      "cases": [
+        {
+          "name": "do-without-while",
+          "library": true,
+          "source": "function run(): void { do {} until (false); }",
+          "refused": [{"code": "SYN03", "at": "until", "start": 29, "end": 34}]
+        },
+        {
+          "name": "do-without-an-opening-parenthesis",
+          "library": true,
+          "source": "function run(): void { do {} while false); }",
+          "refused": [{"code": "SYN03", "at": "false", "start": 35, "end": 40}]
+        },
+        {
+          "name": "do-without-a-closing-parenthesis",
+          "library": true,
+          "source": "function run(): void { do {} while (true; }",
+          "refused": [{"code": "SYN03", "at": ";", "start": 40, "end": 41}]
+        },
+        {
+          "name": "for-without-an-opening-parenthesis",
+          "library": true,
+          "source": "function run(): void { for true {} }",
+          "refused": [{"code": "SYN03", "at": "true", "start": 27, "end": 31}]
+        },
+        {
+          "name": "for-initializer-is-not-an-expression",
+          "library": true,
+          "source": "function run(): void { for (return) {} }",
+          "refused": [{"code": "SYN03", "at": "return", "start": 28, "end": 34}]
+        },
+        {
+          "name": "missing-second-semicolon",
+          "library": true,
+          "source": "function run(): void { for (let i = 0; i < 3 step) {} }",
+          "refused": [{"code": "SYN03", "at": "step", "start": 45, "end": 49}]
+        }
+      ]
+    },
+    {
+      "rule": "Each part of a protected statement has a block. A catch parameter is enclosed in parentheses.",
+      "cases": [
+        {
+          "name": "try-without-a-block",
+          "library": true,
+          "source": "function run(): void { try missing {} }",
+          "refused": [{"code": "SYN03", "at": "missing", "start": 27, "end": 34}]
+        },
+        {
+          "name": "catch-without-a-block",
+          "library": true,
+          "source": "function run(): void { try {} catch (error) missing {} }",
+          "refused": [{"code": "SYN03", "at": "missing", "start": 44, "end": 51}]
+        },
+        {
+          "name": "finally-without-a-block",
+          "library": true,
+          "source": "function run(): void { try {} finally missing {} }",
+          "refused": [{"code": "SYN03", "at": "missing", "start": 38, "end": 45}]
+        },
+        {
+          "name": "catch-without-a-closing-parenthesis",
+          "library": true,
+          "source": "function run(): void { try {} catch (error extra) {} }",
+          "refused": [{"code": "SYN03", "at": "extra", "start": 43, "end": 48}]
+        }
+      ]
+    },
+    {
+      "rule": "A switch needs a closed condition. A using declaration needs an available binding name.",
+      "cases": [
+        {
+          "name": "switch-without-a-closing-parenthesis",
+          "library": true,
+          "source": "function run(): void { switch (true extra) {} }",
+          "refused": [{"code": "SYN03", "at": "extra", "start": 36, "end": 41}]
+        },
+        {
+          "name": "using-a-reserved-name",
+          "library": true,
+          "source": "function run(): void { using if = 1; }",
+          "refused": [{"code": "SYN05", "at": "if", "start": 29, "end": 31}]
+        }
+      ]
+    },
+    {
+      "rule": "A loop must have a statement. A switch must have a block and complete type tests.",
+      "cases": [
+        {
+          "name": "do-without-statement",
+          "library": true,
+          "source": "function run(): void { do",
+          "refused": [{"code": "SYN03", "at": "", "start": 25, "end": 25, "expected": "Statement"}]
+        },
+        {
+          "name": "switch-without-block",
+          "library": true,
+          "source": "function run(): void { switch (true)",
+          "refused": [{"code": "SYN03", "at": "", "start": 36, "end": 36, "expected": "LBrace"}]
+        },
+        {
+          "name": "unfinished-field-test",
+          "library": true,
+          "source": "function run(value: int32): void { switch (value) { case has<{ size: int32",
+          "refused": [{"code": "SYN03", "at": "", "start": 74, "end": 74, "expected": "RBrace"}]
+        },
+        {
+          "name": "unfinished-type-test",
+          "library": true,
+          "source": "function run(value: int32): void { switch (value) { case is<int32",
+          "refused": [{"code": "SYN03", "at": "", "start": 65, "end": 65, "expected": "Greater"}]
+        },
+        {
+          "name": "class-inside-a-block",
+          "library": true,
+          "source": "function run(): void { class Item {} }",
+          "refused": [{"code": "SYN06", "at": "class", "start": 23, "end": 28, "production": "Block", "reason": "A class and an interface are declared in the module."}]
+        }
+      ]
+    }
+  ]
+}

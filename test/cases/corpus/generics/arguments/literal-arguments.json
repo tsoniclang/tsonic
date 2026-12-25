@@ -1,0 +1,520 @@
+{
+  "rules": [
+    {
+      "rule": "A written argument of an overloaded call can stand for a type or a static value",
+      "cases": [
+        {
+          "name": "a-constant-chooses-the-static-overload",
+          "source": [
+            "function test<T>(): boolean { return true; }",
+            "function test<N extends comptime<int32>>(): boolean { return false; }",
+            "const size = 3;",
+            "export function run(): boolean { return test<size>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": false}]
+        },
+        {
+          "name": "a-local-chooses-the-first-static-overload",
+          "source": [
+            "function test<N extends comptime<int32>>(): boolean { return false; }",
+            "function test<T>(): boolean { return true; }",
+            "export function run(): boolean { const size: int32 = 3; return test<size>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": false}]
+        },
+        {
+          "name": "a-type-and-a-value-can-fit-different-overloads",
+          "source": [
+            "type size = int32;",
+            "const size = 3;",
+            "function test<T>(): boolean { return true; }",
+            "function test<N extends comptime<int32>>(): boolean { return false; }",
+            "export function run(): boolean { return test<size>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "CALL04", "at": "test<size>()", "start": 190, "end": 202, "related": [{"at": "test", "start": 89, "end": 93}]}]
+        },
+        {
+          "name": "neither-overload-takes-a-value",
+          "source": [
+            "function test(): void {}",
+            "function test<T>(): boolean { return true; }",
+            "const size = 3;",
+            "export function run(): boolean { return test<size>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "SIG03", "at": "<size>", "start": 130, "end": 136, "related": [{"at": "test", "start": 9, "end": 13}]}]
+        }
+      ]
+    },
+    {
+      "rule": "The elements of an array literal say the type parameter",
+      "cases": [
+        {
+          "name": "numbers-with-an-arrow",
+          "source": [
+            "function each<T>(xs: T[], use: (value: T, index: uint32) => int32): int32 { let sum: int32 = 0; let i: uint32 = 0; for (const x of xs) { sum += use(x, i); i += 1; } return sum; }",
+            "export function run(): int32 { return each([1, 2, 3], (x, i) => x * 2) + each([1, 2, 3], (x, i) => int32(i)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 15 }]
+        },
+        {
+          "name": "the-result-of-an-arrow-follows",
+          "source": [
+            "function map<T, U extends ImplicitlyCopyable>(xs: T[], use: (value: T) => U): origins<U[], use> { let out: U[] = []; for (const x of xs) out.add(use(x)); return move(out); }",
+            "export function run(): int32 { const all = map([1, 2, 3], x => x + 1); let sum: int32 = 0; for (const x of all) sum = sum * 10 + x; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 234 }]
+        },
+        {
+          "name": "texts",
+          "source": [
+            "function join<T extends ImplicitlyCopyable>(xs: T[], show: (value: T) => string): string { let out = \"\"; for (const x of xs) out = `${out}${show(x)};`; return out; }",
+            "export function run(): string { return join([\"a\", \"b\"], x => `${x}${x}`); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "aa;bb;" }]
+        },
+        {
+          "name": "objects",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function total<T>(xs: T[], read: (value: T) => int32): int32 { let sum: int32 = 0; for (const x of xs) sum = sum * 10 + read(x); return sum; }",
+            "export function run(): int32 { const c = new Item(3); return total([new Item(1), new Item(2), move(c)], x => x.n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "records",
+          "source": [
+            "function total<T>(xs: T[], read: (value: T) => int32): int32 { let sum: int32 = 0; for (const x of xs) sum = sum * 10 + read(x); return sum; }",
+            "export function run(): int32 { return total([{ a: 1, b: 2 }, { b: 3, a: 4 }], x => x.a + x.b); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 37 }]
+        },
+        {
+          "name": "one-number-with-a-point",
+          "source": [
+            "function first<T extends ImplicitlyCopyable>(xs: T[]): T { return xs[0]; }",
+            "export function run(): float64 { return first([1, 2.5]) / 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 0.5 }]
+        },
+        {
+          "name": "a-value-behind-a-number",
+          "source": [
+            "function first<T extends ImplicitlyCopyable>(xs: T[]): T { return xs[0]; }",
+            "export function run(): int64 { const big: int64 = 5000000000; return first([4000000000, big]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": { "integer": "4000000000" } }]
+        },
+        {
+          "name": "calculations-of-numbers",
+          "source": [
+            "function last<T extends ImplicitlyCopyable>(xs: T[], other: T): origins<T, xs> { return xs[xs.count - 1]; }",
+            "export function run(): int64 { return last([1 + 2, 60 * 60], int64(3)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": { "integer": "3600" } }]
+        },
+        {
+          "name": "another-input-gives-the-type",
+          "source": [
+            "function put<T extends ImplicitlyCopyable>(xs: T[], x: T): origins<T, xs> { return xs[0]; }",
+            "export function run(): int64 { const big: int64 = 1; return put([4000000000, 2], big); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": { "integer": "4000000000" } }]
+        },
+        {
+          "name": "two-literals-give-the-type",
+          "source": [
+            "function put<T extends ImplicitlyCopyable>(xs: T[], ys: T[]): origins<T, xs> { return xs[0]; }",
+            "export function run(): float64 { const y: float64 = 1.5; return put([1], [2, y]) / 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 0.5 }]
+        },
+        {
+          "name": "an-empty-one-beside-a-value",
+          "source": [
+            "function count<T extends ImplicitlyCopyable>(xs: T[], x: T): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([], \"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 0 }]
+        },
+        {
+          "name": "lists-in-a-list",
+          "source": [
+            "function sizes<T>(rows: T[][]): uint32 { let out: uint32 = 0; for (const row of rows) out = out * 10 + row.count; return out; }",
+            "export function run(): uint32 { return sizes([[1], [], [2, 3]]) * 1000 + sizes([[\"a\", \"b\"], [\"c\"]]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 102021 }]
+        },
+        {
+          "name": "an-inner-literal-for-the-parameter-is-an-array",
+          "source": [
+            "function first<T>(rows: T[], read: (row: T) => int32): int32 { return read(rows[1]); }",
+            "export function run(): int32 { return first([[1, 2], [3, 4]], (row: int32[2]) => row[1]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "the-number-of-elements",
+          "source": [
+            "function size<T, N extends comptime<uint32>>(xs: T[N], ys: int32[N]): uint32 { return N; }",
+            "export function run(): uint32 { return size([\"a\", \"b\"], [1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-known-number-of-elements",
+          "source": [
+            "function second<T extends ImplicitlyCopyable>(xs: T[2]): T { return xs[1]; }",
+            "export function run(): int32 { return second([1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-slice",
+          "source": [
+            "function count<T extends ImplicitlyCopyable>(xs: Slice<T>, x: T): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([1, 2, 3], uint8(1)) * 10 + count([\"a\"], \"b\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 31 }]
+        },
+        {
+          "name": "an-owned-list",
+          "source": [
+            "class Row<T> { cells: T[]; constructor(cells: owned<T[]>) { this.cells = move(cells); } }",
+            "function row<T>(cells: owned<T[]>): Row<T> { return new Row<T>(move(cells)); }",
+            "export function run(): uint32 { let a = row([1, 2]); a.cells.add(3); return a.cells.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "alone-it-is-an-array",
+          "source": [
+            "function same<T>(x: T, y: T, read: (x: T) => int64): int64 { return read(x); }",
+            "export function run(): int64 { const b: int64[2] = [1, 2]; return same([4000000000, 1], b, x => x[0]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": { "integer": "4000000000" } }]
+        },
+        {
+          "name": "a-list-or-null",
+          "source": [
+            "function count<T>(xs: T[] | null): uint32 { return xs === null ? 0 : xs.count; }",
+            "export function run(): uint32 { return count([1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "in-parentheses",
+          "source": [
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count(([(1), ([2])[0]])); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-method-with-a-parameter-of-its-own",
+          "source": [
+            "class Bag<T> { items: T[]; constructor() { this.items = []; } put<U>(this: mut<Bag<T>>, xs: U[], make: (x: U) => T): void { for (const x of xs) this.items.add(make(x)); } }",
+            "export function run(): uint32 { let bag = new Bag<string>(); bag.put([1, 2], x => `${x}`); return bag.items.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "calls-in-the-elements",
+          "source": [
+            "function sum<T>(xs: T[], read: (x: T) => int32): int32 { let out: int32 = 0; for (const x of xs) out += read(x); return out; }",
+            "export function run(): int32 { return sum([sum([1, 2], x => x), sum([\"a\"], x => 4)], x => x * 10); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 70 }]
+        }
+      ]
+    },
+    {
+      "rule": "An array literal that no type parameter can follow",
+      "cases": [
+        {
+          "name": "an-empty-one-alone",
+          "source": [
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "count([])", "start": 95, "end": 104, "related": [{ "at": "T", "start": 15, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "mixed-elements",
+          "source": [
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([1, \"a\", 2]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1", "start": 102, "end": 103, "related": [] },
+            { "code": "BODY02", "at": "2", "start": 110, "end": 111, "related": [] }
+          ]
+        },
+        {
+          "name": "null-beside-a-text",
+          "source": [
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([\"a\", null]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "null", "start": 107, "end": 111, "related": [] }
+          ]
+        },
+        {
+          "name": "a-value-against-another-input",
+          "source": [
+            "function put<T extends ImplicitlyCopyable>(xs: T[], x: T): void { }",
+            "export function run(): void { const big: int64 = 1; put([\"a\"], big); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "big", "start": 131, "end": 134, "related": [{ "at": "x: T", "start": 52, "end": 56 }] }
+          ]
+        },
+        {
+          "name": "a-number-against-a-text",
+          "source": [
+            "function put<T extends ImplicitlyCopyable>(xs: T[], x: T): void { }",
+            "export function run(): void { put([1, 2], \"a\"); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1", "start": 103, "end": 104, "related": [] },
+            { "code": "BODY02", "at": "2", "start": 106, "end": 107, "related": [] }
+          ]
+        },
+        {
+          "name": "two-numbers-of-elements",
+          "source": [
+            "function size<T, N extends comptime<uint32>>(xs: T[N], ys: T[N]): uint32 { return N; }",
+            "export function run(): uint32 { return size([1, 2], [1]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "[1]", "start": 139, "end": 142, "related": [{ "at": "ys: T[N]", "start": 55, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "too-many-for-a-known-number",
+          "source": [
+            "function second<T extends ImplicitlyCopyable>(xs: T[2]): T { return xs[1]; }",
+            "export function run(): int32 { return second([1, 2, 3]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "[1, 2, 3]", "start": 122, "end": 131, "related": [] }
+          ]
+        },
+        {
+          "name": "an-element-without-a-value",
+          "source": [
+            "function log(): void { }",
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([log()]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG01", "at": "log()", "start": 127, "end": 132, "related": [] }
+          ]
+        },
+        {
+          "name": "an-element-with-a-finding",
+          "source": [
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([1, missing]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "missing", "start": 105, "end": 112, "related": [] }
+          ]
+        },
+        {
+          "name": "an-arrow-without-types-in-it",
+          "source": [
+            "function count<T>(xs: ((x: T) => T)[], x: T): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([x => x], 1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW01", "at": "x", "start": 120, "end": 121, "related": [] }
+          ]
+        },
+        {
+          "name": "an-owner-needs-a-move",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { const a = new Item(1); return count([a]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 188, "end": 189, "related": [{ "at": "a", "start": 157, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "an-element-is-taken-once",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { const a = new Item(1); return count([move(a), move(a)]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "a", "start": 202, "end": 203, "related": [{ "at": "a", "start": 157, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "the-bound-of-the-parameter",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function count<T extends ImplicitlyCopyable>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): uint32 { return count([new Item(1)]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "[new Item(1)]", "start": 191, "end": 204, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 78, "end": 106 }] }
+          ]
+        },
+        {
+          "name": "a-number-that-does-not-fit",
+          "source": [
+            "function put<T extends ImplicitlyCopyable>(xs: T[], x: T): void { }",
+            "export function run(): void { put([1, 300], uint8(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "300", "start": 106, "end": 109, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The elements of an array literal in a call run once and in order",
+      "cases": [
+        {
+          "name": "before-the-next-argument",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "function step(log: mut<Log>, n: int32): int32 { log.n = log.n * 10 + n; return n; }",
+            "function put<T extends ImplicitlyCopyable>(a: T, xs: T[], b: T): origins<T, b> { return b; }",
+            "export function run(): int32 { let log = new Log(); const last = put(step(log, 1), [step(log, 2), 7, step(log, 3)], step(log, 4)); return log.n * 10 + last; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12344 }]
+        },
+        {
+          "name": "in-an-overload",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "function step(log: mut<Log>, n: int32): int32 { log.n = log.n * 10 + n; return n; }",
+            "function put(xs: string[], b: int32): int32 { return 1; }",
+            "function put(xs: int32[], b: int32): int32 { return 2; }",
+            "export function run(): int32 { let log = new Log(); const last = put([step(log, 2), step(log, 3)], step(log, 4)); return log.n * 10 + last; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2342 }]
+        },
+        {
+          "name": "an-element-that-throws",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: Shared<Atomic<int32>>; constructor(log: owned<Shared<Atomic<int32>>>) { this.log = move(log); } @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 1); } }",
+            "function fail(): Item { throw new Error(\"no\"); }",
+            "function count<T>(xs: T[]): uint32 { return xs.count; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { count([new Item(copy(log)), fail()]); } catch (error) { return log.value.load() + 10; } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 11 }]
+        },
+        {
+          "name": "a-calculation-that-can-fail",
+          "source": [
+            "function first<T extends ImplicitlyCopyable>(xs: T[]): T { return xs[0]; }",
+            "export function run(a: int32): int32 { try { return checked(first([a + 1, 2147483647 + 0])); } catch (error) { return -1; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5], "gives": 6 }, { "call": "run", "with": [2147483647], "gives": -1 }]
+        },
+        {
+          "name": "only-numbers-in-a-checked-call",
+          "source": [
+            "function first<T extends ImplicitlyCopyable>(xs: T[]): T { return xs[0]; }",
+            "export function run(): int32 { return checked(first([1 + 2, 4])); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "in-a-loop-with-a-fact",
+          "source": [
+            "function first<T extends ImplicitlyCopyable>(xs: T[]): T { return xs[0]; }",
+            "export function run(text: string | null): string { let out = \"\"; for (let i: int32 = 0; i < 2; i += 1) { if (text !== null) out = `${out}${first([text, \"b\"])}`; } return out; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["x"], "gives": "xx" }, { "call": "run", "with": [null], "gives": "" }]
+        }
+      ]
+    }
+  ]
+}

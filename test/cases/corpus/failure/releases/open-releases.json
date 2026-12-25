@@ -1,0 +1,532 @@
+{
+  "rules": [
+    {
+      "rule": "a handler stays if only the release of an open type can lead to it",
+      "cases": [
+        {
+          "name": "sequence-goes-on-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function* f<T>(x: owned<T[]>): Sequence<int32> { try { x.clear(); } catch (e) { yield 1; yield 2; } yield 3; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; let n: int32 = 0; for (const z of f(move(a))) n = n * 10 + z; return n; }",
+            "export function plain(): int32 { let a: int32[] = [1]; let n: int32 = 0; for (const z of f(move(a))) n = n * 10 + z; return n; }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 123 }, { "call": "plain", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "loop-over-a-sequence-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function* produce(): Sequence<int32> { yield 1; yield 2; }",
+            "function f<T>(x: mut<T[]>): int32 { let n: int32 = 0; try { x.clear(); } catch (e) { for (const z of produce()) n = n * 10 + z; } return n; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 0 }]
+        },
+        {
+          "name": "await-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function f<T>(x: owned<T[]>): Task<int32> { try { x.clear(); } catch (e) { await none(); return 2; } return 3; }",
+            "export async function throws(): Task<int32> { let a: Task<void>[] = [start()]; return await f(move(a)); }",
+            "export async function plain(): Task<int32> { let a: int32[] = [1]; return await f(move(a)); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "for-await-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function* produce(): AsyncSequence<int32> { yield 1; await none(); yield 2; }",
+            "async function f<T>(x: owned<T[]>): Task<int32> { let n: int32 = 0; try { x.clear(); } catch (e) { for await (const z of produce()) n = n * 10 + z; } return n; }",
+            "export async function throws(): Task<int32> { let a: Task<void>[] = [start()]; return await f(move(a)); }",
+            "export async function plain(): Task<int32> { let a: int32[] = [1]; return await f(move(a)); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 0 }]
+        },
+        {
+          "name": "operation-in-the-handler-fails",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>, d: int32): int32 { try { x.clear(); } catch (e) { return 10 / d; } return 1; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; try { return f(a, 0); } catch (e) { return 3; } }",
+            "export function plain(): int32 { let a: int32[] = [1]; try { return f(a, 0); } catch (e) { return 3; } }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 3 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "throw-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { try { try { x.clear(); return 1; } catch (e) { throw new Error(\"y\"); } } catch (e) { return 2; } }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "finalizer-inside-of-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { let n: int32 = 0; try { x.clear(); } catch (e) { try { n = 1; } finally { n = n * 10 + 2; } } return n; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 0 }]
+        },
+        {
+          "name": "finalizer-beside-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { let n: int32 = 0; try { x.clear(); n = 3; } catch (e) { n = 1; } finally { n = n * 10 + 2; } return n; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 12 }, { "call": "plain", "with": [], "gives": 32 }]
+        },
+        {
+          "name": "handler-inside-of-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>, y: mut<T[]>): int32 { try { x.clear(); return 1; } catch (e) { try { y.clear(); return 2; } catch (e) { return 3; } } }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; let b: Task<void>[] = [start()]; return f(a, b); }",
+            "export function once(): int32 { let a: Task<void>[] = [start()]; let b: Task<void>[] = []; return f(a, b); }",
+            "export function plain(): int32 { let a: int32[] = [1]; let b: int32[] = []; return f(a, b); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "once", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 3 }, { "call": "once", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "call-without-end-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function fail(): never { throw new Error(\"z\"); }",
+            "function f<T>(x: mut<T[]>): int32 { try { x.clear(); } catch (e) { fail(); } return 1; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; try { return f(a); } catch (e) { return 4; } }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 4 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "break-out-of-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { let n: int32 = 0; while (true) { n += 1; try { x.clear(); } catch (e) { continue; } break; } return n; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "end-of-a-scope",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Copyable>(x: owned<T>): int32 { try { const y = move(x); } catch (e) { return 2; } return 1; }",
+            "export function throws(): int32 { return f(new Shared<H>(new H([start()]))); }",
+            "export function plain(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "old-value-of-a-store",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Copyable>(x: mut<T>, y: owned<T>): int32 { try { x = move(y); } catch (e) { return 2; } return 1; }",
+            "export function throws(): int32 { let a = new Shared<H>(new H([start()])); return f(a, new Shared<H>(new H([]))); }",
+            "export function plain(): int32 { let a: int32 = 1; return f(a, 2); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "release-on-the-way-of-a-return",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Copyable>(x: owned<T>): int32 { try { const y = move(x); return 1; } catch (e) { return 2; } }",
+            "export function throws(): int32 { return f(new Shared<H>(new H([start()]))); }",
+            "export function plain(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "release-of-a-loop",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class H { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }",
+            "function f<T extends Copyable>(x: owned<T>): int32 { let n: int32 = 0; let keep: T | null = move(x); while (n < 3) { n += 1; try { keep = null; } catch (e) { n += 10; } } return n; }",
+            "export function throws(): int32 { return f(new Shared<H>(new H([start()]))); }",
+            "export function plain(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 11 }, { "call": "plain", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "field-that-every-member-has-before-the-release",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "type A = { a: int32, n: int32 };",
+            "type B = { b: int32 };",
+            "type C = { a: int32, c: int32 };",
+            "function f<T, U extends ImplicitlyCopyable>(x: mut<T[]>, y: A | C, u: U): int32 { let w: A | B | C = y; let n: int32 = 0; try { w = { a: 4, c: 1 }; x.clear(); w = { b: 1 }; } catch (e) { return w.a; } return 9; }",
+            "export function run(): int32 { let a: Task<void>[] = [start()]; const v: A = { a: 1, n: 1 }; return f(a, v, 1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "a call can fail if the callee releases a value of an open type",
+      "cases": [
+        {
+          "name": "callee-before-the-caller",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function clear<U>(x: mut<U[]>): void { x.clear(); }",
+            "function f<T>(x: mut<T[]>): int32 { try { clear(x); return 1; } catch (e) { return 2; } }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "caller-before-the-callee",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { try { clear(x); return 1; } catch (e) { return 2; } }",
+            "function clear<U>(x: mut<U[]>): void { x.clear(); }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "one-function-in-between",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { try { one(x); return 1; } catch (e) { return 2; } }",
+            "function one<V>(x: mut<V[]>): void { clear(x); }",
+            "function clear<U>(x: mut<U[]>): void { x.clear(); }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "two-functions-in-between",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function two<W>(x: mut<W[]>): void { one(x); }",
+            "function clear<U>(x: mut<U[]>): void { x.clear(); }",
+            "function f<T>(x: mut<T[]>): int32 { try { two(x); return 1; } catch (e) { return 2; } }",
+            "function one<V>(x: mut<V[]>): void { clear(x); }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "functions-in-a-circle",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { try { ping(x, 3); return 1; } catch (e) { return 2; } }",
+            "function ping<U>(x: mut<U[]>, n: int32): void { if (n === 0) x.clear(); else pong(x, n - 1); }",
+            "function pong<U>(x: mut<U[]>, n: int32): void { if (n === 0) x.clear(); else ping(x, n - 1); }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "handler-in-the-callee",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function clear<U>(x: mut<U[]>): int32 { try { x.clear(); return 1; } catch (e) { return 3; } }",
+            "function f<T>(x: mut<T[]>): int32 { try { return clear(x); } catch (e) { return 2; } }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 3 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "arrow",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T>(x: mut<T[]>): int32 { let go = (): void => { x.clear(); }; try { go(); return 1; } catch (e) { return 2; } }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return f(a); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "interface-value",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "interface Clears { clear(this: mut<this>): void; }",
+            "class Box<T> implements Clears { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } clear(this: mut<Box<T>>): void { this.items.clear(); } }",
+            "function f(x: mut<Clears>): int32 { try { x.clear(); return 1; } catch (e) { return 2; } }",
+            "function g<T>(x: owned<T[]>): int32 { let box: Clears = new Box<T>(move(x)); return f(box); }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; return g(move(a)); }",
+            "export function plain(): int32 { let a: int32[] = [1]; return g(move(a)); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "bound",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "interface Clears { clear(this: mut<this>): void; }",
+            "class Box<T> implements Clears { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } clear(this: mut<Box<T>>): void { this.items.clear(); } }",
+            "function f<C extends Clears>(x: mut<C>): int32 { try { x.clear(); return 1; } catch (e) { return 2; } }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; let box = new Box<Task<void>>(move(a)); return f(box); }",
+            "export function plain(): int32 { let a: int32[] = [1]; let box = new Box<int32>(move(a)); return f(box); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "error-of-the-callee-stays-in-its-task",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "async function clear<U>(x: owned<U[]>): Task<void> { x.clear(); }",
+            "async function f<T>(x: owned<T[]>): Task<int32> { try { await clear(move(x)); return 1; } catch (e) { return 2; } }",
+            "export async function throws(): Task<int32> { let a: Task<void>[] = [start()]; return await f(move(a)); }",
+            "export async function plain(): Task<int32> { let a: int32[] = [1]; return await f(move(a)); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 2 }, { "call": "plain", "with": [], "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "a call with an open result can return",
+      "cases": [
+        {
+          "name": "result-that-is-never",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "interface Gives<R> { give(): R; }",
+            "class Stops implements Gives<never> { constructor() {} give(): never { throw new Error(\"s\"); } }",
+            "class One implements Gives<int32> { constructor() {} give(): int32 { return 1; } }",
+            "function ask<R extends Copyable, G extends Gives<R>>(g: G): R { return g.give(); }",
+            "function f<R extends Copyable, G extends Gives<R>>(g: G): int32 { try { const r = ask<R, G>(g); return 1; } catch (e) { return 2; } }",
+            "export function ends(): int32 { return f<int32, One>(new One()); }",
+            "export function never(): int32 { return f<never, Stops>(new Stops()); }"
+          ],
+          "library": true,
+          "accepted": ["ends", "never"],
+          "calls": [{ "call": "ends", "with": [], "gives": 1 }, { "call": "never", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "method-that-never-ends",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "interface Stops { stop(): never; }",
+            "class Stop implements Stops { constructor() {} stop(): never { throw new Error(\"s\"); } }",
+            "function f<S extends Stops, T>(s: S, x: mut<T[]>): int32 { let n: int32 = 1; try { x.clear(); } catch (e) { try { s.stop(); } finally { n = 5; } } return n; }",
+            "export function throws(): int32 { let a: Task<void>[] = [start()]; try { return f(new Stop(), a); } catch (e) { return 7; } }",
+            "export function plain(): int32 { let a: int32[] = [1]; return f(new Stop(), a); }"
+          ],
+          "library": true,
+          "accepted": ["throws", "plain"],
+          "calls": [{ "call": "throws", "with": [], "gives": 7 }, { "call": "plain", "with": [], "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "a release can fail also if only the error of an open type leads to a hole before it",
+      "cases": [
+        {
+          "name": "end-of-a-scope-after-the-hole",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { try { { let x = new B(true); try { t = move(u); } catch (e) { take(move(x.a)); } } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "return-after-the-hole",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { try { let x = new B(true); try { t = move(u); } catch (e) { take(move(x.a)); } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "break-after-the-hole",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { try { while (true) { let x = new B(true); try { t = move(u); } catch (e) { take(move(x.a)); } break; } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "old-value-with-the-hole",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { let x = new B(true); try { try { t = move(u); } catch (e) { take(move(x.a)); } x = new B(false); return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "old-value-in-a-finalizer",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class P { constructor() {} @drop end(this: mut<P>): void {} }",
+            "class K { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<K>): void { if (this.bad) { const t = start(); } } }",
+            "class B { a: P; k: K; constructor(bad: boolean) { this.a = new P(); this.k = new K(bad); } }",
+            "function take(p: owned<P>): void {}",
+            "function first<T extends Copyable>(t: mut<T>, u: owned<T>): int32 { let x = new B(true); try { try { try { t = move(u); } catch (e) { take(move(x.a)); } } finally { x = new B(false); } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { let n = 1; return first<int32>(n, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,56 @@
 {
   "rules": [
     {
+      "rule": "a place of type never is checked before control ends at its read",
+      "cases": [
+        {
+          "name": "discarded-never-local-still-needs-initialization",
+          "library": true,
+          "source": "function read(): void { let x: never; x; }",
+          "refused": [{"code":"LOCAL01","at":"x","start":38,"end":39,"related":[{"at":"x","start":28,"end":29}]}]
+        },
+        {
+          "name": "never-receiver-has-no-method",
+          "source": "function f(n:never):void{n.toString();}",
+          "library": true,
+          "refused": [{"code": "FIELD04", "at": "toString", "start": 27, "end": 35, "actual": "Never"}]
+        },
+        {
+          "name": "a-read-of-a-never-field-needs-the-enclosing-object",
+          "source": "class N{n:never;constructor(){}} class P{a:N;constructor(){}} class C{p:P;constructor(){const k=((this.p).a).n;new P()}}",
+          "library": true,
+          "refused": [
+            {"code": "FIELD01", "at": "}", "start": 30, "end": 31, "related": [{"at": "n", "start": 8, "end": 9}]},
+            {"code": "FIELD01", "at": "}", "start": 59, "end": 60, "related": [{"at": "a", "start": 41, "end": 42}]},
+            {"code": "FIELD05", "at": "p", "start": 103, "end": 104, "related": [{"at": "p", "start": 70, "end": 71}]}
+          ]
+        },
+        {
+          "name": "never-places-in-arguments-operands-and-conditions",
+          "source": [
+            "function take(n: int32, m: int32): void {}",
+            "function given(x: never): void { take(1, x); }",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> { return move(x); }",
+            "type Item = Task<int32>;",
+            "function id(x: owned<Item>) { return move(x); }",
+            "function named(x: owned<never>): void { app<Item>(id, x); }",
+            "function earlier(x: never): void { take(x, 1); }",
+            "function discard(x: never): void { x; }",
+            "function test(x: { value: never }): void { if (x.value) {} }",
+            "function sum(x: { value: never }): int32 { return 1 + x.value; }",
+            "function element(xs: int32[], n: never): int32 { return xs[n]; }",
+            "function literal(n: never): void { const xs: int32[] = [1, n, 2]; }",
+            "class Box<T> { value: T; constructor(x: owned<T>) { this.value = move(x); } }",
+            "function project(x: Box<never>): void { const n = x.value; }",
+            "export function read(xs: never[]): int32 { return xs[0]; }"
+          ],
+          "library": true,
+          "accepted": ["read"],
+          "calls": [{"call": "read", "with": [[]], "throws": "The index is out of range"}]
+        }
+      ]
+    },
+    {
       "rule": "a value containing never supplies an exact equation, unlike an abrupt operand",
       "cases": [
         {
@@ -14,6 +64,22 @@
           "refused": [
             { "code": "CALL06", "at": "accept(fail())", "start": 89, "end": 103, "related": [{ "at": "T", "start": 52, "end": 53 }] }
           ]
+        },
+        {
+          "name": "infer-never-without-evaluating-an-abrupt-operand",
+          "library": true,
+          "source": [
+            "class Box<T> { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function fail(): never { throw new Error(\"called\"); }",
+            "function accept<T>(item: Box<T>): int32 { return item.n; }",
+            "function receive<T>(item: () => T): int32 { return 1; }",
+            "export function run(): int32 {",
+            "    const item = new Box<never>(3);",
+            "    return accept(item) + accept<never>(item) + receive(fail);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -70,6 +136,404 @@
           "source": "export function f(stop: () => never): boolean { stop(); }",
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "a-throwing-bound-does-not-fall-through",
+          "library": true,
+          "source": [
+            "interface Stop { stop(): never; }",
+            "class Halt implements Stop { stop(): never { throw new Error(\"end\"); } }",
+            "function stop<S extends Stop>(s: S): boolean { s.stop(); }",
+            "export function run(): boolean { return stop(new Halt()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "end"}]
+        }
+      ]
+    },
+    {
+      "rule": "A removal by index must return the element. On a list of never, failure is the only way out. A pop can return null.",
+      "cases": [
+        {
+          "name": "remove-ends-the-input-of-add",
+          "library": true,
+          "source": [
+            "function transfer(to: mut<int32[]>, from: mut<never[]>): void {",
+            "    to.add(from.remove(0));",
+            "}",
+            "export function run(): string {",
+            "    let to: int32[] = [6];",
+            "    let from: never[] = [];",
+            "    try { transfer(to, from); }",
+            "    catch (e) { if (to.count === 1 && to[0] === 6) return e.message; }",
+            "    return \"changed\";",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "remove-at-the-end-of-a-body",
+          "library": true,
+          "source": [
+            "function take(items: mut<never[]>): never { items.remove(0); }",
+            "export function run(): string {",
+            "    let items: never[] = [];",
+            "    try { take(items); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "remove-an-integer",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    let numbers: int32[] = [7, 8];",
+            "    const first = numbers.remove(0);",
+            "    return first * 10 + numbers[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 78}
+          ]
+        },
+        {
+          "name": "pop-can-return-null",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    let items: never[] = [];",
+            "    return items.pop() === null;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A throwing first text prevents evaluating the second. A throwing index prevents the bounds check.",
+      "cases": [
+        {
+          "name": "abrupt-first-part-of-a-text",
+          "library": true,
+          "source": [
+            "function first(): never { throw new Error(\"first\"); }",
+            "function second(): string { throw new Error(\"second\"); }",
+            "export function run(): string {",
+            "    try { return first() + second(); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "first"}
+          ]
+        },
+        {
+          "name": "abrupt-index-of-an-empty-list",
+          "library": true,
+          "source": [
+            "function index(): never { throw new Error(\"no index\"); }",
+            "export function run(): int32 {",
+            "    const items: int32[] = [];",
+            "    try { return items[index()]; }",
+            "    catch (e) { return e.message === \"no index\" ? 1 : 0; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A type with never inside it still has values. Looking for a value can fail or return null, and an empty iteration ends normally.",
+      "cases": [
+        {
+          "name": "missing-map-value",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    const values = new Map<string, never>();",
+            "    return values.get(\"missing\") === null;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": true}
+          ]
+        },
+        {
+          "name": "empty-iteration",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    const values: never[] = [];",
+            "    for (const value of values) return value;",
+            "    return 3;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 3}
+          ]
+        },
+        {
+          "name": "no-shared-payload",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    const handles: Shared<never>[] = [];",
+            "    try { return handles[0].value; }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "empty-list-of-tasks",
+          "library": true,
+          "source": [
+            "async function read(tasks: mut<Task<never>[]>): Task<int32> { return await tasks.remove(0); }",
+            "export function run(): uint32 {",
+            "    const tasks: Task<never>[] = [];",
+            "    return tasks.count;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 0}
+          ]
+        },
+        {
+          "name": "never-through-the-element-parameter",
+          "library": true,
+          "source": [
+            "function take<T>(items: mut<T[]>): T { return items.remove(0); }",
+            "export function run(): string {",
+            "    let items: never[] = [];",
+            "    try { take<never>(items); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "If the split position cannot return, no half is produced.",
+      "cases": [
+        {
+          "name": "abrupt-split-position",
+          "library": true,
+          "source": [
+            "function end(): never { throw new Error(\"no split\"); }",
+            "export function run(): string {",
+            "    const values: int32[] = [2];",
+            "    try { const [first] = values.split(end()); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "no split"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An abrupt operand stops the operation before its next operand, the bounds check and the store. The effects of earlier calls remain.",
+      "cases": [
+        {
+          "name": "array-literal-with-never-call",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    before(log);",
+            "    try { const row: int32[2] = [end(log), after(log)]; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "index-from-with-never-call",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    before(log);",
+            "    try { Index.from<3>(end(log)); }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "list-literal-never-then-spread",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    before(log);",
+            "    try { const row: int32[] = [end(log), ...[after(log)]]; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-an-update",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: int32[] = [7];",
+            "    before(log);",
+            "    try { items[end(log)] += after(log); }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[0] !== 7) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-a-boolean-assignment",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: boolean[] = [true];",
+            "    before(log);",
+            "    try { items[end(log)] &&= after(log) === 1; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || !items[0]) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-a-text-assignment",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: string[] = [\"a\"];",
+            "    before(log);",
+            "    try { items[end(log)] += `${after(log)}`; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[0] !== \"a\") return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-part-of-a-text-assignment",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: string[] = [\"a\"];",
+            "    before(log);",
+            "    try { items[0] += `${end(log)}`; }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[0] !== \"a\") return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "abrupt-index-of-a-split",
+          "library": true,
+          "source": [
+            "function before(log: mut<int32[]>): int32 { log.add(1); return 0; }",
+            "function end(log: mut<int32[]>): never { log.add(2); throw new Error(\"end\"); }",
+            "function after(log: mut<int32[]>): int32 { log.add(3); return 1; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items: int32[] = [1, 2];",
+            "    before(log);",
+            "    try { let [a, b]: mut<Slice<int32>> = items.slice(1).split(end(log)); }",
+            "    catch (e) {",
+            "        if (e.message !== \"end\" || log.count !== 2 || items[1] !== 2) return 0;",
+            "        return log[0] * 10 + log[1];",
+            "    }",
+            "    return -1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
         }
       ]
     }

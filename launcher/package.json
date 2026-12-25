@@ -17,7 +17,7 @@
     "program.mjs"
   ],
   "engines": {
-    "node": ">=22.18"
+    "node": ">=26.13.1"
   },
   "publishConfig": {
     "access": "public"

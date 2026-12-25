@@ -1,0 +1,448 @@
+{
+  "rules": [
+    {
+      "rule": "short circuit, coalescing and assignment execute only the reached operands in order",
+      "cases": [
+        {
+          "name": "short-circuit-coalesce-assignment",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "function event(): boolean { note(1); return true; }",
+            "function fallback(): int32 { note(2); return 2; }",
+            "export function branch(flag: boolean, item: int32 | null): int32 {",
+            "    if (flag && event()) note(3);",
+            "    if (flag || event()) note(4);",
+            "    return item ?? fallback();",
+            "}",
+            "class Buffer {",
+            "    data: int32[2];",
+            "    constructor() { this.data = [10, 20]; }",
+            "}",
+            "function base(b: mut<Buffer>, d: int32): mut<Buffer, b> {",
+            "    note(1); const result = 1 / d; return b;",
+            "}",
+            "function index(i: uint32): uint32 { note(2); return i; }",
+            "function value(n: int32): int32 { note(3); return 12 / n; }",
+            "export function set(b: mut<Buffer>, i: uint32, d: int32, n: int32, add: boolean): void {",
+            "    if (add) base(b, d).data[index(i)] += value(n);",
+            "    else base(b, d).data[index(i)] = value(n);",
+            "}",
+            "export function setCatch(add: boolean, mode: int32): int32[] {",
+            "    let b = new Buffer();",
+            "    try {",
+            "        if (mode === 0) { set(b, 1, 0, 0, add); }",
+            "        if (mode === 1) { set(b, 2, 1, 0, add); }",
+            "        if (mode === 2) { set(b, 1, 1, 0, add); }",
+            "        if (mode === 3) { set(b, 1, 1, 3, add); }",
+            "    } catch (error) {",
+            "    }",
+            "    return [b.data[0], b.data[1]];",
+            "}",
+            "export function setThrow(add: boolean, mode: int32): void {",
+            "    let b = new Buffer();",
+            "    if (mode === 0) { set(b, 1, 0, 0, add); }",
+            "    if (mode === 1) { set(b, 2, 1, 0, add); }",
+            "    if (mode === 2) { set(b, 1, 1, 0, add); }",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "branch", "with": [false, null], "gives": 2},
+            {"call": "events", "gives": [1, 4, 2]},
+            {"call": "branch", "with": [true, 0], "gives": 0},
+            {"call": "events", "gives": [1, 3, 4]},
+            {"call": "setCatch", "with": [false, 0], "gives": [10, 20]},
+            {"call": "events", "gives": [1]},
+            {"call": "setThrow", "with": [false, 0], "throws": "Division by zero"},
+            {"call": "events", "gives": [1]},
+            {"call": "setCatch", "with": [false, 1], "gives": [10, 20]},
+            {"call": "events", "gives": [1, 2]},
+            {"call": "setThrow", "with": [false, 1], "throws": "The index is out of range"},
+            {"call": "events", "gives": [1, 2]},
+            {"call": "setCatch", "with": [false, 2], "gives": [10, 20]},
+            {"call": "events", "gives": [1, 2, 3]},
+            {"call": "setThrow", "with": [false, 2], "throws": "Division by zero"},
+            {"call": "events", "gives": [1, 2, 3]},
+            {"call": "setCatch", "with": [false, 3], "gives": [10, 4]},
+            {"call": "events", "gives": [1, 2, 3]},
+            {"call": "setCatch", "with": [true, 0], "gives": [10, 20]},
+            {"call": "events", "gives": [1]},
+            {"call": "setThrow", "with": [true, 0], "throws": "Division by zero"},
+            {"call": "events", "gives": [1]},
+            {"call": "setCatch", "with": [true, 1], "gives": [10, 20]},
+            {"call": "events", "gives": [1, 2]},
+            {"call": "setThrow", "with": [true, 1], "throws": "The index is out of range"},
+            {"call": "events", "gives": [1, 2]},
+            {"call": "setCatch", "with": [true, 2], "gives": [10, 20]},
+            {"call": "events", "gives": [1, 2, 3]},
+            {"call": "setThrow", "with": [true, 2], "throws": "Division by zero"},
+            {"call": "events", "gives": [1, 2, 3]},
+            {"call": "setCatch", "with": [true, 3], "gives": [10, 24]},
+            {"call": "events", "gives": [1, 2, 3]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a mutable result selects actual caller storage, and the parent resumes after a reborrow",
+      "cases": [
+        {
+          "name": "mutable-result-reborrow",
+          "source": [
+            "class Pair {",
+            "    left: int32; right: int32;",
+            "    constructor() { this.left = 40; this.right = 17; }",
+            "    select(this: mut<Pair>, other: mut<int32>, take: boolean): mut<int32, this | other> {",
+            "        if (take) return this.left;",
+            "        return other;",
+            "    }",
+            "    read(): int32 { return this.left; }",
+            "    consume(this: owned<Pair>): int32 { this.left += 1; return this.left; }",
+            "}",
+            "function child(x: mut<int32>): mut<int32> { return x; }",
+            "function add(x: mut<int32>): void { x += 1; }",
+            "export function run(a: mut<Pair>, b: mut<Pair>, take: boolean): int32 {",
+            "    let parent: mut<int32> = a.select(b.right, take);",
+            "    let part: mut<int32> = child(parent);",
+            "    add(part);",
+            "    parent += 1;",
+            "    b.left += 1;",
+            "    return a.read();",
+            "}",
+            "export function consume(): int32 { const p = new Pair(); return move(p).consume(); }",
+            "export function runObserve(take: boolean): int32[] {",
+            "    let a = new Pair();",
+            "    let b = new Pair();",
+            "    b.left = 4;",
+            "    b.right = 10;",
+            "    const result = run(a, b, take);",
+            "    return [result, a.left, a.right, b.left, b.right];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "runObserve", "with": [false], "gives": [40, 40, 17, 5, 12]},
+            {"call": "runObserve", "with": [true], "gives": [42, 42, 17, 5, 10]},
+            {"call": "consume", "gives": 41}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a handler sees the written payload before the exact whole-slot clear",
+      "cases": [
+        {
+          "name": "handler-before-clear",
+          "source": [
+            "class Box {",
+            "    value: int32 | null;",
+            "    other: int32;",
+            "    constructor() { this.value = 41; this.other = 3; }",
+            "}",
+            "function increment(x: mut<int32>, d: int32): void { x += 1; const y = x / d; }",
+            "function clear(x: mut<int32 | null>): void { x = null; }",
+            "function project(x: mut<int32>): mut<int32> { return x; }",
+            "export function change(box: mut<Box>, d: int32): int32 {",
+            "    if (box.value === null) return -1;",
+            "    try { increment(box.value, d); }",
+            "    catch (error) { return box.value ?? -2; }",
+            "    clear(box.value);",
+            "    return 0;",
+            "}",
+            "export function staged(box: mut<Box>): int32 {",
+            "    if (box.value === null) return -1;",
+            "    let held: mut<int32> = project(box.value);",
+            "    held += 1;",
+            "    box.other += 1;",
+            "    const result = held;",
+            "    clear(box.value);",
+            "    return result;",
+            "}",
+            "export function changeObserve(d: int32, startNull: boolean): int32[] {",
+            "    let box = new Box();",
+            "    if (startNull) { box.value = null; }",
+            "    const result = change(box, d);",
+            "    return [result, box.value ?? -999, box.other];",
+            "}",
+            "export function stagedObserve(): int32[] {",
+            "    let box = new Box();",
+            "    const result = staged(box);",
+            "    return [result, box.value ?? -999, box.other];",
+            "}",
+            "export function afterChange(): boolean {",
+            "    let box = new Box();",
+            "    if (change(box, 0) !== 42 || (box.value ?? -1) !== 42 || box.other !== 3) return false;",
+            "    if (change(box, 1) !== 0 || box.value !== null || box.other !== 3) return false;",
+            "    if (change(box, 0) !== -1) return false;",
+            "    box.value = 41;",
+            "    return staged(box) === 42 && box.value === null && box.other === 4;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "changeObserve", "with": [0, false], "gives": [42, 42, 3]},
+            {"call": "changeObserve", "with": [1, false], "gives": [0, -999, 3]},
+            {"call": "changeObserve", "with": [0, true], "gives": [-1, -999, 3]},
+            {"call": "stagedObserve", "gives": [42, -999, 4]},
+            {"call": "afterChange", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "two distant constant indices are separate grants even in a large fixed array",
+      "cases": [
+        {
+          "name": "distant-constant-indices",
+          "source": [
+            "function edit(a: mut<int32>, b: mut<int32>): void { a += 1; b += 2; }",
+            "export function change(a: mut<int32[65536]>): void { edit(a[2], a[65000]); }",
+            "export function changeLarge(): int32[] {",
+            "    let a: int32[65536] = new int32[65536]();",
+            "    change(a);",
+            "    let sum: int32 = 0;",
+            "    for (const x of a) { sum += x; }",
+            "    return [a[2], a[65000], sum];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "changeLarge", "gives": [1, 2, 3]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "readers borrow caller storage and moved closures keep their own snapshot",
+      "cases": [
+        {
+          "name": "readers-moved-closures",
+          "source": [
+            "class Pixel {",
+            "    red: int32;",
+            "    constructor(n: int32) { this.red = n; }",
+            "}",
+            "function reader(pixel: Pixel): () => int32 { return () => pixel.red; }",
+            "function snapshot(value: owned<int32>): () => int32 { return move(() => value); }",
+            "function run(f: () => int32): int32 { return f(); }",
+            "export function choose(first: boolean): int32 {",
+            "    if (first) return run(() => 1);",
+            "    return run(() => 2);",
+            "}",
+            "export function read(n: int32): int32 {",
+            "    const p = new Pixel(n);",
+            "    const f = reader(p);",
+            "    const g = snapshot(n);",
+            "    return run(f) + run(g);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "choose", "with": [true], "gives": 1},
+            {"call": "choose", "with": [false], "gives": 2},
+            {"call": "read", "with": [21], "gives": 42}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "effectful callback selection precedes arguments, and exclusive captures survive a fault",
+      "cases": [
+        {
+          "name": "callback-precedes-args-capture",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "function plus(n: int32): int32 { note(3); return n + 1; }",
+            "function callee(): (n: int32) => int32 { note(1); return plus; }",
+            "function input(): int32 { note(2); return 41; }",
+            "export function order(): int32 { return callee()(input()); }",
+            "function invoke(action: mut<() => int32>): int32 { return action(); }",
+            "export function edit(n: int32): int32 {",
+            "    let state: int32 = 41;",
+            "    let action = (): int32 => { state += 1; return state / n; };",
+            "    try { return invoke(action); } catch (fault) { return state; }",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "order", "gives": 42},
+            {"call": "events", "gives": [1, 2, 3]},
+            {"call": "edit", "with": [2], "gives": 21},
+            {"call": "edit", "with": [0], "gives": 42},
+            {"call": "events", "gives": []}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a named callback and a contextual arrow forward the same live view",
+      "cases": [
+        {
+          "name": "named-callback-contextual-arrow",
+          "source": [
+            "class View {",
+            "    value: borrow<int32, x>;",
+            "    constructor(x: int32) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> { return f(move(x)); }",
+            "function pass(v: owned<View>): View { return move(v); }",
+            "export function named(y: int32): int32 {",
+            "    const view = app(pass, new View(y));",
+            "    return view.value;",
+            "}",
+            "export function arrow(y: int32): int32 {",
+            "    const view = app((v) => move(v), new View(y));",
+            "    return view.value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "named", "with": [42], "gives": 42},
+            {"call": "arrow", "with": [17], "gives": 17}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "example selector writes through a callable return and takes the channel itself",
+      "cases": [
+        {
+          "name": "example-selector-channel",
+          "source": [
+            "export class Channel {",
+            "    level: int32;",
+            "",
+            "    constructor(level: int32) { this.level = level; }",
+            "}",
+            "",
+            "function apply(channel: mut<Channel>, select: (input: mut<Channel>) => mut<int32>, gain: int32): void {",
+            "    let level: mut<int32> = select(channel);",
+            "    level += gain;",
+            "}",
+            "",
+            "export function amplify(channel: mut<Channel>, gain: int32): void {",
+            "    apply(channel, (input: mut<Channel>): mut<int32> => input.level, gain);",
+            "}",
+            "export function amplifyObserve(): int32[] {",
+            "    let channel = new Channel(3);",
+            "    amplify(channel, 39);",
+            "    return [channel.level];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "amplifyObserve", "gives": [42]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "replacement through a returned location is visible on the throwing edge",
+      "cases": [
+        {
+          "name": "replacement-throwing-edge",
+          "source": [
+            "class Token {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "}",
+            "class Slot {",
+            "    item: Token;",
+            "    other: int32;",
+            "    constructor() { this.item = new Token(41); this.other = 9; }",
+            "}",
+            "function place(slot: mut<Slot>): mut<Token> { return slot.item; }",
+            "function swap(slot: mut<Slot>, by: int32): void {",
+            "    let current: mut<Token> = place(slot);",
+            "    current = new Token(42);",
+            "    const value = 1 / by;",
+            "}",
+            "export function run(slot: mut<Slot>, by: int32): int32 {",
+            "    try { swap(slot, by); } catch (error) { return slot.item.n; }",
+            "    return 0;",
+            "}",
+            "export function runObserve(by: int32): int32[] {",
+            "    let slot = new Slot();",
+            "    const prior = slot.item.n;",
+            "    const result = run(slot, by);",
+            "    const value = slot.item.n;",
+            "    return [result, value, slot.other, prior];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "runObserve", "with": [0], "gives": [42, 42, 9, 41]},
+            {"call": "runObserve", "with": [1], "gives": [0, 42, 9, 41]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "receiver and array payloads retain the update through failure and permit a later clear",
+      "cases": [
+        {
+          "name": "receiver-array-clear",
+          "source": [
+            "function edit(n:mut<int32>):mut<int32> { return n; }",
+            "function inc(n:mut<int32>,d:int32):void { n+=1; const x = 1/d; }",
+            "function clear(n:mut<int32|null>):void { n = null; }",
+            "class Box {",
+            "    value:int32|null;",
+            "    constructor() { this.value=41; }",
+            "    apply(this:mut<Box>,d:int32):int32 {",
+            "        if (this.value === null) return -1;",
+            "        let grant:mut<int32> = edit(this.value);",
+            "        try { inc(grant,d); } catch (error) { return this.value ?? -2; }",
+            "        clear(this.value);",
+            "        return 0;",
+            "    }",
+            "}",
+            "export function receiver(b:mut<Box>, d:int32):int32 { return b.apply(d); }",
+            "export function array(a:mut<(int32|null)[2]>,d:int32):int32 {",
+            "    if (a[0] === null) return -1;",
+            "    let grant:mut<int32> = edit(a[0]);",
+            "    try { inc(grant,d); } catch (error) { return a[0] ?? -2; }",
+            "    clear(a[0]);",
+            "    return 0;",
+            "}",
+            "export function receiverObserve(): int32[] {",
+            "    let b = new Box();",
+            "    const r0 = receiver(b, 0);",
+            "    const r1 = receiver(b, 1);",
+            "    const r2 = receiver(b, 0);",
+            "    return [r0, r1, r2, b.value ?? -999];",
+            "}",
+            "export function arrayObserve(): int32[] {",
+            "    let a: (int32|null)[2] = [41, 5];",
+            "    const r0 = array(a, 0);",
+            "    const r1 = array(a, 1);",
+            "    const r2 = array(a, 0);",
+            "    return [r0, r1, r2, a[0] ?? -999, a[1] ?? -999];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "receiverObserve", "gives": [42, 0, -1, -999]},
+            {"call": "arrayObserve", "gives": [42, 0, -1, -999, 5]}
+          ]
+        }
+      ]
+    }
+  ]
+}

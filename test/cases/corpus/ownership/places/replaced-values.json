@@ -1,0 +1,215 @@
+{
+  "rules": [
+    {
+      "rule": "The known type of a displaced value has a layout even if no variable names it.",
+      "cases": [
+        {
+          "name": "old-layout-array", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { const z = copy(all[0] ?? y); all[0] = y; return 3; }", "export function run(): int32 { let p: int32[] = [1, 2]; const r=f<int32>(p, 4);return 10*r+p[0]; }"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 34}]
+        },
+        {
+          "name": "old-layout-other-element", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { const z = copy(all[0] ?? all[1]); all[0] = y; return 3; }", "export function run(): int32 { let p: int32[] = [1, 2]; return f<int32>(p, 4); }"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "old-layout-union", "library": true,
+          "source": ["type A = { a: int32 }; type B = { b: int32 };", "function f<T extends ImplicitlyCopyable>(all: mut<T[]>, y: T): int32 { if (!has<A>(copy(all[1] ?? all[1]))) return 2; all[1] = y; return 3; }", "export function run(): int32 { let p: (A | B)[] = [{ a: 1 }, { a: 2 }]; return f<A | B>(p, { b: 1 }); }"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "old-layout-arrow", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(y:T):int32{const g=(all:mut<T[]>,z:T):int32=>{const k=copy(all[0]??z);all[0]=z;return 5;};let p:T[]=[y];return g(p,y);}export function run():int32{return f<int32>(4);}"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 5}]
+        },
+        {
+          "name": "old-layout-conditional", "library": true,
+          "source": ["function f<T extends ImplicitlyCopyable>(p:mut<(T|null)[]>,y:T):void{p[0]??=y;}export function run():int32{let p:(int32|null)[]=[null];f<int32>(p,7);return p[0]??0;}"],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "collected-layout", "library": true,
+          "source": [
+            "function stop():never{throw new Error(\"bad\")}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|Sequence<T>|null;constructor(v:T){this.value=v;}}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2}",
+            "export function run():int32{let x=new Box<int32>(3);return f(x);}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "collected-second3", "library": true,
+          "source": "function stop():never{throw new Error(\"bad\")}class Box<T extends ImplicitlyCopyable>{value:T|Sequence<T>|null;constructor(v:T){this.value}}function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2}",
+          "refused": [
+            {"code": "FIELD05", "at": "value", "start": 132, "end": 137,
+              "related": [{"at": "value", "start": 85, "end": 90}]},
+            {"code": "FIELD01", "at": "}", "start": 137, "end": 138,
+              "related": [{"at": "value", "start": 85, "end": 90}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The loans of the old value go to the result, and those of the new one into the place.",
+      "cases": [
+        {
+          "name": "the-old-loan-is-gone-from-the-place",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let v = new View(one); { const old = replace(v, new View(two)); } one.n = 5; return v.box.n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "the-result-holds-the-old-loan",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let v = new View(one); const old = replace(v, new View(two)); one.n = 5; return old.box.n; }",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "old.box.n",
+              "start": 292,
+              "end": 301,
+              "related": [{ "at": "const old = replace(v, new View(two));", "start": 235, "end": 273 }]
+            }
+          ]
+        },
+        {
+          "name": "the-place-holds-the-new-loan",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let v = new View(one); replace(v, new View(two)); two.n = 5; return v.box.n; }",
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v.box.n", "start": 280, "end": 287, "related": [{ "at": "let v = new View(one);", "start": 212, "end": 234 }] }]
+        },
+        {
+          "name": "the-result-does-not-hold-the-new-loan",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let v = new View(one); const old = replace(v, new View(two)); two.n = 5; return old.box.n * 10 + two.n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 15 }]
+        },
+        {
+          "name": "a-local-value-into-a-place-of-the-caller",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function f(v: mut<View>): void { const b = new Box(1); replace(v, new View(b)); }",
+          "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "new View(b)", "start": 210, "end": 221, "related": [{ "at": "const b = new Box(1);", "start": 177, "end": 198 }] }]
+        },
+        {
+          "name": "the-replaced-entry-of-a-map",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let m = new Map<string, View>(); m.set(\"a\", new View(one)); const old = m.replace(\"a\", new View(two)); one.n = 5; return old === null ? 0 : old.box.n; }",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "old",
+              "start": 333,
+              "end": 336,
+              "related": [{ "at": "const old = m.replace(\"a\", new View(two)…", "start": 272, "end": 314 }]
+            },
+            {
+              "code": "LOAN02",
+              "at": "old.box.n",
+              "start": 352,
+              "end": 361,
+              "related": [{ "at": "const old = m.replace(\"a\", new View(two)…", "start": 272, "end": 314 }]
+            }
+          ]
+        },
+        {
+          "name": "the-removed-element-of-a-list",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let m: View[] = [new View(one)]; const old = m.remove(0); one.n = 5; return old.box.n; }",
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "old.box.n", "start": 266, "end": 275, "related": [{ "at": "const old = m.remove(0);", "start": 223, "end": 247 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "A function that changes a capture stays in its place and goes nowhere else.",
+      "cases": [
+        {
+          "name": "a-function-that-only-reads",
+          "source": "export function run(): int32 { let f: () => int32 = () => 1; const old = replace(f, () => 2); return old() * 10 + f(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-function-that-changes-something",
+          "source": "export function f(n: mut<int32>): void { let g: () => void = () => {}; replace(g, () => { n += 1; }); }",
+          "library": true,
+          "refused": [{ "code": "ARROW02", "at": "() => { n += 1; }", "start": 82, "end": 99, "related": [{ "at": "() => { n += 1; }", "start": 82, "end": 99 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "What has to be finished is finished once, also after `replace`.",
+      "cases": [
+        {
+          "name": "the-result-is-finished",
+          "source": "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<Tx>): void {} } class Hold { tx: Tx | null; constructor() { this.tx = null; } begin(this: mut<Hold>, tx: owned<Tx>): Tx | null { return replace(this.tx, move(tx)); } end(this: mut<Hold>): Tx | null { return replace(this.tx, null); } @finish done(this: owned<Hold>): void { const tx = move(this.tx); if (tx !== null) move(tx).close(); } } export function run(): int32 { let hold = new Hold(); const none = hold.begin(new Tx(3)); if (none !== null) { move(none).close(); move(hold).done(); return 1; } const tx = hold.end(); move(hold).done(); if (tx === null) return 2; const n = tx.n; move(tx).close(); return n * 10; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 30 }]
+        },
+        {
+          "name": "the-result-may-have-to-be-finished",
+          "source": "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<Tx>): void {} } class Hold { tx: Tx | null; constructor() { this.tx = null; } begin(this: mut<Hold>, tx: owned<Tx>): Tx | null { return replace(this.tx, move(tx)); } end(this: mut<Hold>): Tx | null { return replace(this.tx, null); } @finish done(this: owned<Hold>): void { const tx = move(this.tx); if (tx !== null) move(tx).close(); } } export function f(hold: mut<Hold>): void { replace(hold.tx, new Tx(1)); }",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "replace(hold.tx, new Tx(1))",
+              "start": 466,
+              "end": 493,
+              "related": [{ "at": "replace(hold.tx, new Tx(1))", "start": 466, "end": 493 }]
+            }
+          ]
+        },
+        {
+          "name": "the-place-was-absent",
+          "source": "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<Tx>): void {} } class Hold { tx: Tx | null; constructor() { this.tx = null; } begin(this: mut<Hold>, tx: owned<Tx>): Tx | null { return replace(this.tx, move(tx)); } end(this: mut<Hold>): Tx | null { return replace(this.tx, null); } @finish done(this: owned<Hold>): void { const tx = move(this.tx); if (tx !== null) move(tx).close(); } } export function f(hold: mut<Hold>, tx: owned<Tx>): Tx | null { if (hold.tx === null) { replace(hold.tx, move(tx)); return null; } return move(tx); }",
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "the-new-value-is-in-the-place",
+          "source": "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<Tx>): void {} } export function run(): int32 { let x = new Tx(1); const old = replace(x, new Tx(2)); move(old).close(); return 0; }",
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "return 0;", "start": 205, "end": 214, "related": [{ "at": "let x = new Tx(1);", "start": 132, "end": 150 }] }]
+        },
+        {
+          "name": "both-are-finished",
+          "source": "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<Tx>): void {} } export function run(): int32 { let x = new Tx(1); const old = replace(x, new Tx(2)); const n = old.n * 10 + x.n; move(old).close(); move(x).close(); return n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "No method of a class runs while the values change places. The old value ends when its owner ends.",
+      "cases": [
+        {
+          "name": "the-old-value-ends-first-if-nobody-takes-it",
+          "source": "class Log { text: string; constructor() { this.text = \"\"; } } class Part { name: string; log: mut<Log>; constructor(name: string, log: mut<Log>) { this.name = name; this.log = log; } @drop end(this: mut<Part>): void { this.log.text += this.name; } } export function run(): string { let log = new Log(); { let x = new Part(\"a\", log); } return log.text; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "the-old-value-ends-with-its-name",
+          "source": "class Part { name: int32; log: Shared<Atomic<int32>>; constructor(name: int32, log: Shared<Atomic<int32>>) { this.name = name; this.log = copy(log); } @drop end(this: mut<Part>): void { this.log.value.store(this.log.value.load() * 10 + this.name); } } export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); { let x = new Part(1, log); { const old = replace(x, new Part(2, log)); log.value.store(9); } log.value.store(log.value.load() * 10 + 8); } return log.value.load(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9182 }]
+        },
+        {
+          "name": "the-old-value-ends-at-once-if-nobody-takes-it",
+          "source": "class Part { name: int32; log: Shared<Atomic<int32>>; constructor(name: int32, log: Shared<Atomic<int32>>) { this.name = name; this.log = copy(log); } @drop end(this: mut<Part>): void { this.log.value.store(this.log.value.load() * 10 + this.name); } } export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); { let x = new Part(1, log); replace(x, new Part(2, log)); log.value.store(log.value.load() * 10 + 8); } return log.value.load(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 182 }]
+        }
+      ]
+    }
+  ]
+}

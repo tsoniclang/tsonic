@@ -1,0 +1,569 @@
+{
+  "rules": [
+    {
+      "rule": "Copying the selected arm preserves its value and the tag of the resulting union.",
+      "cases": [
+        {
+          "name": "choice-storage-two-arms",
+          "library": true,
+          "source": [
+            "function pick(flag:boolean):int32|null{return copy(flag?1:null);}",
+            "function pair():int32{return (pick(true)??2)*10+(pick(false)??2);}",
+            "export function run():int32{return comptime(pair())*100+pair();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1212}]
+        },
+        {
+          "name": "choice-storage-nested",
+          "library": true,
+          "source": [
+            "function f(a:boolean,b:boolean):int32|null{return copy(a?(b?1:2):null);}",
+            "export function run():int32{return (comptime(f(true,false))??3)*10+(f(false,true)??3);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
+        },
+        {
+          "name": "choice-storage-field",
+          "library": true,
+          "source": [
+            "function f(b:boolean):int32{const x={v:1};const y={v:2};return copy((b?x:y).v);}",
+            "export function run():int32{return comptime(f(true))*10+f(false);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "choice-storage-borrowed",
+          "library": true,
+          "source": [
+            "function read(v:int32|null):int32{return v??3;}",
+            "function f(t:boolean):int32{return read(t?1:null);}",
+            "export function run():int32{return comptime(f(false))*10+f(true);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 31}]
+        },
+        {
+          "name": "choice-storage-receiver",
+          "library": true,
+          "source": [
+            "function f(b:boolean):int32{return (copy(b?\"abc\":null)??\"z\").startsWith(\"a\")?3:1;}",
+            "export function run():int32{return comptime(f(false))*10+f(true);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 13}]
+        },
+        {
+          "name": "choice-storage-text",
+          "library": true,
+          "source": [
+            "function pick(b:boolean):string{return `${copy(b?1:null)??3}`;}",
+            "export function run():string{return comptime(pick(true))+pick(false);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "13"}]
+        },
+        {
+          "name": "choice-storage-tests",
+          "library": true,
+          "source": [
+            "function f(b:boolean):int32{if(is<int32>(copy(b?1:null)))return 1;if(copy(b?1:null)===null)return 2;return 3;}",
+            "export function run():int32{return comptime(f(true))*10+comptime(f(false));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "choice-storage-module",
+          "library": true,
+          "source": [
+            "const s = \"a\"; const r = copy(s ?? null); export function run(): string { return r ?? \"b\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "a"}]
+        },
+        {
+          "name": "choice-storage-coalesce",
+          "library": true,
+          "source": [
+            "export function run(): int32 { const r = comptime(copy(1 ?? null)); return r ?? 2; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        }
+      ]
+    },
+    {
+      "rule": "An explicit request checks both arms for grants. Only the selected arm can fail, run out of frames or wait for an answer.",
+      "cases": [
+        {
+          "name": "operand-path-skipped-failure",
+          "library": true,
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "export function run():int32{return comptime(4??stop());}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "operand-path-recursive-fallback",
+          "source": "function stop():never{stop()}function f(){comptime(null??stop())}export function main():void{}",
+          "limits": {"evaluationFrames": 8},
+          "limited": {"dimension": "evaluationFrames", "used": 8, "requested": "1"}
+        },
+        {
+          "name": "operand-path-throwing-fallback", "library": true,
+          "source": "function stop():never{throw new Error(\"x\");}export function run():void{comptime(null??stop());}",
+          "refused": [
+            {"code": "CONST04", "actual": "Throw", "reason": "x", "at": "comptime(null??stop())", "start": 71, "end": 93,
+              "related": [{"at": "stop()", "start": 86, "end": 92}, {"at": "throw new Error(\"x\");", "start": 22, "end": 43}]}
+          ]
+        },
+        {
+          "name": "operand-path-skipped-grant",
+          "source": "function f():int32{return comptime(true?3:next(1));}function next(n:mut<int32>):int32{n+=1;return n;}export function main():void{}",
+          "refused": [
+            {"code": "ACCESS01", "at": "1", "start": 47, "end": 48,
+              "related": [{"at": "n:mut<int32>", "start": 66, "end": 78}]}
+          ]
+        },
+        {
+          "name": "operand-path-two-void-cycles",
+          "source": "function loop<T>(){comptime(loop<T>())}function run(){loop<int32>();for(const q of[2]){loop<string>()}}export function main():void{}",
+          "refused": [
+            {"code": "CONST02", "at": "comptime(loop<T>())", "start": 19, "end": 38,
+              "related": [{"at": "loop<T>()", "start": 28, "end": 37}, {"at": "loop<int32>()", "start": 54, "end": 67}]},
+            {"code": "CONST02", "at": "comptime(loop<T>())", "start": 19, "end": 38,
+              "related": [{"at": "loop<T>()", "start": 28, "end": 37}, {"at": "loop<string>()", "start": 87, "end": 101}]}
+          ]
+        },
+        {
+          "name": "operand-path-never-cycle", "library": true,
+          "source": "function rec<T>():never {return comptime(rec<T>());}export function run():void{rec<int32>();}",
+          "refused": [
+            {"code": "CONST02", "at": "comptime(rec<T>())", "start": 32, "end": 50,
+              "related": [{"at": "rec<T>()", "start": 41, "end": 49}, {"at": "rec<int32>()", "start": 79, "end": 91}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a request may use a slice or function inside it and return only constant data",
+      "cases": [
+        {
+          "name": "request-value-slice",
+          "library": true,
+          "source": "const row: int32[3] = [1, 2, 3]; export function run(): uint32 { return comptime(row.slice(1)).count; }",
+          "refused": [{"code": "CONST03", "at": "comptime(row.slice(1))", "start": 72, "end": 94}]
+        },
+        {
+          "name": "request-value-list",
+          "library": true,
+          "source": "const row: int32[] = [1, 2, 3]; export function run(): int32 { return comptime(row.slice(1))[0]; }",
+          "refused": [{"code": "CONST03", "at": "comptime(row.slice(1))", "start": 70, "end": 92}]
+        },
+        {
+          "name": "request-value-choice",
+          "library": true,
+          "source": "function call<R>(run: () => R): R { return run(); } function noop(): void { } function stop9(): never { throw new Error(\"s\"); } export function run(): int32 { call(comptime((null ?? noop) ?? stop9())); return 1; }",
+          "refused": [{"code": "CONST03", "at": "comptime((null ?? noop) ?? stop9())", "start": 164, "end": 199}]
+        },
+        {
+          "name": "request-value-free",
+          "library": true,
+          "source": "function h(n: int32): int32 { return n; } export function run(x: int32): int32 { const j = h; const f = (): int32 => comptime(j(3)); return f(); }",
+          "refused": [{"code": "CONST03", "at": "comptime(j(3))", "start": 117, "end": 131, "related": [{"at": "j", "start": 126, "end": 127}], "reason": "It uses a value that is known only when the program runs."}]
+        },
+        {
+          "name": "request-value-immediate",
+          "library": true,
+          "source": "function h(n: int32): int32 { return n; } export function run(x: int32): int32 { const j = h; return (() => comptime(j(3)))(); }",
+          "refused": [{"code": "CONST03", "at": "comptime(j(3))", "start": 108, "end": 122, "related": [{"at": "j", "start": 117, "end": 118}], "reason": "It uses a value that is known only when the program runs."}]
+        },
+        {
+          "name": "request-value-double",
+          "library": true,
+          "source": "function h():int32{return 1;}export function run():int32{const j=h;return (()=>comptime((()=>j())()))();}",
+          "refused": [{"code": "CONST03", "at": "comptime((()=>j())())", "start": 79, "end": 100, "related": [{"at": "j", "start": 93, "end": 94}], "reason": "It uses a value that is known only when the program runs."}]
+        },
+        {
+          "name": "request-value-slice-length",
+          "library": true,
+          "source": "const row: int32[3] = [1, 2, 3]; export function run(): uint32 { return comptime(row.slice(1).count); }",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "request-value-function-use",
+          "library": true,
+          "source": "function call(run:()=>void):int32{run();return 2;}function noop():void{}function stop():never{throw new Error(\"s\");}export function run():int32{return comptime(call((null??noop)??stop()));}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "request-value-selected",
+          "library": true,
+          "source": "function h():int32{return 1;}function stop():never{throw new Error(\"s\");}export function run():int32{return comptime(((null??h)??stop())());}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "request-value-declared",
+          "library": true,
+          "source": "function h(n: int32): int32 { return n; } export function run(): int32 { return (() => comptime(h(3)))(); }",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "A request can build its own arrows. A free arrow still needs an environment when read.",
+      "cases": [
+        {
+          "name": "operand-check-outer", "library": true,
+          "source": [
+            "export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime(invoke());})()}"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(invoke())", "start": 62, "end": 80, "related": [{"at": "invoke", "start": 71, "end": 77}]}]
+        },
+        {
+          "name": "operand-check-nested", "library": true,
+          "source": [
+            "export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime((()=>invoke())());(()=>{})()})()}"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime((()=>invoke())())", "start": 62, "end": 88, "related": [{"at": "()=>invoke()", "start": 72, "end": 84}]}]
+        },
+        {
+          "name": "operand-check-free1", "library": true,
+          "source": [
+            "export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime(invoke());(()=>{})()})()}"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(invoke())", "start": 62, "end": 80, "related": [{"at": "invoke", "start": 71, "end": 77}]}]
+        },
+        {
+          "name": "operand-check-okarrow", "library": true,
+          "source": [
+            "export function run():int32{const invoke:()=>int32=()=>1;return (()=>{const n=comptime((()=>3)());return invoke()+n;})()}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        }
+      ]
+    },
+    {
+      "rule": "an explicit scalar request has one selected core owner, argument and typed value, not a call entry",
+      "cases": [
+        {
+          "name": "explicit-scalar-request-has-one-1",
+          "source": "export function width():uint64{return (comptime)(18446744073709551615);}export function main(): void {}",
+          "library": true,
+          "accepted": ["width", "main"],
+          "calls": [{ "call": "width", "gives": { "integer": "18446744073709551615" } }]
+        }
+      ]
+    },
+    {
+      "rule": "scalar requests preserve context, conversion, exact signed bits, and forward module dependencies",
+      "cases": [
+        {
+          "name": "scalar-requests-preserve-context-conversion",
+          "source": [
+            "const narrow:uint8=comptime(254+1);",
+            "const min:int32=comptime(-(2147483648));",
+            "const zero:float64=comptime(-0.0);",
+            "const label=comptime(ok ? \"present\" : \"absent\");",
+            "const nested=comptime(comptime(float32(3)) === float32(3));",
+            "const missing=comptime(null);",
+            "const ok:boolean=comptime(later);",
+            "const later=true;",
+            "export function value():int32{const x=1;const y=x+x;return comptime(y+y);}export function main(): void {}",
+            "export function readNarrow():uint8{return narrow;}",
+            "export function readMin():int32{return min;}",
+            "export function readZero():float64{return zero;}",
+            "export function readLabel():string{return label;}",
+            "export function readNested():boolean{return nested;}"
+          ],
+          "library": true,
+          "accepted": ["value", "main", "readNarrow", "readMin", "readZero", "readLabel", "readNested"],
+          "calls": [
+            { "call": "readNarrow", "gives": 255 },
+            { "call": "readMin", "gives": -2147483648 },
+            { "call": "readZero", "gives": { "float": "-0" } },
+            { "call": "readLabel", "gives": "present" },
+            { "call": "readNested", "gives": true },
+            { "call": "value", "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the spelling alone has no power and neither type parameters nor missing or extra inputs are accepted",
+      "cases": [
+        {
+          "name": "spelling-alone-has-no-power-1",
+          "source": "function comptime(x:boolean):boolean{return !x;}export function f():boolean{return comptime(true);}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [{ "call": "f", "gives": false }]
+        },
+        {
+          "name": "spelling-alone-has-no-power-2",
+          "source": "const x=comptime();export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "comptime()", "start": 8, "end": 18, "related": [{ "at": "comptime", "start": 8, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "spelling-alone-has-no-power-3",
+          "source": "const x=comptime(1,2);export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "comptime(1,2)", "start": 8, "end": 21, "related": [{ "at": "comptime", "start": 8, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "spelling-alone-has-no-power-4",
+          "source": "const x=comptime<int32>(1);export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 16, "end": 23, "related": [{ "at": "comptime", "start": 8, "end": 16 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "immutable statically known input is not an invitation to run an arbitrary earlier initializer",
+      "cases": [
+        {
+          "name": "immutable-statically-known-input-not-1",
+          "source": "function f(input:boolean):boolean{return comptime(input);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(input)", "start": 41, "end": 56, "related": [{ "at": "input", "start": 50, "end": 55 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-2",
+          "source": "function f(input:boolean):boolean{let x=true;return comptime(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x)", "start": 52, "end": 63, "related": [{ "at": "x", "start": 61, "end": 62 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-3",
+          "source": "function f(input:boolean):boolean{const x=true||input;return comptime(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x)", "start": 61, "end": 72, "related": [{ "at": "input", "start": 48, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-4",
+          "source": "function f(input:boolean):boolean{const x=true||input;if(x){}return comptime(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x)", "start": 68, "end": 79, "related": [{ "at": "input", "start": 48, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-5",
+          "source": "function f(input:boolean):boolean{const x=1/0;return comptime(x===0);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x===0)", "start": 53, "end": 68, "related": [{ "at": "1/0", "start": 42, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-6",
+          "source": "function f(input:boolean):boolean{const x=1/0;if(x===0){}return comptime(x===0);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x===0)", "start": 64, "end": 79, "related": [{ "at": "1/0", "start": 42, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-7",
+          "source": "function f():int32{if(comptime(true||1/0===0))return 7;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "immutable-statically-known-input-not-8",
+          "source": "const a=comptime(true||missing);export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 23, "end": 30 }]
+        },
+        {
+          "name": "immutable-statically-known-input-not-9",
+          "source": "const a=comptime(false&&1);export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1", "start": 24, "end": 25 }]
+        },
+        {
+          "name": "immutable-statically-known-input-not-10",
+          "source": "function f(x:int32):int32{return x<<comptime(31+1);}export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "comptime(31+1)", "start": 36, "end": 50, "related": [{ "at": "x", "start": 33, "end": 34 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-11",
+          "source": "const a=comptime(1<<32);export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "32", "start": 20, "end": 22, "related": [{ "at": "1", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "known-comptime-short-circuit",
+          "library": true,
+          "source": [
+            "function f():int32{",
+            "  if(comptime(true||1/0===0)){return 7;}",
+            "  ",
+            "}",
+            "export function run():int32{return f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "requests have their own failure boundary, including under an unchosen runtime branch",
+      "cases": [
+        {
+          "name": "empty-error-message",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"\"))",
+              "start": 100,
+              "end": 118,
+              "actual": "Throw",
+              "reason": "",
+              "related": [
+                { "at": "fail(\"\")", "start": 109, "end": 117 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-whole-message-at-the-limit",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"0123456789012345678901234…",
+              "start": 100,
+              "end": 239,
+              "actual": "Throw",
+              "reason": "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀",
+              "related": [
+                { "at": "fail(\"0123456789012345678901234567890123…", "start": 109, "end": 238 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cut-after-the-last-whole-character",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀!\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"0123456789012345678901234…",
+              "start": 100,
+              "end": 240,
+              "actual": "Throw",
+              "reason": "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789abcdefghi😀…",
+              "related": [
+                { "at": "fail(\"0123456789012345678901234567890123…", "start": 109, "end": 239 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "an-error-message-with-two-lines",
+          "library": true,
+          "source": [
+            "function fail(text: string): int32 { throw new Error(text); }",
+            "export function run(): int32 { return comptime(fail(\"left\\nright\")); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(fail(\"left\\nright\"))",
+              "start": 100,
+              "end": 129,
+              "actual": "Throw",
+              "reason": "left\nright",
+              "related": [
+                { "at": "fail(\"left\\nright\")", "start": 109, "end": 128 },
+                { "at": "throw new Error(text);", "start": 37, "end": 59 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-1",
+          "source": "const fault=true||comptime(1/0===0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 18, "end": 35, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 27, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-2",
+          "source": "function f():boolean{return true||comptime(1/0===0);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 34, "end": 51, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 43, "end": 46 }] }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-3",
+          "source": "const bad=comptime(checked(int8(127)+1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "bad", "start": 6, "end": 9, "related": [{ "at": "int8(127)+1", "start": 27, "end": 38 }] }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-4",
+          "source": "const bad:int32=comptime(bad);export function main(): void {}",
+          "refused": [{ "code": "CONST02", "at": "bad", "start": 6, "end": 9, "related": [{ "at": "bad", "start": 25, "end": 28 }] }]
+        },
+        {
+          "name": "requests-have-their-own-failure-5",
+          "source": "const x:int32=missing;function f():int32{return comptime(x);}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 14, "end": 21 }]
+        },
+        {
+          "name": "requests-have-their-own-failure-6",
+          "source": "const x:int32=7/0;function f():int32{return comptime(x);}export function main(): void {}",
+          "refused": [{ "code": "CONST04", "at": "x", "start": 6, "end": 7, "related": [{ "at": "7/0", "start": 14, "end": 17 }] }]
+        },
+        {
+          "name": "requests-have-their-own-failure-7",
+          "source": "const x:int32=false;function f():int32{return comptime(x);}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "false", "start": 14, "end": 19, "related": [{ "at": "int32", "start": 8, "end": 13 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "explicit requests stop at the actual charged operand and cannot become a runtime expression",
+      "noRuntime": "Only the compiler can stop at the charged operand of a required constant evaluation.",
+      "cases": [
+        {
+          "name": "explicit-requests-stop-at-actual",
+          "source": "function value():int32{return comptime(1+2);}export function main(): void {}",
+          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

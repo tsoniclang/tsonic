@@ -19,7 +19,8 @@
             "export function run(): float32 { return sum([1, 2.5, 3]); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 6.5}]
         },
         {
           "name": "a-part-of-a-union",
@@ -68,7 +69,8 @@
           "name": "numbers",
           "source": "export function run(): int32 { const a = [1, 2, 3]; const b: int32 = a[1]; return b; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 2}]
         },
         {
           "name": "numbers-with-a-fraction",
@@ -174,7 +176,8 @@
             "export function run(): int32[2] { return make<2>(); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [1, 2]}]
         }
       ]
     },
@@ -241,7 +244,8 @@
             "export function run(): int32 { let n = 0; const a = [next(n), next(n), next(n)]; return a[0] * 100 + a[1] * 10 + a[2]; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 123}]
         },
         {
           "name": "a-loan-as-an-element",
@@ -263,7 +267,8 @@
           "name": "numbers-truth-values-and-null",
           "source": "export function run(): int32 { let a = new int32[4](); let b = new boolean[2](); let c = new (string | null)[3](); a[1] = 7; return b[0] || c[2] !== null ? 0 : a[1]; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 7}]
         },
         {
           "name": "rows-are-apart",
@@ -355,7 +360,8 @@
             "export function run(): uint32 { return primes[3]; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 7}]
         },
         {
           "name": "rows-of-an-evaluation-are-apart",

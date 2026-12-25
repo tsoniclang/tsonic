@@ -1,0 +1,305 @@
+{
+  "rules": [
+    {
+      "rule": "compound operations name one place, one right operand, one selected policy and no result value",
+      "cases": [
+        {
+          "name": "compound-operations-name-one-place",
+          "source": "export function main():void{let channel:uint8=0;channel += 1;channel -= 1;channel *= 1;channel /= 1;channel %= 1;channel &= 1;channel |= 1;channel ^= 1;channel <<= 1;channel >>= 1;}",
+          "accepted": true
+        },
+        {
+          "name": "each-compound-operation",
+          "source": "export function run(start:uint8):uint8{let channel=start;channel+=3;channel-=1;channel*=5;channel/=2;channel%=100;channel&=62;channel|=1;channel^=8;channel<<=1;channel>>=2;return channel;}",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [10], "gives": 11 }]
+        }
+      ]
+    },
+    {
+      "rule": "nested fields keep their original stored locations for both assignment and update",
+      "cases": [
+        {
+          "name": "nested-fields-keep-their-original",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }export function main():void {",
+            "        let view = new Image();",
+            "        view.pixel.red = 41;",
+            "        (view.pixel).red += 1;",
+            "        let ratio:float32 = 1;",
+            "        ratio *= 0.5;",
+            "    }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stored-fields-after-updates",
+          "source": [
+            "class Pixel{red:uint8;constructor(red:uint8){this.red=red;}}",
+            "class Image{pixel:Pixel;constructor(){this.pixel=new Pixel(0);}}",
+            "export function run():uint8{let view=new Image();view.pixel.red=41;(view.pixel).red+=1;return view.pixel.red;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 42 }]
+        }
+      ]
+    },
+    {
+      "rule": "a writable path requires an initialized, writable root and every intervening field",
+      "cases": [
+        {
+          "name": "writable-path-requires-initialized-writable-1",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }export function main():void{const p=new Pixel(1); p.red=1;}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "p.red", "start": 183, "end": 188, "related": [{ "at": "red", "start": 14, "end": 17 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-2",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }export function main():void{const p=new Pixel(1); p.red+=1;}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "p.red", "start": 183, "end": 188, "related": [{ "at": "red", "start": 14, "end": 17 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-3",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }export function main():void{const view=new Image(); view.pixel.red+=1;}"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "view.pixel.red", "start": 185, "end": 199, "related": [{ "at": "red", "start": 14, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-4",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }export function main():void{new Pixel(1).red=3;}"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "new Pixel(1).red", "start": 161, "end": 177, "related": [{ "at": "red", "start": 14, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-5",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f(p:Pixel):void{p.red+=1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "p.red", "start": 158, "end": 163, "related": [{ "at": "red", "start": 14, "end": 17 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-6",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f():void{let p:Pixel;p.red=1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCAL01", "at": "p", "start": 163, "end": 164, "related": [{ "at": "p", "start": 155, "end": 156 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-7",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f():void{let n:int32;n+=1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCAL01", "at": "n", "start": 163, "end": 164, "related": [{ "at": "n", "start": 155, "end": 156 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-8",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f():void{const n=1;n+=1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCAL02", "at": "n", "start": 161, "end": 162, "related": [{ "at": "n", "start": 157, "end": 158 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-9",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f():void{let n=1;n+=true;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY03", "at": "true", "start": 162, "end": 166, "related": [{ "at": "n", "start": 159, "end": 160 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-10",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f():void{let n=1.0;n&=1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY03", "at": "n", "start": 161, "end": 162 }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-11",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }function f():void{let n:uint8=1;n<<=8;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "NUM04", "at": "8", "start": 169, "end": 170, "related": [{ "at": "n", "start": 165, "end": 166 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-12",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }class C{x:int32;constructor(){this.x+=1;this.x=1;}}export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD05", "at": "x", "start": 168, "end": 169, "related": [{ "at": "x", "start": 141, "end": 142 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-13",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }class C{readonly x:int32;constructor(){this.x=1;this.x+=1;}}export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "this.x", "start": 181, "end": 187, "related": [{ "at": "x", "start": 150, "end": 151 }] }]
+        },
+        {
+          "name": "writable-path-requires-initialized-writable-14",
+          "source": [
+            "class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }",
+            "class Image { pixel:Pixel; constructor(){this.pixel=new Pixel(0);} }class C{readonly p:Pixel;constructor(){this.p=new Pixel(1);this.p.red+=1;}}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "this.p.red", "start": 192, "end": 202, "related": [{ "at": "red", "start": 14, "end": 17 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "constant-count knowledge follows the immutable source binding, never a mutable name or ordinary call",
+      "cases": [
+        {
+          "name": "constant-count-knowledge-follows-immutable-1",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;let amount:uint32=8;value<<=amount;}",
+          "accepted": true
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-2",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const amount=get();value<<=amount;}",
+          "accepted": true
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-3",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const amount:uint32=1/0;value<<=amount;}",
+          "accepted": true
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-4",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const base:uint32=4;const amount=base+base;value<<=(false ? amount : 2);}",
+          "accepted": true
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-5",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const base:uint32=4;const amount=base+base;value<<=(true ? 8 : get());}",
+          "accepted": true
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-6",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const base:uint32=4;const amount=base+base;value<<=amount;}",
+          "refused": [
+            { "code": "NUM04", "at": "amount", "start": 129, "end": 135, "actual": 8, "related": [{ "at": "value", "start": 121, "end": 126 }] }
+          ]
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-7",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const base:uint32=4;const amount=base+base;value<<=base+4;}",
+          "refused": [
+            { "code": "NUM04", "at": "base+4", "start": 129, "end": 135, "actual": 8, "related": [{ "at": "value", "start": 121, "end": 126 }] }
+          ]
+        },
+        {
+          "name": "constant-count-knowledge-follows-immutable-8",
+          "source": "function get():uint32{return 8;}export function main():void{let value:uint8=1;const base:uint32=4;const amount=base+base;value<<=(false ? 2 : amount);}",
+          "refused": [
+            { "code": "NUM04", "at": "(false ? 2 : amount)", "start": 129, "end": 149, "actual": 8, "related": [{ "at": "value", "start": 121, "end": 126 }] }
+          ]
+        },
+        {
+          "name": "unsigned-word-update-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint32 = 1;",
+            "    const count: uint32 = 31;",
+            "    bits <<= count;",
+            "    return int32(bits / 2);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 1073741824}]
+        },
+        {
+          "name": "unsigned-word-update-count-width",
+          "source": [
+            "export function f(): void {",
+            "    let bits: uint32 = 1;",
+            "    const count: uint32 = 32;",
+            "    bits <<= count;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "NUM04", "at": "count", "related": [{"at": "bits", "start": 88, "end": 92}], "start": 97, "end": 102}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shared constant dependencies are linear across uses, with untaken eligibility separate from evaluation",
+      "noRuntime": "Only the checker accounts for repeated dependency visits and separates eligibility from evaluation.",
+      "cases": [
+        {
+          "name": "shared-constant-dependencies-linear-across-1",
+          "source": {
+            "parts": [
+              "export function main():void{let n:uint8=0;const part0:uint32=0",
+              { "repeat": ";const part{i+1}=part{i}+part{i}", "times": 600 },
+              ";n<<=false?part600:0",
+              { "repeat": ";n<<=part600", "times": 50 },
+              ";}"
+            ]
+          },
+          "limits": { "evaluationFrames": 1000000 },
+          "cuts": ["work"],
+          "accepted": true
+        },
+        {
+          "name": "shared-constant-dependencies-linear-across-2",
+          "source": {
+            "parts": [
+              "export function main():void{let n:uint8=0;const part0:uint32=1/0",
+              { "repeat": ";const part{i+1}=part{i}+part{i}", "times": 600 },
+              ";n<<=false?part600:0",
+              { "repeat": ";n<<=part600", "times": 50 },
+              ";}"
+            ]
+          },
+          "limits": { "evaluationFrames": 1000000 },
+          "accepted": true
+        },
+        {
+          "name": "shared-constant-dependencies-linear-across-3",
+          "source": "export function main():void{const x:uint32=8;let n:uint8=1;n<<=true?0:x;n<<=x;}",
+          "refused": [{ "code": "NUM04", "at": "x", "start": 76, "end": 77, "related": [{ "at": "n", "start": 72, "end": 73 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "work refusal names each crossed constant edge and a repeated count reuses the same initializer",
+      "noRuntime": "Only the checker reports which constant edge exhausted its work and whether it reused an initializer.",
+      "cases": [
+        {
+          "name": "work-refusal-names-each-crossed",
+          "source": "export function main():void{const size:uint32=2+3;let n:int32=2;n<<=size;n>>=size;}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,382 @@
+{
+  "rules": [
+    {
+      "rule": "generator inputs require an owner before the first resume",
+      "cases": [
+        {
+          "name": "generator-inputs-require-owner-before",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* stream(x:int32):Sequence<int32> { yield x; }export function main(): void {}"
+          ],
+          "refused": [{"code": "SUSPEND01", "at": "x:int32", "start": 236, "end": 243, "related": [{"at": "*", "start": 227, "end": 228}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a borrowed parameter cannot move from the prefix to the continuation",
+      "cases": [
+        {
+          "name": "borrowed-parameter-cannot-move-from",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function read(x:int32):Task<int32> { const y=await pause(); return x+y; }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "borrowed-parameter-cannot-move-from-lent",
+          "source": [
+            "async function pause():Task<int32> { return 2; }",
+            "async function read(x:int32[]):Task<int32> { const y=await pause(); return x[0]+y; }export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "x[0]", "start": 124, "end": 128, "related": [{ "at": "x:int32[]", "start": 69, "end": 78 }] }]
+        },
+        {
+          "name": "loan-ends-before-wait",
+          "library": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<int32> { await later(); return 2; }",
+            "async function read(xs: int32[]): Task<int32> {",
+            "    const x = xs[0];",
+            "    const y = await pause();",
+            "    return x + y;",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    let xs: int32[] = [7];",
+            "    const pending = read(xs);",
+            "    xs[0] = 9;",
+            "    return (await move(pending)) * 10 + xs[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 99}]
+        }
+      ]
+    },
+    {
+      "rule": "a view remains borrowed through an owned wrapper",
+      "cases": [
+        {
+          "name": "view-remains-borrowed-through-owned",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function read(x:int32):Task<int32> {",
+            "        const v = new View(x);",
+            "        const y = await pause();",
+            "        return v.n + y;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 341, "end": 344, "related": [{ "at": "const v = new View(x);", "start": 270, "end": 292 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a scoped callback may not forward a borrowed result across await",
+      "cases": [
+        {
+          "name": "scoped-callback-may-not-forward",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f(cb:(v:owned<View>)=>View, x:int32):Task<int32> {",
+            "        const v = cb(new View(x));",
+            "        const y = await pause();",
+            "        return v.n + y;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 368, "end": 371, "related": [{ "at": "const v = cb(new View(x));", "start": 293, "end": 319 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the task frame cannot retain a borrowed callback",
+      "cases": [
+        {
+          "name": "task-frame-cannot-retain-borrowed",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f(cb:(v:owned<View>)=>View):Task<int32> {",
+            "        const y = await pause();",
+            "        const v = cb(new View(y));",
+            "        return v.n;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{"code": "SUSPEND03", "at": "cb", "start": 327, "end": 329, "related": [{"at": "cb:(v:owned<View>)=>View", "start": 236, "end": 260}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a captured borrowed input prevents an arrow from crossing await",
+      "cases": [
+        {
+          "name": "captured-borrowed-input-prevents-arrow",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f(x:int32):Task<int32> {",
+            "        const cb = ():int32 => x;",
+            "        const y = await pause();",
+            "        return cb()+y;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "cb", "start": 341, "end": 343, "related": [{ "at": "const cb = ():int32 => x;", "start": 267, "end": 292 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a borrow held only by a prepared left operand is live at await",
+      "cases": [
+        {
+          "name": "borrow-held-only-by-prepared",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function read(v:View, n:int32):int32 { return v.n+n; }",
+            "    async function f(x:int32):Task<int32> { return read(new View(x), await pause()); }export function main(): void {}"
+          ],
+          "refused": [{"code": "SUSPEND03", "at": "await pause()", "start": 343, "end": 356, "related": [{"at": "new View(x)", "start": 330, "end": 341}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a guard needed only by cleanup still cannot cross a yield",
+      "cases": [
+        {
+          "name": "guard-needed-only-by-cleanup",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* f():Sequence<int32> { const m=new Mutex<int32>(1); using g=m.lock(); yield 1; }export function main(): void {}"
+          ],
+          "refused": [{"code": "SUSPEND03", "at": "yield 1;", "start": 298, "end": 306, "related": [{"at": "using g=m.lock();", "start": 280, "end": 297}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot cross an immediately ready await",
+      "cases": [
+        {
+          "name": "guard-cannot-cross-immediately-ready",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    async function f():Task<int32> { const m=new Mutex<int32>(1); using g=m.lock(); return await pause(); }export function main(): void {}"
+          ],
+          "refused": [{"code": "SUSPEND03", "at": "await pause()", "start": 306, "end": 319, "related": [{"at": "using g=m.lock();", "start": 281, "end": 298}]}]
+        }
+      ]
+    },
+    {
+      "rule": "cancelling at yield cannot abandon a mandatory transaction",
+      "cases": [
+        {
+          "name": "cancelling-at-yield-cannot-abandon",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* f():Sequence<int32> { const t=new Ticket(); yield 1; move(t).end(); }export function main(): void {}"
+          ],
+          "refused": [{"code": "FINISH02", "at": "yield 1;", "start": 273, "end": 281, "related": [{"at": "const t=new Ticket();", "start": 251, "end": 272}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a finalizer reached by close cannot suspend again",
+      "cases": [
+        {
+          "name": "finalizer-reached-by-close-cannot",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function* f():Sequence<int32> { try { yield 1; } finally { yield 2; } }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CLOSE01", "at": "yield 2;", "start": 278, "end": 286, "related": [{ "at": "try { yield 1; } finally { yield 2; }", "start": 251, "end": 288 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a required query cannot suspend by a direct task call",
+      "cases": [
+        {
+          "name": "required-query-cannot-suspend-by",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "const x = comptime(pause());export function main(): void {}"
+          ],
+          "refused": [{"code": "CONST03", "at": "x", "start": 220, "end": 221, "related": [{"at": "pause()", "start": 233, "end": 240}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a required query cannot suspend through a helper",
+      "cases": [
+        {
+          "name": "required-query-cannot-suspend-through",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function relay():int32 { const t=pause(); return 2; }",
+            "    const x=comptime(relay());export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "x", "start": 283, "end": 284, "related": [{ "at": "relay()", "start": 294, "end": 301 }, { "at": "pause()", "start": 252, "end": 259 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a temporary that waits for the next argument",
+      "cases": [
+        {
+          "name": "temporary-waits-1",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "async function w(): Task<int32> { await later(); return 1; }",
+            "function two(a: C, b: int32): int32 { return b; }",
+            "export async function f(): Task<int32> { return two(new C(), await w()); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
+        },
+        {
+          "name": "temporary-waits-2",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: C, b: int32): int32 { return b; }",
+            "export async function f(b: boolean): Task<int32> { return two(b ? new C() : new C(), await w()); }"
+          ],
+          "library": true,
+          "refused": [{"code": "SUSPEND03", "at": "await w()", "start": 233, "end": 242, "related": [{"at": "b ? new C() : new C()", "start": 210, "end": 231}]}]
+        },
+        {
+          "name": "temporary-waits-3",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: C, b: int32): int32 { return b; }",
+            "export async function f(d: owned<C>): Task<int32> { return two(new V(d).c, await w()); }"
+          ],
+          "library": true,
+          "refused": [{"code": "SUSPEND03", "at": "await w()", "start": 286, "end": 295, "related": [{"at": "new V(d).c", "start": 274, "end": 284}]}]
+        },
+        {
+          "name": "temporary-waits-4",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: V, b: int32): int32 { return b; }",
+            "export async function f(d: owned<C>): Task<int32> { return two(new V(d), await w()); }"
+          ],
+          "library": true,
+          "refused": [{"code": "SUSPEND03", "at": "await w()", "start": 284, "end": 293, "related": [{"at": "new V(d)", "start": 274, "end": 282}]}]
+        }
+      ]
+    }
+  ]
+}

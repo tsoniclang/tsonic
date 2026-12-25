@@ -1,0 +1,308 @@
+{
+  "rules": [
+    {
+      "rule": "a function that a function of the result gets needs a statement at its place",
+      "cases": [
+        {
+          "name": "with-a-statement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { const g = cors(); g(1, () => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-a-capture-that-it-owns",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(text: string): void { const own = text.trim(); const g = cors(); g(1, move(() => { if (own === \"\") return; })); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-a-capture-that-it-lends",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(text: string): void { const own = text.trim(); const g = cors(); g(1, () => { if (own === \"\") return; }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "() => { if (own === \"\") return; }", "start": 114, "end": 147, "related": [{ "at": "const own = text.trim();", "start": 66, "end": 90 }] }
+          ]
+        },
+        {
+          "name": "without-a-statement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { const g = cors(); g(1, () => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "cors()", "start": 64, "end": 70, "spelling": "cors", "reason": "nothing says how a function that its result gets is called" }
+          ]
+        },
+        {
+          "name": "without-a-statement-at-a-value",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): (n: int32, next: owned<() => void>) => void { const g = cors; return g(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "cors", "start": 103, "end": 107, "spelling": "cors", "reason": "nothing says how a function that its result gets is called" }
+          ]
+        },
+        {
+          "name": "a-statement-at-another-place",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
+        },
+        {
+          "name": "a-number-without-a-place",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
+        },
+        {
+          "name": "later-for-a-lent-one",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: () => void) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
+        },
+        {
+          "name": "during-the-call-for-a-lent-one",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { let n: int32 = 0; const g = cors(); g(1, () => { if (n === 0) return; }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: () => void) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "repeated"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "to-change-and-overlapping",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: mut<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
+        },
+        {
+          "name": "lends-an-input-to-change",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { cors(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<(list: mut<int32[]>) => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "cors()", "start": 54, "end": 60, "spelling": "cors", "reason": "a function with a `mut` input whose calls can overlap is not supported yet" }
+          ]
+        },
+        {
+          "name": "gets-no-function",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { cors } from \"g\";", "export function f(): void { cors()(1); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-callback-to-the-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { cors, record, drain } from \"g\";", "export function run(): int32 { const f = cors(); f(3, () => { record(7); }); return drain(); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#consumer",
+                  "name": "cors",
+                  "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [{}, {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}],
+                    "inputs": []
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
+        }
+      ]
+    },
+    {
+      "rule": "a part that the text does not open has no place",
+      "cases": [
+        {
+          "name": "a-field-that-takes-a-function",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "export class Box { call: (next: owned<() => void>) => void; constructor(call: owned<(next: owned<() => void>) => void>) { this.call = move(call); } }\nexport declare function get(): Box;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "refused": [
+            { "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called" }
+          ]
+        },
+        {
+          "name": "a-field-that-takes-a-number",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "export class Box { call: (n: int32) => void; constructor(call: owned<(n: int32) => void>) { this.call = move(call); } }\nexport declare function get(): Box;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "a-type-argument-of-a-class",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "export class Hold<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }\nexport declare function get(): Hold<(next: owned<() => void>) => void>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "refused": [
+            { "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called" }
+          ]
+        },
+        {
+          "name": "a-lock",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "\nexport declare function get(): Shared<Mutex<(() => void) | null>>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "refused": [
+            { "code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called" }
+          ]
+        },
+        {
+          "name": "the-class-field-is-outside-the-numbered-places",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": [
+                "import { Box, pass, record, drain } from \"./native.ts\";",
+                "export function run(): int32 {",
+                "    const x = pass(new Box((n) => { record(n); }));",
+                "    x.call(11);",
+                "    return drain();",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "export class Box { call: (n: int32) => void; constructor(call: owned<(n: int32) => void>) { this.call = move(call); } }",
+                "export declare function pass(x: owned<Box>): Box;",
+                "export declare function record(n: int32): void;",
+                "export declare function drain(): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "pass",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"keeps": false, "escapes": "result", "calls": ["during", "repeated"], "accepts": "native"}],
+                    "result": []
+                  }
+                },
+                { "id": "boundary#record", "name": "record", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]} },
+                { "id": "boundary#drain", "name": "drain", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []} }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 11}]
+        }
+      ]
+    }
+  ]
+}

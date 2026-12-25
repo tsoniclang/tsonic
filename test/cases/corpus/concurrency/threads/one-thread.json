@@ -1,0 +1,382 @@
+{
+  "rules": [
+    {
+      "rule": "a value that is not sendable lives across a suspension",
+      "cases": [
+        {
+          "name": "the-result-of-a-task",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "interface Shape { area(): int32; }",
+            "class Square implements Shape { area(): int32 { return 1; } }",
+            "async function pause(): Task<int32> { await later(); return 1; }",
+            "async function open(): Task<Shape> { return new Square(); }",
+            "export async function run(): Task<int32> { const shape = await open(); const n = await pause(); return shape.area() + n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "an-item-of-a-loop",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Square implements Shape { area(): int32 { return 1; } }",
+            "async function* rows(): AsyncSequence<Shape> { yield new Square(); }",
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run(): Task<int32> { let sum: int32 = 0; for await (const row of rows()) { const n = await pause(); sum += row.area() + n; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-temporary",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Square implements Shape { area(): int32 { return 1; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "function area(shape: owned<Shape>, n: int32): int32 { return shape.area() + n; }",
+            "export async function run(): Task<int32> { return area(new Square(), await pause()); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-unknown-value",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run(value: owned<Unknown>): Task<int32> { const n = await pause(); return is<string>(value) ? 1 : n; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-result-that-waits-for-a-finalizer",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Square implements Shape { area(): int32 { return 1; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run(): Task<Shape> { try { return new Square(); } finally { await pause(); } }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-open-type",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run<T extends Copyable>(value: owned<T>): Task<T> { await pause(); return move(value); }"
+          ],
+          "library": true,
+          "accepted": []
+        }
+      ]
+    },
+    {
+      "rule": "a task and a sequence do not go to another thread",
+      "cases": [
+        {
+          "name": "a-task",
+          "source": [
+            "function send<T extends Sendable>(value: T): void {}",
+            "export function run(value: Task<int32>): void { send(value); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "value", "start": 106, "end": 111, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "a-sequence",
+          "source": [
+            "function send<T extends Sendable>(value: T): void {}",
+            "export function run(value: Sequence<int32>): void { send(value); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "value", "start": 110, "end": 115, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "an-async-sequence",
+          "source": [
+            "function send<T extends Sendable>(value: T): void {}",
+            "export function run(value: AsyncSequence<int32>): void { send(value); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "value", "start": 115, "end": 120, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "a-mutex-of-a-task",
+          "source": [
+            "function send<T extends Sendable>(value: T): void {}",
+            "export function run(value: Mutex<Task<int32>>): void { send(value); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "value", "start": 113, "end": 118, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "a-class-with-a-task",
+          "source": [
+            "class Work { task: Task<int32>; constructor(task: owned<Task<int32>>) { this.task = move(task); } }",
+            "function send<T extends Sendable>(value: T): void {}",
+            "export function run(value: Work): void { send(value); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "value", "start": 199, "end": 204, "related": [{ "at": "T extends Sendable", "start": 114, "end": 132 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an async function keeps an input whose loan it needs after a suspension",
+      "cases": [
+        {
+          "name": "a-function",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { const n = await pause(); return f() + n; }",
+            "export function run(n: int32): Task<int32> { return later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 210, "end": 224, "related": [{ "at": "n: int32", "start": 172, "end": 180 }] }
+          ]
+        },
+        {
+          "name": "a-function-without-a-loan",
+          "turn": true,
+          "source": [
+            "import { later as waitAgain } from \"./turn\";",
+            "async function pause(): Task<int32> { await waitAgain(); return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { const n = await pause(); return f() + n; }",
+            "export function run(n: int32): Task<int32> { const own = n; return later(move((): int32 => own)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [9], "gives": 10}]
+        },
+        {
+          "name": "a-function-that-is-only-released",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { return await pause(); }",
+            "export function run(n: int32): Task<int32> { return later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 191, "end": 205, "related": [{ "at": "n: int32", "start": 153, "end": 161 }] }
+          ]
+        },
+        {
+          "name": "a-function-that-ends-before",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { { const g = move(f); g(); } return await pause(); }",
+            "export function run(n: int32): Task<int32> { return later((): int32 => n); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-list-of-functions",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(all: owned<(() => int32)[]>): Task<int32> { let sum = await pause(); for (const f of all) sum += f(); return sum; }",
+            "export function run(n: int32): Task<int32> { return later([(): int32 => n]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "[(): int32 => n]", "start": 245, "end": 261, "related": [{ "at": "n: int32", "start": 207, "end": 215 }] }
+          ]
+        },
+        {
+          "name": "moved-into-a-list",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { const all: (() => int32)[] = [move(f)]; let sum = await pause(); for (const g of all) sum += g(); return sum; }",
+            "export function run(n: int32): Task<int32> { return later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 279, "end": 293, "related": [{ "at": "n: int32", "start": 241, "end": 249 }] }
+          ]
+        },
+        {
+          "name": "moved-into-an-arrow",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { const g = move((): int32 => f()); const n = await pause(); return g() + n; }",
+            "export function run(n: int32): Task<int32> { return later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 244, "end": 258, "related": [{ "at": "n: int32", "start": 206, "end": 214 }] }
+          ]
+        },
+        {
+          "name": "in-a-sequence",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "function* items(f: owned<() => int32>): Sequence<int32> { yield f(); }",
+            "async function later(all: owned<Sequence<int32>>): Task<int32> { return await pause(); }",
+            "export function run(n: int32): Task<int32> { return later(items((): int32 => n)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 274, "end": 288, "related": [{ "at": "n: int32", "start": 230, "end": 238 }] }
+          ]
+        },
+        {
+          "name": "in-a-field",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "class Holder { f: () => int32; constructor(f: owned<() => int32>) { this.f = move(f); } }",
+            "async function later(holder: owned<Holder>): Task<int32> { const n = await pause(); return holder.f() + n; }",
+            "export function run(n: int32): Task<int32> { return later(new Holder((): int32 => n)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new Holder((): int32 => n)", "start": 307, "end": 333, "related": [{ "at": "n: int32", "start": 269, "end": 277 }] }
+          ]
+        },
+        {
+          "name": "a-value-of-an-interface",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class View implements Shape { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } area(): int32 { return this.n; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(shape: owned<Shape>): Task<int32> { const n = await pause(); return shape.area() + n; }",
+            "export function run(n: int32): Task<int32> { return later(new View(n)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(n)", "start": 376, "end": 387, "related": [{ "at": "n: int32", "start": 338, "end": 346 }] }
+          ]
+        },
+        {
+          "name": "a-type-argument",
+          "source": [
+            "class View implements Copyable { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "function see<T extends Copyable>(value: T): void {}",
+            "async function last<T extends Copyable>(value: owned<T>): Task<int32> { const n = await pause(); see(value); return n; }",
+            "export function run(n: int32): Task<int32> { return last<View>(new View(n)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(n)", "start": 380, "end": 391, "related": [{ "at": "n: int32", "start": 337, "end": 345 }] }
+          ]
+        },
+        {
+          "name": "a-type-argument-that-is-not-needed-later",
+          "source": [
+            "class View implements Copyable { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "async function last<T extends Copyable>(value: owned<T>): Task<int32> { return await pause(); }",
+            "export function run(n: int32): Task<int32> { return last<View>(new View(n)); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-type-argument-of-a-sequence",
+          "source": [
+            "class View implements Copyable { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "function* items<T extends Copyable>(value: owned<T>): Sequence<int32> { yield 1; }",
+            "export function run(n: int32): Sequence<int32> { return items<View>(new View(n)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(n)", "start": 245, "end": 256, "related": [{ "at": "n: int32", "start": 197, "end": 205 }] }
+          ]
+        },
+        {
+          "name": "a-loan-that-the-type-shows",
+          "source": [
+            "class View implements Copyable { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run(value: owned<View>): Task<int32> { const n = await pause(); return value.n + n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "value: owned<View>", "start": 170, "end": 188, "related": [{ "at": "await pause()", "start": 215, "end": 228 }] }
+          ]
+        },
+        {
+          "name": "a-loan-that-ends-before",
+          "source": [
+            "class View implements Copyable { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run(value: owned<View>): Task<int32> { const n = value.n; return n + await pause(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "through-another-function",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "async function later(f: owned<() => int32>): Task<int32> { const n = await pause(); return f() + n; }",
+            "function pass(f: owned<() => int32>): Task<int32> { return later(move(f)); }",
+            "export function run(n: int32): Task<int32> { return pass((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 286, "end": 300, "related": [{ "at": "n: int32", "start": 249, "end": 257 }] }
+          ]
+        },
+        {
+          "name": "a-method",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "class Server { async later(this: Server, f: owned<() => int32>): Task<int32> { const n = await pause(); return f() + n; } }",
+            "export function run(server: Server, n: int32): Task<int32> { return server.later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 255, "end": 269, "related": [{ "at": "n: int32", "start": 210, "end": 218 }] }
+          ]
+        },
+        {
+          "name": "a-method-of-an-interface",
+          "source": [
+            "interface Server { later(f: owned<() => int32>): Task<int32>; }",
+            "export function run(server: Server, n: int32): Task<int32> { return server.later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 145, "end": 159, "related": [{ "at": "n: int32", "start": 100, "end": 108 }] }
+          ]
+        },
+        {
+          "name": "a-function-value",
+          "source": [
+            "export function run(later: (f: owned<() => int32>) => Task<int32>, n: int32): Task<int32> { return later((): int32 => n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => n", "start": 105, "end": 119, "related": [{ "at": "n: int32", "start": 67, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "a-handler",
+          "source": [
+            "class Request { id: int32; constructor(id: int32) { this.id = id; } }",
+            "async function pause(): Task<int32> { return 1; }",
+            "async function serve(handler: owned<(request: owned<Request>) => Task<int32>>): Task<int32> { let sum = await pause(); for (let i: int32 = 0; i < 3; i += 1) { const n = await handler(new Request(i)); sum += n; } return sum; }",
+            "export async function run(): Task<int32> { return await serve(async (request: owned<Request>): Task<int32> => { const n = await pause(); return request.id + n; }); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

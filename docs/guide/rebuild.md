@@ -91,7 +91,7 @@ cd ../tsonic-javascript
 npm ci --ignore-scripts
 node scripts/build.mjs
 stage=$(mktemp -d "$PWD/.temp/npm.XXXXXXXX")
-metadata="$current/../tsonic-javascript/docs/recovery/0.2.0"
+metadata="$current/../tsonic-js/docs/recovery/0.2.0"
 mkdir "$stage/examples"
 cp examples/tick.ts "$stage/examples/"
 cp -R dist "$stage/"
@@ -115,11 +115,11 @@ Keep the variable set to use these bytes for subsequent builds.
 After the build, run this command. No backend is needed.
 
 ```sh
-node --test test/program/sources.test.mjs
+node --test test/program/entry/sources.test.mjs
 ```
 
 The first test checks the sources of the frontend with the compiler in `dist`. The second one changes one return
-expression in a copy of [`base/range.ts`](../../src/base/range.ts). The compiler must refuse it with `BODY02` at this
+expression in a copy of [`base/order/range.ts`](../../src/base/order/range.ts). The compiler must refuse it with `BODY02` at this
 expression, and with nothing else.
 
 ## Build the compiler with itself
@@ -136,10 +136,10 @@ npm ci --ignore-scripts
 npm run build
 mkdir -p .temp
 node ../tsonic/scripts/frontend-project.mjs .temp/input
-node scripts/verify-platform.mjs .temp/input .temp/runtime
-node scripts/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
-node scripts/check-frontend.mjs .temp/input .temp/first --target .temp/second
-node scripts/check-frontend.mjs .temp/input .temp/second --target .temp/third
+node scripts/platform/verify.mjs .temp/input .temp/runtime
+node scripts/compiler/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
+node scripts/compiler/check-frontend.mjs .temp/input .temp/first --target .temp/second
+node scripts/compiler/check-frontend.mjs .temp/input .temp/second --target .temp/third
 diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```

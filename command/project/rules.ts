@@ -1,5 +1,5 @@
 // The rules of functions and classes without a body, from `<name>.rules.json`, as calls of the frontend.
-import { nameItem, nameItems, stateCalls, stateFact, stateRequires, stateThread, stateWrites } from "@index";
+import { nameItem, nameItems, stateCalls, stateFact, stateNumber, stateRequires, stateThread, stateWrites } from "@index";
 import type { SourceProject } from "@project/project";
 import { Findings, FileText } from "../output/finding";
 import { Fields } from "../settings/fields";
@@ -195,6 +195,10 @@ function input(project: mut<SourceProject>, row: mut<Fields>, part: Part): void 
     const values = row.list("values");
     if (values === null) return;
     for (const value of values.items) {
+        if (is<NumberValue>(value)) {
+            stateNumber(project, part.id, part.position, value.digits);
+            continue;
+        }
         const constant = constantOf(value);
         if (constant === null) row.refuse(placeOf(value), "A value is a text, a number, true or false.");
         else allow(project, part.id, part.position, constant);
@@ -204,7 +208,6 @@ function input(project: mut<SourceProject>, row: mut<Fields>, part: Part): void 
 function constantOf(value: Value): Constant | null {
     if (is<TextValue>(value)) return value.text;
     if (is<TruthValue>(value)) return value.value;
-    if (is<NumberValue>(value)) return float64.parse(value.digits);
     return null;
 }
 

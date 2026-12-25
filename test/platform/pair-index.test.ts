@@ -18,3 +18,19 @@ test("distinct exact pairs survive bucket collisions, resizing and duplicate ins
     assert.equal(index.lookup(0xffffffff, 0xffffffff), 0xffffffff);
     assert.equal(index.count(), 40_001);
 });
+
+test("removing a suffix restores every surviving key and reuses positions", () => {
+    const index = new PairIndex();
+    for (const limit of [8, 9, 17, 257]) {
+        for (let i = 0; i < limit; i++) assert.equal(index.insert(7, i, i + 30), null);
+        for (let end = limit; end > 0; end--) {
+            assert.equal(index.count(), end);
+            const row = end - 1;
+            assert.deepEqual([index.leftAt(row), index.rightAt(row), index.valueAt(row)], [7, row, row + 30]);
+            index.pop();
+            assert.equal(index.lookup(7, row), null);
+            if (row > 0) assert.equal(index.lookup(7, row - 1), row + 29);
+        }
+        assert.equal(index.count(), 0);
+    }
+});

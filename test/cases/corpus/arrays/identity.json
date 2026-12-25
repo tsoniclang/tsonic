@@ -10,6 +10,41 @@
             { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts", "text": "export type {Index as Slot};" }
           ],
           "accepted": true
+        },
+        {
+          "name": "collection-identities-through-aliases-and-reexport",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import type { Slot } from \"./bridge\";",
+                "import { first } from \"./bridge\";",
+                "type Direct = int32[2];",
+                "type Next = Slot<2>;",
+                "class Array<T, N extends comptime<uint32>> {}",
+                "class Index<N extends comptime<uint32>> {}",
+                "export function run(n: int32): int32 {",
+                "    const pair: Direct = [n, n + 4];",
+                "    const slot: Next | null = first();",
+                "    if (slot === null) return 0;",
+                "    return pair[slot];",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "bridge",
+              "logical": "bridge.ts",
+              "path": "src/bridge.ts",
+              "text": "export type {Index as Slot};\nexport function first(): Index<2> | null {\n    return Index.from<2>(1);\n}"
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}]
         }
       ]
     }

@@ -1,6 +1,6 @@
 import type { Problems } from "../diagnostics/admission.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Discovery } from "../names/discovery.js";
+import { Discovery } from "../names/modules/discovery.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { Span } from "../source/span.js";

@@ -1,0 +1,307 @@
+{
+  "rules": [
+    {
+      "rule": "an instance that a constant runs gives its finding at the cause",
+      "cases": [
+        {
+          "name": "a-shift",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "export const j = f<32>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 102, "end": 110 }] }
+          ]
+        },
+        {
+          "name": "a-shift-that-is-right",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "const j = f<31>(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-shift-in-an-operand",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "export function g(): int32 { return comptime(f<32>(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 130, "end": 138 }] }
+          ]
+        },
+        {
+          "name": "a-shift-by-a-sum",
+          "source": [
+            "function size(): uint32 { return 1; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << (comptime(N) + k); }",
+            "export const j = f<31>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "(comptime(N) + k)", "start": 134, "end": 151, "related": [{ "at": "x", "start": 129, "end": 130 }, { "at": "f<31>(1)", "start": 172, "end": 180 }] }
+          ]
+        },
+        {
+          "name": "a-shift-after-a-shift-that-is-right",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "export const i = f<1>(1);",
+            "export const j = f<32>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 128, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "the-same-instance-for-two-constants",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "export const i = f<32>(1);",
+            "export const j = f<32>(2);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 102, "end": 110 }] }
+          ]
+        },
+        {
+          "name": "a-shift-in-a-method",
+          "source": [
+            "class A<N extends comptime<uint32>> {",
+            "    constructor() {}",
+            "    f(x: int32): int32 { return x << comptime(N); }",
+            "}",
+            "export const j = new A<32>().f(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 96, "end": 107, "related": [{ "at": "x", "start": 91, "end": 92 }, { "at": "new A<32>().f(1)", "start": 130, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "a-shift-one-call-further",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "function g<N extends comptime<uint32>>(x: int32): int32 { return f<N>(x); }",
+            "export const j = g<32>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "g<32>(1)", "start": 178, "end": 186 }] }
+          ]
+        },
+        {
+          "name": "an-index",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): int32 { return x[comptime(N)]; }",
+            "export const j = f<4>([1, 2, 3, 4]);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 68, "end": 69 }, { "at": "f<4>([1, 2, 3, 4])", "start": 103, "end": 121 }] }
+          ]
+        },
+        {
+          "name": "an-end-of-a-slice",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { return x.slice(comptime(N)).count; }",
+            "export const j = f<5>([1, 2, 3, 4]);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(N)", "start": 77, "end": 88, "related": [{ "at": "x.slice(comptime(N))", "start": 69, "end": 89 }, { "at": "f<5>([1, 2, 3, 4])", "start": 116, "end": 134 }] }
+          ]
+        },
+        {
+          "name": "the-place-of-a-split",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 {",
+            "    const [l, r] = x.split(comptime(N));",
+            "    return l.count;",
+            "}",
+            "export const j = f<5>([1, 2, 3, 4]);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(N)", "start": 89, "end": 100, "related": [{ "at": "x.split(comptime(N))", "start": 81, "end": 101 }, { "at": "f<5>([1, 2, 3, 4])", "start": 142, "end": 160 }] }
+          ]
+        },
+        {
+          "name": "a-division-has-no-such-finding",
+          "source": [
+            "function f<N extends comptime<int32>>(x: int32): int32 { return x / (comptime(N) - 1); }",
+            "export const j = f<1>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "j", "start": 102, "end": 103, "related": [{ "at": "f<1>(1)", "start": 106, "end": 113 }, { "at": "x / (comptime(N) - 1)", "start": 64, "end": 85 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-the-instance-does-not-say",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[], i: uint32): int32 { return x[i] + int32(comptime(N)); }",
+            "export const j = f<4>([1, 2], 9);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "j", "start": 120, "end": 121, "related": [{ "at": "f<4>([1, 2], 9)", "start": 124, "end": 139 }, { "at": "x[i]", "start": 78, "end": 82 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A cause has one finding, however many constants fail through it.",
+      "cases": [
+        {
+          "name": "two-constants-in-one-function",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { return x << comptime(size()); }",
+            "export const i = f(1);",
+            "export const j = f(2);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(size())", "start": 81, "end": 97, "related": [{ "at": "x", "start": 76, "end": 77 }] }
+          ]
+        },
+        {
+          "name": "applications-in-turn",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }",
+            "export const i = f<32>(1);",
+            "export const j = f<33>(2);",
+            "export const k = f<32>(3);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<32>(1)", "start": 102, "end": 110 }] },
+            { "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "f<33>(2)", "start": 129, "end": 137 }] }
+          ]
+        },
+        {
+          "name": "one-cleanup-method",
+          "source": [
+            "class A { v: int32; constructor(n: int32) { this.v = n; } @drop end(this: mut<A>): void { this.v = 1 / this.v; } }",
+            "function run(n: int32): int32 { const a = new A(n); return a.v; }",
+            "export const i = run(0);",
+            "export const j = run(0);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = 1 / this.v; }", "start": 88, "end": 112, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 58, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "operands-of-two-functions",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "function f(x: int32): int32 { return x << comptime(size()); }",
+            "export function a(): int32 { return comptime(f(1)); }",
+            "export function b(): int32 { return comptime(f(2)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(size())", "start": 81, "end": 97, "related": [{ "at": "x", "start": 76, "end": 77 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A cause in one application says nothing about another one.",
+      "cases": [
+        {
+          "name": "wrong-operand-before-another-failure",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return (x << comptime(N)) + (1 / x); }",
+            "export const a = f<32>(1);",
+            "export const b = f<1>(0);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 71, "end": 82, "related": [{ "at": "x", "start": 66, "end": 67 }, { "at": "f<32>(1)", "start": 114, "end": 122 }] },
+            { "code": "CONST04", "at": "b", "start": 137, "end": 138, "related": [{ "at": "f<1>(0)", "start": 141, "end": 148 }, { "at": "1 / x", "start": 87, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "wrong-operand-after-another-failure",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return (x << comptime(N)) + (1 / x); }",
+            "export const b = f<1>(0);",
+            "export const a = f<32>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 71, "end": 82, "related": [{ "at": "x", "start": 66, "end": 67 }, { "at": "f<32>(1)", "start": 140, "end": 148 }] },
+            { "code": "CONST04", "at": "b", "start": 110, "end": 111, "related": [{ "at": "f<1>(0)", "start": 114, "end": 121 }, { "at": "1 / x", "start": 87, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "wrong-operand-twice-before-another-failure",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return (x << comptime(N)) + (1 / x); }",
+            "export const a = f<32>(1);",
+            "export const c = f<32>(2);",
+            "export const b = f<1>(0);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 71, "end": 82, "related": [{ "at": "x", "start": 66, "end": 67 }, { "at": "f<32>(1)", "start": 114, "end": 122 }] },
+            { "code": "CONST04", "at": "b", "start": 164, "end": 165, "related": [{ "at": "f<1>(0)", "start": 168, "end": 175 }, { "at": "1 / x", "start": 87, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "in-an-arrow-that-another-function-calls",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): () => int32 { return () => (x << comptime(N)) + (1 / x); }",
+            "function call(g: () => int32): int32 { return g(); }",
+            "export const a = call(f<32>(1));",
+            "export const c = call(f<32>(2));",
+            "export const b = call(f<1>(0));"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 83, "end": 94, "related": [{ "at": "x", "start": 78, "end": 79 }, { "at": "f<32>(1)", "start": 184, "end": 192 }] },
+            { "code": "CONST04", "at": "b", "start": 241, "end": 242, "related": [{ "at": "call(f<1>(0))", "start": 245, "end": 258 }, { "at": "g()", "start": 155, "end": 158 }, { "at": "1 / x", "start": 99, "end": 104 }] }
+          ]
+        },
+        {
+          "name": "in-a-method-of-a-generic-class",
+          "source": [
+            "class A<N extends comptime<uint32>> { x: int32; constructor(x: owned<int32>) { this.x = x; } get(): int32 { return (this.x << comptime(N)) + (1 / this.x); } }",
+            "export const a = new A<32>(1).get();",
+            "export const b = new A<1>(0).get();"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 126, "end": 137, "related": [{ "at": "this.x", "start": 116, "end": 122 }, { "at": "new A<32>(1).get()", "start": 176, "end": 194 }] },
+            { "code": "CONST04", "at": "b", "start": 209, "end": 210, "related": [{ "at": "new A<1>(0).get()", "start": 213, "end": 230 }, { "at": "1 / this.x", "start": 142, "end": 152 }] }
+          ]
+        },
+        {
+          "name": "operand-that-fails-for-two-constants",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(1 / N); }",
+            "export const a = f<0>(1);",
+            "export const b = f<0>(2);",
+            "export const c = f<1>(2);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "f<0>(1)", "start": 106, "end": 113, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 70, "end": 85 }, { "at": "1 / N", "start": 79, "end": 84 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

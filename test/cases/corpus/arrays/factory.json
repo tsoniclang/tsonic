@@ -16,6 +16,25 @@
             "}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "a-generic-index-selects-the-bounded-cell",
+          "source": [
+            "function index<N extends comptime<uint32>>(n: uint32): Index<N> | null { return Index.from<N>(n); }",
+            "export function run(n: uint32): int32 {",
+            "    const values: int32[4] = [3, 7, 9, 12];",
+            "    const slot = index<4>(n);",
+            "    if (slot === null) return -1;",
+            "    return values[slot];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [3], "gives": 12},
+            {"call": "run", "with": [4], "gives": -1},
+            {"call": "run", "with": [0], "gives": 3}
+          ]
         }
       ]
     },
@@ -59,6 +78,28 @@
           "name": "checked-factory-holds-only-actual-2",
           "source": "function touch(first:mut<uint32>,second:Index<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Index.from<2>(value));}export function main(): void {}",
           "accepted": []
+        },
+        {
+          "name": "checked-factory-holds-actual-read-only",
+          "library": true,
+          "source": [
+            "function touch(first: mut<uint32>, second: Index<2> | null): uint32 {",
+            "    first += 1;",
+            "    if (second === null) return first;",
+            "    const numbers: uint32[2] = [3, 7];",
+            "    return 10 * first + numbers[second];",
+            "}",
+            "export function run(input: uint32): uint32 {",
+            "    let value: uint32 = 5;",
+            "    return touch(value, Index.from<2>(input));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": 63},
+            {"call": "run", "with": [1], "gives": 67},
+            {"call": "run", "with": [2], "gives": 6}
+          ]
         }
       ]
     },

@@ -1,0 +1,160 @@
+{
+  "rules": [
+    {
+      "rule": "the text of an error",
+      "cases": [
+        {
+          "name": "of-the-program",
+          "source": "export function run(n: int32): string { try { if (n < 0) throw new Error(\"negative\"); return \"fine\"; } catch (error) { return error.message; } }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-1], "gives": "negative"}, {"call": "run", "with": [1], "gives": "fine"}]
+        },
+        {
+          "name": "of-an-input",
+          "source": "export function run(error: Error): string { return error.message; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "outlives-the-error",
+          "source": [
+            "export function run(): string { const error = new Error(\"a\"); const text = error.message; eat(move(error)); return text; }",
+            "function eat(error: owned<Error>): void {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "of-a-temporary",
+          "source": "export function run(): string { return new Error(\"a\").message; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "of-a-moved-error",
+          "source": [
+            "export function run(): string { const error = new Error(\"a\"); eat(move(error)); return error.message; }",
+            "function eat(error: owned<Error>): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "error", "start": 87, "end": 92, "related": [{ "at": "error", "start": 38, "end": 43 }] }
+          ]
+        },
+        {
+          "name": "in-a-finalizer-and-again",
+          "source": "export function run(): boolean { let first = \"\"; let second = \"\"; try { try { throw new Error(\"a\"); } catch (error) { first = error.message; throw move(error); } finally { second = \"b\"; } } catch (error) { return first === error.message && second === \"b\"; } }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "it is a value of its own",
+      "cases": [
+        {
+          "name": "it-cannot-be-changed",
+          "source": "export function run(error: owned<Error>): void { error.message = \"b\"; }",
+          "library": true,
+          "refused": [{ "code": "FIELD06", "at": "error.message", "start": 49, "end": 62 }]
+        },
+        {
+          "name": "it-cannot-be-changed-in-place",
+          "source": [
+            "function change(text: mut<string>): void { text = \"b\"; }",
+            "export function run(error: owned<Error>): void { change(error.message); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "error.message", "start": 113, "end": 126, "related": [{ "at": "text: mut<string>", "start": 16, "end": 33 }] }
+          ]
+        },
+        {
+          "name": "it-is-no-loan-of-the-error",
+          "source": "export function run(): string { let error = new Error(\"a\"); const text = error.message; error = new Error(\"b\"); return text; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "a"}]
+        },
+        {
+          "name": "it-is-no-method",
+          "source": "export function run(error: Error): string { return error.message(); }",
+          "library": true,
+          "refused": [{ "code": "CALL01", "at": "error.message", "start": 51, "end": 64, "expected": "Callable", "actual": "String" }]
+        },
+        {
+          "name": "no-other-field",
+          "source": "export function run(error: Error): string { return error.stack; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "stack", "start": 57, "end": 62 }]
+        },
+        {
+          "name": "a-class-with-this-field",
+          "source": [
+            "class Note { message: string; constructor() { this.message = \"a\"; } }",
+            "export function run(): string { let note = new Note(); note.message = \"b\"; return note.message; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "an evaluation gives the same text",
+      "cases": [
+        {
+          "name": "every-fault",
+          "source": [
+            "function fault(kind: int32, zero: int32, i: uint32): string {",
+            "    try {",
+            "        const small: int32[2] = [1, 2];",
+            "        if (kind === 0) return shown(small[i]);",
+            "        if (kind === 1) return shown(1 / zero);",
+            "        if (kind === 2) return shown(int32(uint8(float64(zero) - 1.0)));",
+            "        if (kind === 3) return shown(1 << i);",
+            "        if (kind === 4) return shown(checked(2147483647 + (zero + 1)));",
+            "        throw new Error(\"own\");",
+            "    } catch (error) { return error.message; }",
+            "}",
+            "function shown(n: int32): string { return \"none\"; }",
+            "const index = comptime(fault(0, 0, 40));",
+            "const divisor = comptime(fault(1, 0, 40));",
+            "const range = comptime(fault(2, 0, 40));",
+            "const shift = comptime(fault(3, 0, 40));",
+            "const overflow = comptime(fault(4, 0, 40));",
+            "const own = comptime(fault(5, 0, 40));",
+            "const right: uint32 = comptime(index === \"The index is out of range\" && divisor === \"Division by zero\" && range === \"The value does not fit the type\"",
+            "    && shift === \"The shift count is out of range\" && overflow === \"The result does not fit the type\" && own === \"own\" ? 0 : 9);",
+            "export function run(n: int32[1]): int32 { return n[right]; }",
+            "export function text(kind: int32): string { return kind === 0 ? index : kind === 1 ? divisor : kind === 2 ? range : kind === 3 ? shift : kind === 4 ? overflow : own; }",
+            "export function texted(kind: int32): string { return fault(kind, 0, 40); }"
+          ],
+          "library": true,
+          "accepted": ["run", "text", "texted"],
+          "calls": [{"call": "text", "with": [0], "gives": "The index is out of range"}, {"call": "texted", "with": [0], "gives": "The index is out of range"}, {"call": "text", "with": [1], "gives": "Division by zero"}, {"call": "texted", "with": [1], "gives": "Division by zero"}, {"call": "text", "with": [2], "gives": "The value does not fit the type"}, {"call": "texted", "with": [2], "gives": "The value does not fit the type"}, {"call": "text", "with": [3], "gives": "The shift count is out of range"}, {"call": "texted", "with": [3], "gives": "The shift count is out of range"}, {"call": "text", "with": [4], "gives": "The result does not fit the type"}, {"call": "texted", "with": [4], "gives": "The result does not fit the type"}, {"call": "text", "with": [5], "gives": "own"}, {"call": "texted", "with": [5], "gives": "own"}]
+        },
+        {
+          "name": "an-error-is-no-constant",
+          "source": [
+            "const error = new Error(\"a\");",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "error", "start": 6, "end": 11, "related": [{ "at": "new Error(\"a\")", "start": 14, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "its-text-is-one",
+          "source": [
+            "const text = comptime(new Error(\"a\").message);",
+            "export function run(): string { return text; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

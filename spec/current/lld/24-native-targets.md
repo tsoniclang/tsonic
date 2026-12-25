@@ -10,18 +10,18 @@ The program analyses run after verification, on request. They cannot refuse a pr
 
 | File | Owns | Does not |
 | --- | --- | --- |
-| program/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
-| program/callers | which bodies, calls and releases reach something | what a target does with the answer |
-| program/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
-| program/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
-| program/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
-| program/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
-| program/releases | the release lists of a body without the steps that do nothing in this program, each different list with one number | writing a list |
-| program/exits | the exits of each operation, which of them exist with the types of this program, and which releases can fail | what a handler looks like |
-| program/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
-| program/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
-| program/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
-| program/refusal | the form of a refusal of a target, its place, and the refusal of what a target does not have yet | the other codes and texts of a target |
+| program/targets/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
+| program/targets/callers | which bodies, calls and releases reach something | what a target does with the answer |
+| program/targets/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
+| program/targets/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
+| program/targets/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
+| program/targets/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
+| program/targets/releases | the release lists of a body without the steps that do nothing in this program, each different list with one number | writing a list |
+| program/targets/exits | the exits of each operation, which of them exist with the types of this program, and which releases can fail | what a handler looks like |
+| program/targets/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
+| program/targets/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
+| program/targets/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
+| program/targets/refusal | the form of a refusal of a target, its place, and the refusal of what a target does not have yet | the other codes and texts of a target |
 
 All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
 
@@ -42,6 +42,8 @@ All of them are core and no interface: a backend in this repository family impor
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
 
+For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
+
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
 
 | Edge, from what is reached to who reaches it | |
@@ -49,7 +51,7 @@ All of them are core and no interface: a backend in this repository family impor
 | a call of a known function | the function → the body with the call |
 | a release in a list of the body that is not plain | the release of the type → the body |
 | in a body that waits: a result that nobody received, an item that nobody took | the release of its type → the body |
-| an operation of a list or a map that releases elements | the release of the type of the list → the body |
+| an operation of a list or a map that releases elements | the release of the element type or mapped value type → the body |
 | a call of an external function | the function → the body |
 | an external function that takes an owned input | the release of the type of the input → the function |
 | an arrow, and a declared function that becomes a value | its body → the value of its type |
@@ -68,7 +70,9 @@ All of them are core and no interface: a backend in this repository family impor
 
 The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
 
-**What comes from outside** (`program/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
+**What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
+
+The two sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](00-core-and-program.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
 
 | Question | Begins at |
 | --- | --- |
@@ -116,6 +120,8 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
         inside(body: uint32, call: OperationId): boolean;         // the frame of the callee lies in the frame of the caller
         circle(body: uint32): uint32 | null;
     }
+
+The designs of Mojo (part 1) and CIL (parts 1 and 5) use these answers to decide whether the frame of an awaited call can lie in the frame of its caller. No target requests `makerOf` or `Frames` yet.
 
 `makerOf` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
 
@@ -172,7 +178,7 @@ No operation of the language starts a thread. So a value can only get there thro
 
 ## 8. Releases
 
-`program/releasing` computes release behavior for every backend. The target supplies only the storage obligations of its platform.
+`program/targets/releasing` computes release behavior for every backend. The target supplies only the storage obligations of its platform.
 
     export class Releasing {
         constructor(program: Program, bodies: BodyList, own: Uint32Vector);
@@ -226,6 +232,8 @@ The facts have a list of releases for each [exit of a scope](00-core-and-program
 
 - `kept` has one for each release step (`code.facts.releases`) whose storage the target gives back itself, also if the type has nothing to release. A target whose platform does that for every place gives only zeros. Mojo has ones for the places that it keeps in a `Space`.
 - A step is left out if its type has nothing to release, or if the facts say that it is `plain`, except where `kept` has one.
+- `Releases.fails(step)` answers for the value in the place. For a whole slot with a [known nonthrowing function](00-core-and-program.md#which-releases-can-fail) the answer is false. The supplier is an arrow whose owned captures cannot fail on release, a named function or a function made by `code`. Every other value is unknown here, including a choice, a field, an element, a changed slot and an input. It uses `Releasing.throws(type)`. A target still gives back storage and runs any nonthrowing cleanup.
+
 - `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo checks each way out by itself, so it writes a list for every way and uses only `Releases` and `Exits`.
 
 ## 9. Interfaces of a library
@@ -281,7 +289,7 @@ A target that is finished never uses `unsupported`. What it refuses then is a ru
 
 ## 14. Tests
 
-All of this is tested without a native backend, in `test/program/native.test.mjs` and, for the releases of a body and the links, `test/program/ways.test.mjs`:
+All of this is tested without a native backend, in `test/program/entry/native.test.mjs` and, for the releases of a body and the links, `test/program/ownership/ways.test.mjs`:
 
 - **Small programs with the expected answer** for each row of the tables and each example above, and for each rule one program that breaks only this rule.
 - **All shared cases.** Each answer is compared with a second calculation in the test that is slow and simple: a search from each body along the calls for `Callers`, and from each operation along the slots for `Stays` and `Frames`. They must be equal, or differ to the side that is always correct where the tables say so.

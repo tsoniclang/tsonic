@@ -1,28 +1,28 @@
-import type { Arena } from "../base/arena.js";
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { TextIndex } from "../base/text-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import type { BodyRows } from "../core/body.js";
-import { type Build, Widen } from "../core/build.js";
-import type { Call } from "../core/call.js";
-import type { Compute } from "../core/compute.js";
-import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
-import type { Control } from "../core/control.js";
-import { Fillers } from "../core/fillers.js";
-import { type Inputs, resultOf } from "../core/inputs.js";
-import type { Operation } from "../core/operation.js";
-import type { Parts } from "../core/parts.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/place.js";
-import { Slot, type SlotId } from "../core/slot.js";
-import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/transfer.js";
+import type { Arena } from "../base/identity/arena.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { TextIndex } from "../base/text/text-index.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import type { BodyRows } from "../core/bodies/body.js";
+import { type Build, Widen } from "../core/operations/build.js";
+import type { Call } from "../core/operations/call.js";
+import type { Compute } from "../core/operations/compute.js";
+import { type Constant, ScalarConstant, StaticConstant } from "../core/storage/constant.js";
+import type { Control } from "../core/operations/control.js";
+import { Fillers } from "../core/bodies/fillers.js";
+import { InputRun, type Inputs, resultOf } from "../core/bodies/inputs.js";
+import type { Operation } from "../core/operations/operation.js";
+import type { Parts } from "../core/operations/parts.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/storage/place.js";
+import { Slot, type SlotId } from "../core/storage/slot.js";
+import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/operations/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
 import { type Region, type RegionId, Regions } from "../flow/regions.js";
 import type { Passage } from "../flow/routes.js";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
-import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import type { Question } from "./question.js";
 
 // How the entries of two paths meet. No entry means all members.
@@ -47,7 +47,7 @@ export class Union<Q extends Question> implements Merge<Region, TypeRow>, Passag
     }
 }
 
-// These change no place themselves. What they take and fill is in `core/inputs`, and `core/fillers` has the places whose loans
+// These change no place themselves. What they take and fill is in `core/bodies/inputs`, and `core/bodies/fillers` has the places whose loans
 // begin. A new operation does not compile before it is in one of the two groups.
 function untouched(_operation: Copy | Borrow | Pin | Unpin | Compute | Build | Parts | Call | Control): null { return null; }
 
@@ -150,7 +150,9 @@ export class Members {
     }
 
     // Finds the places whose loans begin at the operation.
-    begins(this: mut<Members>, operation: Operation, inputs: Inputs): void { this.fillers.begins(operation, inputs, this.begun); }
+    begins(this: mut<Members>, operation: Operation, inputs: Inputs): void {
+        this.fillers.begins(operation, new InputRun(inputs, 0, inputs.count()), this.begun);
+    }
 
     // Ends the entries of the places that the operation changes, and of those that somebody else can change from here on.
     change<Q extends Question>(this: mut<Members>, question: mut<Q>, operation: Operation, reports: mut<Reports>): void {

@@ -112,6 +112,7 @@ export function addModule(project: SourceProject, instance: string, module: stri
 export function addForm(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function nameModule(project: SourceProject, logical: string, diagnostic: string): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
+export function reservedLibraryReason(name: string): string | null;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
@@ -137,7 +138,7 @@ export function stateCalls(project: SourceProject, id: string, subject: string, 
 export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
 export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
 export function stateText(project: SourceProject, id: string, position: number, value: string): void;
-export function stateNumber(project: SourceProject, id: string, position: number, value: number): void;
+export function stateNumber(project: SourceProject, id: string, position: number, value: string): void;
 export function stateTruth(project: SourceProject, id: string, position: number, value: boolean): void;
 export function checkSource(project: SourceProject): Check;
 export function programModules(program: Program): readonly ModuleRow[];

@@ -62,6 +62,37 @@
             }
           ],
           "accepted": true
+        },
+        {
+          "name": "constructor-field-namespace-across-modules",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {A as Label} from \"./types\";",
+                "function readName(a: Label): string { return a.name; }",
+                "export function run(n: string): string { return readName(new Label(n)); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "types",
+              "logical": "types.ts",
+              "path": "src/types.ts",
+              "text": [
+                "export class A {",
+                "  name: string;",
+                "  constructor(n: string) { this.name = n; }",
+                "}"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["ok"], "gives": "ok"}]
         }
       ]
     },
@@ -173,6 +204,26 @@
           "name": "explicitly-instantiated-generic-initializer-supplies-2",
           "source": "class Label<T>{value:int32; constructor(value:int32, tag:T){this.value=value;}}function f(x:Label<string>):int32{return x.value;}export function main():void{f(new Label<string>(7,true));}",
           "refused": [{ "code": "CALL03", "at": "true", "start": 179, "end": 183, "related": [{ "at": "tag:T", "start": 53, "end": 58 }] }]
+        },
+        {
+          "name": "explicit-generic-initializer-entry",
+          "library": true,
+          "source": [
+            "class Label<T> {",
+            "  value: int32;",
+            "  tag: T;",
+            "  constructor(value: int32, tag: owned<T>) {",
+            "    this.value = value;",
+            "    this.tag = move(tag);",
+            "  }",
+            "}",
+            "function read(x: Label<string>): string { return copy(x.tag); }",
+            "export function run(tag: string): string {",
+            "  return read(new Label<string>(7, copy(tag)));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["x"], "gives": "x"}]
         }
       ]
     },
@@ -252,6 +303,51 @@
             ]
           },
           "limited": { "dimension": "depth" }
+        },
+        {
+          "name": "schema-recursion-finite-identity-observation",
+          "library": true,
+          "source": [
+            "class Box<T> {",
+            "  item: T;",
+            "  constructor(item: owned<T>) { this.item = move(item); }",
+            "}",
+            "class Point {",
+            "  value: int32;",
+            "  constructor(value: int32) { this.value = value; }",
+            "}",
+            "class Finite {",
+            "  item: Box<Box<Point>>;",
+            "  constructor(item: owned<Box<Box<Point>>>) { this.item = move(item); }",
+            "}",
+            "class Ignore<T> {",
+            "  constructor() {}",
+            "}",
+            "class Phantom {",
+            "  item: Ignore<Phantom>;",
+            "  value: int32;",
+            "  constructor(value: int32) {",
+            "    this.item = new Ignore<Phantom>();",
+            "    this.value = value;",
+            "  }",
+            "}",
+            "@reference class Link {",
+            "  item: Link | null;",
+            "  value: int32;",
+            "  constructor(value: int32) {",
+            "    this.item = null;",
+            "    this.value = value;",
+            "  }",
+            "}",
+            "export function run(x: int32): int32 {",
+            "  let finite = new Finite(new Box<Box<Point>>(new Box<Point>(new Point(x))));",
+            "  let link = new Link(2);",
+            "  let phantom = new Phantom(1);",
+            "  return finite.item.item.item.value + link.value + phantom.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 6}]
         }
       ]
     },

@@ -1,6 +1,6 @@
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { type SourceText, unitWidth, width8 } from "../platform/text.js";
-import type { Units } from "../base/units.js";
+import type { Units } from "../base/text/units.js";
 import { BeyondScan, Lines, type LineLookup } from "./position.js";
 
 export class CursorMark implements ImplicitlyCopyable {

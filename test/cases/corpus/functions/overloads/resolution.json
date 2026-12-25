@@ -1,0 +1,424 @@
+{
+  "rules": [
+    {
+      "rule": "ordinary generic calls do not reopen their family under concrete downstream substitution",
+      "cases": [
+        {
+          "name": "ordinary-generic-calls-do-not-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "function describe<T>(value:T):string{return \"generic\";}function describe(value:int32):string{return \"integer\";}export function display<T>(value:T):string{return describe(value);}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {display} from \"./library.js\";",
+                "const numeric=display<int32>(42);",
+                "const text=display<string>(\"name\");export function main(): void {}",
+                "export function readNumeric():string{return numeric;}",
+                "export function readText():string{return text;}"
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readNumeric", "readText"],
+          "calls": [
+            { "call": "readNumeric", "gives": "generic" },
+            { "call": "readText", "gives": "generic" }
+          ]
+        },
+        {
+          "name": "ordinary-generic-calls-do-not-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "function describe<T>(value:T):string{return \"generic\";}function describe(value:int32):string{return \"integer\";}export function display<T>(value:T):string{return describe(value);}function tied():string{return describe(int32(42));}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {display} from \"./library.js\";",
+                "const numeric=display<int32>(42);",
+                "const text=display<string>(\"name\");export function main(): void {}"
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "CALL04", "module": ["app", "library"], "at": "describe(int32(42))", "start": 208, "end": 227, "related": [{ "module": ["app", "library"], "at": "describe", "start": 64, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "ordinary-generic-calls-do-not-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {display} from \"./library.js\";",
+                "const numeric=display<int32>(42);",
+                "const text=display<string>(\"name\");export function main(): void {}",
+                "export function readNumeric():string{return numeric;}",
+                "export function readText():string{return text;}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "function describe(value:int32):string{return \"integer\";}function describe<T>(value:T):string{return \"generic\";}export function display<T>(value:T):string{return describe(value);}"
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readNumeric", "readText"],
+          "calls": [
+            { "call": "readNumeric", "gives": "generic" },
+            { "call": "readText", "gives": "generic" }
+          ]
+        },
+        {
+          "name": "ordinary-generic-calls-do-not-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {display} from \"./library.js\";",
+                "const numeric=display<int32>(42);",
+                "const text=display<string>(\"name\");export function main(): void {}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "function describe(value:int32):string{return \"integer\";}function describe<T>(value:T):string{return \"generic\";}export function display<T>(value:T):string{return describe(value);}function tied():string{return describe(int32(42));}"
+            }
+          ],
+          "refused": [
+            { "code": "CALL04", "module": ["app", "library"], "at": "describe(int32(42))", "start": 208, "end": 227, "related": [{ "module": ["app", "library"], "at": "describe", "start": 65, "end": 73 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an exported template admits symbolic widths but ties a closed error to the downstream use",
+      "cases": [
+        {
+          "name": "exported-template-admits-symbolic-widths-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export function offset<N extends comptime<uint32>>():int32{return comptime(int32(1) << N);}"
+            }
+          ],
+          "roots": [["app", "library"]],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "exported-template-admits-symbolic-widths-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export function offset<N extends comptime<uint32>>():int32{return comptime(float32(1) << N);}"
+            }
+          ],
+          "roots": [["app", "library"]],
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "float32(1)", "start": 75, "end": 85 }]
+        },
+        {
+          "name": "exported-template-admits-symbolic-widths-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export function offset<N extends comptime<uint32>>():int32{return comptime(int32(1) << N);}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {offset} from \"./library.js\";const first=offset<1>();const second=offset<5>();export function main(): void {}",
+                "export function readFirst():int32{return first;}",
+                "export function readSecond():int32{return second;}"
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readFirst", "readSecond"],
+          "calls": [
+            { "call": "readFirst", "gives": 2 },
+            { "call": "readSecond", "gives": 32 }
+          ]
+        },
+        {
+          "name": "exported-template-admits-symbolic-widths-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export function offset<N extends comptime<uint32>>():int32{return comptime(int32(1) << N);}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {offset} from \"./library.js\";const first=offset<1>();const second=offset<32>();export function main(): void {}"
+            }
+          ],
+          "refused": [
+            { "code": "NUM04", "module": ["app", "library"], "at": "N", "start": 87, "end": 88, "related": [{ "module": ["app", "library"], "at": "int32(1)", "start": 75, "end": 83 }, { "at": "offset<32>()", "start": 73, "end": 85 }] }
+          ]
+        },
+        {
+          "name": "exported-template-admits-symbolic-widths-5",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {offset} from \"./library.js\";const first=offset<1>();const second=offset<5>();export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export function offset<N extends comptime<uint32>>():int32{return comptime(int32(1) << N);}"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "exported-template-admits-symbolic-widths-6",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {offset} from \"./library.js\";const first=offset<1>();const second=offset<32>();export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": "export function offset<N extends comptime<uint32>>():int32{return comptime(int32(1) << N);}"
+            }
+          ],
+          "refused": [
+            { "code": "NUM04", "module": ["app", "library"], "at": "N", "start": 87, "end": 88, "related": [{ "module": ["app", "library"], "at": "int32(1)", "start": 75, "end": 83 }, { "at": "offset<32>()", "start": 73, "end": 85 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an unused importer must bind a right-owned matrix product in original source order",
+      "cases": [
+        {
+          "name": "unused-importer-must-bind-right-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": [
+                "export class Rows<M extends comptime<uint32>, K extends comptime<uint32>> {}",
+                "export class Columns<K extends comptime<uint32>, N extends comptime<uint32>> {",
+                "    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(",
+                "        left: Rows<M,K>, right: Columns<K,N>",
+                "    ):Rows<M,N> { return new Rows<M,N>(); }",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {Rows,Columns} from \"./library.js\";",
+                "function unused(left:Rows<2,3>, right:Columns<3,4>):Rows<2,4> {return left * right;}export function main(): void {}"
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "unused-importer-must-bind-right-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": [
+                "export class Rows<M extends comptime<uint32>, K extends comptime<uint32>> {}",
+                "export class Columns<K extends comptime<uint32>, N extends comptime<uint32>> {",
+                "    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(",
+                "        left: Rows<M,K>, right: Columns<K,N>",
+                "    ):Rows<M,N> { return new Rows<M,N>(); }",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {Rows,Columns} from \"./library.js\";",
+                "function unused(left:Rows<2,3>, right:Columns<2,4>):Rows<2,4> {return left * right;}export function main(): void {}"
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "module": ["app", "library"], "at": "right: Columns<K,N>", "start": 298, "end": 317 }] }
+          ]
+        },
+        {
+          "name": "unused-importer-must-bind-right-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {Rows,Columns} from \"./library.js\";",
+                "function unused(left:Rows<2,3>, right:Columns<3,4>):Rows<2,4> {return left * right;}export function main(): void {}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": [
+                "export class Rows<M extends comptime<uint32>, K extends comptime<uint32>> {}",
+                "export class Columns<K extends comptime<uint32>, N extends comptime<uint32>> {",
+                "    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(",
+                "        left: Rows<M,K>, right: Columns<K,N>",
+                "    ):Rows<M,N> { return new Rows<M,N>(); }",
+                "}"
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "unused-importer-must-bind-right-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {Rows,Columns} from \"./library.js\";",
+                "function unused(left:Rows<2,3>, right:Columns<2,4>):Rows<2,4> {return left * right;}export function main(): void {}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": [
+                "export class Rows<M extends comptime<uint32>, K extends comptime<uint32>> {}",
+                "export class Columns<K extends comptime<uint32>, N extends comptime<uint32>> {",
+                "    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(",
+                "        left: Rows<M,K>, right: Columns<K,N>",
+                "    ):Rows<M,N> { return new Rows<M,N>(); }",
+                "}"
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "module": ["app", "library"], "at": "right: Columns<K,N>", "start": 298, "end": 317 }] }
+          ]
+        },
+        {
+          "name": "unused-importer-matrix-product-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": [
+                "export class Rows<M extends comptime<uint32>, K extends comptime<uint32>> {",
+                "    value: int32;",
+                "    constructor(value: int32) { this.value = value; }",
+                "}",
+                "export class Columns<K extends comptime<uint32>, N extends comptime<uint32>> {",
+                "    value: int32;",
+                "    constructor(value: int32) { this.value = value; }",
+                "    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(",
+                "        left: Rows<M,K>, right: Columns<K,N>",
+                "    ):Rows<M,N> { return new Rows<M,N>(left.value * 10 + right.value); }",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Rows, Columns } from \"./library.js\";",
+                "function unused(left: Rows<2,3>, right: Columns<3,4>): Rows<2,4> { return left * right; }",
+                "function product(left: Rows<2,3>, right: Columns<3,4>): Rows<2,4> { return left * right; }",
+                "export function run(): int32 {",
+                "    let left = new Rows<2,3>(1);",
+                "    let right = new Columns<3,4>(2);",
+                "    let result = product(left, right);",
+                "    return result.value;",
+                "}"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        }
+      ]
+    }
+  ]
+}

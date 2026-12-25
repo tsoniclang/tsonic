@@ -28,7 +28,12 @@ function* valuesOf(id, position, values) {
     for (const value of values) yield [names[typeof value], id, position, value];
 }
 
-export function state(api, project, rows) { for (const [name, ...values] of rows) api[name](project, ...values); }
+export function state(api, project, rows) {
+    for (const [name, ...values] of rows) {
+        if (name === "stateNumber" && typeof values[2] === "number") values[2] = String(values[2]);
+        api[name](project, ...values);
+    }
+}
 export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
 
 // The functions of a file that have no body: `named` has the id, the name and the facts of each.

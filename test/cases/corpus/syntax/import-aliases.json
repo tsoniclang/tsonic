@@ -1,0 +1,316 @@
+{
+  "rules": [
+    {
+      "rule": "import { type as as } names what its position says",
+      "cases": [
+        {
+          "name": "import-type-as-as-names",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main",
+              "logical": "main.ts",
+              "path": "src/main.ts",
+              "text": ["import { type as as } from \"./words.js\"; function f(): boolean { return as(); }", "export function main(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }"
+            }
+          ],
+          "roots": [["app", "main"]],
+          "accepted": true
+        },
+        {
+          "name": "call-with-type-as-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": ["import { type as as } from \"./words\";", "export function run(): int32 { return as(); }"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "import { type as T } names what its position says",
+      "cases": [
+        {
+          "name": "import-type-as-t-names",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main",
+              "logical": "main.ts",
+              "path": "src/main.ts",
+              "text": ["import { type as T } from \"./words.js\"; function f(): boolean { return T(); }", "export function main(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }"
+            }
+          ],
+          "roots": [["app", "main"]],
+          "accepted": true
+        },
+        {
+          "name": "call-with-type-as-t",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": ["import { type as T } from \"./words\";", "export function run(): int32 { return T(); }"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "import { type as as T } names what its position says",
+      "cases": [
+        {
+          "name": "import-type-as-as-t",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main",
+              "logical": "main.ts",
+              "path": "src/main.ts",
+              "text": ["import { type as as T } from \"./words.js\"; function f(): T { return true; }", "export function main(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }"
+            }
+          ],
+          "roots": [["app", "main"]],
+          "accepted": true
+        },
+        {
+          "name": "call-with-type-as-as-t",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": ["import { type as as T } from \"./words\";", "export function run(): int32 { const value: T = 7; return value; }"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "import { type as as as } names what its position says",
+      "cases": [
+        {
+          "name": "import-type-as-as-as",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main",
+              "logical": "main.ts",
+              "path": "src/main.ts",
+              "text": ["import { type as as as } from \"./words.js\"; function f(): as { return true; }", "export function main(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }"
+            }
+          ],
+          "roots": [["app", "main"]],
+          "accepted": true
+        },
+        {
+          "name": "call-with-type-as-as-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": ["import { type as as as } from \"./words\";", "export function run(): int32 { const value: as = 7; return value; }"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "import { type type as T } names what its position says",
+      "cases": [
+        {
+          "name": "import-type-type-as-t",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main",
+              "logical": "main.ts",
+              "path": "src/main.ts",
+              "text": ["import { type type as T } from \"./words.js\"; function f(): T { return true; }", "export function main(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }"
+            }
+          ],
+          "roots": [["app", "main"]],
+          "accepted": true
+        },
+        {
+          "name": "call-with-type-type-as-t",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": ["import { type type as T } from \"./words\";", "export function run(): int32 { const value: T = true; return value ? 5 : 0; }"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "import { as as as } names what its position says",
+      "cases": [
+        {
+          "name": "import-as-as-as-names",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "main",
+              "logical": "main.ts",
+              "path": "src/main.ts",
+              "text": ["import { as as as } from \"./words.js\"; function f(): boolean { return as(); }", "export function main(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "path": "src/words.ts",
+              "text": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }"
+            }
+          ],
+          "roots": [["app", "main"]],
+          "accepted": true
+        },
+        {
+          "name": "call-with-as-as-as",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": ["import { as as as } from \"./words\";", "export function run(): int32 { return as(); }"]
+            },
+            {
+              "instance": "app",
+              "module": "words",
+              "logical": "words.ts",
+              "text": [
+                "export type type = boolean;",
+                "export type as = int32;",
+                "export function type(): int32 { return 3; }",
+                "export function as(): int32 { return 11; }",
+                "export function from(): int32 { return 13; }"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 11}]
+        }
+      ]
+    }
+  ]
+}

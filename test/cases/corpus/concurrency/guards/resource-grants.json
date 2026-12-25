@@ -1,0 +1,519 @@
+{
+  "rules": [
+    {
+      "rule": "array element may switch after the last payload use",
+      "cases": [
+        {
+          "name": "array-element-may-switch-after",
+          "source": [
+            "",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "function apply(a:mut<(int32|null)[2]>):void {if (a[0] === null) return; let child: mut<int32> = edit(a[0]);inc(child); clear(a[0]);}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "read-after-ending-an-element-loan",
+          "library": true,
+          "source": [
+            "function edit(x: mut<int32>): mut<int32> { return x; }",
+            "function clear(x: mut<int32 | null>): void { x = null; }",
+            "export function run(): int32 {",
+            "    let a: (int32 | null)[2] = [4, 8];",
+            "    if (a[0] === null) return 0;",
+            "    let child: mut<int32> = edit(a[0]);",
+            "    child += 1;",
+            "    const n = child;",
+            "    clear(a[0]);",
+            "    return a[0] === null ? n : 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "array element cannot switch under a live payload",
+      "cases": [
+        {
+          "name": "array-element-cannot-switch-under",
+          "source": [
+            "",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "function apply(a:mut<(int32|null)[2]>):void {if (a[0] === null) return; let child: mut<int32> = edit(a[0]);clear(a[0]); inc(child);}export function main(): void {}"
+          ],
+          "refused": [{"code": "LOAN02", "at": "child", "start": 276, "end": 281, "related": [{"at": "let child: mut<int32> = edit(a[0]);", "start": 224, "end": 259}]}]
+        }
+      ]
+    },
+    {
+      "rule": "array element needs a proof for the payload",
+      "cases": [
+        {
+          "name": "array-element-needs-proof-for",
+          "source": [
+            "",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "function apply(a:mut<(int32|null)[2]>):void {inc(a[0]);}export function main(): void {}"
+          ],
+          "refused": [{"code": "CALL03", "at": "a[0]", "start": 201, "end": 205, "related": [{"at": "n:mut<int32>", "start": 15, "end": 27}]}]
+        }
+      ]
+    },
+    {
+      "rule": "receiver may switch after the last payload use",
+      "cases": [
+        {
+          "name": "receiver-may-switch-after-last",
+          "source": [
+            "",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {if (this.value === null) return; let child: mut<int32> = edit(this.value);inc(child); clear(this.value);} }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "read-after-ending-a-field-loan",
+          "library": true,
+          "source": [
+            "function edit(x: mut<int32>): mut<int32> { return x; }",
+            "function clear(x: mut<int32 | null>): void { x = null; }",
+            "class Box {",
+            "    value: int32 | null;",
+            "    constructor() { this.value = 1; }",
+            "    apply(this: mut<Box>): int32 {",
+            "        if (this.value === null) return 0;",
+            "        let child: mut<int32> = edit(this.value);",
+            "        child += 1;",
+            "        const n = child;",
+            "        clear(this.value);",
+            "        return this.value === null ? n : 0;",
+            "    }",
+            "}",
+            "export function run(): int32 { let box = new Box(); return box.apply(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    },
+    {
+      "rule": "receiver cannot switch under a live payload",
+      "cases": [
+        {
+          "name": "receiver-cannot-switch-under-live",
+          "source": [
+            "",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {if (this.value === null) return; let child: mut<int32> = edit(this.value);clear(this.value); inc(child);} }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "child", "start": 338, "end": 343, "related": [{ "at": "let child: mut<int32> = edit(this.value)…", "start": 274, "end": 315 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "receiver needs a proof for the payload",
+      "cases": [
+        {
+          "name": "receiver-needs-proof-for-payload",
+          "source": [
+            "",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {inc(this.value);} }export function main(): void {}"
+          ],
+          "refused": [{"code": "CALL03", "at": "this.value", "start": 245, "end": 255, "related": [{"at": "n:mut<int32>", "start": 15, "end": 27}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a returned location keeps a.value as a possible origin",
+      "cases": [
+        {
+          "name": "returned-location-keeps-value-as",
+          "source": [
+            "",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32,this|other> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "",
+            "        function use(a:mut<Cell>, b:mut<int32>, flag:boolean):void {",
+            "            let selected:mut<int32> = a.choose(b,flag);",
+            "            a.value = 9;",
+            "            selected += 1;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "selected", "start": 382, "end": 390, "related": [{ "at": "let selected:mut<int32> = a.choose(b,fla…", "start": 301, "end": 344 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a returned location keeps b as a possible origin",
+      "cases": [
+        {
+          "name": "returned-location-keeps-b-as",
+          "source": [
+            "",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32,this|other> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "",
+            "        function use(a:mut<Cell>, b:mut<int32>, flag:boolean):void {",
+            "            let selected:mut<int32> = a.choose(b,flag);",
+            "            b = 9;",
+            "            selected += 1;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "selected", "start": 376, "end": 384, "related": [{ "at": "let selected:mut<int32> = a.choose(b,fla…", "start": 301, "end": 344 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the receiver has no preference over another possible input",
+      "cases": [
+        {
+          "name": "receiver-has-no-preference-over",
+          "source": [
+            "",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "ORIGIN01", "at": "mut<int32>", "start": 128, "end": 138 }]
+        }
+      ]
+    },
+    {
+      "rule": "a method cannot borrow the same field as its receiver",
+      "cases": [
+        {
+          "name": "method-cannot-borrow-same-field",
+          "source": [
+            "",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32,this|other> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "function use(a:mut<Cell>):void { a.choose(a.value,true); }export function main(): void {}"
+          ],
+          "refused": [{"code": "ACCESS03", "at": "a.value", "start": 261, "end": 268, "related": [{"at": "a", "start": 252, "end": 253}]}]
+        }
+      ]
+    },
+    {
+      "rule": "an editor cannot duplicate an exclusive loan",
+      "cases": [
+        {
+          "name": "editor-cannot-duplicate-exclusive-loan",
+          "source": [
+            "",
+            "",
+            "class Editor {",
+            "    current: mut<int32, x>;",
+            "    constructor(x: mut<int32>) { this.current = x; }",
+            "}",
+            "function use(x:mut<int32>):void { let e = new Editor(x); copy(e); }export function main(): void {}"
+          ],
+          "refused": [{"code": "CAP04", "at": "e", "start": 162, "end": 163, "related": [{"at": "copy", "start": 157, "end": 161}]}]
+        }
+      ]
+    },
+    {
+      "rule": "putting an editor in a generic wrapper does not extend its origins",
+      "cases": [
+        {
+          "name": "putting-editor-generic-wrapper-does",
+          "source": [
+            "",
+            "",
+            "class Editor {",
+            "    current: mut<int32, x>;",
+            "    constructor(x: mut<int32>) { this.current = x; }",
+            "}",
+            "",
+            "    class Box<T> { item:T; constructor(x:owned<T>) { this.item=move(x); } }",
+            "    function leak(x:mut<int32>):Box<Editor> { let y = 0; return new Box<Editor>(new Editor(y)); }export function main(): void {}"
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "new Box<Editor>(new Editor(y))", "start": 241, "end": 271, "related": [{"at": "let y = 0;", "start": 223, "end": 233}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a repeatedly callable capture cannot transfer its environment on invocation",
+      "cases": [
+        {
+          "name": "repeatedly-callable-capture-cannot-transfer",
+          "source": [
+            "",
+            "",
+            "    @reference class File {}",
+            "    function consume(x:owned<File>):void {}",
+            "    function leak():()=>void { const v=new File(); return move(() => { consume(move(v)); }); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "move(() => { consume(move(v)); })", "start": 133, "end": 166, "related": [{ "at": "() => { consume(move(v)); }", "start": 138, "end": 165 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shared ownership needs an explicit retain",
+      "cases": [
+        {
+          "name": "shared-ownership-needs-explicit-retain",
+          "source": [
+            "",
+            "",
+            "    function use(x:owned<Shared<int32>>):void {}",
+            "    function f():void { const s = new Shared<int32>(1); use(s); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BODY04", "at": "s", "start": 111, "end": 112, "related": [{"at": "s", "start": 81, "end": 82}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a mutable loan cannot replace a shared payload",
+      "cases": [
+        {
+          "name": "mutable-loan-cannot-replace-shared",
+          "source": ["", "function f(s:Shared<int32>):void { s.value = 2; }export function main(): void {}"],
+          "refused": [{"code": "FIELD06", "at": "value", "start": 38, "end": 43, "related": [{"at": "s", "start": 36, "end": 37}]}]
+        }
+      ]
+    },
+    {
+      "rule": "mandatory completion cannot be left to the last strong owner",
+      "cases": [
+        {
+          "name": "mandatory-completion-cannot-be-left",
+          "source": [
+            "",
+            "",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    function create():void { new Shared<Ticket>(new Ticket()); }export function main(): void {}"
+          ],
+          "refused": [{"code": "FINISH02", "at": "new Shared<Ticket>(new Ticket())", "start": 92, "end": 124, "related": [{"at": "Ticket", "start": 12, "end": 18}]}]
+        }
+      ]
+    },
+    {
+      "rule": "an ordinary const field cannot impersonate an atomic",
+      "cases": [
+        {
+          "name": "ordinary-const-field-cannot-impersonate",
+          "source": [
+            "",
+            "",
+            "    class Count { n:int32; constructor(){ this.n=0; } }",
+            "    function f():void { const c = new Count(); c.n += 1; }export function main(): void {}"
+          ],
+          "refused": [{"code": "FIELD06", "at": "c.n", "start": 105, "end": 108, "related": [{"at": "n", "start": 20, "end": 21}]}]
+        }
+      ]
+    },
+    {
+      "rule": "the same mutex cannot grant twice on a known path",
+      "cases": [
+        {
+          "name": "same-mutex-cannot-grant-twice",
+          "source": ["", "", "    function f(m:Mutex<int32>):void { using a = m.lock(); using b = m.lock(); }export function main(): void {}"],
+          "refused": [{"code": "LOCK02", "at": "using b = m.lock();", "start": 60, "end": 79, "related": [{"at": "using a = m.lock();", "start": 40, "end": 59}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot be manually released or duplicated",
+      "cases": [
+        {
+          "name": "guard-cannot-be-manually-released",
+          "source": ["", "function f(m:Mutex<int32>):void { const a=m.lock(); }export function main(): void {}"],
+          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 43, "end": 51 }]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot escape through its payload",
+      "cases": [
+        {
+          "name": "guard-cannot-escape-through-payload",
+          "source": ["", "", "    function f(m:Mutex<int32>):mut<int32,m> { using a=m.lock(); return a.value; }export function main(): void {}"],
+          "refused": [{ "code": "ORIGIN01", "at": "m", "start": 43, "end": 44 }]
+        }
+      ]
+    },
+    {
+      "rule": "a captured guard cannot be returned",
+      "cases": [
+        {
+          "name": "captured-guard-cannot-be-returned",
+          "source": ["", "", "    function f(m:Mutex<int32>):()=>int32 { using a=m.lock(); return () => a.value; }export function main(): void {}"],
+          "refused": [{ "code": "LOCK01", "at": "a", "start": 76, "end": 77, "related": [{ "at": "a", "start": 51, "end": 52 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a generic identity cannot extend guarded storage into the caller",
+      "cases": [
+        {
+          "name": "generic-identity-cannot-extend-guarded",
+          "source": [
+            "",
+            "",
+            "    function id<T>(x:mut<T>):mut<T> { return x; }",
+            "    function f(m:Mutex<int32>, input:mut<int32>):mut<int32,input> { using a=m.lock(); return id(a.value); }export function main(): void {}"
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "id(a.value)", "start": 145, "end": 156, "related": [{"at": "using a=m.lock();", "start": 120, "end": 137}]}]
+        }
+      ]
+    },
+    {
+      "rule": "replacement cannot keep guarded storage beyond unlock",
+      "cases": [
+        {
+          "name": "replacement-cannot-keep-guarded-storage",
+          "source": [
+            "",
+            "",
+            "class Editor {",
+            "    current: mut<int32, x>;",
+            "    constructor(x: mut<int32>) { this.current = x; }",
+            "}",
+            "",
+            "    function f(m:Mutex<int32>, out:mut<Editor>):void {",
+            "        using a=m.lock();",
+            "        out = new Editor(a.value);",
+            "    }export function main(): void {}"
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "new Editor(a.value)", "start": 196, "end": 215, "related": [{"at": "using a=m.lock();", "start": 164, "end": 181}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup handler cannot let an arithmetic fault escape",
+      "cases": [
+        {
+          "name": "cleanup-handler-cannot-let-arithmetic",
+          "source": [
+            "",
+            "",
+            "    class Item {",
+            "        n:int32;",
+            "        constructor(n:int32) { this.n=n; }",
+            "        @drop drop(this:mut<Item>):void { const x=1/this.n; }",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "DROP03", "at": "{ const x=1/this.n; }", "start": 119, "end": 140, "related": [{ "at": "@drop drop(this:mut<Item>):void { const …", "start": 87, "end": 140 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup handler cannot suspend",
+      "cases": [
+        {
+          "name": "cleanup-handler-cannot-suspend",
+          "source": [
+            "",
+            "",
+            "    async function later():Task<int32> { return 1; }",
+            "    class Item { @drop drop(this:mut<Item>):void { const x=await later(); } }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await later()", "start": 114, "end": 127, "related": [{ "at": "@drop drop(this:mut<Item>):void { const …", "start": 72, "end": 130 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checking a nonthrowing drop loop requires no termination proof",
+      "cases": [
+        {
+          "name": "checking-nonthrowing-drop-loop-requires",
+          "source": [
+            "",
+            "",
+            "        class Pending {",
+            "            flag: Atomic<boolean>;",
+            "            constructor() { this.flag = new Atomic<boolean>(true); }",
+            "            @drop end(this:mut<Pending>):void { while(this.flag.load()) {} }",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "drop-loop-rechecks-flag",
+          "library": true,
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Trace = Shared<Log>;",
+            "function mark(trace: Trace, digit: int32): void { trace.value.n.store(trace.value.n.load() * 10 + digit); }",
+            "class Pending {",
+            "    trace: Trace;",
+            "    flag: Atomic<boolean>;",
+            "    constructor(trace: Trace) { this.trace = copy(trace); this.flag = new Atomic<boolean>(true); }",
+            "    @drop end(this: mut<Pending>): void {",
+            "        while (this.flag.load()) { mark(this.trace, 7); this.flag.store(false); }",
+            "    }",
+            "}",
+            "export function run(): int32 {",
+            "    const trace = new Shared<Log>(new Log());",
+            "    { const pending = new Pending(trace); }",
+            "    return trace.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    }
+  ]
+}

@@ -46,6 +46,33 @@
             "}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "generic-requirement-proving-head-result",
+          "library": true,
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): int32; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): int32 { return 7; }",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): int32 { return 9; }",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): int32 {",
+            "    return mapper.apply(value);",
+            "}",
+            "export function run(flag:boolean): int32 {",
+            "    let first = new First();",
+            "    let second = new Second();",
+            "    let sample = new Sample();",
+            "    if (flag) return invoke(first, sample);",
+            "    return invoke(second, sample);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 9}]
         }
       ]
     },
@@ -119,6 +146,33 @@
           "refused": [
             { "code": "BOUND01", "at": "first", "start": 493, "end": 498, "related": [{ "at": "Mapper", "start": 329, "end": 335 }] }
           ]
+        },
+        {
+          "name": "equivalent-successes-count-once-result",
+          "library": true,
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32>, Mark<string> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): int32; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): int32 { return 11; }",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): int32 { return 13; }",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): int32 {",
+            "    return mapper.apply(value);",
+            "}",
+            "export function run(flag:boolean): int32 {",
+            "    let first = new First();",
+            "    let second = new Second();",
+            "    let sample = new Sample();",
+            "    if (flag) return invoke(first, sample);",
+            "    return invoke(second, sample);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 11}, {"call": "run", "with": [false], "gives": 13}]
         }
       ]
     },
@@ -176,11 +230,30 @@
           "refused": [
             { "code": "CALL04", "at": "item.apply<Input>(1)", "start": 151, "end": 171, "related": [{ "at": "apply", "start": 40, "end": 45 }] }
           ]
+        },
+        {
+          "name": "select-a-projected-parameter-after-substitution",
+          "library": true,
+          "source": [
+            "type Input<T> = T;",
+            "interface Mapper<T> { apply<F extends typefn<1>>(value: F<T>): int32; }",
+            "class Both implements Mapper<int32>, Mapper<string> {",
+            "    apply<F extends typefn<1>>(value: F<int32>): int32 { return 7; }",
+            "    apply<F extends typefn<1>>(value: F<string>): int32 { return 8; }",
+            "}",
+            "function use<X extends Mapper<int32> & Mapper<string>>(item: X): int32 {",
+            "    return 10 * item.apply<Input>(1) + item.apply<Input>(\"a\");",
+            "}",
+            "export function run(): int32 { return use(new Both()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 78}]
         }
       ]
     },
     {
       "rule": "every work refusal while finding a later proof withholds the entire checked program",
+      "noRuntime": "Only the checker can show whether a work limit during proof search withheld the whole program.",
       "cases": [
         {
           "name": "work-refusal-while-finding-later",

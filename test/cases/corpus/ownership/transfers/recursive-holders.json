@@ -1,0 +1,89 @@
+{
+  "rules": [
+    {
+      "rule": "a shared handle breaks the size cycle and releases its payload once",
+      "cases": [
+        {
+          "name": "through-a-lock",
+          "source": [
+            "@reference class Node {",
+            "    cell: Shared<Mutex<Node | null>>;",
+            "    constructor() { this.cell = new Shared<Mutex<Node | null>>(new Mutex<Node | null>(null)); }",
+            "}",
+            "export function run(): int32 { const n = new Node(); return 1; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "two-types-and-a-weak-handle",
+          "source": [
+            "@reference class A {",
+            "    b: Shared<Mutex<B | null>>;",
+            "    constructor() { this.b = new Shared<Mutex<B | null>>(new Mutex<B | null>(null)); }",
+            "}",
+            "@reference class B {",
+            "    a: Weak<Mutex<A | null>>;",
+            "    constructor(a: owned<Weak<Mutex<A | null>>>) { this.a = move(a); }",
+            "}",
+            "export function run(): int32 {",
+            "    const root = new Shared<Mutex<A | null>>(new Mutex<A | null>(new A()));",
+            "    const b = new B(root.weak());",
+            "    return b.a.upgrade() === null ? 0 : 1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "through-a-list-and-a-map",
+          "source": [
+            "@reference class Node {",
+            "    children: Shared<(Node | null)[]>;",
+            "    byKey: Shared<Map<int32, Node | null>>;",
+            "    constructor() {",
+            "        this.children = new Shared<(Node | null)[]>([null]);",
+            "        let values = new Map<int32, Node | null>();",
+            "        values.set(1, null);",
+            "        this.byKey = new Shared<Map<int32, Node | null>>(move(values));",
+            "    }",
+            "}",
+            "export function run(): int32 {",
+            "    const node = new Node();",
+            "    return int32(node.children.value.count) + int32(node.byKey.value.count);",
+            "}"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

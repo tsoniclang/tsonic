@@ -44,6 +44,8 @@ The folder in which the command runs is the package. No other folder can be name
 
 Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` and what to start next go to the output. Nothing is printed twice, and there is no color.
 
+If `checkSource` throws or the target reports a compiler defect with `output.fail(message)`, leave the older output intact, write `The compiler failed. This is a compiler defect. Please report it at https://github.com/tsoniclang/tsonic/issues.` once before the message on the error stream and exit with 3. File errors keep their own text.
+
     src/main.ts:3:5 BIND04 "x" No value with this name is visible here.
       related src/text.ts:1:1
     tsonic.json:4:17 SET03 output must be a folder inside of the package.
@@ -52,6 +54,8 @@ Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. **Reason:** a message is the same on every platform, and the protocol between editors and compilers counts in UTF-16 by default. Then come the code, the details of the finding and one sentence. A type in the details is written as the source writes it, for example `expected Metres found Feet`, and a token as it stands there. If two types are written alike, a sentence says that they are two. The sentence belongs to the code. If the frontend knows more about the case, its reason follows as a second sentence, which says what to write there. The part that finds the mistake makes the reason from what it has decided, never from the spelling of a name. For the syntax it is the token at a place where the grammar asks for another one. The order is that of the frontend, or that of the places in a file of settings.
 
 A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count. A place in a text of `code` is shown as in a finding: the place of the `code`, and below it the text with a mark.
+
+For CONST04 the reason after the sentence is the message of the error. Show an empty message as `""`. Show control characters as in an excerpt of a generated text, so that a message stays on one line. The frontend has already bounded the message and chosen the place.
 
 **Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
 
@@ -127,7 +131,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
 | `output/create` | the files of `new` | the files of the platform, which the target gives |
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/rows/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 
@@ -142,7 +146,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `null` | SET01. No field takes it. |
 
 - Every value has its start and its end as offsets in UTF-16 units. A field has the place of its name too.
-- The first mistake in the form ends the reading of this file, because nothing after it is certain. Of the fields all mistakes are found.
+- The first mistake in the form ends the reading of this file, because nothing after it is certain. The reader keeps this one finding. A failed read without it is an internal error. Of the fields all mistakes are found.
 - Not accepted: comments, a comma at the end, a double name, half of a pair of surrogates, bytes that are no UTF-8, more than 64 levels, more than 1 MiB. These are SET01, and a double name is SET02 with the first one as related place.
 
 **Fields.** Every reader of an object asks for its fields through `Fields`:
@@ -158,7 +162,7 @@ So there is no second list of the known fields, and a target reads its settings 
 | Field | Rule |
 | --- | --- |
 | `targets` | required; names of small letters, digits and `-`, each once, at least one; as an object, a name has an object |
-| `name` | does not begin like a path; not `tsonic`, `tsonic/…`, `tsonic:…`; required for an installed library |
+| `name` | required for an installed library, cannot begin like a path, and must have no `reservedLibraryReason` ([part 11](11-interface.md)) |
 | `main` | a path inside of the package that ends in `.ts` and lies in `source`. The path of the file for all targets is written, also if there is only one for the target. |
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
 | `files`, `native`, `output` | only the placeholders that the field allows, each once |
@@ -312,10 +316,20 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | `command` imports only what section 3 allows, compares nothing with the name of a target or library, and has every file in the table | `test/architecture` of `tsonic` |
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
 | The invented target refuses the whole question with imports, without imports and for a library without entries. Only its finding appears. | `command/contract` |
+| With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `test/cases/command/contract.mjs` |
+| Match the short escapes of a rules file to the same characters written as numbers in a source literal. Refuse a different text. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
+| End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
 | `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
+| During a build, let two names lead to one file, a link lead elsewhere, another writer take the place of the older output, or the marker change. Check what the build leaves there and what a retry does. | `test/cases/command/contract.mjs`, with `faults.mjs` |
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
+
+The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the-adapter-of-a-target). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `check` and `build` with the actual command on packages for the backend. The backend supplies the files of its platform, its invocation, and the way to run a built application.
+
+- Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
+- Compare the folder before and after `check`. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
+- Only the backend knows a platform's launcher, process controls, packages, native files and installation. Its tests of these details use the same case reader where the observations have the same form.
 
 ## 11. Choices
 

@@ -1,0 +1,131 @@
+{
+  "rules": [
+    {
+      "rule": "an Atomic type holds a boolean or an integer",
+      "cases": [
+        {
+          "name": "atomic-type-holds-boolean-integer-1",
+          "source": [
+            "function f(a: Atomic<boolean>, b: Atomic<int32>): void {}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-2",
+          "source": [
+            "function f(a: Atomic<string>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "string", "start": 21, "end": 27, "related": [{ "at": "Atomic", "start": 14, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-3",
+          "source": [
+            "function f(a: Atomic<float32>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "float32", "start": 21, "end": 28, "related": [{ "at": "Atomic", "start": 14, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-4",
+          "source": [
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(a: Atomic<P>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "P", "start": 81, "end": 82, "related": [{ "at": "Atomic", "start": 74, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-5",
+          "source": [
+            "function f<T>(a: Atomic<T>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "T", "start": 24, "end": 25, "related": [{ "at": "Atomic", "start": 17, "end": 23 }] }
+          ]
+        },
+        {
+          "name": "atomics-through-parameters",
+          "library": true,
+          "source": [
+            "function read(flag: Atomic<boolean>, n: Atomic<int32>): int32 { return flag.load() ? n.load() : 0; }",
+            "export function run(): int32 {",
+            "    const flag = new Atomic<boolean>(false);",
+            "    const n = new Atomic<int32>(17);",
+            "    const before = read(flag, n);",
+            "    flag.store(true);",
+            "    return before + read(flag, n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 17}]
+        }
+      ]
+    },
+    {
+      "rule": "a constructed Atomic holds a boolean or an integer",
+      "cases": [
+        {
+          "name": "constructed-atomic-holds-boolean-integer-1",
+          "source": [
+            "function f(): void { const a = new Atomic<boolean>(true); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-2",
+          "source": [
+            "function f(): void { const a = new Atomic<string>(\"x\"); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "string", "start": 42, "end": 48, "related": [{ "at": "Atomic", "start": 35, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-3",
+          "source": [
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(): void { const a = new Atomic<P>(new P(1)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "P", "start": 102, "end": 103, "related": [{ "at": "Atomic", "start": 95, "end": 101 }] }
+          ]
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-4",
+          "source": [
+            "function f<T extends ImplicitlyCopyable>(x: T): void { const a = new Atomic<T>(copy(x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "T", "start": 76, "end": 77, "related": [{ "at": "Atomic", "start": 69, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "constructed-atomic-values",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    const flag = new Atomic<boolean>(true);",
+            "    const n = new Atomic<uint8>(255);",
+            "    return flag.load() && n.load() === 255;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        }
+      ]
+    }
+  ]
+}

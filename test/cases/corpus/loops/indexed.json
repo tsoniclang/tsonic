@@ -150,6 +150,21 @@
             { "code": "SUSPEND03", "at": "await move(next)", "start": 157, "end": 173, "related": [{ "at": "seen", "start": 151, "end": 155 }] },
             { "code": "LOCAL01", "at": "next", "start": 168, "end": 172, "related": [{ "at": "next: owned<Task<void>>", "start": 49, "end": 72 }] }
           ]
+        },
+        {
+          "name": "for-of-source-lent-until-loop-left-observable",
+          "library": true,
+          "source": [
+            "export function run(n: int32): int32 {",
+            "    let items: int32[] = [n, n + 1, n + 2];",
+            "    for (const item of items) {",
+            "        if (item > n) return item + items[0];",
+            "    }",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 3}, {"call": "run", "with": [5], "gives": 11}]
         }
       ]
     },
@@ -171,6 +186,34 @@
           "library": true,
           "refused": [
             { "code": "FINISH02", "at": "items", "start": 164, "end": 169, "related": [{ "at": "const item = new Item();", "start": 123, "end": 147 }] }
+          ]
+        },
+        {
+          "name": "for-of-source-error-leaves-loop-observable",
+          "library": true,
+          "source": [
+            "function source(bad: boolean): int32[] {",
+            "    if (bad) throw new Error(\"source-error\");",
+            "    return [3, 4];",
+            "}",
+            "export function run(bad: boolean, n: int32): int32 {",
+            "    let sum: int32 = n;",
+            "    try {",
+            "        for (const item of source(bad)) {",
+            "            sum = sum + item;",
+            "        }",
+            "    } catch (error) {",
+            "        if (error.message === \"source-error\") return 100 + n;",
+            "        return -1;",
+            "    }",
+            "    return sum;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [false, 3], "gives": 10},
+            {"call": "run", "with": [true, 3], "gives": 103},
+            {"call": "run", "with": [false, 7], "gives": 14}
           ]
         }
       ]

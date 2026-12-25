@@ -7,7 +7,8 @@
           "name": "behind-return",
           "source": "export function run(t: string): boolean { return /a/.test(t); }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["a"], "gives": true}, {"call": "run", "with": ["b"], "gives": false}]
         },
         {
           "name": "beginning-with-an-equals-sign",
@@ -60,7 +61,8 @@
           "name": "a-slash-in-a-set",
           "source": "export function run(t: string): boolean { return /[/]/.test(t); }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["/"], "gives": true}, {"call": "run", "with": ["a"], "gives": false}]
         },
         {
           "name": "a-slash-behind-a-backslash",
@@ -174,6 +176,13 @@
           "source": "export function run(t: string): boolean { return /a/v.test(t); }",
           "library": true,
           "refused": [{"code": "REG02", "at": "v", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "all-three-pattern-flags-affect-the-answer",
+          "library": true,
+          "source": ["export function run(t: string): boolean { return /^a.b$/ims.test(t); }"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["xx\nA\nb\nyy"], "gives": true}, {"call": "run", "with": ["xx\nA\nc\nyy"], "gives": false}]
         }
       ]
     },
@@ -225,7 +234,8 @@
           "name": "with-the-signs-of-a-template",
           "source": "export function run(t: string): string { return `${/\\d/.test(t)}${/[}]/.test(t) ? `${/[`{]/.test(t)}` : \"n\"}!`; }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["1}"], "gives": "truefalse!"}]
         },
         {
           "name": "in-an-arrow-of-a-choice",

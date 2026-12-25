@@ -82,7 +82,31 @@
         {"name":"missing","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"A","start":13,"end":14,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
         {"name":"one-more","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static readonly a: int32 = 2; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"a","start":33,"end":34,"related":[{"module":["app","p.ts"],"at":"A","start":13,"end":14}]}]},
         {"name":"static-function-instead","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static a(): int32 { return 2; } }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"a","start":24,"end":25,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
-        {"name":"private-in-the-target","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { private static readonly a: int32 = 2; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"A","start":13,"end":14,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]}
+        {"name":"private-in-the-target","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { private static readonly a: int32 = 2; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"A","start":13,"end":14,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
+        {
+          "name": "public-constants-all-targets-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { static readonly a: int32 = 1 + 1; } export function f(): int32 { return A.a; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { static readonly a: int32 = 2; } export function f(): int32 { return A.a; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 2}]
+        }
       ]
     }
   ]

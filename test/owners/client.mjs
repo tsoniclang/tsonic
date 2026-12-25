@@ -1,9 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-
-const root = JSON.parse(await readFile(".temp/owners.json", "utf8"));
-const { owners } = await import(pathToFileURL(join(root, "views.mjs")));
+import { owners } from "./views.mjs";
 
 export const {
     AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,

@@ -56,7 +56,7 @@ export function reference(): Facts { return new Facts(new Reference(code, "name"
 export function expectedName(): Facts { return new Facts(new ExpectedName(code, "wanted", "name")); }
 export function wanted(): Facts { return new Facts(new Wanted(code, 3)); }
 export function difference(): Facts { return new Facts(new Difference(code, 1, "found")); }
-export function fault(): Facts { return new Facts(new FaultReport(code, "Overflow")); }
+export function fault(): Facts { return new Facts(new FaultReport(code, "Overflow", "The result does not fit the type")); }
 export function decorator(): Facts { return new Facts(new Decorator(code, "mark")); }
 export function unsupported(): Facts { return new Facts(new Unsupported(code, "Statement", new Term("Word", "enum"), "Use a union")); }
 export function types(): Facts { return new Facts(new Difference(code, new Term("List", "int32[]"), new Term("Nominal", "Metres"))); }

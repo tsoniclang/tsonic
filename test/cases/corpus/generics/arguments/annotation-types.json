@@ -1,0 +1,141 @@
+{
+  "rules": [
+    {
+      "rule": "function type inputs have their own identity, type and source rather than the outer slot type",
+      "cases": [
+        {
+          "name": "function-type-inputs-have-their",
+          "source": "function f(value: (flag: boolean, value: string | null) => string | undefined): void {}export function main(): void {}",
+          "cuts": ["nodes"],
+          "accepted": true
+        },
+        {
+          "name": "observe-the-callback-result-from-its-typed-inputs",
+          "library": true,
+          "source": [
+            "function f(value: (flag: boolean, value: string | null) => string | undefined, flag: boolean): string {",
+            "    return value(flag, null) ?? \"absent\";",
+            "}",
+            "function choose(flag: boolean, value: string | null): string | undefined {",
+            "    if (flag && value === null) return \"yes\";",
+            "    return undefined;",
+            "}",
+            "export function run(flag: boolean): string { return f(choose, flag); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "yes"}, {"call": "run", "with": [false], "gives": "absent"}]
+        }
+      ]
+    },
+    {
+      "rule": "union construction flattens, deduplicates and never distributes through callables",
+      "cases": [
+        {
+          "name": "union-construction-flattens-deduplicates-never",
+          "source": [
+            "function f0(x: boolean | (null | string) | undefined | never): void {}function f1(x: string | (boolean | null) | string): void {}function f2(x: (() => string) | boolean): void {}function f3(x: () => string | boolean): void {}function f4(x: (flag: boolean) => () => string): void {}function f5(x: (other: boolean,)",
+            "=> () => (string)): void {}function f6(x: undefined | null): void {}function f7(x: never | never): void {}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-union-of-functions-differs-from-a-function-result",
+          "library": true,
+          "source": [
+            "type Read = () => string;",
+            "function read(value: Read | boolean): string {",
+            "    if (is<Read>(value)) return value();",
+            "    return value ? \"true\" : \"false\";",
+            "}",
+            "function flatten(value: string | (boolean | null) | string | never): string {",
+            "    if (value === null) return \"-\";",
+            "    if (is<string>(value)) return copy(value);",
+            "    return read(value);",
+            "}",
+            "function apply(f: () => string | boolean): string { return flatten(f()); }",
+            "export function run(): string {",
+            "    return read(() => \"a\") + apply(() => false) + flatten(null) + flatten(\"b\");",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "afalse-b"}]
+        }
+      ]
+    },
+    {
+      "rule": "invalid signature prerequisites do not fabricate a body or mask independent findings",
+      "cases": [
+        {
+          "name": "invalid-signature-prerequisites-do-not-1",
+          "source": "function f(value: () => (void | boolean)): void {}export function main(): void {}",
+          "refused": [{ "code": "SIG02", "at": "void", "start": 25, "end": 29 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-2",
+          "source": "function f(value: (item: void) => boolean): void {}export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "void", "start": 25, "end": 29 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-3",
+          "source": "function f(value: (item: boolean, item: string) => void): void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "item", "start": 34, "end": 38, "related": [{ "at": "item", "start": 19, "end": 23 }] }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-4",
+          "source": "function f(value: boolean | () => void): void {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "(", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-5",
+          "source": "function f(value: (item: string)): void {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ")", "start": 32, "end": 33 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-6",
+          "source": "function f(value: (void) => string): void {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "=>", "start": 25, "end": 27 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-7",
+          "source": "function f(value: () =>): void {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ")", "start": 23, "end": 24 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-8",
+          "source": "function f(value: string |): void {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ")", "start": 26, "end": 27 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-9",
+          "source": "function f(value: ((x: boolean) => string): void {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ":", "start": 42, "end": 43 }]
+        },
+        {
+          "name": "invalid-signature-prerequisites-do-not-10",
+          "source": "function broken(): boolean | void {} function other(): string {}export function main(): void {}",
+          "refused": [
+            { "code": "SIG02", "at": "void", "start": 29, "end": 33 },
+            { "code": "BODY01", "at": "}", "start": 63, "end": 64, "expected": "String", "related": [{ "at": "string", "start": 55, "end": 61 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function type that returns thousands of function types stops with the depth",
+      "cases": [
+        {
+          "name": "right-nested-signatures-resolve-on",
+          "source": {
+            "parts": [
+              "function f(value: ",
+              { "repeat": "()=>", "times": 16384 },
+              "boolean): void {}export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 16384 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    }
+  ]
+}

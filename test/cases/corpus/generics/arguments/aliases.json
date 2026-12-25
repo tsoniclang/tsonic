@@ -1,0 +1,228 @@
+{
+  "rules": [
+    {
+      "rule": "alias substitution respects lexical binders, slot order and nested generic closers",
+      "cases": [
+        {
+          "name": "alias-substitution-respects-lexical-binders",
+          "source": "type Use = Swap<string, boolean>; type Swap<T,U> = Arrow<U,T>; type Arrow<T,U> = (arg: T) => U; type Again<T> = Arrow<T,Arrow<T,T>>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "the-swapped-alias-is-the-argument-of-another-arrow",
+          "library": true,
+          "source": [
+            "type Use = Swap<string, boolean>;",
+            "type Swap<T, U> = Arrow<U, T>;",
+            "type Arrow<T, U> = (arg: T) => U;",
+            "type Test = Arrow<Use, string>;",
+            "function render(flag: boolean): string { return flag ? \"yes\" : \"no\"; }",
+            "export function run(flag: boolean): string {",
+            "    const apply: Test = f => f(flag);",
+            "    return apply(render);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "yes"}, {"call": "run", "with": [false], "gives": "no"}]
+        }
+      ]
+    },
+    {
+      "rule": "normalized substitution shares types, not variable identity or constructor identity",
+      "cases": [
+        {
+          "name": "normalized-substitution-shares-types-not-1",
+          "source": "type Optional<T> = T | undefined; type Reverse<T> = null | T; type Ignore<T> = string;type A = Optional<Optional<string>>; type B = Reverse<string>;type C = Ignore<boolean>; type D = Ignore<null>; type E = Optional<boolean>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "normalized-substitution-shares-types-not-2",
+          "source": "type Id<T> = T; function f(x: Id<string>):void {}function f(y: string):void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "f", "start": 58, "end": 59, "related": [{ "at": "f", "start": 25, "end": 26 }] }]
+        },
+        {
+          "name": "flatten-optionals-and-erase-phantom-arguments",
+          "library": true,
+          "source": [
+            "type Optional<T> = T | undefined;",
+            "type Reverse<T> = null | T;",
+            "type Ignore<T> = string;",
+            "type A = Optional<Optional<string>>;",
+            "type B = Reverse<string>;",
+            "type C = Ignore<boolean>;",
+            "type D = Ignore<null>;",
+            "function shared(x: C): D { return copy(x); }",
+            "function join(a: A, b: B): string { return (a ?? \"-\") + (b ?? \"!\"); }",
+            "export function run(flag: boolean): string {",
+            "    if (flag) return join(shared(\"a\"), null);",
+            "    return join(undefined, shared(\"b\"));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "a!"}, {"call": "run", "with": [false], "gives": "-b"}]
+        }
+      ]
+    },
+    {
+      "rule": "invalid generic declarations and applications report the original operation, not a guessed type",
+      "cases": [
+        {
+          "name": "invalid-generic-declarations-applications-report-1",
+          "source": "type Bad<T,T> = T;export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "T", "start": 11, "end": 12, "related": [{ "at": "T", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-2",
+          "source": "type Bad<T> = T<boolean>;export function main(): void {}",
+          "refused": [{ "code": "SIG04", "at": "T", "start": 14, "end": 15, "related": [{ "at": "T", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-3",
+          "source": "type Text = string;type Bad = Text<boolean>;export function main(): void {}",
+          "refused": [{ "code": "SIG04", "at": "Text", "start": 30, "end": 34, "related": [{ "at": "Text", "start": 5, "end": 9 }] }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-4",
+          "source": "type Id<T> = T;type Bad = Id;export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "Id", "start": 26, "end": 28, "expected": 1, "actual": 0, "related": [{ "at": "Id", "start": 5, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-5",
+          "source": "type Id<T> = T;type Bad = Id<string,boolean>;export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "Id<string,boolean>", "start": 26, "end": 44, "expected": 1, "actual": 2, "related": [{ "at": "Id", "start": 5, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-6",
+          "source": "type Bad<T> = Bad<T>;export function main(): void {}",
+          "refused": [{ "code": "BIND03", "at": "Bad", "start": 14, "end": 17, "related": [{ "at": "Bad", "start": 5, "end": 8 }] }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-7",
+          "source": "type Left<T> = Right<T>;type Right<T> = Left<T>;export function main(): void {}",
+          "refused": [{ "code": "BIND03", "at": "Left", "start": 40, "end": 44, "related": [{ "at": "Left", "start": 5, "end": 9 }] }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-8",
+          "source": "type Id<T> = T;type Bad = T;export function main(): void {}",
+          "refused": [{ "code": "BIND02", "at": "T", "start": 26, "end": 27 }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-9",
+          "source": "type Id<T> = T;type Bad = Id<Missing>;export function main(): void {}",
+          "refused": [{ "code": "BIND02", "at": "Missing", "start": 29, "end": 36 }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-10",
+          "source": "type Opt<T> = T | null;type Bad = Opt<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG02", "at": "Opt<void>", "start": 34, "end": 43 }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-11",
+          "source": "type Fn<T> = (value:T)=>void;type Bad = Fn<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Fn<void>", "start": 40, "end": 48 }]
+        },
+        {
+          "name": "invalid-generic-declarations-applications-report-12",
+          "source": "type Id<T> = T;type Bad = Id<>;export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ">", "start": 29, "end": 30 }]
+        }
+      ]
+    },
+    {
+      "rule": "an environment hit pays the key and lookup, not another traversal; every lower ceiling refuses",
+      "noRuntime": "Only the checker can measure the cost of an environment hit against the next lower limit.",
+      "cases": [
+        {
+          "name": "environment-hit-pays-key-lookup",
+          "source": "type Wrap<T> = (x:T)=>T;type A = Wrap<boolean>;type B = Wrap<boolean>;export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "an alias that is applied to itself thousands of times stops with the depth",
+      "cases": [
+        {
+          "name": "deeply-nested-applications-use-explicit",
+          "source": {
+            "parts": [
+              "type Id<T> = T;type Apply<T> = ",
+              { "repeat": "Id<", "times": 8192 },
+              "T",
+              { "repeat": ">", "times": 8192 },
+              ";type Output = Apply<string>;export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 8192 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    },
+    {
+      "rule": "substitution respects value positions even when normalization discards the original edge",
+      "cases": [
+        {
+          "name": "substitution-respects-value-positions-even-1",
+          "source": "type Inner<T> = T | never;type Erase<T> = boolean;type Outer<T> = Erase<Inner<T>>;type Bad = Outer<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG02", "at": "Outer<void>", "start": 93, "end": 104 }]
+        },
+        {
+          "name": "substitution-respects-value-positions-even-2",
+          "source": "type Inner<T> = T | T;type Erase<T> = boolean;type Outer<T> = Erase<Inner<T>>;type Bad = Outer<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG02", "at": "Outer<void>", "start": 89, "end": 100 }]
+        },
+        {
+          "name": "substitution-respects-value-positions-even-3",
+          "source": "type Inner<T> = (x: T) => void;type Erase<T> = boolean;type Outer<T> = Erase<Inner<T>>;type Bad = Outer<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Outer<void>", "start": 98, "end": 109 }]
+        },
+        {
+          "name": "substitution-respects-value-positions-even-4",
+          "source": "type Producer<T> = () => T; type Task = Producer<void>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "a-producer-of-void-performs-its-effect",
+          "library": true,
+          "source": [
+            "type Producer<T> = () => T;",
+            "type Action = Producer<void>;",
+            "function apply(f: mut<Action>): void { f(); }",
+            "export function run(n: int32): int32 {",
+            "    let total = n;",
+            "    let add: Action = () => { total += 3; };",
+            "    apply(add);",
+            "    return total;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 6}, {"call": "run", "with": [0], "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "a function type of thousands of levels stops with the depth",
+      "cases": [
+        {
+          "name": "deep-shared-template-graphs-rebuild",
+          "source": {
+            "parts": [
+              "type Deep<T> = ",
+              { "repeat": "()=>", "times": 8192 },
+              "T;type Output = Deep<string>;type Layer<T> = (input:T) => T;type Nested<T> = ",
+              { "repeat": "Layer<", "times": 100 },
+              "T>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>;type Tree = Nested<boolean>;export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 1000000 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    }
+  ]
+}

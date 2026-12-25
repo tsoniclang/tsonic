@@ -63,6 +63,7 @@ export const issueFIELD03 = new DiagnosticCode("FIELD03", 48);
 export const issueFIELD04 = new Code<Missing>("FIELD04", 49);
 export const issueFIELD05 = new DiagnosticCode("FIELD05", 50);
 export const issueFIELD06 = new DiagnosticCode("FIELD06", 51);
+export const issueFIELD07 = new DiagnosticCode("FIELD07", 174);
 export const issueSIG07 = new DiagnosticCode("SIG07", 52);
 export const issueLOCAL01 = new DiagnosticCode("LOCAL01", 53);
 export const issueLOCAL02 = new DiagnosticCode("LOCAL02", 54);

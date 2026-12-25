@@ -1,6 +1,6 @@
-import { Id } from "../base/id.js";
-import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Id } from "../base/identity/id.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 

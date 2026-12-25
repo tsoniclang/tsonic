@@ -1,0 +1,170 @@
+{
+  "rules": [
+    {
+      "rule": "a program with a call through an interface that no class has runs",
+      "cases": [
+        {
+          "name": "r465-a-program-with-a-call-through-an",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "function measure(shape: Shape | null): int32 { return shape === null ? 7 : shape.area(); }",
+            "export function run(): int32 { return measure(null); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 7}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "one interface call site accepts two verified implementations and forwards its selected slot",
+      "cases": [
+        {
+          "name": "one-interface-call-site-accepts-two-verified-implementations",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class UnitSquare implements Shape { area(): int32 { return 1; } }",
+            "class Tile implements Shape { area(): int32 { return 4; } }",
+            "function measure<T extends Shape>(s: T): int32 { return s.area(); }",
+            "function read(s: Shape): int32 { return s.area(); }",
+            "function pick(large: boolean): Shape {",
+            "    if (large) return new Tile();",
+            "    return new UnitSquare();",
+            "}",
+            "",
+            "    function pickOnce(large: owned<boolean>, count: mut<int32>): Shape {",
+            "        count += 1;",
+            "        if (large) return new Tile();",
+            "        return new UnitSquare();",
+            "    }",
+            "    export function area(large: boolean): int32 { return read(pick(large)); }",
+            "    export function receiver(large: boolean): int32 {",
+            "        let count: int32 = 0;",
+            "        const value = pickOnce(large, count).area();",
+            "        return count * 10 + value;",
+            "    }",
+            "    export function forwarded(large: boolean): int32 { return measure<Shape>(pick(large)); }",
+            "    export function direct(): int32 { return measure(new Tile()) * 10 + measure(new UnitSquare()); }",
+            "    export function early(): int32 { return comptime(read(pick(true))) * 10 + comptime(read(pick(false))); }",
+            "    function exact(s: Tile | Shape): boolean { return is<Tile>(s); }",
+            "    function present(s: Shape | null): boolean { return is<Shape>(s); }",
+            "    export function arms(): boolean {",
+            "        return exact(new Tile()) && !exact(pick(true)) && present(new Tile()) && !present(null);",
+            "    }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "area", "with": [true], "gives": 4},
+            {"call": "receiver", "with": [true], "gives": 14},
+            {"call": "forwarded", "with": [true], "gives": 4},
+            {"call": "area", "with": [false], "gives": 1},
+            {"call": "receiver", "with": [false], "gives": 11},
+            {"call": "forwarded", "with": [false], "gives": 1},
+            {"call": "area", "with": [false], "gives": 1},
+            {"call": "receiver", "with": [false], "gives": 11},
+            {"call": "forwarded", "with": [false], "gives": 1},
+            {"call": "area", "with": [true], "gives": 4},
+            {"call": "receiver", "with": [true], "gives": 14},
+            {"call": "forwarded", "with": [true], "gives": 4},
+            {"call": "direct", "gives": 41},
+            {"call": "early", "gives": 41},
+            {"call": "arms", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a mutable interface slot retains a write made before an arithmetic fault",
+      "cases": [
+        {
+          "name": "a-mutable-interface-slot-retains-a-write-made",
+          "source": [
+            "interface Counter {",
+            "    change(this: mut<this>, by: int32): int32;",
+            "    current(): int32;",
+            "}",
+            "class Meter implements Counter {",
+            "    n: int32;",
+            "    constructor() { this.n = 41; }",
+            "    change(this: mut<Meter>, by: int32): int32 { this.n += 1; return this.n / by; }",
+            "    current(): int32 { return this.n; }",
+            "}",
+            "function change(counter: mut<Counter>, by: int32): int32 { return counter.change(by); }",
+            "export function run(by: int32): int32 {",
+            "    let counter: Counter = new Meter();",
+            "    try { return change(counter, by); } catch (error) { return counter.current(); }",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [2], "gives": 21},
+            {"call": "run", "with": [0], "gives": 42}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "two bounds select both methods on the concrete receiver",
+      "cases": [
+        {
+          "name": "two-bounds-select-both-methods-on-the-concrete",
+          "source": [
+            "interface Drawable { draw(): int32; }",
+            "interface Resizable { resize(this: mut<this>, size: int32): void; }",
+            "class Panel implements Drawable, Resizable {",
+            "    size: int32;",
+            "    constructor() { this.size = 0; }",
+            "    draw(): int32 { return this.size; }",
+            "    resize(this: mut<Panel>, size: int32): void { this.size = size; }",
+            "}",
+            "function show<T extends Drawable & Resizable>(item: mut<T>): int32 {",
+            "    item.resize(4);",
+            "    return item.draw();",
+            "}",
+            "export function run(): int32 { let panel = new Panel(); return show(panel); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 4}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an owned interface value invokes the actual supplier's drop exactly once",
+      "cases": [
+        {
+          "name": "supplier-drop",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "function tile(): void { note(4); } function unit(): void { note(1); }",
+            "interface Shape { area(): int32; }",
+            "class Tile implements Shape {",
+            "    area(): int32 { return 4; }",
+            "    @drop release(this: mut<Tile>): void { tile(); }",
+            "}",
+            "class Unit implements Shape {",
+            "    area(): int32 { return 1; }",
+            "    @drop release(this: mut<Unit>): void { unit(); }",
+            "}",
+            "function finish(s: owned<Shape>): void { s.area(); }",
+            "export function main(): void { finish(new Tile()); finish(new Unit()); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "main"},
+            {"call": "events", "gives": [4, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

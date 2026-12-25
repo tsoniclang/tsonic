@@ -67,10 +67,7 @@
         },
         {
           "name": "no-empty-one-besides-them",
-          "source": [
-            "class A { constructor(n: int32) { } constructor(s: string) { } }",
-            "export function f(): void { const a = new A(); }"
-          ],
+          "source": ["class A { constructor(n: int32) { } constructor(s: string) { } }", "export function f(): void { const a = new A(); }"],
           "library": true,
           "refused": [{ "code": "CALL02", "at": "new A()", "start": 103, "end": 110, "related": [{ "at": "constructor", "start": 10, "end": 21 }] }]
         },
@@ -164,53 +161,53 @@
       "cases": [
         {
           "name": "same-inputs",
-          "source": [
-            "class A { constructor(a: int32) { } constructor(b: int32) { } }"
-          ],
+          "source": ["class A { constructor(a: int32) { } constructor(b: int32) { } }"],
           "library": true,
           "refused": [{ "code": "BIND01", "at": "constructor", "start": 36, "end": 47, "related": [{ "at": "constructor", "start": 10, "end": 21 }] }]
         },
         {
           "name": "only-another-access",
-          "source": [
-            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
-            "class A { constructor(a: N) { } constructor(b: owned<N>) { } }"
-          ],
+          "source": ["class N { n: int32; constructor(n: int32) { this.n = n; } }", "class A { constructor(a: N) { } constructor(b: owned<N>) { } }"],
           "library": true,
           "refused": [{ "code": "BIND01", "at": "constructor", "start": 92, "end": 103, "related": [{ "at": "constructor", "start": 70, "end": 81 }] }]
         },
         {
           "name": "a-private-one-counts",
-          "source": [
-            "class A { constructor(a: int32) { } private constructor(b: int32) { } }"
-          ],
+          "source": ["class A { constructor(a: int32) { } private constructor(b: int32) { } }"],
           "library": true,
           "refused": [{ "code": "BIND01", "at": "constructor", "start": 44, "end": 55, "related": [{ "at": "constructor", "start": 10, "end": 21 }] }]
         },
         {
           "name": "alias-of-the-type",
-          "source": [
-            "type Count = int32;",
-            "class A { constructor(a: int32) { } constructor(b: Count) { } }"
-          ],
+          "source": ["type Count = int32;", "class A { constructor(a: int32) { } constructor(b: Count) { } }"],
           "library": true,
           "refused": [{ "code": "BIND01", "at": "constructor", "start": 56, "end": 67, "related": [{ "at": "constructor", "start": 30, "end": 41 }] }]
         },
         {
           "name": "methods-have-one-body-for-each-name",
-          "source": [
-            "class A { f(a: int32): void { } f(b: string): void { } }"
-          ],
+          "source": ["class A { f(a: int32): void { } f(b: string): void { } }"],
           "library": true,
           "accepted": []
         },
         {
           "name": "static-functions-have-one-body-for-each-name",
-          "source": [
-            "class A { static f(a: int32): void { } static f(b: string): void { } }"
-          ],
+          "source": ["class A { static f(a: int32): void { } static f(b: string): void { } }"],
           "library": true,
           "accepted": []
+        },
+        {
+          "name": "select-the-constructor-by-its-argument",
+          "library": true,
+          "source": [
+            "class A {",
+            "    value: int32;",
+            "    constructor(n: int32) { this.value = n; }",
+            "    constructor(flag: boolean) { this.value = flag ? 2 : 3; }",
+            "}",
+            "export function run(): int32 { return new A(7).value * 10 + new A(true).value; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 72}]
         }
       ]
     },
@@ -248,10 +245,7 @@
         },
         {
           "name": "all-private",
-          "source": [
-            "class A { private constructor() { } private constructor(n: int32) { } }",
-            "export function f(): void { const a = new A(1); }"
-          ],
+          "source": ["class A { private constructor() { } private constructor(n: int32) { } }", "export function f(): void { const a = new A(1); }"],
           "library": true,
           "refused": [{ "code": "FIELD02", "at": "A", "start": 114, "end": 115, "related": [{ "at": "constructor", "start": 18, "end": 29 }] }]
         },
@@ -272,17 +266,13 @@
       "cases": [
         {
           "name": "one-leaves-a-field-out",
-          "source": [
-            "class A { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } constructor(n: int32) { this.n = n; } }"
-          ],
+          "source": ["class A { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } constructor(n: int32) { this.n = n; } }"],
           "library": true,
           "refused": [{ "code": "FIELD01", "at": "}", "start": 108, "end": 109, "related": [{ "at": "m", "start": 20, "end": 21 }] }]
         },
         {
           "name": "readonly-twice-in-one",
-          "source": [
-            "class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; this.n = 2; } }"
-          ],
+          "source": ["class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; this.n = 2; } }"],
           "library": true,
           "refused": [{ "code": "FIELD06", "at": "this.n", "start": 95, "end": 101, "related": [{ "at": "n", "start": 19, "end": 20 }] }]
         },
@@ -489,6 +479,52 @@
           "roots": [["app", "p.t.ts"]],
           "library": true,
           "refused": [{ "code": "LINK08", "at": "constructor", "start": 66, "end": 77, "related": [{ "module": ["app","p.ts"], "at": "constructor", "start": 66, "end": 77 }], "spelling": "constructor" }]
+        },
+        {
+          "name": "same-public-constructors-any-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export class A {",
+                "  readonly n: int32;",
+                "  constructor() { this.n = 1; }",
+                "  constructor(n: int32) { this.n = n; }",
+                "}",
+                "export function run(x: int32): int32 {",
+                "  let a0 = new A();",
+                "  let a1 = new A(x);",
+                "  return a0.n + a1.n;",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export class A {",
+                "  readonly n: int32;",
+                "  constructor(n: int32) { this.n = n; }",
+                "  constructor() { this.n = 1; }",
+                "}",
+                "export function run(x: int32): int32 {",
+                "  let a0 = new A();",
+                "  let a1 = new A(x);",
+                "  return a0.n + a1.n;",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     }

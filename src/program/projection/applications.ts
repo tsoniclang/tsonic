@@ -1,0 +1,135 @@
+import { IdList } from "../../base/identity/list.js";
+import { type RequirementTarget, SlotTarget } from "../../core/operations/call.js";
+import type { Projection } from "../../instances/witnesses.js";
+import { InstanceKey } from "../../core/storage/key.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import { CallableHeader } from "../../signatures/types/publication.js";
+import { Application, type Specialization } from "../../signatures/headers/specialize.js";
+import type { Span } from "../../source/span.js";
+import { kindInterface } from "../../types/domains/domains.js";
+import { finishedSignature } from "../../types/relations/origin-projection.js";
+import { noArguments, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
+import type { Selected } from "../../typing/rows/targets.js";
+import { slotOf, supplier } from "./deliveries.js";
+import { Id } from "../../base/identity/id.js";
+import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/quotations.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+
+// `quotes` is the first arrow that the call gives to an `ast` parameter.
+export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKey {
+    return new InstanceKey(target.declaration, target.owner, target.actuals, quotes);
+}
+
+// Rebind the already selected callable. The arguments here belong to the caller.
+export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
+    let inputs = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) inputs.append(headers.types().argument(key.actuals, i));
+    return new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
+}
+
+// A constructor returns its owner. An ordinary result may also name a field that has just become concrete.
+function resultContract(headers: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
+    reports: mut<Reports>): CallableHeader | null {
+    const type = header.signature;
+    const result = constructed ?? headers.types().resultType(type);
+    const signature = finishedSignature(headers.editTypes(), type, result, site, reports);
+    if (signature === null) return null;
+    if (signature.same(type)) return header;
+    return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
+}
+
+export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
+    const header = headers.at(key.declaration);
+    if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
+    if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) {
+        return resultContract(headers, header, header.receiver === null ? key.owner : null, site, reports);
+    }
+    const application = bind(headers, key, site, reports);
+    if (application === null) return null;
+    const selected = application.signature(bindings, headers, header, site, reports);
+    if (selected === null) return null;
+    return resultContract(headers, selected, selected.receiver === null ? key.owner : null, site, reports);
+}
+
+// The types in the arrows of a call, as they are in the instance. Null if the work is refused.
+function closedTypes(headers: mut<Headers>, context: Specialization, quotes: Quotes, site: Span, reports: mut<Reports>): ClosedTypes | null {
+    let types = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < quotes.count; i += 1) {
+        headers.types().quoted.rows.collect(new Id<Quotation>(quotes.first.position + i), types);
+    }
+    let map = new ClosedTypes();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        if (map.has(types.at(i))) continue;
+        const type = context.project(headers, types.at(i), site, reports);
+        if (type === null) return null;
+        map.add(types.at(i), type);
+    }
+    return move(map);
+}
+
+// The same call in an instance of the function around it.
+export function project(headers: mut<Headers>, context: Specialization, key: InstanceKey, site: Span,
+    reports: mut<Reports>): InstanceKey | null {
+    const receiver = key.owner;
+    const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
+    if (receiver !== null && owner === null) return null;
+    let inputs = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+        const template = headers.types().argument(key.actuals, i);
+        const type = context.project(headers, template, site, reports);
+        if (type === null) return null;
+        inputs.append(type);
+    }
+    const application = new Application(key.declaration, owner).bind(headers, inputs, site, reports);
+    if (application === null) return null;
+    const place = key.quotes;
+    const actuals = application.actuals();
+    if (place !== null && headers.types().quoted.find(place, owner, actuals) === null) {
+        const quotes = headers.types().quoted.at(place, receiver, key.actuals);
+        const map = closedTypes(headers, context, quotes, site, reports);
+        if (map === null) return null;
+        let types = headers.editTypes();
+        types.quoted.close(owner, actuals, quotes, map);
+    }
+    return new InstanceKey(key.declaration, owner, actuals, place);
+}
+
+export class Methods implements Projection {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private headers: mut<Headers, headers>;
+    private readonly context: Specialization;
+    private readonly site: Span;
+
+    constructor(bindings: Bindings, headers: mut<Headers>, context: Specialization, site: Span) {
+        this.bindings = bindings;
+        this.headers = headers;
+        this.context = context;
+        this.site = site;
+    }
+
+    bound(target: RequirementTarget): TypeRange { return this.headers.bound(target.head).environment.actuals; }
+    term(range: TypeRange, index: uint32): TypeId { return this.headers.types().argument(range, index); }
+
+    apply(this: mut<Methods>, term: TypeId, reports: mut<Reports>): TypeId | null {
+        return this.context.project(this.headers, term, this.site, reports);
+    }
+
+    method(this: mut<Methods>, target: RequirementTarget, receiver: TypeId, wanted: TypeList,
+        actuals: TypeList, reports: mut<Reports>): InstanceKey | SlotTarget | null {
+        if (this.headers.types().kind(receiver).same(kindInterface)) return new SlotTarget(slotOf(this.bindings, target.requirement));
+        const bound = this.headers.bound(target.head);
+        const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);
+        if (claim === null) {
+            if (reports.stopped()) return null;
+            throw new Error("Missing implementation claim for an applied requirement");
+        }
+        const method = this.headers.implementation(claim, target.requirement);
+        if (method === null) throw new Error("Unproved interface member");
+        if (this.bindings.parent(method) === null) return supplier(this.bindings, this.headers, method, receiver, noArguments);
+        const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
+        return applied === null ? null : new InstanceKey(method, receiver, applied.actuals(), null);
+    }
+}

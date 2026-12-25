@@ -1,0 +1,310 @@
+{
+  "rules": [
+    {
+      "rule": "written and substituted callback origins agree for float32",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more",
+          "source": [
+            "",
+            "    ",
+            "    ",
+            "    class P {}",
+            "    @reference class R {}",
+            "    interface Shape { area(): int32; }",
+            "    class View {",
+            "        value: borrow<int8, x>;",
+            "        constructor(x: int8) { this.value = x; }",
+            "    }",
+            "    class Box<T> {",
+            "        item: T;",
+            "        constructor(item: owned<T>) { this.item = move(item); }",
+            "    }",
+            "    function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "        return f(move(x));",
+            "    }",
+            "",
+            "            type Item = float32;",
+            "            function id(x: owned<Item>): Item { return move(x); }",
+            "            function named(x: owned<Item>): void { app<Item>(id, move(x)); }",
+            "            function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }",
+            "        export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-float32-through-both-callbacks",
+          "source": [
+            "type Item = float32;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = 7.5;",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result === 7.5 ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for float64",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more",
+          "source": [
+            "",
+            "    ",
+            "    ",
+            "    class P {}",
+            "    @reference class R {}",
+            "    interface Shape { area(): int32; }",
+            "    class View {",
+            "        value: borrow<int8, x>;",
+            "        constructor(x: int8) { this.value = x; }",
+            "    }",
+            "    class Box<T> {",
+            "        item: T;",
+            "        constructor(item: owned<T>) { this.item = move(item); }",
+            "    }",
+            "    function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "        return f(move(x));",
+            "    }",
+            "",
+            "            type Item = float64;",
+            "            function id(x: owned<Item>): Item { return move(x); }",
+            "            function named(x: owned<Item>): void { app<Item>(id, move(x)); }",
+            "            function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }",
+            "        export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-float64-through-both-callbacks",
+          "source": [
+            "type Item = float64;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = 7.5;",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result === 7.5 ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for boolean",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more",
+          "source": [
+            "",
+            "    ",
+            "    ",
+            "    class P {}",
+            "    @reference class R {}",
+            "    interface Shape { area(): int32; }",
+            "    class View {",
+            "        value: borrow<int8, x>;",
+            "        constructor(x: int8) { this.value = x; }",
+            "    }",
+            "    class Box<T> {",
+            "        item: T;",
+            "        constructor(item: owned<T>) { this.item = move(item); }",
+            "    }",
+            "    function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "        return f(move(x));",
+            "    }",
+            "",
+            "            type Item = boolean;",
+            "            function id(x: owned<Item>): Item { return move(x); }",
+            "            function named(x: owned<Item>): void { app<Item>(id, move(x)); }",
+            "            function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }",
+            "        export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-boolean-through-both-callbacks",
+          "source": [
+            "type Item = boolean;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = true;",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for string",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more",
+          "source": [
+            "",
+            "    ",
+            "    ",
+            "    class P {}",
+            "    @reference class R {}",
+            "    interface Shape { area(): int32; }",
+            "    class View {",
+            "        value: borrow<int8, x>;",
+            "        constructor(x: int8) { this.value = x; }",
+            "    }",
+            "    class Box<T> {",
+            "        item: T;",
+            "        constructor(item: owned<T>) { this.item = move(item); }",
+            "    }",
+            "    function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "        return f(move(x));",
+            "    }",
+            "",
+            "            type Item = string;",
+            "            function id(x: owned<Item>): Item { return move(x); }",
+            "            function named(x: owned<Item>): void { app<Item>(id, move(x)); }",
+            "            function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }",
+            "        export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-text-through-both-callbacks",
+          "source": [
+            "type Item = string;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = \"seven\";",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result === \"seven\" ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for null",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more",
+          "source": [
+            "",
+            "    ",
+            "    ",
+            "    class P {}",
+            "    @reference class R {}",
+            "    interface Shape { area(): int32; }",
+            "    class View {",
+            "        value: borrow<int8, x>;",
+            "        constructor(x: int8) { this.value = x; }",
+            "    }",
+            "    class Box<T> {",
+            "        item: T;",
+            "        constructor(item: owned<T>) { this.item = move(item); }",
+            "    }",
+            "    function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "        return f(move(x));",
+            "    }",
+            "",
+            "            type Item = null;",
+            "            function id(x: owned<Item>): Item { return move(x); }",
+            "            function named(x: owned<Item>): void { app<Item>(id, move(x)); }",
+            "            function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }",
+            "        export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-null-through-both-callbacks",
+          "source": [
+            "type Item = null;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = null;",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result === null ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "written and substituted callback origins agree for undefined",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "source": [
+            "",
+            "    ",
+            "    ",
+            "    class P {}",
+            "    @reference class R {}",
+            "    interface Shape { area(): int32; }",
+            "    class View {",
+            "        value: borrow<int8, x>;",
+            "        constructor(x: int8) { this.value = x; }",
+            "    }",
+            "    class Box<T> {",
+            "        item: T;",
+            "        constructor(item: owned<T>) { this.item = move(item); }",
+            "    }",
+            "    function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "        return f(move(x));",
+            "    }",
+            "",
+            "            type Item = undefined;",
+            "            function id(x: owned<Item>): Item { return move(x); }",
+            "            function named(x: owned<Item>): void { app<Item>(id, move(x)); }",
+            "            function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }",
+            "        export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pass-a-undefined-through-both-callbacks",
+          "source": [
+            "type Item = undefined;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = undefined;",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result === undefined ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    }
+  ]
+}

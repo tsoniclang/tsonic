@@ -133,6 +133,31 @@
           "refused": [
             { "code": "FINISH02", "at": "new Self<F>()", "start": 155, "end": 168, "related": [{ "at": "new Self<F>()", "start": 155, "end": 168 }] }
           ]
+        },
+        {
+          "name": "self-through-type-constructor-application",
+          "library": true,
+          "source": [
+            "class Self<F extends typefn<1>> {",
+            "  data: F<Self<F>> | null;",
+            "  value: int32;",
+            "  constructor(value: int32) {",
+            "    this.data = null;",
+            "    this.value = value;",
+            "  }",
+            "  read(): int32 {",
+            "    return this.value;",
+            "  }",
+            "}",
+            "",
+            "type No<T> = int32;",
+            "export function run(x: int32): int32 {",
+            "  let s: Self<No> = new Self<No>(x);",
+            "  return s.read();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
@@ -148,6 +173,58 @@
           ],
           "library": true,
           "refused": [{ "code": "FIELD05", "at": "p", "start": 161, "end": 162, "related": [{ "at": "p", "start": 116, "end": 117 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "A constructor always returns the object it builds. An arrow inside it has its own result.",
+      "cases": [
+        {
+          "name": "constructor-return-condition",
+          "library": true,
+          "source": "class C { constructor(n: int32) { if (n === 0) return new C(5); } }",
+          "refused": [{"code": "FIELD07", "at": "new C(5)", "start": 54, "end": 62, "related": []}]
+        },
+        {
+          "name": "constructor-return-try",
+          "library": true,
+          "source": "class C { constructor() { try { return new C(); } finally {} } }",
+          "refused": [{"code": "FIELD07", "at": "new C()", "start": 39, "end": 46, "related": []}]
+        },
+        {
+          "name": "constructor-return-finally",
+          "library": true,
+          "source": "class C { constructor() { try { return; } finally { return new C(); } } }",
+          "refused": [{"code": "FIELD07", "at": "new C()", "start": 59, "end": 66, "related": []}]
+        },
+        {
+          "name": "constructor-return-this",
+          "library": true,
+          "source": "class C { constructor() { return this; } }",
+          "refused": [{"code": "FIELD07", "at": "this", "start": 33, "end": 37, "related": []}]
+        },
+        {
+          "name": "constructor-return-number",
+          "library": true,
+          "source": "class C { constructor() { return 1; } }",
+          "refused": [{"code": "FIELD07", "at": "1", "start": 33, "end": 34, "related": []}]
+        },
+        {
+          "name": "constructor-return-plain",
+          "library": true,
+          "source": [
+            "class C {",
+            "    n: int32;",
+            "    constructor() {",
+            "        const get = (): int32 => { return 3; };",
+            "        this.n = get();",
+            "        try { return; } finally { this.n += 1; }",
+            "    }",
+            "}",
+            "export function run(): int32 { return new C().n; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
         }
       ]
     }

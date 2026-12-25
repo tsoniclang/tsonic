@@ -1,27 +1,27 @@
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Block } from "../core/block.js";
-import type { BodyRows } from "../core/body.js";
-import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../core/build.js";
-import { Call, type Target, ValueTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
-import type { Constant } from "../core/constant.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import type { Block } from "../core/storage/block.js";
+import type { BodyRows } from "../core/bodies/body.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../core/operations/build.js";
+import { Call, type Target, ValueTarget } from "../core/operations/call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import type { Constant } from "../core/storage/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
-    ReturnExit, Scope, ThrowExit, Yield } from "../core/control.js";
-import { resultOf } from "../core/inputs.js";
-import type { ScopeId } from "../core/marks.js";
-import { type Operation, type OperationId, OperationRow } from "../core/operation.js";
-import { NamedElement, OtherElements, type Parts, Unpack, UnpackList } from "../core/parts.js";
-import { ElementStep, EntryStep, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken } from "../core/place.js";
-import type { Pool } from "../core/pool.js";
-import type { Run } from "../core/run.js";
-import { Slot, type SlotId } from "../core/slot.js";
-import { Split } from "../core/split.js";
-import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "../core/transfer.js";
+    ReturnExit, Scope, ThrowExit, Yield } from "../core/operations/control.js";
+import { resultOf } from "../core/bodies/inputs.js";
+import type { ScopeId } from "../core/storage/marks.js";
+import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
+import { NamedElement, OtherElements, type Parts, Unpack, UnpackList } from "../core/operations/parts.js";
+import { ElementStep, EntryStep, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
+import type { Pool } from "../core/storage/pool.js";
+import type { Run } from "../core/storage/run.js";
+import { Slot, type SlotId } from "../core/storage/slot.js";
+import { Split } from "../core/operations/split.js";
+import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "../core/operations/transfer.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { rowAt } from "../platform/list.js";
-import { NumericConversion, NumericOperation } from "../types/operators.js";
+import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import type { Kept } from "./kept.js";
 import type { Uses } from "./uses.js";
 
@@ -38,7 +38,7 @@ function numbered(marks: Uint32Vector): Uint32Vector {
 
 function renumbered<Row>(numbers: Uint32Vector, id: Id<Row>): Id<Row> {
     const number = numbers.at(id.position);
-    if (number === 0) throw new Error("A row that is left names one that is not");
+    if (number === 0) throw new Error("A retained row refers to a removed row");
     return new Id<Row>(number - 1);
 }
 
@@ -121,7 +121,7 @@ export class Renumbering {
     }
 
     input(value: Taken): Taken { return this.value(value); }
-    captured(row: Capture): Capture { return new Capture(this.value(row.value), this.place(row.source), row.use); }
+    captured(row: Capture): Capture { return new Capture(this.slot(row.value), this.place(row.source), row.use); }
     element(row: NamedElement): NamedElement { return new NamedElement(row.position, this.slot(row.slot)); }
 
     private transfer(op: Transfer): Transfer {
@@ -164,17 +164,17 @@ export class Renumbering {
         if (is<ArrayFill>(op)) return new ArrayFill(result, op.type);
         if (is<ArrayBuild>(op)) return new ArrayBuild(result, op.type, this.run(pool, this.taken, op.elements));
         if (is<Join>(op)) return new Join(result, this.run(pool, this.taken, op.parts));
-        if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.value(op.value), op.access);
+        if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.slot(op.value), op.access);
         if (is<Quoted>(op)) return new Quoted(result, op.type, op.quotation);
         if (is<Widen>(op)) return new Widen(result, op.from, op.to, this.value(op.value));
         return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures));
     }
 
     private parts(pool: mut<Pool>, op: Parts): Parts {
-        if (is<Unpack>(op)) return new Unpack(this.value(op.value), this.run(pool, this.slots, op.parts));
-        if (is<Split>(op)) return new Split(this.slot(op.first), this.slot(op.second), this.value(op.source), this.operand(op.at), op.fails);
+        if (is<Unpack>(op)) return new Unpack(this.slot(op.value), this.run(pool, this.slots, op.parts));
+        if (is<Split>(op)) return new Split(this.slot(op.first), this.slot(op.second), this.slot(op.source), this.operand(op.at), op.fails);
         const others = new OtherElements(this.maybe(op.others.skipped), this.maybe(op.others.tail));
-        return new UnpackList(this.value(op.value), this.maybe(op.count), op.width, this.run(pool, this.elements, op.named), others);
+        return new UnpackList(this.slot(op.value), this.maybe(op.count), op.width, this.run(pool, this.elements, op.named), others);
     }
 
     private call(pool: mut<Pool>, op: Call): Call {

@@ -1,5 +1,10 @@
 // Calls the compiled functions as methods, so that a test reads like the source of the frontend.
-import * as api from "./index.mjs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = JSON.parse(await readFile(".temp/owners.json", "utf8"));
+const api = await import(pathToFileURL(join(root, "index.mjs")));
 
 const views = new Map();
 for (const {owner} of api.bindings) {

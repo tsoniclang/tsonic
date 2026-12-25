@@ -129,3 +129,37 @@ $ check
 !     | x => { const a = move(x); const b = move(x); }
 !     | ^
 = 1
+
+== the caller sees why the library could not generate a function
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { toCsv } from "./csv.ts";
+export function main(): void { toCsv(5); }
+-- src/csv.ts
+function row(t: TypeAst): { text: string, types: TypeReference[] } {
+    if (!is<RecordType>(t)) throw new Error("a CSV row\nhas to be a record");
+    return { text: "x => 1", types: [] };
+}
+export function toCsv<T>(x: T): int32 {
+    return code<(x: T) => int32>(row(ast<T>()))(x);
+}
+$ check
+! src/main.ts:2:32 CONST04 found Throw A required compile-time evaluation failed. a CSV row\nhas to be a record
+!   related src/csv.ts:6:12
+!   related src/csv.ts:6:34
+!   related src/csv.ts:2:29
+= 1
+
+== an empty Error message remains visible
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+function fail(): int32 { throw new Error(""); }
+const out = fail();
+export function main(): void {}
+$ check
+! src/main.ts:2:7 CONST04 found Throw A required compile-time evaluation failed. ""
+!   related src/main.ts:2:13
+!   related src/main.ts:1:26
+= 1

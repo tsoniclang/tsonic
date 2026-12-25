@@ -37,6 +37,7 @@ The other functions add to the project from top to bottom:
 | `addModule(project, instance, module, bytes)` | A module: its package, its name in the package, and its text in UTF-8. Do not change the bytes before `checkSource` returns. |
 | `nameModule(project, logical, diagnostic)` | Other paths for the last module. Imports are resolved from the logical path. Diagnostics show the other one. Without this call both are the name of the module. |
 | `addRoot(project, instance, module)` | A root |
+| `reservedLibraryReason(name)` | Why `tsonic`, `tsonic/…` and `tsonic:…` cannot name a library, or `null` for other names. The compiler reports LINK07 for these imports without asking for them. A mapping for a reserved name is IN10. |
 | `mapModule(project, owner, specifier, instance, module)` | What an import without a relative path means in the package `owner` |
 
 The package and the name identify a module. Two packages can have modules with the same name.
@@ -130,7 +131,7 @@ IN10 text native.ts
 | `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `release` (of an owner), `identity`, `sendable`, `shareable`. For a type parameter: `takes`. |
 | `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |
 | `stateCalls(project, id, subject, position, how)` | When a function that is passed can be called: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each, or one row `"never"`. The subject is `"input"`, or `"result"` for an input of a function that the operation gives. These are counted from 0 in the order of the declaration. |
-| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. Without such a row it can have every value. |
+| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. For `stateNumber`, pass decimal text such as `"-9223372036854775808"` or `"0.125"`. Write a JSON number without spaces. A point or exponent such as `"1.5e+2"` needs a floating type. Without such a row the input can have every value. |
 
 `subject` is `"whole"`, `"receiver"`, `"input"` or `"type"`, and `position` is the number of the input or of the type parameter, or 0. What a class contains stands in its text as private fields. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
 
@@ -260,7 +261,7 @@ IN01 root
 
 | Field | Meaning |
 | --- | --- |
-| `code` | One of the [codes](../handbook/errors.md) |
+| `code` | One of the [codes](../handbook/reference/errors.md) |
 | `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end`. `line` and `column` are `null` for a place in the settings of a package. |
 | `related` | Other places that explain it, for example the declared type of the result |
 | `spelling` | The name in question, or `null` |

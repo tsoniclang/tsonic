@@ -3,12 +3,12 @@
 import type { TokenKind, TypeKind } from "./vocabulary.js";
 import type { Choice, List } from "./providers.mjs";
 export type { TokenKind } from "./vocabulary.js";
+export { PairIndex, TextIndex, Uint32Vector } from "./collections.mjs";
 export * from "./constants.mjs";
 export * from "./headers.mjs";
 export * from "./providers.mjs";
 type uint32 = number;
 type int32 = number;
-type float64 = number;
 type ByteWidth = bigint;
 type InputBytes = Uint8Array;
 type owned<T> = T;
@@ -306,12 +306,6 @@ export class OriginLayouts {
     private constructor(); private readonly brand: void;
     expand(types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null;
 }
-export class PairIndex {
-    private readonly brand: void; constructor();
-    lookup(left: uint32, right: uint32): uint32 | null;
-    insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null;
-    count(): uint32;
-}
 export class ParameterList {
     private readonly brand: void; constructor();
     append(this: mut<ParameterList>, type: TypeId, access: PassingMode): void;
@@ -458,13 +452,6 @@ export class SyntaxFile {
     root(): NodeId;
     findName(text: string): NameId | null;
 }
-export class TextIndex {
-    private readonly brand: void; constructor(limit: uint32);
-    lookup(key: string): uint32 | null;
-    intern(this: mut<TextIndex>, key: string): uint32 | null;
-    key(index: uint32): string;
-    count(): uint32;
-}
 export class Terminal {
     private constructor(); private readonly brand: void;
     same(other: Terminal): boolean;
@@ -510,14 +497,6 @@ export class Types {
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
 }
-export class Uint32Vector {
-    private readonly brand: void; constructor(limit: uint32);
-    count(): uint32;
-    at(index: uint32): uint32;
-    append(this: mut<Uint32Vector>, value: uint32): void;
-    extend(this: mut<Uint32Vector>, count: uint32): void;
-    clear(this: mut<Uint32Vector>): void;
-}
 export class UnitSource {
     private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, references: null);
     text(): SourceText;
@@ -560,7 +539,7 @@ export function stateCalls(project: mut<SourceProject>, id: string, subject: str
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void;
 export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
-export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: float64): void;
+export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;

@@ -444,18 +444,37 @@ $ check
 ! src/native.rules.json:2:73 SET03 The rules of an input of the result are an object.
 = 1
 
-== a list of numbers for an input is read, and the compiler says that it does not have it yet
+== number lists keep fractional exponents and all the digits of an integer
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
 import { half } from "./native";
-export function main(): void { half(3.0); }
+export function main(): void { half(3.0); half(1.5); }
 -- src/native.ts
-export declare function half(value: float64): float64;
+export declare function half(value: float64): void;
 -- src/native.rules.json
 { "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": [3, 1.5e0] }] } }
+-- src/native.native
+code
 $ check
-! src/main.ts:2:32 LINK10 "half" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. a list of allowed numbers is not supported yet
+> Checked 2 modules
+= 0
+-- src/native.ts
+export declare function half(value: uint64): void;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": [18446744073709551615] }] } }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(18446744073709551615); }
+$ check
+> Checked 2 modules
+= 0
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(18446744073709551614); }
+$ check
+! src/main.ts:2:37 EXTERNAL03 This input needs a value from its list that is known without running a function.
+!   related src/native.ts:1:30
 = 1
 
 == a module is one with and without its ending, and from every folder

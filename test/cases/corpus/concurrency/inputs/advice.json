@@ -1,0 +1,14 @@
+{
+  "rules": [
+    { "rule": "a function that waits says which input or result does not fit", "cases": [
+      {"name":"text-input","library":true,"turn":true,"source":["import { later } from \"./turn\";", "async function wait(): Task<void> { await later(); } export async function f(name: string): Task<int32> { await wait(); return name.byteCount === 1 ? 1 : 0; }"],"accepted": ["f"],"calls":[{"call": "f", "with": ["x"], "gives": 1}, {"call": "f", "with": ["é"], "gives": 0}]},
+        {"name":"text-input-lent","library":true,"source":"async function wait(): Task<void> {} export async function f(name: string[]): Task<int32> { await wait(); return name.count === 1 ? 1 : 0; }","refused": [{ "code": "SUSPEND03", "at": "name", "start": 113, "end": 117, "related": [{ "at": "name: string[]", "start": 61, "end": 75 }] }]},
+      {"name":"changed-input","library":true,"source":"async function wait(): Task<void> {} export async function f(names: mut<string[]>): Task<void> { await wait(); names.add(\"a\"); }","refused":[{"code":"SUSPEND03","at":"names","start":111,"end":116,"related":[{"start":61,"end":81,"at":"names: mut<string[]>"}],"reason":"Write owned<T> for this input. Then the function has the value itself while it waits."}]},
+      {"name":"loop","library":true,"source":"async function wait(): Task<void> {} export async function f(list: owned<int32[]>): Task<void> { for (const n of list) await wait(); }","accepted": ["f"]},
+      {"name":"generator-input","library":true,"source":"export function* f(name: string): Sequence<string> { yield name; }","refused":[{"code":"SUSPEND01","at":"name: string","start":19,"end":31,"related":[{"start":15,"end":16,"at":"*"}],"reason":"A generator runs after its call, so it cannot borrow an input. Write owned<T> for it."}]},
+      {"name":"async-result","library":true,"source":"export async function f(): string { return \"\"; }","refused":[{"code":"SUSPEND01","at":"string","start":27,"end":33,"related":[{"start":7,"end":12,"at":"async"}],"reason":"An async function gives a Task<T>, and the T is a value of its own and no borrow."}]},
+      {"name":"generator-result","library":true,"source":"export function* f(): int32 { yield 1; }","refused":[{"code":"SUSPEND01","at":"int32","start":22,"end":27,"related":[{"start":15,"end":16,"at":"*"}],"reason":"A function with * gives a Sequence<T>."}]},
+      {"name":"async-generator-result","library":true,"source":"export async function* f(): Task<int32> { yield 1; }","refused":[{"code":"SUSPEND01","at":"Task<int32>","start":28,"end":39,"related":[{"start":21,"end":22,"at":"*"}],"reason":"An async function with * gives an AsyncSequence<T>."}]}
+    ] }
+  ]
+}

@@ -6,64 +6,64 @@ A project of ordinary functions can run. This part covers numeric, Boolean and s
 
 ## 1. Files
 
-The two helpers `core/builder` and `core/walk` already have rows in 00. In `signatures/headers`, the owner of a completed set of headers can hand the type table to the program once the last reader has finished. The other additions follow.
+The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows in 00. In `signatures/headers/headers`, the owner of a completed set of headers can hand the type table to the program once the last reader has finished. The other additions follow.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one | Meaning of a fact |
 | flow/paths | Fork, the two answers of a condition, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
-| typing/field-rows | What a use can do with a place, and the fields that members of a union share | Finding them |
-| typing/expressions | Typed values, places and selected operations | Syntax productions |
-| typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
-| typing/body | Body arenas, lists, parameters and locals | Program storage |
-| typing/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
-| typing/locals | Binding identity, declared type and mutability | Definite installation |
-| typing/literals | Signed literals, peer and destination evidence | Bit encoding |
-| typing/peers | Numeric contexts supplied to literal-only arithmetic | Operation evaluation |
-| typing/operators | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
-| typing/conversions | Scalar constructor and explicit conversion rules | Implicit widening |
-| typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
-| typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
-| typing/assignment | Destination, compound operation and result check | Write order |
-| typing/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
-| typing/findings | Body diagnostic details and related sites, and the written form of a type in them | Sorting |
-| typing/indexed | The one `Indexed<T>` of a source, and the calls of its two functions | Rounds of a loop |
-| typing/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
-| typing/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
-| lowering/joining | One `Join` from all parts of nested ones | Which values are parts |
-| typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
-| typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
-| typing/stack | The tasks of one expression that wait, and the results that they take | What a task does |
-| typing/calling | The steps of a call and of an array literal: what is called, and which inputs wait for it | Selection of a declaration, operators |
-| typing/spine | Iterative descent and return along expression chains | A second type decision, the steps of a call |
-| typing/check | Traversal of a single callable in context | Lowering |
-| lowering/frame | Local slots, current scopes and target loop identities | Source lookup |
-| lowering/values | Scalar constants, reads, taken inputs and results | Type inference |
-| lowering/operators | Selected computation to core | Choosing a domain |
-| lowering/calls | Ordered preparation and handoff to the selected instance | Name lookup |
-| lowering/conditions | Tests, conditional results and short circuit blocks | Choosing a type |
-| lowering/expressions | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
-| lowering/assignment | First store and compound read, compute and write | Deciding releases |
-| lowering/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
-| lowering/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
-| lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
-| verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
-| verify/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
-| verify/outcome | Whether one operation can fail and whether it can complete, given the effects and what the walk asks for | Reachability |
-| verify/scan | [The errors that leave one body](08-failure.md#5-effects), and the bodies that it names | Order of the bodies |
-| verify/escapes | What one edge out of the root scope lets out | Whether the edge is reached |
-| verify/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
-| verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
-| verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
-| verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
-| program/entries | Application main and library exports | Repeating name resolution |
-| program/demand | Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search | Overload ranking |
-| program/sites | Module rows and source locations for origins | Writing diagnostics |
-| program/declarations | Callable definitions, signatures and body annotations | Computing a type again |
-| program/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
-| program/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
-| program/intact | Which declarations can be relied on after a finding, and which bodies mention only those | Checking a body |
-| program/remaining | After a refused stage, the types of the bodies that were not checked yet and mention only intact declarations | Ownership, instances and publication |
+| typing/rows/field-rows | What a use can do with a place, and the fields that members of a union share | Finding them |
+| typing/rows/expressions | Typed values, places and selected operations | Syntax productions |
+| typing/rows/statements | Typed actions, branches, jumps and loop phases | Core blocks |
+| typing/rows/body | Body arenas, lists, parameters and locals | Program storage |
+| typing/context/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
+| typing/rows/locals | Binding identity, declared type and mutability | Definite installation |
+| typing/values/literals | Signed literals, peer and destination evidence | Bit encoding |
+| typing/values/peers | Numeric contexts supplied to literal-only arithmetic | Operation evaluation |
+| typing/values/operators | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
+| typing/values/conversions | Scalar constructor and explicit conversion rules | Implicit widening |
+| typing/calls/calls | Selection of a declared function and input expectations | Runtime dispatch |
+| typing/choices/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
+| typing/statements/assignment | Destination, compound operation and result check | Write order |
+| typing/branches/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
+| typing/places/findings | Body diagnostic details and related sites, and the written form of a type in them | Sorting |
+| typing/collections/indexed | The one `Indexed<T>` of a source, and the calls of its two functions | Rounds of a loop |
+| typing/statements/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
+| typing/branches/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
+| lowering/calls/joining | One `Join` from all parts of nested ones | Which values are parts |
+| typing/rows/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
+| typing/choices/operands | Complete a typed expression from its checked children | Traversal of syntax |
+| typing/expressions/stack | The tasks of one expression that wait, and the results that they take | What a task does |
+| typing/expressions/calling | The steps of a call and of an array literal: what is called, and which inputs wait for it | Selection of a declaration, operators |
+| typing/expressions/spine | Iterative descent and return along expression chains | A second type decision, the steps of a call |
+| typing/bodies/check | Traversal of a single callable in context | Lowering |
+| lowering/frame/frame | Local slots, current scopes and target loop identities | Source lookup |
+| lowering/values/values | Scalar constants, reads, taken inputs and results | Type inference |
+| lowering/values/operators | Selected computation to core | Choosing a domain |
+| lowering/calls/calls | Ordered preparation and handoff to the selected instance | Name lookup |
+| lowering/values/conditions | Tests, conditional results and short circuit blocks | Choosing a type |
+| lowering/expressions/expressions | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
+| lowering/statements/assignment | First store and compound read, compute and write | Deciding releases |
+| lowering/statements/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
+| lowering/statements/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
+| lowering/statements/lower | Typed body traversal, scopes, returns and body construction | Syntax |
+| verify/state/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
+| verify/effects/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
+| verify/effects/outcome | Whether one operation can fail and whether it can complete, given the effects and what the walk asks for | Reachability |
+| verify/checks/scan | [The errors that leave one body](08-failure.md#5-effects), and the bodies that it names | Order of the bodies |
+| verify/effects/escapes | What one edge out of the root scope lets out | Whether the edge is reached |
+| verify/checks/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
+| verify/effects/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
+| verify/checks/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
+| verify/checks/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
+| program/applications/entries | Application main and library exports | Repeating name resolution |
+| program/applications/demand | Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search | Overload ranking |
+| program/applications/sites | Module rows and source locations for origins | Writing diagnostics |
+| program/types/declarations | Callable definitions, signatures and body annotations | Computing a type again |
+| program/search/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
+| program/assembly/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
+| program/rows/intact | Which declarations can be relied on after a finding, and which bodies mention only those | Checking a body |
+| program/templates/remaining | After a refused stage, the types of the bodies that were not checked yet and mention only intact declarations | Ownership, instances and publication |
 | project/check | Project admission through final outcome | Public host representation |
 
 ## 2. Types between stages
@@ -71,26 +71,26 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 Identifiers are typed by the row they address. Children of a typed node are ids. Lists are ranges into the same body's storage. The sole link back to source is a node id for observations and findings.
 
 - `TypedBody` owns the expression, statement and local arenas, parameter order, the result type and the root statement. Each `Local` has its declaration, spelling, type, passing mode and mutability. Parameter positions are in signature order. An arrow has no header, so its checked body has the marks `async` and `*`, and `program` takes them from there. A name use selects a local by identity even during its own initializer.
-- `TypedExpression { node, type, meaning }` records a scalar value with exact bits, text, a local read, a selected direct call with ordered arguments, a conversion, a unary or binary computation, comparison, negation, short circuit, conditional choice or a fault. A computation carries operator, domain and policy. A comparison carries relation and subject. Both stages use the same `NumericOperation`, `Relation` and `CompareSubject` from `types/operators`. Lowering only attaches the operands and result slot. A call names a declaration. No operation infers its meaning from source spelling later.
+- `TypedExpression { node, type, meaning }` records a scalar value with exact bits, text, a local read, a selected direct call with ordered arguments, a conversion, a unary or binary computation, comparison, negation, short circuit, conditional choice or a fault. A computation carries operator, domain and policy. A comparison carries relation and subject. Both stages use the same `NumericOperation`, `Relation` and `CompareSubject` from `types/domains/operators`. Lowering only attaches the operands and result slot. A call names a declaration. No operation infers its meaning from source spelling later.
 - `TypedStatement { node, action }` holds a sequence, declaration with or without a value, write, compound write with its selected computation, evaluation, branch, loop, return, break or continue. The loop keeps the initializer, test, body and update separate. Absence of a test means unconditional iteration.
-- `Expectation` supplies either no evidence or a type. The callable's own result expectation stays fixed. Invalid expressions are marked faulty and checking continues at independent uses. A body with a fault never reaches lowering.
+- `Expectation` supplies either no evidence or a type. The callable's own result expectation stays fixed. Invalid expressions are marked faulty and checking continues at independent uses. A body with a fault never reaches lowering. The finding can precede the body, for example at an import. The expression rows remember the first fault still in the body. Rewinding a trial removes its fault along with its rows. A function, an arrow, a module initializer and a question for evaluation all require fault-free rows, even when no new finding was added.
 - Lowering and verification use the rows of 00. The scalar case has no release hooks. Even an empty release list belongs to a particular exit. `Program` owns the original type table after all borrows of published headers have ended.
 
 ## 3. From input to a program
 
 `checkProject(project: SourceProject): Outcome` in `project/check` returns exactly one of `Program | InputIssue | Diagnostics | LimitIssue`. It admits the input, selects roots, builds paths, discovers modules and binds the syntax. Admission issues retain their priority. After discovery, reports own the remaining work and the refusal. Resolve locations while the syntax is alive. A stopped report takes precedence over a diagnostic list. A source error cannot produce a program. An error in the names still reaches `compile`, which then checks what does not depend on it ([Independent failures](07-evaluation.md#independent-failures)).
 
-`compile(bindings, roots, reports): Program | null` resolves headers, forms annotations in their declared contexts, completes the signature checks and publishes headers. A body may use a literal or conversion whose type appeared in no declaration. Before header publication, `typing/context` interns the finite set of primitive types in the same type table. After publication, `Types` in `types/formation` supplies a read-only lookup of an already interned primitive. No body mutates a published signature. The application flag and selected root positions travel together. A pending prerequisite must be satisfied before publication. A limit ends the pass at the inducing site. There is no call to another compiler for a missing case.
+`compile(bindings, roots, reports): Program | null` resolves headers, forms annotations in their declared contexts, completes the signature checks and publishes headers. A body may use a literal or conversion whose type appeared in no declaration. Before header publication, `typing/context/context` interns the finite set of primitive types in the same type table. After publication, `Types` in `types/formation/formation` supplies a read-only lookup of an already interned primitive. No body mutates a published signature. The application flag and selected root positions travel together. A pending prerequisite must be satisfied before publication. A limit ends the pass at the inducing site. There is no call to another compiler for a missing case.
 
 1. Find the application entry or each library export through the resolved bindings. Establish stable positions for roots, then enqueue direct callees at first demand. One position per closed declaration in this part, reserved before its body is translated. This also handles mutual recursion.
 2. `checkBody(context, reports): TypedBody | Unresolved | null` checks each selected definition. `Unresolved` names a function whose result is not known yet; the check starts again after it is ([part 20](20-records-and-patterns.md#8-inferred-results)). A body is checked once more if it needed a value that the evaluation had not given yet ([part 7](07-evaluation.md#bodies-that-were-checked-before-a-value-was-known)). Check both arms even after a constant condition. Dead paths cannot contribute flow facts. Use the shared literal reader, numeric domains and policy tables. Resolve an explicit conversion by the selected builtin declaration. Defer a literal when its peer supplies the missing evidence. Charge work for nodes, choices and fact updates even if their results are discarded.
-3. `lower(body, arrows, targets, constants, reports): List<Body> | null` consumes the selected meanings. It gives the body of the function and then those of its arrows. Reserve calls from the selected expressions before walking them for emission. Record the source of every generated operation. Traverse long chains iteratively. `program/sources` keeps the typed tree of a body that is needed again: one with requests or without a written result, and one that the search for texts, an evaluation or the proof of a generic definition has checked. The others are dropped after lowering. When all values are known, a body that had waited for one is no longer found there and is checked again. Its old rows stay in the store and are read by nobody; the store ends with the compilation. Only the last check of a body reaches the program. After exhausting the root queue, check the remaining definitions with the same stages. Their private work cannot extend the published prefix. Charge instance limits on real demands only.
+3. `lower(body, arrows, targets, constants, reports): List<Body> | null` consumes the selected meanings. It gives the body of the function and then those of its arrows. Reserve calls from the selected expressions before walking them for emission. Record the source of every generated operation. Traverse long chains iteratively. `program/templates/sources` keeps the typed tree of a body that is needed again: one with requests or without a written result, and one that the search for texts, an evaluation or the proof of a generic definition has checked. The others are dropped after lowering. When all values are known, a body that had waited for one is no longer found there and is checked again. Its old rows stay in the store and are read by nobody; the store ends with the compilation. Only the last check of a body reaches the program. After exhausting the root queue, check the remaining definitions with the same stages. Their private work cannot extend the published prefix. Charge instance limits on real demands only.
 4. Solve effects over the collected bodies, including recursive calls, and verify each body as section 5 says. A faulty callee prevents publication. Only an accepted definition can enter an instance. Discard unreachable instances and their private constants. Backends follow the published roots and their dependencies only. The type table may contain additional interned rows from private work. A backend may index the whole type table. It must tolerate unused rows, including open types and classes without a layout. They contribute no code, runtime files or exports. The rows of modules, entries, arguments and sites have stable source identities independent of hash order.
 5. Finish program rows, transfer the type table from the consumed header owner, and construct `Program` exactly once. Every definition and every operation origin resolves through `site`. No syntax or header reader passes to the emitter.
 
 ## 4. Order and flow
 
-A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/peers. It carries the default floating or integer domain of unresolved inputs. It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
+A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/values/peers. It carries the default floating or integer domain of unresolved inputs. A literal that fits several alternatives of the expected union gives NUM02 unless one of them is its default type (`int32` for an integer, `float64` for a floating literal). It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
 
 The declaration is already part of the checking context.
 
@@ -98,7 +98,7 @@ The driver reserves the targets of all direct calls before lowering a body. Lowe
 
 For a parameter passed by read, a constant stands on its own. A named argument is copied into a temporary of the call if the type is copied implicitly and no origin of the result names the input ([part 3](03-ownership.md#copies-for-inputs)). Otherwise it lends its place directly. A computed argument lends a temporary that holds the value. A loan temporary records its access in its slot. A value operand captures its value before a later write. A borrowed input stays a loan through the call. The rules for conflicting loans and mutable inputs belong to part 3.
 
-`core/builder` appends slots, places, operations and ordered runs to one set of body rows. An operation is appended only after its children. A block is an ordered list of operation ids, independent of their allocation order. Every named read for a later use becomes a copy into a temporary before another operand can change it. Calls take those temporaries or constants in order. A compound write prepares its location and reads its previous value once. A return writes the result before leaving.
+`core/bodies/builder` appends slots, places, operations and ordered runs to one set of body rows. An operation is appended only after its children. A block is an ordered list of operation ids, independent of their allocation order. Every named read for a later use becomes a copy into a temporary before another operand can change it. Calls take those temporaries or constants in order. A compound write prepares its location and reads its previous value once. A return writes the result before leaving.
 
 `Known` stores proven values by expression or immutable local. Derive a value from closed inputs using the scalar rules in `types`. A fault yields no known result. Do not execute a user call to compute a fact. A proved test still evaluates the source expression exactly once, including any required reads and effects. The choice consumes a constant with the proved truth value, so the same paths contribute to fallthrough, verification and execution. A void return has no result slot.
 
@@ -106,7 +106,7 @@ An `if` test ends its expression scope before either branch starts. Only the res
 
 Lower a conditional value to a choice whose reachable arms each install the same result. Lower a short circuit to a choice with one constant arm. Lower a loop to an enclosing scope for the initializer and a loop with separate body and step. A false test leaves the loop before the written body. A continue enters the step, a break bypasses it. The step leads to the next test. Loop marks are lexical and local to the callable.
 
-`core/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
+`core/bodies/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
 
 `last(body, block)` returns the operation whose completed edge ends a block, or null for an empty block. `exitOf(verified, scope, edge)` looks up the exact exit and returns its run of release steps, including a run of length zero, or null when there is no such exit. Only a departure carrying an error from a release calls `afterRelease(verified, scope, edge)`. It takes the original edge if present and otherwise looks up the released edge of the same operation.
 
@@ -119,22 +119,24 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 **Interface.** The caller works through all bodies three times:
 
 1. When it reserves an instance: `summaries.effects.declare(completes, contained)`. `completes` is false if the declared result is `never`, and `contained` says that the errors stay in a task or a sequence. The order is the order of the instances.
-2. When every body exists: `link(summaries, instance, body, evidence)` for each, which notes the bodies that it names. Then `solve(summaries, bodies, reports): Effects | null`, which takes the summaries over and asks `bodies` to walk one body with the effects that are known so far. `program/pending` has the bodies and answers with `scan(course, reports): Escaped | null` ([part 8, section 5](08-failure.md#5-effects)). Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
+2. When every body exists: `link(summaries, instance, body, evidence)` for each, which notes the bodies that it names. Then `solve(summaries, bodies, reports): Effects | null`, which takes the summaries over and asks `bodies` to walk one body with the effects that are known so far. `program/applications/pending` has the bodies and answers with `scan(course, reports): Escaped | null` ([part 8, section 5](08-failure.md#5-effects)). Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
 3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
 
-`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. [03](03-ownership.md#1-files) adds queries about types. The same object serves both calls.
+`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with `span(origin): Span`, `truth(constant): boolean | null` for a constant test (null for a constant without a known truth value or in the private root of a single evaluation request, where both arms stay open) and `isNever(type): boolean` for the empty type. [03](03-ownership.md#1-files) adds queries about types. The same object supplies all these answers.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
 - `Builder.root` is the scope of the root block. No `Scope` operation has this mark. It owns the inputs and the result slots. Locals and temporaries can be in it as well.
 - Control leaves the root block only through a `Leave`. With a result, `Leave(ReturnExit(slot))` follows the write of its result slot. Without a result, a body whose end can be reached has a `Leave(ReturnExit(null))` as its last operation, with the closing brace as origin. So each way out of the root scope is an edge of an operation, also in `function eat(r: owned<R>): void {}`, which has to release `r`. A body with a result does not reach its end: typing has reported BODY01 for a source that does, together with the other errors of that body, because it follows reachability for narrowing already. After a call of a name without a meaning, such as one from a module that is missing, nobody knows whether control goes on: `exit(1);` can be the call that ends the body. Such a way is in doubt. Where ways meet, a way that is reached for certain wins over one in doubt, and this one over a way that has ended. BODY01 and RESULT02 are reported only for an end that is reached for certain. The doubt is a fact of the way like those of narrowing, so branches, loops and handlers join it by the same rule. The inputs of such a call are not checked, because nobody knows which types they need. So an input that can fail, such as `exit(xs[0])`, gives no way to a handler until the name has a meaning.
-- If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path. The same holds for a condition of several parts, such as `a || fail()` with a `fail` that does not return ([part 3](03-ownership.md#2-what-a-place-holds)).
+- If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable, except in the private root of an explicit request ([part 7](07-evaluation.md)). Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path. The same holds for a condition of several parts, such as `a || fail()` with a `fail` that does not return ([part 3](03-ownership.md#2-what-a-place-holds)).
+- When the test itself cannot return, it has no operand for a `Choose`. Lower the test and stop there, for an `if` and for a conditional expression, also when reading a field of the result. Neither arm then has a block in core. Typing still checks both arms.
 - Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
+- A field or input of type `never` and an application such as `Box<never>` are legal. A place of type `never` cannot supply a value. Evaluate the path in order, including the bounds check of an index. Check the read for initialization and access even when its result is discarded. Control has no normal successor at the read. No enclosing operation receives an operand from it. A container with such an argument has its own type and reading the container does not end control.
 - A scope is entered again only through a loop. The state at the start of a loop is joined with the entry, where the slots of the scopes inside hold nothing. So a scope starts empty each time, and nothing has to clear its slots.
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
-**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:
+**The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
 | Call | State | Used for |
 | --- | --- | --- |
@@ -156,7 +158,9 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 **Outcome.** [Part 8, section 2](08-failure.md#2-which-operations-can-fail) has the table of the operations that can fail. `Leave` with `ThrowExit` always fails, but its edge is `left`, as for every `Leave`; it has no `failed` edge. All operations that the table does not have never fail.
 
-Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, an `Await` of a `Task<never>`, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
+`verify/effects/outcome` identifies the place read by a `Copy`, `Move`, `Borrow`, `Test` or `Find`. Ownership uses the same answer. A walk may skip the work of a rule on an operation only if the operation can complete. Even a walk without facts must stop at a read that cannot return. Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a read of a place of type `never`, a call of a target that does not complete, an `Await` of a `Task<never>`, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
+
+An operation whose result has type `never` has no normal successor. A container of such a type is a value in its own right. For a call without a body, the evidence of the target decides whether it can return. A built-in that takes an element and cannot report a miss has to give that element back. If its type is `never`, the call has no normal successor. Removing by index from `never[]` can still fail at the index. A `pop` of the same list can return null. The absence of a result slot alone does not distinguish a call of type `never` from a call of type `void`.
 
 **Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order in which control first left by them. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
 
@@ -206,7 +210,7 @@ At an exclusive argument, first check whether the value fits the written paramet
 - A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY03, as for a shift.
 - With a type parameter on the left, its bound has only integer types or only float types. Otherwise it is BODY03, because the type of the exponent would depend on the type argument.
 - No class can define it: the operators of a class stay `+ - * / %`.
-- For integers each target brings a small function that squares and multiplies. The number of multiplications depends on the bits of the exponent and not on its size. The interpreter does the same in `types/arithmetic`. A float power has no known value ([Values](../VALUES.md#operator-table)).
+- For integers each target brings a small function that squares and multiplies. The number of multiplications depends on the bits of the exponent and not on its size. The interpreter does the same in `types/domains/arithmetic`. A float power has no known value ([Values](../VALUES.md#operator-table)).
 
 **`>>>`.** For a signed type `NumericOperator` gets `ShiftRightUnsigned`. For an unsigned one it is the operator `>>`, so core has the new one only where the two differ. The count has the rules of every shift. .NET has it as `>>>` and `shr.un`. JavaScript wraps the result back into the type, and Mojo converts to the unsigned type and back.
 
@@ -226,23 +230,27 @@ At an exclusive argument, first check whether the value fits the written paramet
 
 **`do`.** `syntax` has `DoLoop(body, test)`. The typed `Loop` gets `late`: the test comes after the body. In core it is the one `Loop`, with the test in the step: `Choose(test) else Leave(break)`. So a `continue` goes to the test. Names of the body are not visible in the test. For the facts, the body always runs once: what it stores is known after the loop, and `do { return 1; } while (a);` does not reach its end. A semicolon after `)` can be left out, also on the same line, as in TypeScript.
 
+In a compound assignment a target index can fail or have type `never`. Once a place has been read, its previous value has a slot. Giving this slot to the first parameter of an overloaded operator can change the mode of access and always supplies a slot. There is no second evaluation of the target.
+
+**Local numbers.** Typing numbers each local of a body, including the names in a loop. Lowering records a slot at the original number of each parameter or declaration that it reaches. A name from outside the body uses the captured place instead. If evaluating the source of a loop ends the path, the item and the body need no slots. A later declaration on another path, for example a parameter of `catch`, keeps its number. Looking up a local without a slot in the current body is an internal error.
+
 **Labels.** A label stands before `while`, `do` or `for`, and `break name` and `continue name` go to that loop. The name stands on the same line as the word.
 
 - The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes, and whether the word had a label: `LoopExit { breaking, loops, named }`. Only the rule for `break` in a `switch` asks for the last one ([part 20](20-records-and-patterns.md#5-switch)). No later stage knows the name of a label, and an arrow starts without any.
 - LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
 - Labels have names of their own: `rows` can be a variable too.
-- `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame` finds the loop by the same number. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
+- `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame/frame` finds the loop by the same number, counting each enclosing loop once even across several blocks of that loop. The parser has checked the target. Failing to find it is an internal error. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
 - JavaScript prints a label where a jump passes a loop. .NET has `br` and `leave`. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
 
 | File | Change |
 | --- | --- |
-| `syntax/terminals`, `syntax/punctuation` | tokens for `++`, `--`, `**`, `>>>`, `**=`, `>>>=` and the three short assignments. In a type `>>>` is three closing brackets, as `>>` is two |
-| `syntax/precedence`, `syntax/operators`, `syntax/operation-roles`, `syntax/assignment` | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
-| syntax/labels | the labels of the open loops, and LOOP04 |
-| `syntax/statements`, `syntax/statement`, `syntax/left-out` | the statements; the sentences for forms that exist now go away |
-| typing/settling | `??=`, `&&=` and `\|\|=` |
-| `typing/operators`, `typing/peers`, `typing/updates`, `types/operators`, `types/arithmetic`, `types/faults` | the two operators |
-| `typing/check`, `typing/exits`, `flow/routes`, `instances/active`, `typing/installation` | the late test, and jumps over several loops |
-| `lowering/assignment`, `lowering/loops`, `lowering/lower` | as above |
+| `syntax/tokens/terminals`, `syntax/tokens/punctuation` | tokens for `++`, `--`, `**`, `>>>`, `**=`, `>>>=` and the three short assignments. In a type `>>>` is three closing brackets, as `>>` is two |
+| `syntax/grammar/precedence`, `syntax/tokens/operators`, `syntax/tokens/operation-roles`, `syntax/tokens/assignment` | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
+| syntax/tokens/labels | the labels of the open loops, and LOOP04 |
+| `syntax/declarations/statements`, `syntax/nodes/statement`, `syntax/grammar/left-out` | the statements; the sentences for forms that exist now go away |
+| typing/bodies/settling | `??=`, `&&=` and `\|\|=` |
+| `typing/values/operators`, `typing/values/peers`, `typing/statements/updates`, `types/domains/operators`, `types/domains/arithmetic`, `types/builtins/faults` | the two operators |
+| `typing/bodies/check`, `typing/branches/exits`, `flow/routes`, `instances/active`, `typing/places/installation` | the late test, and jumps over several loops |
+| `lowering/statements/assignment`, `lowering/statements/loops`, `lowering/statements/lower` | as above |
 
 **Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.

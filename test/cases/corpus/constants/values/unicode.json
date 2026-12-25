@@ -1,0 +1,241 @@
+{
+  "rules": [
+    {
+      "rule": "Encoding a text as UTF-8 gives the specified bytes in order. Decoding reads one to four bytes for each character.",
+      "cases": [
+        {
+          "name": "all-byte-widths",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    let text = \"\";",
+            "    for (const b of \"Aé€😀\".toBytes()) {",
+            "        if (text !== \"\") text += \" \";",
+            "        text += `${b}`;",
+            "    }",
+            "    return text;",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "65 195 169 226 130 172 240 159 152 128"}]
+        },
+        {
+          "name": "decode-all-widths",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([65, 195, 169, 226, 130, 172, 240, 159, 152, 128]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "Aé€😀"}]
+        },
+        {
+          "name": "empty-text-has-no-bytes",
+          "library": true,
+          "source": [
+            "const result = \"\".toBytes().count;",
+            "export function run(): uint32 { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "characters-are-scalars",
+          "library": true,
+          "source": [
+            "const result = \"Aé€😀\".characterCount;",
+            "export function run(): uint32 { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "count-utf8-bytes",
+          "library": true,
+          "source": [
+            "const result = \"Aé€😀\".byteCount;",
+            "export function run(): uint32 { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
+        }
+      ]
+    },
+    {
+      "rule": "Invalid UTF-8 and non-scalar character numbers give null.",
+      "cases": [
+        {
+          "name": "bare-continuation",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0x80]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "invalid-lead",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0xf8]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "truncated",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0xc3]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "bad-continuation",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0xc3, 0x20]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "overlong",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0xc0, 0x80]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "encoded-surrogate",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0xed, 0xa0, 0x80]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "past-the-last-scalar",
+          "library": true,
+          "source": [
+            "const result = string.fromBytes([0xf4, 0x90, 0x80, 0x80]);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "isolated-surrogate",
+          "library": true,
+          "source": [
+            "const result = string.fromCode(0xd800);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": null}]
+        },
+        {
+          "name": "make-an-astral-character",
+          "library": true,
+          "source": [
+            "const result = string.fromCode(0x1f600);",
+            "export function run(): string | null { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "😀"}]
+        }
+      ]
+    },
+    {
+      "rule": "Trimming uses the Unicode White_Space property at the two ends and leaves the inside alone.",
+      "cases": [
+        {
+          "name": "surrounding-whitespace",
+          "library": true,
+          "source": [
+            "const result = \"\\u0085\\u200a中 a \\u3000\".trim();",
+            "export function run(): string { return result; }"
+          ],
+          "cuts": ["evaluationBytes"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "中 a"}]
+        },
+        {
+          "name": "no-break-mark-is-kept",
+          "library": true,
+          "source": [
+            "const result = \"\\ufeff\".trim();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "﻿"}]
+        },
+        {
+          "name": "all-whitespace",
+          "library": true,
+          "source": [
+            "const result = \" \\u0085\".trim();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": ""}]
+        }
+      ]
+    },
+    {
+      "rule": "Splitting keeps empty parts. A literal replacement leaves dollar signs alone. An empty separator fails.",
+      "cases": [
+        {
+          "name": "split-and-join",
+          "library": true,
+          "source": [
+            "const result = \";a;;b;\".split(\";\").join(\"/\");",
+            "export function run(): string { return result; }"
+          ],
+          "cuts": ["evaluationSteps", "evaluationBytes"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "/a//b/"}]
+        },
+        {
+          "name": "dollar-signs",
+          "library": true,
+          "source": [
+            "const result = \"a-b-\".replaceAll(\"-\", \"$&\");",
+            "export function run(): string { return result; }"
+          ],
+          "cuts": ["evaluationBytes"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "a$&b$&"}]
+        },
+        {
+          "name": "catch-empty-separator",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    try { return \"abc\".replaceAll(\"\", \"x\"); }",
+            "    catch (e) { return e.message; }",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "The separator is empty"}]
+        }
+      ]
+    }
+  ]
+}

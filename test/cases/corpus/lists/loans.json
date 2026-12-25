@@ -103,6 +103,24 @@
           "refused": [
             { "code": "MOVE01", "at": "a[0]", "start": 81, "end": 85, "related": [{ "at": "move", "start": 76, "end": 80 }] }
           ]
+        },
+        {
+          "name": "loans-in-elements-remove-pop-run",
+          "library": true,
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(text: string): string {",
+            "  const fixed: string = \"z\";",
+            "  let all: View[] = [new View(text), new View(fixed)];",
+            "  const first = all.remove(0);",
+            "  const last = all.pop();",
+            "  all.clear();",
+            "  if (last !== null && first.text === text && last.text === fixed) { return copy(first.text); }",
+            "  return \"none\";",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["a"], "gives": "a"}, {"call": "run", "with": ["b"], "gives": "b"}]
         }
       ]
     },
@@ -122,6 +140,21 @@
           "refused": [
             { "code": "LOAN02", "at": "all[0]", "start": 111, "end": 117, "related": [{ "at": "let all: (() => int32)[] = [];", "start": 31, "end": 61 }] }
           ]
+        },
+        {
+          "name": "functions-in-list-closures-run",
+          "library": true,
+          "source": [
+            "export function run(k: int32): int32 {",
+            "  const base: int32 = k;",
+            "  let all: (() => int32)[] = [];",
+            "  all.add(() => base);",
+            "  all.add(() => base + 1);",
+            "  return all[0]() + all[1]();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}, {"call": "run", "with": [5], "gives": 11}]
         }
       ]
     }

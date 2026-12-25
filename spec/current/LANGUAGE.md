@@ -111,7 +111,7 @@ function clear(value: mut<Word>): void {
 }
 ```
 
-This is the one list of these names, and it is closed. `test/names/language.test.mjs`
+This is the one list of these names, and it is closed. `test/architecture/language.test.mjs`
 compares it with the compiler. Each compiler role is
 bound once by declaration identity, valid positions, kind/arity and signature.
 Re-export chains preserve identity. A source package cannot add a name to the

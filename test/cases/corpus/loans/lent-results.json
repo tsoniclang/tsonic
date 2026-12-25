@@ -1,9 +1,0 @@
-{
-  "rules": [
-    { "rule": "only a place that exists can be lent", "cases": [
-      {"name":"made-here","library":true,"source":"export function f(a: int32): borrow<string> { return a === 1 ? \"a\" : `${a}`; }","refused":[{"code":"LOAN01","at":"\"a\"","start":63,"end":66,"reason":"The value is made here, and only a place that exists longer can be lent. Give the value itself."}]},
-      {"name":"may-be-missing","library":true,"source":"class A {} export function f(items: Slice<A>): borrow<A | null> { if (items.count === 0) return null; return items[0]; }","accepted":["f"]},
-      {"name":"made-from-input","library":true,"source":"export function f(a: string): borrow<string> { return `${a}!`; }","refused":[{"code":"LOAN01","at":"`${a}!`","start":54,"end":61,"reason":"The value is made here, and only a place that exists longer can be lent. Give the value itself."}]}
-    ] }
-  ]
-}

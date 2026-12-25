@@ -3,7 +3,7 @@ import type { InputIssue } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
 import { move, type owned } from "../platform/core.js";
 import { createList, type List } from "../platform/list.js";
-import type { Program } from "../program/program.js";
+import type { Program } from "../program/rows/program.js";
 import { type DiagnosticRow, diagnosticRows } from "./diagnostic.js";
 import { IssueRow } from "./issue.js";
 import { LimitRow } from "./limit.js";

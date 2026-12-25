@@ -4,6 +4,33 @@
       "rule": "an operator of a class reads both operands and gives a value",
       "cases": [
         {
+          "name": "a-grouped-number-is-no-place",
+          "source": [
+            "class Cell { static [operators.divide](a: Cell, b: Cell): Cell { return new Cell(); } }",
+            "function f(): void { let cell = new Cell(); (0) /= cell; }"
+          ],
+          "library": true,
+          "refused": [{"code": "CALL03", "at": "(0)", "start": 132, "end": 135, "related": [{"at": "a: Cell", "start": 39, "end": 46}]}, {"code": "FIELD06", "at": "(0)", "start": 132, "end": 135}]
+        },
+        {
+          "name": "a-bare-number-is-no-place",
+          "source": [
+            "class Cell { static [operators.add](a: Cell, b: Cell): Cell { return new Cell(); } }",
+            "function f(): void { let cell = new Cell(); 0 += cell; }"
+          ],
+          "library": true,
+          "refused": [{"code": "CALL03", "at": "0", "start": 129, "end": 130, "related": [{"at": "a: Cell", "start": 36, "end": 43}]}, {"code": "FIELD06", "at": "0", "start": 129, "end": 130}]
+        },
+        {
+          "name": "a-numeric-place-still-needs-a-fitting-operator",
+          "source": [
+            "class Cell { static [operators.multiply](a: Cell, b: Cell): Cell { return new Cell(); } }",
+            "function f(): void { let cell = new Cell(); let n: int32 = 0; n *= cell; }"
+          ],
+          "library": true,
+          "refused": [{"code": "CALL03", "at": "n", "start": 152, "end": 153, "related": [{"at": "a: Cell", "start": 41, "end": 48}]}]
+        },
+        {
           "name": "reads-both-operands-1",
           "source": [
             "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): C { return new C(a.n + b.n); } }",
@@ -296,6 +323,31 @@
           "refused": [
             { "code": "BODY03", "at": "new C(1)", "start": 158, "end": 166, "related": [] }
           ]
+        }
+      ]
+    },
+    {
+      "rule": "An index that never returns precedes the second operand and the call of an overloaded operator.",
+      "cases": [
+        {
+          "name": "abrupt-index-of-an-overloaded-add",
+          "library": true,
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): C { return new C(a.n + b.n); } }",
+            "function end(log: mut<int32[]>): never { log.add(1); throw new Error(\"end\"); }",
+            "function later(log: mut<int32[]>): int32 { log.add(2); return 0; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    let items = [new C(7)];",
+            "    try { items[end(log)] += new C(later(log)); }",
+            "    catch (e) {",
+            "        if (e.message === \"end\" && log.count === 1 && items[0].n === 7) return log[0];",
+            "    }",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         }
       ]
     }

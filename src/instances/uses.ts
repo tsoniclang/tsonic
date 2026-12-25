@@ -1,23 +1,23 @@
-import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
-import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
-import type { Body, BodyRows } from "../core/body.js";
-import { ArrayBuild, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
-import { Call, ValueTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
-import type { Constant } from "../core/constant.js";
+import { Id } from "../base/identity/id.js";
+import { IdList } from "../base/identity/list.js";
+import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import type { Body, BodyRows } from "../core/bodies/body.js";
+import { ArrayBuild, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/operations/build.js";
+import { Call, ValueTarget } from "../core/operations/call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import type { Constant } from "../core/storage/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Leave, Loop, Protect, ReturnExit, Scope,
-    ThrowExit, Yield } from "../core/control.js";
-import { resultOf } from "../core/inputs.js";
-import { ClosureKey } from "../core/key.js";
-import { rootScope } from "../core/marks.js";
-import type { Operation, OperationRow } from "../core/operation.js";
-import { type Parts, Unpack } from "../core/parts.js";
-import { ElementStep, EntryStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/place.js";
-import type { Run } from "../core/run.js";
-import { Slot, type SlotId } from "../core/slot.js";
-import { Split } from "../core/split.js";
-import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/transfer.js";
+    ThrowExit, Yield } from "../core/operations/control.js";
+import { resultOf } from "../core/bodies/inputs.js";
+import { ClosureKey } from "../core/storage/key.js";
+import { rootScope } from "../core/storage/marks.js";
+import type { Operation, OperationRow } from "../core/operations/operation.js";
+import { type Parts, partsOf, Unpack } from "../core/operations/parts.js";
+import { ElementStep, EntryStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
+import type { Run } from "../core/storage/run.js";
+import { Slot, type SlotId } from "../core/storage/slot.js";
+import { Split } from "../core/operations/split.js";
+import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/operations/transfer.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Kept } from "./kept.js";
 
@@ -156,7 +156,7 @@ export class Uses {
     private capture(this: mut<Uses>, rows: BodyRows, id: Id<Capture>): void {
         this.captures.replace(id.position, 1);
         const capture = rows.captures.at(id);
-        this.value(rows, capture.value);
+        this.slot(rows, capture.value);
         this.place(rows, capture.source);
     }
 
@@ -171,24 +171,22 @@ export class Uses {
         else if (is<ClosureBuild>(op)) {
             this.closures.append(op.body);
             for (let i: uint32 = 0; i < op.captures.count; i += 1) this.capture(rows, rows.pool.at(op.captures, i));
-        } else if (is<InterfaceBuild>(op)) this.value(rows, op.value);
+        } else if (is<InterfaceBuild>(op)) this.slot(rows, op.value);
         else if (is<Widen>(op)) this.value(rows, op.value);
     }
 
     private parts(this: mut<Uses>, rows: BodyRows, op: Parts): void {
+        this.slot(rows, partsOf(op));
         if (is<Unpack>(op)) {
-            this.value(rows, op.value);
             this.slotRun(rows, op.parts);
             return;
         }
         if (is<Split>(op)) {
-            this.value(rows, op.source);
             this.operand(rows, op.at);
             this.slot(rows, op.first);
             this.slot(rows, op.second);
             return;
         }
-        this.value(rows, op.value);
         const count = op.count;
         if (count !== null) this.slot(rows, count);
         for (let i: uint32 = 0; i < op.named.count; i += 1) {

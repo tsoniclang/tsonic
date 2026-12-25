@@ -1,0 +1,384 @@
+// Which functions a library gets through an input or the result of an operation, at any depth, and whether the contract permits them.
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { issueEXTERNAL02 } from "../../diagnostics/codes.js";
+import { chargeHeaders } from "../../diagnostics/dimensions.js";
+import { Finding } from "../../diagnostics/finding.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { parameters } from "../../names/bindings/inputs.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import type { CallRule, RulesId } from "../../source/external.js";
+import { categoryHandle } from "../../source/facts.js";
+import type { Span } from "../../source/span.js";
+import { Routine } from "../../syntax/nodes/declaration.js";
+import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindRecord, kindSelf, kindUnion, kindVariable,
+    kindWildcard } from "../../types/domains/domains.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { ResultMode } from "../../types/rows/origins.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { Headers } from "../contracts/completed.js";
+import { resultPlaces } from "../relations/places.js";
+import { CallableHeader, ClassHeader, FieldHeader, type Place } from "../types/publication.js";
+
+// Whether a value goes to the library or comes from it, and whether the one who has it can change it.
+class Way implements ImplicitlyCopyable {
+    readonly given: boolean;
+    readonly changed: boolean;
+
+    constructor(given: boolean, changed: boolean) {
+        this.given = given;
+        this.changed = changed;
+    }
+
+    code(): uint32 {
+        const side: uint32 = this.given ? 1 : 0;
+        const right: uint32 = this.changed ? 2 : 0;
+        return side + right;
+    }
+    inside(): Way { return new Way(this.given, false); }
+}
+
+function wayOf(code: uint32): Way { return new Way(code === 1 || code === 3, code >= 2); }
+
+// A type that is reached. Its type parameters belong to the class at `owner`, or to the program if it is 0.
+class Part implements ImplicitlyCopyable {
+    readonly owner: uint32;
+    readonly type: TypeId;
+    readonly way: Way;
+
+    constructor(owner: uint32, type: TypeId, way: Way) {
+        this.owner = owner;
+        this.type = type;
+        this.way = way;
+    }
+}
+
+// The declaration of a class in one direction, with the type parameters that its fields reach.
+class Owner {
+    readonly declaration: DeclarationId | null;
+    seen: PairIndex;
+    reached: PairIndex;
+    users: List<Part>;
+
+    constructor(declaration: DeclarationId | null) {
+        this.declaration = declaration;
+        this.seen = new PairIndex();
+        this.reached = new PairIndex();
+        this.users = createList<Part>();
+    }
+}
+
+// The answer for one value.
+export class Callbacks {
+    // The library can get a function.
+    found: boolean;
+    // A type parameter can still become one.
+    open: boolean;
+    // One of them has an input that it can change.
+    private writes: boolean;
+    // One of them can change what it has captured.
+    private changes: boolean;
+    // One of them is a method behind an interface value.
+    private hidden: boolean;
+
+    constructor() {
+        this.found = false;
+        this.open = false;
+        this.writes = false;
+        this.changes = false;
+        this.hidden = false;
+    }
+
+    learn(this: mut<Callbacks>, way: Way): void {
+        this.found = true;
+        if (way.changed) this.changes = true;
+    }
+    lend(this: mut<Callbacks>): void { this.writes = true; }
+    hide(this: mut<Callbacks>): void {
+        this.found = true;
+        this.hidden = true;
+    }
+
+    // Why the library cannot get them, or null.
+    refusal(rule: CallRule): string | null {
+        if (!this.found) return null;
+        if (rule.refusal !== null || !rule.overlapping) return rule.refusal;
+        if (this.changes) return "a function that is given with `mut` and whose calls can overlap is not supported yet";
+        if (this.writes) return "a function with a `mut` input whose calls can overlap is not supported yet";
+        return this.hidden ? "an interface value whose methods can be called while one of them runs is not supported yet" : null;
+    }
+}
+
+// A value that goes to the library, and where that is written.
+export class Value implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly access: ResultMode;
+    readonly site: Span;
+
+    constructor(type: TypeId, access: ResultMode, site: Span) {
+        this.type = type;
+        this.access = access;
+        this.site = site;
+    }
+}
+
+// Goes through everything that a value contains. The fields of a class are read once for each direction, whatever its type
+// arguments are.
+class Search {
+    private known: PairIndex;
+    private owners: List<Owner>;
+    private pending: List<Part>;
+    answer: Callbacks;
+
+    constructor() {
+        this.known = new PairIndex();
+        this.owners = createList<Owner>();
+        this.pending = createList<Part>();
+        this.answer = new Callbacks();
+    }
+
+    private add(this: mut<Search>, owner: uint32, type: TypeId, way: Way): void {
+        let row = editRow(this.owners, owner);
+        if (row.seen.insert(type.position, way.code(), 0) === null) appendRow(this.pending, new Part(owner, type, way));
+    }
+
+    // Who can change a place can also put a value into it, so it goes in both directions.
+    private place(this: mut<Search>, owner: uint32, type: TypeId, given: boolean, access: ResultMode): void {
+        this.add(owner, type, new Way(given, access.mutable()));
+        if (access.mutable()) this.add(owner, type, new Way(!given, true));
+    }
+
+    private read(this: mut<Search>, headers: Headers, bindings: Bindings, declaration: DeclarationId, given: boolean): uint32 {
+        const position = rowCount(this.owners);
+        this.known.insert(declaration.position, new Way(given, false).code(), position);
+        appendRow(this.owners, new Owner(declaration));
+        for (let at: uint32 = 0; at < bindings.fieldCount(declaration); at += 1) {
+            const field = headers.at(bindings.fieldAt(declaration, at));
+            if (is<FieldHeader>(field)) this.place(position, field.type, given, field.access);
+        }
+        return position;
+    }
+
+    private nominal(this: mut<Search>, headers: Headers, bindings: Bindings, part: Part): void {
+        const types = headers.types();
+        const declaration = types.nominalOwner(part.type);
+        const header = headers.at(declaration);
+        // What is in a handle belongs to the library.
+        const rule = is<ClassHeader>(header) ? header.rule : null;
+        if (rule !== null && rule.category.same(categoryHandle)) return;
+        const found = this.known.lookup(declaration.position, part.way.inside().code());
+        const position = found ?? this.read(headers, bindings, declaration, part.way.given);
+        let owner = editRow(this.owners, position);
+        appendRow(owner.users, part);
+        let next = createList<Part>();
+        for (let at: uint32 = 0; at < owner.reached.count(); at += 1) {
+            const input = types.argument(part.type, owner.reached.leftAt(at));
+            appendRow(next, new Part(part.owner, input, wayOf(owner.reached.rightAt(at))));
+        }
+        while (rowCount(next) !== 0) {
+            const input = popRow(next);
+            this.add(input.owner, input.type, input.way);
+        }
+    }
+
+    private variable(this: mut<Search>, types: Types, part: Part): void {
+        const variable = types.variable(part.type);
+        let owner = editRow(this.owners, part.owner);
+        const declaration = owner.declaration;
+        if (declaration === null || !declaration.same(variable.declaration)) {
+            if (types.arbitrary(part.type)) this.answer.open = true;
+            return;
+        }
+        if (owner.reached.insert(variable.position, part.way.code(), 0) !== null) return;
+        for (let at: uint32 = 0; at < rowCount(rowAt(this.owners, part.owner).users); at += 1) {
+            const user: Part = rowAt(rowAt(this.owners, part.owner).users, at);
+            const input = types.argument(user.type, variable.position);
+            this.add(user.owner, input, part.way);
+        }
+    }
+
+    // What goes into a function comes from the other side.
+    private callable(this: mut<Search>, types: Types, part: Part): void {
+        const given = part.way.given;
+        if (given) this.answer.learn(part.way);
+        for (let slot: uint32 = 0; slot < types.parameterCount(part.type); slot += 1) {
+            const access = types.parameterAccess(part.type, slot);
+            const input = types.parameterType(part.type, slot);
+            if (given && access.mutable()) this.answer.lend();
+            this.place(part.owner, input, !given, access.local());
+        }
+        const lent = types.resultBinding(part.type).access;
+        const result = types.resultType(part.type);
+        this.place(part.owner, result, given, lent);
+    }
+
+    private visit(this: mut<Search>, headers: Headers, bindings: Bindings, part: Part): void {
+        const types = headers.types();
+        const type = part.type;
+        const kind = types.kind(type);
+        if (kind.same(kindCallable)) this.callable(types, part);
+        else if (kind.same(kindInterface)) this.answer.hide();
+        else if (kind.same(kindNominal)) this.nominal(headers, bindings, part);
+        else if (kind.same(kindVariable)) this.variable(types, part);
+        else if (kind.same(kindApplication) || kind.same(kindSelf) || kind.same(kindWildcard)) this.answer.open = true;
+        else if (kind.same(kindUnion)) {
+            for (let at: uint32 = 0; at < types.alternativeCount(type); at += 1) {
+                const arm = types.alternative(type, at);
+                this.add(part.owner, arm, part.way);
+            }
+        } else if (kind.same(kindRecord)) {
+            for (let at: uint32 = 0; at < types.argumentCount(type); at += 1) {
+                const field = types.argument(type, at);
+                this.add(part.owner, field, part.way.inside());
+            }
+        } else if (kind.library()) {
+            for (let at: uint32 = 0; at < types.argumentCount(type); at += 1) {
+                const inner = types.argument(type, at);
+                this.add(part.owner, inner, part.way.inside());
+                if (kind.same(kindMutex)) this.add(part.owner, inner, new Way(!part.way.given, false));
+            }
+        }
+    }
+
+    // Starts at a value that goes to the operation. False if the work is refused.
+    input(this: mut<Search>, headers: Headers, bindings: Bindings, value: Value, reports: mut<Reports>): boolean {
+        appendRow(this.owners, new Owner(null));
+        this.place(0, value.type, true, value.access);
+        return this.run(headers, bindings, value.site, reports);
+    }
+
+    // Starts at a part of the result that the text does not open.
+    rest(this: mut<Search>, headers: Headers, bindings: Bindings, part: Place, site: Span, reports: mut<Reports>): boolean {
+        appendRow(this.owners, new Owner(null));
+        this.add(0, part.type, new Way(part.given, part.given));
+        return this.run(headers, bindings, site, reports);
+    }
+
+    private run(this: mut<Search>, headers: Headers, bindings: Bindings, site: Span, reports: mut<Reports>): boolean {
+        while (rowCount(this.pending) !== 0) {
+            const part = popRow(this.pending);
+            if (!reports.admitWork(chargeHeaders, 1, site)) return false;
+            this.visit(headers, bindings, part);
+        }
+        return true;
+    }
+}
+
+// Why the operation cannot get the functions that it can get through an input with this type, or null.
+export function refusedInput(bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): string | null {
+    let search = new Search();
+    return search.input(headers, bindings, value, reports) ? search.answer.refusal(rule) : null;
+}
+
+// The same for a part of the result that has no number.
+export function refusedRest(bindings: Bindings, headers: Headers, part: Place, site: Span, reports: mut<Reports>): string | null {
+    let search = new Search();
+    if (!search.rest(headers, bindings, part, site, reports) || !search.answer.found) return null;
+    return "its result can take a function through a type parameter, a class or an interface, and no place says how it is called";
+}
+
+// The input is a function itself, and does not only contain one.
+function direct(types: Types, type: TypeId): boolean {
+    if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kindCallable);
+    for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
+        if (types.kind(types.alternative(type, arm)).same(kindCallable)) return true;
+    }
+    return false;
+}
+
+// Whether what is stated about the functions of one value fits its type.
+function fits(types: Types, value: Value, rule: CallRule, answer: Callbacks): boolean {
+    if (!rule.stated) return true;
+    if (!answer.found && !answer.open) return false;
+    if (!rule.overlapping || rule.refusal !== null || !value.access.mutable()) return true;
+    return !direct(types, value.type);
+}
+
+// The declaration that is checked. The first reason stands for the whole operation.
+class Check {
+    private readonly site: Span;
+    private readonly contract: RulesId;
+    reason: string | null;
+
+    constructor(site: Span, contract: RulesId) {
+        this.site = site;
+        this.contract = contract;
+        this.reason = null;
+    }
+
+    // One value that the operation gets. False if the work is refused or no finding is taken any more.
+    private value(this: mut<Check>, bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): boolean {
+        let search = new Search();
+        if (!search.input(headers, bindings, value, reports)) return false;
+        if (!fits(headers.types(), value, rule, search.answer)
+            && !reports.report(Finding.plain(issueEXTERNAL02, value.site, this.site))) return false;
+        this.reason = this.reason ?? search.answer.refusal(rule);
+        return true;
+    }
+
+    inputs(this: mut<Check>, bindings: Bindings, headers: Headers, declaration: DeclarationId, signature: TypeId,
+        reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const node = bindings.definition(declaration);
+        const list = parameters(syntax, node);
+        if (list === null) throw new Error("Expected external routine");
+        const types = headers.types();
+        const rules = headers.rules(this.contract);
+        for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
+            const site = syntax.span(syntax.child(node, list.first + slot));
+            const value = new Value(types.parameterType(signature, slot), types.parameterAccess(signature, slot).local(), site);
+            if (!this.value(bindings, headers, value, rules.parameter(slot).calls, reports)) return false;
+        }
+        return true;
+    }
+
+    // The statements belong to places that exist, and only an owned function can be called later.
+    result(this: mut<Check>, bindings: Bindings, headers: Headers, site: Span, reports: mut<Reports>): boolean {
+        const rules = headers.rules(this.contract);
+        let numbered: uint32 = 0;
+        for (let index: uint32 = 0; index < headers.placeCount(this.contract); index += 1) {
+            const place = headers.place(this.contract, index);
+            const number = place.number;
+            if (number === null) {
+                this.reason = this.reason ?? refusedRest(bindings, headers, place, this.site, reports);
+                if (reports.stopped()) return false;
+                continue;
+            }
+            numbered += 1;
+            const rule = rules.inputs.place(number);
+            if (rule.stated && rule.later && !place.access.value()
+                && !reports.report(Finding.plain(issueEXTERNAL02, site, this.site))) return false;
+            if (!this.value(bindings, headers, new Value(place.type, place.access, site), rule, reports)) return false;
+        }
+        for (let index: uint32 = 0; index < rules.inputs.placeCount(); index += 1) {
+            if (rules.inputs.placeAt(index).number < numbered) continue;
+            return reports.report(Finding.plain(issueEXTERNAL02, site, this.site));
+        }
+        return true;
+    }
+}
+
+// Every declaration without a body, once all classes have their fields. False if the work is refused.
+export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+        const id = bindings.declarationAt(position);
+        const header = headers.at(id);
+        const contract = is<CallableHeader>(header) ? header.external : null;
+        if (contract === null || !is<CallableHeader>(header)) continue;
+        const places = resultPlaces(bindings, headers, id, header.signature, reports);
+        if (places === null) return false;
+        headers.split(contract, move(places));
+        const node = bindings.definition(id);
+        const form = syntax.production(node);
+        const result = is<Routine>(form) ? form.written().of(node) : node;
+        let check = new Check(syntax.span(node), contract);
+        if (!check.inputs(bindings, headers, id, header.signature, reports)
+            || !check.result(bindings, headers, syntax.span(result), reports)) return false;
+        const reason = check.reason;
+        if (reason !== null && headers.rules(contract).effects.unsupported === null) headers.refuse(contract, reason);
+    }
+    return true;
+}

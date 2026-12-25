@@ -1,0 +1,425 @@
+{
+  "rules": [
+    {
+      "rule": "the root order is not declaration order, an entry call or the available inventory",
+      "cases": [
+        {
+          "name": "root-order-not-declaration-order-1",
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): string { return 'ok'; }"
+            },
+            {
+              "instance": "alpha",
+              "module": "empty",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ""
+            },
+            {
+              "instance": "alpha",
+              "module": "between",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "not syntax"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): boolean { return true; }"
+            }
+          ],
+          "roots": [["beta", "common"], ["alpha", "common"], ["alpha", "empty"]],
+          "library": true,
+          "accepted": ["main", "main"]
+        },
+        {
+          "name": "root-order-not-declaration-order-2",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): boolean { return true; }"
+            },
+            {
+              "instance": "alpha",
+              "module": "between",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "not syntax"
+            },
+            {
+              "instance": "alpha",
+              "module": "empty",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ""
+            },
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): string { return 'ok'; }"
+            }
+          ],
+          "roots": [["beta", "common"], ["alpha", "common"], ["alpha", "empty"]],
+          "library": true,
+          "accepted": ["main", "main"],
+          "calls": [{"call": "main", "gives": "ok"}]
+        }
+      ]
+    },
+    {
+      "rule": "one forest canonicalizes types but keeps template, alias and function ownership local",
+      "cases": [
+        {
+          "name": "one-forest-canonicalizes-types-but-1",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "type Box<T> = T; export function same(value: Box<boolean>): boolean { return value; }"
+            },
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "type Box<T> = T; export function same(value: Box<boolean>): boolean { return value; }"
+            }
+          ],
+          "roots": [["beta", "common"], ["alpha", "common"]],
+          "library": true,
+          "accepted": ["same", "same"]
+        },
+        {
+          "name": "one-forest-canonicalizes-types-but-2",
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "type Box<T> = T; export function same(value: Box<boolean>): boolean { return value; }"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "type Box<T> = T; export function same(value: Box<boolean>): boolean { return value; }"
+            }
+          ],
+          "roots": [["alpha", "common"], ["beta", "common"]],
+          "library": true,
+          "accepted": ["same", "same"],
+          "calls": [{"call": "same", "with": [true], "gives": true}]
+        }
+      ]
+    },
+    {
+      "rule": "every selected body is checked; identical paths do not leak bindings or line indices",
+      "cases": [
+        {
+          "name": "selected-body-checked-identical-paths-1",
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function broken(): Answer {} function other(): boolean { return helper; }"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "// 😀\r",
+                "type Answer = boolean; function helper(): Answer {}"
+              ]
+            }
+          ],
+          "roots": [["alpha", "common"], ["beta", "common"]],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 57, "end": 58, "related": [{ "at": "Answer", "start": 49, "end": 55 }] },
+            { "code": "BIND02", "module": ["beta", "common"], "at": "Answer", "start": 19, "end": 25 },
+            { "code": "BIND04", "module": ["beta", "common"], "at": "helper", "start": 64, "end": 70 }
+          ]
+        },
+        {
+          "name": "selected-body-checked-identical-paths-2",
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function broken(): Answer {} function other(): boolean { return helper; }"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "// 😀\r",
+                "type Answer = boolean; function helper(): Answer {}"
+              ]
+            }
+          ],
+          "roots": [["beta", "common"], ["alpha", "common"]],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "module": ["alpha", "common"], "at": "}", "start": 57, "end": 58, "related": [{ "module": ["alpha", "common"], "at": "Answer", "start": 49, "end": 55 }] },
+            { "code": "BIND02", "at": "Answer", "start": 19, "end": 25 },
+            { "code": "BIND04", "at": "helper", "start": 64, "end": 70 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "library identity validation precedes syntax, including empty and repeated roots",
+      "noRuntime": "Library root identity is validated before syntax and a rejected inventory produces no callable entry.",
+      "cases": [
+        {
+          "name": "library-identity-validation-precedes-syntax-1",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "invalid"
+            },
+            {
+              "instance": "alpha",
+              "module": "empty",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ""
+            }
+          ],
+          "roots": [],
+          "library": true,
+          "invalid": { "code": "IN01", "field": "root" }
+        },
+        {
+          "name": "library-identity-validation-precedes-syntax-2",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "invalid"
+            },
+            {
+              "instance": "alpha",
+              "module": "empty",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ""
+            }
+          ],
+          "roots": [["beta", "common"]],
+          "library": true,
+          "invalid": { "code": "IN06", "field": "root", "instance": "beta", "module": "common" }
+        },
+        {
+          "name": "library-identity-validation-precedes-syntax-3",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "invalid"
+            },
+            {
+              "instance": "alpha",
+              "module": "empty",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ""
+            }
+          ],
+          "roots": [["alpha", "common"], ["alpha", "common"]],
+          "library": true,
+          "invalid": { "code": "IN07", "field": "root", "instance": "alpha", "module": "common" }
+        },
+        {
+          "name": "library-identity-validation-precedes-syntax-4",
+          "modules": [
+
+          ],
+          "roots": [["alpha", "empty"]],
+          "library": true,
+          "invalid": { "code": "IN06", "field": "root", "instance": "alpha", "module": "empty" }
+        },
+        {
+          "name": "library-identity-validation-precedes-syntax-5",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "invalid"
+            },
+            {
+              "instance": "alpha",
+              "module": "empty",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ""
+            }
+          ],
+          "roots": [["alpha", "empty"]],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "library-identity-validation-precedes-syntax-6",
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "roots": [["alpha", "common"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a library shares one node, diagnostic and work account in canonical module order",
+      "noRuntime": "The order of charging the shared module account is observable only through limits and diagnostics during checking.",
+      "cases": [
+        {
+          "name": "library-shares-one-node-diagnostic-1",
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "roots": [["beta", "common"], ["alpha", "common"]],
+          "library": true,
+          "cuts": ["nodes", "work"],
+          "accepted": ["main", "main"]
+        },
+        {
+          "name": "library-shares-one-node-diagnostic-2",
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function f(): boolean {}"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "function f(): boolean {}"
+            }
+          ],
+          "roots": [["alpha", "common"], ["beta", "common"]],
+          "library": true,
+          "limits": { "diagnostics": 1 },
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
+        }
+      ]
+    },
+    {
+      "rule": "an exported external operation is not an entry of the library",
+      "cases": [
+        {
+          "name": "external-operation-beside-function",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": [
+                "export declare function read(x: boolean): boolean;",
+                "export function twice(x: boolean): boolean { return read(read(x)); }"
+              ],
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": ["twice"]
+        },
+        {
+          "name": "only-external-operations",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": "export declare function read(x: boolean): boolean;",
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "run-the-export-with-a-body",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function read(x: boolean): boolean;",
+                "export function twice(x: boolean): boolean { return read(read(x)); }"
+              ],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "read",
+                  "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                }
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": ["twice"],
+          "calls": [{"call": "twice", "with": [true], "gives": true}]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,367 @@
+{
+  "rules": [
+    {
+      "rule": "loops, break, continue and return can be combined",
+      "cases": [
+        {
+          "name": "loop-parts-exits-expose-actual",
+          "source": [
+            "function run(flag:boolean):void{",
+            "        for(let i:int32=0;i<4;i+=1){",
+            "            while(flag){if(i===2)break;continue;}",
+            "            if(flag)continue;",
+            "            if(i===1)break;",
+            "            return;",
+            "        }",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "continue-and-break-in-nested-loops",
+          "source": "export function run(limit:int32):int32{let count:int32=0;for(let i:int32=0;i<limit;i+=1){let j:int32=0;while(true){j+=1;if(j===2)continue;if(j>3)break;count+=1;}if(i===1)continue;if(i===3)break;count+=100;}return count;}",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [1], "gives": 102 },
+            { "call": "run", "with": [2], "gives": 104 },
+            { "call": "run", "with": [9], "gives": 208 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "all eight for header shapes have unambiguous roles and lexical initializer scope",
+      "cases": [
+        {
+          "name": "all-eight-for-header-shapes-1",
+          "source": "function run(flag:boolean):void{let next=0;for(;;){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-2",
+          "source": "function run(flag:boolean):void{let next=0;for(;;next+=1){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-3",
+          "source": "function run(flag:boolean):void{let next=0;for(;flag;){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-4",
+          "source": "function run(flag:boolean):void{let next=0;for(;flag;next+=1){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-5",
+          "source": "function run(flag:boolean):void{let next=0;for(let inner:int32=1;;){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-6",
+          "source": "function run(flag:boolean):void{let next=0;for(let inner:int32=1;;next+=1){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-7",
+          "source": "function run(flag:boolean):void{let next=0;for(let inner:int32=1;flag;){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-8",
+          "source": "function run(flag:boolean):void{let next=0;for(let inner:int32=1;flag;next+=1){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-9",
+          "source": "function run():void{let i=1;for(i=0;i<3;i+=1){const i=true;}i=3;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "all-eight-for-header-shapes-10",
+          "source": "function run():void{for(let i=0;i<3;i+=1){} i=3;}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "i", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-11",
+          "source": "function run():void{for(let i=0 i<3;i+=1){}}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "i", "start": 32, "end": 33 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-12",
+          "source": "function run():void{for(;true;let i=1){}}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "let", "start": 30, "end": 33 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-13",
+          "source": "function run():void{while(true)let i=1;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "let", "start": 31, "end": 34 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-14",
+          "source": "function run():void{for(;;)break label;}export function main(): void {}",
+          "refused": [{ "code": "LOOP04", "at": "label", "start": 33, "end": 38 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-15",
+          "source": "function run():void{while(true)}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "}", "start": 31, "end": 32 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-16",
+          "source": "function run():void{for(;;)}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "}", "start": 27, "end": 28 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-17",
+          "source": "function run():void{if(false)break;}export function main(): void {}",
+          "refused": [{ "code": "LOOP01", "at": "break;", "start": 29, "end": 35 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-18",
+          "source": "function run():void{if(false)continue;}export function main(): void {}",
+          "refused": [{ "code": "LOOP01", "at": "continue;", "start": 29, "end": 38 }]
+        },
+        {
+          "name": "all-eight-for-header-shapes-19",
+          "source": "function run():void{for(;1;){} }export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1", "start": 25, "end": 26 }]
+        },
+        {
+          "name": "update-after-continue",
+          "source": "export function run(limit:int32):int32{let sum:int32=0;for(let i:int32=0;i<limit;i+=1){if(i%2===0)continue;sum+=i;}return sum;}",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [6], "gives": 9 }]
+        }
+      ]
+    },
+    {
+      "rule": "zero iterations, continue to step, constructor repetition and exit joins use different facts",
+      "cases": [
+        {
+          "name": "zero-iterations-continue-step-constructor-1",
+          "source": "function run(flag:boolean):int32{let value:int32;while(true){value=2;break;}return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-2",
+          "source": "function run(flag:boolean):int32{let value:int32;for(;;){if(flag){value=2;break;}continue;}return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-3",
+          "source": "function run(flag:boolean):int32{let value:int32;for(value=0;flag;value+=1){if(flag)continue;}return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-4",
+          "source": "function run(flag:boolean):int32{let value:int32;for(;;){if(flag)value=1;else value=2;break;}return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-5",
+          "source": "function run(flag:boolean):int32{let value:int32;while(true){if(flag)return 0;value=1;break;}return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-6",
+          "source": "function run(flag:boolean):int32{let value:int32;while(flag){value=2;break;}return value;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "value", "start": 83, "end": 88, "related": [{ "at": "value", "start": 37, "end": 42 }] }]
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-7",
+          "source": "function run(flag:boolean):int32{let value:int32;for(;;){if(flag)break;value=1;break;}return value;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "value", "start": 93, "end": 98, "related": [{ "at": "value", "start": 37, "end": 42 }] }]
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-8",
+          "source": "function run(flag:boolean):int32{let value:int32;for(;flag;value+=1){if(flag)continue;value=1;}return value;}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 59, "end": 64, "related": [{ "at": "value", "start": 37, "end": 42 }] },
+            { "code": "LOCAL01", "at": "value", "start": 102, "end": 107, "related": [{ "at": "value", "start": 37, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-9",
+          "source": "class Cell{readonly x:int32;constructor(flag:boolean){for(;;){this.x=2;break;}}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-10",
+          "source": "class Cell{readonly x:int32;constructor(flag:boolean){while(flag){this.x=2;break;}}}export function main(): void {}",
+          "refused": [{ "code": "FIELD01", "at": "}", "start": 82, "end": 83, "related": [{ "at": "x", "start": 20, "end": 21 }] }]
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-11",
+          "source": "class Cell{readonly x:int32;constructor(flag:boolean){for(;;){this.x=2;if(flag)break;}}}export function main(): void {}",
+          "refused": [
+            { "code": "FIELD06", "at": "this.x", "start": 62, "end": 68, "related": [{ "at": "x", "start": 20, "end": 21 }] },
+            { "code": "FIELD01", "at": "}", "start": 86, "end": 87, "related": [{ "at": "x", "start": 20, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-12",
+          "source": "function run():int32{while(true){continue;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-iterations-continue-step-constructor-13",
+          "source": "function run(flag:boolean):int32{while(flag){return 1;}}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 55, "end": 56, "related": [{ "at": "int32", "start": 27, "end": 32 }] }]
+        },
+        {
+          "name": "continue-visits-the-step-before-the-next-iteration",
+          "library": true,
+          "source": [
+            "class Count {",
+            "    value: int32;",
+            "    constructor(n: int32) {",
+            "        let sum: int32;",
+            "        for (sum = 0; sum < n; sum += 1) {",
+            "            if (sum < 2) continue;",
+            "            break;",
+            "        }",
+            "        this.value = sum;",
+            "    }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    const count = new Count(n);",
+            "    return count.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": 0},
+            {"call": "run", "with": [1], "gives": 1},
+            {"call": "run", "with": [5], "gives": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "never in each for part has a separate execution position; unreachable updates do not exit",
+      "cases": [
+        {
+          "name": "never-each-for-part-has-1",
+          "source": "function stop():never{for(;;){}}function run():void{for(stop();;){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "never-each-for-part-has-2",
+          "source": "function stop():never{for(;;){}}function run():void{for(;stop();){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "never-each-for-part-has-3",
+          "source": "function stop():never{for(;;){}}function run():void{for(;;stop()){continue;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "never-each-for-part-has-4",
+          "source": "function stop():never{for(;;){}}function run():void{for(;;stop()){break;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "the-update-fails-only-after-continue",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"update\"); }",
+            "export function run(skip: boolean): int32 {",
+            "    for (;; stop()) { if (skip) break; continue; }",
+            "    return 5;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 5}, {"call": "run", "with": [false], "throws": "update"}]
+        }
+      ]
+    },
+    {
+      "rule": "back edges invalidate earlier narrow reads and release only the final stable body",
+      "cases": [
+        {
+          "name": "back-edges-invalidate-earlier-narrow-1",
+          "source": "function run(input:int32|null,flag:boolean):int32{let x=input;if(x===null)return 0;while(flag){const y:int32=x;x=null;}return 1;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 109, "end": 110, "related": [{ "at": "int32", "start": 103, "end": 108 }] }]
+        },
+        {
+          "name": "back-edges-invalidate-earlier-narrow-2",
+          "source": "function run(input:int32|null,flag:boolean):int32{let x=input;if(x===null)return 0;while(flag){x=null;}return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 110, "end": 111, "related": [{ "at": "int32", "start": 44, "end": 49 }] }]
+        },
+        {
+          "name": "back-edges-invalidate-earlier-narrow-3",
+          "source": "function run(input:int32|null,flag:boolean):int32{let x=input;if(x===null)return 0;while(x!==null){const y:int32=x;x=null;}return 1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "back-edges-invalidate-earlier-narrow-4",
+          "source": "function run(x:mut<int32|null>):int32{while(x===null)x=1;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "back-edges-invalidate-earlier-narrow-5",
+          "source": "export function run(input:int32|null,flag:boolean):int32{let x=input;if(x===null)return 0;while(flag){if(x===null)break;const old=x;x=null;}return 1;}export function main(): void {}",
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [
+            { "call": "run", "with": [null, true], "gives": 0 },
+            { "call": "run", "with": [4, false], "gives": 1 },
+            { "call": "run", "with": [4, true], "gives": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a repeated local uses its final inferred storage, payload grant and only its closed type instance",
+      "cases": [
+        {
+          "name": "repeated-local-uses-final-inferred",
+          "source": [
+            "function mutate(x:mut<int32>):void{x=1;}",
+            "        function identity<T>(x:T):void{}",
+            "        function run(input:mut<int32|null>,flag:boolean):void{",
+            "            if(input===null)return;",
+            "            while(flag){",
+            "                let y=input;",
+            "                identity(y);",
+            "                if(y!==null)mutate(y);",
+            "                input=null;",
+            "            }",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "repeat-with-a-value-and-then-with-absence",
+          "library": true,
+          "source": [
+            "function mutate(x: mut<int32>): void { x += 1; }",
+            "function identity<T extends ImplicitlyCopyable>(x: T): T { return x; }",
+            "function work(input: mut<int32 | null>): int32 {",
+            "    if (input === null) return 0;",
+            "    let result: int32 = 0;",
+            "    for (let i: int32 = 0; i < 2; i += 1) {",
+            "        let y = input;",
+            "        const before = identity(y);",
+            "        if (y !== null) {",
+            "            mutate(y);",
+            "            result = y;",
+            "        }",
+            "        if (before === null) result *= 10;",
+            "        input = null;",
+            "    }",
+            "    return result;",
+            "}",
+            "export function run(n: int32): int32 { let x: int32 | null = n; return work(x); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 60}, {"call": "run", "with": [0], "gives": 10}]
+        }
+      ]
+    }
+  ]
+}

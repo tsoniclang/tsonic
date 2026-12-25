@@ -1,0 +1,472 @@
+{
+  "rules": [
+    {
+      "rule": "A computed aggregate gives a fresh value for a transfer and a loan for a view.",
+      "cases": [
+        {
+          "name": "direct-computed-spread",
+          "source": [
+            "export function run(): int32[] { const l: int32[] = [...comptime([1, 2])]; return move(l); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [1, 2]}]
+        },
+        {
+          "name": "direct-computed-prefix",
+          "source": [
+            "function f(): int32[] { return [1, 2]; }",
+            "export function run(): int32[] { return [0, ...comptime(f())]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [0, 1, 2]}]
+        },
+        {
+          "name": "direct-computed-fixed",
+          "source": [
+            "function f(): int32[3] { return [0, 2, 0]; }",
+            "export function run(): int32[] { return [...comptime(f())]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [0, 2, 0]}]
+        },
+        {
+          "name": "direct-computed-slice",
+          "source": [
+            "function sum(l: Slice<int32>): int32 { let n = 0; for (const x of l) n += x; return n; }",
+            "export function run(): int32 { return sum(comptime([1, 2])); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "direct-computed-record",
+          "source": [
+            "export function run(): int32 { const r = { ...comptime({ a: 1, b: 2 }), a: 5 }; return r.a + r.b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "direct-computed-receiver",
+          "source": [
+            "class P implements ImplicitlyCopyable { x: int32; constructor(n: int32) { this.x = n; } n(): int32 { return this.x; } }",
+            "export function run(): int32 { return comptime(new P(3)).n(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "direct-computed-present",
+          "source": [
+            "function f(): int32[] | null { return [2]; }",
+            "export function run(): int32[] { return comptime(f()) ?? [3]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [2]}]
+        },
+        {
+          "name": "direct-computed-absent",
+          "source": [
+            "function f(): int32[] | null { return null; }",
+            "export function run(): int32[] { return comptime(f()) ?? [3]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": [3]}]
+        }
+      ]
+    },
+    {
+      "rule": "a comptime operand can give an object, an array, a text or an absent value",
+      "cases": [
+        {
+          "name": "aggregate-1",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(): int32 { const p = comptime(new P(3)); return p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "aggregate-2",
+          "source": [
+            "export function f(): int32 { const p = comptime([1, 2, 3]); return p[0]; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        },
+        {
+          "name": "aggregate-3",
+          "source": [
+            "export function f(): int32 { const p = comptime(FixedArray.fill<int32, 3>(1)); return p[0]; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND04", "at": "FixedArray", "start": 48, "end": 58, "spelling": "FixedArray" }]
+        },
+        {
+          "name": "aggregate-4",
+          "source": [
+            "export function f(): string { return comptime(\"a\" + \"b\"); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "aggregate-5",
+          "source": [
+            "export function f(): string { return comptime(g()); }",
+            "function g(): string { return \"x\"; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": "x" }]
+        },
+        {
+          "name": "aggregate-6",
+          "source": [
+            "export function f(): int32 | null { return comptime(g()); }",
+            "function g(): int32 | null { return null; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": null }]
+        },
+        {
+          "name": "aggregate-7",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function g(): P | null { return new P(1); }",
+            "export function f(): int32 { const p = comptime(g()); return p === null ? 0 : p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        },
+        {
+          "name": "aggregate-8",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(): int32 { return comptime(new P(3)).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "aggregate-9",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function g<T>(): P { return comptime(new P(3)); }",
+            "export function f(): int32 { return g<int32>().n + g<uint8>().n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 6 }]
+        },
+        {
+          "name": "aggregate-10",
+          "source": [
+            "interface S { a(): int32; }",
+            "class T implements S { a(): int32 { return k; } }",
+            "const k = four();",
+            "function four(): int32 { return 4; }",
+            "function r(s: S): int32 { return s.a(); }",
+            "const v = comptime(r(new T()));",
+            "export function f(): int32 { return v; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "only an operand made of literals takes the type that arithmetic expects",
+      "cases": [
+        {
+          "name": "literal-operand-1",
+          "source": [
+            "export function f(): uint32 { return comptime(1) + comptime(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "comptime(1) + comptime(2)", "start": 37, "end": 62, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-2",
+          "source": [
+            "export function f(): uint32 { return comptime(comptime(2)); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "literal-operand-3",
+          "source": [
+            "export function f(): uint32 { return 1 + comptime(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1 + comptime(2)", "start": 37, "end": 52, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-4",
+          "source": [
+            "export function f(): uint32 { return 1 + 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "literal-operand-5",
+          "source": [
+            "export function f(): uint32 { return comptime(1); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        },
+        {
+          "name": "literal-operand-6",
+          "source": [
+            "export function f(): uint32 { return comptime(1 + 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "literal-operand-7",
+          "source": [
+            "function g(x: int32): int32 { return x; }",
+            "export function f(x: uint32): uint32 { return x + comptime(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "comptime(2)", "start": 92, "end": 103, "related": [{ "at": "x", "start": 88, "end": 89 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-8",
+          "source": [
+            "export function f(x: uint32): uint32 { return x + 1; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [5], "gives": 6 }]
+        },
+        {
+          "name": "literal-operand-9",
+          "source": [
+            "export function f(x: uint32): boolean { return x === comptime(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "comptime(2)", "start": 53, "end": 64, "related": [{ "at": "x", "start": 47, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-10",
+          "source": [
+            "export function f(): uint32 { return (comptime(2)); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "literal-operand-11",
+          "source": [
+            "export function f(): uint32 { return -comptime(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4294967294 }]
+        },
+        {
+          "name": "literal-operand-12",
+          "source": [
+            "export function f(): int8 { return -comptime(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": -2 }]
+        },
+        {
+          "name": "literal-operand-13",
+          "source": [
+            "export function f(b: boolean): uint32 { return b ? comptime(2) : 1; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 2 }, { "call": "f", "with": [false], "gives": 1 }]
+        },
+        {
+          "name": "literal-operand-14",
+          "source": [
+            "const u: uint32 = 1 + comptime(2);",
+            "export function f(): uint32 { return u; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1 + comptime(2)", "start": 18, "end": 33, "related": [{ "at": "uint32", "start": 9, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-15",
+          "source": [
+            "function g(): uint32 { return 3; }",
+            "export function f(): uint32 { return 1 + comptime(g()); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "literal-operand-16",
+          "source": [
+            "export function f(): uint32 { const u: uint32 = copy(1) + 1; return u; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "copy(1) + 1", "start": 48, "end": 59, "related": [{ "at": "uint32", "start": 39, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-17",
+          "source": [
+            "function g<T>(x: T): T { return x; }",
+            "export function f(): uint32 { return 1 + g(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "x", "start": 32, "end": 33, "related": [{ "at": "x: T", "start": 14, "end": 18 }] },
+            { "code": "BODY02", "at": "1 + g(2)", "start": 74, "end": 82, "related": [{ "at": "uint32", "start": 58, "end": 64 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-18",
+          "source": [
+            "export function f(): uint32 { return 1 + uint32(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "literal-operand-19",
+          "source": [
+            "export function f(): uint32 { return 1 + (true ? 2 : 3); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1 + (true ? 2 : 3)", "start": 37, "end": 55, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-20",
+          "source": [
+            "export function f(): uint32 { return 1 + (-2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "(-2)", "start": 41, "end": 45, "related": [] }
+          ]
+        },
+        {
+          "name": "literal-operand-21",
+          "source": [
+            "export function f(x: uint32): uint32 { return x + (true ? 2 : 3); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "(true ? 2 : 3)", "start": 50, "end": 64, "related": [{ "at": "x", "start": 46, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-22",
+          "source": [
+            "export function f(x: uint32): uint32 { return x + (1 + 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [5], "gives": 8 }]
+        },
+        {
+          "name": "literal-operand-23",
+          "source": [
+            "export function f(x: uint32): uint32 { return x + copy(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "copy(2)", "start": 50, "end": 57, "related": [{ "at": "x", "start": 46, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-24",
+          "source": [
+            "export function f(x: uint32): boolean { return x < copy(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "copy(2)", "start": 51, "end": 58, "related": [{ "at": "x", "start": 47, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-25",
+          "source": [
+            "export function f(): uint32 { return copy(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "copy(2)", "start": 37, "end": 44, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-26",
+          "source": [
+            "export function f(): uint32 { return (1 + 2) * comptime(3); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "(1 + 2) * comptime(3)", "start": 37, "end": 58, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "literal-operand-27",
+          "source": [
+            "export function f(): uint32 { return checked(1) + 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM03", "at": "checked(1)", "start": 37, "end": 47, "related": [] }
+          ]
+        },
+        {
+          "name": "literal-operand-28",
+          "source": [
+            "export function f(): uint32 { return comptime(1) + comptime(comptime(2)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "comptime(1) + comptime(comptime(2))", "start": 37, "end": 72, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

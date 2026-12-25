@@ -1,0 +1,477 @@
+{
+  "rules": [
+    {
+      "rule": "a file can pass on an ambient name",
+      "cases": [
+        {
+          "name": "passed-on",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { now, Time } from \"./b.ts\"; export function f(a: Time): int32 { return now() + a.at(); }"
+            },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            },
+            { "instance": "app", "module": "b", "logical": "b.ts", "path": "src/b.ts", "text": "export { now, Clock as Time };" }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "ambient": { "app": ["g"] },
+          "accepted": true
+        },
+        {
+          "name": "passed-on-as-a-type",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { Time } from \"./b.ts\"; export function f(a: Time): int32 { return a.at(); }"
+            },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            },
+            { "instance": "app", "module": "b", "logical": "b.ts", "path": "src/b.ts", "text": "export type { Clock as Time };" }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "ambient": { "app": ["g"] },
+          "accepted": true
+        },
+        {
+          "name": "passed-on-unknown",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export { later };" },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "ambient": { "app": ["g"] },
+          "refused": [{ "code": "LINK03", "at": "later", "start": 9, "end": 14 }]
+        },
+        {
+          "name": "passed-on-from-two",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export { now };" },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            },
+            {
+              "instance": "lib",
+              "module": "h",
+              "logical": "h.ts",
+              "path": "lib/h.ts",
+              "text": "export function now(): int32 { return 2; } export const e: int32 = 2;"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
+          "ambient": { "app": ["g", "h"] },
+          "refused": [
+            { "code": "LINK02", "at": "now", "start": 9, "end": 12, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }
+          ]
+        },
+        {
+          "name": "passed-on-by-the-module",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export { now }; export function f(): int32 { return now(); }"
+            },
+            { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export { now } from \"h\";" },
+            { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts", "text": "export function now(): int32 { return 1; }" }
+          ],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]],
+          "ambient": { "app": ["g"] },
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
+        },
+        {
+          "name": "import-from-a-list-without-a-path",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { later } from \"./b.ts\"; export function f(): int32 { return later(); }"
+            },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            },
+            { "instance": "app", "module": "b", "logical": "b.ts", "path": "src/b.ts", "text": "export { later };" }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "ambient": { "app": ["g"] },
+          "refused": [{ "code": "LINK03", "module": ["app", "b"], "at": "later", "start": 9, "end": 14 }]
+        }
+      ]
+    },
+    {
+      "rule": "a described module can be ambient",
+      "cases": [
+        {
+          "name": "described",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function f(): int32 { return size(\"a\"); }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "g.size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] }
+                }
+              ]
+            }
+          ],
+          "ambient": { "app": ["g"] },
+          "accepted": true
+        },
+        {
+          "name": "left-out",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export function f(): int32 { return other(); }" }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "g.size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] }
+                }
+              ],
+              "omitted": [{ "id": "g.other", "name": "other", "reason": "its result has no type" }]
+            }
+          ],
+          "ambient": { "app": ["g"] },
+          "refused": [{ "code": "LINK10", "at": "other", "start": 36, "end": 41 }]
+        },
+        {
+          "name": "left-out-and-not-used",
+          "library": true,
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export function f(): void {}" }],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "g.size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] }
+                }
+              ],
+              "omitted": [{ "id": "g.other", "name": "other", "reason": "its result has no type" }]
+            }
+          ],
+          "ambient": { "app": ["g"] },
+          "accepted": true
+        },
+        {
+          "name": "left-out-in-one-of-two",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export function f(): int32 { return now(); }" },
+            {
+              "instance": "lib",
+              "module": "g",
+              "logical": "g.ts",
+              "path": "lib/g.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "h",
+              "native": "h",
+              "content": "1",
+              "items": [
+                {
+                  "id": "g.size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] }
+                }
+              ],
+              "omitted": [{ "id": "h.now", "name": "now", "reason": "its result has no type" }]
+            }
+          ],
+          "ambient": { "app": ["g", "h"] },
+          "refused": [
+            { "code": "LINK02", "at": "now", "start": 36, "end": 39, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }
+          ]
+        },
+        {
+          "name": "language-left-out",
+          "library": true,
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export function f(): void {}" }],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "g.size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] }
+                }
+              ],
+              "omitted": [{ "id": "g.Map", "name": "Map", "reason": "it is a type of the language" }]
+            }
+          ],
+          "ambient": { "app": ["g"] },
+          "refused": [{ "code": "LINK02", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4 }]
+        },
+        {
+          "name": "call-ambient-size",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function f(): int32 { return size(\"a\"); }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#size",
+                  "name": "size",
+                  "text": "export declare function size(path: string): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+                }
+              ]
+            }
+          ],
+          "ambient": {"app": ["g"]},
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 1}]
+        }
+      ]
+    },
+    {
+      "rule": "the list holds for its own package",
+      "cases": [
+        {
+          "name": "own-list",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { h } from \"g\"; export function f(): int32 { return h(); }"
+            },
+            { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export function h(): int32 { return now(); }" },
+            {
+              "instance": "lib",
+              "module": "h",
+              "logical": "h.ts",
+              "path": "lib/h.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
+          "ambient": { "app": ["h"] },
+          "refused": [{ "code": "BIND04", "module": ["lib", "g"], "at": "now", "start": 36, "end": 39 }]
+        },
+        {
+          "name": "list-of-the-library",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { h } from \"g\"; export function f(): int32 { return h(); }"
+            },
+            { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export function h(): int32 { return now(); }" },
+            {
+              "instance": "lib",
+              "module": "h",
+              "logical": "h.ts",
+              "path": "lib/h.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]],
+          "ambient": { "lib": ["h"] },
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
+        },
+        {
+          "name": "list-of-the-library-only",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { h } from \"g\"; export function f(): int32 { return h() + now(); }"
+            },
+            { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export function h(): int32 { return now(); }" },
+            {
+              "instance": "lib",
+              "module": "h",
+              "logical": "h.ts",
+              "path": "lib/h.ts",
+              "text": "export function now(): int32 { return 1; } export const pi: int32 = 3; export const two: uint32 = 2; export class Clock { constructor() {} at(): int32 { return 1; } static of(): Clock { return new Clock(); } } export type Id = int32; export interface Ticks { tick(): int32; }"
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]],
+          "ambient": { "lib": ["h"] },
+          "refused": [{ "code": "BIND04", "at": "now", "start": 65, "end": 68 }]
+        }
+      ]
+    },
+    {
+      "rule": "A file can forward an ambient name. A declaration in the file wins even when the ambient module forwards that declaration back.",
+      "cases": [
+        {
+          "name": "local-declaration-first-package",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "app/entry.ts", "text": "function now(): int32 { return 1; }\nexport { now };"},
+            {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["app", "entry"]],
+          "maps": [["app", "g", ["lib", "g"]], ["lib", "back", ["app", "entry"]]],
+          "ambient": {"app": ["g"]},
+          "accepted": ["now"],
+          "calls": [{"call": "now", "gives": 1}]
+        },
+        {
+          "name": "local-declaration-last-package",
+          "library": true,
+          "modules": [
+            {"instance": "client", "module": "entry", "logical": "entry.ts", "path": "client/entry.ts", "text": "function now(): int32 { return 1; }\nexport { now };"},
+            {"instance": "ambient", "module": "g", "logical": "g.ts", "path": "ambient/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["client", "entry"]],
+          "maps": [["client", "g", ["ambient", "g"]], ["ambient", "back", ["client", "entry"]]],
+          "ambient": {"client": ["g"]},
+          "accepted": ["now"],
+          "calls": [{"call": "now", "gives": 1}]
+        },
+        {
+          "name": "ambient-name-waits-for-an-export-list",
+          "library": true,
+          "modules": [
+            {"instance": "client", "module": "entry", "logical": "entry.ts", "path": "client/entry.ts", "text": "export const value: int32 = 7;\nexport { now };"},
+            {"instance": "ambient", "module": "g", "logical": "g.ts", "path": "ambient/g.ts", "text": "import { value } from \"back\";\nfunction now(): int32 { return value; }\nexport { now };"}
+          ],
+          "roots": [["client", "entry"]],
+          "maps": [["client", "g", ["ambient", "g"]], ["ambient", "back", ["client", "entry"]]],
+          "ambient": {"client": ["g"]},
+          "accepted": ["now"],
+          "calls": [{"call": "now", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "An ambient name that comes back to the same export is a cycle. The related place is the first binding on the active path.",
+      "cases": [
+        {
+          "name": "cycle-via-ambient-name",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "app/entry.ts", "text": "export { now };"},
+            {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["app", "entry"]],
+          "maps": [["app", "g", ["lib", "g"]], ["lib", "back", ["app", "entry"]]],
+          "ambient": {"app": ["g"]},
+          "refused": [{"code": "LINK04", "module": ["app", "entry"], "at": "now", "start": 9, "end": 12, "related": [{"module": ["lib", "g"], "at": "now", "start": 9, "end": 12}]}]
+        },
+        {
+          "name": "cycle-via-written-path",
+          "library": true,
+          "modules": [
+            {"instance": "client", "module": "entry", "logical": "entry.ts", "path": "client/entry.ts", "text": "export { now };"},
+            {"instance": "ambient", "module": "g", "logical": "g.ts", "path": "ambient/g.ts", "text": "export { now } from \"back\";"}
+          ],
+          "roots": [["client", "entry"]],
+          "maps": [["client", "g", ["ambient", "g"]], ["ambient", "back", ["client", "entry"]]],
+          "ambient": {"client": ["g"]},
+          "refused": [{"code": "LINK04", "module": ["ambient", "g"], "at": "now", "start": 9, "end": 12, "related": [{"module": ["client", "entry"], "at": "now", "start": 9, "end": 12}]}]
+        }
+      ]
+    }
+  ]
+}

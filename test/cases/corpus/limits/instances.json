@@ -53,6 +53,7 @@
     },
     {
       "rule": "the search for requests has a count of instances of its own",
+      "noRuntime": "The request search counts instances before emission and the count is unavailable to a running program.",
       "cases": [
         {
           "name": "functions-that-the-search-has-too",

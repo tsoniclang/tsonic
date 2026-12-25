@@ -1,0 +1,373 @@
+{
+  "rules": [
+    {
+      "rule": "a class has its public fields in one order",
+      "cases": [
+        {
+          "name": "fields-the-other-way-round",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { y: int32; x: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "y",
+              "start": 17,
+              "end": 18,
+              "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 17, "end": 18 }],
+              "spelling": "y"
+            }
+          ]
+        },
+        {
+          "name": "private-field-between-two-others",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { x: int32; private z: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.z = 1; this.y = y; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "another-private-field",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { private z: int64; x: int32; y: int32; constructor(x: int32, y: int32) { this.z = 1; this.x = x; this.y = y; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "one-field-at-the-end-in-place-of-the-beginning",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { y: int32; w: int32; x: int32; constructor() { this.x = 0; this.y = 0; this.w = 0; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; w: int32; constructor() { this.x = 0; this.y = 0; this.w = 0; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "y",
+              "start": 17,
+              "end": 18,
+              "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 17, "end": 18 }],
+              "spelling": "y"
+            }
+          ]
+        },
+        {
+          "name": "missing-field-and-another-one",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { y: int32; w: int32; constructor() { this.y = 0; this.w = 0; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor() { this.x = 0; this.y = 0; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "A",
+              "start": 13,
+              "end": 14,
+              "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 17, "end": 18 }],
+              "spelling": "A"
+            },
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "w",
+              "start": 27,
+              "end": 28,
+              "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }],
+              "spelling": "w"
+            }
+          ]
+        },
+        {
+          "name": "class-that-is-not-exported",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "class A { y: int32; x: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } } export function f(a: A): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } } export function f(a: A): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "y",
+              "start": 10,
+              "end": 11,
+              "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 10, "end": 11 }],
+              "spelling": "y"
+            }
+          ]
+        },
+        {
+          "name": "public-field-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export class A { x: int32; private z: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.z = 1; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { return 10 * x + y; }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, 4], "gives": 34}]
+        }
+      ]
+    },
+    {
+      "rule": "the inputs of a constructor have one name each",
+      "cases": [
+        {
+          "name": "another-name",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { x: int32; y: int32; constructor(u: int32, y: int32) { this.x = u; this.y = y; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "u",
+              "start": 49,
+              "end": 50,
+              "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 49, "end": 50 }],
+              "spelling": "u"
+            }
+          ]
+        },
+        {
+          "name": "two-names-the-other-way-round",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { x: int32; y: int32; constructor(y: int32, x: int32) { this.x = x; this.y = y; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "y",
+              "start": 49,
+              "end": 50,
+              "related": [{ "module": ["app", "p.ts"], "at": "x", "start": 49, "end": 50 }],
+              "spelling": "y"
+            }
+          ]
+        },
+        {
+          "name": "private-constructor",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { x: int32; y: int32; private constructor(u: int32) { this.x = u; this.y = u; } static make(): A { return new A(1); } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; private constructor(x: int32) { this.x = x; this.y = x; } static make(): A { return new A(1); } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "method-with-other-names",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } add(n: int32): int32 { return n; } } export function f(a: int32): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } add(m: int32): int32 { return m; } } export function f(b: int32): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["f"]
+        },
+        {
+          "name": "constructor-input-names",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { const a = new A(x, y); return a.sum(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export class A { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } sum(): int32 { return 10 * this.x + this.y; } }",
+                "export function run(x: int32, y: int32): int32 { return 10 * x + y; }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2, 5], "gives": 25}]
+        }
+      ]
+    }
+  ]
+}

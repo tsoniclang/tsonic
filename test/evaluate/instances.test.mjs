@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import ts from "typescript";
+import { portable } from "../architecture/inventory.ts";
 import { field, load, Program, shared, target } from "./build.mjs";
 
 let client;
@@ -114,8 +115,8 @@ test("an instance has the closed one for each type of an operation", () => {
     // `instances/activations` asks for the method of a constraint, with these types.
     // The type of an `ast` parameter is always `FunctionAst`, which no type argument changes.
     const known = { ...types, RequirementTarget: ["owner actuals signature"], Quoted: ["type"] };
-    const found = ["build", "call", "compute", "control", "parts", "transfer"].flatMap(name => {
-        const file = ts.createSourceFile(name, readFileSync(`src/core/${name}.ts`, "utf8"), ts.ScriptTarget.Latest, true);
+    const found = portable.filter(path => path.startsWith("core/operations/")).flatMap(name => {
+        const file = ts.createSourceFile(name, readFileSync(`src/${name}`, "utf8"), ts.ScriptTarget.Latest, true);
         return file.statements.filter(ts.isClassDeclaration).map(row => [row.name.text, row.members.filter(ts.isPropertyDeclaration)
             .filter(field => /Type(Id|Row|Range)|OpenOperation/.test(field.type.getText())).map(field => field.name.getText()).join(" ")]);
     }).filter(([, fields]) => fields !== "");

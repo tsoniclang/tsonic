@@ -1,0 +1,114 @@
+import { Id } from "../../base/identity/id.js";
+import { BuiltInTarget, Call } from "../../core/operations/call.js";
+import { Arithmetic, Bound, Find } from "../../core/operations/compute.js";
+import { Choose } from "../../core/operations/control.js";
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { EntryStep, type Taken } from "../../core/storage/place.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { domainUInt32 } from "../../names/declarations/standard.js";
+import { is, type mut } from "../../platform/core.js";
+import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { opAdd } from "../../syntax/tokens/operators.js";
+import { kindAbsence, kindBoolean, kindEntry, kindUInt32 } from "../../types/domains/domains.js";
+import { builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
+import { NumericOperation } from "../../types/domains/operators.js";
+import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { Scalar } from "../../types/domains/value.js";
+import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
+import { found, lengthOf, unsigned, wanted } from "./arrays.js";
+import { argumentsOf } from "../calls/calls.js";
+import type { Frame } from "../frame/frame.js";
+import { extended, through } from "../places/places.js";
+import { read } from "../places/transfers.js";
+import { widen } from "../places/unions.js";
+import { constant, install, operand, resultOfExpression, stored } from "../values/values.js";
+
+// Whether there is an entry with this key.
+function has(frame: mut<Frame>, row: TypedExpression, values: mut<List<Taken | null>>): SlotId | null {
+    const key = popRow(values);
+    const map = popRow(values);
+    if (key === null || !is<Id<Slot>>(map)) return null;
+    const place = through(frame, map);
+    const entry = found(frame, row.node, place, key, false);
+    return present(frame, new Origin(row.node, roleWritten), entry);
+}
+
+// A loan of the value of the entry with this key, or of `null` if there is none.
+function look(frame: mut<Frame>, row: TypedExpression, map: TypeId, values: mut<List<Taken | null>>): SlotId | null {
+    const key = popRow(values);
+    const source = popRow(values);
+    if (key === null || !is<Id<Slot>>(source)) return null;
+    const site = new Origin(row.node, roleWritten);
+    const place = through(frame, source);
+    const kind = frame.targets.primitive(kindEntry);
+    const entry = frame.temporary(kind);
+    const searched = wanted(frame, key);
+    frame.emit(site, new Find(entry, place, searched, false, true));
+    const valid = present(frame, site, entry);
+    const scope = frame.scope();
+    const result = frame.builder.loan(row.type, readPassing, scope);
+    frame.arm();
+    const inside = frame.targets.inside(map);
+    const step = frame.builder.rows.steps.add(new EntryStep(entry, false, inside));
+    const value = extended(frame, place, step, inside);
+    const lent = read(frame, row.node, value, readPassing);
+    const wide = widen(frame, row, inside, row.type, lent);
+    install(frame, site, result, wide);
+    const yes = frame.end();
+    frame.arm();
+    const absence = frame.targets.primitive(kindAbsence);
+    const nothing = constant(frame, absence, Scalar.absent());
+    const lost = stored(frame, row.node, absence, nothing, readPassing);
+    const missing = widen(frame, row, absence, row.type, lost);
+    install(frame, site, result, missing);
+    const no = frame.end();
+    const test = frame.builder.place(valid);
+    frame.emit(site, new Choose(test, yes, no));
+    return result;
+}
+
+// Whether the entry is one.
+export function present(frame: mut<Frame>, origin: Origin, entry: SlotId): SlotId {
+    const place = frame.builder.place(entry);
+    const copied = read(frame, origin.node, place, ownedPassing);
+    const run = frame.builder.rows.pool.single(frame.builder.rows.taken.add(copied));
+    const truth = frame.targets.primitive(kindBoolean);
+    const result = frame.temporary(truth);
+    const target = new BuiltInTarget(builtFound, frame.targets.primitive(kindEntry), null);
+    frame.emit(origin, new Call(result, target, run));
+    return result;
+}
+
+// A new element can have each position up to the count. Nothing has been taken when this fails, so the value ends with the statement.
+function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: List<Taken | null>): void {
+    const count = rowCount(values);
+    const list = rowAt(values, count - 3);
+    const position = rowAt(values, count - 2);
+    if (position === null || !is<Id<Slot>>(list)) return;
+    const site = new Origin(row.node, roleWritten);
+    const place = through(frame, list);
+    const length = lengthOf(frame, row.node, place, call.type);
+    const one = unsigned(frame, 1);
+    const left = operand(frame, length);
+    const right = operand(frame, one);
+    const whole = frame.targets.primitive(kindUInt32);
+    const end = frame.temporary(whole);
+    frame.emit(site, new Arithmetic(end, NumericOperation.select(opAdd, domainUInt32, false), left, right, false));
+    const index = operand(frame, position);
+    const limit = operand(frame, end);
+    frame.emit(site, new Bound(index, limit, row.node, true));
+}
+
+export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
+    if (call.operation.same(builtHas)) return has(frame, row, values);
+    if (call.operation.same(builtLook)) return look(frame, row, call.type, values);
+    if (call.operation.same(builtInsert)) admit(frame, row, call, values);
+    const run = argumentsOf(frame, call.count, values);
+    if (run === null) return null;
+    const mode = call.operation.effect.lends ? call.operation.inputs.at(0) : ownedPassing;
+    const result = resultOfExpression(frame, row.type, mode);
+    const last = call.input;
+    const target = new BuiltInTarget(call.operation, call.type, last === null ? null : last.view);
+    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
+    return result;
+}

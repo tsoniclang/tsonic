@@ -1,6 +1,6 @@
-import { formOf } from "./forms.mjs";
-import { intended, reasonOf } from "./intended.mjs";
-import { judge } from "./judge.mjs";
+import { formOf } from "./comparison/forms.mjs";
+import { intended, reasonOf } from "./comparison/intended.mjs";
+import { judge } from "./comparison/judge.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
 const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...]";

@@ -124,8 +124,8 @@ export class Finding {
         return new Finding(span, detail, new RelatedTrail(first, move(trail)));
     }
 
-    static fault(span: Span, first: Span, trail: owned<List<Span>>, fault: EvaluationFault): Finding {
-        return new Finding(span, new FaultReport(issueCONST04.diagnostic, fault), new RelatedTrail(first, move(trail)));
+    static fault(span: Span, first: Span, trail: owned<List<Span>>, fault: EvaluationFault, text: string): Finding {
+        return new Finding(span, new FaultReport(issueCONST04.diagnostic, fault, text), new RelatedTrail(first, move(trail)));
     }
 
     requestPosition(): uint32 | null { return this.requests; }

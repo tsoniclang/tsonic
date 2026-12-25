@@ -71,17 +71,16 @@ function simpleEscape(code: uint32): string | null {
     return null;
 }
 
-// Every function that reads something gives `null` after a mistake, which is then in `wrongs`.
+// A failed read leaves its finding in `wrong` and stops at once.
 class Reader {
     private cursor: Cursor;
     private levels: uint32;
-    // Only the first mistake is certain.
-    wrongs: Wrong[];
+    wrong: Wrong | null;
 
     constructor(text: string) {
         this.cursor = new Cursor(text);
         this.levels = 0;
-        this.wrongs = [];
+        this.wrong = null;
     }
 
     whole(this: mut<Reader>): ObjectValue | null {
@@ -101,7 +100,7 @@ class Reader {
 
     private refuseFrom(this: mut<Reader>, start: uint32, sentence: string): null {
         const end = this.cursor.offset();
-        if (this.wrongs.count === 0) this.wrongs.add(new Wrong("SET01", new Span(start, end), sentence, null));
+        this.wrong = new Wrong("SET01", new Span(start, end), sentence, null);
         return null;
     }
 
@@ -156,8 +155,6 @@ class Reader {
         return true;
     }
 
-    private failed(): boolean { return this.wrongs.count !== 0; }
-
     // Whether another item follows after a comma.
     private follows(this: mut<Reader>, end: uint32): boolean {
         this.cursor.skipSpace();
@@ -181,7 +178,7 @@ class Reader {
             items.add(move(item));
             more = this.follows("]".code);
         }
-        if (this.failed()) return null;
+        if (this.wrong !== null) return null;
         this.levels -= 1;
         return new ListValue(move(items), new Span(start, this.cursor.offset()));
     }
@@ -196,7 +193,7 @@ class Reader {
             if (!this.field(fields, names)) return null;
             more = this.follows("}".code);
         }
-        if (this.failed()) return null;
+        if (this.wrong !== null) return null;
         this.levels -= 1;
         return new ObjectValue(move(fields), move(names), new Span(start, this.cursor.offset()));
     }
@@ -209,7 +206,7 @@ class Reader {
         const name = this.text();
         if (name === null) return false;
         if (fields.has(name.text)) {
-            this.wrongs.add(new Wrong("SET02", name.at, `The field ${name.text} is there twice.`, copy(names[name.text])));
+            this.wrong = new Wrong("SET02", name.at, `The field ${name.text} is there twice.`, copy(names[name.text]));
             return false;
         }
         this.cursor.skipSpace();
@@ -286,5 +283,7 @@ export function read(text: string): ObjectValue | Wrong {
     let reader = new Reader(text);
     const value = reader.whole();
     if (value !== null) return move(value);
-    return reader.wrongs.pop() ?? new Wrong("SET01", new Span(0, 0), "The text cannot be read.", null);
+    const wrong = replace(reader.wrong, null);
+    if (wrong === null) throw new Error("A failed read has no finding");
+    return move(wrong);
 }

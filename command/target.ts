@@ -1,6 +1,6 @@
 // What a target gives to the command, and what it gets.
 import type { InputBytes } from "@platform/input";
-import type { Program } from "@program/program";
+import type { Program } from "@program/rows/program";
 import { Answer } from "./project/answer";
 import { Output } from "./output/output";
 import { Plan } from "./project/plan";

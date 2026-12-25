@@ -7,6 +7,31 @@
           "name": "only-declared-conformance-supplies-checked",
           "source": "interface Drawable { draw(): int32; }interface Resizable { resize(this: mut<this>, size:uint32):void; }class Pixel implements Drawable, Resizable { draw():int32{return 1;}resize(this:mut<Pixel>, amount:uint32):void{} }class Coincidence{draw():int32{return 0;}}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "declared-conformance-witness-output",
+          "library": true,
+          "source": [
+            "interface Drawable { draw(): int32; }",
+            "interface Resizable { resize(this: mut<this>, size: uint32): void; }",
+            "class Pixel implements Drawable, Resizable {",
+            "  v: int32;",
+            "  constructor(v: int32) { this.v = v; }",
+            "  draw(): int32 { return this.v; }",
+            "  resize(this: mut<Pixel>, amount: uint32): void { this.v = this.v + int32(amount); }",
+            "}",
+            "class Coincidence { draw(): int32 { return 5; } }",
+            "function through(d: Drawable): int32 { return d.draw(); }",
+            "export function run(n: int32): int32 {",
+            "  let p = new Pixel(n);",
+            "  let amount: uint32 = 2;",
+            "  p.resize(amount);",
+            "  if (n > 0) { return through(p); }",
+            "  return new Coincidence().draw() + n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 5}, {"call": "run", "with": [-2], "gives": 3}]
         }
       ]
     },
@@ -91,6 +116,28 @@
           "name": "matching-requires-public-instance-methods-15",
           "source": "interface A{run():void;run():void;}export function main(): void {}",
           "refused": [{ "code": "BIND01", "at": "run", "start": 23, "end": 26, "related": [{ "at": "run", "start": 12, "end": 15 }] }]
+        },
+        {
+          "name": "matching-exact-method-output",
+          "library": true,
+          "source": [
+            "interface Drawable { draw(): int32; }",
+            "class Canvas implements Drawable {",
+            "  v: int32;",
+            "  constructor(v: int32) { this.v = v; }",
+            "  draw(): int32 { return this.v; }",
+            "}",
+            "function store(x: Drawable): int32 { return x.draw(); }",
+            "type Stored = Drawable;",
+            "function via(s: Stored): int32 { return s.draw(); }",
+            "export function run(n: int32): int32 {",
+            "  let c = new Canvas(n);",
+            "  if (n > 0) { return store(c) + 1; }",
+            "  return via(c) - 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}, {"call": "run", "with": [-2], "gives": -3}]
         }
       ]
     },
@@ -158,6 +205,37 @@
           "refused": [
             { "code": "BIND01", "at": "K<string>", "start": 63, "end": 72, "related": [{ "at": "K<Alias>", "start": 54, "end": 62 }] }
           ]
+        },
+        {
+          "name": "specialize-the-peer-and-last-argument",
+          "library": true,
+          "source": [
+            "interface Sink<T> { accept<U>(x: T, other: this, more: U): int32; }",
+            "class Bucket<T> implements Sink<T> {",
+            "    value: int32;",
+            "    constructor(n: int32) { this.value = n; }",
+            "    accept<V>(y: T, peer: Bucket<T>, last: V): int32 {",
+            "        return is<int32>(last) ? this.value + peer.value : 0;",
+            "    }",
+            "}",
+            "class Drawer implements Sink<string> {",
+            "    value: int32;",
+            "    constructor(n: int32) { this.value = n; }",
+            "    accept<W>(s: string, peer: this, last: W): int32 {",
+            "        return s === \"x\" && is<boolean>(last) ? this.value - peer.value : 0;",
+            "    }",
+            "}",
+            "function call<T, X extends Sink<T>, U>(a: X, b: X, x: T, u: U): int32 {",
+            "    return a.accept<U>(x, b, u);",
+            "}",
+            "export function run(): int32 {",
+            "    const one = call(new Bucket<int32>(2), new Bucket<int32>(3), 1, 4);",
+            "    const two = call(new Drawer(9), new Drawer(1), \"x\", true);",
+            "    return 10 * one + two;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 58}]
         }
       ]
     },
@@ -188,11 +266,51 @@
             }
           ],
           "accepted": true
+        },
+        {
+          "name": "forwarded-type-only-contract-decoded-output",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import type { Print as Show } from \"./via.js\";",
+                "class P implements Show {",
+                "  v: int32;",
+                "  constructor(v: int32) { this.v = v; }",
+                "  render(): int32 { return this.v; }",
+                "}",
+                "function through(s: Show): int32 { return s.render(); }",
+                "export function run(n: int32): int32 {",
+                "  let p = new P(n);",
+                "  return through(p) + 1;",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "via",
+              "logical": "via.ts",
+              "text": "export type { Text as Print } from \"./source.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "source",
+              "logical": "source.ts",
+              "text": "export interface Text { r\\u0065nder(): int32 }"
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}, {"call": "run", "with": [-2], "gives": -1}]
         }
       ]
     },
     {
       "rule": "every interface fan-out and substitution cut stops before publishing an incomplete conformance",
+      "noRuntime": "Checking an incomplete conformance must stop before any implementation is published.",
       "cases": [
         {
           "name": "interface-fan-out-substitution-cut",

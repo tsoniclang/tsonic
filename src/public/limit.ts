@@ -1,4 +1,4 @@
-import type { Extent } from "../base/units.js";
+import type { Extent } from "../base/text/units.js";
 import type { Charge } from "../diagnostics/charge.js";
 import type { TextPlace } from "../diagnostics/location.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";

@@ -1,8 +1,8 @@
-import { Id } from "../base/id.js";
+import { Id } from "../base/identity/id.js";
 import { move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
-import type { Entry, Module } from "../program/boundary.js";
-import type { Program } from "../program/program.js";
+import type { Entry, Module } from "../program/rows/boundary.js";
+import type { Program } from "../program/rows/program.js";
 import type { ModuleKey } from "../source/project.js";
 
 export class ModuleRow {

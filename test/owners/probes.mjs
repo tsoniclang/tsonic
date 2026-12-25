@@ -71,18 +71,23 @@ export async function probes() {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
-        'import type { Literal as SyntaxLiteral } from "@syntax/leaves";',
+        'import type { Literal as SyntaxLiteral } from "@syntax/tokens/leaves";',
         ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
         "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
         "ConstantAnswer", "Scalar",
     ]);
-    for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
+    const declarations = new Set(["client.d.mts"]);
+    for (const file of declarations) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
         for (const node of tree.statements) {
-            if (ts.isClassDeclaration(node)) {
+            if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier) {
+                // The JavaScript view calls the platform providers directly.
+                const path = node.moduleSpecifier.text;
+                if (path !== "./providers.mjs") declarations.add(path.replace(/^\.\//, "").replace(/\.mjs$/, ".d.mts"));
+            } else if (ts.isClassDeclaration(node)) {
                 const owner = node.name.text;
                 fields[owner] = {};
                 for (const m of node.members) {

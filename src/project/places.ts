@@ -1,9 +1,9 @@
-import type { Units } from "../base/units.js";
+import type { Units } from "../base/text/units.js";
 import { Location, type SourceIndex } from "../diagnostics/location.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import type { Syntax } from "../syntax/tree.js";
+import type { Syntax } from "../syntax/tree/tree.js";
 import type { AmbientInput } from "./input-data.js";
 
 // The places of findings: in a source, or in the settings of a package.

@@ -207,6 +207,52 @@ test("bytes are refused before the object is made", () => {
     }
 });
 
+// Each operation gets its constant as an input. A separate store would charge for the constant earlier.
+test("each allocation in a constant, copy or unpack is charged once, or refused before it is charged", () => {
+    const cases = {
+        "point in an array": [[48, 64], (code, program, type, value) => {
+            code.items(code.temporary(program.array(type, 1)), [{ constant: value }]);
+        }],
+        "point in a union": [[64], (code, program, type, value) => {
+            code.widen(code.temporary(program.union(type, program.absence)), type, { constant: value });
+        }],
+        "nested constant and its copy": [[48, 64, 48, 64], (code, program, type, value) => {
+            const outer = program.array(type, 1), place = [code.local(outer)];
+            code.writeConstant(place, program.aggregate(outer, [value]));
+            code.copy(code.temporary(outer), place);
+        }],
+        "filled constant and its copy": [[48, 2 * 32, 48, 2 * 32], (code, program) => {
+            const type = program.array(program.int32, 12), place = [code.local(type)];
+            code.writeConstant(place, program.filled(type, { 1: program.number(2), 9: program.number(3) }));
+            code.copy(code.temporary(type), place);
+        }],
+        "the elements before and after a named one": [[80, 64], (code, program) => {
+            const type = program.array(program.int32, 3), gaps = program.array(program.int32, 2);
+            const items = code.items(code.temporary(type), [1, 2, 3].map(n => ({ constant: program.number(n) })));
+            code.unpackList(items, { width: 3, named: [[1, code.temporary(program.int32)]], skipped: code.temporary(gaps) });
+        }],
+    };
+    for (const [name, [charges, write]] of Object.entries(cases)) {
+        const make = allowance => {
+            const program = new Program(), code = program.code(), type = point(program);
+            write(code, program, type, program.aggregate(type, [program.number(3), program.number(4)]));
+            const frame = 64 + 16 * code.types.length;
+            return [program.evaluate(code.done("start"), { bytes: frame + allowance }), frame];
+        };
+        let used = 0;
+        for (const charge of charges) {
+            const [short, frame] = make(used + charge - 1);
+            assert.equal(short.run(), "refused: bytes", name);
+            assert.deepEqual(short.used().slice(1), [0, frame + used], name);
+            assert.equal(short.requested(), charge, name);
+            used += charge;
+        }
+        const [exact, frame] = make(used);
+        assert.equal(exact.run(), "produced", name);
+        assert.deepEqual(exact.used().slice(1), [0, frame + used], name);
+    }
+});
+
 test("making the constant of a result has a cost and a limit", () => {
     const make = limits => {
         const program = new Program(), type = program.record("Point", { x: program.int32, y: program.int32 }), outer = program.array(type, 2), code = program.code(), out = code.output(outer);

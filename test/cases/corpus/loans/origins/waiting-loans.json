@@ -1,0 +1,211 @@
+{
+  "rules": [
+    {
+      "rule": "A loan that waits begins at the operation that takes it: a call, a store, an arrow, a result or a library operation.",
+      "cases": [
+        {
+          "name": "part-of-an-input-that-is-lent-itself",
+          "source": [
+            "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): void { this.a = x; } }",
+            "function add(n: mut<int32>, x: int32): void { n += x; }",
+            "function twice(p: mut<P>): void { add(p.a, p.a + p.b); p.a += p.a; }",
+            "export function run(): int32 { let p = new P(); twice(p); return p.a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "result-of-a-call-does-not-wait",
+          "source": [
+            "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): void { this.a = x; } }",
+            "function add(n: mut<int32>, x: int32): void { n += x; }",
+            "export function run(): int32 { let p = new P(); add(p.get(5), p.a + 1); return p.a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "p.a", "start": 314, "end": 317, "related": [{ "at": "p.get(5)", "start": 304, "end": 312 }] }
+          ]
+        },
+        {
+          "name": "input-of-a-call-that-gives-a-loan",
+          "source": [
+            "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): void { this.a = x; } }",
+            "function add(n: mut<int32>, x: int32): void { n += x; }",
+            "export function run(): int32 { let p = new P(); add(p.get(p.a + 0), 5); return p.a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "stored-by-a-constructor",
+          "source": [
+            "class V { n: mut<int32>; constructor(n: mut<int32>, x: int32) { this.n = n; this.n += x; } put(this: mut<V>, x: int32): void { this.n = x; } }",
+            "export function run(): int32 { let n: int32 = 3; { let v = new V(n, n + 0); v.put(v.n + 1); } return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "stored-and-read-while-it-is-used",
+          "source": [
+            "class V { n: mut<int32>; constructor(n: mut<int32>) { this.n = n; } put(this: mut<V>, x: int32): void { this.n = x; } }",
+            "export function run(): int32 { let n: int32 = 3; let v = new V(n); const m = n; v.put(m); return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "v", "start": 200, "end": 201, "related": [{ "at": "let v = new V(n);", "start": 169, "end": 186 }] }
+          ]
+        },
+        {
+          "name": "taken-by-an-arrow",
+          "source": [
+            "function both(f: mut<() => void>, x: int32): void { f(); }",
+            "export function run(): int32 { let n: int32 = 1; both(() => { n = 2; }, n + 0); return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "n", "start": 131, "end": 132, "related": [{ "at": "() => { n = 2; }", "start": 113, "end": 129 }] }
+          ]
+        },
+        {
+          "name": "given-back",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 1; } }",
+            "function part(c: mut<C>, x: int32): mut<int32> { return c.n; }",
+            "export function run(): int32 { let c = new C(); { let n: mut<int32> = part(c, c.n + 1); n = 9; } return c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "chosen-does-not-wait",
+          "source": [
+            "function add(n: mut<int32>, x: int32): void { n += x; }",
+            "class C { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } }",
+            "function pick(c: mut<C>, first: boolean): mut<int32> { if (first) return c.n; return c.m; }",
+            "export function run(): int32 { let c = new C(); add(pick(c, true), c.m + 0); return c.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "c.m", "start": 289, "end": 292, "related": [{ "at": "pick(c, true)", "start": 274, "end": 287 }] }
+          ]
+        },
+        {
+          "name": "a-number-passed-by-read-is-copied",
+          "source": [
+            "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): void { this.a = x; } }",
+            "export function run(): int32 { let p = new P(); p.set(p.b); return p.a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "a-number-that-the-result-names-is-lent",
+          "source": [
+            "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): borrow<int32, x> { this.a = x; return x; } }",
+            "export function run(): int32 { let p = new P(); p.set(p.b); return p.a; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "p.b", "start": 272, "end": 275, "related": [{ "at": "p", "start": 266, "end": 267 }] }]
+        },
+        {
+          "name": "library-operation-that-reads-through-a-loan",
+          "source": [
+            "export function run(): int32 { let list: int32[] = [1, 2, 3]; list.resize(9, list[0]); return list[8]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "list[0]", "start": 77, "end": 84, "related": [{ "at": "list", "start": 62, "end": 66 }] }
+          ]
+        },
+        {
+          "name": "library-operations",
+          "source": [
+            "export function run(): int32 {",
+            "  let list: int32[] = [1, 2, 3]; list.add(list[0]); list.resize(list.count + 1, 0); list.remove(list.count - 1);",
+            "  let map = new Map<string, int32>(); map.set(\"a\", 4); map.set(\"b\", map[\"a\"] + 1); map[\"a\"] += map[\"b\"];",
+            "  return list[3] * 10 + map[\"a\"];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 19 }]
+        }
+      ]
+    },
+    {
+      "rule": "The other input can depend on a loan with a name that was there before.",
+      "cases": [
+        {
+          "name": "a-name-with-a-loan",
+          "source": [
+            "class P { a: int32; constructor() { this.a = 1; } }",
+            "class View { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function both(p: mut<P>, v: View): void { p.a = v.n; }",
+            "export function run(p: mut<P>): void { const v = new View(p.a); both(p, v); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "v", "start": 250, "end": 251, "related": [{ "at": "const v = new View(p.a);", "start": 217, "end": 241 }] }
+          ]
+        },
+        {
+          "name": "a-second-name-for-it",
+          "source": [
+            "class P { a: int32; constructor() { this.a = 1; } }",
+            "class View { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function both(p: mut<P>, v: View): void { p.a = v.n; }",
+            "export function run(p: mut<P>): void { const v = new View(p.a); const w: borrow<View> = v; both(p, w); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "w", "start": 277, "end": 278, "related": [{ "at": "const v = new View(p.a);", "start": 217, "end": 241 }] }
+          ]
+        },
+        {
+          "name": "a-name-with-a-loan-of-something-else",
+          "source": [
+            "class P { a: int32; constructor() { this.a = 1; } }",
+            "class View { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function both(p: mut<P>, v: View): void { p.a = v.n; }",
+            "export function run(p: mut<P>, q: P): void { const v = new View(q.a); const w: borrow<View> = v; both(p, w); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "other-input-loan-name-output",
+          "library": true,
+          "source": [
+            "class P {",
+            "  a: int32;",
+            "  constructor(a: int32) { this.a = a; }",
+            "}",
+            "class View {",
+            "  n: borrow<int32>;",
+            "  constructor(n: int32) { this.n = n; }",
+            "}",
+            "function both(p: mut<P>, v: View): void {",
+            "  p.a = v.n;",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let p = new P(n);",
+            "  let q = new P(n + 5);",
+            "  const v = new View(q.a);",
+            "  const w: borrow<View> = v;",
+            "  both(p, w);",
+            "  return p.a;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 8}, {"call": "run", "with": [10], "gives": 15}]
+        }
+      ]
+    }
+  ]
+}

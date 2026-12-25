@@ -1,0 +1,194 @@
+{
+  "rules": [
+    {
+      "rule": "F02 passes the caller's field location to advance",
+      "cases": [
+        {
+          "name": "tick-passes-caller-field-location",
+          "source": [
+            "export class Pixel {",
+            "    red: int32;",
+            "",
+            "    constructor(red: int32) {",
+            "        this.red = red;",
+            "    }",
+            "}",
+            "",
+            "function advance(target: mut<int32>): void {",
+            "    target += 1;",
+            "}",
+            "",
+            "export function tick(pixel: mut<Pixel>): int32 {",
+            "    advance(pixel.red);",
+            "    return pixel.red;",
+            "}",
+            "",
+            "export function checkTick(): int32[] {",
+            "    let pixel = new Pixel(41);",
+            "    const value = tick(pixel);",
+            "    return [value, pixel.red];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "checkTick", "gives": [42, 42]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "evaluate a returned receiver once and arguments from left to right",
+      "cases": [
+        {
+          "name": "evaluate-returned-receiver-once-and-arguments-left-to-right",
+          "source": [
+            "export class Pixel {",
+            "    red: int32;",
+            "",
+            "    constructor(red: int32) {",
+            "        this.red = red;",
+            "    }",
+            "}",
+            "",
+            "function advance(target: mut<int32>): void {",
+            "    target += 1;",
+            "}",
+            "",
+            "export function tick(pixel: mut<Pixel>): int32 {",
+            "    advance(pixel.red);",
+            "    return pixel.red;",
+            "}",
+            "function select(count: mut<Pixel>, target: mut<Pixel>): mut<Pixel, target> {",
+            "    count.red += 1;",
+            "    return target;",
+            "}",
+            "function next(count: mut<Pixel>): int32 {",
+            "    count.red += 1;",
+            "    return count.red;",
+            "}",
+            "function pair(left: int32, right: int32): int32 { return left * 10 + right; }",
+            "export function run(counter: mut<Pixel>, pixel: mut<Pixel>): int32 {",
+            "    advance(select(counter, pixel).red);",
+            "    return pair(next(counter), next(counter));",
+            "}",
+            "export function checkRun(): int32[] {",
+            "    let pixel = new Pixel(41);",
+            "    let counter = new Pixel(0);",
+            "    const value = run(counter, pixel);",
+            "    return [value, counter.red, pixel.red];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "checkRun", "gives": [23, 3, 42]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a write survives a later fault, with its sibling intact",
+      "cases": [
+        {
+          "name": "write-survives-later-fault-with-sibling-intact",
+          "source": [
+            "class Pair {",
+            "    red: int32; green: int32;",
+            "    constructor() { this.red = 0; this.green = 0; }",
+            "}",
+            "function fail(target: mut<int32>, by: int32): int32 {",
+            "    target += 1;",
+            "    return target / by;",
+            "}",
+            "export function run(p: mut<Pair>, n: int32): int32 { return fail(p.red, n); }",
+            "export function checkFault(): void {",
+            "    let p = new Pair();",
+            "    p.red = 41;",
+            "    p.green = -5;",
+            "    run(p, 0);",
+            "}",
+            "export function checkAfterFault(): int32[] {",
+            "    let p = new Pair();",
+            "    p.red = 41;",
+            "    p.green = -5;",
+            "    try { run(p, 0); } catch (error) {}",
+            "    return [p.red, p.green];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "checkFault", "throws": "Division by zero"},
+            {"call": "checkAfterFault", "gives": [42, -5]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Writing through a field changes the selected element and preserves similarly named fields of the holder",
+      "cases": [
+        {
+          "name": "keyed-view-written-key-names-list",
+          "library": true,
+          "source": [
+            "class Holder {",
+            "    slot: mut<int32>;",
+            "    slot_key: int32;",
+            "    slot_key1: int32;",
+            "    constructor(slot: mut<int32>, label1: int32, label2: int32) {",
+            "        this.slot = slot;",
+            "        this.slot_key = label1;",
+            "        this.slot_key1 = label2;",
+            "    }",
+            "    add(this: mut<Holder>, n: int32): void { this.slot += n; }",
+            "}",
+            "",
+            "export function run(index: uint32): string {",
+            "    let row: int32[3] = [10, 20, 30];",
+            "    let holder = new Holder(row[index], 7, 9);",
+            "    holder.add(5);",
+            "    return `${row[0]},${row[1]},${row[2]}:${holder.slot_key},${holder.slot_key1}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": "15,20,30:7,9"},
+            {"call": "run", "with": [1], "gives": "10,25,30:7,9"},
+            {"call": "run", "with": [2], "gives": "10,20,35:7,9"}
+          ]
+        },
+        {
+          "name": "keyed-view-out-of-order-fields",
+          "library": true,
+          "source": [
+            "class Holder {",
+            "    slot: mut<int32>;",
+            "    slot_key: int32;",
+            "    slot_key1: int32;",
+            "    constructor(slot: mut<int32>, label1: int32, label2: int32) {",
+            "        this.slot_key = label1;",
+            "        this.slot = slot;",
+            "        this.slot_key1 = label2;",
+            "    }",
+            "    add(this: mut<Holder>, n: int32): void { this.slot += n; }",
+            "}",
+            "",
+            "export function run(index: uint32): string {",
+            "    let row: int32[3] = [10, 20, 30];",
+            "    let holder = new Holder(row[index], 7, 9);",
+            "    holder.add(5);",
+            "    return `${row[0]},${row[1]},${row[2]}:${holder.slot_key},${holder.slot_key1}`;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": "15,20,30:7,9"},
+            {"call": "run", "with": [1], "gives": "10,25,30:7,9"},
+            {"call": "run", "with": [2], "gives": "10,20,35:7,9"}
+          ]
+        }
+      ]
+    }
+  ]
+}

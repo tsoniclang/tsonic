@@ -4,6 +4,12 @@
       "rule": "`has` and the fields that all members have",
       "cases": [
         {
+          "name": "a-value-name-cannot-stand-for-a-shape",
+          "source": "function f(x: int32): boolean { return has<x>(x); }",
+          "library": true,
+          "refused": [{"code": "BIND02", "at": "x", "start": 43, "end": 44}]
+        },
+        {
           "name": "members-with-the-fields",
           "source": [
             "class Cat { private a: int32; age: int32; constructor(age: int32) { this.a = 0; this.age = age; } }",

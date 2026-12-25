@@ -1,0 +1,218 @@
+{
+  "rules": [
+    {
+      "rule": "a parameter that is solved takes its type away before the other members are compared",
+      "cases": [
+        {
+          "name": "an-array",
+          "source": [
+            "function f<T, U>(x: T, y: T | U[]): int32 { return 1; }",
+            "export function g(x: int32[], y: int32[] | string[]): int32 { return f(x, y); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "nothing-is-left",
+          "source": [
+            "function f<T, U>(x: T, y: T | U[]): int32 { return 1; }",
+            "export function g(x: int32[], y: int32[]): int32 { return f(x, y); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "f(x, y)", "start": 114, "end": 121, "related": [{ "at": "U", "start": 14, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "a-record",
+          "source": [
+            "function f<T, U>(x: T, y: T | { v: U }): int32 { return 1; }",
+            "export function g(x: { v: int32 }, y: { v: string }): int32 { return f(x, y); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "the-union-first",
+          "source": [
+            "function f<T, U>(y: T | U[], x: T): int32 { return 1; }",
+            "export function g(x: int32[], y: int32[] | string[]): int32 { return f(y, x); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "a-parameter-with-a-union",
+          "source": [
+            "function f<T, U>(x: T, y: T | U[]): int32 { return 1; }",
+            "export function g(x: int32[] | boolean, y: int32[] | boolean | string[]): int32 { return f(x, y); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "remove-the-established-array-from-the-union",
+          "library": true,
+          "source": [
+            "function read<T, U extends ImplicitlyCopyable>(x: T, y: T | U[]): origins<U, y> {",
+            "    if (is<U[]>(y)) return y[0];",
+            "    throw new Error(\"other array\");",
+            "}",
+            "function apply(x: int32[], y: int32[] | string[]): string { return read(x, y); }",
+            "export function run(flag: boolean): string {",
+            "    const x: int32[] = [5];",
+            "    const texts: string[] = [\"text\"];",
+            "    if (flag) return apply(x, texts);",
+            "    return apply(x, x);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "text"}, {"call": "run", "with": [false], "throws": "other array"}]
+        }
+      ]
+    },
+    {
+      "rule": "a written number goes to a member only with its value and its sign",
+      "cases": [
+        {
+          "name": "outside-1",
+          "source": [
+            "function f<T>(x: T | uint8): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(256); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "outside-2",
+          "source": [
+            "function f<T>(x: uint8 | T): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(256); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "outside-3",
+          "source": [
+            "function f<T>(x: T | uint8): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(-1); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "outside-4",
+          "source": [
+            "function f<T>(x: T | int8): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(-129); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "inside-1",
+          "source": [
+            "function f<T>(x: T | uint8): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(255); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "f(255)", "start": 93, "end": 99, "related": [{ "at": "T", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "inside-2",
+          "source": [
+            "function f<T>(x: uint8 | T): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(0); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "f(0)", "start": 93, "end": 97, "related": [{ "at": "T", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "inside-3",
+          "source": [
+            "function f<T>(x: T | int8): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(-128); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "f(-128)", "start": 92, "end": 99, "related": [{ "at": "T", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "inside-4",
+          "source": [
+            "function f<T>(x: T | uint8 | int16): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f(-1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "f(-1)", "start": 101, "end": 106, "related": [{ "at": "T", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "a-fraction",
+          "source": [
+            "function f<T>(x: T | uint8): T { throw new Error(\"x\"); }",
+            "export function g(): float64 { return f(0.5); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "numbers-in-an-array",
+          "source": [
+            "function f<T>(x: (T | uint8)[]): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f([1, 256]); }"
+          ],
+          "library": true,
+          "accepted": ["g"]
+        },
+        {
+          "name": "only-small-numbers-in-an-array",
+          "source": [
+            "function f<T>(x: (T | uint8)[]): T { throw new Error(\"x\"); }",
+            "export function g(): int32 { return f([1, 255]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "f([1, 255])", "start": 97, "end": 108, "related": [{ "at": "T", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "negative-and-wide-literals-select-the-generic-arm",
+          "library": true,
+          "source": [
+            "function read<T extends ImplicitlyCopyable>(x: T | uint8): T {",
+            "    if (is<T>(x)) return x;",
+            "    throw new Error(\"byte\");",
+            "}",
+            "export function run(flag: boolean): int32 { if (flag) return read(-1); return read(256); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": -1}, {"call": "run", "with": [false], "gives": 256}]
+        }
+      ]
+    },
+    {
+      "rule": "a number without a type keeps its usual type beside other members",
+      "cases": [
+        {
+          "name": "the-usual-types",
+          "source": [
+            "function size<T extends int32 | float64>(x: T): string { return is<int32>(x) ? \"int32\" : \"float64\"; }",
+            "function g<T extends int32 | float64>(x: T | string): string { return is<string>(x) ? \"string\" : size<T>(x); }",
+            "export function run(): string { return size(1) + size(0.5) + size(-1) + g(1) + g(0.5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int32float64int32int32float64" }]
+        }
+      ]
+    }
+  ]
+}

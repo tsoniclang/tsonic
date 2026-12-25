@@ -1,0 +1,91 @@
+{
+  "rules": [
+    {
+      "rule": "a generic owned relay transfers moved and fresh noncopyable owners",
+      "cases": [
+        {
+          "name": "generic-owned-relay-transfers-moved-1",
+          "source": [
+            "class Ticket{}",
+            "        function relay<T>(value:owned<T>):T{return move(value);}",
+            "        export function main():void{",
+            "            relay<Ticket>(new Ticket());",
+            "            const item=new Ticket();",
+            "            relay<Ticket>(move(item));",
+            "        }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "generic-owned-relay-transfers-moved-2",
+          "source": "function pass<T>(value:owned<T>):T{return value;}function run():boolean{return pass(true);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY04", "at": "value", "start": 42, "end": 47, "related": [{ "at": "value:owned<T>", "start": 17, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "object-after-a-relay",
+          "source": [
+            "class Ticket{id:int32;constructor(id:int32){this.id=id;}}",
+            "function relay<T>(value:owned<T>):T{return move(value);}",
+            "export function run():int32{const item=new Ticket(7);return relay<Ticket>(new Ticket(3)).id*10+relay<Ticket>(move(item)).id;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        }
+      ]
+    },
+    {
+      "rule": "a nested owned callback keeps its instantiated input mode and rejects read or mut callables",
+      "cases": [
+        {
+          "name": "nested-owned-callback-keeps-instantiated-1",
+          "source": [
+            "function take(value:owned<int32>):void{}",
+            "        function observeRead(value:int32):void{}",
+            "        function observeMut(value:mut<int32>):void{}",
+            "        function send<T>(consume:(value:owned<T>)=>void,input:owned<T>):void{consume(move(input));}export function main():void{send<int32>(take,3);}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-owned-callback-keeps-instantiated-2",
+          "source": [
+            "function take(value:owned<int32>):void{}",
+            "        function observeRead(value:int32):void{}",
+            "        function observeMut(value:mut<int32>):void{}",
+            "        function send<T>(consume:(value:owned<T>)=>void,input:owned<T>):void{consume(move(input));}export function main():void{send<int32>(observeRead,3);}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "observeRead", "start": 282, "end": 293, "related": [{ "at": "consume:(value:owned<T>)=>void", "start": 168, "end": 198 }] }
+          ]
+        },
+        {
+          "name": "nested-owned-callback-keeps-instantiated-3",
+          "source": [
+            "function take(value:owned<int32>):void{}",
+            "        function observeRead(value:int32):void{}",
+            "        function observeMut(value:mut<int32>):void{}",
+            "        function send<T>(consume:(value:owned<T>)=>void,input:owned<T>):void{consume(move(input));}export function main():void{send<int32>(observeMut,3);}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "observeMut", "start": 282, "end": 292, "related": [{ "at": "consume:(value:owned<T>)=>void", "start": 168, "end": 198 }] }
+          ]
+        },
+        {
+          "name": "an-instantiated-callable-takes-the-packet",
+          "library": true,
+          "source": [
+            "class Token { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function take(value: owned<Token>): int32 { return value.n; }",
+            "function send<T>(read: (v: owned<T>) => int32, item: owned<T>): int32 { return read(move(item)); }",
+            "export function run(): int32 { return send<Token>(take, new Token(7)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    }
+  ]
+}

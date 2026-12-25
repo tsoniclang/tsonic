@@ -1,0 +1,383 @@
+{
+  "rules": [
+    {
+      "rule": "a guard belongs to its using",
+      "cases": [
+        {
+          "name": "guard-belongs-using-1",
+          "source": [
+            "function f(m: Mutex<int32>): void { using a = m.lock(); const b = a; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCK01", "at": "a", "start": 66, "end": 67, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
+        },
+        {
+          "name": "guard-belongs-using-2",
+          "source": [
+            "function see(n: int32): int32 { return n; }",
+            "function f(m: Mutex<int32>): void { using a = m.lock(); a.value = 2; see(a.value); a.value += 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-3",
+          "source": [
+            "function f(): void { const m = new Mutex<int32>(1); using a = m.lock(); eatM(move(m)); }",
+            "function eatM(m: owned<Mutex<int32>>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "m", "start": 82, "end": 83, "related": [{ "at": "using a = m.lock();", "start": 52, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-4",
+          "source": [
+            "function f(): void { let m = new Mutex<int32>(1); using a = m.lock(); m = new Mutex<int32>(2); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "m", "start": 70, "end": 71, "related": [{ "at": "using a = m.lock();", "start": 50, "end": 69 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-5",
+          "source": [
+            "function f(m: Mutex<int32>, q: boolean): void { if (q) { using a = m.lock(); } using b = m.lock(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-6",
+          "source": [
+            "class M { a: Mutex<int32>; b: Mutex<int32>; constructor() { this.a = new Mutex<int32>(1); this.b = new Mutex<int32>(1); } }",
+            "function f(m: M): void { using a = m.a.lock(); using b = m.b.lock(); using c = m.a.lock(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK02", "at": "using c = m.a.lock();", "start": 193, "end": 214, "related": [{ "at": "using a = m.a.lock();", "start": 149, "end": 170 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-7",
+          "source": [
+            "function f(m: Mutex<int32>): void { using a = m; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK01", "at": "m", "start": 46, "end": 47, "related": [{ "at": "using a = m;", "start": 36, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-8",
+          "source": [
+            "function f(m: Mutex<int32>): void { using a = 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK01", "at": "1", "start": 46, "end": 47, "related": [{ "at": "using a = 1;", "start": 36, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-9",
+          "source": [
+            "function f(m: Mutex<int32>): void { m.lock(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 36, "end": 44, "related": [] }]
+        },
+        {
+          "name": "guard-belongs-using-10",
+          "source": [
+            "function see(n: int32): int32 { return n; }",
+            "function f(m: Mutex<int32>): void { using a = (m.lock()); see(m.lock().value); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 106, "end": 114, "related": [] }]
+        },
+        {
+          "name": "guard-belongs-using-11",
+          "source": [
+            "function see(n: int32): int32 { return n; }",
+            "function f(m: Mutex<int32 | null>): void { using a = m.lock(); if (a.value !== null) see(a.value); note(); }",
+            "function note(): void {}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-12",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function eatP(p: owned<P>): void {}",
+            "function f(m: Mutex<P>): void { using a = m.lock(); eatP(move(a.value)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "a.value", "start": 180, "end": 187, "related": [{ "at": "move", "start": 175, "end": 179 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-13",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function eatP(p: owned<P>): void {}",
+            "function f(m: Shared<P>): void { eatP(move(m.value)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "m.value", "start": 161, "end": 168, "related": [{ "at": "move", "start": 156, "end": 160 }] }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-14",
+          "source": [
+            "function f(m: Mutex<int32>): void { const k = (): void => { using a = m.lock(); }; using b = m.lock(); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-15",
+          "source": [
+            "function f(m: Mutex<int32>): void { while (ask()) { using a = m.lock(); } }",
+            "function ask(): boolean { return true; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "guard-released-on-return",
+          "library": true,
+          "source": [
+            "function change(m: Mutex<int32>): int32 { using g = m.lock(); g.value += 2; return g.value; }",
+            "export function run(): int32 { const m = new Mutex<int32>(3); return change(m) * 10 + change(m); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 57}]
+        }
+      ]
+    },
+    {
+      "rule": "storage that is shared has nothing to finish and lends nothing",
+      "cases": [
+        {
+          "name": "storage-shared-nothing-finish-lends-1",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function f(): void { const k = new K(); const s = new Shared<K>(move(k)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "new Shared<K>(move(k))", "start": 99, "end": 121, "related": [{ "at": "K", "start": 6, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-2",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function f(s: Shared<K>): void { }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-3",
+          "source": [
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function f(x: int32): void { const s = new Shared<V>(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 167, "end": 178, "related": [{ "at": "x: int32", "start": 125, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-4",
+          "source": [
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function f<T>(x: owned<T>): Shared<T> { return new Shared<T>(move(x)); }",
+            "function g(x: int32): void { f<V>(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 221, "end": 232, "related": [{ "at": "x: int32", "start": 198, "end": 206 }] }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-5",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function f<T>(x: owned<T>): Shared<T> { return new Shared<T>(move(x)); }",
+            "function g(): void { f<K>(new K()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "new Shared<T>(move(x))", "start": 96, "end": 118, "related": [{ "at": "K", "start": 6, "end": 7 }, { "at": "f<K>(new K())", "start": 143, "end": 156 }] }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-6",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function see(n: int32): int32 { return n; }",
+            "function f(s: Shared<P>): void { const w = s.weak(); const u = w.upgrade(); if (u !== null) see(u.value.n); const c = copy(s); const d = copy(w); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-7",
+          "source": [
+            "function f(a: Atomic<int32>): void { a.store(a.load() + 1); a.store(); a.load(1); const l = a.load; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL02", "at": "a.store()", "start": 60, "end": 69, "related": [{ "at": "a.store", "start": 60, "end": 67 }] },
+            { "code": "CALL02", "at": "a.load(1)", "start": 71, "end": 80, "related": [{ "at": "a.load", "start": 71, "end": 77 }] },
+            { "code": "BODY05", "at": "load", "start": 94, "end": 98, "related": [] }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-8",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(a: Atomic<int32>, s: Shared<P>): void { a.value; s.weak; s.value.n = 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD04", "at": "value", "start": 135, "end": 140, "related": [] },
+            { "code": "BODY05", "at": "weak", "start": 144, "end": 148, "related": [] },
+            { "code": "FIELD06", "at": "s.value.n", "start": 150, "end": 159, "related": [{ "at": "n", "start": 10, "end": 11 }] }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-9",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(a: Weak<P>): void { new Weak<P>(); new Task<int32>(); new Shared<P, P>(new P(1)); new Shared<P>(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND04", "at": "Weak", "start": 117, "end": 121, "spelling": "Weak" },
+            { "code": "BIND04", "at": "Task", "start": 132, "end": 136, "spelling": "Task" },
+            { "code": "SIG03", "at": "Shared<P, P>", "start": 151, "end": 163, "expected": 1, "actual": 2 },
+            { "code": "CALL02", "at": "new Shared<P>()", "start": 175, "end": 190, "related": [{ "at": "Shared<P>", "start": 179, "end": 188 }], "expected": 1, "actual": 0 }
+          ]
+        },
+        {
+          "name": "upgrade-from-shared-storage",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    const value = new Shared<int32>(17);",
+            "    const weak = value.weak();",
+            "    const held = weak.upgrade();",
+            "    if (held === null) return 0;",
+            "    return held.value + value.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 34}]
+        }
+      ]
+    },
+    {
+      "rule": "what a test says about a payload",
+      "cases": [
+        {
+          "name": "what-test-says-about-payload-1",
+          "source": [
+            "function f(m: Mutex<int32 | null>): int32 { using g = m.lock(); if (g.value !== null) { return g.value; } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-2",
+          "source": [
+            "@reference class Q { v: int32 | null; constructor() { this.v = null; } }",
+            "function f(q: mut<Q>): int32 { q.v = 3; const n: int32 = q.v; return n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-3",
+          "source": [
+            "class Q { v: int32 | null; constructor() { this.v = null; } }",
+            "function f(q: mut<Q>): int32 { q.v = 3; const n: int32 = q.v; return n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-4",
+          "source": [
+            "@reference class Q { v: int32 | null; constructor() { this.v = null; } }",
+            "function f(q: mut<Q>): int32 { if (q.v !== null) { return q.v; } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-5",
+          "source": [
+            "class Q { v: int32 | null; constructor() { this.v = null; } }",
+            "function f(m: Mutex<Q>): int32 { using g = m.lock(); g.value.v = 3; const n: int32 = g.value.v; return n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-6",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(s: Shared<P | null>): int32 { if (s.value !== null) { return s.value.n; } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-7",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(m: Mutex<P | null>): void { using g = m.lock(); if (g.value !== null) { g.value.n = 3; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-8",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(m: Mutex<P | null>): int32 { using g = m.lock(); if (g.value !== null) { g.value = null; return g.value.n; } return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD04", "at": "n", "start": 197, "end": 198, "related": [] }]
+        },
+        {
+          "name": "what-test-says-about-payload-9",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(s: Shared<P>): void { const k = (): Shared<P> => copy(s); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "narrow-a-locked-payload",
+          "library": true,
+          "source": [
+            "function read(m: Mutex<int32 | null>): int32 { using g = m.lock(); if (g.value !== null) return g.value; return 1; }",
+            "export function run(): int32 { return read(new Mutex<int32 | null>(7)) * 10 + read(new Mutex<int32 | null>(null)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 71}]
+        }
+      ]
+    }
+  ]
+}

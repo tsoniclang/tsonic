@@ -1,0 +1,406 @@
+{
+  "rules": [
+    {
+      "rule": "the error of a release reaches the caller from every place",
+      "cases": [
+        {
+          "name": "behind-a-loan-in-a-field",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "class View { all: mut<Hook[]>; constructor(all: mut<Hook[]>) { this.all = all; } }",
+            "function empty(v: mut<View>): void { v.all.clear(); }",
+            "export function cleared(): int32 { const log = new Shared<Log>(new Log()); let a: Hook[] = [new Hook(true)]; let v = new View(a); try { const k = new K(copy(log)); empty(v); } catch (e) { return log.value.n.load() + 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["cleared"],
+          "calls": [{ "call": "cleared", "with": [], "gives": 11 }]
+        },
+        {
+          "name": "open-type",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class K { log: Shared<Log>; constructor(log: owned<Shared<Log>>) { this.log = move(log); } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() + 10); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "function empty<T>(x: mut<T[]>): void { x.clear(); }",
+            "function further<T>(x: mut<T[]>): void { empty(x); }",
+            "export function dropped(): int32 { const log = new Shared<Log>(new Log()); let a: Hook[] = [new Hook(true)]; try { const k = new K(copy(log)); empty(a); } catch (e) { return log.value.n.load() + 1; } return 0; }",
+            "export function over(): int32 { const log = new Shared<Log>(new Log()); let a: Hook[] = [new Hook(true)]; try { const k = new K(copy(log)); further(a); } catch (e) { return log.value.n.load() + (a.count === 0 ? 1 : 0); } return 0; }",
+            "export function plain(): int32 { let a: int32[] = [1]; further(a); return a.count === 0 ? 5 : 6; }"
+          ],
+          "library": true,
+          "accepted": ["dropped", "over", "plain"],
+          "calls": [
+            { "call": "dropped", "with": [], "gives": 11 },
+            { "call": "over", "with": [], "gives": 11 },
+            { "call": "plain", "with": [], "gives": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup method whose own release fails runs once, and the rest is released",
+      "cases": [
+        {
+          "name": "hook-with-parts",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class Count { log: Shared<Log>; add: int32; constructor(log: owned<Shared<Log>>, add: int32) { this.log = move(log); this.add = add; } @drop end(this: mut<Count>): void { this.log.value.n.store(this.log.value.n.load() * 10 + this.add); const t = start(); } }",
+            "class Outer { log: Shared<Log>; a: Count; b: Count; constructor(log: owned<Shared<Log>>, a: owned<Count>, b: owned<Count>) { this.log = move(log); this.a = move(a); this.b = move(b); } @drop end(this: mut<Outer>): void { this.log.value.n.store(this.log.value.n.load() * 10 + 1); const t = start(); } }",
+            "export function parts(): int32 { const log = new Shared<Log>(new Log()); try { const o = new Outer(copy(log), new Count(copy(log), 2), new Count(copy(log), 3)); } catch (e) { } return log.value.n.load(); }",
+            "export function scope(): int32 { const log = new Shared<Log>(new Log()); try { const a = new Count(copy(log), 1); const b = new Count(copy(log), 2); } catch (e) { } return log.value.n.load(); }",
+            "export function elements(): int32 { const log = new Shared<Log>(new Log()); let a: Count[] = [new Count(copy(log), 1), new Count(copy(log), 2), new Count(copy(log), 3)]; try { a.clear(); } catch (e) { } return log.value.n.load() * 10 + (a.count === 0 ? 0 : 1); }"
+          ],
+          "library": true,
+          "accepted": ["parts", "scope", "elements"],
+          "calls": [
+            { "call": "parts", "with": [], "gives": 132 },
+            { "call": "scope", "with": [], "gives": 21 },
+            { "call": "elements", "with": [], "gives": 3210 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "if several releases fail, the last error arrives",
+      "cases": [
+        {
+          "name": "last-error",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function fail(text: owned<string>): Task<void> { try { await none(); } finally { throw new Error(text); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class Part { log: Shared<Log>; name: string; constructor(log: owned<Shared<Log>>, name: owned<string>) { this.log = move(log); this.name = move(name); } @drop end(this: mut<Part>): void { this.log.value.n.store(this.log.value.n.load() * 10 + 1); const t = fail(copy(this.name)); } }",
+            "class Whole { log: Shared<Log>; a: Part; b: Part; constructor(log: owned<Shared<Log>>, a: owned<Part>, b: owned<Part>) { this.log = move(log); this.a = move(a); this.b = move(b); } @drop end(this: mut<Whole>): void { this.log.value.n.store(this.log.value.n.load() * 10 + 2); const t = fail(\"whole\"); } }",
+            "export function elements(): string { const log = new Shared<Log>(new Log()); let a: Part[] = [new Part(copy(log), \"a\"), new Part(copy(log), \"b\"), new Part(copy(log), \"c\")]; try { a.clear(); } catch (e) { return `${e.message} ${log.value.n.load()} ${a.count === 0}`; } return \"\"; }",
+            "export function replaced(): string { const log = new Shared<Log>(new Log()); let w: Whole | null = new Whole(copy(log), new Part(copy(log), \"a\"), new Part(copy(log), \"b\")); try { w = null; } catch (e) { return `${e.message} ${log.value.n.load()} ${w === null}`; } return \"\"; }",
+            "export function scope(): string { const log = new Shared<Log>(new Log()); try { const a = new Part(copy(log), \"a\"); const b = new Part(copy(log), \"b\"); throw new Error(\"body\"); } catch (e) { return `${e.message} ${log.value.n.load()}`; } }"
+          ],
+          "library": true,
+          "accepted": ["elements", "replaced", "scope"],
+          "calls": [
+            { "call": "elements", "with": [], "gives": "a 111 true" },
+            { "call": "replaced", "with": [], "gives": "a 211 true" },
+            { "call": "scope", "with": [], "gives": "a 11" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the new value is stored if the release of the old one fails",
+      "cases": [
+        {
+          "name": "hooks-read-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class V { bad: boolean; n: int32; constructor(bad: boolean, n: int32) { this.bad = bad; this.n = n; } @drop end(this: mut<V>): void { if (this.bad) { const t = start(); } } }",
+            "class Box { f: V; constructor(f: owned<V>) { this.f = move(f); } }",
+            "class Maybe { f: V | null; constructor(f: owned<V>) { this.f = move(f); } }",
+            "function change(x: mut<V>): void { x = new V(false, 2); }",
+            "export function variable(): int32 { let v = new V(true, 1); try { v = new V(false, 2); } catch (e) { return v.n * 10; } return v.n; }",
+            "export function field(): int32 { let b = new Box(new V(true, 1)); try { b.f = new V(false, 2); } catch (e) { return b.f.n * 10; } return b.f.n; }",
+            "export function element(): int32 { let a: V[] = [new V(true, 1), new V(false, 5)]; try { a[0] = new V(false, 2); } catch (e) { return a[0].n * 10 + (a.count === 2 ? 2 : 0); } return a[0].n; }",
+            "export function value(): int32 { let m = new Map<int32, V>(); m.set(1, new V(true, 1)); try { m.set(1, new V(false, 2)); } catch (e) { return m[1].n * 10 + (m.count === 1 ? 1 : 0); } return 0; }",
+            "export function nothing(): int32 { let b = new Maybe(new V(true, 1)); try { b.f = null; } catch (e) { return b.f === null ? 20 : 10; } return 0; }",
+            "export function throughLoan(): int32 { let v = new V(true, 1); try { change(v); } catch (e) { return v.n * 10; } return v.n; }",
+            "export function finalizer(): int32 { let v = new V(true, 1); let n: int32 = 0; try { try { v = new V(false, 2); } finally { n = v.n; } } catch (e) { return n * 10 + v.n; } return 0; }",
+            "export function round(): int32 { let v = new V(true, 1); let n: int32 = 0; for (let i: int32 = 2; i < 5; i += 1) { try { v = new V(true, i); } catch (e) { n = n * 10 + v.n; } } try { v = new V(false, 9); } catch (e) { } return n; }"
+          ],
+          "library": true,
+          "accepted": ["variable", "field", "element", "value", "nothing", "throughLoan", "finalizer", "round"],
+          "calls": [
+            { "call": "variable", "with": [], "gives": 20 },
+            { "call": "field", "with": [], "gives": 20 },
+            { "call": "element", "with": [], "gives": 22 },
+            { "call": "value", "with": [], "gives": 21 },
+            { "call": "nothing", "with": [], "gives": 20 },
+            { "call": "throughLoan", "with": [], "gives": 20 },
+            { "call": "finalizer", "with": [], "gives": 22 },
+            { "call": "round", "with": [], "gives": 234 }
+          ]
+        },
+        {
+          "name": "tasks-read-in-the-handler",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class V { items: Task<void>[]; n: int32; constructor(bad: boolean, n: int32) { this.items = bad ? [start()] : []; this.n = n; } }",
+            "class Box { f: V; constructor(f: owned<V>) { this.f = move(f); } }",
+            "class Maybe { f: V | null; constructor(f: owned<V>) { this.f = move(f); } }",
+            "function change(x: mut<V>): void { x = new V(false, 2); }",
+            "export function variable(): int32 { let v = new V(true, 1); try { v = new V(false, 2); } catch (e) { return v.n * 10; } return v.n; }",
+            "export function field(): int32 { let b = new Box(new V(true, 1)); try { b.f = new V(false, 2); } catch (e) { return b.f.n * 10; } return b.f.n; }",
+            "export function element(): int32 { let a: V[] = [new V(true, 1), new V(false, 5)]; try { a[0] = new V(false, 2); } catch (e) { return a[0].n * 10 + (a.count === 2 ? 2 : 0); } return a[0].n; }",
+            "export function value(): int32 { let m = new Map<int32, V>(); m.set(1, new V(true, 1)); try { m.set(1, new V(false, 2)); } catch (e) { return m[1].n * 10 + (m.count === 1 ? 1 : 0); } return 0; }",
+            "export function nothing(): int32 { let b = new Maybe(new V(true, 1)); try { b.f = null; } catch (e) { return b.f === null ? 20 : 10; } return 0; }",
+            "export function throughLoan(): int32 { let v = new V(true, 1); try { change(v); } catch (e) { return v.n * 10; } return v.n; }",
+            "export function finalizer(): int32 { let v = new V(true, 1); let n: int32 = 0; try { try { v = new V(false, 2); } finally { n = v.n; } } catch (e) { return n * 10 + v.n; } return 0; }",
+            "export function round(): int32 { let v = new V(true, 1); let n: int32 = 0; for (let i: int32 = 2; i < 5; i += 1) { try { v = new V(true, i); } catch (e) { n = n * 10 + v.n; } } try { v = new V(false, 9); } catch (e) { } return n; }"
+          ],
+          "library": true,
+          "accepted": ["variable", "field", "element", "value", "nothing", "throughLoan", "finalizer", "round"],
+          "calls": [
+            { "call": "variable", "with": [], "gives": 20 },
+            { "call": "field", "with": [], "gives": 20 },
+            { "call": "element", "with": [], "gives": 22 },
+            { "call": "value", "with": [], "gives": 21 },
+            { "call": "nothing", "with": [], "gives": 20 },
+            { "call": "throughLoan", "with": [], "gives": 20 },
+            { "call": "finalizer", "with": [], "gives": 22 },
+            { "call": "round", "with": [], "gives": 234 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what has to be finished cannot be left by the error of such a release",
+      "cases": [
+        {
+          "name": "elements-behind-a-loan",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "class Ticket { constructor() { } @finish end(this: owned<Ticket>): void { } }",
+            "function op(x: mut<(Hook | null)[]>): void { x.clear(); }",
+            "export function run(): void { let a: (Hook | null)[] = [new Hook(true)]; const t = new Ticket(); op(a); move(t).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "op(a)",
+              "start": 515,
+              "end": 520,
+              "related": [{ "at": "const t = new Ticket();", "start": 491, "end": 514 }]
+            }
+          ]
+        },
+        {
+          "name": "value-behind-a-loan",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "class Ticket { constructor() { } @finish end(this: owned<Ticket>): void { } }",
+            "function op(x: mut<(Hook | null)[]>): void { x[0] = null; }",
+            "export function run(): void { let a: (Hook | null)[] = [new Hook(true)]; const t = new Ticket(); op(a); move(t).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "op(a)",
+              "start": 517,
+              "end": 522,
+              "related": [{ "at": "const t = new Ticket();", "start": 493, "end": 516 }]
+            }
+          ]
+        },
+        {
+          "name": "value-that-is-passed-on",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "class Ticket { constructor() { } @finish end(this: owned<Ticket>): void { } }",
+            "class Box { h: Hook; constructor(h: owned<Hook>) { this.h = move(h); } } function same(h: owned<Hook>): Hook { return move(h); }",
+            "export function run(): int32 { let a: (Hook | null)[] = [new Hook(false)]; const t = new Ticket(); const b = new Box(same(new Hook(false))); move(t).end(); return 1; }  function more(t: owned<Ticket>): int32 {  move(t).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "error-that-is-caught",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "class Ticket { constructor() { } @finish end(this: owned<Ticket>): void { } }",
+            "function op(x: mut<(Hook | null)[]>): void { try { x.clear(); } catch (e) { } }",
+            "export function run(): int32 { let a: (Hook | null)[] = [new Hook(false)]; const t = new Ticket(); op(a); move(t).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "value-that-is-only-read",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Hook { bad: boolean; constructor(bad: boolean) { this.bad = bad; } @drop end(this: mut<Hook>): void { if (this.bad) { const t = start(); } } }",
+            "class Ticket { constructor() { } @finish end(this: owned<Ticket>): void { } }",
+            "function op(x: (Hook | null)[]): boolean { return x.count === 1; }",
+            "export function run(): int32 { let a: (Hook | null)[] = [new Hook(false)]; const t = new Ticket(); op(a); move(t).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "a result that waits is released once, in its own scope",
+      "cases": [
+        {
+          "name": "a-return-two-scopes-deeper",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class K { log: Shared<Log>; d: int32; constructor(log: Shared<Log>, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() * 10 + this.d); } }",
+            "function f(log: Shared<Log>, b: boolean): K { if (b) { { const a = start(); return new K(log, 1); } } return new K(log, 2); }",
+            "export function run(b: boolean): int32 { const log = new Shared<Log>(new Log()); try { const k = f(log, b); } catch { return log.value.n.load(); } return log.value.n.load() + 1000; }"
+          ],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 1002 }],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the end of an arrow releases what it owns and not what is lent to it",
+      "cases": [
+        {
+          "name": "arrow-with-a-lent-value",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class K { constructor() {} look(): void {} @drop close(this: mut<K>): void { const t = start(); } }",
+            "export function run(r: owned<R>, k: K): void { { const f = () => { k.look(); }; f(); } move(r).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "arrow-that-owns-the-value",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class K { constructor() {} look(): void {} @drop close(this: mut<K>): void { const t = start(); } }",
+            "export function run(r: owned<R>, k: owned<K>): void { { const f = move(() => { k.look(); }); f(); } move(r).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 397, "end": 398, "related": [{ "at": "r: owned<R>", "start": 319, "end": 330 }] }
+          ]
+        },
+        {
+          "name": "close-the-captured-owner-before-the-lent-value",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class Item {",
+            "    log: Shared<Log>;",
+            "    id: int32;",
+            "    constructor(log: Shared<Log>, id: int32) { this.log = copy(log); this.id = id; }",
+            "    @drop close(this: mut<Item>): void { this.log.value.add(this.id); }",
+            "}",
+            "function read(item: Item): int32 {",
+            "    const log = copy(item.log);",
+            "    {",
+            "        const held = new Item(log, 1);",
+            "        const observe = () => item.id;",
+            "        const readHeld = move(() => held.id);",
+            "        if (readHeld() + observe() !== 3) return 0;",
+            "    }",
+            "    return log.value.n.load();",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    let between: int32 = 0;",
+            "    { const lent = new Item(log, 2); between = read(lent); }",
+            "    return 100 * between + log.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 112}]
+        }
+      ]
+    },
+    {
+      "rule": "the caller has put a function into an input before the body stores another one",
+      "cases": [
+        {
+          "name": "input-that-is-replaced",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "function swap(g: owned<() => void>): void { g = () => {}; }",
+            "export function run(g: owned<() => void>): void { const t = new Ticket(); swap(move(g)); move(t).end(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "swap(move(g))", "start": 210, "end": 223, "related": [{ "at": "const t = new Ticket();", "start": 186, "end": 209 }] }]
+        },
+        {
+          "name": "function-of-an-arrow-that-is-replaced",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "export function run(g: owned<() => void>): void { let swap = move(() => { const t = new Ticket(); g = () => {}; move(t).end(); }); swap(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "g = () => {}", "start": 174, "end": 186, "related": [{ "at": "const t = new Ticket();", "start": 150, "end": 173 }] }]
+        },
+        {
+          "name": "variable-that-gets-one-function",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "export function run(c: boolean): int32 { const t = new Ticket(); { let g: () => int32; if (c) g = () => 1; else return end(move(t), 2); } move(t).end(); return 1; }",
+            "function end(t: owned<Ticket>, n: int32): int32 { move(t).end(); return n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "replace-and-release-the-function-supplied-by-the-caller",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "}",
+            "class Ticket {",
+            "    log: Shared<Log>;",
+            "    constructor(log: Shared<Log>) { this.log = copy(log); }",
+            "    read(): int32 { return this.log.value.n.load() + 2; }",
+            "    @drop end(this: mut<Ticket>): void { this.log.value.n.store(this.log.value.n.load() + 1); }",
+            "}",
+            "function swap(g: owned<() => int32>, log: Shared<Log>): int32 {",
+            "    const before = g();",
+            "    g = () => 7;",
+            "    return 100 * before + 10 * log.value.n.load() + g();",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    const t = new Ticket(log);",
+            "    return swap(move(() => t.read()), log);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 217}]
+        }
+      ]
+    }
+  ]
+}

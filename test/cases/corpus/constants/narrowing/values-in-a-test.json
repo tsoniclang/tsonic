@@ -1,0 +1,331 @@
+{
+  "rules": [
+    {
+      "rule": "A type argument whose parameter needs a value is checked, also if only a dropped question or a search has met what needs it.",
+      "cases": [
+        {
+          "name": "test-of-another-type",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 148, "end": 155 }
+          ]
+        },
+        {
+          "name": "test-of-another-type-right",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<int32> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["a", "run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "test-in-a-generic-function",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function id<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function z<T>(): uint32 { return comptime(id<3>()) === 3 ? 1 : 2; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 280, "end": 287 }
+          ]
+        },
+        {
+          "name": "test-in-a-generic-function-right",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function id<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function z<T>(): uint32 { return comptime(id<3>()) === 3 ? 1 : 2; }",
+            "export function a(c: D<int32> | null): uint32 { return 1; }"
+          ],
+          "library": true,
+          "accepted": ["a"]
+        },
+        {
+          "name": "search-for-requests",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function one(): uint32 { return 1; }",
+            "function id<N extends comptime<uint32>>(): uint32 { return comptime(one() + N); }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return id<3>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 267, "end": 274 }
+          ]
+        },
+        {
+          "name": "search-for-requests-right",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function one(): uint32 { return 1; }",
+            "function id<N extends comptime<uint32>>(): uint32 { return comptime(one() + N); }",
+            "export function a(c: D<int32> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return id<3>(); }"
+          ],
+          "library": true,
+          "accepted": ["a", "run"]
+        },
+        {
+          "name": "search-for-code",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function made<T>(): uint32 { return code<() => uint32>({ text: \"() => 1\", types: [] })(); }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return made<int32>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 240, "end": 247 }
+          ]
+        },
+        {
+          "name": "search-for-code-right",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function made<T>(): uint32 { return code<() => uint32>({ text: \"() => 1\", types: [] })(); }",
+            "export function a(c: D<int32> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return made<int32>(); }"
+          ],
+          "library": true,
+          "accepted": ["a", "run"]
+        },
+        {
+          "name": "element-of-an-array",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T[] = []; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG01", "at": "D<void>", "start": 141, "end": 148 }
+          ]
+        },
+        {
+          "name": "element-of-an-array-right",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T[] = []; return 1; }",
+            "export function a(c: D<int32> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["a", "run"]
+        },
+        {
+          "name": "field-of-a-record",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: { value: T } | null = null; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG01", "at": "D<void>", "start": 159, "end": 166 }
+          ]
+        },
+        {
+          "name": "field-of-a-record-right",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: { value: T } | null = null; return 1; }",
+            "export function a(c: D<int32> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["a", "run"]
+        }
+      ]
+    },
+    {
+      "rule": "Such a finding is there once for each cause, also beside other findings.",
+      "cases": [
+        {
+          "name": "two-causes",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "class E<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<void> | null, e: E<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 211, "end": 218 },
+            { "code": "SIG02", "at": "E<void>", "start": 230, "end": 237 }
+          ]
+        },
+        {
+          "name": "two-tests",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { return comptime(new D<uint32>().m()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 148, "end": 155 }
+          ]
+        },
+        {
+          "name": "needed-value-after-a-test",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { const m = comptime(new D<uint32>().m()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 211, "end": 218 }
+          ]
+        },
+        {
+          "name": "wrong-body-after-a-test",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { return true; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 148, "end": 155 },
+            { "code": "BODY02", "expected": "UInt32", "actual": "Boolean", "at": "true", "start": 311, "end": 315, "related": [{ "at": "uint32", "start": 295, "end": 301 }] }
+          ]
+        },
+        {
+          "name": "wrong-header-and-a-test",
+          "source": [
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }",
+            "export function then(x: Missing): uint32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "D<void>", "start": 148, "end": 155 },
+            { "code": "BIND02", "spelling": "Missing", "at": "Missing", "start": 295, "end": 302 }
+          ]
+        },
+        {
+          "name": "with-the-storage-of-a-type",
+          "source": [
+            "type Id<T> = T;",
+            "class Self<F extends typefn<1>> { data: F<Self<F>> | null; n: uint32; constructor() { this.data = null; this.n = 1; } }",
+            "class D<V> { constructor() {} m(): uint32 { return g<V>(); } }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function a(c: D<void> | null): uint32 { return 1; }",
+            "function t(): uint32 { const l = new Self<Id>(); return l.n + new D<int32>().m(); }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] },
+            { "code": "SIG02", "at": "D<void>", "start": 284, "end": 291 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A call with such an argument has the finding, and the calls in it do not.",
+      "cases": [
+        {
+          "name": "call-in-a-test",
+          "source": [
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function h<T>(): uint32 { return g<T>(); }",
+            "function t(): uint32 { return h<void>(); }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "h<void>()", "start": 137, "end": 146 }
+          ]
+        },
+        {
+          "name": "call-in-a-test-right",
+          "source": [
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function h<T>(): uint32 { return g<T>(); }",
+            "function t(): uint32 { return h<int32>(); }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "call-in-a-request",
+          "source": [
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function h<T>(): uint32 { return g<T>(); }",
+            "function t(): uint32 { return h<void>(); }",
+            "export function run(): uint32 { return comptime(t()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "h<void>()", "start": 137, "end": 146 }
+          ]
+        },
+        {
+          "name": "call-in-a-test-and-a-wrong-body",
+          "source": [
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "function h<T>(): uint32 { return g<T>(); }",
+            "function t(): uint32 { return h<void>(); }",
+            "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }",
+            "export function then(): uint32 { return true; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "h<void>()", "start": 137, "end": 146 },
+            { "code": "BODY02", "expected": "UInt32", "actual": "Boolean", "at": "true", "start": 260, "end": 264, "related": [{ "at": "uint32", "start": 244, "end": 250 }] }
+          ]
+        },
+        {
+          "name": "call-before-the-function-and-a-wrong-body",
+          "source": [
+            "function t(): uint32 { return h<void>(); }",
+            "function h<T>(): uint32 { return g<T>(); }",
+            "function g<T>(): uint32 { const x: T | null = null; return 1; }",
+            "export function run(): uint32 { return comptime(t()); }",
+            "export function then(): uint32 { return true; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG02", "at": "h<void>()", "start": 30, "end": 39 },
+            { "code": "BODY02", "expected": "UInt32", "actual": "Boolean", "at": "true", "start": 246, "end": 250, "related": [{ "at": "uint32", "start": 230, "end": 236 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -22,7 +22,9 @@ For a new decision of the design this means:
 
 ## Second condition: the tools of the platform build
 
-A backend gives ordinary sources or modules of its platform. The tools of the platform build, bundle and publish them, and connect them with everything else: packages, frameworks, other languages. We do nothing for that integration. Who needs a package writes a small wrapper for it, a module with a [native file](lld/13-modules.md#4-the-file-of-a-module).
+A backend gives ordinary sources or modules of its platform. The tools of the platform build, bundle and publish them. A program can import an installed package directly. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
+
+This is no promise about any particular package or what its code does while loading or running ([part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements)). On JavaScript the reader handles installed npm packages. Names beginning with `node:` always refer to a Tsonic library, normally `@tsonic/node-js`.
 
 ## 1. Stages
 
@@ -59,7 +61,7 @@ Two things make the driver go through the stages again. Each has one way, and bo
 
 This is the structure that the code has. The low-level design of each part lists the files of its folders. A folder or a file is added, moved or renamed in the design first and then in the code. A file that is planned is marked as not written yet. A test compares the lists with the disk.
 
-Imports go only to folders further up in this list. No cycles between files either. test/architecture checks both.
+Each layer owns a stage or a shared representation. Its [modules](lld/README.md#compiler-modules) own the decisions within it. Imports between layers go only to earlier layers. Imports between modules follow the map. Neither modules nor files can form a cycle. `test/architecture` checks both orders.
 
 | Folder | Owns | Files, by |
 | --- | --- | --- |
@@ -187,7 +189,7 @@ The plan lists every owner that ends, also one without a cleanup method, and mar
 
 Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
 
-Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/walk`) defines execution order. Nothing else does.
+Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/bodies/walk`) defines execution order. Nothing else does.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
@@ -228,19 +230,19 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 
 The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
 
-The sketch shows three of the functions. The interface in `verify/rule` also has those for an edge that waits for a finalizer, for a result that is given up or lost, and for what a round of a loop has recorded. [Part 8](lld/08-failure.md) says when they are called.
+The sketch shows three of the functions. The interface in `verify/effects/rule` also has those for an edge that waits for a finalizer, for a result that is given up or lost, and for what a round of a loop has recorded. [Part 8](lld/08-failure.md) says when they are called.
 
 One driver, `Forward`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. What lives across a suspension is found at its use, so no walk goes against control. The drivers know control; the rules do not.
 
 | Owner | Decides | Codes |
 | --- | --- | --- |
-| `verify/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
-| `verify/loans`, a rule, with `verify/retention` and `verify/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
-| `verify/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
-| `verify/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
-| `verify/unfinished`, `verify/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
-| `verify/threads` | what may cross threads | SEND01 |
-| `program/groups` | whether a cleanup method lets an error out, after the effects of all functions are known | DROP03 |
+| `verify/checks/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
+| `verify/checks/loans`, a rule, with `verify/releases/retention` and `verify/obligations/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
+| `verify/releases/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
+| `verify/releases/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
+| `verify/obligations/unfinished`, `verify/releases/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
+| `verify/obligations/threads` | what may cross threads | SEND01 |
+| `program/templates/groups` | whether a cleanup method lets an error out, after the effects of all functions are known | DROP03 |
 
 `typing` and `signatures` report the codes of these groups that need only one expression or one header, such as LOAN01, ACCESS01, CAP01 or ORIGIN01.
 
@@ -256,7 +258,7 @@ Calls are never selected again. An instance cannot excuse an error of its templa
 
 ## 7. Evaluation
 
-An interpreter over verified closed core bodies, with its own frame stack, not the stack of the host. Regions, moves and releases are the same operations a backend sees, so there is no second description of control, cleanup or order. Steps, frames and bytes are charged per operation.
+An interpreter over verified closed core bodies, with its own frame stack, not the stack of the host. Regions, moves and releases are the same operations a backend sees, so there is no second description of control, cleanup or order. Steps, frames and bytes are charged per operation. If an error escapes, the interpreter gives its message and origin to the caller. The finding identifies the request that failed, starting with the selecting call when the request belongs to one application.
 
 ## 8. The program that backends read
 
@@ -293,6 +295,8 @@ The target owns the forms of platform names, the location and description of a p
 ## 10. Rules for the code
 
 1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify. A file has at most 600 lines, and preferably no more than 500. This holds for the sources, the tests, the scripts and the files of cases, but not for other data. `test/architecture` checks it. A file that becomes longer has a second subject: that one gets a file of its own, and no file is cut by its number of lines.
+   Each folder has one subject and at most 20 units directly in it, preferably at most 15. A file and companions of the same name such as `x.ts`, `x.mjs`, `x.rules.json` and `x.out` form one unit. Subfolders do not count. Divide by subject. Three or more names beginning with the same word take that word as their folder and omit it in the file names. Neither an alphabetic range, a number nor a date identifies a subject. The names `internal`, `misc`, `common` and `helpers` do not identify one either. Only the runner and test tools may use `support`. Tests follow the modules they exercise and none lies directly in `test/`. Avoid a folder for one file unless an import or package requires its name. Normally the path has at most four folders below `src` or `test`.
+   The numbered chapters in `spec/current/lld` stay together as one document with a limit of 30 units. Public library modules keep their import names.
 2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
@@ -301,7 +305,7 @@ The target owns the forms of platform names, the location and description of a p
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
 
-Example of the intended style (lowering/coalesce.ts):
+Example of the intended style (lowering/expressions/coalesce.ts):
 
     export function lowerCoalesce(body: mut<BodyBuilder>, node: Coalesce): Place {
         const result = body.temporary(node.type);
@@ -422,5 +426,5 @@ The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `s
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
 7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links, and that names which are gone appear only in section 11.
-8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../../test/cases/corpus/modules/modules.json), in another version than the program does.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../../test/cases/corpus/modules/projects/modules.json), in another version than the program does.
 9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed.

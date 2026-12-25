@@ -7,11 +7,19 @@
           "name": "source-reader-retains-type-group",
           "source": "export function main(): ((void)) {}",
           "accepted": true
+        },
+        {
+          "name": "parenthesized-return-type-group",
+          "library": true,
+          "source": ["export function run(): ((int32)) { return 3 + 4; }"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
     {
       "rule": "nested groups count for the depth while they are open, and for the nodes always",
+      "noRuntime": "The open group depth and cumulative node count are measured by the parser alone.",
       "cases": [
         {
           "name": "depth-active-nodes-cumulative-neither-1",

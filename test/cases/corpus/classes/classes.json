@@ -7,6 +7,30 @@
           "name": "classes-nominal-declarations-normalized-arguments",
           "source": "type Flip<L,R> = Pair<R,L>; type First = Flip<Pair<string,boolean>,string>;class Pair<A,B> {} class Other<A,B> {} type Second = Pair<string,Pair<string,boolean>>;type Third = Other<string,Pair<string,boolean>>; type Fourth = Pair<Pair<string,boolean>,string>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "nominal-classes-normalized-alias-order",
+          "library": true,
+          "source": [
+            "type Flip<L, R> = Pair<R, L>;",
+            "type First = Flip<Pair<string, boolean>, string>;",
+            "class Pair<A, B> {}",
+            "class Other<A, B> {}",
+            "type Second = Pair<string, Pair<string, boolean>>;",
+            "type Third = Other<string, Pair<string, boolean>>;",
+            "type Fourth = Pair<Pair<string, boolean>, string>;",
+            "function select(x: First): int32 { return 1; }",
+            "function select(x: Third): int32 { return 2; }",
+            "function select(x: Fourth): int32 { return 3; }",
+            "export function run(): int32 {",
+            "    const a: Second = new Pair<string, Pair<string, boolean>>();",
+            "    const b = new Other<string, Pair<string, boolean>>();",
+            "    const c = new Pair<Pair<string, boolean>, string>();",
+            "    return 100 * select(a) + 10 * select(b) + select(c);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 123}]
         }
       ]
     },
@@ -20,6 +44,41 @@
             { "instance": "app", "module": "classes", "logical": "classes.ts", "text": "export { reference as identity }; export class Peer {}" }
           ],
           "accepted": true
+        },
+        {
+          "name": "renamed-decorator-remote-type-edge",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { identity as ref, Peer } from \"./classes.js\";",
+                "import type { Peer as P } from \"./classes.js\";",
+                "@ref export class Box<T> {}",
+                "export @r\\u0065f class Other {}",
+                "type A = Box<P>;",
+                "type B = Box<Peer>;",
+                "function same(left: A, right: B): boolean { return left === right; }",
+                "export function run(flag: boolean): boolean {",
+                "    const box = new Box<Peer>();",
+                "    const alias: borrow<A> = box;",
+                "    if (flag) return same(alias, box);",
+                "    return same(alias, new Box<Peer>());",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "classes",
+              "logical": "classes.ts",
+              "text": "export { reference as identity }; export class Peer {}"
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}, {"call": "run", "with": [false], "gives": false}]
         }
       ]
     },
@@ -80,6 +139,22 @@
           "name": "decorator-authority-comes-only-from-11",
           "source": "function f():void { reference(); }export function main(): void {}",
           "refused": [{ "code": "BODY05", "at": "reference", "start": 20, "end": 29 }]
+        },
+        {
+          "name": "decorator-authority-value-binding",
+          "library": true,
+          "source": [
+            "type reference = boolean;",
+            "@reference class Link {}",
+            "function same(a: Link, b: Link): reference { return a === b; }",
+            "export function run(): boolean {",
+            "    const link = new Link();",
+            "    const alias: borrow<Link> = link;",
+            "    return same(alias, link) && !same(link, new Link());",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
@@ -150,11 +225,28 @@
           "name": "class-type-namespaces-strict-identity-13",
           "source": "class A {} class B {} function f(x:A):void {} function f(y:B):void {}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "nominal-class-overloads-arity",
+          "library": true,
+          "source": [
+            "class A {}",
+            "class B {}",
+            "function f(x: A): int32 { return 1; }",
+            "function f(y: B): int32 { return 2; }",
+            "export function run(flag: boolean): int32 {",
+            "  if (flag) { return f(new A()); }",
+            "  return f(new B());",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
         }
       ]
     },
     {
       "rule": "a class and its decorator have no partial publication at any syntax cut",
+      "noRuntime": "A node limit while reading the decorator stops parsing before the class can run.",
       "cases": [
         {
           "name": "class-decorator-have-no-partial",
@@ -235,6 +327,40 @@
             }
           ],
           "refused": [{ "code": "CALL05", "at": "P", "start": 98, "end": 99, "related": [{ "at": "P", "start": 56, "end": 57 }] }]
+        },
+        {
+          "name": "renamed-constructor-control",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "module",
+              "logical": "module.ts",
+              "text": [
+                "export class Pair<T, U> {",
+                "    left: origins<T, x>;",
+                "    right: origins<U, y>;",
+                "    constructor(x: owned<T>, y: owned<U>) { this.left = move(x); this.right = move(y); }",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Pair as P } from \"./module.js\";",
+                "function create(flag: boolean): P<boolean, string> { return new P<boolean, string>(flag, \"ok\"); }",
+                "export function run(flag: boolean): string {",
+                "    const p = create(flag);",
+                "    return p.left ? p.right : \"empty\";",
+                "}"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "ok"}, {"call": "run", "with": [false], "gives": "empty"}]
         }
       ]
     },
@@ -306,6 +432,7 @@
     },
     {
       "rule": "constructor syntax, annotation and runtime operands have separate budget fronts",
+      "noRuntime": "The syntax, annotation and operand budgets are charged before emission and do not exist in an execution.",
       "cases": [
         {
           "name": "constructor-syntax-annotation-runtime-operands",

@@ -1,13 +1,13 @@
-import type { Arena } from "../base/arena.js";
-import { Id } from "../base/id.js";
-import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
-import { Body, BodyRows } from "../core/body.js";
-import type { Capture } from "../core/build.js";
-import { LoopMark, ScopeMark } from "../core/marks.js";
-import { OperationRow } from "../core/operation.js";
-import type { NamedElement } from "../core/parts.js";
-import type { MemberField, Place, Step, Taken } from "../core/place.js";
-import { isLocal, Slot } from "../core/slot.js";
+import type { Arena } from "../base/identity/arena.js";
+import { Id } from "../base/identity/id.js";
+import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import { Body, BodyRows } from "../core/bodies/body.js";
+import type { Capture } from "../core/operations/build.js";
+import { LoopMark, ScopeMark } from "../core/storage/marks.js";
+import { OperationRow } from "../core/operations/operation.js";
+import type { NamedElement } from "../core/operations/parts.js";
+import type { MemberField, Place, Step, Taken } from "../core/storage/place.js";
+import { isLocal, Slot } from "../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { allOf, type Kept } from "./kept.js";
 import { Renumbering } from "./renumber.js";
@@ -73,11 +73,14 @@ function placed(rows: BodyRows): boolean {
 }
 
 // For a body that was just written. Only a declared name can be idle there, with the rows for it. It reserves nothing.
-export function withoutIdleNames(body: owned<Body>): Body { return placed(body.rows) ? move(body) : withoutIdleRows(move(body)); }
-
-// Keeps all operations. Closing a body replaces some of its rows.
-export function withoutIdleRows(body: owned<Body>): Body {
+export function withoutIdleNames(body: owned<Body>): Body {
+    if (placed(body.rows)) return move(body);
     const all = allOf(body);
-    const uses = new Uses(body, all);
-    return complete(uses) ? move(body) : tidy(body, all, uses);
+    return withoutIdleRows(move(body), all);
+}
+
+// Closing a body can leave rows idle, including transfers of a result that has become void.
+export function withoutIdleRows(body: owned<Body>, kept: Kept): Body {
+    const uses = new Uses(body, kept);
+    return kept.count === body.rows.operations.count() && complete(uses) ? move(body) : tidy(body, kept, uses);
 }

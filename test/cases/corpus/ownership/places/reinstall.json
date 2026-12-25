@@ -1,0 +1,82 @@
+{
+  "rules": [
+    {
+      "rule": "move assignment reinstalls and the next plain assignment replaces",
+      "cases": [
+        {
+          "name": "move-assignment-reinstalls-next-plain",
+          "source": "export function main():void{let value:int32;value=5;value=move(value);value=7;}",
+          "accepted": true
+        },
+        {
+          "name": "self-move-and-replacement-release-in-order",
+          "library": true,
+          "source": [
+            "class Log {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(0); }",
+            "    add(n: int32): void { this.n.store(this.n.load() * 10 + n); }",
+            "}",
+            "class Item {",
+            "    log: Shared<Log>;",
+            "    id: int32;",
+            "    constructor(log: Shared<Log>, id: int32) { this.log = copy(log); this.id = id; }",
+            "    @drop end(this: mut<Item>): void { this.log.value.add(this.id); }",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    {",
+            "        let value = new Item(log, 1);",
+            "        value = move(value);",
+            "        if (log.value.n.load() !== 0) return -1;",
+            "        value = new Item(log, 2);",
+            "        if (log.value.n.load() !== 1) return -2;",
+            "    }",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        }
+      ]
+    },
+    {
+      "rule": "move rejects reads and aliasing but conditional exits avoid joining",
+      "cases": [
+        {
+          "name": "move-rejects-reads-aliasing-but-1",
+          "source": "export function main():void{let value:int32=1;move(value);value+=1;}",
+          "refused": [{ "code": "LOCAL01", "at": "value", "start": 58, "end": 63, "related": [{ "at": "value", "start": 32, "end": 37 }] }]
+        },
+        {
+          "name": "move-rejects-reads-aliasing-but-2",
+          "source": "export function main():void{let value:int32=1;value+=move(value);}",
+          "refused": [{ "code": "ACCESS03", "at": "value", "start": 58, "end": 63, "related": [{ "at": "value", "start": 46, "end": 51 }] }]
+        },
+        {
+          "name": "move-rejects-reads-aliasing-but-3",
+          "source": "function restore(flag:boolean):void{let value:int32=1;if(flag)move(value);else return;value=2;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "move-conditional-exit-run",
+          "library": true,
+          "source": [
+            "function restore(flag: boolean): int32 {",
+            "  let value: int32 = 1;",
+            "  if (flag) move(value);",
+            "  else return 0;",
+            "  value = 2;",
+            "  return value;",
+            "}",
+            "export function run(flag: boolean): int32 {",
+            "  return restore(flag);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 2}, {"call": "run", "with": [false], "gives": 0}]
+        }
+      ]
+    }
+  ]
+}

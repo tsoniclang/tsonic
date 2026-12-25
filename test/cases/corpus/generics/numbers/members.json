@@ -1,0 +1,402 @@
+{
+  "rules": [
+    {
+      "rule": "the members of a bound are a set",
+      "cases": [
+        {
+          "name": "an-alias-and-one-of-its-members",
+          "source": [
+            "type N = int32 | float64;",
+            "function f<T extends N | int32>(x: T): T { return x + 1; }",
+            "export function run(): float64[] { return [f(1.5), float64(f(int32(2)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [2.5, 3] }]
+        },
+        {
+          "name": "the-other-order",
+          "source": [
+            "type N = float64 | int32;",
+            "function g<T extends int32 | float64>(x: T): T { return x * 2; }",
+            "function f<T extends N>(x: T): T { return g(x); }",
+            "export function run(): float64[] { return [f(1.5), float64(f(int32(2)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [3, 4] }]
+        },
+        {
+          "name": "a-record-twice",
+          "source": [
+            "type P = { n: int32 };",
+            "function f<T extends P | P>(x: T): int32 { return x.n; }",
+            "export function run(): int32 { return f({ n: 4 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "two-names-of-one-record",
+          "source": [
+            "type P = { n: int32 };",
+            "type Q = P | { n: int32 };",
+            "function f<T extends Q>(x: T): int32 { return x.n; }",
+            "export function run(): int32 { return f({ n: 4, m: 1 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "numbers-and-a-record",
+          "source": [
+            "type P = { n: int32 };",
+            "function f<T extends int32 | float64 | P>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "int32 | float64 | P", "start": 44, "end": 63, "related": [] }
+          ]
+        },
+        {
+          "name": "another-bound-in-front",
+          "source": [
+            "type N = int32 | float64;",
+            "function f<T extends Copyable & N>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "N", "start": 58, "end": 59, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type argument is one member, or a parameter with no other members",
+      "cases": [
+        {
+          "name": "a-type-that-is-no-member",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return x; }",
+            "export function run(): uint32 { return f<uint32>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "uint32", "start": 102, "end": 108, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "the-alias-of-the-bound",
+          "source": [
+            "type N = int32 | float64;",
+            "function f<T extends N>(x: T): T { return x; }",
+            "export function run(): int32 { f<N>(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "N", "start": 106, "end": 107, "related": [{ "at": "T extends N", "start": 37, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "a-written-never",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return x; }",
+            "export function run(): int32 { f<never>(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "never", "start": 94, "end": 99, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "one-member-in-common",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return x; }",
+            "function g<S extends int32 | uint8>(x: S): S { return f(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "x", "start": 117, "end": 118, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "one-member-more",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return x; }",
+            "function g<S extends int32 | float64 | uint8>(x: S): S { return f<S>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "S", "start": 127, "end": 128, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "a-parameter-with-another-bound",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return x; }",
+            "function g<S extends Copyable>(x: S): S { return f<S>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "S", "start": 112, "end": 113, "related": [{ "at": "T extends int32 | float64", "start": 11, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "two-members-for-one-T",
+          "source": [
+            "function max<T extends int32 | float64>(x: T, y: T): T { return x > y ? x : y; }",
+            "export function run(a: int32, b: float64): float64 { return float64(max(a, b)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "b", "start": 156, "end": 157, "related": [{ "at": "y: T", "start": 46, "end": 50 }] }
+          ]
+        },
+        {
+          "name": "the-bound-finds-no-type",
+          "source": [
+            "function sum<T extends float32 | float64>(xs: T[]): T { let t: T = 0; for (const x of xs) t += x; return t; }",
+            "export function run(): float64 { return float64(sum([1, 2])); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "[1, 2]", "start": 162, "end": 168, "related": [{ "at": "T extends float32 | float64", "start": 13, "end": 40 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a T of numeric types is copied and returned like a number",
+      "cases": [
+        {
+          "name": "a-result-without-an-origin",
+          "source": [
+            "function max<T extends int32 | float64>(x: T, y: T): T { return x > y ? x : y; }",
+            "export function run(): float64[] { return [max(2.5, 1.0), float64(max(int32(3), 4))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [2.5, 4] }]
+        },
+        {
+          "name": "an-open-T-needs-the-origin",
+          "source": [
+            "function max<T extends ImplicitlyCopyable>(x: T, y: T, b: boolean): T { return b ? x : y; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN01", "at": "T", "start": 68, "end": 69, "related": [] }
+          ]
+        },
+        {
+          "name": "used-again-after-it-is-given-away",
+          "source": [
+            "function take<T extends Sendable & Copyable>(x: owned<T>): void {}",
+            "function two<T extends int32 | float64>(x: T): T { const q = x; take(q); const r = q; take(r); return q + r + x; }",
+            "export function run(): float64[] { return [two(1.5), float64(two(int32(2)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [4.5, 6] }]
+        },
+        {
+          "name": "no-type-constructor-of-an-interface",
+          "source": [
+            "interface Make<F extends typefn<1>> { size(): int32; }",
+            "class Keep<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } }",
+            "class M implements Make<Keep> { constructor() {} size(): int32 { return 1; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "KIND02", "at": "Keep", "start": 161, "end": 165, "related": [{ "at": "T extends int32 | float64", "start": 66, "end": 91 }] }]
+        },
+        {
+          "name": "a-type-constructor-of-an-interface",
+          "source": [
+            "interface Make<F extends typefn<1>> { size(): int32; }",
+            "class Keep<T> { constructor() {} }",
+            "class M implements Make<Keep> { constructor() {} size(): int32 { return 1; } }",
+            "export function run(): int32 { return new M().size(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "two sets are compared without their order",
+      "cases": [
+        {
+          "name": "a-method-with-the-other-order",
+          "source": [
+            "interface P { add<T extends int32 | float64>(x: T): T; }",
+            "class A implements P { constructor() {} add<T extends float64 | int32>(x: T): T { return x + x; } }",
+            "export function run(): float64[] { const a = new A(); return [a.add(1.5), float64(a.add(int32(2)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [3, 4] }]
+        },
+        {
+          "name": "a-class-with-the-other-order",
+          "source": [
+            "interface Add<T extends int32 | float64> { add(x: T, y: T): T; }",
+            "class A<T extends float64 | int32> implements Add<T> { constructor() {} add(x: T, y: T): T { return x + y; } }",
+            "function use<T extends int32 | float64, B extends Add<T>>(b: B, x: T): T { return b.add(x, x); }",
+            "export function run(): float64 { return use<float64, A<float64>>(new A<float64>(), 1.5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-class-with-more-members-than-its-interface",
+          "source": [
+            "interface Add<T extends int32 | float64> { add(x: T, y: T): T; }",
+            "class A<T extends int32 | float64 | int8> implements Add<T> { constructor() {} add(x: T, y: T): T { return x + y; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "T", "start": 122, "end": 123, "related": [{ "at": "T extends int32 | float64", "start": 14, "end": 39 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a finding names the first member in the order of the language, whatever the bound has first",
+      "cases": [
+        {
+          "name": "uint8-and-int8",
+          "source": ["function f<T extends float64 | uint8 | int8>(x: T): T { return 300; }"],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "300", "start": 63, "end": 66, "expectedSource": "int8", "actualSource": null, "related": [] }
+          ]
+        },
+        {
+          "name": "int8-and-uint8",
+          "source": ["function f<T extends int8 | uint8 | float64>(x: T): T { return 300; }"],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "300", "start": 63, "end": 66, "expectedSource": "int8", "actualSource": null, "related": [] }
+          ]
+        },
+        {
+          "name": "float64-and-float32",
+          "source": ["function f<T extends float64 | int8 | float32>(x: T): T { return x & 1; }"],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "x", "start": 65, "end": 66, "expectedSource": null, "actualSource": "float32", "related": [] }
+          ]
+        },
+        {
+          "name": "float32-and-float64",
+          "source": ["function f<T extends float32 | float64 | int8>(x: T): T { return x & 1; }"],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "x", "start": 65, "end": 66, "expectedSource": null, "actualSource": "float32", "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "two forms of a module have the same set",
+      "cases": [
+        {
+          "name": "a-form-with-the-other-order",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T extends int32 | float64>(x: T): T { return x; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T extends float64 | int32>(x: T): T { return x; }", "form": true },
+            { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts", "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(int32(1)); }" }
+          ],
+          "roots": [["app", "u.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "a-form-with-a-member-twice",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T extends int32 | float64>(x: T): T { return x; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T extends float64 | int32 | float64>(x: T): T { return x; }", "form": true },
+            { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts", "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(int32(1)); }" }
+          ],
+          "roots": [["app", "u.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "a-form-with-another-member",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T extends int32 | float64>(x: T): T { return x; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T extends int32 | float32>(x: T): T { return x; }", "form": true },
+            { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts", "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(int32(1)); }" }
+          ],
+          "roots": [["app", "u.ts"]],
+          "refused": [
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "a-form-with-one-member-less",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T extends int32 | float64 | int8>(x: T): T { return x; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T extends int32 | float64>(x: T): T { return x; }", "form": true },
+            { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts", "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(int32(1)); }" }
+          ],
+          "roots": [["app", "u.ts"]],
+          "refused": [
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "a-form-with-another-kind-of-bound",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T extends int32 | float64>(x: T): T { return x; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T extends Copyable>(x: T): T { return x; }", "form": true },
+            { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts", "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(int32(1)); }" }
+          ],
+          "roots": [["app", "u.ts"]],
+          "refused": [
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "module-form-sets-ignore-duplicate-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<T extends int32 | float64>(x: T): T { return x; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends float64 | int32 | float64>(x: T): T { return x; }",
+              "form": true
+            },
+            {
+              "instance": "app",
+              "module": "u.ts",
+              "logical": "u.ts",
+              "path": "src/u.ts",
+              "text": "import { f } from \"./p\"; export function run(x: int32): int32 { return f(x); }"
+            }
+          ],
+          "roots": [["app", "u.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 2}, {"call": "run", "with": [9], "gives": 9}]
+        }
+      ]
+    }
+  ]
+}

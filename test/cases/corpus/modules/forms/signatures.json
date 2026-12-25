@@ -1,0 +1,397 @@
+{
+  "rules": [
+    {
+      "rule": "type parameters have the same bounds",
+      "cases": [
+        {
+          "name": "other-names",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<U>(a: owned<U>): U { return move(a); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T>(a: owned<T>): T { return move(a); }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "bounds-as-a-set",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export interface I { i(): void; } export interface J { j(): void; }\nexport function f<T extends J & I>(a: T): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export interface I { i(): void; } export interface J { j(): void; }\nexport function f<T extends I & J>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "without-bound",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T>(a: T): void {}" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends Copyable>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "other-bound",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<T extends ImplicitlyCopyable>(a: T): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends Copyable>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "thread-bound",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<T extends Shareable>(a: T): void {}" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends Sendable>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "other-order-of-use",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<A, B>(b: B, a: A): void {}" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function f<A, B>(a: A, b: B): void {}" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "same-shape",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int32; constructor() { this.n = 1; } }\nexport function f<U extends { name: string } & { a: A }>(a: U): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { n: int32; constructor() { this.n = 1; } }\nexport function f<T extends { a: A, name: string }>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "shape-with-another-type",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<T extends { name: string }>(a: T): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends { name: int32 }>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "shape-with-one-more-field",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<T extends { name: string, age: int32 }>(a: T): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends { name: string }>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "shape-and-no-bound",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<T extends { name: string }>(a: T): void {}"
+            },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T>(a: T): void {}" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "interface-bound",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export interface I { i(): void; }\nexport function f<T>(a: T): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export interface I { i(): void; }\nexport function f<T extends I>(a: T): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 50, "end": 51, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 50, "end": 51 }] }]
+        },
+        {
+          "name": "number-parameter",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f<U>(a: U[]): void {}" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function f<T>(a: T[]): void {}" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "generic-bound-set",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export interface I { i(): int32; }",
+                "export interface J { j(): int32; }",
+                "class A implements I, J { i(): int32 { return 1; } j(): int32 { return 2; } }",
+                "export function f<T extends J & I>(a: T): int32 { return a.i() + a.j(); }",
+                "export function run(x: int32): int32 { return f(new A()) + x; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export interface I { i(): int32; }",
+                "export interface J { j(): int32; }",
+                "class A implements I, J { i(): int32 { return 1; } j(): int32 { return 2; } }",
+                "export function f<T extends I & J>(a: T): int32 { return a.i() + a.j(); }",
+                "export function run(x: int32): int32 { return f(new A()) + x; }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "the origins of a result are the same",
+      "cases": [
+        {
+          "name": "only-origin",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(b: string[]): borrow<string[]> { return b; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f(a: string[]): borrow<string[]> { return a; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-origin",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(a: string[], b: string[]): borrow<string[], b> { return b; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f(a: string[], b: string[]): borrow<string[], a> { return a; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "named-origin",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(x: string[], y: string[]): borrow<string[], x> { return x; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f(a: string[], b: string[]): borrow<string[], a> { return a; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "value-or-loan",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(a: string): string { return a; }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f(a: string): borrow<string> { return a; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "origins-result-same-scalar",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export function f(x: string, y: string): borrow<string, x> { return x; }",
+                "export function run(): string { return copy(f(\"left\", \"right\")); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export function f(a: string, b: string): borrow<string, a> { return a; }",
+                "export function run(): string { return copy(f(\"left\", \"right\")); }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["f", "run"],
+          "calls": [{"call": "run", "gives": "left"}]
+        }
+      ]
+    }
+  ]
+}

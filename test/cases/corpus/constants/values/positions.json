@@ -1,0 +1,240 @@
+{
+  "rules": [
+    {
+      "rule": "Find uses a position of this text. An empty search starts at the given position or ends at the last one.",
+      "cases": [
+        {
+          "name": "first-and-last-empty",
+          "library": true,
+          "source": [
+            "function compute(): boolean {",
+            "    const s = \"abc\";",
+            "    const b = s.find(\"b\");",
+            "    if (b === null) return false;",
+            "    const first = s.find(\"\", b);",
+            "    const last = s.findLast(\"\");",
+            "    if (first === null || last === null) return false;",
+            "    return first === b && last === s.end && s.find(\"z\") === null;",
+            "}",
+            "const result = compute();",
+            "export function run(): boolean { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        },
+        {
+          "name": "a-suffix-and-a-range",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    const s = \"aba\";",
+            "    const b = s.find(\"b\", s.start);",
+            "    const a = s.findLast(\"a\");",
+            "    if (a === null || b === null) return \"\";",
+            "    return s.slice(b) + \"|\" + s.slice(s.start, a);",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "ba|ab"}]
+        },
+        {
+          "name": "step-back-and-match",
+          "library": true,
+          "source": [
+            "function compute(): boolean {",
+            "    const s = \"a😀c\";",
+            "    const end = s.end;",
+            "    const c = end.previous();",
+            "    const hit = s.start.after(\"a😀\");",
+            "    if (c === null || hit === null) return false;",
+            "    if (s.start.previous() !== null || end.next() !== null || end.code !== null) return false;",
+            "    const next = c.next();",
+            "    return next !== null && next === end && hit === c && (c.code ?? 0) === 99 && s.start.after(\"c\") === null;",
+            "}",
+            "const result = compute();",
+            "export function run(): boolean { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        }
+      ]
+    },
+    {
+      "rule": "Slicing, searching and measuring reject positions in a different text, and a reversed slice has its own error.",
+      "cases": [
+        {
+          "name": "foreign-end",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    const s = \"abc\";",
+            "    try { const value = s.slice(s.start, \"xy\".end); }",
+            "    catch (e) { return e.message; }",
+            "    return \"no error\";",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "The position belongs to another text"}]
+        },
+        {
+          "name": "foreign-search",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    const s = \"abc\";",
+            "    try { const value = s.find(\"b\", \"xy\".start); }",
+            "    catch (e) { return e.message; }",
+            "    return \"no error\";",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "The position belongs to another text"}]
+        },
+        {
+          "name": "foreign-offset",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    const s = \"abc\";",
+            "    try { const value = s.offset16(\"xy\".end); }",
+            "    catch (e) { return e.message; }",
+            "    return \"no error\";",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "The position belongs to another text"}]
+        },
+        {
+          "name": "reversed",
+          "library": true,
+          "source": [
+            "function compute(): string {",
+            "    const s = \"abc\";",
+            "    try { const value = s.slice(s.end, s.start); }",
+            "    catch (e) { return e.message; }",
+            "    return \"no error\";",
+            "}",
+            "const result = compute();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "The end is before the start"}]
+        }
+      ]
+    },
+    {
+      "rule": "The conversion to UTF-16 counts two units for a supplementary character and excludes its middle.",
+      "cases": [
+        {
+          "name": "units-and-characters",
+          "library": true,
+          "source": [
+            "function compute(): boolean {",
+            "    const text = \"1234567812345678123456781234567812345678123456781234567812345678😀x\";",
+            "    const mark = text.at16(66);",
+            "    return mark !== null && text.offset16(mark) === 66 && text.slice(mark) === \"x\" && text.at16(65) === null;",
+            "}",
+            "const result = compute();",
+            "export function run(): boolean { return result; }"
+          ],
+          "cuts": ["evaluationSteps"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        }
+      ]
+    },
+    {
+      "rule": "Search, matching and comparison account for the units inspected, including a long common prefix.",
+      "cases": [
+        {
+          "name": "long-common-prefix",
+          "library": true,
+          "source": [
+            "function compute(): boolean {",
+            "    const prefix = \"1234567812345678123456781234567812345678123456781234567812345678\";",
+            "    const value = prefix + \"x\";",
+            "    const hit = value.start.after(prefix);",
+            "    return hit !== null && value.slice(hit) === \"x\" && value.startsWith(prefix) && value.find(\"z\") === null",
+            "        && value.contains(\"x\") && value.findLast(\"z\") === null && !prefix.endsWith(value)",
+            "        && value.compare(value) === 0 && value.compare(prefix) > 0 && prefix.compare(value) < 0;",
+            "}",
+            "const result = compute();",
+            "export function run(): boolean { return result; }"
+          ],
+          "cuts": ["evaluationSteps"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        },
+        {
+          "name": "long-input-is-trimmed",
+          "library": true,
+          "source": [
+            "const result = \" 1234567812345678123456781234567812345678123456781234567812345678 \".trim();",
+            "export function run(): string { return result; }"
+          ],
+          "cuts": ["evaluationSteps"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "1234567812345678123456781234567812345678123456781234567812345678"}]
+        },
+        {
+          "name": "long-input-is-encoded",
+          "library": true,
+          "source": [
+            "const result = \"1234567812345678123456781234567812345678123456781234567812345678\".toBytes().count;",
+            "export function run(): uint32 { return result; }"
+          ],
+          "cuts": ["evaluationSteps"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 64}]
+        }
+      ]
+    },
+    {
+      "rule": "Equality compares offsets in equal texts. Comparing positions in different texts fails even when the offsets agree.",
+      "cases": [
+        {
+          "name": "same-text-at-another-position",
+          "library": true,
+          "source": [
+            "function compare(): boolean {",
+            "    const first = \"abc\".start;",
+            "    const second = \"abc\".find(\"b\");",
+            "    if (second === null) return false;",
+            "    return first === \"abc\".start && first !== second && !(second !== second);",
+            "}",
+            "const result = compare();",
+            "export function run(): boolean { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": true}
+          ]
+        },
+        {
+          "name": "same-offset-in-different-texts",
+          "library": true,
+          "source": [
+            "function compare(): string {",
+            "    try { return \"abc\".start === \"abd\".start ? \"equal\" : \"different\"; }",
+            "    catch (e) { return e.message; }",
+            "}",
+            "const result = compare();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The position belongs to another text"}
+          ]
+        }
+      ]
+    }
+  ]
+}

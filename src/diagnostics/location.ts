@@ -1,4 +1,4 @@
-import { Extent, type Units } from "../base/units.js";
+import { Extent, type Units } from "../base/text/units.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { Position, type LineLookup } from "../source/position.js";
 import type { UnitSource } from "../source/project.js";

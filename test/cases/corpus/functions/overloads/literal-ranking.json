@@ -1,0 +1,27 @@
+{
+  "rules": [
+    {
+      "rule": "ranking reads one literal in both orders without committing a candidate",
+      "cases": [
+        {
+          "name": "ranking-reads-one-literal-both",
+          "source": "function choose(n:int16):int16{return n;} function choose(n:int32):int32{return n;}const n:int32=comptime(choose(128));export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "the-same-literal-in-both-overload-orders",
+          "library": true,
+          "source": [
+            "function left(n: int16): int32 { return 1; }",
+            "function left(n: int32): int32 { return 2; }",
+            "function right(n: int32): int32 { return 3; }",
+            "function right(n: int16): int32 { return 4; }",
+            "export function run(): int32 { return left(128) * 10 + right(128); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
+        }
+      ]
+    }
+  ]
+}

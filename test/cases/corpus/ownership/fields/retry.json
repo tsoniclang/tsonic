@@ -1,0 +1,86 @@
+{
+  "rules": [
+    {
+      "rule": "loop widening rechecks failure assumptions while pure static callees need no hole restoration",
+      "cases": [
+        {
+          "name": "loop-widening-rechecks-failure-assumptions-1",
+          "source": "class Box{value:int32;constructor(value:int32){this.value=value;}}class Pure{static keep():void{}}function run(flag:boolean):void{let cell=new Box(1);while(flag){move(cell.value);Pure.keep();cell.value=1;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "loop-widening-rechecks-failure-assumptions-2",
+          "source": "class Box{value:int32;constructor(value:int32){this.value=value;}}class Pure{static keep():void{}}function widening(n:int32,input:int32|null,flag:boolean):void{let value=input;if(value===null)return;while(flag){if(value===null){const next:int32=n/n;}value=null;}}function run(n:int32,input:int32|null,flag:boolean):void{let cell=new Box(1);while(flag){move(cell.value);Pure.keep();widening(n,input,flag);cell.value=1;}}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "widening(n,input,flag)", "start": 381, "end": 403, "related": [{ "at": "value", "start": 10, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "loop-widening-pure-static-observable",
+          "library": true,
+          "source": [
+            "class Box{value:int32;constructor(value:int32){this.value=value;}}",
+            "class Pure{static keep(n:int32):int32{return n+1;}}",
+            "export function run(limit:int32):int32{",
+            "  let cell=new Box(4);",
+            "  let rounds:int32=limit;",
+            "  while(rounds>0){",
+            "    const prior=move(cell.value);",
+            "    const next=Pure.keep(prior);",
+            "    cell.value=next;",
+            "    rounds-=1;",
+            "  }",
+            "  return cell.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 4}, {"call": "run", "with": [2], "gives": 6}]
+        }
+      ]
+    },
+    {
+      "rule": "conditional field transfer restores before may-fail work and rejects an open hole at the call",
+      "cases": [
+        {
+          "name": "conditional-field-transfer-restores-before-1",
+          "source": "class Box{value:int32;constructor(value:int32){this.value=value;}}function mayFail(n:int32):void{const next:int32=n/n;}function run(flag:boolean,other:boolean,n:int32):void{let cell=new Box(1);while(flag){if(other){move(cell.value);cell.value=1;}mayFail(n);}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "conditional-field-transfer-restores-before-2",
+          "source": "class Box{value:int32;constructor(value:int32){this.value=value;}}function mayFail(n:int32):void{const next:int32=n/n;}function run(flag:boolean,other:boolean,n:int32):void{let cell=new Box(1);while(flag){if(other){move(cell.value);mayFail(n);cell.value=1;}}}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "mayFail(n)", "start": 232, "end": 242, "related": [{ "at": "value", "start": 10, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "conditional-field-transfer-restores-observable",
+          "library": true,
+          "source": [
+            "class Box{value:int32;constructor(value:int32){this.value=value;}}",
+            "function mayFail(n:int32):void{const next:int32=n/n;}",
+            "export function run(limit:int32,other:boolean,n:int32):int32{",
+            "  let cell=new Box(5);",
+            "  let rounds:int32=limit;",
+            "  while(rounds>0){",
+            "    if(other){",
+            "      move(cell.value);",
+            "      cell.value=3;",
+            "    }",
+            "    mayFail(n);",
+            "    rounds-=1;",
+            "  }",
+            "  return cell.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [1, true, 5], "gives": 3},
+            {"call": "run", "with": [1, false, 5], "gives": 5},
+            {"call": "run", "with": [1, true, 0], "throws": "Division by zero"}
+          ]
+        }
+      ]
+    }
+  ]
+}

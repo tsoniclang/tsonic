@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "all four source passes and selection are charged before their work, including publication",
+      "noRuntime": "Only the checker can observe a stop before the next source pass, selection or publication.",
       "cases": [
         {
           "name": "all-four-source-passes-selection",
@@ -13,6 +14,7 @@
     },
     {
       "rule": "a short alias can expand many alternatives: charge the dependency, copied range and actual sort widths",
+      "noRuntime": "The work charged for alias expansion, copying and sorting is internal to the checker.",
       "cases": [
         {
           "name": "short-alias-can-expand-many",

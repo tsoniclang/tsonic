@@ -1,0 +1,84 @@
+{
+  "rules": [
+    {
+      "rule": "generic callable slots use sibling anchors in either order, explicit arguments and written components",
+      "cases": [
+        {
+          "name": "generic-callable-slots-use-sibling",
+          "source": [
+            "",
+            "        function apply<T>(value:T, op:(arg:T)=>void):void{}",
+            "        function applyFirst<T>(op:(arg:T)=>void, value:T):void{}",
+            "        function only<T>(op:(arg:T)=>T):void{}",
+            "        function run(value:int8):void {",
+            "            apply(value, arg=>{});",
+            "            applyFirst(arg=>{}, value);",
+            "            apply<int8>(1, ((arg=>{})));",
+            "            apply(value, (arg:int8):void=>{});",
+            "            only((arg:int8)=>arg);",
+            "            only((arg):int8=>arg);",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "inferred-callbacks-run",
+          "source": [
+            "function apply<T>(value:owned<T>,op:(arg:owned<T>)=>int32):int32{return op(move(value));}",
+            "function first<T>(op:(arg:owned<T>)=>int32,value:owned<T>):int32{return op(move(value));}",
+            "export function run(value:int32):int32{return apply(value,(arg):int32=>arg+1)*10+first((arg)=>arg*2,value);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 46 }]
+        }
+      ]
+    },
+    {
+      "rule": "a missing or contradictory equation cannot be solved by the arrow body or the caller's result",
+      "cases": [
+        {
+          "name": "missing-contradictory-equation-cannot-be-1",
+          "source": "function factory<T>(op:(arg:T)=>T):T{while(true){}}function apply<T>(value:T,op:(arg:T)=>T):origins<T,value>{return op(value);}function bad(value:int8):int8{return factory(arg=>int8(1));}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "factory(arg=>int8(1))", "start": 164, "end": 185, "related": [{ "at": "T", "start": 17, "end": 18 }] }
+          ]
+        },
+        {
+          "name": "missing-contradictory-equation-cannot-be-2",
+          "source": "function factory<T>(op:(arg:T)=>T):T{while(true){}}function apply<T>(value:T,op:(arg:T)=>T):origins<T,value>{return op(value);}function bad(value:int8):int8{return apply(value, (arg:int32)=>arg);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "(arg:int32)=>arg", "start": 177, "end": 193, "related": [{ "at": "op:(arg:T)=>T", "start": 77, "end": 90 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a generic method applies both its actual receiver and its inferred input to a callback",
+      "cases": [
+        {
+          "name": "generic-method-applies-both-actual",
+          "source": "class Box<T>{map<U>(value:U, op:(x:T,y:U)=>origins<U,y>):void{}}function run(b:Box<boolean>,token:int8):void{b.map(token,(flag,arg)=>flag?arg:int8(2));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "apply-the-receiver-and-the-inferred-input",
+          "library": true,
+          "source": [
+            "class Box<T> {",
+            "    value: T;",
+            "    constructor(value: owned<T>) { this.value = move(value); }",
+            "    map<U>(input: U, op: (x: T, y: U) => int32): int32 { return op(this.value, input); }",
+            "}",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "    const box = new Box<boolean>(flag);",
+            "    return box.map(int8(n), (enabled, arg) => enabled ? int32(arg) : 0);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, 7], "gives": 7}, {"call": "run", "with": [false, 7], "gives": 0}]
+        }
+      ]
+    }
+  ]
+}

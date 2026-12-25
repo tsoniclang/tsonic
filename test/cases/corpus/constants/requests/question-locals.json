@@ -1,0 +1,202 @@
+{
+  "rules": [
+    { "rule": "a static argument can come from a request that reads a constant whose value is no static argument", "cases": [
+      { "name": "union", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "absent-value", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = null; const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 7 } ] },
+      { "name": "boolean-or-null", "library": true, "source": [
+        "function bo(x: boolean | null): uint32 { return x === null ? 7 : x ? 1 : 0; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: boolean | null = true; const m: uint32 = comptime(bo(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 1 } ] },
+      { "name": "two-number-types", "library": true, "source": [
+        "function two(x: uint32 | float64): uint32 { return is<uint32>(x) ? x : 9; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | float64 = 1.5; const m: uint32 = comptime(two(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 9 } ] },
+      { "name": "text", "library": true, "source": [
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const s: string = \"ab\"; const m: uint32 = comptime(size(s)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "without-a-written-type", "library": true, "source": [
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const s = \"ab\"; const m = comptime(size(s)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "copy-of-another-constant", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const y: uint32 | null = x; const m: uint32 = comptime(un(y)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "value-of-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = comptime(p(3)); const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "beside-a-number", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const n: uint32 = 2; const m: uint32 = comptime(un(x) * 10 + p(n) + q<n>()); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 34 } ] },
+      { "name": "read-twice", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const m: uint32 = comptime(un(x) + un(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 6 } ] },
+      { "name": "a-chain", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const m: uint32 = comptime(un(x)); const k: uint32 = comptime(p(m) + un(x)); return q<k>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 6 } ] },
+      { "name": "size-of-an-array", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const m: uint32 = comptime(un(x)); const a: uint8[m] = [1, 5, 9]; return uint32(a[2]); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 9 } ] },
+      { "name": "in-an-arrow", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const f = (): uint32 => { const m: uint32 = comptime(un(x)); return q<m>(); }; return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] }
+    ] },
+    { "rule": "the test at the end of a body knows the value of such a request", "cases": [
+      { "name": "test-with-a-union", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; if (comptime(un(x)) === 3) { return 1; } }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 1 } ] },
+      { "name": "test-with-a-text", "library": true, "source": [
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "export function run(): uint32 { const s: string = \"ab\"; if (comptime(size(s)) === 2) { return 1; } }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 1 } ] }
+    ] },
+    { "rule": "a constant that has no value gives none", "cases": [
+      { "name": "running-value", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(k: uint32): uint32 { const x: uint32 | null = k; const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "refused": [ { "code": "KIND03", "at": "m", "start": 233, "end": 234, "related": [ { "at": "N extends comptime<uint32>", "start": 68, "end": 94 } ] } ] },
+      { "name": "variable", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { let x: uint32 | null = 3; const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "refused": [ { "code": "KIND03", "at": "m", "start": 222, "end": 223, "related": [ { "at": "N extends comptime<uint32>", "start": 68, "end": 94 } ] } ] },
+      { "name": "moved-before", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function drop(x: owned<uint32 | null>): void {}",
+        "export function run(): uint32 { const x: uint32 | null = 3; drop(move(x)); const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "refused": [ { "code": "LOCAL01", "at": "x", "start": 273, "end": 274, "related": [ { "at": "x", "start": 206, "end": 207 } ] } ] },
+      { "name": "declared-later", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = comptime(un(x)); const x: uint32 | null = 3; return q<m>(); }"],
+        "refused": [ { "code": "LOCAL01", "at": "x", "start": 182, "end": 183, "related": [ { "at": "x", "start": 193, "end": 194 } ] } ] },
+      { "name": "text-is-no-static-argument", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const s: string = \"ab\"; return q<s>(); }"],
+        "refused": [ { "code": "KIND03", "at": "s", "start": 128, "end": 129, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+      { "name": "union-is-no-static-argument", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; return q<x>(); }"],
+        "refused": [ { "code": "KIND03", "at": "x", "start": 132, "end": 133, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+      { "name": "needs-itself", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = comptime(un(x)); const m: uint32 = comptime(un(x)); return q<m>(); }"],
+        "refused": [ { "code": "LOCAL01", "at": "x", "start": 189, "end": 190, "related": [ { "at": "x", "start": 158, "end": 159 } ] } ] },
+      { "name": "failure", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const m: uint32 = comptime(8 / (un(x) - 3)); return q<m>(); }"],
+        "refused": [ { "code": "CONST04", "at": "comptime(8 / (un(x) - 3))", "start": 198, "end": 223, "related": [ { "at": "8 / (un(x) - 3)", "start": 207, "end": 222 } ], "actual": "ZeroDivisor" } ] }
+    ] },
+    { "rule": "an object of a request gives a static argument", "cases": [
+      { "name": "object", "library": true, "source": [
+        "class R { readonly n: uint32 | null; constructor(n: uint32 | null) { this.n = n; } }",
+        "function make(): R { return new R(3); }",
+        "function first(r: R): uint32 { return r.n ?? 9; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x: R = comptime(make()); const m: uint32 = comptime(first(x)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "record", "library": true, "source": [
+        "function make(): { n: uint32 } { return { n: 4 }; }",
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x = comptime(make()); const m: uint32 = comptime(p(x.n)); return q<m>(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 4 } ] },
+      { "name": "literal", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const x = { n: uint32(4) }; const m: uint32 = comptime(p(x.n)); return q<m>(); }"],
+        "refused": [ { "code": "KIND03", "at": "m", "start": 212, "end": 213, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] }
+    ] },
+    { "rule": "A request reads a constant. The present arm of ?? can copy its payload.", "cases": [
+      { "name": "asked-function-parameter", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return comptime(x) ?? 7; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "function run(): uint32 { const m: uint32 = comptime(un(3)); return q<m>(); }"],
+        "refused": [{"code": "CONST03", "at": "comptime(x)", "start": 47, "end": 58, "related": [{"at": "x", "start": 56, "end": 57}]}] },
+      { "name": "asked-present", "library": true, "source": [
+        "function f(): uint32 | null { return 3; }",
+        "export function run(): uint32 { return comptime(f()) ?? 7; }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 3}] },
+      { "name": "asked-absent", "library": true, "source": [
+        "function f(): uint32 | null { return null; }",
+        "export function run(): uint32 { return comptime(f()) ?? 7; }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 7}] }
+    ] },
+    { "rule": "A private question needs a valid initializer and a valid transfer to its declared type.", "cases": [
+      { "name": "asked-invalid-input", "library": true, "source": [
+        "function q<N extends comptime<boolean>>(): boolean { return N; }",
+        "function run(): boolean { const n: uint32 = null; const m = comptime(n < 4); return q<m>(); }"],
+        "refused": [{"code": "BODY02", "at": "null", "start": 109, "end": 113, "related": [{"at": "uint32", "start": 100, "end": 106}]}] },
+      { "name": "asked-record-for-boolean", "library": true, "source": [
+        "function run(): int32 { const b: boolean = comptime({ b: \"x\" }); return b ? 1 : 2; }"],
+        "refused": [{"code": "BODY02", "at": "comptime({ b: \"x\" })", "start": 43, "end": 63, "related": [{"at": "boolean", "start": 33, "end": 40}]}] },
+      { "name": "asked-boolean", "library": true, "source": [
+        "function q<N extends comptime<boolean>>(): boolean { return N; }",
+        "export function run(): boolean { const n: uint32 = 3; const m = comptime(n < 4); return q<m>(); }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": true}] }
+    ] },
+    { "rule": "An operand needs the object under construction only if it actually reads it.", "cases": [
+      { "name": "asked-this", "library": true, "source": [
+        "class A { x: boolean; y: boolean; constructor() { this.x = true; this.y = comptime(this.x); } }"],
+        "refused": [{"code": "CONST03", "at": "comptime(this.x)", "start": 74, "end": 90, "related": [{"at": "this.x", "start": 83, "end": 89}]}] },
+      { "name": "asked-unused-this", "library": true, "source": [
+        "class A { x: boolean; y: boolean; constructor() { this.x = false; this.y = comptime(true || this.x); } }",
+        "export function run(): boolean { return new A().y; }"],
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": true}] }
+    ] }
+  ]
+}

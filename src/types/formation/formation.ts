@@ -1,0 +1,557 @@
+import { Arena } from "../../base/identity/arena.js";
+import { Id } from "../../base/identity/id.js";
+import { IdList } from "../../base/identity/list.js";
+import { OrderedPositions } from "../../base/order/order.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { Library, NumericDomain, TransferCapability } from "../../names/declarations/standard.js";
+import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import type { Span } from "../../source/span.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { TypeBounds } from "./bounds.js";
+import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
+    kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry, kindUnion } from "../domains/domains.js";
+import { Environments, type Environment } from "../rows/environments.js";
+import { NumberSet } from "../builtins/open-numbers.js";
+import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
+import { type FieldNames, type RecordFields, Records } from "../rows/records.js";
+import { Sequences } from "../rows/sequences.js";
+import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
+import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature,
+    StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
+    type PassingMode, type TypeId, type TypeList, type TypeRange } from "../rows/type-rows.js";
+import { admitOrdering, normalized } from "../rows/unions.js";
+import { Scalar } from "../domains/value.js";
+import { QuotedArguments } from "./quotations.js";
+
+export class Types {
+    bounds: TypeBounds;
+    layouts: OriginLayouts;
+    // The arrows that calls give to `ast` parameters.
+    quoted: QuotedArguments;
+    private rows: Arena<TypeRow>;
+    private sequences: Sequences;
+    private environments: Environments;
+    private bindings: ResultBindings;
+    private primitives: TypeList;
+    private families: List<Library>;
+    private hole: TypeId | null;
+    private storageInstances: TypeList;
+    private storageHead: uint32;
+    private selves: PairIndex;
+    private variables: PairIndex;
+    private questions: PairIndex;
+    private constructors: PairIndex;
+    private applications: PairIndex;
+    private bitPatterns: PairIndex;
+    private constants: PairIndex;
+    private signatures: PairIndex;
+    private results: PairIndex;
+    private classes: PairIndex;
+    private interfaces: PairIndex;
+    private libraries: PairIndex;
+    private unions: PairIndex;
+    private records: Records;
+    private recordTypes: PairIndex;
+
+    constructor() {
+        this.bounds = new TypeBounds();
+        this.layouts = new OriginLayouts();
+        this.quoted = new QuotedArguments();
+        this.rows = new Arena<TypeRow>();
+        this.sequences = new Sequences();
+        this.environments = new Environments();
+        this.bindings = new ResultBindings();
+        this.primitives = new IdList<TypeRow>();
+        this.families = createList<Library>();
+        this.hole = null;
+        this.storageInstances = new IdList<TypeRow>();
+        this.storageHead = 0;
+        this.selves = new PairIndex();
+        this.variables = new PairIndex();
+        this.questions = new PairIndex();
+        this.constructors = new PairIndex();
+        this.applications = new PairIndex();
+        this.bitPatterns = new PairIndex();
+        this.constants = new PairIndex();
+        this.signatures = new PairIndex();
+        this.results = new PairIndex();
+        this.classes = new PairIndex();
+        this.interfaces = new PairIndex();
+        this.libraries = new PairIndex();
+        this.unions = new PairIndex();
+        this.records = new Records();
+        this.recordTypes = new PairIndex();
+    }
+
+    count(): uint32 { return this.rows.count(); }
+    at(id: TypeId): TypeRow { return this.rows.at(id); }
+    kind(id: TypeId): Kind { return this.at(id).kind(); }
+    patterned(type: TypeId): boolean { return this.at(type).patterned; }
+    open(type: TypeId): boolean { return this.at(type).open; }
+
+    // The numeric types that a value of the type can have. Null for a type that is no number, or that a call has not found yet.
+    numbers(type: TypeId): NumberSet | null {
+        const shape = this.at(type).shape;
+        if (is<Variable>(shape)) return shape.asked ? null : this.bounds.numbers(shape.declaration, shape.position);
+        const domain = numeric(this.kind(type));
+        return domain === null ? null : NumberSet.of(domain);
+    }
+
+    // The type has to be known as numeric.
+    numericDomain(type: TypeId): NumericDomain {
+        const domain = numeric(this.kind(type));
+        if (domain === null) throw new Error("Expected a numeric type");
+        return domain;
+    }
+
+    // The numeric types of a type parameter that has them as its bound.
+    openNumbers(type: TypeId): NumberSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
+
+    // A type parameter or its application, if a value of any type can be there.
+    arbitrary(type: TypeId): boolean { return this.kind(type).open() && this.numbers(type) === null; }
+
+    declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
+        const index = this.count();
+        const known = this.selves.insert(contract.position, 0, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        return this.rows.add(new TypeRow(new SelfType(contract), true, false));
+    }
+
+    selfOwner(id: TypeId): DeclarationId {
+        const shape = this.at(id).shape;
+        if (!is<SelfType>(shape)) throw new Error("Expected interface self");
+        return shape.owner;
+    }
+
+    private signature(id: TypeId): Signature {
+        const shape = this.at(id).shape;
+        if (!is<Signature>(shape)) throw new Error("Expected callable type");
+        return shape;
+    }
+
+    resultBindingId(id: TypeId): ResultBindingId { return this.signature(id).binding; }
+    resultBinding(id: owned<TypeId>): borrow<ResultBinding> { return this.binding(this.resultBindingId(id)); }
+
+    binding(id: owned<ResultBindingId>): borrow<ResultBinding> { return this.bindings.at(id); }
+    ownedBinding(): ResultBindingId { return this.bindings.owned; }
+
+    internBinding(this: mut<Types>, binding: owned<ResultBinding>): ResultBindingId {
+        return this.bindings.intern(move(binding));
+    }
+    resultType(id: TypeId): TypeId { return this.signature(id).result; }
+    domain(id: TypeId): uint32 { return this.signature(id).inputs.domain; }
+    parameterCount(id: TypeId): uint32 { return this.signature(id).inputs.count; }
+
+    hasNonReadInput(id: TypeId): boolean {
+        const passing = this.signature(id).passing;
+        return passing.hasMutable || passing.hasOwned;
+    }
+
+    input(id: TypeId, position: uint32): Input { return this.sequences.input(this.signature(id), position); }
+    parameterAccess(id: TypeId, position: uint32): PassingMode { return this.input(id, position).access; }
+    parameterType(id: TypeId, position: uint32): TypeId { return this.input(id, position).type; }
+
+    // The primitive vocabulary and library families are small and closed.
+    // Their order of first appearance affects neither equality nor their meaning.
+    private knownPrimitive(kind: Kind): TypeId | null {
+        for (let position: uint32 = 0; position < this.primitives.count(); position += 1) {
+            const id = this.primitives.at(position);
+            if (this.kind(id).same(kind)) return id;
+        }
+        return null;
+    }
+
+    existingPrimitive(kind: Kind): TypeId {
+        const id = this.knownPrimitive(kind);
+        if (id === null) throw new Error("Primitive not prepared before publication");
+        return id;
+    }
+
+    private family(this: mut<Types>, kind: Library): uint32 {
+        const count = rowCount(this.families);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            if (rowAt(this.families, position).same(kind)) return position;
+        }
+        appendRow(this.families, kind);
+        return count;
+    }
+
+    primitive(this: mut<Types>, kind: Kind): TypeId {
+        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindString) && !kind.same(kindAbsence)
+            && !kind.same(kindVoid) && !kind.same(kindNever) && !kind.same(kindEntry)) throw new Error("Expected primitive");
+        const known = this.knownPrimitive(kind);
+        if (known !== null) return known;
+        const id = this.rows.add(new TypeRow(new Primitive(kind), false, false));
+        this.primitives.append(id);
+        return id;
+    }
+
+    staticDomain(term: TypeId): TypeId | null {
+        const shape = this.at(term).shape;
+        if (is<Variable>(shape)) return this.bounds.binderDomain(shape.declaration, shape.position);
+        return is<StaticValue>(shape) ? shape.domain : null;
+    }
+
+    staticValue(term: TypeId): Scalar {
+        const shape = this.at(term).shape;
+        if (!is<StaticValue>(shape)) throw new Error("Not a closed static argument");
+        const domain = numeric(this.kind(shape.domain));
+        return domain === null ? Scalar.logical(shape.bits.low === 1) : Scalar.number(domain, shape.bits);
+    }
+
+    constant(this: mut<Types>, value: Scalar): TypeId {
+        if (!value.kind.numeric() && !value.kind.same(kindBoolean)) throw new Error("Invalid static scalar");
+        const domain = this.primitive(value.kind);
+        const next = this.bitPatterns.count();
+        const key = value.kind.same(kindBoolean) ? value.bits.low
+            : this.bitPatterns.insert(value.bits.low, value.bits.high, next) ?? next;
+        const index = this.count();
+        const prior = this.constants.insert(domain.position, key, index);
+        if (prior !== null) return new Id<TypeRow>(prior);
+        return this.rows.add(new TypeRow(new StaticValue(domain, value.bits), false, false));
+    }
+
+    wildcard(this: mut<Types>): TypeId {
+        if (this.hole === null) this.hole = this.rows.add(new TypeRow(new Wildcard(), false, true));
+        return this.hole;
+    }
+
+    constructorArity(type: TypeId): uint32 {
+        const shape = this.at(type).shape;
+        if (is<Variable>(shape)) return this.bounds.binderArity(shape.declaration, shape.position);
+        return is<ConstructorType>(shape) ? shape.arity : 0;
+    }
+
+    constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
+        const index = this.count();
+        const prior = this.constructors.insert(owner.position, arity, index);
+        if (prior !== null) return new Id<TypeRow>(prior);
+        return this.rows.add(new TypeRow(new ConstructorType(owner, arity, template), false, false));
+    }
+
+    constructorInfo(type: TypeId): ConstructorType {
+        const shape = this.at(type).shape;
+        if (!is<ConstructorType>(shape)) throw new Error("Expected a type constructor");
+        return shape;
+    }
+
+    application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
+        if (!is<Variable>(this.at(head).shape) || argumentsList.count() === 0
+            || this.constructorArity(head) !== argumentsList.count()) throw new Error("Invalid abstract application");
+        const domain = this.internSequence(argumentsList);
+        const index = this.count();
+        const known = this.applications.insert(head.position, domain, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        const range = this.sequences.retain(this.rows, domain, argumentsList);
+        return this.rows.add(new TypeRow(new Application(head, range), true, range.patterned));
+    }
+
+    applicationHead(type: TypeId): TypeId {
+        const shape = this.at(type).shape;
+        if (!is<Application>(shape)) throw new Error("Expected an abstract application");
+        return shape.head;
+    }
+
+    parameter(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
+        const index = this.count();
+        const known = this.variables.insert(declaration.position, position, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        return this.rows.add(new TypeRow(new Variable(declaration, position, false), true, false));
+    }
+
+    // Null if no type has it.
+    parameterAt(declaration: DeclarationId, position: uint32): TypeId | null {
+        const known = this.variables.lookup(declaration.position, position);
+        return known === null ? null : new Id<TypeRow>(known);
+    }
+
+    // What a call has to find for the parameter.
+    asked(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
+        const index = this.count();
+        const known = this.questions.insert(declaration.position, position, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        return this.rows.add(new TypeRow(new Variable(declaration, position, true), true, false));
+    }
+
+    variable(id: TypeId): Variable {
+        const shape = this.at(id).shape;
+        if (!is<Variable>(shape)) throw new Error("Expected a type variable");
+        return shape;
+    }
+
+    internSequence(this: mut<Types>, items: TypeList): uint32 { return this.sequences.intern(items); }
+
+    extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
+        this.at(type);
+        return this.sequences.extend(prefix, type);
+    }
+
+    receiverEnvironment(this: mut<Types>, receiver: TypeId): Environment {
+        const owner = this.nominalOwner(receiver);
+        const range = this.actuals(receiver);
+        const prior = this.environments.lookup(owner, range.domain, null);
+        if (prior !== null) return prior;
+        return this.environments.add(owner, range.domain, null, range);
+    }
+
+    environment(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList, self: TypeId | null): Environment {
+        const domain = this.internSequence(argumentsList);
+        const key = self === null ? domain : this.extendSequence(domain, self);
+        const prior = this.environments.lookup(owner, key, self);
+        if (prior !== null) return prior;
+        const range = this.sequences.retain(this.rows, domain, argumentsList);
+        return this.environments.add(owner, key, self, range);
+    }
+
+    answers(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList): Environment {
+        const domain = this.internSequence(argumentsList);
+        const range = this.sequences.retain(this.rows, domain, argumentsList);
+        return this.environments.answers(owner, range);
+    }
+
+    substitutionArgument(environment: Environment, position: uint32): TypeId {
+        return this.sequences.argument(environment.actuals, position);
+    }
+
+    callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
+        const output = this.at(result);
+        const referents = parameters.types();
+        const domain = this.sequences.intern(referents);
+        const inputs = this.sequences.inputs(domain, parameters);
+        const next = this.results.count();
+        const pair = this.results.insert(result.position, binding.position, next) ?? next;
+        const index = this.count();
+        const known = this.signatures.insert(inputs, pair, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        const range = this.sequences.retain(this.rows, domain, referents);
+        const signature = new Signature(range, this.sequences.passing(parameters), result, binding);
+        return this.rows.add(new TypeRow(signature, range.open || output.open, range.patterned || output.patterned));
+    }
+
+    library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
+        const family = kind.subject;
+        if (!is<Library>(family)) throw new Error("Expected a library type");
+        const width = libraryArity(kind);
+        if (actuals.count() !== width) throw new Error("Wrong library arity");
+        if (kind.same(kindArray) || kind.same(kindIndex)) {
+            const extent = actuals.at(width - 1);
+            if (!this.kind(extent).same(kindWildcard) && !sameTypeId(this.staticDomain(extent), this.primitive(kindUInt32))) {
+                throw new Error("Wrong collection extent");
+            }
+        }
+        const domain = this.sequences.intern(actuals);
+        const key = this.family(family);
+        const index = this.count();
+        const prior = this.libraries.insert(key, domain, index);
+        if (prior !== null) return new Id<TypeRow>(prior);
+        const range = this.sequences.retain(this.rows, domain, actuals);
+        return this.rows.add(new TypeRow(new LibraryType(family, range), range.open, range.patterned));
+    }
+
+    extent(type: TypeId): TypeId {
+        const kind = this.kind(type);
+        if (!kind.same(kindArray) && !kind.same(kindIndex)) throw new Error("Not a collection");
+        return this.argument(type, kind.same(kindArray) ? 1 : 0);
+    }
+
+    emptyExtent(term: TypeId): boolean {
+        const size = this.size(term);
+        return size !== null && size === 0;
+    }
+
+    size(term: TypeId): uint32 | null {
+        if (!this.kind(term).same(kindStaticValue)) return null;
+        const value = this.staticValue(term);
+        if (!value.kind.same(kindUInt32)) throw new Error("Not an extent");
+        return value.bits.low;
+    }
+
+    projectsStorage(type: TypeId): boolean {
+        const shape = this.at(type).shape;
+        if (is<ConstructorType>(shape)) return true;
+        return is<StaticValue>(shape) && this.kind(shape.domain).same(kindUInt32) && shape.bits.low === 0;
+    }
+
+    private specialized(range: TypeRange): boolean {
+        if (range.patterned) return false;
+        for (let slot: uint32 = 0; slot < range.count; slot += 1) {
+            if (this.projectsStorage(this.sequences.argument(range, slot))) return true;
+        }
+        return false;
+    }
+
+    nominal(this: mut<Types>, declaration: DeclarationId, actuals: TypeList, kind: Kind): TypeId {
+        if (!kind.same(kindNominal) && !kind.same(kindInterface)) throw new Error("Expected nominal type");
+        const domain = this.sequences.intern(actuals);
+        const position = this.count();
+        const known = kind.same(kindNominal) ? this.classes.insert(declaration.position, domain, position)
+            : this.interfaces.insert(declaration.position, domain, position);
+        if (known !== null) return new Id<TypeRow>(known);
+        const range = this.sequences.retain(this.rows, domain, actuals);
+        if (kind.same(kindInterface)) {
+            return this.rows.add(new TypeRow(new InterfaceType(declaration, range), range.open, range.patterned));
+        }
+        const fixed = this.specialized(range);
+        const type = this.rows.add(new TypeRow(new ClassType(declaration, range, fixed), range.open, range.patterned));
+        if (fixed) this.storageInstances.append(type);
+        return type;
+    }
+
+    specializedStorage(type: TypeId): boolean {
+        const shape = this.at(type).shape;
+        return is<ClassType>(shape) && shape.fixed;
+    }
+
+    // Processing one closed class can discover another.
+    nextStorageInstance(this: mut<Types>): TypeId | null {
+        if (this.storageInstances.count() === 0) return null;
+        const type = this.storageInstances.at(this.storageHead);
+        this.storageHead += 1;
+        if (this.storageHead === this.storageInstances.count()) {
+            this.storageHead = 0;
+            this.storageInstances.clear();
+        }
+        return type;
+    }
+
+    nominalCapability(id: TypeId): TransferCapability {
+        return this.bounds.nominal(this.nominalOwner(id));
+    }
+
+    nominalOwner(id: TypeId): DeclarationId {
+        const shape = this.at(id).shape;
+        if (is<ClassType>(shape)) return shape.declaration;
+        if (is<InterfaceType>(shape)) return shape.declaration;
+        throw new Error("Expected a nominal type");
+    }
+
+    // Types that stand beside each other and are no type.
+    list(this: mut<Types>, items: TypeList): TypeRange {
+        const domain = this.sequences.intern(items);
+        return this.sequences.retain(this.rows, domain, items);
+    }
+
+    actuals(id: TypeId): TypeRange {
+        const shape = this.at(id).shape;
+        if (is<ClassType>(shape)) return shape.actuals;
+        if (is<InterfaceType>(shape)) return shape.actuals;
+        if (is<LibraryType>(shape)) return shape.actuals;
+        if (is<Application>(shape)) return shape.actuals;
+        if (is<RecordType>(shape)) return shape.fields;
+        throw new Error("Expected an application");
+    }
+
+    // Whether it has type arguments or, as a record, the types of its fields.
+    applied(id: TypeId): boolean {
+        return is<ClassType | InterfaceType | LibraryType | Application | RecordType>(this.at(id).shape);
+    }
+
+    argumentCount(id: TypeId): uint32 { return this.actuals(id).count; }
+
+    argument(id: TypeId | TypeRange, position: uint32): TypeId {
+        const range = is<TypeRange>(id) ? id : this.actuals(id);
+        return this.sequences.argument(range, position);
+    }
+
+    // The names are different. The types of the fields are the arguments of the record, in the order of the names.
+    record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null {
+        const count = fields.count();
+        if (!admitOrdering(count, reports, span)) return null;
+        const order = new OrderedPositions(count, (left, right) => fields.names.compare(left, right));
+        let types = new IdList<TypeRow>();
+        for (let position: uint32 = 0; position < count; position += 1) types.append(fields.type(order.at(position)));
+        const names = this.records.names(fields.names, order);
+        return this.recordOf(names, types);
+    }
+
+    // The names of a record type in the source, before any type is formed.
+    declareRecord(this: mut<Types>, site: NodeId, fields: FieldNames, reports: mut<Reports>, span: Span): boolean {
+        const count = fields.count();
+        if (!admitOrdering(count, reports, span)) return false;
+        const order = new OrderedPositions(count, (left, right) => fields.compare(left, right));
+        const names = this.records.names(fields, order);
+        this.layouts.sites.add(site, names, order);
+        return true;
+    }
+
+    // The set of names that a step of a path belongs to.
+    stepNames(step: StepId): RecordNames | null {
+        const row = nameRow(step);
+        return row === null ? null : this.records.owner(row);
+    }
+
+    // The name of a step in a record. Null for a field of a class.
+    stepName(step: StepId): string | null {
+        const names = this.stepNames(step);
+        const position = names === null ? null : recordPosition(step, names);
+        return names === null || position === null ? null : this.records.name(names, position);
+    }
+
+    setPosition(names: RecordNames, name: string): uint32 | null { return this.records.position(names, name); }
+
+    // The record with these names and other types.
+    recordOf(this: mut<Types>, names: RecordNames, types: TypeList): TypeId {
+        if (types.count() !== names.count) throw new Error("Wrong number of fields");
+        const domain = this.sequences.intern(types);
+        const index = this.count();
+        const known = this.recordTypes.insert(names.set, domain, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        const range = this.sequences.retain(this.rows, domain, types);
+        return this.rows.add(new TypeRow(new RecordType(names, range), range.open, range.patterned));
+    }
+
+    recordNames(id: TypeId): RecordNames {
+        const shape = this.at(id).shape;
+        if (!is<RecordType>(shape)) throw new Error("Expected a record");
+        return shape.names;
+    }
+
+    fieldName(record: TypeId, position: uint32): string { return this.records.name(this.recordNames(record), position); }
+    fieldPosition(record: TypeId, name: string): uint32 | null { return this.records.position(this.recordNames(record), name); }
+
+    private alternatives(id: TypeId): TypeRange {
+        const shape = this.at(id).shape;
+        if (!is<UnionType>(shape)) throw new Error("Expected a union");
+        return shape.alternatives;
+    }
+
+    alternativeCount(id: TypeId): uint32 { return this.alternatives(id).count; }
+
+    alternative(id: TypeId, position: uint32): TypeId {
+        return this.sequences.argument(this.alternatives(id), position);
+    }
+
+    // The members of a union, or the type itself.
+    memberCount(id: TypeId): uint32 { return this.kind(id).same(kindUnion) ? this.alternativeCount(id) : 1; }
+    member(id: TypeId, position: uint32): TypeId { return this.kind(id).same(kindUnion) ? this.alternative(id, position) : id; }
+
+    // What a value of the type is made of directly: one member of a union, or all fields of a record. Zero for other types.
+    partCount(id: TypeId): uint32 {
+        const shape = this.at(id).shape;
+        if (is<UnionType>(shape)) return shape.alternatives.count;
+        return is<RecordType>(shape) ? shape.fields.count : 0;
+    }
+
+    part(id: TypeId, position: uint32): TypeId {
+        return is<RecordType>(this.at(id).shape) ? this.argument(id, position) : this.alternative(id, position);
+    }
+
+    union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null {
+        const unique = normalized(this.rows, this.sequences, members, reports, span);
+        return unique === null ? null : this.sortedUnion(unique);
+    }
+
+    sortedUnion(this: mut<Types>, unique: TypeList): TypeId {
+        if (unique.count() === 0) return this.primitive(kindNever);
+        if (unique.count() === 1) return unique.at(0);
+        const domain = this.sequences.intern(unique);
+        const index = this.count();
+        const known = this.unions.insert(domain, unique.count(), index);
+        if (known !== null) return new Id<TypeRow>(known);
+        const range = this.sequences.retain(this.rows, domain, unique);
+        return this.rows.add(new TypeRow(new UnionType(range), range.open, range.patterned));
+    }
+}

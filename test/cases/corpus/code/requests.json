@@ -327,6 +327,57 @@
               "related": [{ "at": "K", "start": 6, "end": 7 }]
             }
           ]
+        },
+        {
+          "name": "quoted-call-to-an-already-requested-member",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "path": "src/entry.ts",
+              "text": [
+                "import { S } from \"g\";",
+                "function get(s: S): int32 { return s.get(); }",
+                "export function run(): int32 {",
+                "    const s = new S(7);",
+                "    return get(s) + code<(s: S) => int32>({ text: \"s => s.get()\", types: [] })(s);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "entry"]],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": {"category": "handle"},
+                  "members": [
+                    {
+                      "id": "boundary#Cell.constructor",
+                      "text": "constructor(n: int32);",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                    },
+                    {
+                      "id": "boundary#Cell.get",
+                      "text": "get(): int32;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 14}]
         }
       ]
     }

@@ -1,5 +1,9 @@
 import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production } from "../platform/vocabulary.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { scalarAt, unitLength } from "../platform/strings.js";
+import { unitWidth } from "../platform/text.js";
+import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
+
 // Priority is the public tie-breaker for findings with the same primary span.
 // It is independent of spelling and never decides which data a finding carries.
 export class DiagnosticCode implements ImplicitlyCopyable {
@@ -79,13 +83,31 @@ export class Difference implements ImplicitlyCopyable {
     }
 }
 
+// A program can build a long message. Only read as far as the end of the part we show.
+function messageOf(text: string): string {
+    if (unitLength(text) <= 120) return text;
+    let offset: uint32 = 0;
+    let prefix = createText();
+    for (let count: uint32 = 0; count < 120; count += 1) {
+        const scalar = scalarAt(text, offset);
+        if (scalar === null) return text;
+        appendScalar(prefix, scalar);
+        offset += unitWidth(scalar);
+    }
+    if (scalarAt(text, offset) === null) return text;
+    appendText(prefix, "…");
+    return finishText(prefix);
+}
+
 export class FaultReport implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly fault: EvaluationFault;
+    readonly message: string;
 
-    constructor(code: DiagnosticCode, fault: EvaluationFault) {
+    constructor(code: DiagnosticCode, fault: EvaluationFault, text: string) {
         this.code = code;
         this.fault = fault;
+        this.message = messageOf(text);
     }
 }
 
@@ -220,6 +242,7 @@ export function productionName(detail: Detail): Production | null {
 }
 
 export function suppliedReason(detail: Detail): string | null {
+    if (is<FaultReport>(detail)) return detail.message;
     if (is<Advice>(detail)) return detail.reason;
     if (is<Unsupported>(detail)) return detail.reason;
     if (is<Missing>(detail)) return detail.reason;

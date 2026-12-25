@@ -1,5 +1,6 @@
 import { textOf as libraryText } from "../../bootstrap/statements.mjs";
 import { readdir, readFile } from "node:fs/promises";
+import { boundary } from "./boundary.mjs";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
 const corpus = new URL("corpus/", import.meta.url);
@@ -12,7 +13,7 @@ export const limits = {
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
 const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
-    "libraries", "statements", "ambient"]);
+    "libraries", "statements", "ambient", "turn", "boundary"]);
 const details = new Set(["code", "module", "at", "start", "end", "text", "related", "applications", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
@@ -50,6 +51,12 @@ function* ambientOf({ instance, module, names, text }) {
 export function projectOf(content) {
     const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(moduleOf)
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
+    if (content.boundary) modules.push(moduleOf(boundary));
+    if (content.turn) modules.push(moduleOf({
+        instance: "app", module: "turn", logical: "turn.ts", path: "src/turn.ts",
+        text: "export declare function later(): Task<void>;",
+        named: [{ name: "later", id: "turn#later", facts: { fails: false, reenters: false, thread: "program", requires: "nothing", inputs: [] } }],
+    }));
     const settings = settingsOf(content.ambient ?? {});
     return {
         settings, ambients: settings.flatMap(row => [...ambientOf(row)]),
@@ -70,6 +77,9 @@ function checkCase(name, content) {
     for (const field of Object.keys(content)) if (!fields.has(field)) complain(name, "unknown field " + field);
     if (kinds.filter(kind => content[kind] !== undefined).length !== 1) complain(name, "needs one expectation");
     if ((content.source === undefined) === (content.modules === undefined)) complain(name, "needs a source or modules");
+    for (const flag of ["turn", "boundary"]) {
+        if (content[flag] !== undefined && (content[flag] !== true || content.source === undefined)) complain(name, flag + " needs true and a single source");
+    }
     for (const dimension of [...content.cuts ?? [], ...Object.keys(content.limits ?? {})]) {
         if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
     }
@@ -85,23 +95,32 @@ function checkCase(name, content) {
 }
 
 // All cases of a file with their full names.
-export async function readFileOfCases(folder, file) {
+async function readRules(folder, file) {
     const names = new Set();
     const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
-    return rules.flatMap(({ cases }) => cases.map(content => {
+    function read(content) {
         const name = file + ":" + content.name;
         if (names.has(name)) complain(name, "second case with this name");
         names.add(name);
         checkCase(name, content);
         return { name, content };
-    }));
+    }
+    return rules.map(({ rule, noRuntime, cases }) => ({ file, rule, noRuntime, cases: cases.map(read) }));
+}
+
+export async function readFileOfCases(folder, file) {
+    return (await readRules(folder, file)).flatMap(row => row.cases);
+}
+
+export async function corpusRules() {
+    const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
+        .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
+    return (await Promise.all(files.map(file => readRules(corpus, file)))).flat();
 }
 
 // A choice is the name of a case, a file or a group. Without a choice all cases are read.
 export async function readCases(choices = []) {
-    const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
-        .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
-    const cases = (await Promise.all(files.map(file => readFileOfCases(corpus, file)))).flat();
+    const cases = (await corpusRules()).flatMap(row => row.cases);
     const selected = (name, choice) => name === choice || name.startsWith(choice + ":") || name.startsWith(choice + "/");
     for (const choice of choices) if (!cases.some(({ name }) => selected(name, choice))) complain(choice, "no such case");
     return choices.length === 0 ? cases : cases.filter(({ name }) => choices.some(choice => selected(name, choice)));

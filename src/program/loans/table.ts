@@ -1,0 +1,84 @@
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { PlaceId } from "../../core/storage/place.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List } from "../../platform/list.js";
+import type { PlaceStart } from "./place.js";
+
+// A place in one body that is lent.
+export class LentPlace implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly place: PlaceId;
+    // The last steps of the place that belong to the way.
+    readonly steps: uint32;
+
+    constructor(body: uint32, place: PlaceId, steps: uint32) {
+        this.body = body;
+        this.place = place;
+        this.steps = steps;
+    }
+}
+
+// The loan `to` comes from `from`: it is the same loan, or a loan of something that is reached from there.
+export class LoanEdge implements ImplicitlyCopyable {
+    readonly from: uint32;
+    readonly to: uint32;
+    // Both are the same loan. Otherwise `to` is a loan of its own.
+    readonly same: boolean;
+    // The way goes into another object: the field of a `@reference` object, an element of a list, a value of a map, or a shared value.
+    readonly crosses: boolean;
+    // What is lent. Null if both are the same loan, or if a release or an operation lends a part.
+    readonly place: LentPlace | null;
+
+    constructor(from: uint32, to: uint32, same: boolean, crosses: boolean, place: LentPlace | null) {
+        this.from = from;
+        this.to = to;
+        this.same = same;
+        this.crosses = crosses;
+        this.place = place;
+    }
+}
+
+// The edges while they are collected.
+export class LoanTable {
+    edges: List<LoanEdge>;
+    // What is done through the loan of a node.
+    replaced: Uint32Vector;
+    changed: Uint32Vector;
+    compared: Uint32Vector;
+    // For the view of an interface: a value of it has the object itself.
+    owned: Uint32Vector;
+
+    constructor(nodes: uint32) {
+        this.replaced = zeros(nodes);
+        this.changed = zeros(nodes);
+        this.compared = zeros(nodes);
+        this.owned = zeros(nodes);
+        this.edges = createList<LoanEdge>();
+    }
+
+    same(this: mut<LoanTable>, from: uint32 | null, to: uint32 | null): void {
+        if (from !== null && to !== null) appendRow(this.edges, new LoanEdge(from, to, true, false, null));
+    }
+
+    // Both always have one form, because a caller cannot know which of them it reaches.
+    unify(this: mut<LoanTable>, left: uint32, right: uint32): void {
+        this.same(left, right);
+        this.same(right, left);
+    }
+
+    // A loan of this place begins.
+    lend(this: mut<LoanTable>, start: PlaceStart, to: uint32, body: uint32, place: PlaceId): void {
+        appendRow(this.edges, new LoanEdge(start.node, to, false, start.crosses, new LentPlace(body, place, start.rest)));
+    }
+
+    // The part of a value is released with it, or an operation lends it.
+    part(this: mut<LoanTable>, from: uint32, to: uint32, crosses: boolean): void {
+        appendRow(this.edges, new LoanEdge(from, to, false, crosses, null));
+    }
+
+    write(this: mut<LoanTable>, start: PlaceStart): void {
+        if (!start.lent) return;
+        if (start.whole) this.replaced.replace(start.node, 1);
+        else this.changed.replace(start.node, 1);
+    }
+}

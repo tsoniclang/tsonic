@@ -1,0 +1,28 @@
+{
+  "rules": [
+    {
+      "rule": "one arrow in a generic function runs in two instances",
+      "cases": [
+        {
+          "name": "one-arrow-literal-has-open",
+          "source": "function build<T>(): (value:T)=>void { return value => {}; }export function main():void { build<int32>()(1); build<boolean>()(true); }",
+          "accepted": true
+        },
+        {
+          "name": "generic-arrow-two-instances",
+          "library": true,
+          "source": [
+            "function build<T extends ImplicitlyCopyable>(): (value: T) => T { return value => value; }",
+            "export function run(): int32 {",
+            "    const number = build<int32>();",
+            "    const truth = build<boolean>();",
+            "    return truth(true) ? number(22) : 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 22}]
+        }
+      ]
+    }
+  ]
+}

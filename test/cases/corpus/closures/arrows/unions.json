@@ -1,0 +1,339 @@
+{
+  "rules": [
+    {
+      "rule": "a closure keeps its own callable type at injection into a destination with absence",
+      "cases": [
+        {
+          "name": "closure-keeps-own-callable-type-1",
+          "source": "function run():void{const callback:((n:int32)=>int32)|undefined=x=>x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "closure-keeps-own-callable-type-2",
+          "source": "function run():void{const callback:null|((n:int32)=>int32)=x=>x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "closure-type-injection-undefined-absence",
+          "library": true,
+          "source": [
+            "export function run(n:int32):int32{",
+            "    const callback:((n:int32)=>int32)|undefined=x=>x+1;",
+            "    if(callback===undefined)return 0;",
+            "    return callback(n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "written components, not body operations, distinguish arms of one union",
+      "cases": [
+        {
+          "name": "written-components-not-body-operations-1",
+          "source": "function run():void{const f:((n:int32)=>int32)|((b:boolean)=>boolean)=x=>x+int32(1);}export function main(): void {}",
+          "refused": [{ "code": "ARROW01", "at": "x=>x+int32(1)", "start": 70, "end": 83 }]
+        },
+        {
+          "name": "written-components-not-body-operations-2",
+          "source": "function run():void{const f:((n:int32)=>int32)|((b:boolean)=>boolean)=(x:int32)=>x+1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "written-components-not-body-operations-3",
+          "source": "function run():void{const f:((n:int32)=>int32)|((b:boolean)=>boolean)=(x):int32=>x+1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "written-components-not-body-operations-4",
+          "source": "function run():void{const f:((n:int32)=>int32)|((b:boolean)=>boolean)=(x:boolean)=>!x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "written-components-not-body-operations-5",
+          "source": "function run():void{const f:((b:boolean)=>boolean)|((n:int32)=>int32)=x=>x+int32(1);}export function main(): void {}",
+          "refused": [{ "code": "ARROW01", "at": "x=>x+int32(1)", "start": 70, "end": 83 }]
+        },
+        {
+          "name": "written-components-not-body-operations-6",
+          "source": "function run():void{const f:((b:boolean)=>boolean)|((n:int32)=>int32)=(x:int32)=>x+1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "written-components-not-body-operations-7",
+          "source": "function run():void{const f:((b:boolean)=>boolean)|((n:int32)=>int32)=(x):int32=>x+1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "written-components-not-body-operations-8",
+          "source": "function run():void{const f:((b:boolean)=>boolean)|((n:int32)=>int32)=(x:boolean)=>!x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "union-arrow-written-components",
+          "library": true,
+          "source": [
+            "type NumberFn = (x: int32) => int32;",
+            "type TruthFn = (b: boolean) => boolean;",
+            "export function run(n: int32): int32 {",
+            "    const f: NumberFn | TruthFn = (x: int32) => x + 1;",
+            "    if (is<NumberFn>(f)) return f(n);",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "input grants and result origin slots distinguish otherwise identical callable arms",
+      "cases": [
+        {
+          "name": "input-grants-result-origin-slots",
+          "source": [
+            "",
+            "        function run():void {",
+            "            const update: ((x:mut<int32>)=>void) | ((x:int32)=>void) = (value:mut<int32>)=>{value=1;};",
+            "            const pick: ((a:int32,b:int32)=>borrow<int32,a>) | ((a:int32,b:int32)=>borrow<int32,b>)",
+            "                = (left,right):borrow<int32,right>=>right;",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "callable-arm-input-and-origin-slots",
+          "library": true,
+          "source": [
+            "type Update = (x: mut<int32>) => void;",
+            "type Right = (a: int32, b: int32) => borrow<int32, b>;",
+            "export function run(a: int32, b: int32): int32 {",
+            "    let n: int32 = a;",
+            "    const update: Update | ((x: int32) => void) = (value: mut<int32>) => { value = 1; };",
+            "    const pick: ((a: int32, b: int32) => borrow<int32, a>) | Right = (a, b): borrow<int32, b> => b;",
+            "    if (is<Update>(update)) update(n);",
+            "    if (is<Right>(pick)) return pick(b, n);",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5, 9], "gives": 1}]
+        }
+      ]
+    },
+    {
+      "rule": "an exact callable outranks inclusion, while distinct overload bodies test their own arms",
+      "cases": [
+        {
+          "name": "exact-callable-outranks-inclusion-while-1",
+          "source": "function select(f:((n:int32)=>int32)|undefined):void{}function select(f:((n:int32)=>int32)):void{}function run():void{select(x=>x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "exact-callable-outranks-inclusion-while-2",
+          "source": "function select(f:((n:int32)=>int32)):void{}function select(f:((n:int32)=>int32)|undefined):void{}function run():void{select(x=>x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "exact-callable-outranks-inclusion-while-3",
+          "source": "function select(f:((n:int32)=>int32)|undefined):void{}function select(f:((b:boolean)=>boolean)):void{}function run():void{select(x=>!x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "exact-callable-outranks-inclusion-while-4",
+          "source": "function select(f:((b:boolean)=>boolean)):void{}function select(f:((n:int32)=>int32)|undefined):void{}function run():void{select(x=>!x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "selected-overload-for-an-arrow",
+          "source": [
+            "function select(f:((n:int32)=>int32)|undefined):int32{return 1;}",
+            "function select(f:((n:int32)=>int32)):int32{return 2;}",
+            "function other(f:((n:int32)=>int32)|undefined):int32{return 3;}",
+            "function other(f:((b:boolean)=>boolean)):int32{return 4;}",
+            "export function run():int32{return select(x=>x)*10+other(x=>!x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 24 }]
+        }
+      ]
+    },
+    {
+      "rule": "one structural callable head exposes only written generic equations",
+      "cases": [
+        {
+          "name": "one-structural-callable-head-exposes-1",
+          "source": [
+            "function accept<T>(fn:((x:T)=>T)|undefined):void{}",
+            "        function run():void {",
+            "            accept((x:int8)=>x);",
+            "            accept((x:int8):int8=>x);",
+            "            accept<int8>(x=>x);",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "one-structural-callable-head-exposes-2",
+          "source": "function accept<T>(fn:((x:T)=>T)|undefined):void{}function run():void{accept(x=>int8(1));}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "accept(x=>int8(1))", "start": 70, "end": 88, "related": [{ "at": "T", "start": 16, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "infer-the-argument-of-an-optional-callable",
+          "library": true,
+          "source": [
+            "function accept<T extends ImplicitlyCopyable>(fn: ((x: T) => T) | undefined, value: T): origins<T, fn | value> {",
+            "    if (fn === undefined) return value;",
+            "    return fn(value);",
+            "}",
+            "export function run(): int32 {",
+            "    const a = accept((x: int32) => x + 1, 3);",
+            "    const b = accept((x: int32): int32 => x * 2, a);",
+            "    return accept<int32>(x => x + 1, b);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
+        }
+      ]
+    },
+    {
+      "rule": "explicit, later and defaulted anchors filter union equations before contextual typing",
+      "cases": [
+        {
+          "name": "explicit-later-defaulted-anchors-filter-1",
+          "source": "function direct<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function call<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>), seed:T):void{}function reverse<T,U>(seed:T, fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function run():void{direct<int8>((x:boolean,y):int32=>y);call((x:boolean,y):int32=>y,int8(2));reverse(int8(2),(x:boolean,y):int32=>y);call((x:boolean,y):int32=>y,2);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "explicit-later-defaulted-anchors-filter-2",
+          "source": "function direct<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function call<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>), seed:T):void{}function reverse<T,U>(seed:T, fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function run():void{call((x:boolean,y):int32=>y,true);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "call((x:boolean,y):int32=>y,true)", "start": 305, "end": 338, "related": [{ "at": "U", "start": 106, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "explicit-later-defaulted-anchors-filter-3",
+          "source": "function direct<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function call<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>), seed:T):void{}function reverse<T,U>(seed:T, fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function run():void{reverse(true,(x:boolean,y):int32=>y);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "reverse(true,(x:boolean,y):int32=>y)", "start": 305, "end": 341, "related": [{ "at": "U", "start": 205, "end": 206 }] }
+          ]
+        },
+        {
+          "name": "explicit-later-defaulted-anchors-filter-4",
+          "source": "function direct<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function call<T,U>(fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>), seed:T):void{}function reverse<T,U>(seed:T, fn:((x:T,y:int32)=>int32)|((x:boolean,y:int32)=>origins<U,y>)):void{}function run():void{direct<boolean>((x:boolean,y):int32=>y);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "direct<boolean>((x:boolean,y):int32=>y)", "start": 305, "end": 344, "related": [{ "at": "U", "start": 18, "end": 19 }] }
+          ]
+        },
+        {
+          "name": "anchor-filtered-union-equations",
+          "library": true,
+          "source": [
+            "type Choice<T, U> = ((x: T, y: int32) => int32) | ((x: boolean, y: int32) => origins<U, y>);",
+            "function direct<T, U>(fn: Choice<T, U>, n: int32): origins<U, n> {",
+            "    if (is<(x: boolean, y: int32) => origins<U, y>>(fn)) return fn(true, n);",
+            "    throw new Error(\"wrong arm\");",
+            "}",
+            "function call<T, U>(fn: Choice<T, U>, seed: T, n: int32): origins<U, n> {",
+            "    return direct<T, U>(fn, n);",
+            "}",
+            "function reverse<T, U>(seed: T, fn: Choice<T, U>, n: int32): origins<U, n> {",
+            "    return direct<T, U>(fn, n);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    const a = direct<int8>((x: boolean, y): int32 => x ? y + 1 : 0, n);",
+            "    const b = call((x: boolean, y): int32 => y + 2, int8(2), n);",
+            "    const c = reverse(int8(2), (x: boolean, y): int32 => y + 3, n);",
+            "    const d = call((x: boolean, y): int32 => y + 4, 2, n);",
+            "    return 1000 * a + 100 * b + 10 * c + d;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 1234}, {"call": "run", "with": [3], "gives": 4567}]
+        }
+      ]
+    },
+    {
+      "rule": "a later callable supplies the missing arm discriminator for an earlier established value",
+      "cases": [
+        {
+          "name": "later-callable-supplies-missing-arm-1",
+          "source": "function run<T,U,V>(first:((x:U)=>int32)|((x:boolean)=>V),second:((x:T)=>int8)|((x:boolean)=>U),seed:T):void{}function apply():void{const a=(x:boolean):int32=>1;const b=(x:boolean):int8=>1;run(a,b,int32(2));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "later-callable-supplies-missing-arm-2",
+          "source": "function run<T,U,V>(second:((x:T)=>int8)|((x:boolean)=>U),first:((x:U)=>int32)|((x:boolean)=>V),seed:T):void{}function apply():void{const a=(x:boolean):int32=>1;const b=(x:boolean):int8=>1;run(b,a,int32(2));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "later-callable-arm-discriminator",
+          "library": true,
+          "source": [
+            "function combine<T, U extends Copyable, V>(first: ((x: U) => int32) | ((x: boolean) => V),",
+            "        second: ((x: T) => int8) | ((x: boolean) => U), seed: T): origins<V, first> {",
+            "    if (is<(x: boolean) => U>(second) && is<(x: boolean) => V>(first)) {",
+            "        second(true);",
+            "        return first(false);",
+            "    }",
+            "    throw new Error(\"wrong arm\");",
+            "}",
+            "export function run(seed: int32): int32 {",
+            "    const a = (x: boolean): int32 => x ? 0 : seed + 5;",
+            "    const b = (x: boolean): int8 => { if (!x) throw new Error(\"wrong input\"); return 1; };",
+            "    return combine(a, b, seed);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "leading union punctuation keeps semantic membership, component checks and origin slots",
+      "cases": [
+        {
+          "name": "leading-union-punctuation-keeps-semantic-1",
+          "source": [
+            "type Single = | int32;",
+            "        function first(a:Single,b:int32):borrow<int32, | a | b>{return a;}",
+            "        function same<T extends & ImplicitlyCopyable>(arg:T):T {return arg;}",
+            "        function useValue():void{",
+            "            const callback: | ((v:Single)=>int32) | undefined = x=>x;",
+            "            same<| int32>(1);",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "leading-union-punctuation-keeps-semantic-2",
+          "source": "type Illegal=|void;export function main(): void {}",
+          "refused": [{ "code": "SIG02", "at": "void", "start": 14, "end": 18 }]
+        },
+        {
+          "name": "leading-union-punctuation-membership",
+          "library": true,
+          "source": [
+            "type Single = | int32;",
+            "function first(a: Single, b: int32): borrow<int32, | a | b> { return a; }",
+            "function same<T extends & ImplicitlyCopyable>(arg: T): T { return arg; }",
+            "export function run(a: int32, b: int32): int32 {",
+            "    const callback: | ((v: Single) => int32) | undefined = x => x;",
+            "    const copied = same<| int32>(a);",
+            "    ",
+            "    if (callback === undefined) return 0; return callback(first(copied, b));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6, 9], "gives": 6}]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,544 @@
+{
+  "rules": [
+    {
+      "rule": "An unclosed comment in a declaration gives SYN01 at the comment. Without room for that finding, scanning stops at the diagnostic limit.",
+      "cases": [
+        {
+          "name": "before-the-first-declaration",
+          "library": true,
+          "source": "/*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 0, "end": 2}]
+        },
+        {
+          "name": "after-implements",
+          "library": true,
+          "source": "class Box implements /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 21, "end": 23}]
+        },
+        {
+          "name": "after-a-decorated-export",
+          "library": true,
+          "source": "@reference export /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 18, "end": 20}]
+        },
+        {
+          "name": "after-class",
+          "library": true,
+          "source": "class /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 6, "end": 8}]
+        },
+        {
+          "name": "inside-a-class",
+          "library": true,
+          "source": "class Box { /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 12, "end": 14}]
+        },
+        {
+          "name": "after-import",
+          "library": true,
+          "source": "import /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 7, "end": 9}]
+        },
+        {
+          "name": "after-import-type",
+          "library": true,
+          "source": "import type /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 12, "end": 14}]
+        },
+        {
+          "name": "after-export",
+          "library": true,
+          "source": "export /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 7, "end": 9}]
+        },
+        {
+          "name": "after-type",
+          "library": true,
+          "source": "type /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 5, "end": 7}]
+        },
+        {
+          "name": "after-async",
+          "library": true,
+          "source": "async /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 6, "end": 8}]
+        },
+        {
+          "name": "after-function",
+          "library": true,
+          "source": "function /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 9, "end": 11}]
+        },
+        {
+          "name": "after-generator-star",
+          "library": true,
+          "source": "function* /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 10, "end": 12}]
+        }
+      ]
+    },
+    {
+      "rule": "A lexical error during recovery is independent of the error that began recovery. Each finding needs its own allowance.",
+      "cases": [
+        {
+          "name": "after-the-braces",
+          "library": true,
+          "source": "type T { } /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN03", "at": "{", "start": 7, "end": 8, "expected": "Assign"}, {"code": "SYN01", "at": "/*", "start": 11, "end": 13}]
+        },
+        {
+          "name": "during-recovery",
+          "library": true,
+          "source": "type T 1 /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN03", "at": "1", "start": 7, "end": 8, "expected": "Assign"}, {"code": "SYN01", "at": "/*", "start": 9, "end": 11}]
+        }
+      ]
+    },
+    {
+      "rule": "Parameter lists and decorators must stop when the next token has a lexical error and the diagnostic limit has been reached.",
+      "cases": [
+        {
+          "name": "rest-parameter",
+          "library": true,
+          "source": "function collect(... /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 21, "end": 23}]
+        },
+        {
+          "name": "between-parameters",
+          "library": true,
+          "source": "function add(a: int32, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}]
+        },
+        {
+          "name": "first-parameter",
+          "library": true,
+          "source": "function read( /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 15, "end": 17}]
+        },
+        {
+          "name": "before-the-decorator-name",
+          "library": true,
+          "source": "@ /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 2, "end": 4}]
+        },
+        {
+          "name": "after-the-decorator-name",
+          "library": true,
+          "source": "@reference /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 11, "end": 13}]
+        }
+      ]
+    },
+    {
+      "rule": "An unknown escape in an operator key gives SYN11 at the escape itself. A second parser error would be redundant.",
+      "cases": [
+        {
+          "name": "after-the-operator-base",
+          "library": true,
+          "source": "class Box { static [operators \"\\d\"](): void {} }",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN11", "at": "\\d", "start": 31, "end": 33}]
+        },
+        {
+          "name": "after-the-operator-dot",
+          "library": true,
+          "source": "class Box { static [operators.\"\\d\"](): void {} }",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN11", "at": "\\d", "start": 31, "end": 33}]
+        }
+      ]
+    },
+    {
+      "rule": "A lexical error in a loop, suspension or handler retains its position when the allowance covers its finding.",
+      "cases": [
+        {
+          "name": "after-yield-star",
+          "library": true,
+          "source": "function* list(): Sequence<int32> { yield* /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 43, "end": 45}]
+        },
+        {
+          "name": "after-a-loop-exit-name",
+          "library": true,
+          "source": "function run(): void { outer: while (true) { break outer /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 57, "end": 59}]
+        },
+        {
+          "name": "after-a-label",
+          "library": true,
+          "source": "function run(): void { outer: /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 30, "end": 32}]
+        },
+        {
+          "name": "after-a-do-condition",
+          "library": true,
+          "source": "function run(): void { do {} while (false) /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 43, "end": 45}]
+        },
+        {
+          "name": "inside-a-block",
+          "library": true,
+          "source": "function run(): void { { /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 25, "end": 27}]
+        },
+        {
+          "name": "before-the-caught-name",
+          "library": true,
+          "source": "function run(): void { try {} catch ( /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 38, "end": 40}]
+        },
+        {
+          "name": "after-the-caught-name",
+          "library": true,
+          "source": "function run(): void { try {} catch (error) /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 44, "end": 46}]
+        },
+        {
+          "name": "after-for-await",
+          "library": true,
+          "source": "async function run(): Task<void> { for await /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 45, "end": 47}]
+        },
+        {
+          "name": "before-the-loop-step",
+          "library": true,
+          "source": "function run(): void { for (; true; /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 36, "end": 38}]
+        },
+        {
+          "name": "after-an-empty-case",
+          "library": true,
+          "source": "function run(): void { switch (true) { case true: ; /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 52, "end": 54}]
+        }
+      ]
+    },
+    {
+      "rule": "An error scanning part of an import or export has its own lexical finding. An exhausted diagnostic allowance stops the module before it can be linked.",
+      "cases": [
+        {
+          "name": "after-an-alias",
+          "library": true,
+          "source": "import { item as local /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}]
+        },
+        {
+          "name": "after-an-imported-name",
+          "library": true,
+          "source": "import { item /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 14, "end": 16}]
+        },
+        {
+          "name": "after-a-type-only-name",
+          "library": true,
+          "source": "import { type Item /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 19, "end": 21}]
+        },
+        {
+          "name": "after-a-second-as",
+          "library": true,
+          "source": "import { type as as /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 20, "end": 22}]
+        },
+        {
+          "name": "before-an-alias",
+          "library": true,
+          "source": "import { item as /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 17, "end": 19}]
+        },
+        {
+          "name": "before-a-namespace-name",
+          "library": true,
+          "source": "import * as /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 12, "end": 14}]
+        },
+        {
+          "name": "at-the-start-of-a-list",
+          "library": true,
+          "source": "import { /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 9, "end": 11}]
+        },
+        {
+          "name": "between-names",
+          "library": true,
+          "source": "import { item, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 15, "end": 17}]
+        },
+        {
+          "name": "after-a-list",
+          "library": true,
+          "source": "import { item } /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 16, "end": 18}]
+        },
+        {
+          "name": "after-export-star",
+          "library": true,
+          "source": "export * /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 9, "end": 11}]
+        },
+        {
+          "name": "before-the-module-path",
+          "library": true,
+          "source": "export * from /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 14, "end": 16}]
+        },
+        {
+          "name": "after-the-module-path",
+          "library": true,
+          "source": "export * from \"./other.ts\" /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 27, "end": 29}]
+        }
+      ]
+    },
+    {
+      "rule": "Scanning a type or constraint can hit the diagnostic limit before the next type component.",
+      "cases": [
+        {
+          "name": "between-record-fields",
+          "library": true,
+          "source": "type Point = { x: int32, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 25, "end": 27}]
+        },
+        {
+          "name": "between-function-inputs",
+          "library": true,
+          "source": "type Compare = (left: int32, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 29, "end": 31}]
+        },
+        {
+          "name": "after-function-inputs",
+          "library": true,
+          "source": "type Read = (i: int32) /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}]
+        },
+        {
+          "name": "after-a-grouped-type",
+          "library": true,
+          "source": "type Name = (string) /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 21, "end": 23}]
+        },
+        {
+          "name": "between-constructor-entries",
+          "library": true,
+          "source": "type Use<F extends typefn<[_, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 30, "end": 32}]
+        },
+        {
+          "name": "between-type-arguments",
+          "library": true,
+          "source": "type Items = Map<string, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 25, "end": 27}]
+        },
+        {
+          "name": "after-the-first-ampersand",
+          "library": true,
+          "source": "class Box<T extends & /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 22, "end": 24}]
+        },
+        {
+          "name": "between-bounds",
+          "library": true,
+          "source": "class Box<T extends Named & /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 28, "end": 30}]
+        }
+      ]
+    },
+    {
+      "rule": "Looking ahead for an arrow or an array constructor leaves the lexical finding to the ordinary scan. A comma in a grouped expression has its own error.",
+      "cases": [
+        {
+          "name": "in-a-parenthesized-head",
+          "library": true,
+          "source": "const value = (x, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN03", "at": ",", "start": 16, "end": 17, "expected": "RParen"}, {"code": "SYN01", "at": "/*", "start": 18, "end": 20}]
+        },
+        {
+          "name": "after-an-empty-async-call",
+          "library": true,
+          "source": "const value = async() /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 22, "end": 24}]
+        },
+        {
+          "name": "after-the-name-of-a-constructed-type",
+          "library": true,
+          "source": "const value = new Item /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}]
+        }
+      ]
+    },
+    {
+      "rule": "A lexical error can interrupt an operand, a constructor, an arrow with a typed parameter or a generator method.",
+      "cases": [
+        {
+          "name": "after-a-method-star",
+          "library": true,
+          "source": "class Stream { * /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 17, "end": 19}
+          ]
+        },
+        {
+          "name": "after-an-operand",
+          "library": true,
+          "source": "const result = input /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 21, "end": 23}
+          ]
+        },
+        {
+          "name": "constructor-argument-separator",
+          "library": true,
+          "source": "const result = new Map<string, /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 31, "end": 33}
+          ]
+        },
+        {
+          "name": "after-constructor-arguments",
+          "library": true,
+          "source": "const result = new List<int32> /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 31, "end": 33}
+          ]
+        },
+        {
+          "name": "after-a-typed-arrow-input",
+          "library": true,
+          "source": "const read = (n: int32, /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 24, "end": 26}
+          ]
+        },
+        {
+          "name": "after-a-typed-arrow-head",
+          "library": true,
+          "source": "const read = (n: int32) /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 24, "end": 26}
+          ]
+        },
+        {
+          "name": "before-an-arrow-body",
+          "library": true,
+          "source": "const read = (n: int32) => /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 27, "end": 29}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Preview of a loop, arrow, member modifier or constructed type does not consume or duplicate a lexical diagnostic.",
+      "cases": [
+        {
+          "name": "interrupt-after-type-name",
+          "library": true,
+          "source": "function read(): Result/*",
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-constructor-type",
+          "library": true,
+          "source": "const value = new Map<'",
+          "refused": [{"code": "SYN09", "at": "'", "start": 22, "end": 23}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-array-head",
+          "library": true,
+          "source": "function run(): void { [1item",
+          "refused": [{"code": "SYN08", "at": "1item", "start": 24, "end": 29}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-group-head",
+          "library": true,
+          "source": "function run(): void { (1item",
+          "refused": [{"code": "SYN08", "at": "1item", "start": 24, "end": 29}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-group-name",
+          "library": true,
+          "source": "function run(): void { (name'",
+          "refused": [{"code": "SYN09", "at": "'", "start": 28, "end": 29}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-readonly",
+          "library": true,
+          "source": "class View { readonly /*",
+          "refused": [{"code": "SYN01", "at": "/*", "start": 22, "end": 24}],
+          "cuts": ["diagnostics"]
+        },
+        {
+          "name": "interrupt-record-head",
+          "library": true,
+          "source": "function run(): void { ({1item",
+          "refused": [{"code": "SYN08", "at": "1item", "start": 25, "end": 30}],
+          "cuts": ["diagnostics"]
+        }
+      ]
+    }
+  ]
+}

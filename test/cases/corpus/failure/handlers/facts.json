@@ -1,0 +1,386 @@
+{
+  "rules": [
+    {
+      "rule": "a handler knows what held at each place that can fail",
+      "cases": [
+        {
+          "name": "handler-knows-held-at-each-1",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; if (v !== null) { try { note(); v = null; } catch (e) { see(v); } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "handler-knows-held-at-each-2",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; if (v !== null) { try { v = null; note(); } catch (e) { see(v); } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":164,"end":165,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "handler-knows-held-at-each-3",
+          "source": [
+            "function see(n: int32): void {}",
+            "class O { v: int32 | null; constructor() { this.v = null; } }",
+            "function put(o: mut<O>): void {}",
+            "function f(o: mut<O>): void { if (o.v !== null) { try { put(o); } catch (e) { see(o.v); } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"o.v","start":209,"end":212,"related":[{"at":"n: int32","start":13,"end":21}]}
+          ]
+        },
+        {
+          "name": "handler-knows-fact-at-fail",
+          "library": true,
+          "source": [
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = x;",
+            "  if (v !== null) {",
+            "    try {",
+            "      if (x > 0) { throw new Error(\"x\"); }",
+            "      v = null;",
+            "    } catch (e) {",
+            "      return v;",
+            "    }",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-1], "gives": 0}, {"call": "run", "with": [5], "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "what a finalizer changes holds afterwards",
+      "cases": [
+        {
+          "name": "finalizer-changes-holds-afterwards-1",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; if (v !== null) { try { note(); } finally { v = null; } see(v); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":164,"end":165,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "finalizer-changes-holds-afterwards-2",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; try { if (v === null) return; note(); } finally { v = 3; } see(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "finalizer-changes-holds-afterwards-3",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; if (v !== null) { try { try { v = null; } finally { v = 2; } } finally { note(); } see(v); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "finalizer-changes-holds-afterwards-4",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "class O { v: int32 | null; constructor() { this.v = null; } }",
+            "function put(o: mut<O>): void {}",
+            "function f(o: mut<O>): void { if (o.v !== null) { try { note(); put(o); } finally { see(o.v); } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"o.v","start":240,"end":243,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "finalizer-changes-holds-afterwards-5",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "class O { v: int32 | null; constructor() { this.v = null; } }",
+            "function f(w: int32 | null, o: mut<O>): void { let v = w; try { note(); v = 3; } finally { v = o.v; } see(v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":225,"end":226,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "finalizer-changes-holds-afterwards-6",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "class O { v: int32 | null; constructor() { this.v = null; } }",
+            "function put(o: mut<O>): void {}",
+            "function f(o: mut<O>): void { o.v = 1; try { note(); } finally { put(o); } see(o.v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"o.v","start":231,"end":234,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "finalizer-changes-holds-afterwards-7",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; try { note(); v = 3; } finally { try { note(); v = null; } catch (e) { } } see(v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":183,"end":184,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "finalizer-change-holds-after",
+          "library": true,
+          "source": [
+            "function note(): void {}",
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = x;",
+            "  try {",
+            "    try { v = null; } finally { v = x + 2; }",
+            "  } finally {",
+            "    note();",
+            "  }",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "what a finalizer does not change keeps the fact of the path",
+      "cases": [
+        {
+          "name": "finalizer-does-not-change-keeps-1",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; if (v === null) { try { v = 1; } finally { note(); } see(v); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "finalizer-does-not-change-keeps-2",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(v: int32 | null): void { while (true) { try { if (v === null) break; see(v); } finally { note(); } see(v); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "finalizer-does-not-change-keeps-3",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(v: int32 | null): void { try { if (v === null) return; note(); } finally { note(); } see(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "finalizer-preserves-path-fact",
+          "library": true,
+          "source": [
+            "function note(): void {}",
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = null;",
+            "  if (v === null) {",
+            "    try {",
+            "      v = x;",
+            "    } finally {",
+            "      note();",
+            "    }",
+            "    return v;",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "a test in a finalizer joins the fact of the path",
+      "cases": [
+        {
+          "name": "test-in-finalizer-joins-fact-1",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(v: int32 | null): void { try { note(); } finally { if (v === null) return; } see(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "test-in-finalizer-joins-fact-2",
+          "source": [
+            "function note(): void {}",
+            "function f(w: int32 | null): int32 { let v = w; try { note(); v = 3; } finally { if (v !== null) { return 1; } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":138,"end":139,"related":[{"at":"int32","start":54,"end":59}]}
+          ]
+        },
+        {
+          "name": "test-in-finalizer-joins-fact-3",
+          "source": [
+            "function note(): void {}",
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; try { note(); v = 3; } finally { if (v !== null) { return; } } see(v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":171,"end":172,"related":[{"at":"n: int32","start":38,"end":46}]}
+          ]
+        },
+        {
+          "name": "finalizer-test-joins-fact",
+          "library": true,
+          "source": [
+            "function note(): void {}",
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = x;",
+            "  if (x < 0) { v = null; }",
+            "  try {",
+            "    note();",
+            "  } finally {",
+            "    if (v === null) { return 0; }",
+            "  }",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-1], "gives": 0}, {"call": "run", "with": [5], "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "a simple assignment narrows its destination to the arms of the value",
+      "cases": [
+        {
+          "name": "simple-assignment-narrows-destination-arms-1",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; v = 3; see(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "simple-assignment-narrows-destination-arms-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; v = 3; v = null; see(v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":100,"end":101,"related":[{"at":"n: int32","start":13,"end":21}]}
+          ]
+        },
+        {
+          "name": "simple-assignment-narrows-destination-arms-3",
+          "source": [
+            "function see(n: int32): void {}",
+            "function ask(): boolean { return true; }",
+            "function f(w: int32 | null): void { let v = w; while (ask()) { v = 3; see(v); } see(v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":157,"end":158,"related":[{"at":"n: int32","start":13,"end":21}]}
+          ]
+        },
+        {
+          "name": "simple-assignment-narrows-destination-arms-4",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; let k: int32 | null = 3; see(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"k","start":108,"end":109,"related":[{"at":"n: int32","start":13,"end":21}]}
+          ]
+        },
+        {
+          "name": "assignment-narrows-to-value-arm",
+          "library": true,
+          "source": [
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = null;",
+            "  v = x + 4;",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 9}]
+        }
+      ]
+    },
+    {
+      "rule": "code that no path reaches says nothing about paths",
+      "cases": [
+        {
+          "name": "code-no-path-reaches-says-1",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; return; v = 3; see(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "code-no-path-reaches-says-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; try { v = 3; } catch (e) { v = null; } see(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "unreachable-catch-says-nothing",
+          "library": true,
+          "source": [
+            "export function run(x: int32): int32 {",
+            "  let v: int32 | null = null;",
+            "  try {",
+            "    v = x + 1;",
+            "  } catch (e) {",
+            "    v = null;",
+            "  }",
+            "  return v;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
+        }
+      ]
+    }
+  ]
+}

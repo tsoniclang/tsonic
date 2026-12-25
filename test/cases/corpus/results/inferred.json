@@ -7,362 +7,141 @@
           "name": "one-return",
           "library": true,
           "source": "function f(n: int32) { return n + 1; } export function run(n: int32): int32 { return f(n); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                1
-              ],
-              "gives": 2
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 2}]
         },
         {
           "name": "caller-before-the-function",
           "library": true,
           "source": "export function run(n: int32): int32 { return a(n); } function a(n: int32) { return b(n); } function b(n: int32) { return n * 2; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                3
-              ],
-              "gives": 6
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 6}]
         },
         {
           "name": "function-before-the-caller",
           "library": true,
           "source": "function b(n: int32) { return n * 2; } function a(n: int32) { return b(n); } export function run(n: int32): int32 { return a(n); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                3
-              ],
-              "gives": 6
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 6}]
         },
         {
           "name": "union-of-the-returns",
           "library": true,
           "source": "function f(b: boolean) { if (b) return { name: \"jeswin\", age: 55 }; return null; } export function run(b: boolean): int32 { const v = f(b); return v === null ? 0 : v.age; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 55
-            },
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 55}, {"call": "run", "with": [false], "gives": 0}]
         },
         {
           "name": "two-calls-in-two-returns",
           "library": true,
           "source": "export function run(b: boolean): int32 { return f(b); } function f(b: boolean) { if (b) return later1(); return later2(); } function later1() { return 1; } function later2() { return 2; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            },
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 2
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 2}]
         },
         {
           "name": "nothing-given",
           "library": true,
           "source": "function f(n: int32) { if (n > 0) f(n - 1); } export function run(n: int32): int32 { f(n); return n; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                3
-              ],
-              "gives": 3
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}]
         },
         {
           "name": "only-an-error",
           "library": true,
           "source": "function f(n: int32) { throw new Error(\"no\"); } export function run(n: int32): int32 { if (n > 5) f(n); return n; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                3
-              ],
-              "gives": 3
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}]
         },
         {
           "name": "written-result-breaks-a-circle",
           "library": true,
           "source": "export function run(n: int32): boolean { return even(n); } function even(n: int32) { return n === 0 ? true : odd(n - 1); } function odd(n: int32): boolean { return n === 0 ? false : even(n - 1); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": true
-            },
-            {
-              "call": "run",
-              "with": [
-                3
-              ],
-              "gives": false
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": true}, {"call": "run", "with": [3], "gives": false}]
         },
         {
           "name": "type-parameter",
           "library": true,
           "source": "function same<T extends ImplicitlyCopyable>(x: T) { return x; } export function run(n: int32): int32 { return same(n) + same<int32>(1); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 5
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         },
         {
           "name": "type-parameter-in-a-record",
           "library": true,
           "source": "function pair<T extends ImplicitlyCopyable>(x: T) { return { a: x, b: x }; } export function run(n: int32): int32 { return pair(n).a + pair(n).b; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 8}]
         },
         {
           "name": "constant-of-a-module",
           "library": true,
           "source": "const size = width(); function width() { return 4; } export function run(n: int32): int32 { return n + size; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 8}]
         },
         {
           "name": "constant-in-between",
           "library": true,
           "source": "function f() { return size; } const size = width(); function width() { return 4; } export function run(n: int32): int32 { return n + f(); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 8}]
         },
         {
           "name": "extent-from-a-function",
           "library": true,
           "source": "const size: uint32 = width(); function width() { return uint32(2); } export function run(n: int32): int32 { const a: int32[size] = [n, 5]; return a[1]; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 5
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         },
         {
           "name": "function-as-a-value",
           "library": true,
           "source": "function twice(n: int32) { return n * 2; } export function run(n: int32): int32 { const g = twice; return g(n); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 8}]
         },
         {
           "name": "inside-of-an-arrow",
           "library": true,
           "source": "function twice(n: int32) { return n * 2; } export function run(n: int32): int32 { const g = (): int32 => twice(n); return g(); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 8}]
         },
         {
           "name": "private-methods",
           "library": true,
           "source": "export class C { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.sum() + C.one(); } private sum() { return this.half() + this.half(); } private half() { return this.n; } private static one() { return 1; } } export function run(n: int32): int32 { return new C(n).get(); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 9
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 9}]
         },
         {
           "name": "private-method-of-another-object",
           "library": true,
           "source": "class C { n: int32; constructor(n: int32) { this.n = n; } private half() { return this.n; } private both(o: C) { return this.half() + o.half(); } get(o: C): int32 { return this.both(o); } } export function run(n: int32): int32 { return new C(n).get(new C(1)); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 5
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         },
         {
           "name": "method-with-the-same-name-elsewhere",
           "library": true,
           "source": "class A { constructor() {} load(b: B): int32 { return this.work(b); } private work(b: B) { return b.load(); } } class B { constructor() {} load(): int32 { return this.work(); } private work() { return 7; } } export function run(n: int32): int32 { return n + new A().load(new B()); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                1
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 8}]
         },
         {
           "name": "static-methods-with-the-names-of-others",
           "library": true,
           "source": "class C { constructor() {} private a() { return C.b() + C.c(); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } } export function run(n: int32): int32 { return n + new C().go(); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                0
-              ],
-              "gives": 7
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 7}]
         },
         {
           "name": "needed-again-in-arrows",
           "library": true,
           "source": "class C { constructor() {} private a() { return use(1, x => use(x, y => y + C.b() + C.c())); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } } function use<T extends ImplicitlyCopyable>(arg: T, f: (x: T) => int32): int32 { return f(arg); } export function run(n: int32): int32 { return n + new C().go(); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                0
-              ],
-              "gives": 8
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 8}]
         },
         {
           "name": "nobody-calls-it",
@@ -374,18 +153,8 @@
           "name": "owned-value",
           "library": true,
           "source": "class C { n: int32; constructor(n: int32) { this.n = n; } } function make(n: int32) { return new C(n); } export function run(n: int32): int32 { return make(n).n; }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 4
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}]
         },
         {
           "name": "long-chain",
@@ -415,18 +184,8 @@
           "name": "function-with-a-loan-of-one-input",
           "library": true,
           "source": "class C { n: int32; constructor(n: int32) { this.n = n; } } function reader(c: C): () => int32 { return () => c.n; } function pass(c: C) { return reader(c); } export function run(n: int32): int32 { const c = new C(n); return pass(c)(); }",
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                4
-              ],
-              "gives": 4
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}]
         },
         {
           "name": "private-function-in-the-form-that-is-not-in-force",
@@ -448,25 +207,14 @@
               "form": true
             }
           ],
-          "roots": [
-            [
-              "app",
-              "p.t.ts"
-            ]
-          ],
+          "roots": [["app", "p.t.ts"]],
           "accepted": true
         },
         {
           "name": "circle-in-the-form-that-is-not-in-force",
           "library": true,
           "modules": [
-            {
-              "instance": "app",
-              "module": "p.t.ts",
-              "logical": "p.ts",
-              "path": "src/p.t.ts",
-              "text": "export function f(): int32 { return 1; }"
-            },
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(): int32 { return 1; }" },
             {
               "instance": "app",
               "module": "p.ts",
@@ -476,12 +224,7 @@
               "form": true
             }
           ],
-          "roots": [
-            [
-              "app",
-              "p.t.ts"
-            ]
-          ],
+          "roots": [["app", "p.t.ts"]],
           "accepted": true
         }
       ]
@@ -552,15 +295,8 @@
             "function f(b: boolean, x: int32) { try { if (b) return x << comptime(size()); return \"a\"; } finally { return 5; } }",
             "export function run(): int32 { return f(true, 1) + f(false, 1); }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 10
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
         },
         {
           "name": "an-error-in-another-function",
@@ -570,21 +306,7 @@
             "function bad(): int32 { return true; }",
             "export function run(): boolean { return f(true); }"
           ],
-          "refused": [
-            {
-              "code": "BODY02",
-              "at": "true",
-              "start": 120,
-              "end": 124,
-              "related": [
-                {
-                  "at": "int32",
-                  "start": 105,
-                  "end": 110
-                }
-              ]
-            }
-          ]
+          "refused": [{"code": "BODY02", "at": "true", "start": 120, "end": 124, "related": [{"at": "int32", "start": 105, "end": 110}]}]
         }
       ]
     }

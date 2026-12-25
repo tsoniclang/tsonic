@@ -1,0 +1,338 @@
+{
+  "rules": [
+    {
+      "rule": "only the body-compatible signature, its parameter identity and its source entry survive",
+      "cases": [
+        {
+          "name": "only-body-compatible-signature-parameter-1",
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}",
+            "            function run():void {",
+            "                choose(input=>input+int32(1));",
+            "                choose(input=>!input);",
+            "                choose(input=>{while(true){return input+int32(1);}});",
+            "                choose(input=>{return true;});",
+            "            }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-body-compatible-signature-parameter-2",
+          "source": [
+            "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}",
+            "            function run():void {",
+            "                choose(input=>input+int32(1));",
+            "                choose(input=>!input);",
+            "                choose(input=>{while(true){return input+int32(1);}});",
+            "                choose(input=>{return true;});",
+            "            }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "results-of-the-selected-callbacks",
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}",
+            "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}",
+            "export function number():int32{return choose(input=>input+int32(1));}",
+            "export function truth():boolean{return choose(input=>!input);}",
+            "export function loop():int32{return choose(input=>{while(true){return input+int32(1);}});}",
+            "export function constant():boolean{return choose(input=>{return true;});}"
+          ],
+          "library": true,
+          "accepted": ["number", "truth", "loop", "constant"],
+          "calls": [
+            { "call": "number", "gives": 2 },
+            { "call": "truth", "gives": false },
+            { "call": "loop", "gives": 2 },
+            { "call": "constant", "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "body incompatibility and exact ties are distinct; a desired result cannot select a winner",
+      "cases": [
+        {
+          "name": "body-incompatibility-exact-ties-distinct-1",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():int32{return choose(input=>input);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(input=>input)", "start": 151, "end": 171, "related": [{ "at": "choose", "start": 66, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-2",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():boolean{return choose(input=>input);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(input=>input)", "start": 153, "end": 173, "related": [{ "at": "choose", "start": 66, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-3",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():boolean{return choose(input=>input+int32(1));}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "choose(input=>input+int32(1))", "start": 153, "end": 182, "related": [{ "at": "boolean", "start": 138, "end": 145 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-4",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():int32{return choose(input=>input/true);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "input=>input/true", "start": 158, "end": 175, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-5",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():int32{return choose(input=>{if(false)return input;});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "input=>{if(false)return input;}", "start": 158, "end": 189, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-6",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():int32{return choose(input=>missing(input));}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "input=>missing(input)", "start": 158, "end": 179, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-7",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function run():int32{return choose(input=>input);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(input=>input)", "start": 151, "end": 171, "related": [{ "at": "choose", "start": 75, "end": 81 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-8",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function run():boolean{return choose(input=>input);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(input=>input)", "start": 153, "end": 173, "related": [{ "at": "choose", "start": 75, "end": 81 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-9",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function run():boolean{return choose(input=>input+int32(1));}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "choose(input=>input+int32(1))", "start": 153, "end": 182, "related": [{ "at": "boolean", "start": 138, "end": 145 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-10",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function run():int32{return choose(input=>input/true);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "input=>input/true", "start": 158, "end": 175, "related": [{ "at": "op:(b:boolean)=>boolean", "start": 16, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-11",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function run():int32{return choose(input=>{if(false)return input;});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "input=>{if(false)return input;}", "start": 158, "end": 189, "related": [{ "at": "op:(b:boolean)=>boolean", "start": 16, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "body-incompatibility-exact-ties-distinct-12",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function run():int32{return choose(input=>missing(input));}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "input=>missing(input)", "start": 158, "end": 179, "related": [{ "at": "op:(b:boolean)=>boolean", "start": 16, "end": 39 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a nested request in a loop retries only in the actual lexical context",
+      "cases": [
+        {
+          "name": "nested-request-loop-retries-only-1",
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}",
+            "            export function run():int32 {",
+            "                return choose(input=>{while(true){return choose(input=>input+int32(1));}});",
+            "            }export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "nested-request-loop-retries-only-2",
+          "source": [
+            "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}",
+            "            export function run():int32 {",
+            "                return choose(input=>{while(true){return choose(input=>input+int32(1));}});",
+            "            }export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "work cuts in a losing trial and its retries are terminal with no speculative diagnostic allowance",
+      "noRuntime": "A work limit in a discarded trial or its retry is visible only as a stopped check.",
+      "cases": [
+        {
+          "name": "work-cuts-losing-trial-retries",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function use():int32{return choose(i=>i+int32(1));}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "an incompatible body cannot win by preferring another operand's default",
+      "cases": [
+        {
+          "name": "incompatible-body-cannot-win-by-1",
+          "source": "function run(op:(x:int32)=>int32, n:int32):int32{return op(1);}function run(op:(x:boolean)=>boolean, n:int8):boolean{return op(true);}export function use():boolean{return run(x=>!x,1);}export function main(): void {}",
+          "library": true,
+          "accepted": ["use", "main"],
+          "calls": [{ "call": "use", "gives": false }]
+        },
+        {
+          "name": "incompatible-body-cannot-win-by-2",
+          "source": "function run(op:(x:boolean)=>boolean, n:int8):boolean{return op(true);}function run(op:(x:int32)=>int32, n:int32):int32{return op(1);}export function use():boolean{return run(x=>!x,1);}export function main(): void {}",
+          "library": true,
+          "accepted": ["use", "main"],
+          "calls": [{ "call": "use", "gives": false }]
+        }
+      ]
+    },
+    {
+      "rule": "a losing callback cannot demand an entry for its own generic call",
+      "cases": [
+        {
+          "name": "losing-callback-cannot-demand-entry-1",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function sink<T>(value:T):void{}export function run():boolean{return choose(input=>{sink(input);return !input;});}export function main(): void {}",
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": false }]
+        },
+        {
+          "name": "losing-callback-cannot-demand-entry-2",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function sink<T>(value:T):void{}function run():boolean{return choose(input=>{sink(input);return !input;});}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "nested trials do not reuse a result under a differently typed enclosing parameter",
+      "cases": [
+        {
+          "name": "nested-trials-do-not-reuse-1",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}export function run():int32{return choose(x=>choose(y=>y+x));}export function main(): void {}",
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "nested-trials-do-not-reuse-2",
+          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}export function run():int32{return choose(x=>choose(y=>y+x));}export function main(): void {}",
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "unexecuted source calls cannot decide a conditional return or suppress the winner's failure",
+      "cases": [
+        {
+          "name": "unexecuted-source-calls-cannot-decide-1",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{if(comptime(true))return x+int32(1);});}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-2",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{if(comptime(false))return x+int32(1);});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "x=>{if(comptime(false))return x+int32(1)…", "start": 222, "end": 264, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-3",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{if(comptime(yes()))return x+int32(1);});}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-4",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{if(comptime(no()))return x+int32(1);});}export function main(): void {}",
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 262, "end": 263, "related": [{ "at": "x=>{if(comptime(no()))return x+int32(1);…", "start": 222, "end": 263 }] }
+          ]
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-5",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{if(comptime(no()))return x;});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(x=>{if(comptime(no()))return x;})", "start": 215, "end": 255, "related": [{ "at": "choose", "start": 66, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-6",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{if(comptime(yes())){}});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "x=>{if(comptime(yes())){}}", "start": 222, "end": 248, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-7",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{const enabled=comptime(yes());if(enabled)return x+int32(1);});}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-8",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{while(true){if(comptime(no()))break;return x+int32(1);}});}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-9",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{for(;;){if(comptime(no()))break;break;}});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "x=>{for(;;){if(comptime(no()))break;brea…", "start": 222, "end": 266, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "unexecuted-source-calls-cannot-decide-10",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function yes():boolean{return true;}function no():boolean{return false;}function run():void{choose(x=>{for(;;){if(comptime(no()))break;while(true){break;}break;}});}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "x=>{for(;;){if(comptime(no()))break;whil…", "start": 222, "end": 285, "related": [{ "at": "op:(i:int32)=>int32", "start": 16, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "comptime-source-call-conditional-return",
+          "library": true,
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}",
+            "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}",
+            "function yes():boolean{return true;}",
+            "function use():int32{return choose(x=>{if(comptime(yes()))return x+int32(1);});}",
+            "export function run():int32{return use();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    },
+    {
+      "rule": "lexically independent nested trials do not expand the full binary tree",
+      "cases": [
+        {
+          "name": "lexically-independent-nested-trials-do",
+          "source": "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function run():int32{return choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>x+int32(1)))))))))))))))))))))))))))))))));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "thirty-two-independent-overload-trials",
+          "library": true,
+          "source": [
+            "function choose(op:(i:int32)=>int32):int32{return op(1);}function choose(op:(b:boolean)=>boolean):boolean{return op(true);}export function run():int32{return choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>choose(x=>x+int32(1)))))))))))))))))))))))))))))))));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    }
+  ]
+}

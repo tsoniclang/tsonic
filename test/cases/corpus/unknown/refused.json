@@ -119,6 +119,21 @@
       "rule": "asNumber names one number type",
       "cases": [
         {
+          "name": "number-type-instead-of-literal", "library": true,
+          "source": "export function run(u:Unknown):float64|null{return u.asNumber<31>();}",
+          "refused": [{"code": "KIND03", "at": "31", "start": 62, "end": 64, "related": [{"at": "u.asNumber", "start": 51, "end": 61}]}]
+        },
+        {
+          "name": "number-type-instead-of-boolean", "library": true,
+          "source": "const N=31;export function run(u:Unknown):void{u.asNumber<true>();}",
+          "refused": [{"code": "KIND03", "at": "true", "start": 58, "end": 62, "related": [{"at": "u.asNumber", "start": 47, "end": 57}]}]
+        },
+        {
+          "name": "number-type-instead-of-name", "library": true,
+          "source": "const N=31;export function run(u:Unknown):void{u.asNumber<N>();}",
+          "refused": [{"code": "KIND03", "at": "N", "start": 58, "end": 59, "related": [{"at": "u.asNumber", "start": 47, "end": 57}]}]
+        },
+        {
           "name": "nothing-named",
           "source": "export function f(a: Unknown): int32 | null { return a.asNumber(); }",
           "library": true,

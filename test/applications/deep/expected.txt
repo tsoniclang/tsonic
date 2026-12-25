@@ -1,0 +1,15 @@
+last 299999
+first 299999
+end of number 200001
+end of number 100001
+end of number 1
+1 1
+pairs
+leaf 7
+leaf 1
+1 1
+end of zero
+two owners
+end of owner 150000
+end of owner 0
+done

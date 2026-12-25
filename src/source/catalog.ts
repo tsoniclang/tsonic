@@ -1,10 +1,10 @@
-import { Arena } from "../base/arena.js";
-import { Id } from "../base/id.js";
-import { PairIndex } from "../base/pair-index.js";
-import { Table } from "../base/table.js";
-import { TextIndex } from "../base/text-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import { Extent, Units } from "../base/units.js";
+import { Arena } from "../base/identity/arena.js";
+import { Id } from "../base/identity/id.js";
+import { PairIndex } from "../base/identity/pair-index.js";
+import { Table } from "../base/identity/table.js";
+import { TextIndex } from "../base/text/text-index.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import { Extent, Units } from "../base/text/units.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";

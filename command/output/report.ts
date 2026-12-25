@@ -185,7 +185,7 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
     if (actual !== null) parts.add(`found ${given ?? actualText(actual)}`);
     parts.add(sentenceOf(row.code));
     const reason = row.reason;
-    if (reason !== null) parts.add(reason);
+    if (reason !== null) parts.add(row.code === "CONST04" ? shownMessage(reason) : reason);
     if (wanted !== null && given !== null && wanted === given) parts.add(alike);
     if (row.code === "LINK01" && spelling !== null) {
         const hint = hintFor(row.site, spelling, libraries);
@@ -205,6 +205,14 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
 const widest: uint32 = 120;
 // The types of a function that are shown.
 const longest: uint32 = 80;
+
+// A message supplied by the program occupies one line, even if it contains a line break.
+function shownMessage(message: string): string {
+    if (message.isEmpty) return "\"\"";
+    let parts: string[] = [];
+    for (const code of message) parts.add(shownCode(code));
+    return parts.join("");
+}
 
 // A character of a text as it is shown.
 function shownCode(code: uint32): string {

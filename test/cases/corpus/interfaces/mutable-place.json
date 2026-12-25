@@ -1,0 +1,78 @@
+{
+  "rules": [
+    {
+      "rule": "a mutable loan of an existing interface variable replaces exactly the selected value",
+      "cases": [
+        {
+          "name": "real-mut-if",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Box implements Shape {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    area(): int32 { return this.n; }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let a = new Box(n);",
+            "    let b = new Box(n + 1);",
+            "    let x: Shape = move(a);",
+            "    let y: Shape = move(b);",
+            "    { let s: mut<Shape> = n === 8 ? x : y;",
+            "    if (n === 8) { s = new Box(22); } else { s = new Box(23); }",
+            "    } return x.area() * 100 + y.area();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 2209}, {"call": "run", "with": [7], "gives": 723}]
+        },
+        {
+          "name": "real-mut-switch",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Box implements Shape {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    area(): int32 { return this.n; }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let a = new Box(n);",
+            "    let b = new Box(n + 1);",
+            "    let x: Shape = move(a);",
+            "    let y: Shape = move(b);",
+            "    { let s: mut<Shape> = n === 8 ? x : y;",
+            "    switch (n) { case 8: { s = new Box(22); } default: { s = new Box(23); } }",
+            "    } return x.area() * 100 + y.area();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 2209}, {"call": "run", "with": [7], "gives": 723}]
+        },
+        {
+          "name": "real-mut-break",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Box implements Shape {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    area(): int32 { return this.n; }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let a = new Box(n);",
+            "    let b = new Box(n + 1);",
+            "    let x: Shape = move(a);",
+            "    let y: Shape = move(b);",
+            "    { let s: mut<Shape> = n === 8 ? x : y;",
+            "    while (true) { if (n === 8) { s = new Box(22); break; } s = new Box(23); break; }",
+            "    } return x.area() * 100 + y.area();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 2209}, {"call": "run", "with": [7], "gives": 723}]
+        }
+      ]
+    }
+  ]
+}

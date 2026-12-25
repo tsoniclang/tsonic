@@ -1,0 +1,449 @@
+{
+  "rules": [
+    {
+      "rule": "A function or cleanup method that was found wrong has one finding, whichever functions ask for it.",
+      "cases": [
+        {
+          "name": "function-for-two",
+          "source": [
+            "function made(): uint32 { return 33; }",
+            "function t(): uint32 { return uint32(1) << comptime(made()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(made())", "start": 82, "end": 98, "related": [{ "at": "uint32(1)", "start": 69, "end": 78 }] }
+          ]
+        },
+        {
+          "name": "function-for-three",
+          "source": [
+            "function made(): uint32 { return 33; }",
+            "function t(): uint32 { return uint32(1) << comptime(made()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function last(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(made())", "start": 82, "end": 98, "related": [{ "at": "uint32(1)", "start": 69, "end": 78 }] }
+          ]
+        },
+        {
+          "name": "function-in-a-test-first",
+          "source": [
+            "function made(): uint32 { return 33; }",
+            "function t(): uint32 { return uint32(1) << comptime(made()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function first(): uint32 { return comptime(t()) === 3 ? 1 : 2; }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(made())", "start": 82, "end": 98, "related": [{ "at": "uint32(1)", "start": 69, "end": 78 }] }
+          ]
+        },
+        {
+          "name": "cleanup-that-divides-for-two",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = this.v / comptime(zero()); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / comptime(zero()); }", "start": 119, "end": 158, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 89, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "cleanup-that-divides-for-three",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = this.v / comptime(zero()); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function last(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / comptime(zero()); }", "start": 119, "end": 158, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 89, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "cleanup-that-divides-in-a-test-first",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = this.v / comptime(zero()); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function first(): uint32 { return comptime(t()) === 3 ? 1 : 2; }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / comptime(zero()); }", "start": 119, "end": 158, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 89, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "cleanup-that-throws-for-two",
+          "source": [
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { if (this.v === 9) throw new Error(\"no\"); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === 9) throw new Error(\"no\"…", "start": 81, "end": 125, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 51, "end": 125 }] }
+          ]
+        },
+        {
+          "name": "cleanup-that-throws-for-three",
+          "source": [
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { if (this.v === 9) throw new Error(\"no\"); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function last(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === 9) throw new Error(\"no\"…", "start": 81, "end": 125, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 51, "end": 125 }] }
+          ]
+        },
+        {
+          "name": "cleanup-that-throws-in-a-test-first",
+          "source": [
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { if (this.v === 9) throw new Error(\"no\"); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function first(): uint32 { return comptime(t()) === 3 ? 1 : 2; }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === 9) throw new Error(\"no\"…", "start": 81, "end": 125, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 51, "end": 125 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constant or a request in a function that failed has one finding, at itself, whatever reads it.",
+      "cases": [
+        {
+          "name": "a-constant-for-one",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(k); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-constant-for-two",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(k); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(k); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-constant-for-a-function-without-a-written-result",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "const k = 1 / zero();",
+            "function local() { const m = comptime(k); return q<m>(); }",
+            "export function run(): uint32 { return local(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 107, "end": 108, "related": [{ "at": "1 / zero()", "start": 111, "end": 121 }] }
+          ]
+        },
+        {
+          "name": "a-constant-that-a-function-reads",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "function t(): uint32 { return k; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-constant-behind-a-constant",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const c = k + 2;",
+            "const b = k + 1;",
+            "const k = 1 / zero();",
+            "export function run(): uint32 { return b + c; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 78, "end": 79, "related": [{ "at": "1 / zero()", "start": 82, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-one",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return comptime(1 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 68, "end": 88, "related": [{ "at": "1 / zero()", "start": 77, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-two",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return comptime(1 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 68, "end": 88, "related": [{ "at": "1 / zero()", "start": 77, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-two-plain-requests",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "export function run(): uint32 { return comptime(t()); }",
+            "export function next(): uint32 { return comptime(t()); }",
+            "function t(): uint32 { return comptime(1 / zero()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 181, "end": 201, "related": [{ "at": "1 / zero()", "start": 190, "end": 200 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-a-test-and-a-local",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return comptime(1 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function first(): uint32 { return comptime(t()) === 3 ? 1 : 2; }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 68, "end": 88, "related": [{ "at": "1 / zero()", "start": 77, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "two-constants",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "const l = 2 / zero();",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(k); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(l); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] },
+            { "code": "CONST04", "at": "l", "start": 66, "end": 67, "related": [{ "at": "2 / zero()", "start": 70, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "two-operands-of-one-function",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(b: boolean): uint32 { return b ? comptime(1 / zero()) : comptime(2 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t(true)); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t(false)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 82, "end": 102, "related": [{ "at": "1 / zero()", "start": 91, "end": 101 }] },
+            { "code": "CONST04", "at": "comptime(2 / zero())", "start": 105, "end": 125, "related": [{ "at": "2 / zero()", "start": 114, "end": 124 }] }
+          ]
+        },
+        {
+          "name": "a-function-as-a-value-for-two",
+          "source": [
+            "function t(): uint32 { const x = comptime((): uint32 => 1); return x(); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "comptime((): uint32 => 1)", "start": 33, "end": 58, "related": [] }
+          ]
+        },
+        {
+          "name": "a-constant-with-a-function-for-two",
+          "source": [
+            "const k = comptime((): uint32 => 1);",
+            "function t(): uint32 { return k(); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "k", "start": 6, "end": 7, "related": [{ "at": "comptime((): uint32 => 1)", "start": 10, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "a-cycle-of-a-request-for-two",
+          "source": [
+            "function t(): uint32 { return comptime(t()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST02", "at": "t", "start": 9, "end": 10, "related": [{ "at": "t()", "start": 39, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "a-cycle-of-an-application-for-two",
+          "source": [
+            "function t<N extends comptime<uint32>>(): uint32 { return comptime(t<N>()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t<1>()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t<1>()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST02", "at": "comptime(t<N>())", "start": 58, "end": 74, "related": [{ "at": "t<N>()", "start": 67, "end": 73 }, { "at": "t<1>()", "start": 192, "end": 198 }] }
+          ]
+        },
+        {
+          "name": "the-same-operand-of-two-applications",
+          "source": [
+            "function u<N extends comptime<uint32>>(d: uint32): uint32 { return comptime((N + 1) / (N - N)); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(u<3>(1)); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(u<4>(1)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "u<3>(1)", "start": 212, "end": 219, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94 }, { "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }] },
+            { "code": "CONST04", "at": "u<4>(1)", "start": 291, "end": 298, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94 }, { "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Different causes have a finding each, and a failure without a cause in a declaration belongs to its request.",
+      "cases": [
+        {
+          "name": "two-functions",
+          "source": [
+            "function made(): uint32 { return 33; }",
+            "function t(): uint32 { return uint32(1) << comptime(made()); }",
+            "function s(): uint32 { return uint32(2) << comptime(made()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(s()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(made())", "start": 82, "end": 98, "related": [{ "at": "uint32(1)", "start": 69, "end": 78 }] },
+            { "code": "NUM04", "at": "comptime(made())", "start": 145, "end": 161, "related": [{ "at": "uint32(2)", "start": 132, "end": 141 }] }
+          ]
+        },
+        {
+          "name": "two-cleanup-methods",
+          "source": [
+            "class A { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { if (this.v === 9) throw new Error(\"a\"); } }",
+            "class B { v: uint32; constructor() { this.v = 9; } @drop end(this: mut<B>): void { if (this.v === 9) throw new Error(\"b\"); } }",
+            "function t(): uint32 { const v = new A(); return v.v; }",
+            "function s(): uint32 { const v = new B(); return v.v; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(s()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === 9) throw new Error(\"a\")…", "start": 81, "end": 124, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 51, "end": 124 }] },
+            { "code": "DROP03", "at": "{ if (this.v === 9) throw new Error(\"b\")…", "start": 208, "end": 251, "related": [{ "at": "@drop end(this: mut<B>): void { if (this…", "start": 178, "end": 251 }] }
+          ]
+        },
+        {
+          "name": "an-error-for-two",
+          "source": [
+            "function t(): uint32 { throw new Error(\"no\"); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(t())", "start": 153, "end": 166, "actual": "Throw", "reason": "no", "related": [{ "at": "t()", "start": 162, "end": 165 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] },
+            { "code": "CONST04", "at": "comptime(t())", "start": 228, "end": 241, "actual": "Throw", "reason": "no", "related": [{ "at": "t()", "start": 237, "end": 240 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "an-operand-of-one-application-for-two",
+          "source": [
+            "function u<N extends comptime<uint32>>(): uint32 { return comptime(1 / N); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(u<0>()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(u<0>()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "u<0>()", "start": 191, "end": 197, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 58, "end": 73 }, { "at": "1 / N", "start": 67, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "a-constant-beside-a-wrong-function",
+          "source": [
+            "function made(): uint32 { return 33; }",
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return uint32(1) << comptime(made()); }",
+            "const a = comptime(t());",
+            "const e = 1 / zero();",
+            "export function run(x: uint8[a]): uint32 { return e; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(made())", "start": 120, "end": 136, "related": [{ "at": "uint32(1)", "start": 107, "end": 116 }] },
+            { "code": "CONST04", "at": "e", "start": 171, "end": 172, "related": [{ "at": "1 / zero()", "start": 175, "end": 185 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

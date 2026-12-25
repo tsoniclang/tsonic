@@ -1,7 +1,8 @@
 // The commands. A backend gives its target, and its `main` ends with the code that comes back.
 import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/program";
+import type { Program } from "@program/rows/program";
+import { Check } from "@public/check";
 import type { ModuleRow } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,6 +31,12 @@ const failed: int32 = 3;
 
 function say(line: string): void { stdout().write(`${line}\n`); }
 function complain(line: string): void { stderr().write(`${line}\n`); }
+
+function defect(message: string): int32 {
+    complain("The compiler failed. This is a compiler defect. Please report it at https://github.com/tsoniclang/tsonic/issues.");
+    complain(message);
+    return failed;
+}
 
 function report(findings: Findings): int32 {
     let lines: string[] = [];
@@ -131,7 +138,12 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     addRoots(collecting, plan, target);
     if (collecting.findings.none()) collecting.run(target);
     if (!collecting.findings.none()) return report(collecting.findings);
-    const check = checkSource(collecting.project);
+    let check: Check;
+    try {
+        check = checkSource(collecting.project);
+    } catch (error) {
+        return defect(error.message);
+    }
     if (check.program === null) {
         let lines: string[] = [];
         checkLines(lines, check, collecting, target.name());
@@ -149,6 +161,8 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
 function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {
     let output = new Output();
     target.emit(program, plan, output);
+    const failure = output.failure;
+    if (failure !== null) return defect(failure);
     if (output.refusals.count > 0) return report(refused(program, output));
     const place = shown(plan.output);
     const wrong = obstacle(plan, output, target.name(), inputsOf(program, plan, collecting, output));

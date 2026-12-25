@@ -1,0 +1,260 @@
+{
+  "rules": [
+    {
+      "rule": "a function that only reads what it has captured can be given to calls that overlap",
+      "cases": [
+        {
+          "name": "without-a-capture",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { map } from \"g\";", "export function f(): string[] { return map([\"a\"], (x) => x); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "map", "name": "map", "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }, { "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-a-capture-that-it-owns",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { map } from \"g\";", "export function f(text: string): string[] { const end = text.trim(); return map([\"a\"], move((x) => `${x}${end}`)); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "map", "name": "map", "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }, { "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-type-parameters",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { map } from \"g\";", "export function f(): string[] { return map<int32, string>([1, 2], (x) => `${x}`); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "map", "name": "map", "text": "export declare function map<T, U>(list: Slice<T>, call: owned<(x: T) => origins<U, x>>): origins<U[], call>;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }, { "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native", "escapes": "result" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "in-a-generic-function",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { map } from \"g\";", "export function f<T extends ImplicitlyCopyable>(list: Slice<T>): string[] { return map<T, string>(list, (x) => \"a\"); }", "export function g(): string[] { return f<int32>([1]); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "map", "name": "map", "text": "export declare function map<T, U>(list: Slice<T>, call: owned<(x: T) => origins<U, x>>): origins<U[], call>;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }, { "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native", "escapes": "result" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "as-a-function-value",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { map } from \"g\";", "export function f(): string[] { const g = map; return g([\"a\"], (x) => x); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "map", "name": "map", "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }, { "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "async-with-a-copy",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { each } from \"g\";", "export function f(text: string): void { const end = text.trim(); each(move(async () => { const own = end; await work(); if (own === \"\") return; })); }", "async function work(): Task<void> { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "each", "name": "each", "text": "export declare function each(call: owned<() => Task<void>>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "map-a-slice-with-an-owned-capture",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { map } from \"g\";",
+                "export function run(t: string): string[] { const end = t.trim(); return map([\"a\", \"b\"], move((x) => `${x}${end}`)); }"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#map",
+                  "name": "map",
+                  "text": "export declare function map(list: Slice<string>, call: owned<(x: string) => string>): string[];",
+                  "facts": {
+                    "fails": true,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{"escapes": "no"}, {"keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [" ! "], "gives": ["a!", "b!"]}]
+        }
+      ]
+    },
+    {
+      "rule": "a function that changes something cannot be given to calls that overlap",
+      "cases": [
+        {
+          "name": "given-to-change",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { run } from \"g\";", "export function f(): void { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "run", "name": "run", "text": "export declare function run(call: mut<() => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "calls": ["during", "overlapping"], "accepts": "native", "escapes": "no" }] } }] }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "run" }
+        },
+        {
+          "name": "given-to-change-one-after-the-other",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { run } from \"g\";", "export function f(): int32 { let n: int32 = 0; run(() => { n = 1; }); return n; }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "run", "name": "run", "text": "export declare function run(call: mut<() => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "calls": ["during", "repeated"], "accepts": "native", "escapes": "no" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "lends-an-input-to-change",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { fill } from \"g\";", "class Buffer { n: int32; constructor() { this.n = 0; } }", "export function f(): void { }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "fill", "name": "fill", "text": "export declare function fill(call: owned<(list: mut<int32[]>) => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "lends-an-input-to-change-and-is-used",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { fill } from \"g\";", "export function f(): void { fill((list) => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "fill", "name": "fill", "text": "export declare function fill(call: owned<(list: mut<int32[]>) => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "fill((list) => { })", "start": 54, "end": 73, "spelling": "fill", "reason": "a function with a `mut` input whose calls can overlap is not supported yet" }
+          ]
+        },
+        {
+          "name": "lends-an-input-to-change-in-a-result",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { fill } from \"g\";", "export function f(): void { fill(() => (list) => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "fill", "name": "fill", "text": "export declare function fill(call: owned<() => (list: mut<int32[]>) => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "fill(() => (list) => { })", "start": 54, "end": 79, "spelling": "fill", "reason": "a function with a `mut` input whose calls can overlap is not supported yet" }
+          ]
+        },
+        {
+          "name": "lends-an-input-to-change-one-after-the-other",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { fill } from \"g\";", "export function f(): void { fill((list) => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "fill", "name": "fill", "text": "export declare function fill(call: owned<(list: mut<int32[]>) => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "calls": ["during", "repeated"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-function-of-the-library-changes-its-input",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { fill } from \"g\";", "export function f(): void { fill((next) => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "fill", "name": "fill", "text": "export declare function fill(call: owned<(next: (list: mut<int32[]>) => void) => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-function-of-the-library-gets-one-that-does",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { fill } from \"g\";", "export function f(): void { fill((next) => { }); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "fill", "name": "fill", "text": "export declare function fill(call: owned<(next: (call: owned<(list: mut<int32[]>) => void>) => void) => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "fill((next) => { })", "start": 54, "end": 73, "spelling": "fill", "reason": "a function with a `mut` input whose calls can overlap is not supported yet" }
+          ]
+        },
+        {
+          "name": "two-successive-calls-update-one-place",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { run } from \"g\";", "export function count(): int32 { let n: int32 = 3; run(() => { n = n * 2; }); return n; }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#twice",
+                  "name": "run",
+                  "text": "export declare function run(call: mut<() => void>): void;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{"calls": ["during", "repeated"], "accepts": "native", "escapes": "no"}] }
+                }
+              ]
+            }
+          ],
+          "accepted": ["count"],
+          "calls": [{"call": "count", "gives": 12}]
+        }
+      ]
+    }
+  ]
+}

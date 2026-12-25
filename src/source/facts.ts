@@ -1,5 +1,7 @@
 // What a target or the author of a native file states about one declaration. The names here are those of the interface.
-import { type float64, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
+import { numberEnd } from "../base/text/digits.js";
+import { SourceText } from "../platform/text.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { validLabel } from "../platform/strings.js";
 
 // Replacing a location also invalidates facts about its contents.
@@ -209,8 +211,17 @@ export class AllowedText implements ImplicitlyCopyable {
 }
 
 export class AllowedNumber implements ImplicitlyCopyable {
-    readonly value: float64;
-    constructor(value: float64) { this.value = value; }
+    readonly value: string;
+    private constructor(value: string) { this.value = value; }
+
+    static read(value: string): AllowedNumber | null {
+        const text = new SourceText(value, 0);
+        const begin: uint32 = text.hasScalar(0, 0x2d) ? 1 : 0;
+        const end = numberEnd(text, begin, true);
+        if (end === null || end !== text.length) return null;
+        if (text.hasScalar(begin, 0x30) && begin + 1 < text.length && !text.hasScalar(begin + 1, 0x2e)) return null;
+        return new AllowedNumber(value);
+    }
 }
 
 export class AllowedTruth implements ImplicitlyCopyable {

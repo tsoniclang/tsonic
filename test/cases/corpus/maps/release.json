@@ -122,6 +122,24 @@
           ],
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "read-the-map-after-a-sendable-transfer",
+          "library": true,
+          "source": [
+            "function send<T extends Sendable>(t: owned<T>): T { return move(t); }",
+            "export function run(n: int32): int32 {",
+            "    let items = new Map<string, int32>();",
+            "    items.set(\"a\", n);",
+            "    items.set(\"b\", n + 1);",
+            "    const received = send(move(items));",
+            "    let total: int32 = 0;",
+            "    for (const entry of received) total += entry.value;",
+            "    return total;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 5}, {"call": "run", "with": [7], "gives": 15}]
         }
       ]
     }

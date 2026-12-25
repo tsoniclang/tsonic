@@ -1,0 +1,152 @@
+{
+  "rules": [
+    {
+      "rule": "partial move keeps sibling readable and refill restores whole transfer",
+      "cases": [
+        {
+          "name": "partial-move-keeps-sibling-readable",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function build():Pair {let local=new Pair();const old=move(local.left);const other=local.right+old;local.left=other;return move(local);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "fields-after-a-refill",
+          "source": [
+            "class Pair{left:int32;right:int32;constructor(){this.left=1;this.right=2;}}",
+            "function build():Pair{let local=new Pair();const old=move(local.left);const other=local.right+old;local.left=other;return move(local);}",
+            "export function run():int32{const pair=build();return pair.left*10+pair.right;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 32 }]
+        }
+      ]
+    },
+    {
+      "rule": "hole read, whole transfer and whole read report MOVE02",
+      "cases": [
+        {
+          "name": "hole-read-whole-transfer-whole-1",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function inspect(value:Pair):int32 {return value.right;}function build():void {let local=new Pair();const old=move(local.left);local.left;local.left=old;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "local.left", "start": 203, "end": 213, "related": [{ "at": "left", "start": 12, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "hole-read-whole-transfer-whole-2",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function inspect(value:Pair):int32 {return value.right;}function build():void {let local=new Pair();const old=move(local.left);move(local);local.left=old;}export function main(): void {}",
+          "refused": [{ "code": "MOVE02", "at": "local", "start": 208, "end": 213, "related": [{ "at": "left", "start": 12, "end": 16 }] }]
+        },
+        {
+          "name": "hole-read-whole-transfer-whole-3",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function inspect(value:Pair):int32 {return value.right;}function build():void {let local=new Pair();const old=move(local.left);inspect(local);local.left=old;}export function main(): void {}",
+          "refused": [{ "code": "MOVE02", "at": "local", "start": 211, "end": 216, "related": [{ "at": "left", "start": 12, "end": 16 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a narrowed direct field can be removed whole, not through a narrowed container",
+      "cases": [
+        {
+          "name": "narrowed-direct-field-can-be-1",
+          "source": "class Cell{field:int32|null;constructor(){this.field=1;}}function run():void{let cell=new Cell();if(cell.field!==null){const n:int32=move(cell.field);cell.field=n;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "narrowed-direct-field-can-be-2",
+          "source": "class Cell{field:int32|null;constructor(){this.field=1;}}class Box{cell:Cell|null;constructor(){this.cell=new Cell();}}function run():void{let box=new Box();if(box.cell!==null){move(box.cell.field);}}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "box.cell.field", "start": 182, "end": 196, "related": [{ "at": "move", "start": 177, "end": 181 }] }
+          ]
+        },
+        {
+          "name": "narrowed-direct-field-move-observable",
+          "library": true,
+          "source": [
+            "class Cell{field:int32|null;constructor(value:int32){this.field=value;}}",
+            "export function run(seed:int32):int32{",
+            "  let cell=new Cell(seed);",
+            "  if(cell.field!==null){",
+            "    const n:int32=move(cell.field);",
+            "    cell.field=n+10;",
+            "  }",
+            "  if(cell.field!==null){",
+            "    return cell.field+seed*100;",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 212}, {"call": "run", "with": [5], "gives": 515}]
+        }
+      ]
+    },
+    {
+      "rule": "the payload of a union can be moved as a whole, but no part of it",
+      "cases": [
+        {
+          "name": "part-of-payload-cannot-be-1",
+          "source": [
+            "class One { n: int32; constructor() { this.n = 1; } }",
+            "class Cell { one: One; constructor() { this.one = new One(); } }",
+            "function run(x: owned<Cell | null>): void { if (x !== null) { const one = move(x.one); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "x.one", "start": 198, "end": 203, "related": [{ "at": "move", "start": 193, "end": 197 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-2",
+          "source": [
+            "class One { n: int32; constructor() { this.n = 1; } }",
+            "class Cell { one: One; constructor() { this.one = new One(); } }",
+            "class Box { cell: Cell | null; constructor() { this.cell = new Cell(); } }",
+            "function run(box: owned<Box>): void { if (box.cell !== null) { const one = move(box.cell.one); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "box.cell.one", "start": 274, "end": 286, "related": [{ "at": "move", "start": 269, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-3",
+          "source": [
+            "class One { n: int32; constructor() { this.n = 1; } }",
+            "class Cell { one: One; constructor() { this.one = new One(); } }",
+            "class Box { cell: Cell | null; constructor() { this.cell = new Cell(); } }",
+            "function run(input: owned<Box>): void { let box = move(input); if (box.cell !== null) { const one = move(box.cell.one); box.cell.one = new One(); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "box.cell.one", "start": 299, "end": 311, "related": [{ "at": "move", "start": 294, "end": 298 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-4",
+          "source": [
+            "class Held { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Held>): void { this.n = 0; } }",
+            "class Pair { a: Held; b: Held; constructor() { this.a = new Held(); this.b = new Held(); } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function run(x: owned<Pair | Plain>): void { if (is<Pair>(x)) { const a = move(x.a); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "x.a", "start": 340, "end": 343, "related": [{ "at": "move", "start": 335, "end": 339 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-5",
+          "source": [
+            "class Tag { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Both { a: Tag; b: Tag; constructor(a: int32, b: int32) { this.a = new Tag(a); this.b = new Tag(b); } }",
+            "function make(some: boolean): Both | null { return some ? new Both(1, 2) : null; }",
+            "export function f(some: boolean): int32 { const x = make(some); if (x === null) return 0; let both: Both = move(x); const a = move(both.a); both.a = new Tag(a.n + 4); return both.a.n * 10 + both.b.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 52 }, { "call": "f", "with": [false], "gives": 0 }]
+        }
+      ]
+    }
+  ]
+}

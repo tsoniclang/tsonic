@@ -1,0 +1,288 @@
+{
+  "rules": [
+    {
+      "rule": "selection cycles identify each dependent call, original test and intervening choice in either order",
+      "cases": [
+        {
+          "name": "selection-cycles-identify-each-dependent-1",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 326, "end": 341, "related": [{ "at": "step(b.value,a)", "start": 342, "end": 357 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 342, "end": 357, "related": [{ "at": "step(a.value,b)", "start": 326, "end": 341 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-2",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(b.value,a);step(a.value,b);}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 326, "end": 341, "related": [{ "at": "step(a.value,b)", "start": 342, "end": 357 }, { "at": "b.value", "start": 266, "end": 273 }] },
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 342, "end": 357, "related": [{ "at": "step(b.value,a)", "start": 326, "end": 341 }, { "at": "a.value", "start": 250, "end": 257 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-3",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32|null,dst:Cell):void{}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 326, "end": 341, "related": [{ "at": "step(b.value,a)", "start": 342, "end": 357 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 342, "end": 357, "related": [{ "at": "step(a.value,b)", "start": 326, "end": 341 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-4",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32|null,dst:Cell):void{}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(b.value,a);step(a.value,b);}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 326, "end": 341, "related": [{ "at": "step(a.value,b)", "start": 342, "end": 357 }, { "at": "b.value", "start": 266, "end": 273 }] },
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 342, "end": 357, "related": [{ "at": "step(b.value,a)", "start": 326, "end": 341 }, { "at": "a.value", "start": 250, "end": 257 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-5",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,c:mut<Cell>,n:uint32):void{",
+            "        if(c.value===null||a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,c);step(c.value,a);}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 354, "end": 369, "related": [{ "at": "step(c.value,a)", "start": 386, "end": 401 }, { "at": "a.value", "start": 278, "end": 285 }] },
+            { "code": "LOOP02", "at": "step(b.value,c)", "start": 370, "end": 385, "related": [{ "at": "step(a.value,b)", "start": 354, "end": 369 }, { "at": "b.value", "start": 294, "end": 301 }] },
+            { "code": "LOOP02", "at": "step(c.value,a)", "start": 386, "end": 401, "related": [{ "at": "step(b.value,c)", "start": 370, "end": 385 }, { "at": "c.value", "start": 262, "end": 269 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-6",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){const value=a.value;step(value,b);step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(value,b)", "start": 346, "end": 359, "related": [{ "at": "step(b.value,a)", "start": 360, "end": 375 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 360, "end": 375, "related": [{ "at": "step(value,b)", "start": 346, "end": 359 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-7",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);if(n>1){step(b.value,a);continue;}}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 326, "end": 341, "related": [{ "at": "step(b.value,a)", "start": 350, "end": 365 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 350, "end": 365, "related": [{ "at": "step(a.value,b)", "start": 326, "end": 341 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-8",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);while(n>1){step(b.value,a);break;}}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 326, "end": 341, "related": [{ "at": "step(b.value,a)", "start": 353, "end": 368 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 353, "end": 368, "related": [{ "at": "step(a.value,b)", "start": 326, "end": 341 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-9",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){if(n===0||a.value!==null)step(a.value,b);step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 351, "end": 366, "related": [{ "at": "step(b.value,a)", "start": 367, "end": 382 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 367, "end": 382, "related": [{ "at": "step(a.value,b)", "start": 351, "end": 366 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "selection-cycles-identify-each-dependent-10",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){if(a.value!==null||n===0)step(a.value,b);step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 351, "end": 366, "related": [{ "at": "step(b.value,a)", "start": 367, "end": 382 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 367, "end": 382, "related": [{ "at": "step(a.value,b)", "start": 351, "end": 366 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "fresh tests remove dependencies, common invalidations widen, break and return do not reach the header",
+      "cases": [
+        {
+          "name": "fresh-tests-remove-dependencies-common-1",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){if(a.value!==null)step(a.value,b);if(b.value!==null)step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fresh-tests-remove-dependencies-common-2",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:mut<Cell>):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fresh-tests-remove-dependencies-common-3",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);break;}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fresh-tests-remove-dependencies-common-4",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);return;}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fresh-tests-remove-dependencies-common-5",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);a.value=null;}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fresh-tests-remove-dependencies-common-6",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);if(n>1){step(b.value,a);return;}}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fresh-tests-remove-dependencies-common-7",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);if(b.value===null)return;step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "two-different-step-overloads-on-the-exit-path",
+          "library": true,
+          "source": [
+            "class Cell { value: int32|null; constructor(value: int32|null) { this.value = value; } }",
+            "function step(value: int32, dst: mut<Cell>): void { dst.value = null; }",
+            "function step(value: int32|null, dst: mut<Cell>): void {}",
+            "function drive(a: mut<Cell>, b: mut<Cell>, n: uint32, flag: boolean): void {",
+            "    if (a.value === null || b.value === null) { return; }",
+            "    for (let i: uint32 = 0; i < n; i += 1) {",
+            "        step(a.value, b);",
+            "        if (flag) { return; }",
+            "        step(b.value, a);",
+            "        break;",
+            "    }",
+            "}",
+            "export function run(flag: boolean): int32 {",
+            "    let a = new Cell(1);",
+            "    let b = new Cell(2);",
+            "    drive(a, b, 1, flag);",
+            "    if (flag) {",
+            "        if (b.value === null && a.value !== null) { return 7; }",
+            "        return 3;",
+            "    }",
+            "    if (b.value === null && a.value !== null) { return 8; }",
+            "    return 4;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 8}]
+        }
+      ]
+    },
+    {
+      "rule": "budget cuts never publish a partial round or convert a dependency cycle to a winner",
+      "noRuntime": "A budget stop during a constraint round publishes neither a candidate nor a program.",
+      "cases": [
+        {
+          "name": "budget-cuts-never-publish-partial-1",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);}",
+            "    }export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 326, "end": 341, "related": [{ "at": "step(b.value,a)", "start": 342, "end": 357 }, { "at": "a.value", "start": 250, "end": 257 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 342, "end": 357, "related": [{ "at": "step(a.value,b)", "start": 326, "end": 341 }, { "at": "b.value", "start": 266, "end": 273 }] }
+          ]
+        },
+        {
+          "name": "budget-cuts-never-publish-partial-2",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);break;}",
+            "    }export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "accepted": true
+        },
+        {
+          "name": "budget-cuts-never-publish-partial-3",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
+            "        if(a.value===null||b.value===null)return;",
+            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a)}",
+            "    }export function main(): void {}"
+          ],
+          "limits": { "diagnostics": 1 },
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "rules": [
+    {
+      "rule": "the original numeric error reaches a caller after rethrow or suspension",
+      "cases": [
+        {
+          "name": "original-error",
+          "source": [
+            "// An astral character before every span 🛰",
+            "export function divide(n: int32): int32 { return 3 / n; }",
+            "export function remainder(n: int32): int32 { return 4 % n; }",
+            "export function rethrow(n: int32): int32 {",
+            "    try { return divide(n); } catch (error) { throw move(error); }",
+            "}",
+            "export function add(n: int32): int32 { return checked(n + 1); }",
+            "export function shift(n: uint32): int32 { return 1 << n; }",
+            "export function narrow(n: float64): int32 { return int32(n); }",
+            "export function at(n: uint32): int32 {",
+            "    const a = new int32[2]();",
+            "    return a[n];",
+            "}",
+            "export async function later(n: owned<int32>): Task<int32> { return divide(n); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "divide", "with": [2], "gives": 1},
+            {"call": "divide", "with": [0], "throws": "Division by zero"},
+            {"call": "remainder", "with": [0], "throws": "Division by zero"},
+            {"call": "rethrow", "with": [0], "throws": "Division by zero"},
+            {"call": "add", "with": [2147483647], "throws": "The result does not fit the type"},
+            {"call": "shift", "with": [32], "throws": "The shift count is out of range"},
+            {"call": "narrow", "with": [{"float": "Infinity"}], "throws": "The value does not fit the type"},
+            {"call": "at", "with": [2], "throws": "The index is out of range"},
+            {"call": "later", "with": [0], "throws": "Division by zero"}
+          ]
+        }
+      ]
+    }
+  ]
+}

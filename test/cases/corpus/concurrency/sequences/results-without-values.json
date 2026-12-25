@@ -1,0 +1,145 @@
+{
+  "rules": [
+    {
+      "rule": "A body need not give a value of the type that its signature names",
+      "cases": [
+        {
+          "name": "generator-of-an-empty-class-gives-nothing",
+          "source": [
+            "class Box {}",
+            "export function* run(): Sequence<Box> {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generator-of-an-empty-class-gives-an-error",
+          "source": [
+            "class Box {}",
+            "export function* run(): Sequence<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generator-of-a-class-with-a-field-gives-nothing",
+          "source": [
+            "class Box { readonly n: int32; constructor() { this.n = 1; } }",
+            "export function* run(): Sequence<Box> {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generator-of-a-class-with-a-field-gives-an-error",
+          "source": [
+            "class Box { readonly n: int32; constructor() { this.n = 1; } }",
+            "export function* run(): Sequence<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generator-of-an-interface-gives-nothing",
+          "source": [
+            "interface Box { area(): int32; }",
+            "export function* run(): Sequence<Box> {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generator-of-an-interface-gives-an-error",
+          "source": [
+            "interface Box { area(): int32; }",
+            "export function* run(): Sequence<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-generator-of-an-empty-class-gives-nothing",
+          "source": [
+            "class Box {}",
+            "export async function* run(): AsyncSequence<Box> {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-generator-of-an-empty-class-gives-an-error",
+          "source": [
+            "class Box {}",
+            "export async function* run(): AsyncSequence<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-generator-of-a-class-with-a-field-gives-nothing",
+          "source": [
+            "class Box { readonly n: int32; constructor() { this.n = 1; } }",
+            "export async function* run(): AsyncSequence<Box> {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-generator-of-a-class-with-a-field-gives-an-error",
+          "source": [
+            "class Box { readonly n: int32; constructor() { this.n = 1; } }",
+            "export async function* run(): AsyncSequence<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-generator-of-an-interface-gives-nothing",
+          "source": [
+            "interface Box { area(): int32; }",
+            "export async function* run(): AsyncSequence<Box> {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-generator-of-an-interface-gives-an-error",
+          "source": [
+            "interface Box { area(): int32; }",
+            "export async function* run(): AsyncSequence<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-function-of-an-empty-class-gives-an-error",
+          "source": [
+            "class Box {}",
+            "export async function run(): Task<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "none"}]
+        },
+        {
+          "name": "async-function-of-a-class-with-a-field-gives-an-error",
+          "source": [
+            "class Box { readonly n: int32; constructor() { this.n = 1; } }",
+            "export async function run(): Task<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-function-of-an-interface-gives-an-error",
+          "source": [
+            "interface Box { area(): int32; }",
+            "export async function run(): Task<Box> { throw new Error(\"none\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

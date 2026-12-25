@@ -1,0 +1,436 @@
+{
+  "rules": [
+    {
+      "rule": "only the selected unsafe overload needs a local acknowledgement",
+      "cases": [
+        {
+          "name": "only-selected-unsafe-overload-needs-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function abs(x:int32):int32;",
+                "export declare function abs(x:boolean):boolean;",
+                "",
+                "        function f(x:int32):int32|null {",
+                "            if (x===-2147483648) return null;",
+                "            return unsafe(() => abs(x));",
+                "        }",
+                "        function g(flag:boolean):boolean { return abs(flag); }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "abs(int32)", "name": "abs(int32)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } },
+                { "id": "abs(boolean)", "name": "abs(boolean)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-selected-unsafe-overload-needs-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function abs(x:int32):int32;",
+                "export declare function abs(x:boolean):boolean;",
+                "function f(x:int32):int32 { return abs(x); }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "abs(int32)", "name": "abs(int32)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } },
+                { "id": "abs(boolean)", "name": "abs(boolean)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 127, "end": 133, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }
+          ]
+        },
+        {
+          "name": "only-selected-unsafe-overload-needs-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function abs(x:int32):int32;",
+                "export declare function abs(x:boolean):boolean;",
+                "function g():boolean { return unsafe(() => abs(true)); }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "abs(int32)", "name": "abs(int32)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } },
+                { "id": "abs(boolean)", "name": "abs(boolean)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
+            }
+          ],
+          "refused": [{"code": "UNSAFE02", "at": "abs(true)", "start": 135, "end": 144, "related": [{"at": "abs", "start": 68, "end": 71}]}]
+        },
+        {
+          "name": "select-the-acknowledged-overload",
+          "source": [
+            "import { abs } from \"./boundary\";",
+            "export function run(n: int32): int32 {",
+            "    if (n === -2147483648) return 0;",
+            "    const magnitude = unsafe(() => abs(n));",
+            "    return abs(n < 0) ? magnitude : magnitude + 1;",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [-5], "gives": 5}, {"call": "run", "with": [5], "gives": 6}, {"call": "run", "with": [-2147483648], "gives": 0}]
+        }
+      ]
+    },
+    {
+      "rule": "a bare declaration and missing permission fail independently",
+      "cases": [
+        {
+          "name": "bare-declaration-missing-permission-fail-1",
+          "source": "export declare function abs(x:int32):int32;export function main(): void {}",
+          "refused": [{ "code": "EXTERNAL01", "at": "export declare function abs(x:int32):int…", "start": 0, "end": 43 }]
+        },
+        {
+          "name": "bare-declaration-missing-permission-fail-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f(n:int32):int32 { return abs(n); }export function main(): void {}"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [{ "code": "UNSAFE01", "at": "abs(n)", "start": 79, "end": 85, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        }
+      ]
+    },
+    {
+      "rule": "retained access cannot come from a synchronous grant",
+      "cases": [
+        {
+          "name": "retained-access-cannot-come-from-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function store(cb:()=>int32):void;", "export function main(): void {}"],
+              "named": [
+                { "id": "store", "name": "store", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "EXTERNAL02", "at": "cb:()=>int32", "start": 30, "end": 42, "related": [{ "at": "export declare function store(cb:()=>int…", "start": 0, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "retained-access-cannot-come-from-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function store(x:mut<int32>):void;", "export function main(): void {}"],
+              "named": [
+                { "id": "store", "name": "store", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "none"], "keeps": true }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "EXTERNAL02", "at": "x:mut<int32>", "start": 30, "end": 42, "related": [{ "at": "export declare function store(x:mut<int3…", "start": 0, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "retained-access-cannot-come-from-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function read(x:int32):int32;", "export function main(): void {}"],
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "replace"] }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "EXTERNAL02", "at": "x:int32", "start": 29, "end": 36, "related": [{ "at": "export declare function read(x:int32):in…", "start": 0, "end": 44 }] }
+          ]
+        },
+        {
+          "name": "retained-access-cannot-come-from-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function read(x:int32):int32;", "export function main(): void {}"],
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during", "repeated"], "accepts": "passes" }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "EXTERNAL02", "at": "x:int32", "start": 29, "end": 36, "related": [{ "at": "export declare function read(x:int32):in…", "start": 0, "end": 44 }] }
+          ]
+        },
+        {
+          "name": "retained-access-cannot-come-from-5",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function keep(f:owned<()=>int32>):void;", "function f(x:int32):void { keep(() => x); }export function main(): void {}"],
+              "named": [
+                { "id": "keep", "name": "keep", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }
+              ]
+            }
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "() => x", "start": 87, "end": 94, "related": [{"at": "x:int32", "start": 66, "end": 73}]}]
+        },
+        {
+          "name": "retained-access-cannot-come-from-6",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function keep(f:owned<()=>int32>):void;", "function f(x:owned<int32>):void { keep(move(() => x)); }export function main(): void {}"],
+              "named": [
+                { "id": "keep", "name": "keep", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "call-after-the-creator-returns",
+          "source": [
+            "import { keep, callKept } from \"./boundary\";",
+            "class Cell { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function save(cell: owned<Shared<Cell>>): void {",
+            "    keep(move((): int32 => {",
+            "        const n = cell.value.n.load();",
+            "        if (n < 0) throw new Error(\"callback\");",
+            "        return n;",
+            "    }));",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let weak: Weak<Cell>;",
+            "    {",
+            "        const cell = new Shared<Cell>(new Cell());",
+            "        weak = cell.weak();",
+            "        save(copy(cell));",
+            "        cell.value.n.store(n);",
+            "    }",
+            "    if (weak.upgrade() === null) return -1;",
+            "    let result: int32;",
+            "    try { result = callKept(); } catch { result = -2; }",
+            "    return weak.upgrade() === null ? result : -3;",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [17], "gives": 17}, {"call": "run", "with": [-1], "gives": -2}, {"call": "run", "with": [23], "gives": 23}]
+        }
+      ]
+    },
+    {
+      "rule": "the source rejects a caller-visible alias to a provider's temporary storage",
+      "cases": [
+        {
+          "name": "source-rejects-caller-visible-alias",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function place(x:mut<int32>):mut<int32>;",
+                "function f(x:mut<int32>):mut<int32> { let n=1; return place(n); }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "place", "name": "place", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "writes": ["replace", "replace"] }] } }
+              ]
+            }
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "place(n)", "start": 110, "end": 118, "related": [{"at": "let n=1;", "start": 94, "end": 102}]}]
+        }
+      ]
+    },
+    {
+      "rule": "thread-affine cleanup cannot cross a transfer boundary through a helper",
+      "cases": [
+        {
+          "name": "thread-affine-cleanup-cannot-cross-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function local():void;",
+                "",
+                "        function close():void { try { local(); } catch (e) {} }",
+                "        class Handle { @drop release(this:mut<Handle>):void { close(); } }",
+                "        function send<T extends Sendable>(x:T):void {}",
+                "        function f(h:Handle):void { send<Handle>(h); }export function main(): void {}"
+              ],
+              "named": [{"id": "local", "name": "local", "facts": {"fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": []}}]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "thread-affine-cleanup-cannot-cross-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function local():void;",
+                "",
+                "        function close():void { try { local(); } catch (e) {} }",
+                "        class Handle { @drop release(this:mut<Handle>):void { close(); } }",
+                "        function send<T extends Sendable>(x:T):void {}",
+                "        function f(h:Handle):void { send<Handle>(h); }export function main(): void {}"
+              ],
+              "named": [{"id": "local", "name": "local", "facts": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": []}}]
+            }
+          ],
+          "refused": [{"code": "SEND01", "at": "Handle", "start": 274, "end": 280, "related": [{"at": "local()", "start": 77, "end": 84}]}]
+        },
+        {
+          "name": "count-one-failing-close",
+          "source": [
+            "import { failClose, drain, record } from \"./boundary\";",
+            "function close(): void { try { failClose(); } catch { record(2); } }",
+            "class Handle {",
+            "    @drop release(this: mut<Handle>): void { close(); }",
+            "}",
+            "function send<T extends Sendable>(h: owned<T>): T { return move(h); }",
+            "export function run(n: int32): int32 {",
+            "    { const h = send(new Handle()); }",
+            "    return n + drain();",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 11}, {"call": "run", "with": [0], "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "a constructor or a method cannot get a known minimum in an instance",
+      "cases": [
+        {
+          "name": "a-construction",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => new B(N)); }","export function main(): void { f<-2147483648>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "refused": [{"code":"UNSAFE03","at":"N","start":98,"end":99,"related":[{"module":["sys","native"],"at":"x: int32","start":161,"end":169},{"at":"f<-2147483648>()","start":136,"end":152}]}]
+        },
+        {
+          "name": "a-construction-with-another-number",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => new B(N)); }","export function main(): void { f<0>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "accepted": ["main"]
+        },
+        {
+          "name": "a-construction-in-parentheses",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => (new B((N)))); }","export function main(): void { f<-2147483648>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "refused": [{"code":"UNSAFE03","at":"N","start":100,"end":101,"related":[{"module":["sys","native"],"at":"x: int32","start":161,"end":169},{"at":"f<-2147483648>()","start":140,"end":156}]}]
+        },
+        {
+          "name": "a-construction-in-parentheses-with-another-number",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => (new B((N)))); }","export function main(): void { f<0>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "accepted": ["main"]
+        },
+        {
+          "name": "a-method",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => new A().fun(N)); }","export function main(): void { f<-2147483648>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "refused": [{"code":"UNSAFE03","at":"N","start":104,"end":105,"related":[{"module":["sys","native"],"at":"x: int32","start":74,"end":82},{"at":"f<-2147483648>()","start":142,"end":158}]}]
+        },
+        {
+          "name": "a-method-with-another-number",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => new A().fun(N)); }","export function main(): void { f<0>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "accepted": ["main"]
+        },
+        {
+          "name": "a-method-in-parentheses",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => (new A().fun((N)))); }","export function main(): void { f<-2147483648>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "refused": [{"code":"UNSAFE03","at":"N","start":106,"end":107,"related":[{"module":["sys","native"],"at":"x: int32","start":74,"end":82},{"at":"f<-2147483648>()","start":146,"end":162}]}]
+        },
+        {
+          "name": "a-method-in-parentheses-with-another-number",
+          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { A, B } from \"native\";","function f<N extends comptime<int32>>(): void { unsafe(() => (new A().fun((N)))); }","export function main(): void { f<0>(); }"] }],
+          "maps": [["app","native",["sys","native"]]],
+          "libraries": [{"instance":"sys","module":"native","native":"Native","content":"1","items":[{"id":"A","name":"A","text":"export declare class A implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"A.new","text":"constructor();","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[]}},{"id":"A.fun","text":"fun(x: int32): int32;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}],"receiver":{"escapes":"no"}}}]},{"id":"B","name":"B","text":"export declare class B implements ImplicitlyCopyable","facts":{"category":"handle","contains":[["nothing"]]},"members":[{"id":"B.new","text":"constructor(x: int32);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"requires":"minimum"}]}}]}]}],
+          "library": true,
+          "accepted": ["main"]
+        },
+        {
+          "name": "constructor-sees-the-instance-argument",
+          "source": [
+            "import { B } from \"./boundary\";",
+            "function create<N extends comptime<int32>>(): int32 {",
+            "    const b = unsafe(() => new B(N));",
+            "    return b.value();",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    return n === 0 ? create<0>() : create<7>();",
+            "}"
+          ],
+          "library": true,
+          "boundary": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 0}, {"call": "run", "with": [1], "gives": 7}]
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,19 @@
           "name": "empty-zero-filled-arrays",
           "source": "function empty():void { const made: Index<0>[0] = []; }function numbers():void { new uint32[65536](); }function flags():void { new boolean[3](); }function nullable():void { new (int32 | null)[2](); }export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "empty-zero-filled-array-values",
+          "library": true,
+          "source": [
+            "export function run(flag: boolean): int32 {",
+            "    const empty: int32[0] = [];",
+            "    const made: int32[3] = new int32[3]();",
+            "    return int32(empty.slice(0).count + made.slice(0).count) + made[2] + (flag ? 1 : 0);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 4}, {"call": "run", "with": [false], "gives": 3}]
         }
       ]
     },
@@ -17,6 +30,16 @@
           "name": "explicit-construction-returns-exact-checked",
           "source": "function take(value:uint32[2]):void {}function forward():void { take([1, 4294967295]); }export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "explicit-array-passed-to-typed-formal",
+          "library": true,
+          "source": [
+            "function take(value: uint32[2]): int32 { return value[1] === 4294967295 ? int32(value[0]) + 7 : 0; }",
+            "export function run(n: int32): int32 { return take([uint32(n), 4294967295]); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 10}]
         }
       ]
     },
@@ -94,6 +117,22 @@
           "name": "factory-array-dimensions-use-selected-2",
           "source": "function run(width:uint32):void{new boolean[width]();}export function main(): void {}",
           "refused": [{ "code": "KIND03", "at": "width", "start": 44, "end": 49 }]
+        },
+        {
+          "name": "lexical-width-beside-same-spelled-type",
+          "library": true,
+          "source": [
+            "type Width = boolean;",
+            "function size(): uint32 { return 2; }",
+            "const Width: uint32 = size();",
+            "export function run(flag: boolean): int32 {",
+            "    const made: Width[Width] = [flag, flag];",
+            "    const slot: Index<Width> | null = Index.from<Width>(1);",
+            "    return int32(made.slice(0).count) + (made[0] ? 1 : 0) + (slot === null ? 0 : 5);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 8}, {"call": "run", "with": [false], "gives": 7}]
         }
       ]
     },
@@ -159,6 +198,21 @@
           "name": "only-length-decided-at-specialization-10",
           "source": "function build<T,N extends comptime<uint32>>():T[N]{return new T[N]();}function run():void{build<void,0>();}export function main(): void {}",
           "refused": [{ "code": "SIG01", "at": "void", "start": 97, "end": 101 }]
+        },
+        {
+          "name": "generic-specialization-length-only",
+          "library": true,
+          "source": [
+            "function empty<N extends comptime<uint32>>(): string[N] { return new string[N](); }",
+            "function packed<N extends comptime<uint32>>(): int32[N] { return [1, 2]; }",
+            "export function run(flag: boolean): int32 {",
+            "    const a = empty<0>();",
+            "    const b = packed<2>();",
+            "    return int32(a.slice(0).count + b.slice(0).count) + (flag ? b[0] : b[1]);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 3}, {"call": "run", "with": [false], "gives": 4}]
         }
       ]
     },
@@ -227,6 +281,22 @@
           "refused": [
             { "code": "BODY04", "at": "a[0]", "start": 103, "end": 107, "related": [{ "at": "a", "start": 103, "end": 104 }] }
           ]
+        },
+        {
+          "name": "a-copy-precedes-the-write-to-the-same-cell",
+          "source": [
+            "function take(first: owned<int32>, next: mut<int32>): int32 { next += 1; return first; }",
+            "export function run(flag: boolean): int32 {",
+            "    let a: int32[2] = [3, 4];",
+            "    let b: int32[2] = [7, 8];",
+            "    const made: int32[1] = [a[0]];",
+            "    const first = take((flag ? a : b)[0], a[0]);",
+            "    return 100 * made[0] + 10 * first + a[0];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 334}, {"call": "run", "with": [false], "gives": 374}]
         }
       ]
     },
@@ -262,6 +332,23 @@
           "name": "choice-indexing-protects-possible-bases-4-lent",
           "source": "function edit(v:mut<int32[2]>):uint32{return 0;}function take(first:int32,next:mut<int32>):borrow<int32,first>{return first;}function run(flag:boolean,x:mut<int32[2]>,y:mut<int32[2]>):void{take((flag?x:y)[edit(x)],y[0]);}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 210, "end": 211, "related": [{ "at": "x", "start": 200, "end": 201 }] }, { "code": "ACCESS03", "at": "y[0]", "start": 214, "end": 218, "related": [{ "at": "y", "start": 202, "end": 203 }] }]
+        },
+        {
+          "name": "choice-index-protects-bases-then-cell",
+          "library": true,
+          "source": [
+            "function touch(first: int32, second: mut<int32>): int32 {",
+            "    second += 1; return first;",
+            "}",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "    let x: int32[2] = [n, 4];",
+            "    let y: int32[2] = [n, 7];",
+            "    const chosen: int32 = touch((flag ? x : y)[1], x[0]);",
+            "    return chosen + x[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, 3], "gives": 8}, {"call": "run", "with": [false, 3], "gives": 11}]
         }
       ]
     },
@@ -273,6 +360,20 @@
           "source": "function sizes(input:uint32):void{new uint32[4294967295]();const made: (Index<4>|null)[2] = [Index.from<4>(input),null];}export function main(): void {}",
           "cuts": ["work"],
           "accepted": true
+        },
+        {
+          "name": "one-large-zero-fill-under-a-work-cut",
+          "source": [
+            "export function run(): uint32 {",
+            "    let values = new uint32[65536]();",
+            "    values[99] = 5;",
+            "    return values[0] + values[99] + values[65535];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}],
+          "cuts": ["work"]
         }
       ]
     }

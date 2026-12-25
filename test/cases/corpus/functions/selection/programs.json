@@ -1,0 +1,233 @@
+{
+  "rules": [
+    {
+      "rule": "copies have independent fields and the transferred camera is distinct from another one",
+      "cases": [
+        {
+          "name": "move-and-copy",
+          "source": [
+            "class Point implements ImplicitlyCopyable {",
+            "    x: int32;",
+            "    constructor(x: int32) { this.x = x; }",
+            "}",
+            "@reference class Camera {}",
+            "export function duplicate(): int32 {",
+            "    const original = new Point(1);",
+            "    let other = original;",
+            "    other.x = 2;",
+            "    return original.x * 10 + other.x;",
+            "}",
+            "export function transfer(camera: owned<Camera>): Camera { return move(camera); }",
+            "export function scalar(n: owned<int32>): int32 { return move(n); }",
+            "",
+            "export function moved(): boolean {",
+            "    const original = new Camera();",
+            "    const other = new Camera();",
+            "    const passed = transfer(move(other));",
+            "    return original !== passed;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "duplicate", "gives": 12},
+            {"call": "scalar", "with": [17], "gives": 17},
+            {"call": "moved", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "absence is one arm, distinct from zero, false and empty text",
+      "cases": [
+        {
+          "name": "absence-not-false",
+          "source": [
+            "export function numberOr(v: int32 | null): int32 { return v ?? 17; }",
+            "export function textOr(v: string | undefined): string { return v ?? \"fallback\"; }",
+            "export function truthOr(v: boolean | null | undefined): boolean { return v ?? true; }",
+            "export function fromNull(): boolean { return truthOr(null); }",
+            "export function fromUndefined(): boolean { return truthOr(undefined); }",
+            "",
+            "export function fromNoText(): string { return textOr(undefined); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "numberOr", "with": [0], "gives": 0},
+            {"call": "numberOr", "with": [null], "gives": 17},
+            {"call": "textOr", "with": [""], "gives": ""},
+            {"call": "fromNoText", "gives": "fallback"},
+            {"call": "truthOr", "with": [false], "gives": false},
+            {"call": "fromNull", "gives": true},
+            {"call": "fromUndefined", "gives": true}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "union membership uses the exact argument and wildcard tests",
+      "cases": [
+        {
+          "name": "exact-and-wildcard",
+          "source": [
+            "class Pair<A, B> {}",
+            "class Box<T> {}",
+            "function classify(n: int32 | float64): boolean { return is<int32>(n); }",
+            "export function integer(): boolean { return classify(int32(1)); }",
+            "export function real(): boolean { return classify(float64(1)); }",
+            "function project<T>(value: T | int32): int32 {",
+            "    if (is<T>(value)) return 0;",
+            "    return value;",
+            "}",
+            "export function disjoint(): int32 { return project<string>(42); }",
+            "export function root(): int32 { return project<boolean | string>(true); }",
+            "export function overlap(): int32 { return project<int32 | string>(42); }",
+            "function pair(value: Pair<int32, string> | Pair<int32, boolean> | Pair<int64, boolean>): int32 {",
+            "    let result: int32 = 0;",
+            "    if (is<Pair<int32, string>>(value)) result += 10;",
+            "    if (is<Pair<int32, _>>(value)) result += 1;",
+            "    return result;",
+            "}",
+            "export function both(): int32 { return pair(new Pair<int32, string>()); }",
+            "export function partial(): int32 { return pair(new Pair<int32, boolean>()); }",
+            "export function neither(): int32 { return pair(new Pair<int64, boolean>()); }",
+            "function box(value: Box<int32> | Box<int32 | string>): int32 {",
+            "    if (!is<Box<_>>(value)) return -1;",
+            "    if (is<Box<int32>>(value)) return 1;",
+            "    return 2;",
+            "}",
+            "export function simple(): int32 { return box(new Box<int32>()); }",
+            "export function nested(): int32 { return box(new Box<int32 | string>()); }",
+            "function increment(n: mut<int32>): int32 { n += 1; return n; }",
+            "export function known(): int32 {",
+            "    let count: int32 = 0;",
+            "    if (is<int32>(increment(count))) return count;",
+            "    return -1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "integer", "gives": true},
+            {"call": "real", "gives": false},
+            {"call": "disjoint", "gives": 42},
+            {"call": "root", "gives": 0},
+            {"call": "overlap", "gives": 0},
+            {"call": "both", "gives": 11},
+            {"call": "partial", "gives": 1},
+            {"call": "neither", "gives": 0},
+            {"call": "simple", "gives": 1},
+            {"call": "nested", "gives": 2},
+            {"call": "known", "gives": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "overload selection through an open type in written order",
+      "cases": [
+        {
+          "name": "order-0",
+          "source": [
+            "function choose(v: int16): int32 { return 16; }",
+            "function choose(v: int32): int32 { return 32; }",
+            "function size(v: int32): int32 { return 1; }",
+            "function size(v: int32 | null): int32 { return 2; }",
+            "function describe<T>(value: T): string { return \"generic\"; }",
+            "function describe(value: int32): string { return \"integer\"; }",
+            "function display<T>(value: T): string { return describe(value); }",
+            "export function explicit(): int32 { return choose(int16(1)); }",
+            "export function byDefault(): int32 { return choose(1); }",
+            "export function narrow(v: int32 | null): int32 {",
+            "    const first = size(v);",
+            "    if (v === null) return first;",
+            "    return first * 10 + size(v);",
+            "}",
+            "export function numeric(): string { return display<int32>(42); }",
+            "export function text(): string { return display<string>(\"a\"); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "explicit", "gives": 16},
+            {"call": "byDefault", "gives": 32},
+            {"call": "narrow", "with": [null], "gives": 2},
+            {"call": "narrow", "with": [6], "gives": 21},
+            {"call": "numeric", "gives": "generic"},
+            {"call": "text", "gives": "generic"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "overload selection through an open type in reversed order",
+      "cases": [
+        {
+          "name": "order-1",
+          "source": [
+            "function choose(v: int32): int32 { return 32; }",
+            "function choose(v: int16): int32 { return 16; }",
+            "function size(v: int32 | null): int32 { return 2; }",
+            "function size(v: int32): int32 { return 1; }",
+            "function describe(value: int32): string { return \"integer\"; }",
+            "function describe<T>(value: T): string { return \"generic\"; }",
+            "function display<T>(value: T): string { return describe(value); }",
+            "export function explicit(): int32 { return choose(int16(1)); }",
+            "export function byDefault(): int32 { return choose(1); }",
+            "export function narrow(v: int32 | null): int32 {",
+            "    const first = size(v);",
+            "    if (v === null) return first;",
+            "    return first * 10 + size(v);",
+            "}",
+            "export function numeric(): string { return display<int32>(42); }",
+            "export function text(): string { return display<string>(\"a\"); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "explicit", "gives": 16},
+            {"call": "byDefault", "gives": 32},
+            {"call": "narrow", "with": [null], "gives": 2},
+            {"call": "narrow", "with": [6], "gives": 21},
+            {"call": "numeric", "gives": "generic"},
+            {"call": "text", "gives": "generic"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a right-owned product evaluates the original left then right exactly once",
+      "cases": [
+        {
+          "name": "right-provider-left-first",
+          "source": [
+            "class Row {",
+            "    x: int32; y: int32;",
+            "    constructor(x: int32, y: int32) { this.x = x; this.y = y; }",
+            "}",
+            "class Column {",
+            "    x: int32; y: int32;",
+            "    constructor(x: int32, y: int32) { this.x = x; this.y = y; }",
+            "    static [operators.multiply](row: Row, col: Column): int32 {",
+            "        return row.x * col.x + row.y * col.y;",
+            "    }",
+            "}",
+            "function row(log: mut<int32>): Row { log = log * 10 + 1; return new Row(1, 2); }",
+            "function column(log: mut<int32>): Column { log = log * 10 + 2; return new Column(3, 4); }",
+            "export function dot(): int32 {",
+            "    let log: int32 = 0;",
+            "    const value = row(log) * column(log);",
+            "    return value * 100 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "dot", "gives": 1112}
+          ]
+        }
+      ]
+    }
+  ]
+}

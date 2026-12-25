@@ -1,5 +1,5 @@
 // The one contract of an external operation, made from what is stated about it. Every stage reads this and no statement.
-import type { Id } from "../base/id.js";
+import type { Id } from "../base/identity/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { AboveMinimum, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";

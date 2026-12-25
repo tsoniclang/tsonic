@@ -233,6 +233,13 @@
           "refused": [
             { "code": "CALL02", "at": "copy()", "start": 28, "end": 34, "related": [{ "at": "copy", "start": 28, "end": 32 }] }
           ]
+        },
+        {
+          "name": "operation-conversion-observable",
+          "library": true,
+          "source": ["export function run(): int32 { const n: int32 = (int32)(3); return n; }"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     }

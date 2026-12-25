@@ -149,75 +149,85 @@
           "refused": [
             {
               "code": "CONST04",
-              "module": ["app", "sql.ts"],
-              "at": "code",
-              "start": 4623,
-              "end": 4627,
+              "module": ["app", "a.ts"],
+              "at": "where<User>(u => u.age + 1 > 18)",
+              "start": 420,
+              "end": 452,
+              "actual": "Throw",
+              "reason": "expected column",
               "related": [
+                { "module": ["app", "sql.ts"], "at": "code", "start": 4623, "end": 4627 },
                 { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
                 { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
                 { "module": ["app", "sql.ts"], "at": "column(left)", "start": 3567, "end": 3579 },
-                { "module": ["app", "sql.ts"], "at": "throw new Error(\"expected column\");", "start": 1641, "end": 1676 },
-                { "module": ["app", "a.ts"], "at": "where<User>(u => u.age + 1 > 18)", "start": 420, "end": 452 }
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"expected column\");", "start": 1641, "end": 1676 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "sql.ts"],
-              "at": "code",
-              "start": 4623,
-              "end": 4627,
+              "module": ["app", "a.ts"],
+              "at": "where<User>(u => u.age / 2 > 3)",
+              "start": 505,
+              "end": 536,
+              "actual": "Throw",
+              "reason": "expected column",
               "related": [
+                { "module": ["app", "sql.ts"], "at": "code", "start": 4623, "end": 4627 },
                 { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
                 { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
                 { "module": ["app", "sql.ts"], "at": "column(left)", "start": 3567, "end": 3579 },
-                { "module": ["app", "sql.ts"], "at": "throw new Error(\"expected column\");", "start": 1641, "end": 1676 },
-                { "module": ["app", "a.ts"], "at": "where<User>(u => u.age / 2 > 3)", "start": 505, "end": 536 }
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"expected column\");", "start": 1641, "end": 1676 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "sql.ts"],
-              "at": "code",
-              "start": 4623,
-              "end": 4627,
+              "module": ["app", "a.ts"],
+              "at": "where<User>(u => u.name.contains(\"a\"))",
+              "start": 592,
+              "end": 630,
+              "actual": "Throw",
+              "reason": "unsupported SQL operation",
               "related": [
+                { "module": ["app", "sql.ts"], "at": "code", "start": 4623, "end": 4627 },
                 { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
                 { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
                 { "module": ["app", "sql.ts"], "at": "comparison(name)", "start": 3424, "end": 3440 },
-                { "module": ["app", "sql.ts"], "at": "throw new Error(\"unsupported SQL operati…", "start": 2867, "end": 2912 },
-                { "module": ["app", "a.ts"], "at": "where<User>(u => u.name.contains(\"a\"))", "start": 592, "end": 630 }
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"unsupported SQL operati…", "start": 2867, "end": 2912 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "sql.ts"],
-              "at": "code",
-              "start": 4623,
-              "end": 4627,
+              "module": ["app", "a.ts"],
+              "at": "where<User>(u => u.rating >= 0.5)",
+              "start": 680,
+              "end": 713,
+              "actual": "Throw",
+              "reason": "unsupported SQL type",
               "related": [
+                { "module": ["app", "sql.ts"], "at": "code", "start": 4623, "end": 4627 },
                 { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
                 { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
                 { "module": ["app", "sql.ts"], "at": "kindOf(right)", "start": 3595, "end": 3608 },
                 { "module": ["app", "sql.ts"], "at": "valueKind(ast(e.type))", "start": 2096, "end": 2118 },
-                { "module": ["app", "sql.ts"], "at": "throw new Error(\"unsupported SQL type\");", "start": 1915, "end": 1955 },
-                { "module": ["app", "a.ts"], "at": "where<User>(u => u.rating >= 0.5)", "start": 680, "end": 713 }
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"unsupported SQL type\");", "start": 1915, "end": 1955 }
               ]
             },
             {
               "code": "CONST04",
-              "module": ["app", "sql.ts"],
-              "at": "code",
-              "start": 4623,
-              "end": 4627,
+              "module": ["app", "a.ts"],
+              "at": "where<User>(u => u.age === u.age)",
+              "start": 768,
+              "end": 801,
+              "actual": "Throw",
+              "reason": "wrong input",
               "related": [
+                { "module": ["app", "sql.ts"], "at": "code", "start": 4623, "end": 4627 },
                 { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
                 { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
                 { "module": ["app", "sql.ts"], "at": "argument(right)", "start": 3881, "end": 3896 },
                 { "module": ["app", "sql.ts"], "at": "columnPath(e, 1)", "start": 2259, "end": 2275 },
                 { "module": ["app", "sql.ts"], "at": "columnPath(e.object, input)", "start": 1478, "end": 1505 },
-                { "module": ["app", "sql.ts"], "at": "throw new Error(\"wrong input\");", "start": 1335, "end": 1366 },
-                { "module": ["app", "a.ts"], "at": "where<User>(u => u.age === u.age)", "start": 768, "end": 801 }
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"wrong input\");", "start": 1335, "end": 1366 }
               ]
             }
           ]

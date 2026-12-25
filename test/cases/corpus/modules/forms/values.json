@@ -1,0 +1,95 @@
+{
+  "rules": [
+    {
+      "rule": "A form selects only the imports of its declarations. A hidden class does not need a counterpart. Compare every nonzero element of the exported array.",
+      "cases": [
+        {
+          "name": "private-class-constant",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "class Local {}"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "class Common { static readonly size: uint32 = 2; }", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "explicit-and-computed",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "const n: int32 = 0; export const a: int32[3] = [1, 0, n];"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3];", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "a", "start": 33, "end": 34, "related": [{"module": ["app", "p.ts"], "at": "a", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "different-nonzero-positions",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const a: int32[3] = [1, 2, 3];"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 0];", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "a", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "a", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "same-values-by-different-steps",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "const n: int32 = 0; export const a: int32[3] = [1, n, 3]; export function run(): int32 { return a[0] * 100 + a[1] * 10 + a[2]; }"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3]; export function run(): int32 { return a[0] * 100 + a[1] * 10 + a[2]; }", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 103}]
+        },
+        {
+          "name": "selected-import-from-description",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "import { Handle } from \"files\"; export function use(x: Handle): void {}"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "import { Handle, Unused } from \"files\"; export function use(x: Handle): void {}", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true,
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [{"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Handle", "name": "Handle", "text": "export declare class Handle implements ImplicitlyCopyable", "members": [], "facts": {"category": "handle"}}]}]
+        },
+        {
+          "name": "array-extent-from-a-pattern",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { size } from \"./sizes\"; function visit(): void { const xs = new int32[size](); }"}, {"instance": "app", "module": "sizes", "logical": "sizes.ts", "path": "src/sizes.ts", "text": "export const [size]: (int32 | null)[] = [3];"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "KIND03", "at": "size", "start": 78, "end": 82}]
+        }
+      ]
+    },
+    {
+      "rule": "Forms have the same constant pattern when its text and each flag agree. The order of the flags is immaterial.",
+      "cases": [
+        {
+          "name": "flags-in-different-order",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims; export function run(): boolean { return p.test(\"A\"); }"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/smi; export function run(): boolean { return p.test(\"A\"); }", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
+        },
+        {
+          "name": "different-pattern-text",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /b/ims;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "no-ignore-case",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/ms;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "no-every-line",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/is;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        },
+        {
+          "name": "no-dot-all",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const p: RegExp = /a/ims;"}, {"instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export const p: RegExp = /a/im;", "form": true}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK08", "module": ["app", "p.t.ts"], "at": "p", "start": 13, "end": 14, "related": [{"module": ["app", "p.ts"], "at": "p", "start": 13, "end": 14}]}]
+        }
+      ]
+    }
+  ]
+}

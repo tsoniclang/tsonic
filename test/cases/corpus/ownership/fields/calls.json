@@ -1,0 +1,256 @@
+{
+  "rules": [
+    {
+      "rule": "recursive calls inspect only the selected bodies and propagate real faults",
+      "cases": [
+        {
+          "name": "recursive-calls-inspect-only-selected-1",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function keep():void{}function run(input:int32):void{let item=new Packet();const before=move(item.value);keep();item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-2",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function spin():never{return spin();}function run(input:int32):void{let item=new Packet();const before=move(item.value);spin();item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-3",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function down(value:int32):int32{return value===0?1/value:down(value-1);}function run(input:int32):void{let item=new Packet();const before=move(item.value);down(input);item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "down(input)", "start": 214, "end": 225, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-4",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function left(value:int32):int32{return right(value);}function right(value:int32):int32{return value>0?checked(value+1):left(1);}function run(input:int32):void{let item=new Packet();const before=move(item.value);left(input);item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "left(input)", "start": 270, "end": 281, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-5",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function left(value:int32):int32{return right(value);}function right(value:int32):int32{return value>0?value+1:left(1);}function run(input:int32):void{let item=new Packet();const before=move(item.value);left(input);item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-6",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function spin(value:int32):never{1/value;return spin(value);}function run(input:int32):void{let item=new Packet();const before=move(item.value);spin(input);item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "spin(input)", "start": 202, "end": 213, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-7",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function keep(value:int32):int32{return 1/value;}function keep(value:boolean):void{}function run(input:int32):void{let item=new Packet();const before=move(item.value);keep(false);item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-calls-inspect-only-selected-8",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function keep(value:int32):int32{return 1/value;}function keep(value:boolean):void{}function run(input:int32):void{let item=new Packet();const before=move(item.value);keep(input);item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "keep(input)", "start": 225, "end": 236, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "recursive-selected-bodies-overload-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "function keep(value:int32):int32{return 10/value;}",
+            "function keep(value:boolean):int32{return 7;}",
+            "function left(value:int32):int32{return right(value);}",
+            "function right(value:int32):int32{return value>0?value+1:left(1);}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const computed=left(input)*10+keep(false);",
+            "  item.value=before;",
+            "  return computed+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 28}, {"call": "run", "with": [2], "gives": 38}]
+        }
+      ]
+    },
+    {
+      "rule": "dead branches, explicit compile-time evaluation and earlier divergence are not runtime failures",
+      "cases": [
+        {
+          "name": "dead-branches-explicit-compile-time-1",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function hidden(value:int32):int32{return 10/value;}function quiet():void{if(false){hidden(0);}}function run(input:int32):void{let item=new Packet();const before=move(item.value);quiet();item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "dead-branches-explicit-compile-time-2",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function hidden(value:int32):int32{return 10/value;}function quiet():void{if(true)return;hidden(0);}function run(input:int32):void{let item=new Packet();const before=move(item.value);quiet();item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "dead-branches-explicit-compile-time-3",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function hidden(value:int32):int32{return 10/value;}function quiet():void{const known=comptime(hidden(1));}function run(input:int32):void{let item=new Packet();const before=move(item.value);quiet();item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "dead-branches-explicit-compile-time-4",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function hidden(value:int32):int32{return 10/value;}function spin():never{return spin();}function quiet():void{hidden(spin());}function run(input:int32):void{let item=new Packet();const before=move(item.value);quiet();item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "dead-branch-comptime-eval-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "function hidden(value:int32):int32{return 10/value;}",
+            "function quiet():int32{if(false){return hidden(0);}const known=comptime(hidden(1));return known-6;}",
+            "export function run(n:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const q=quiet();",
+            "  item.value=before;",
+            "  return q*10+n+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 43}, {"call": "run", "with": [5], "gives": 46}]
+        }
+      ]
+    },
+    {
+      "rule": "immutable aliases preserve exact callees; unknown callbacks have no safety promise",
+      "cases": [
+        {
+          "name": "immutable-aliases-preserve-exact-callees-1",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function selected(input:int32):int32{return input;}function run(input:int32):void{let item=new Packet();move(item.value);const source=selected;const invoke=move(source);invoke(input);item.value=1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "immutable-aliases-preserve-exact-callees-2",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function run(invoke:(input:int32)=>int32,input:int32):void{let item=new Packet();move(item.value);invoke(input);item.value=1;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "invoke(input)", "start": 156, "end": 169, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "immutable-aliases-preserve-exact-callees-3",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }function selected(input:int32):int32{return 1/input;}function run(input:int32):void{let item=new Packet();move(item.value);const source=selected;const invoke=move(source);invoke(input);item.value=1;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "invoke(input)", "start": 229, "end": 242, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "immutable-alias-callee-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "function selected(input:int32):int32{return input*2;}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const source=selected;",
+            "  const invoke=move(source);",
+            "  const result=invoke(input);",
+            "  item.value=before;",
+            "  return result+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}, {"call": "run", "with": [5], "gives": 11}]
+        }
+      ]
+    },
+    {
+      "rule": "restoration through a nonfailing callee retains every prior work cut",
+      "noRuntime": "An insufficient allowance while checking restoration stops publication before the callee can run.",
+      "cases": [
+        {
+          "name": "restoration-through-nonfailing-callee-retains",
+          "source": "class Box{value:int32;constructor(){this.value=1;}}function keep(n:int32):int32{return checked(n/2);}function run(n:int32):int32{let cell=new Box();const was=move(cell.value);cell.value=keep(n);return was;}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "methods and operator providers follow the actual selected declaration",
+      "cases": [
+        {
+          "name": "methods-operator-providers-follow-actual-1",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }class Source{get(value:int32):int32{return 1/value;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Source().get(input);item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "new Source().get(input)", "start": 194, "end": 217, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "methods-operator-providers-follow-actual-2",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }class Source{get(value:int32):int32{return 1+value;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Source().get(input);item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "methods-operator-providers-follow-actual-3",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }class Source{static [operators.add](left:Source,right:int32):int32{return 1/right;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Source()+input;item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "new Source()+input", "start": 225, "end": 243, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "methods-operator-providers-follow-actual-4",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }class Source{static [operators.add](left:Source,right:int32):int32{return 1+right;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Source()+input;item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "method-operator-selected-declaration-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "class Source{get(value:int32):int32{return 1+value;}static [operators.add](left:Source,right:int32):int32{return 2+right;}}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const m=new Source().get(input);",
+            "  const o=new Source()+input;",
+            "  item.value=before;",
+            "  return m*10+o+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 35}, {"call": "run", "with": [5], "gives": 68}]
+        }
+      ]
+    },
+    {
+      "rule": "constructor failure is attributed to its selected construction",
+      "cases": [
+        {
+          "name": "constructor-failure-attributed-selected-construction-1",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }class Risk{constructor(value:int32){10/value;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Risk(input);item.value=before;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "new Risk(input)", "start": 188, "end": 203, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "constructor-failure-attributed-selected-construction-2",
+          "source": "class Packet { value:int32; constructor(){this.value=1;} }class Safe{constructor(value:int32){value+1;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Safe(input);item.value=before;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constructor-selected-construction-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "class Safe{sum:int32;constructor(value:int32){this.sum=value+1;} constructor(bad:boolean){throw new Error(\"wrong constructor\");}}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const made=new Safe(input);",
+            "  item.value=before;",
+            "  return made.sum*10+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 31}, {"call": "run", "with": [5], "gives": 61}]
+        }
+      ]
+    }
+  ]
+}

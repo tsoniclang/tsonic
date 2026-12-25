@@ -72,6 +72,45 @@ test("a project that was collected in steps is the project that was given at onc
     }
 });
 
+test("the compiler answers reserved names before asking for libraries", () => {
+    const reason = "Names that begin with tsonic belong to no library.";
+    const source = name => `import { z } from "${name}"; export function a(): int32 { return z(); }`;
+    const map = (project, name) => {
+        add(project, "z.ts", "export function z(): int32 { return 1; }", "lib");
+        api.mapModule(project, "app", name, "lib", "z.ts");
+    };
+    for (const name of ["tsonic", "tsonic/forbidden", "tsonic:bad"]) {
+        assert.equal(api.reservedLibraryReason(name), reason);
+        const one = start(source(name));
+        assert.equal(stateOf(one), "complete");
+        assert.deepEqual(codes(api.checkSource(one)), [["LINK07", "main.ts", name, reason]]);
+        for (const early of [false, true]) {
+            const project = start(source(name));
+            if (!early) assert.equal(stateOf(project), "complete");
+            map(project, name);
+            assert.deepEqual(refusedInput(project), ["IN10", "answer", "z.ts"]);
+        }
+    }
+    for (const name of ["tsonicx", "x/tsonic"]) {
+        assert.equal(api.reservedLibraryReason(name), null);
+        const project = start(source(name));
+        assert.deepEqual(open(project), ["app " + name + ": z"]);
+        map(project, name);
+        assert.ok(api.checkSource(project).program);
+    }
+    const both = start('import { unused } from "tsonic"; ' + source("other"));
+    assert.deepEqual(open(both), ["app other: z"]);
+    map(both, "other");
+    assert.deepEqual(codes(api.checkSource(both)), [["LINK07", "main.ts", "tsonic", reason]]);
+    const ambient = start("export function a(): void {}");
+    api.useAmbient(ambient, "app", "tsonic", "tsonic.json", 8, 14);
+    assert.equal(stateOf(ambient), "complete");
+    assert.deepEqual(codes(api.checkSource(ambient)), [["LINK07", "tsonic.json", "tsonic", reason]]);
+    const local = start(source("./tsonic"));
+    add(local, "tsonic.ts", "export function z(): int32 { return 1; }");
+    assert.ok(api.checkSource(local).program);
+});
+
 test("a refused library has the reason of the caller, and a question without an answer has none", () => {
     const text = 'import { a } from "x:one"; import { b } from "x:two"; import { c } from "./three"; import { d } from "./four";\nexport function main(): void {}';
     const project = start(text);
@@ -167,5 +206,18 @@ function inner(x: P): int32 { return x.size; }`);
     assert.deepEqual(open(project), ["app x:x: go size"]);
     add(project, "x.ts", "export function go(): void {}", "x");
     api.mapModule(project, "app", "x:x", "x", "x.ts");
+    assert.deepEqual(codes(api.checkSource(project)), []);
+});
+
+test("a common form asks for the names in its header even when an unused name shares the import", () => {
+    const project = start('import { read } from "./p"; export function main(): int32 { return read(1); }');
+    add(project, "p.t.ts", "export function read(n: int32): int32 { return n; }");
+    api.nameModule(project, "p.ts", "p.t.ts");
+    api.addForm(project, "app", "p.ts", Buffer.from('import { Size, unused } from "types"; export function read(n: Size): int32 { return unused(n); }'));
+    api.nameModule(project, "p.ts", "p.ts");
+    assert.deepEqual(open(project), ["app types: Size"]);
+    add(project, "types.ts", "export type Size = int32;", "types");
+    api.mapModule(project, "app", "types", "types", "types.ts");
+    assert.equal(stateOf(project), "complete");
     assert.deepEqual(codes(api.checkSource(project)), []);
 });

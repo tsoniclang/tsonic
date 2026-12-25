@@ -125,7 +125,7 @@ export class Answer {
 export function allow(project: mut<SourceProject>, id: string, position: uint32, value: Constant): void {
     if (is<string>(value)) stateText(project, id, position, value);
     else if (is<boolean>(value)) stateTruth(project, id, position, value);
-    else stateNumber(project, id, position, value);
+    else stateNumber(project, id, position, `${value}`);
 }
 
 // What is known of one input in one omission.

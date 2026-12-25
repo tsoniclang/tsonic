@@ -1,0 +1,208 @@
+{
+  "rules": [
+    {
+      "rule": "a moved capture survives real waits and repeated visits to its construction site",
+      "cases": [
+        {
+          "name": "wait-of-a-task",
+          "source": [
+            "import { later } from \"./turn\";",
+            "export async function run(n: owned<int32>): Task<int32> {",
+            "    const g = move((): int32 => n);",
+            "    await later();",
+            "    return g() + 1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 9}],
+          "turn": true
+        },
+        {
+          "name": "wait-each-round",
+          "source": [
+            "import { later } from \"./turn\";",
+            "export async function run(n: owned<int32>): Task<int32> {",
+            "    let sum: int32 = 0;",
+            "    for (let i: int32 = 0; i < 3; i += 1) {",
+            "        const value = n + i;",
+            "        const g = move((): int32 => value);",
+            "        await later();",
+            "        sum += g();",
+            "    }",
+            "    return sum;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 27}],
+          "turn": true
+        },
+        {
+          "name": "automatic-in-a-loop",
+          "source": [
+            "import { later } from \"./turn\";",
+            "export async function run(n: int32): Task<string> {",
+            "    let result = \"\";",
+            "    for (let i: int32 = 0; i < 2; i += 1) {",
+            "        const word = `a string long enough to own storage: ${n + i}`;",
+            "        const g = move((): string => word);",
+            "        await later();",
+            "        result += g();",
+            "    }",
+            "    return result;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a string long enough to own storage: 9"}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "an awaited callee or a field can hold a function with an environment",
+      "cases": [
+        {
+          "name": "given-to-the-next-call",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function read(g: owned<() => int32>): Task<int32> { await later(); return g(); }",
+            "export async function run(n: owned<int32>): Task<int32> {",
+            "    const g = move((): int32 => n);",
+            "    return await read(move(g));",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 8}],
+          "turn": true
+        },
+        {
+          "name": "a-function-field",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class Box {",
+            "    g: () => int32;",
+            "    constructor(g: owned<() => int32>) { this.g = move(g); }",
+            "}",
+            "export async function run(n: owned<int32>): Task<int32> {",
+            "    const box = new Box(move((): int32 => n));",
+            "    await later();",
+            "    return box.g();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 8}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "a capture survives between items of a sequence",
+      "cases": [
+        {
+          "name": "between-items",
+          "source": [
+            "function* items(n: owned<int32>): Sequence<int32> {",
+            "    const g = move((): int32 => n);",
+            "    yield 1;",
+            "    yield g();",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let sum: int32 = 0;",
+            "    for (const item of items(n)) sum += item;",
+            "    return sum;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 9}]
+        },
+        {
+          "name": "between-async-items",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* items(n: owned<int32>): AsyncSequence<int32> {",
+            "    const g = move((): int32 => n);",
+            "    yield 2;",
+            "    await later();",
+            "    yield g();",
+            "}",
+            "export async function run(n: int32): Task<int32> {",
+            "    let sum: int32 = 0;",
+            "    for await (const item of items(n)) sum += item;",
+            "    return sum;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 10}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "an automatic capture lives until the final call even after leaving the block that created it",
+      "cases": [
+        {
+          "name": "automatic-in-an-ordinary-body",
+          "source": [
+            "export function run(n: int32): string {",
+            "    const word = `a string long enough to own storage: ${n}`;",
+            "    const g = move((): string => word);",
+            "    const other = `a second string long enough to own storage: ${n + 1}`;",
+            "    return g() + other;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a second string long enough to own storage: 9"}]
+        },
+        {
+          "name": "closure-if",
+          "source": [
+            "export function run(n: int32): string {",
+            "    let g: () => string;",
+            "    if (n === 8) { const word = `a string long enough to own storage: ${n}`; g = move((): string => word); } else { g = (): string => \"other\"; }",
+            "    const other = `a second string long enough to own storage: ${n + 1}`;",
+            "    return g() + other;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a second string long enough to own storage: 9"}, {"call": "run", "with": [7], "gives": "othera second string long enough to own storage: 8"}]
+        },
+        {
+          "name": "closure-switch",
+          "source": [
+            "export function run(n: int32): string {",
+            "    let g: () => string;",
+            "    switch (n) { case 8: { const word = `a string long enough to own storage: ${n}`; g = move((): string => word); } default: { g = (): string => \"other\"; } }",
+            "    const other = `a second string long enough to own storage: ${n + 1}`;",
+            "    return g() + other;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a second string long enough to own storage: 9"}, {"call": "run", "with": [7], "gives": "othera second string long enough to own storage: 8"}]
+        },
+        {
+          "name": "closure-break",
+          "source": [
+            "export function run(n: int32): string {",
+            "    let g: () => string;",
+            "    while (true) { if (n === 8) { const word = `a string long enough to own storage: ${n}`; g = move((): string => word); break; } g = (): string => \"other\"; break; }",
+            "    const other = `a second string long enough to own storage: ${n + 1}`;",
+            "    return g() + other;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a second string long enough to own storage: 9"}, {"call": "run", "with": [7], "gives": "othera second string long enough to own storage: 8"}]
+        }
+      ]
+    }
+  ]
+}

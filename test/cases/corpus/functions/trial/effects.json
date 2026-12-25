@@ -1,0 +1,166 @@
+{
+  "rules": [
+    {
+      "rule": "a sibling operand selects the callback grant in either declaration order",
+      "cases": [
+        {
+          "name": "sibling-operand-selects-callback-grant-1",
+          "source": "function choose(op:(item:mut<int32>)=>void,mode:int32):void{}function choose(op:(item:int32)=>void,enabled:boolean):void{}export function main():void{choose(item=>{item=int32(2);},int32(1));}",
+          "accepted": true
+        },
+        {
+          "name": "sibling-operand-selects-callback-grant-2",
+          "source": "function choose(op:(item:int32)=>void,enabled:boolean):void{}function choose(op:(item:mut<int32>)=>void,mode:int32):void{}export function main():void{choose(item=>{item=int32(2);},int32(1));}",
+          "accepted": true
+        },
+        {
+          "name": "selected-grant-writes-the-storage",
+          "source": [
+            "function choose(op:(item:mut<int32>)=>void,mode:int32):int32{let x:int32=mode;op(x);return x;}",
+            "function choose(op:(item:int32)=>void,enabled:boolean):int32{return -1;}",
+            "export function run():int32{return choose(item=>{item+=int32(2);},int32(1));}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "a selected read callback has no permission to write",
+      "cases": [
+        {
+          "name": "selected-read-callback-has-no-1",
+          "source": "function choose(op:(item:mut<int32>)=>void,mode:int32):void{}function choose(op:(item:int32)=>void,enabled:boolean):void{}export function main():void{choose(item=>{item=int32(2);},true);}",
+          "refused": [
+            { "code": "ACCESS01", "at": "item", "start": 164, "end": 168, "related": [{ "at": "item", "start": 157, "end": 161 }] }
+          ]
+        },
+        {
+          "name": "selected-read-callback-has-no-2",
+          "source": "function choose(op:(item:int32)=>void,enabled:boolean):void{}function choose(op:(item:mut<int32>)=>void,mode:int32):void{}export function main():void{choose(item=>{item=int32(2);},true);}",
+          "refused": [
+            { "code": "ACCESS01", "at": "item", "start": 164, "end": 168, "related": [{ "at": "item", "start": 157, "end": 161 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "ability to mutate does not break a tie, but a written signature mode is a type constraint",
+      "cases": [
+        {
+          "name": "ability-mutate-does-not-break-1",
+          "source": "function run(op:(item:mut<int32>)=>void):void{}function run(op:(item:int32)=>void):void{}export function main():void{run(item=>{item=int32(1);});}",
+          "refused": [
+            { "code": "CALL04", "at": "run(item=>{item=int32(1);})", "start": 117, "end": 144, "related": [{ "at": "run", "start": 56, "end": 59 }] }
+          ]
+        },
+        {
+          "name": "ability-mutate-does-not-break-2",
+          "source": "function run(op:(item:mut<int32>)=>void):void{}function run(op:(item:int32)=>void):void{}export function main():void{run((item:mut<int32>)=>{item=int32(1);});}",
+          "accepted": true
+        },
+        {
+          "name": "ability-mutate-does-not-break-3",
+          "source": "function run(op:(item:mut<int32>)=>void):void{}function run(op:(item:int32)=>void):void{}export function main():void{run((item:int32)=>{item=int32(1);});}",
+          "refused": [
+            { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item:int32", "start": 122, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "ability-mutate-does-not-break-4",
+          "source": "function run(op:(item:int32)=>void):void{}function run(op:(item:mut<int32>)=>void):void{}export function main():void{run(item=>{item=int32(1);});}",
+          "refused": [
+            { "code": "CALL04", "at": "run(item=>{item=int32(1);})", "start": 117, "end": 144, "related": [{ "at": "run", "start": 51, "end": 54 }] }
+          ]
+        },
+        {
+          "name": "ability-mutate-does-not-break-5",
+          "source": "function run(op:(item:int32)=>void):void{}function run(op:(item:mut<int32>)=>void):void{}export function main():void{run((item:mut<int32>)=>{item=int32(1);});}",
+          "accepted": true
+        },
+        {
+          "name": "ability-mutate-does-not-break-6",
+          "source": "function run(op:(item:int32)=>void):void{}function run(op:(item:mut<int32>)=>void):void{}export function main():void{run((item:int32)=>{item=int32(1);});}",
+          "refused": [
+            { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item:int32", "start": 122, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "written-mut-signature-constraint",
+          "library": true,
+          "source": [
+            "function pick(op:(item:mut<int32>)=>void):int32{let value:int32=4;op(value);return value;}",
+            "function pick(op:(item:int32)=>void):int32{let value:int32=4;op(value);return value;}",
+            "export function run():int32{return pick((item:mut<int32>)=>{item=int32(item+int32(1));});}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "only the real winner checks move, initialization, captured types and permissions",
+      "cases": [
+        {
+          "name": "only-real-winner-checks-move-1",
+          "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{move(x);return x+int32(1);});}export function main():void{}",
+          "refused": [{ "code": "MOVE01", "at": "x", "start": 150, "end": 151, "related": [{ "at": "move", "start": 145, "end": 149 }] }]
+        },
+        {
+          "name": "only-real-winner-checks-move-2",
+          "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{let missing:int32;return x+missing;});}export function main():void{}",
+          "refused": [
+            { "code": "LOCAL01", "at": "missing", "start": 172, "end": 179, "related": [{ "at": "missing", "start": 149, "end": 156 }] }
+          ]
+        },
+        {
+          "name": "only-real-winner-checks-move-3",
+          "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{const value=x;value=x;return x+int32(1);});}export function main():void{}",
+          "refused": [
+            { "code": "LOCAL02", "at": "value", "start": 159, "end": 164, "related": [{ "at": "value", "start": 151, "end": 156 }] }
+          ]
+        },
+        {
+          "name": "only-real-winner-checks-move-4",
+          "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{fixed=x;return x;});}export function main():void{}",
+          "refused": [{ "code": "LOCAL02", "at": "fixed", "start": 145, "end": 150, "related": [{ "at": "fixed", "start": 6, "end": 11 }] }]
+        },
+        {
+          "name": "only-real-winner-checks-move-5",
+          "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{const nested:()=>int32=()=>x;return x;});}export function main():void{}",
+          "accepted": true
+        },
+        {
+          "name": "only-real-winner-checks-move-6",
+          "source": "const fixed:int32=2;function run(op:(x:boolean)=>boolean):void{}function run(op:(x:int32)=>int32):void{}function probe(outer:int32):void{run(x=>{return outer+x;});}export function main():void{}",
+          "accepted": true
+        },
+        {
+          "name": "winner-only-captured-check",
+          "library": true,
+          "source": [
+            "function pick(op:(x:boolean)=>boolean):int32{return 0;}",
+            "function pick(op:(x:int32)=>int32):int32{return op(int32(7));}",
+            "function probe(outer:int32):int32{return pick(x=>{return outer+x;});}",
+            "export function run(outer:int32):int32{return probe(outer);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 12}]
+        }
+      ]
+    },
+    {
+      "rule": "a field's declared type survives the trial even when writing it is forbidden",
+      "cases": [
+        {
+          "name": "field-s-declared-type-survives",
+          "source": "class Left{readonly field:int32;constructor(){this.field=1;}}class Right{field:boolean;constructor(){this.field=false;}}function choose(op:(x:Left)=>void):void{}function choose(op:(x:Right)=>void):void{}export function main():void{choose(obj=>{obj.field=int32(2);});}",
+          "refused": [
+            { "code": "FIELD06", "at": "obj.field", "start": 244, "end": 253, "related": [{ "at": "field", "start": 20, "end": 25 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "rules": [
+    {
+      "rule": "one library uses interfaces, hooks, static arguments, callbacks and mappings together",
+      "cases": [
+        {
+          "name": "public-client-reads-all-six",
+          "modules": [
+            {
+              "instance": "reader",
+              "module": "main.ts",
+              "text": [
+                "",
+                "    import { double } from \"./math.js\";",
+                "    interface Shape { area():int32; }",
+                "    class Tile implements Shape { area():int32 { return 2; } }",
+                "    class Marker { @drop stop(this:mut<Marker>):void {} }",
+                "    class Action { @finish run(this:owned<Action>):void {} }",
+                "    function measure<T extends Shape>(x:T):int32 { return x.area(); }",
+                "    function apply<T extends Shape>(x:T):int32 { return measure(x); }",
+                "    function read(x:Shape):int32 { return x.area(); }",
+                "    function call(f:()=>int32):int32 { return f(); }",
+                "    function choose(a:mut<int32>, b:mut<int32>, flag:boolean):mut<int32,a|b> {",
+                "        if (flag) return a;",
+                "        return b;",
+                "    }",
+                "    function edit(x:mut<int32>):void { x+=1; }",
+                "    export function main():void {",
+                "        const marker = new Marker();",
+                "        const action = new Action();",
+                "        move(action).run();",
+                "        let a = apply(new Tile());",
+                "        let b = read(new Tile());",
+                "        edit(choose(a,b,true));",
+                "        try { double(call(() => 2)); } finally { const inner = new Marker(); }",
+                "    }",
+                ""
+              ]
+            },
+            {
+              "instance": "reader",
+              "module": "math.ts",
+              "text": "export declare function double(x:int32):int32;",
+              "named": [
+                { "id": "double", "name": "double", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
+            }
+          ],
+          "roots": [["reader", "main.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "observe-each-part-of-the-library",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1162}, {"call": "run", "with": [false], "gives": 1126}],
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "text": [
+                "import { double } from \"helpers\";",
+                "interface Shape { area(): int32; }",
+                "class Tile implements Shape { area(): int32 { return 2; } }",
+                "class Tracker { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+                "type Log = Shared<Tracker>;",
+                "class Marker {",
+                "    log: Log;",
+                "    constructor(log: Log) { this.log = copy(log); }",
+                "    @drop stop(this: mut<Marker>): void { this.log.value.n.store(this.log.value.n.load() + 10); }",
+                "}",
+                "class Action {",
+                "    log: Log;",
+                "    constructor(log: Log) { this.log = copy(log); }",
+                "    @finish run(this: owned<Action>): void { this.log.value.n.store(1); }",
+                "}",
+                "function apply<T extends Shape>(x: T): int32 { return x.area(); }",
+                "function read(x: Shape): int32 { return x.area(); }",
+                "function call(f: () => int32): int32 { return f(); }",
+                "function choose(a: mut<int32>, b: mut<int32>, flag: boolean): mut<int32, a | b> {",
+                "    if (flag) return a;",
+                "    return b;",
+                "}",
+                "export function run(flag: boolean): int32 {",
+                "    const log = new Shared<Tracker>(new Tracker());",
+                "    let a = apply(new Tile());",
+                "    let b = read(new Tile());",
+                "    {",
+                "        const marker = new Marker(log);",
+                "        const action = new Action(log);",
+                "        move(action).run();",
+                "        let chosen: mut<int32> = choose(a, b, flag);",
+                "        chosen += double(call(() => 2));",
+                "    }",
+                "    return log.value.n.load() * 100 + a * 10 + b;",
+                "}"
+              ]
+            },
+            {
+              "instance": "package",
+              "module": "math",
+              "text": "function scale<N extends comptime<uint32>>(x: int32): int32 { return x * int32(N); } export function double(x: int32): int32 { return scale<2>(x); }"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "helpers",
+              [
+                "package",
+                "math"
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

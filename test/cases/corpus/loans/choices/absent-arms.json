@@ -1,0 +1,435 @@
+{
+  "rules": [
+    {
+      "rule": "A union with only one member has the loan positions of that member",
+      "cases": [
+        {
+          "name": "never-leaves-the-field-of-the-result",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function make(log: mut<Log>): Mark | never { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-repeated-member-in-an-alias",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "type Few = Mark | Mark;",
+            "function make(log: mut<Log>): Few { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "an-origin-map-uses-the-fields-of-the-only-member",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "type Same<T> = never | T;",
+            "function make(log: mut<Log>): origins<Same<Mark>, { log: log }> { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-reduced-union-in-a-record",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function make(log: mut<Log>): { item: Mark | never } | never { return { item: new Mark(log) }; }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.item.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-field-with-two-equal-members",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "class Box { m: Mark | Mark; constructor(log: mut<Log>) { this.m = new Mark(log); } }",
+            "function make(log: mut<Log>): Box { return new Box(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "a-field-of-an-applied-class",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "class Box<T> { m: T | never; constructor(v: owned<T>) { this.m = move(v); } }",
+            "function make(log: mut<Log>): Box<Mark> { return new Box<Mark>(new Mark(log)); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "the-reduced-loan-of-an-owned-input",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function pass(x: owned<Mark | never>): Mark | never { return move(x); }",
+            "function make(log: mut<Log>): Mark { return pass(new Mark(log)); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); return m.log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "the-actual-loan-still-prevents-a-write",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 1; } }",
+            "function make(log: mut<Log>): Mark | never { return new Mark(log); }",
+            "export function run(): int32 { let log = new Log(); const m = make(log); log.n = 1; return m.log.n; }"
+          ],
+          "library": true,
+          "refused": [{"code": "LOAN02", "at": "m.log.n", "start": 313, "end": 320, "related": [{"at": "const m = make(log);", "start": 274, "end": 294}]}]
+        }
+      ]
+    },
+    {
+      "rule": "what is lent to the payload of a union does not depend on a place without this payload",
+      "cases": [
+        {
+          "name": "place-without-the-payload-1",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) pair((flag ? x : other) ?? 0, x); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-2",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x !== null) return; pair((flag ? x : other) ?? 0, x); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-3",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null || flag) pair((flag ? x : other) ?? 0, x); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-3-lent",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): borrow<int32, a> { return a; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null || flag) pair((flag ? x : other) ?? 0, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 223, "end": 224, "related": [{ "at": "x", "start": 206, "end": 207 }] }]
+        },
+        {
+          "name": "place-without-the-payload-4",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; let y: int32 | null = other; if (x === null) { y = null; pair((flag ? x : y) ?? 0, y); } }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-5",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) { set(x); pair((flag ? x : other) ?? 0, x); } }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-5-lent",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): borrow<int32, a> { return a; }",
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) { set(x); pair((flag ? x : other) ?? 0, x); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 277, "end": 278, "related": [{ "at": "x", "start": 260, "end": 261 }] }]
+        },
+        {
+          "name": "place-without-the-payload-6",
+          "source": [
+            "class H { v: int32 | null; constructor(v: int32 | null) { this.v = v; } }",
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, h: mut<H>, other: int32): void { if (h.v === null) pair((flag ? h.v : other) ?? 0, h.v); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-7",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, h: mut<int32 | null>, other: int32): void { if (h === null) pair((flag ? h : other) ?? 0, h); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-8",
+          "source": [
+            "function whole(a: int32 | null, b: mut<int32 | null>): void {}",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) whole(flag ? x : other, x); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-8-lent",
+          "source": [
+            "function whole(a: int32 | null, b: mut<int32 | null>): borrow<int32 | null, a> { return a; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) whole(flag ? x : other, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 224, "end": 225, "related": [{ "at": "x", "start": 213, "end": 214 }] }]
+        },
+        {
+          "name": "place-without-the-payload-9",
+          "source": [
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; if (x !== null) return -1; const p: borrow<int32> = (flag ? x : other) ?? other; set(x); return p + (x ?? 0); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            { "call": "f", "with": [true, null, 3], "gives": 4 },
+            { "call": "f", "with": [false, null, 3], "gives": 4 },
+            { "call": "f", "with": [true, 5, 3], "gives": -1 }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-10",
+          "source": [
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; if (x !== null) return -1; const r: borrow<int32 | null> = flag ? x : other; const p: borrow<int32> = r ?? other; set(x); return p; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [true, null, 3], "gives": 3 }]
+        },
+        {
+          "name": "place-without-the-payload-11",
+          "source": [
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; if (x !== null) return -1; const r: borrow<int32 | null> = flag ? x : other; set(x); return r ?? 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "r", "start": 236, "end": 237, "related": [{ "at": "const r: borrow<int32 | null> = flag ? x…", "start": 171, "end": 220 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-12",
+          "source": [
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; const p: borrow<int32> = (flag ? x : other) ?? other; set(x); return p; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p", "start": 213, "end": 214, "related": [{ "at": "const p: borrow<int32> = (flag ? x : oth…", "start": 144, "end": 197 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-13",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function change(b: mut<A | B | null>): void { b = null; }",
+            "export function f(flag: boolean, x: mut<A | B | null>, k: A): int32 { if (is<A>(x)) return -1; const c: borrow<A | B | null> = flag ? x : k; if (is<A>(c)) { const n: borrow<int32> = c.n; change(x); return n; } return 0; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-14",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function change(b: mut<A | B | null>): void { b = null; }",
+            "export function f(flag: boolean, x: mut<A | B | null>, k: A): int32 { if (is<A>(x)) return -1; const c: borrow<A | B | null> = flag ? x : k; if (is<A>(c)) { change(x); return c.n; } return 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "c.n", "start": 353, "end": 356, "related": [{ "at": "const c: borrow<A | B | null> = flag ? x…", "start": 273, "end": 318 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-15",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function change(b: mut<A | B | null>): void { b = null; }",
+            "export function f(flag: boolean, x: mut<A | B | null>, k: B): int32 { if (is<A>(x)) return -1; const c: borrow<A | B | null> = flag ? x : k; if (is<B>(c)) { change(x); return c.m; } return 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "c.m", "start": 353, "end": 356, "related": [{ "at": "const c: borrow<A | B | null> = flag ? x…", "start": 273, "end": 318 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-16",
+          "source": [
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; if (x !== null) return -1; const m: mut<int32 | null> = x; const p: borrow<int32> = m ?? other; set(x); return p; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p", "start": 255, "end": 256, "related": [{ "at": "const m: mut<int32 | null> = x;", "start": 171, "end": 202 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-17",
+          "source": [
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(m: mut<int32 | null>, other: int32): int32 { if (m !== null) return -1; const p: borrow<int32> = m ?? other; set(m); return p; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-18",
+          "source": [
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; let sum: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { if (x === null) { const p: borrow<int32> = (flag ? x : other) ?? other; x = i; sum += p; } else { x = null; } } return sum; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            { "call": "f", "with": [true, null, 3], "gives": 6 },
+            { "call": "f", "with": [false, 1, 3], "gives": 3 }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-19",
+          "source": [
+            "export function f(flag: boolean, input: int32 | null, other: int32): int32 { let x = input; let sum: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { if (x === null) { x = i; } const p: borrow<int32> = (flag ? x : other) ?? other; x = null; sum += p; } return sum; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p", "start": 250, "end": 251, "related": [{ "at": "const p: borrow<int32> = (flag ? x : oth…", "start": 179, "end": 232 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-20",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(flag: boolean, input: mut<A | null>, k: A): int32 { let g = new V(k); for (let i: int32 = 0; i < 3; i += 1) { if (input === null) g = new V((flag ? input : k) ?? k); input = new A(i); } return g.v.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-21",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(flag: boolean, input: mut<A | null>, k: A): int32 { let g = new V(k); for (let i: int32 = 0; i < 3; i += 1) { g = new V((flag ? input : k) ?? k); input = new A(i); } return g.v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "g.v.n", "start": 311, "end": 316, "related": [{ "at": "let g = new V(k);", "start": 190, "end": 207 }] }
+          ]
+        },
+        {
+          "name": "place-without-the-payload-22",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { a: A; n: int32; constructor(a: owned<A>, n: int32) { this.a = move(a); this.n = n; } }",
+            "export function f(flag: boolean, x: P | null, k: mut<P>): int32 { if (x !== null) return -1; const c: borrow<P | null> = flag ? x : k; if (c === null) return 0; const a: borrow<A> = c.a; k.n = 3; return a.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-23",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { a: A; n: int32; constructor(a: owned<A>, n: int32) { this.a = move(a); this.n = n; } }",
+            "export function f(flag: boolean, x: P | null, k: mut<P>): int32 { const c: borrow<P | null> = flag ? x : k; if (c === null) return 0; const a: borrow<A> = c.a; k.n = 3; return a.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.n", "start": 333, "end": 336, "related": [{ "at": "const c: borrow<P | null> = flag ? x : k…", "start": 223, "end": 264 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a loan of one arm of a choice",
+      "cases": [
+        {
+          "name": "arm-of-choice-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "function make(c: C, b: boolean): origins<R | null, c> { return b ? new R(c) : null; }",
+            "function set(c: mut<C>): int32 { c.n = 1; return 1; }",
+            "export function f(c: mut<C>, b: boolean): int32 { return (make(c, b) ?? new R(c)).k + set(c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "c", "start": 452, "end": 453, "related": [{ "at": "make(c, b)", "start": 420, "end": 430 }] },
+            { "code": "ACCESS03", "at": "c", "start": 452, "end": 453, "related": [{ "at": "new R(c)", "start": 434, "end": 442 }] }
+          ]
+        },
+        {
+          "name": "arm-of-choice-2",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } } class B { n: int32; constructor() { this.n = 0; } } class D { n: int32; constructor() { this.n = 0; } } class Box { u: A | B | D; constructor() { this.u = new A(); } }",
+            "function see(n: A): void { }",
+            "export function f(b: mut<Box>): void {",
+            "  const v: borrow<A | B | D> = b.u; if (is<D>(v)) return;",
+            "  const w: borrow<A | B> = v; if (is<A>(w)) { const x: borrow<A> = w; b.u = new D(); see(x); }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "x", "start": 435, "end": 436, "related": [{ "at": "const v: borrow<A | B | D> = b.u;", "start": 290, "end": 323 }] }
+          ]
+        },
+        {
+          "name": "arm-of-choice-3",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } } class B { n: int32; constructor() { this.n = 0; } } class D { n: int32; constructor() { this.n = 0; } } class Box { u: A | B | D; constructor() { this.u = new A(); } }",
+            "function see(n: B | D): void { }",
+            "export function f(b: mut<Box>): void {",
+            "  const v: borrow<A | B | D> = b.u; if (is<D>(v)) return;",
+            "  const w: borrow<A | B | D> = v; if (!is<A>(w)) { const x: borrow<B | D> = w; b.u = new A(); see(x); }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "x", "start": 448, "end": 449, "related": [{ "at": "const v: borrow<A | B | D> = b.u;", "start": 294, "end": 327 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

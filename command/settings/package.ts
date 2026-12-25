@@ -1,4 +1,5 @@
 // The settings of a package: the fields of `tsonic.json`, their defaults and their rules.
+import { reservedLibraryReason } from "@index";
 import { FileText, Findings } from "../output/finding";
 import { Fields } from "./fields";
 import { cleaned, holds, replaced, staysInside, within } from "./paths";
@@ -82,15 +83,11 @@ export class Targets {
     }
 }
 
-
-export function reserved(name: string): boolean {
-    return name === "tsonic" || name.startsWith("tsonic/") || name.startsWith("tsonic:");
-}
-
 function nameOf(fields: mut<Fields>): string | null {
     const name = fields.text("name");
     if (name === null) return null;
-    if (reserved(name.text)) fields.refuse(name.at, "Names that begin with tsonic belong to no library.");
+    const reason = reservedLibraryReason(name.text);
+    if (reason !== null) fields.refuse(name.at, reason);
     const first = name.text.split("/")[0];
     if (first.isEmpty || first === "." || first === "..") fields.refuse(name.at, "The name of a library cannot begin like a path.");
     return name.text;

@@ -10,6 +10,7 @@ File names are relative to `src` and omit `.ts`.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| index | The entry functions exposed to the host | Decisions of a checking stage |
 | public/check | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
 | public/issue | `IssueRow` | checking an input |
 | public/diagnostic | `DiagnosticRow`, `SiteRow`, `TextRow`, `ApplicationRow` | choosing or sorting findings |
@@ -105,10 +106,12 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | Row | Fields |
 | --- | --- |
 | `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or the message of the error for CONST04, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
 | `SiteRow` | instance, module, path, line, column, start, end, text: `TextRow` or null. For a place in a text of `code`, the others are the place of the `code` |
 | `TextRow` | text: the whole text of the `code`, start, end: the place in it. `end` is the first position behind it. |
 | `ApplicationRow` | name: the function with its closed types, site: `SiteRow` of the call |
+
+For CONST04, `actual` is the fault name. `reason` is the message, including an empty string. A program can build a very long message. Keep the first 120 Unicode scalars and append `…` only if there are more. Keep control characters as they stand. The primary place and the order of the related places follow [part 7](07-evaluation.md).
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, text, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. `text` is a `TextRow` as in `SiteRow`, for a place in a text of `code`. |
 
@@ -177,6 +180,7 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
     answerUnknown(project, instance, specifier, reason)
     answerSeveral(project, instance, specifier, reason)
 
+- **Reserved names.** `reservedLibraryReason(name: string): string | null` returns “Names that begin with tsonic belong to no library.” for `tsonic`, `tsonic/…` and `tsonic:…`, and `null` otherwise. Such a library name already has its final answer. It is never in `wantedModules`. A caller that supplies an answer for it, even in the first round, gets IN10 for `answer`.
 - **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
 - **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01), by `answerUnknown` (LINK07) or by `answerSeveral` (LINK02). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02). `answerSeveral` says the same without a module, for a caller that knows the owners before it looks for one.
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
@@ -224,7 +228,7 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateCalls(project, id, subject, position, how)` | `calls`, for an input or a place of the result: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each word, or the one row `"never"` for a function that is never called. A place without a row states nothing. A word that is not known, the same word twice, and `"never"` beside another one are IN10. |
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
-| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | one more value of `values`, also for an omitted function |
+| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | one more value of `values`, also for an omitted function. Pass a number as decimal text to `stateNumber`. Write an optional minus, then zero or a nonzero digit followed by digits, then an optional point followed by one or more digits. An optional exponent starts with `e` or `E`, an optional sign and one or more digits. No leading zero on a longer integer part, leading plus sign, space or separator. A point or exponent requires a floating type. Any other spelling gives IN10 for `values` |
 
 In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 

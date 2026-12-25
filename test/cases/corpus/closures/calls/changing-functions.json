@@ -1,0 +1,559 @@
+{
+  "rules": [
+    {
+      "rule": "a function that changes a capture stays where a caller knows it",
+      "cases": [
+        {
+          "name": "function-changes-capture-stays-where-1",
+          "source": [
+            "function f(): void { let n = 1; const k = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":42,"end":64,"related":[{"at":"(): void => { n = 2; }","start":42,"end":64}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-2",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; run(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":111,"end":112,"related":[{"at":"let k = (): void => { n = 2; };","start":75,"end":106}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-3",
+          "source": [
+            "function change(k: mut<() => void>): void { k(); }",
+            "function f(): void { let n = 1; change((): void => { n = 2; }); n = 3; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-changes-capture-stays-where-4",
+          "source": [
+            "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(): void { let n = 1; const h = new K((): int32 => { n = 2; return 1; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "(): int32 => { n = 2; return 1; }", "start": 133, "end": 166, "related": [{ "at": "(): int32 => { n = 2; return 1; }", "start": 133, "end": 166 }] }
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-5",
+          "source": [
+            "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(h: mut<K>): void { let n = 1; h.k = (): int32 => { n = 2; return 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "(): int32 => { n = 2; return 1; }", "start": 132, "end": 165, "related": [{ "at": "(): int32 => { n = 2; return 1; }", "start": 132, "end": 165 }] }
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-6",
+          "source": [
+            "function f(): void { let n = 1; let k: (() => void) | null = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":61,"end":83,"related":[{"at":"(): void => { n = 2; }","start":61,"end":83}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-7",
+          "source": [
+            "function f(k: mut<() => void>): void { let n = 1; k = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":54,"end":76,"related":[{"at":"(): void => { n = 2; }","start":54,"end":76}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-8",
+          "source": [
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(k: mut<() => void>): void { let r = new R(1); k = move((): void => { r = new R(2); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "move((): void => { r = new R(2); })", "start": 155, "end": 190, "related": [{ "at": "(): void => { r = new R(2); }", "start": 160, "end": 189 }] }
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-9",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: mut<P>): () => void { return () => { p.n = 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"() => { p.n = 1; }","start":125,"end":143,"related":[{"at":"() => { p.n = 1; }","start":125,"end":143}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-10",
+          "source": [
+            "function g(k: owned<() => void>): void { }",
+            "function f(): void { let n = 1; g((): void => { n = 2; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":77,"end":99,"related":[{"at":"(): void => { n = 2; }","start":77,"end":99}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-11",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; const j: borrow<() => void> = k; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":94,"end":95,"related":[{"at":"let k = (): void => { n = 2; };","start":32,"end":63}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-12",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-changes-capture-stays-where-13",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(): void { let n = 1; ((): void => { n = 2; })(); see(n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-changes-capture-stays-known-run",
+          "library": true,
+          "source": [
+            "function change(k: mut<() => void>): void { k(); }",
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  change((): void => { n = 2; });",
+            "  return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    },
+    {
+      "rule": "the current value of a local decides",
+      "cases": [
+        {
+          "name": "current-value-local-decides-1",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k = (): void => {}; run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-2",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; if (b) { k = (): void => { n = 2; }; } run(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":152,"end":153,"related":[{"at":"let k = (): void => {};","start":85,"end":108}]}
+          ]
+        },
+        {
+          "name": "current-value-local-decides-3",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; while (b) { run(k); k = (): void => { n = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":125,"end":126,"related":[{"at":"let k = (): void => {};","start":85,"end":108}]}
+          ]
+        },
+        {
+          "name": "current-value-local-decides-4",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function change(k: mut<() => void>): void { k(); }",
+            "function f(): void { let k = (): void => {}; change(k); run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-5",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; try { k = (): void => { n = 2; }; see(1); } finally { k = (): void => {}; } run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-6",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k = move(k); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-7",
+          "source": [
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; let k = move(j); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-8",
+          "source": [
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; const k = move(j); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "move(j)", "start": 74, "end": 81, "related": [{ "at": "let j = (): void => { n = 2; };", "start": 32, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "current-value-local-decides-run",
+          "library": true,
+          "source": [
+            "function invoke(k: () => void): void { k(); }",
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  let k = (): void => { n = 2; };",
+            "  k = (): void => {};",
+            "  invoke(k);",
+            "  return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        }
+      ]
+    },
+    {
+      "rule": "the value of a local on each path to a finalizer decides",
+      "cases": [
+        {
+          "name": "value-local-on-each-path-1",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => {}; try { see(1); k = (): void => { n = 2; }; } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":189,"end":190,"related":[{"at":"let k = (): void => {};","start":107,"end":130}]}
+          ]
+        },
+        {
+          "name": "value-local-on-each-path-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => {}; try { k = (): void => { n = 2; }; see(1); } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":189,"end":190,"related":[{"at":"let k = (): void => {};","start":107,"end":130}]}
+          ]
+        },
+        {
+          "name": "value-local-on-each-path-3",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function make(): () => void { throw new Error(\"a\"); }",
+            "function f(): void { let k = (): void => {}; try { k = make(); } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-4",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function change(k: mut<() => void>): void { k(); }",
+            "function f(): void { let k = (): void => {}; try { change(k); } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-5",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; try { if (b) { k = (): void => { n = 2; }; return; } see(1); } finally { see(2); } run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-6",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; while (b) { let j = (): void => { k(); }; j(); k = (): void => { n = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-7",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; while (b) { const j = (): void => { k(); }; j(); k = (): void => { n = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { k(); }","start":88,"end":108,"related":[{"at":"(): void => { k(); }","start":88,"end":108}]}
+          ]
+        },
+        {
+          "name": "call-the-current-function-on-both-finalizer-edges",
+          "library": true,
+          "source": [
+            "function read(k: () => int32): int32 { return k(); }",
+            "function select(fail: boolean): () => int32 {",
+            "    if (fail) throw new Error(\"before store\");",
+            "    return () => 9;",
+            "}",
+            "export function run(fail: boolean): int32 {",
+            "    let answer: int32 = 0;",
+            "    let current = (): int32 => 3;",
+            "    try {",
+            "        try { current = select(fail); }",
+            "        finally { answer = read(current); }",
+            "    } catch (e) { if (e.message !== \"before store\") return 0; }",
+            "    return answer;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 3}, {"call": "run", "with": [false], "gives": 9}]
+        }
+      ]
+    },
+    {
+      "rule": "a function that calls a changing function changes too",
+      "cases": [
+        {
+          "name": "function-calls-changing-function-changes-1",
+          "source": [
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; const k = (): void => { j(); }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { j(); }","start":74,"end":94,"related":[{"at":"(): void => { j(); }","start":74,"end":94}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-2",
+          "source": [
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; let k = (): void => { j(); }; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-3",
+          "source": [
+            "function f(): void { let j = (): void => {}; const k = (): void => { j(); }; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-4",
+          "source": [
+            "function f(k: mut<() => void>): void { const j = (): void => k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => k()","start":49,"end":64,"related":[{"at":"(): void => k()","start":49,"end":64}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-5",
+          "source": [
+            "function f(k: mut<() => void>): void { let j = (): void => k(); j(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-6",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(k: mut<() => void>): void { run(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":86,"end":87,"related":[{"at":"k","start":86,"end":87}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-7",
+          "source": [
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = move((): void => { r = new R(2); }); const j = move((): void => { k(); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "move((): void => { k(); })", "start": 188, "end": 214, "related": [{ "at": "(): void => { k(); }", "start": 193, "end": 213 }] }
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-8",
+          "source": [
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = move((): void => { r = new R(2); }); let j = move((): void => { k(); }); j(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-run",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  let j = (): void => { n = 2; };",
+            "  let k = (): void => { j(); };",
+            "  k();",
+            "  return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    },
+    {
+      "rule": "a choice of functions changes if one of them does",
+      "cases": [
+        {
+          "name": "choice-functions-changes-if-one-1",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let k = b ? (): void => { n = 2; } : (): void => {}; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "choice-functions-changes-if-one-2",
+          "source": [
+            "function f(b: boolean): void { let n = 1; const k = b ? (): void => { n = 2; } : (): void => {}; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "(): void => { n = 2; }", "start": 56, "end": 78, "related": [{ "at": "(): void => { n = 2; }", "start": 56, "end": 78 }] }
+          ]
+        },
+        {
+          "name": "choice-functions-changes-if-one-3",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let j = (): void => { n = 2; }; let i = (): void => {}; (b ? j : i)(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "choice-functions-changes-if-one-4",
+          "source": [
+            "function f(g: (() => void) | null): void { let n = 1; (g ?? ((): void => { n = 2; }))(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "choice-functions-changes-if-one-run",
+          "library": true,
+          "source": [
+            "function choose(b: boolean): int32 {",
+            "  let n = 1;",
+            "  let k = b ? (): void => { n = 2; } : (): void => {};",
+            "  k();",
+            "  return n;",
+            "}",
+            "export function run(b: boolean): int32 {",
+            "  return choose(b);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 2}, {"call": "run", "with": [false], "gives": 1}]
+        }
+      ]
+    },
+    {
+      "rule": "a new value of a captured function is not stored in it",
+      "cases": [
+        {
+          "name": "new-value-captured-function-not-1",
+          "source": [
+            "function f(): void { let k = (): int32 => 1; const j = (): int32 => { k = (): int32 => 2; return 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): int32 => { k = (): int32 => 2; retur…","start":55,"end":101,"related":[{"at":"(): int32 => { k = (): int32 => 2; retur…","start":55,"end":101}]}
+          ]
+        },
+        {
+          "name": "new-value-captured-function-not-2",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => {}; let j = (): void => { k = (): void => { n = 2; }; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":82,"end":104,"related":[{"at":"(): void => { n = 2; }","start":82,"end":104}]}
+          ]
+        },
+        {
+          "name": "new-value-captured-function-not-3",
+          "source": [
+            "function f(): void { let k = (): int32 => 1; k = (): int32 => k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"(): int32 => k()","start":49,"end":65,"related":[{"at":"let k = (): int32 => 1;","start":21,"end":44}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A changing fallback does not require a mutable conversion of the optional callees tested before it.",
+      "cases": [
+        {
+          "name": "retained-optional-callees",
+          "library": true,
+          "source": [
+            "function choose(g: (() => int32) | null, h: (() => int32) | null): int32 {",
+            "    let n = 1;",
+            "    const result = ((g ?? h) ?? ((): int32 => { n += 1; return 3; }))();",
+            "    return n * 10 + result;",
+            "}",
+            "function one(): int32 { return 1; }",
+            "function two(): int32 { return 2; }",
+            "export function run(): int32[] { return [choose(one, two), choose(null, two), choose(null, null)]; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [11, 12, 23] }]
+        }
+      ]
+    }
+  ]
+}

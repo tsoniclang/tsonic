@@ -1,0 +1,277 @@
+{
+  "rules": [
+    {
+      "rule": "every import of the module leads to the file of the target",
+      "cases": [
+        {
+          "name": "used-by-another",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(): int32 { return 1; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f(): int32 { return 2; }",
+              "form": true
+            },
+            {
+              "instance": "app",
+              "module": "u.ts",
+              "logical": "u.ts",
+              "path": "src/u.ts",
+              "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(); }"
+            }
+          ],
+          "roots": [["app", "u.ts"]],
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "form-of-an-imported-module",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(): int32 { return 1; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f(): int64 { return 1; }", "form": true },
+            {
+              "instance": "app",
+              "module": "u.ts",
+              "logical": "u.ts",
+              "path": "src/u.ts",
+              "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(); }"
+            }
+          ],
+          "roots": [["app", "u.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "f",
+              "start": 16,
+              "end": 17,
+              "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }]
+            }
+          ]
+        },
+        {
+          "name": "form-that-nothing-reaches",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(): int32 { return 1; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function g(: ", "form": true },
+            { "instance": "app", "module": "u.ts", "logical": "u.ts", "path": "src/u.ts", "text": "export function f(): int32 { return 1; }" }
+          ],
+          "roots": [["app", "u.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "two-modules-with-forms",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(): int32 { return 1; }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export function f(): int32 { return 1; }", "form": true },
+            {
+              "instance": "app",
+              "module": "q.t.ts",
+              "logical": "q.ts",
+              "path": "src/q.t.ts",
+              "text": "import { f } from \"./p.ts\"; export function run(): int32 { return f(); }"
+            },
+            { "instance": "app", "module": "q.ts", "logical": "q.ts", "path": "src/q.ts", "text": "export function run(): int32 { return 0; }", "form": true }
+          ],
+          "roots": [["app", "q.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "form-that-imports-another",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class S { constructor() {} } export function f(): int32 { return 1; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class S { constructor() {} } export function f(): int32 { return 1; }",
+              "form": true
+            },
+            {
+              "instance": "app",
+              "module": "q.t.ts",
+              "logical": "q.ts",
+              "path": "src/q.t.ts",
+              "text": "import type { S } from \"./p.ts\"; export function g(s: S): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "q.ts",
+              "logical": "q.ts",
+              "path": "src/q.ts",
+              "text": "import type { S } from \"./p.ts\"; export function g(s: S): void {}",
+              "form": true
+            }
+          ],
+          "roots": [["app", "q.t.ts"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "what a file passes on is the same declaration",
+      "cases": [
+        {
+          "name": "passed-on",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export { S } from \"./s.ts\";" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export { S } from \"./s.ts\";", "form": true },
+            { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts", "text": "export class S { constructor() {} }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "declared-instead",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class S { constructor() {} }" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export { S } from \"./s.ts\";", "form": true },
+            { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts", "text": "export class S { constructor() {} }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "S",
+              "start": 13,
+              "end": 14,
+              "related": [{ "module": ["app", "p.ts"], "at": "S", "start": 9, "end": 10 }]
+            }
+          ]
+        },
+        {
+          "name": "type-of-another-module",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "import type { S } from \"./s.ts\"; export function f(s: S): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "import type { S } from \"./s.ts\"; export function f(s: S): void {}",
+              "form": true
+            },
+            { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts", "text": "export class S { constructor() {} }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "value-from-another-module",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "import { v } from \"./v.ts\"; export const w: int32 = v + 1;"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "import { v } from \"./v.ts\"; export const w: int32 = v * 2;",
+              "form": true
+            },
+            { "instance": "app", "module": "v.ts", "logical": "v.ts", "path": "src/v.ts", "text": "export const v: int32 = 1;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "name-of-the-language",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export { int32 as Int };" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export { int32 as Int };", "form": true }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-name-of-the-language",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export { int64 as Int };" },
+            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export { int32 as Int };", "form": true }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.t.ts"],
+              "at": "Int",
+              "start": 18,
+              "end": 21,
+              "related": [{ "module": ["app", "p.ts"], "at": "Int", "start": 18, "end": 21 }]
+            }
+          ]
+        },
+        {
+          "name": "pass-on-same-declaration",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "import { S } from \"./s\";\nexport { S };\nexport function run(x: int32): int32 { const s = new S(x); return s.get(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export { S } from \"./s\";\nexport function run(x: int32): int32 { return x; }"
+            },
+            {
+              "instance": "app",
+              "module": "s.ts",
+              "logical": "s.ts",
+              "path": "src/s.ts",
+              "text": "export class S { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6], "gives": 6}]
+        }
+      ]
+    }
+  ]
+}

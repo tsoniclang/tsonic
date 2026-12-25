@@ -50,6 +50,21 @@
             "export function main(): void {}"
           ],
           "refused": [{ "code": "SUSPEND01", "at": "void", "start": 21, "end": 25, "related": [{ "at": "async", "start": 10, "end": 15 }] }]
+        },
+        {
+          "name": "await-a-value-from-a-generator",
+          "library": true,
+          "source": [
+            "function* items(): Sequence<int32> { yield 3; yield 4; }",
+            "async function read(n: int32): Task<int32> { return n; }",
+            "export async function run(): Task<int32> {",
+            "    let total: int32 = 0;",
+            "    for (const n of items()) { const value = await read(n); total += value; }",
+            "    return total;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -139,6 +154,24 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "loop-body-call-observable",
+          "library": true,
+          "source": [
+            "class Counter {",
+            "    n: int32;",
+            "    constructor() { this.n = 0; }",
+            "    inc(this: mut<Counter>): void { this.n += 1; }",
+            "}",
+            "export function run(): int32 {",
+            "    let c = new Counter();",
+            "    for (let i: int32 = 0; i < 4; i += 1) c.inc();",
+            "    return c.n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     }

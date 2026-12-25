@@ -1,0 +1,211 @@
+import { Arena } from "../../base/identity/arena.js";
+import { IdList } from "../../base/identity/list.js";
+import { Id } from "../../base/identity/id.js";
+import { Slot } from "../../core/storage/slot.js";
+import type { Block } from "../../core/storage/block.js";
+import type { Taken } from "../../core/storage/place.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { kindAbsence, kindNever, lengthVaries, hasEntries } from "../../types/domains/domains.js";
+import { type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypedRows } from "../../typing/rows/body.js";
+import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
+import { Snapshot } from "./arrays.js";
+import { takePresent } from "./coalesce.js";
+import { ArrayPin, arrayPath, needsPin } from "../places/pins.js";
+import { rootOf, Segment } from "../places/places.js";
+import { deliver, explicit, viewed } from "../places/transfers.js";
+import { Fork } from "../values/conditions.js";
+import type { Frame } from "../frame/frame.js";
+import { widen } from "../places/unions.js";
+import { stored } from "../values/values.js";
+
+export class Visit implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly mode: PassingMode | null;
+
+    constructor(id: ExpressionId, mode: PassingMode | null) {
+        this.id = id;
+        this.mode = mode;
+    }
+}
+
+// The next part of a list goes into it. Without a position the list begins with the elements that are there.
+export class Fill implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly position: uint32 | null;
+
+    constructor(id: ExpressionId, position: uint32 | null) {
+        this.id = id;
+        this.position = position;
+    }
+}
+
+export class Finish implements ImplicitlyCopyable {
+    readonly visit: Visit;
+
+    constructor(visit: Visit) { this.visit = visit; }
+}
+
+export class Arm implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly fork: Fork;
+    readonly yes: Block | null;
+    readonly selection: Selection | null;
+
+    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null) {
+        this.selection = selection;
+        this.visit = visit;
+        this.fork = fork;
+        this.yes = yes;
+    }
+}
+
+export class Project implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly path: Segment;
+    readonly transfer: Transfer | null;
+
+    constructor(visit: Visit, path: Segment, transfer: Transfer | null) {
+        this.visit = visit;
+        this.path = path;
+        this.transfer = transfer;
+    }
+
+    finish(frame: mut<Frame>, rows: TypedRows, root: Taken | null, segments: Arena<Segment>): Taken | null {
+        if (!is<Id<Slot>>(root)) return root;
+        const place = this.path.place(frame, rows, root, segments);
+        const row = rows.expressions.at(this.path.leaf);
+        const node = row.node;
+        const stored = frame.builder.rows.places.at(place).type;
+        const transfer = this.transfer;
+        if (transfer !== null) {
+            const call = rows.expressions.at(this.visit.id).node;
+            const result = explicit(frame, call, place, transfer.moving);
+            if (frame.targets.kind(stored).same(kindNever)) return null;
+            const destination = this.path.next === null ? row.type : rows.expressions.at(this.visit.id).type;
+            const converted = widen(frame, row, stored, destination, result);
+            return deliver(frame, call, converted, this.visit.mode);
+        }
+        const mode = this.visit.mode;
+        if (mode === null) throw new Error("A named place needs an access");
+        const form = row.meaning;
+        // A test can retain a loan of a constant even for an expression that gives a fresh value.
+        if (is<Present>(form) && form.temporary && mode.owned() && this.path.next === null
+            && frame.builder.rows.slots.at(root).content.owned()) {
+            return takePresent(frame, row, place, stored);
+        }
+        // The rows of a path behind a choice do not say what each arm holds.
+        const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored);
+        if (frame.targets.kind(stored).same(kindNever)) return null;
+        return this.path.next === null ? widen(frame, row, stored, row.type, input) : input;
+    }
+}
+
+export class Selection implements ImplicitlyCopyable {
+    readonly project: Project;
+    readonly suffix: Id<Segment> | null;
+    readonly choice: Choice;
+
+    constructor(project: Project, suffix: Id<Segment> | null, choice: Choice) {
+        this.project = project;
+        this.suffix = suffix;
+        this.choice = choice;
+    }
+}
+
+export class Computed implements ImplicitlyCopyable {
+    readonly project: Project;
+
+    constructor(project: Project) { this.project = project; }
+}
+
+export class ConvertInput implements ImplicitlyCopyable {
+    readonly input: ExpressionId;
+    readonly to: TypeId;
+
+    readonly mode: PassingMode;
+
+    constructor(input: ExpressionId, to: TypeId, mode: PassingMode) {
+        this.mode = mode;
+        this.input = input;
+        this.to = to;
+    }
+}
+
+// The input is a copy. The call gets a loan of it.
+export class CopiedInput implements ImplicitlyCopyable {
+    readonly input: ExpressionId;
+    readonly to: TypeId;
+
+    constructor(input: ExpressionId, to: TypeId) {
+        this.input = input;
+        this.to = to;
+    }
+
+    finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
+        const source = rows.expressions.at(this.input);
+        const converted = widen(frame, source, source.type, this.to, value);
+        if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
+            return deliver(frame, source.node, converted, readPassing);
+        }
+        return stored(frame, source.node, source.type, converted, readPassing);
+    }
+}
+
+export class IndexInput implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly element: Element;
+    // Null if nothing asks for the place of the array.
+    private readonly pin: ArrayPin | null;
+
+    constructor(id: ExpressionId, element: Element, pin: ArrayPin | null) {
+        this.id = id;
+        this.element = element;
+        this.pin = pin;
+    }
+
+    begin(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, values: List<Taken | null>): Snapshot {
+        const pin = this.pin;
+        if (pin === null) return new Snapshot(this.id, this.element, null, null);
+        const root = rowAt(values, rowCount(values) - 1);
+        const place = pin.place(frame, rows, segments, root);
+        const hold = place !== null && needsPin(rows, this.element.index) ? pin.hold(frame, place) : null;
+        return new Snapshot(this.id, this.element, hold, place);
+    }
+}
+
+// A segment follows the selected branch of a choice. Schedule outer indices last.
+export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Arena<Segment>>, path: Segment, tasks: mut<List<Task>>): void {
+    let leaves = new IdList<TypedExpression>();
+    leaves.append(path.leaf);
+    let next = path.next;
+    while (next !== null) {
+        const part = segments.at(next);
+        leaves.append(part.leaf);
+        next = part.next;
+    }
+    while (leaves.count() !== 0) {
+        let current = leaves.pop();
+        const root = rootOf(frame, rows, current);
+        while (!current.same(root)) {
+            const row = rows.expressions.at(current);
+            const op = row.meaning;
+            if (is<Projection>(op)) current = op.base;
+            else if (is<View>(op)) current = op.base;
+            else if (is<Payload>(op)) current = op.base;
+            else if (is<Element>(op)) {
+                let pin: ArrayPin | null = null;
+                const kind = frame.targets.kind(rows.expressions.at(op.base).type);
+                if (needsPin(rows, op.index) || lengthVaries(kind) || hasEntries(kind)) {
+                    const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
+                    pin = new ArrayPin(site, arrayPath(segments, leaves, op.base));
+                }
+                appendRow<Task>(tasks, new IndexInput(current, op, pin));
+                current = op.base;
+            } else break;
+        }
+    }
+}
+
+export type Task = IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Fill | Finish | Arm | Project | Selection | Computed;

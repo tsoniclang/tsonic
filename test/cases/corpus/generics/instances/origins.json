@@ -1,0 +1,453 @@
+{
+  "rules": [
+    {
+      "rule": "method and operator inference use the same specialized callable as a scalar function",
+      "cases": [
+        {
+          "name": "method-operator-inference-use-same",
+          "source": [
+            "",
+            "        class Box<T>{",
+            "            run<U>(x:U, op:(arg:U)=>U):void{}",
+            "            static [operators.add]<A>(b:Box<A>,op:(arg:A)=>A):int8{return 1;}",
+            "        }",
+            "        function identity(x:int8):int8{return x;}",
+            "        function use(box:Box<int8>,x:int8):void{",
+            "            box.run(x,identity);",
+            "            box+identity;",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "specialize-the-method-operator-and-function",
+          "library": true,
+          "source": [
+            "class Box<T extends ImplicitlyCopyable> {",
+            "    value: T;",
+            "    constructor(value: T) { this.value = value; }",
+            "    run<U>(x: U, op: (arg: U) => U): origins<U, x> { return op(x); }",
+            "    static [operators.add]<A extends ImplicitlyCopyable>(b: Box<A>, op: (arg: A) => A): origins<A, b> { return op(b.value); }",
+            "}",
+            "function next(x: int8): int8 { return x + 1; }",
+            "export function run(): int32 {",
+            "    const box = new Box<int8>(4);",
+            "    const m = box.run(int8(2), next);",
+            "    const a = box + next;",
+            "    return 100 * int32(m) + 10 * int32(a) + int32(next(7));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 358}]
+        }
+      ]
+    },
+    {
+      "rule": "an origin map on an open result requires no value when the result becomes void",
+      "cases": [
+        {
+          "name": "conditional-origin-inferred",
+          "library": true,
+          "source": "function visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);}function g(n:int32):void{}export function run():int32{visit(3,g);return 1;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "conditional-origin-explicit",
+          "library": true,
+          "source": "function visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);}function g(n:int32):void{}export function run():int32{visit<void>(3,g);return 1;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "conditional-origin-method",
+          "library": true,
+          "source": "class Visitor { visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);} } function g(n:int32):void{}export function run():int32{const v=new Visitor();v.visit(3,g);return 2;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "conditional-origin-owner",
+          "library": true,
+          "source": "class Visitor<R> { visit(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);} } function g(n:int32):void{}export function run():int32{const v=new Visitor<void>();v.visit(3,g);return 3;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "conditional-origin-two-sources",
+          "library": true,
+          "source": "function visit<P extends ImplicitlyCopyable,R>(p:P,f:(p:P)=>R):origins<R,p | f>{return f(p);}function g(n:int32):void{}export function run():int32{visit(3,g);return 4;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "conditional-origin-async-plain",
+          "library": true,
+          "source": "async function f<R>(op:()=>R):Task<R>{return op();} function g():void{}export async function run():Task<int32>{await f(g);return 5;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        },
+        {
+          "name": "conditional-origin-written-void",
+          "library": true,
+          "source": "function f(n:int32):origins<void,n>{}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 28, "end": 32}]
+        },
+        {
+          "name": "conditional-origin-borrow",
+          "library": true,
+          "source": "function f<R>(a:int32):borrow<R,a>{while(true){}}export function run():void{f<void>(1);}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 78, "end": 82}]
+        },
+        {
+          "name": "conditional-origin-mutable",
+          "library": true,
+          "source": "function f<R>(a:mut<int32>):mut<R,a>{while(true){}}export function run():void{let i=1;f<void>(i);}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 88, "end": 92}]
+        },
+        {
+          "name": "conditional-origin-owner-borrow",
+          "library": true,
+          "source": "class X<R>{f(a:int32):borrow<R,a>{while(true){}}}export function run():void{const x=new X<void>();}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 90, "end": 94}]
+        },
+        {
+          "name": "conditional-origin-value-input",
+          "library": true,
+          "source": "function f<R>(n:int32,op:(n:int32)=>R,x:R):origins<R,op>{return op(n);}function g(n:int32):void{}export function run():void{f<void>(1,g,g(2));}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 126, "end": 130}]
+        },
+        {
+          "name": "conditional-origin-task-with-origins",
+          "library": true,
+          "source": "async function f<R>(op:()=>R):origins<Task<R>,op>{return op();} function g():void{}export async function run():Task<void>{await f(g);}",
+          "refused": [{"code": "ORIGIN01", "at": "origins<Task<R>,op>", "start": 30, "end": 49, "reason": "This type holds nothing that is borrowed. Leave the origins out."}]
+        }
+      ]
+    },
+    {
+      "rule": "two eligible roots require a named provider even when a later use chooses a scalar",
+      "cases": [
+        {
+          "name": "two-eligible-roots-require-named-1",
+          "source": "function choose<T>(x:T,y:T):T{while(true){}}export function main(): void {}",
+          "refused": [{ "code": "ORIGIN01", "at": "T", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "two-eligible-roots-require-named-2",
+          "source": "function choose<T>(x:T,y:T):origins<T,x>{while(true){}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "return-the-explicit-provider",
+          "library": true,
+          "source": [
+            "function choose<T extends Copyable>(x: T, y: T): origins<T, x> { return copy(x); }",
+            "export function run(a: int32, b: int32): int32 { return choose(a, b); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, 5], "gives": 3}, {"call": "run", "with": [9, 2], "gives": 9}]
+        }
+      ]
+    },
+    {
+      "rule": "two union arms keep distinct loan providers in both orders",
+      "cases": [
+        {
+          "name": "two-union-arms-keep-distinct-1",
+          "source": "function accept<T>(fn:((x:T,y:T)=>borrow<T,x>)|((x:T,y:T)=>borrow<T,y>)):void{}function first(x:int8,y:int8):borrow<int8,x>{return x;}function run():void{accept(first);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "two-union-arms-keep-distinct-2",
+          "source": "function accept<T>(fn:((x:T,y:T)=>borrow<T,y>)|((x:T,y:T)=>borrow<T,x>)):void{}function first(x:int8,y:int8):borrow<int8,x>{return x;}function run():void{accept(first);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "call-both-providers-in-either-order",
+          "library": true,
+          "source": [
+            "type Left<T> = (x: T, y: T) => borrow<T, x>;",
+            "type Right<T> = (x: T, y: T) => borrow<T, y>;",
+            "function a<T extends ImplicitlyCopyable>(fn: Left<T> | Right<T>, x: T, y: T): origins<T, x | y> {",
+            "    if (is<Left<T>>(fn)) return fn(x, y);",
+            "    return fn(x, y);",
+            "}",
+            "function b<T extends ImplicitlyCopyable>(fn: Right<T> | Left<T>, x: T, y: T): origins<T, x | y> {",
+            "    if (is<Right<T>>(fn)) return fn(x, y);",
+            "    return fn(x, y);",
+            "}",
+            "function first(x: int32, y: int32): borrow<int32, x> { return x; }",
+            "function last(x: int32, y: int32): borrow<int32, y> { return y; }",
+            "export function run(): int32 { return 10 * a(first, 3, 7) + b(last, 3, 7); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 37}]
+        }
+      ]
+    },
+    {
+      "rule": "a generic forwarder cannot return a view or a closure backed by a local",
+      "cases": [
+        {
+          "name": "generic-forwarder-cannot-return-view-1",
+          "source": "class View{value:borrow<int8,x>;constructor(x:int8){this.value=x;}}function pass<T>(x:owned<T>):T{return move(x);}function leak(x:int8):View{let local:int8=2;const held=new View(local);return pass(move(held));}export function main(): void {}",
+          "refused": [
+            { "code": "ORIGIN02", "at": "pass(move(held))", "start": 192, "end": 208, "related": [{ "at": "let local:int8=2;", "start": 141, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "generic-forwarder-cannot-return-view-2",
+          "source": "class View{value:borrow<int8,x>;constructor(x:int8){this.value=x;}}function pass<T>(x:owned<T>):T{return move(x);}function leak(x:int8):()=>int8{let local:int8=2;const held=():int8=>local;return pass(move(held));}export function main(): void {}",
+          "refused": [
+            { "code": "ORIGIN02", "at": "pass(move(held))", "start": 195, "end": 211, "related": [{ "at": "let local:int8=2;", "start": 145, "end": 162 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a live view passes through pass and a local view still cannot escape",
+      "cases": [
+        {
+          "name": "live-view-passes-through-pass-1",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { return app(pass, new View(y)); }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "live-view-passes-through-pass-2",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { let z: int8 = 2; return app(pass, new View(z)); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "app(pass, new View(z))", "start": 290, "end": 312, "related": [{ "at": "let z: int8 = 2;", "start": 266, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "view-after-generic-calls",
+          "source": [
+            "class View{value:borrow<int32,x>;constructor(x:int32){this.value=x;}}",
+            "function app<T>(f:(v:owned<T>)=>T,x:owned<T>):origins<T,x>{return f(move(x));}",
+            "function pass(v:owned<View>):View{return move(v);}",
+            "export function named(y:int32):int32{return app(pass,new View(y)).value;}",
+            "export function arrow(y:int32):int32{return app((v:owned<View>):View=>move(v),new View(y)).value;}"
+          ],
+          "library": true,
+          "accepted": ["named", "arrow"],
+          "calls": [
+            { "call": "named", "with": [5], "gives": 5 },
+            { "call": "arrow", "with": [6], "gives": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a live view passes through (v) => move(v) and a local view still cannot escape",
+      "cases": [
+        {
+          "name": "live-view-passes-through-v-1",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { return app((v) => move(v), new View(y)); }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "live-view-passes-through-v-2",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { let z: int8 = 2; return app((v) => move(v), new View(z)); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "app((v) => move(v), new View(z))", "start": 290, "end": 322, "related": [{ "at": "let z: int8 = 2;", "start": 266, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "live-view-passes-through-lambda",
+          "library": true,
+          "source": [
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "function ok(y: int8): int32 {",
+            "    let v: View = app((v) => move(v), new View(y));",
+            "    return int32(v.value);",
+            "}",
+            "export function run(y: int32): int32 {",
+            "    return ok(int8(y)) + 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}, {"call": "run", "with": [7], "gives": 8}]
+        }
+      ]
+    },
+    {
+      "rule": "owned nested views keep every input path in field order after substitution",
+      "cases": [
+        {
+          "name": "owned-nested-views-keep-input",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "        class Pair {",
+            "            left: origins<View, a>; right: origins<View, b>;",
+            "            constructor(a: owned<View>, b: owned<View>) { this.left = move(a); this.right = move(b); }",
+            "        }",
+            "        class Box<T> {",
+            "            item: T;",
+            "            constructor(item: owned<T>) { this.item = move(item); }",
+            "        }",
+            "        function pass(v: owned<Box<Pair>>): Box<Pair> { return move(v); }",
+            "        function call(v: owned<Box<Pair>>): Box<Pair> { return app(pass, move(v)); }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owned-nested-view-field-order",
+          "library": true,
+          "source": [
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "class Pair {",
+            "    left: origins<View, a>; right: origins<View, b>;",
+            "    constructor(a: owned<View>, b: owned<View>) { this.left = move(a); this.right = move(b); }",
+            "}",
+            "class Box<T> {",
+            "    item: T;",
+            "    constructor(item: owned<T>) { this.item = move(item); }",
+            "}",
+            "function pass(v: owned<Box<Pair>>): Box<Pair> { return move(v); }",
+            "function call(v: owned<Box<Pair>>): Box<Pair> { return app(pass, move(v)); }",
+            "export function run(x: int32, y: int32): int32 {",
+            "    let vx: int8 = int8(x);",
+            "    let vy: int8 = int8(y);",
+            "    let b: Box<Pair> = call(new Box<Pair>(new Pair(new View(vx), new View(vy))));",
+            "    return int32(b.item.left.value) * 10 + int32(b.item.right.value);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1, 2], "gives": 12}, {"call": "run", "with": [4, 5], "gives": 45}]
+        }
+      ]
+    },
+    {
+      "rule": "a substituted callable environment is the written common origin, without a field projection",
+      "cases": [
+        {
+          "name": "substituted-callable-environment-written-common",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "        type Reader = () => int8;",
+            "        function pass(v: owned<Reader>): Reader { return move(v); }",
+            "        function call(y: int8): Reader { return app(pass, (): int8 => y); }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "substituted-callable-common-origin",
+          "library": true,
+          "source": [
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "type Reader = () => int8;",
+            "function pass(v: owned<Reader>): Reader { return move(v); }",
+            "function call(y: int8): Reader { return app(pass, (): int8 => y); }",
+            "export function run(y: int32): int32 {",
+            "    let arg: int8 = int8(y);",
+            "    let f: Reader = call(arg);",
+            "    return int32(f());",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [7], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "A function type uses the positions of its formed result, including fields given by a type constructor.",
+      "cases": [
+        {
+          "name": "finished-callable-recursive-field",
+          "library": true,
+          "source": [
+            "type Id<T> = (x: T) => T;",
+            "class Self<F extends typefn<1>> {",
+            "    data: F<Self<F>> | null;",
+            "    constructor() { this.data = null; }",
+            "}",
+            "function read(a: Self<Id>): int32 { return a.data === null ? 1 : 2; }",
+            "export function run(): int32 { return read(new Self<Id>()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "finished-callable-list-field",
+          "library": true,
+          "source": [
+            "type Many<T> = T[];",
+            "class A<F extends typefn<1>, T> { f: F<T>; constructor(f: owned<F<T>>) { this.f = move(f); } }",
+            "class W { a: A<Many, int32>; constructor() { this.a = new A<Many, int32>([1]); } }",
+            "function same(w: owned<W>): W { return move(w); }",
+            "export function run(): uint32 { const f = same; let w = f(new W()); return w.a.f.count; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

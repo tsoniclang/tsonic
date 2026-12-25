@@ -3,7 +3,7 @@ import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
+before(async () => { api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
 
 // The modules and the roots in the order in which they stand here.
 function check(modules, roots, depth = 128, work = 100000000) {

@@ -1,0 +1,68 @@
+import { Id } from "../../base/identity/id.js";
+import { IdList } from "../../base/identity/list.js";
+import { Widen } from "../../core/operations/build.js";
+import { Not, Test } from "../../core/operations/compute.js";
+import { Origin, roleCondition, roleWritten } from "../../core/storage/origin.js";
+import type { PlaceId, Taken } from "../../core/storage/place.js";
+import { Slot } from "../../core/storage/slot.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { kindBoolean, kindUnion } from "../../types/domains/domains.js";
+import { type PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { truth } from "../../types/domains/value.js";
+import type { Tested, TypedExpression } from "../../typing/rows/expressions.js";
+import type { Frame } from "../frame/frame.js";
+import { through } from "./places.js";
+import { constant, install } from "../values/values.js";
+
+// The proof of which arms are possible is in the checked body. Keep the actual source storage type.
+export function widen(frame: mut<Frame>, row: TypedExpression, from: TypeId, to: TypeId, value: Taken | null): Taken | null {
+    if (value === null || from.same(to) || !frame.targets.kind(to).same(kindUnion)) return value;
+    const mode: PassingMode | null = is<Id<Slot>>(value) ? frame.builder.rows.slots.at(value).content : null;
+    if (mode !== null && mode.mutable()) throw new Error("Cannot change through a converted union");
+    const scope = frame.scope();
+    const result = mode === null || mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
+    frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value));
+    return result;
+}
+
+export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested, place: PlaceId): Taken {
+    const logical = frame.targets.primitive(kindBoolean);
+    const result = frame.temporary(logical);
+    const source = frame.builder.rows.places.at(place).type;
+    const deferred = frame.targets.open(source) || frame.targets.open(check.question.pattern);
+    const matched = deferred ? check.question.pattern : check.split.matched;
+    const shape = deferred ? check.question.shape : null;
+    let arms = new IdList<TypeRow>();
+    // The instance finds the arms for a shape.
+    if (shape === null) {
+        if (frame.targets.kind(matched).same(kindUnion)) {
+            const count = frame.targets.alternativeCount(matched);
+            for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
+        } else arms.append(matched);
+    }
+    const matchedArms = frame.builder.rows.pool.run(arms);
+    const origin = new Origin(subject.node, roleCondition);
+    frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type));
+    if (!deferred || !check.question.retain) return result;
+    const present = frame.temporary(logical);
+    const absent = frame.builder.place(result);
+    frame.emit(origin, new Not(present, absent));
+    return present;
+}
+
+export function tested(frame: mut<Frame>, subject: TypedExpression, check: Tested, value: Taken | null): Taken | null {
+    if (value === null) return null;
+    const known = check.known;
+    if (known !== null) {
+        const logical = frame.targets.primitive(kindBoolean);
+        return constant(frame, logical, truth(known));
+    }
+    if (is<Id<Slot>>(value)) {
+        const source = through(frame, value);
+        return test(frame, subject, check, source);
+    }
+    const slot = frame.temporary(subject.type);
+    install(frame, new Origin(subject.node, roleWritten), slot, value);
+    const place = frame.builder.place(slot);
+    return test(frame, subject, check, place);
+}

@@ -1,0 +1,56 @@
+{
+  "rules": [
+    {
+      "rule": "A modifier can be a name",
+      "cases": [
+        {
+          "name": "words-that-are-members",
+          "source": [
+            "class A { static: int32; private: int32; async: int32; constructor() { this.static = 1; this.private = 2; this.async = 3; } }",
+            "export function run(): int32 { const a = new A(); return a.static + a.private + a.async; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "async-on-its-own-line",
+          "source": [
+            "class A { async",
+            ": int32; constructor() { this.async = 3; } }",
+            "export function run(): int32 { return new A().async; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "a-star-before-a-field",
+          "source": [
+            "class A { *n: int32; constructor() { this.n = 1; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ":", "start": 12, "end": 13, "expected": "LParen", "actual": "Colon" }]
+        },
+        {
+          "name": "a-star-after-private-before-a-constructor",
+          "source": [
+            "class A { private *constructor() {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "constructor", "start": 19, "end": 30, "actual": "Word", "production": "Class" }]
+        },
+        {
+          "name": "a-star-before-private",
+          "source": [
+            "class A { *private f(this: owned<A>): Sequence<int32> { yield 1; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "f", "start": 19, "end": 20, "expected": "LParen", "actual": "Word" }]
+        }
+      ]
+    }
+  ]
+}

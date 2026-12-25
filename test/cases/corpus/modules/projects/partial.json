@@ -1,0 +1,98 @@
+{
+  "rules": [
+    {
+      "rule": "Only declarations in the requested namespace count. Ambient overload families of different sizes conflict. Check the source of an ambient module too.",
+      "cases": [
+        {
+          "name": "type-in-form",
+          "library": true,
+          "modules": [{"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function read(n: int32): void {}"}, {"instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "import * as types from \"./model\"; export function read(n: types.Missing): void {}"}, {"instance": "app", "module": "model", "logical": "model.ts", "path": "src/model.ts", "text": "export type Present = int32;"}],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{"code": "LINK03", "module": ["app", "p.ts"], "at": "types.Missing", "start": 58, "end": 71}]
+        },
+        {
+          "name": "different-families",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export { now };"}, {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export function now(): int32 { return 1; } export function now(n: int32): int32 { return n; }"}, {"instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts", "text": "export function now(): int32 { return 2; }"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "LINK02", "module": ["app", "entry"], "at": "now", "start": 9, "end": 12, "related": [{"module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8}]}],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
+          "ambient": {"app": ["g", "h"]}
+        },
+        {
+          "name": "unknown-import-at-limit",
+          "library": true,
+          "source": ["import { x } from \"plugin\";"],
+          "limits": {"diagnostics": 0},
+          "limited": {"dimension": "diagnostics"}
+        },
+        {
+          "name": "unknown-ambient-after-syntax",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "}"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "SYN06", "module": ["app", "entry"], "at": "}", "start": 0, "end": 1}],
+          "ambient": {"app": ["g"]},
+          "maps": []
+        },
+        {
+          "name": "broken-ambient",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ""}, {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export function now(): int32 { return 1; } export function now(n: int32): int32 { return n; }"}, {"instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts", "text": "}"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "SYN06", "module": ["lib", "h"], "at": "}", "start": 0, "end": 1}],
+          "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
+          "ambient": {"app": ["g", "h"]}
+        },
+        {
+          "name": "code-in-ambient",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "function read(): void {}"}, {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "export function run(): int32 { return code<(x: int32) => int32>({ text: \"x => missing\", types: [] })(1); }"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "BIND04", "module": ["lib", "g"], "at": "code", "start": 38, "end": 42, "text": {"at": "missing", "start": 5, "end": 12}}],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "ambient": {"app": ["g"]}
+        },
+        {
+          "name": "member-of-absent-export",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import * as m from \"./m\"; function run(): void { m.M.size; }"}, {"instance": "app", "module": "m", "logical": "m.ts", "path": "src/m.ts", "text": ""}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "LINK03", "module": ["app", "entry"], "at": "M", "start": 51, "end": 52}]
+        },
+        {
+          "name": "dot-as-import",
+          "library": true,
+          "source": ["import { other } from \".\";"],
+          "refused": [{"code": "LINK01", "at": "\".\"", "start": 22, "end": 25}]
+        }
+      ]
+    },
+    {
+      "rule": "A star with incomplete syntax behind it does not turn a missing offer into a second finding.",
+      "cases": [
+        {
+          "name": "request-through-one-star",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { hidden } from \"./api\";"}, {"instance": "app", "module": "api", "logical": "api.ts", "path": "src/api.ts", "text": "export * from \"./lib\";"}, {"instance": "app", "module": "lib", "logical": "lib.ts", "path": "src/lib.ts", "text": "}"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "SYN06", "module": ["app", "lib"], "at": "}", "start": 0, "end": 1}]
+        },
+        {
+          "name": "two-stars",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export * from \"./api\";"}, {"instance": "app", "module": "api", "logical": "api.ts", "path": "src/api.ts", "text": "export * from \"./lib\";"}, {"instance": "app", "module": "lib", "logical": "lib.ts", "path": "src/lib.ts", "text": "}"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "SYN06", "module": ["app", "lib"], "at": "}", "start": 0, "end": 1}]
+        },
+        {
+          "name": "both-incomplete",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "export * from \"./api\";"}, {"instance": "app", "module": "api", "logical": "api.ts", "path": "src/api.ts", "text": "} export * from \"./lib\";"}, {"instance": "app", "module": "lib", "logical": "lib.ts", "path": "src/lib.ts", "text": "}"}],
+          "roots": [["app", "entry"]],
+          "refused": [{"code": "SYN06", "module": ["app", "api"], "at": "}", "start": 0, "end": 1}, {"code": "SYN06", "module": ["app", "lib"], "at": "}", "start": 0, "end": 1}]
+        }
+      ]
+    }
+  ]
+}

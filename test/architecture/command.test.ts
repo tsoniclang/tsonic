@@ -10,7 +10,7 @@ const files = readdirSync("command", { recursive: true, encoding: "utf8" }).map(
 const sources = new Map(files.filter(path => !path.startsWith("contract/")).sort().map(path => [path, readFileSync(join("command", path), "utf8")]));
 
 // What the command can use besides its own files: the interface of the frontend, and three libraries.
-const outside = [/^@index$/, /^@public\/[a-z-]+$/, /^@program\/program$/, /^@project\/project$/, /^@platform\/(input|list|text|vocabulary)$/,
+const outside = [/^@index$/, /^@public\/[a-z-]+$/, /^@program\/rows\/program$/, /^@project\/project$/, /^@platform\/(input|list|text|vocabulary)$/,
     /^node:(fs|path|process)$/];
 
 // The files of the command that this one imports.
@@ -59,7 +59,7 @@ test("a file of the command imports what the design allows, and never itself", (
         complete.add(file);
     }
     for (const file of sources.keys()) follow(file);
-    assert.throws(() => importsOf("run.ts", 'import { x } from "@typing/check";'), /imports @typing/);
+    assert.throws(() => importsOf("run.ts", 'import { x } from "@typing/bodies/check";'), /imports @typing/);
     assert.throws(() => importsOf("run.ts", 'import { x } from "node:child_process";'), /imports node:/);
     assert.throws(() => importsOf("settings/read.ts", 'import { x } from "../run";'), /imports/);
 });
@@ -79,7 +79,7 @@ test("the command names no target and no library", () => {
 });
 
 test("every code of the frontend has a sentence", () => {
-    const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
+    const codes = [...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
     const said = new Set([...(sources.get("output/messages.ts") ?? "").matchAll(/^    "([A-Z]+\d+)", "/gm)].map(([, code]) => code));
     assert.ok(codes.length > 50);
     assert.deepEqual(codes.filter(code => !said.has(code)), []);

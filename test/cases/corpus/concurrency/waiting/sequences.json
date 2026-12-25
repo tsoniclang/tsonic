@@ -1,0 +1,524 @@
+{
+  "rules": [
+    {
+      "rule": "closing a task or a sequence can fail",
+      "cases": [
+        {
+          "name": "closing-task-sequence-can-fail-1",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const k = new K(); { const t = pau(); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 156, "end": 157, "related": [{ "at": "const k = new K();", "start": 118, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-2",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function* sq(): Sequence<int32> { yield 1; }",
+            "function f(): void { const k = new K(); { const t = sq(); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 152, "end": 153, "related": [{ "at": "const k = new K();", "start": 115, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-3",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const k = new K(); { const t = pau(); const g = move((): int32 => { t; return 1; }); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 203, "end": 204, "related": [{ "at": "const k = new K();", "start": 118, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-4",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function f(g: owned<() => int32>): void { const k = new K(); { const h = move(g); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 131, "end": 132, "related": [{ "at": "const k = new K();", "start": 91, "end": 109 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-5",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "interface I { m(): int32; }",
+            "class C implements I { m(): int32 { return 1; } }",
+            "function f(i: owned<I>): void { const k = new K(); { const h: I = move(i); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 202, "end": 203, "related": [{ "at": "const k = new K();", "start": 159, "end": 177 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-6",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { t: Task<int32>; constructor() { this.t = pau(); } @drop end(this: mut<T>): void {} }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-7",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { t: Task<int32>; constructor() { this.t = pau(); } @drop end(this: mut<T>): void { this.t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-8",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { @drop end(this: mut<T>): void { const t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-9",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { x: int32; constructor() { this.x = 1; } @finish end(this: owned<T>): void { const t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-10",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): int32 | null { let v: int32 | null = 1; try { const t = pau(); v = null; } catch (e) { return v; } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-11",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "function see(n: int32): int32 { return n; }",
+            "function f(): void { let r: R; try { const t = pau(); r = new R(1); } catch (e) { see(r.n); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-12",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "function see(n: int32): int32 { return n; }",
+            "function f(): void { let r: R; try { { const t = pau(); r = new R(1); } } catch (e) { return; } see(r.n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-13",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): never { while (true) { const t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "failure-when-ending-a-suspended-task",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function pending(): Task<void> {",
+            "    try { await later(); } finally { throw new Error(\"on close\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    try { const task = pending(); } catch (e) { return e.message === \"on close\" ? 1 : 2; }",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "stores around a suspension",
+      "cases": [
+        {
+          "name": "stores-around-suspension-1",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "async function f(q: boolean): Task<int32> { let r = new R(1); while (q) { await pau(); r = new R(2); } return r.n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-1-lent",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "async function f(q: boolean[]): Task<int32> { let r = new R(1); while (q[0]) { await pau(); r = new R(2); } return r.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "q[0]", "start": 234, "end": 238, "related": [{ "at": "q: boolean[]", "start": 180, "end": 192 }] }]
+        },
+        {
+          "name": "stores-around-suspension-2",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "async function f(): Task<int32> { let v = new V(1, 2); await pau(); v = new V(3, 4); return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-3",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(x: mut<int32>): Task<int32> { x = 1; await pau(); x = 2; return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "x", "start": 115, "end": 116, "related": [{ "at": "x: mut<int32>", "start": 65, "end": 78 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-4",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(x: mut<int32>): Task<int32> { const n = x; await pau(); return n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-5",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(x: P): Task<int32> { const n = x; await pau(); return n.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "x", "start": 178, "end": 179, "related": [{ "at": "x: P", "start": 147, "end": 151 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-6",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); const q: borrow<P> = p; await pau(); return q.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "q.n", "start": 228, "end": 231, "related": [{ "at": "const q: borrow<P> = p;", "start": 184, "end": 207 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-7",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { return (await pau()) + (await pau()); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-8",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(q: boolean): Task<int32> { return q ? await pau() : 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-9",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(q: P): Task<int32> { if (q === await gp()) return 1; return 2; }",
+            "async function gp(): Task<P> { return new P(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY03", "at": "q", "start": 124, "end": 125, "related": [] }]
+        },
+        {
+          "name": "stores-around-suspension-10",
+          "source": [
+            "@reference class N { v: int32; constructor() { this.v = 1; } }",
+            "async function f(): Task<int32> { const n = new N(); return n === await gp() ? 1 : 2; }",
+            "async function gp(): Task<N> { return new N(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await gp()", "start": 129, "end": 139, "related": [{ "at": "n", "start": 123, "end": 124 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-11",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); return pn(p, await pau()); }",
+            "function pn(p: P, n: int32): int32 { return n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pau()", "start": 197, "end": 208, "related": [{ "at": "p", "start": 194, "end": 195 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-12",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); return p.add(await pau()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD04", "at": "add", "start": 193, "end": 196, "related": [{ "at": "P", "start": 54, "end": 55 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-13",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "async function f(): Task<int32> { const p = new R(1); p.n; const t = pau(); await move(t); return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "replace-stored-owner-after-a-wait",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class Pair {",
+            "    n: int32;",
+            "    m: int32;",
+            "    constructor(n: int32) { this.n = n; this.m = n + 1; }",
+            "    @drop end(this: mut<Pair>): void {}",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    let p = new Pair(1);",
+            "    for (let i: int32 = 0; i < 3; i += 1) { await later(); p = new Pair(p.m); }",
+            "    return 10 * p.n + p.m;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 45}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "open types and yielded values",
+      "cases": [
+        {
+          "name": "open-types-yielded-values-1",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f<T>(t: owned<T>): Task<T> { await pau(); return move(t); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "await pau()", "start": 92, "end": 103, "related": [{ "at": "t: owned<T>", "start": 68, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-2",
+          "source": [
+            "function* f(n: int32): Sequence<int32> { for (let i: int32 = 0; i < n; i += 1) yield i; } ",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND01", "at": "n: int32", "start": 12, "end": 20, "related": [{ "at": "*", "start": 8, "end": 9 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-3",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function* f(p: owned<P>): Sequence<int32> { yield p.n; yield 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "NUM01", "at": "1.5", "start": 143, "end": 146, "related": [] }]
+        },
+        {
+          "name": "open-types-yielded-values-4",
+          "source": [
+            "const s = new Shared<int32>(1); ",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "s", "start": 6, "end": 7, "related": [{ "at": "new Shared<int32>(1)", "start": 10, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-5",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = (): int32 => 1; return await pau() + k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "open-types-yielded-values-6",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class A { constructor() {} f(): int32 { return await pau(); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 95, "end": 106, "related": [{ "at": "f(): int32 { return await pau(); }", "start": 75, "end": 109 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-7",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class A { constructor() { const n = await pau(); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 84, "end": 95, "related": [{ "at": "constructor() { const n = await pau(); }", "start": 58, "end": 98 }] }
+          ]
+        },
+        {
+          "name": "generic-sequence-owns-its-item",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* one<T extends Sendable & Copyable>(item: owned<T>): AsyncSequence<T> {",
+            "    await later();",
+            "    yield move(item);",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    for await (const item of one<int32>(9)) return item;",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}],
+          "turn": true
+        }
+      ]
+    },
+    {
+      "rule": "a yielded value is checked like a returned one",
+      "cases": [
+        {
+          "name": "yielded-value-checked-like-returned-1",
+          "source": [
+            "function* f(): Sequence<uint8> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-2",
+          "source": [
+            "function* f(): Sequence<float64> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-3",
+          "source": [
+            "function* f(): Sequence<int32> { yield 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "NUM01", "at": "1.5", "start": 39, "end": 42, "related": [] }]
+        },
+        {
+          "name": "yielded-value-checked-like-returned-4",
+          "source": [
+            "function* f(): Sequence<() => int32> { yield () => 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-5",
+          "source": [
+            "function* f(): Sequence<int64> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-6",
+          "source": [
+            "function f(): int32 { return 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "NUM01", "at": "1.5", "start": 29, "end": 32, "related": [] }
+          ]
+        },
+        {
+          "name": "yielded-value-checked-like-returned-7",
+          "source": [
+            "async function f(): Task<uint8> { return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-8",
+          "source": [
+            "function* f(): Sequence<uint8> { yield 300; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "NUM01", "at": "300", "start": 39, "end": 42, "related": [] }]
+        },
+        {
+          "name": "yielded-value-checked-like-returned-9",
+          "source": [
+            "function* f(): Sequence<uint8 | null> { yield 3; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yield-at-the-width-of-the-item",
+          "source": [
+            "function* bytes(): Sequence<uint8> { yield 0; yield 255; }",
+            "export function run(): int32 {",
+            "    let total: int32 = 0;",
+            "    for (const item of bytes()) total += int32(item);",
+            "    return total;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 255}]
+        }
+      ]
+    }
+  ]
+}

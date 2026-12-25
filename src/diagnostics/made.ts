@@ -1,5 +1,5 @@
-import { compareScalars } from "../base/text-order.js";
-import { Units } from "../base/units.js";
+import { compareScalars } from "../base/text/text-order.js";
+import { Units } from "../base/text/units.js";
 import { type borrow, Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { sliceUnits } from "../platform/strings.js";

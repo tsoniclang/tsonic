@@ -123,14 +123,7 @@
             "}"
           ],
           "refused": [
-            {
-              "code": "AST04",
-              "at": "u.secret",
-              "start": 240,
-              "end": 248,
-              "related": [],
-              "reason": "An AST does not show a private field."
-            },
+            { "code": "AST04", "at": "u.secret", "start": 240, "end": 248, "related": [], "reason": "An AST does not show a private field." },
             {
               "code": "AST04",
               "at": "good(u)",
@@ -195,14 +188,7 @@
               "related": [],
               "reason": "An AST does not have this form. The handbook lists the operations that it has."
             },
-            {
-              "code": "AST04",
-              "at": "{ age }",
-              "start": 738,
-              "end": 745,
-              "related": [],
-              "reason": "An AST has inputs and no patterns. Give the input one name."
-            },
+            { "code": "AST04", "at": "{ age }", "start": 738, "end": 745, "related": [], "reason": "An AST has inputs and no patterns. Give the input one name." },
             {
               "code": "AST04",
               "at": "is<User>(u)",
@@ -534,9 +520,7 @@
             "export function run(): void { w(x => int64(x) > 1); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "AST04", "at": "int64(x)", "start": 137, "end": 145, "related": [] }
-          ]
+          "refused": [{"code": "AST04", "at": "int64(x)", "start": 137, "end": 145, "related": []}]
         },
         {
           "name": "an-operator-of-a-class",
@@ -546,9 +530,7 @@
             "export function run(): void { w(x => (x + x).n); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "AST04", "at": "x + x", "start": 251, "end": 256, "related": [] }
-          ]
+          "refused": [{"code": "AST04", "at": "x + x", "start": 251, "end": 256, "related": []}]
         }
       ]
     }

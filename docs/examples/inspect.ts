@@ -1,17 +1,17 @@
 // Reads a checked program: which function lends which place to another one for change.
-import { Id } from "../../src/base/id.js";
-import type { BodyRows } from "../../src/core/body.js";
-import { Call } from "../../src/core/call.js";
-import type { InstanceKey } from "../../src/core/key.js";
-import type { OperationRow } from "../../src/core/operation.js";
-import type { Origin } from "../../src/core/origin.js";
-import type { Taken } from "../../src/core/place.js";
-import type { Slot, SlotId } from "../../src/core/slot.js";
-import { Borrow } from "../../src/core/transfer.js";
+import { Id } from "../../src/base/identity/id.js";
+import type { BodyRows } from "../../src/core/bodies/body.js";
+import { Call } from "../../src/core/operations/call.js";
+import type { InstanceKey } from "../../src/core/storage/key.js";
+import type { OperationRow } from "../../src/core/operations/operation.js";
+import type { Origin } from "../../src/core/storage/origin.js";
+import type { Taken } from "../../src/core/storage/place.js";
+import type { Slot, SlotId } from "../../src/core/storage/slot.js";
+import { Borrow } from "../../src/core/operations/transfer.js";
 import { is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
-import type { Program } from "../../src/program/program.js";
-import { mutablePassing } from "../../src/types/type-rows.js";
+import type { Program } from "../../src/program/rows/program.js";
+import { mutablePassing } from "../../src/types/rows/type-rows.js";
 
 class Loan {
     readonly from: string;

@@ -6,7 +6,7 @@ const parts = ["builder", "types", "bodies", "operations", "releases", "function
 
 // Compiles the client once for a test process, also if several files ask for it at the same time.
 export async function load() {
-    compiled ??= compileClient("test/evaluate/session.tsonic.ts", { roots: parts.map(name => "test/evaluate/" + name + ".tsonic.ts") });
+    compiled ??= compileClient("test/evaluate/client/session.tsonic.ts", { roots: parts.map(name => "test/evaluate/client/" + name + ".tsonic.ts") });
     client = await compiled;
     return client;
 }
@@ -217,7 +217,7 @@ class Code {
         client.closes(this.draft, result, body);
         return result;
     }
-    show(result, delivery, from, content = "change") { this.take([from]); client.shows(this.draft, result, delivery, mode[content]); return result; }
+    show(result, delivery, from, content = "change") { client.shows(this.draft, result, delivery, from, mode[content]); return result; }
 
     // Control leaves a body only through a `Leave`. Without a result it is written here.
     done(name, result = -1, type = this.program.nothing, content = "value") {
@@ -263,6 +263,7 @@ export class Program {
     }
     union(...arms) { for (const arm of [...arms].sort((a, b) => a - b)) client.typeItem(this.builder, arm); return client.union(this.builder); }
     array(element, length) { return client.array(this.builder, element, length); }
+    map(key, value) { return client.mapType(this.builder, key, value); }
     list(element) { return client.listType(this.builder, element); }
     open() { return client.openType(this.builder); }
     shared(payload) { return client.shared(this.builder, payload); }

@@ -1,0 +1,222 @@
+{
+  "rules": [
+    {
+      "rule": "an explicit independent input remains legal for a direct storing function",
+      "cases": [
+        {
+          "name": "explicit-independent-input-remains-legal",
+          "source": [
+            "",
+            "class View implements Copyable {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "type Forward = (v: owned<View>) => View;",
+            "function pass(v: owned<View>): View { return move(v); }",
+            "",
+            "@reference class Box {",
+            "    item: View;",
+            "    constructor(item: owned<View>) { this.item = move(item); }",
+            "}",
+            "function store(v: owned<View>): View {",
+            "    new Box(copy(v));",
+            "    return move(v);",
+            "}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-storing-function-gets-an-independent-argument",
+          "library": true,
+          "source": [
+            "const n: int8 = 7;",
+            "class View implements Copyable { value: borrow<int8, x>; constructor(x: int8) { this.value = x; } }",
+            "@reference class Box { item: View; constructor(item: owned<View>) { this.item = move(item); } }",
+            "function store(v: owned<View>): View { new Box(copy(v)); return move(v); }",
+            "export function run(): int32 { const result = store(new View(n)); return int32(result.value); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "an owned scalar may be stored and returned by a callback",
+      "cases": [
+        {
+          "name": "owned-scalar-may-be-stored",
+          "source": [
+            "",
+            "        @reference class Box { item:int8; constructor(item:int8) { this.item = item; } }",
+            "        function store(x:owned<int8>):int8 { new Box(x); return x; }",
+            "        function use<T>(op:(v:owned<T>)=>T, v:owned<T>):origins<T,v> { return op(move(v)); }",
+            "        function run(x:int8):int8 { return use(store,x); }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owned-scalar-stored-returned-callback-control",
+          "library": true,
+          "source": [
+            "@reference class Box { item:int8; constructor(item:int8) { this.item = item; } }",
+            "function store(x:owned<int8>):int8 { new Box(x); return x; }",
+            "function use<T>(op:(v:owned<T>)=>T, v:owned<T>):origins<T,v> { return op(move(v)); }",
+            "function pass(x:int8):int8 { return use(store,x); }",
+            "export function run(x:int32):int32 { const n:int8 = int8(x); return int32(pass(n)) + 1; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}]
+        }
+      ]
+    },
+    {
+      "rule": "only a nonretaining foreign function can promise a scoped input",
+      "cases": [
+        {
+          "name": "only-nonretaining-foreign-function-can-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "class View implements Copyable {",
+                "    value: borrow<int8, x>;",
+                "    constructor(x: int8) { this.value = x; }",
+                "}",
+                "type Forward = (v: owned<View>) => View;",
+                "function pass(v: owned<View>): View { return move(v); }",
+                "export declare function foreign(v:owned<View>):View;function f():Forward { return foreign; }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "foreign", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": false }] } }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-nonretaining-foreign-function-can-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "",
+                "class View implements Copyable {",
+                "    value: borrow<int8, x>;",
+                "    constructor(x: int8) { this.value = x; }",
+                "}",
+                "type Forward = (v: owned<View>) => View;",
+                "function pass(v: owned<View>): View { return move(v); }",
+                "export declare function foreign(v:owned<View>):View;function f():Forward { return foreign; }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "foreign", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": true }] } }
+              ]
+            }
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "foreign", "start": 288, "end": 295, "related": [{"at": "v:owned<View>", "start": 238, "end": 251}]}]
+        },
+        {
+          "name": "nonretaining-foreign-forward-control",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "class View implements Copyable { value: borrow<int8, x>; constructor(x: int8) { this.value = x; } }",
+                "type Forward = (v: owned<View>) => View;",
+                "export declare function foreign(v: owned<View>): View;",
+                "function f(): Forward { return foreign; }",
+                "export function run(x: int32): int32 { const op = f(); const n = int8(x); const v = op(new View(n)); return int32(v.value); }"
+              ],
+              "named": [
+                {
+                  "id": "boundary#same",
+                  "name": "foreign",
+                  "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "result", "keeps": false}] }
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}]
+        }
+      ]
+    },
+    {
+      "rule": "covering only one field of an owned pair still requires independence",
+      "cases": [
+        {
+          "name": "covering-only-one-field-owned",
+          "source": [
+            "",
+            "class View implements Copyable {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "type Forward = (v: owned<View>) => View;",
+            "function pass(v: owned<View>): View { return move(v); }",
+            "",
+            "        class Pair {",
+            "            left: origins<View,a>; right: origins<View,b>;",
+            "            constructor(a:owned<View>, b:owned<View>) { this.left=move(a); this.right=move(b); }",
+            "        }",
+            "        function use(f:(a:owned<Pair>,b:owned<Pair>)=>origins<Pair,{left:a;right:b}>, x:int8):void {",
+            "            f(new Pair(new View(x),new View(x)), new Pair(new View(x),new View(x)));",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 509, "end": 542, "related": [{ "at": "x:int8", "start": 480, "end": 486 }] },
+            { "code": "ORIGIN02", "at": "new Pair(new View(x),new View(x))", "start": 544, "end": 577, "related": [{ "at": "x:int8", "start": 480, "end": 486 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Task<int8> callback cannot detach a borrowed input",
+      "cases": [
+        {
+          "name": "task-int8-callback-cannot-detach",
+          "source": [
+            "class View implements Copyable {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "type Forward = (v: owned<View>) => View;",
+            "function pass(v: owned<View>): View { return move(v); }",
+            "function use(f:(v:owned<View>)=>Task<int8>, x:int8):void { f(new View(x)); }export function main(): void {}"
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "new View(x)", "start": 266, "end": 277, "related": [{"at": "x:int8", "start": 249, "end": 255}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Sequence<int8> callback cannot detach a borrowed input",
+      "cases": [
+        {
+          "name": "sequence-int8-callback-cannot-detach",
+          "source": [
+            "class View implements Copyable {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "type Forward = (v: owned<View>) => View;",
+            "function pass(v: owned<View>): View { return move(v); }",
+            "function use(f:(v:owned<View>)=>Sequence<int8>, x:int8):void { f(new View(x)); }export function main(): void {}"
+          ],
+          "refused": [{"code": "ORIGIN02", "at": "new View(x)", "start": 270, "end": 281, "related": [{"at": "x:int8", "start": 253, "end": 259}]}]
+        }
+      ]
+    }
+  ]
+}

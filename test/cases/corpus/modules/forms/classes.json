@@ -1,0 +1,524 @@
+{
+  "rules": [
+    {
+      "rule": "a class has the same public members",
+      "cases": [
+        {
+          "name": "same-class",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } static one(): int32 { return 1; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } static one(): int32 { return 1; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "private-members",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { private a: int64; private b: int32; constructor(n: int32) { this.a = 1; this.b = n; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { private n: int32; constructor(n: int32) { this.n = n; } private g(): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "missing-method",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int32; constructor(n: int32) { this.n = n; } static one(): int32 { return 1; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } static one(): int32 { return 1; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "get", "start": 65, "end": 68 }] }]
+        },
+        {
+          "name": "further-method",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} g(): void {} }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export class A { constructor() {} }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "g", "start": 34, "end": 35, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "private-here",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { constructor() {} private g(): void {} }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { constructor() {} g(): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "g", "start": 34, "end": 35 }] }]
+        },
+        {
+          "name": "private-there",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} g(): void {} }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { constructor() {} private g(): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "g", "start": 34, "end": 35, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "other-field",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int64; constructor() { this.n = 1; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { n: int32; constructor() { this.n = 1; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "n", "start": 17, "end": 18, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "frozen-field",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int32; constructor() { this.n = 1; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { readonly n: int32; constructor() { this.n = 1; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "n", "start": 17, "end": 18, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 26, "end": 27 }] }]
+        },
+        {
+          "name": "other-receiver",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} g(): void {} }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { constructor() {} g(this: mut<A>): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "g", "start": 34, "end": 35, "related": [{ "module": ["app", "p.ts"], "at": "g", "start": 34, "end": 35 }] }]
+        },
+        {
+          "name": "static-method",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} g(): void {} }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { constructor() {} static g(): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            { "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "g", "start": 41, "end": 42 }] },
+            { "code": "LINK08", "at": "g", "start": 34, "end": 35, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }
+          ]
+        },
+        {
+          "name": "other-constructor",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor(n: int64) {} }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export class A { constructor(n: int32) {} }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "at": "constructor",
+              "start": 17,
+              "end": 28,
+              "related": [{ "module": ["app", "p.ts"], "at": "constructor", "start": 17, "end": 28 }]
+            }
+          ]
+        },
+        {
+          "name": "no-constructor",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A {}" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export class A { constructor() {} }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            { "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] },
+            { "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "constructor", "start": 17, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "reference",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "@reference export class A { constructor() {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 24, "end": 25 }] }]
+        },
+        {
+          "name": "copying",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A implements Copyable { constructor() {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "hook",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class A { constructor() {} }" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { constructor() {} @drop private d(this: mut<A>): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "own-type-in-members",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { constructor() {} g(a: A): A { return new A(); } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { constructor() {} g(a: A): A { return new A(); } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "class-with-parameter",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A<U> { v: U; constructor(v: owned<U>) { this.v = move(v); } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A<T> { v: T; constructor(v: owned<T>) { this.v = move(v); } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interface-of-class",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export interface I { i(): void; }\nexport class A { constructor() {} i(): void {} }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export interface I { i(): void; }\nexport class A implements I { constructor() {} i(): void {} }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 47, "end": 48, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 47, "end": 48 }] }]
+        },
+        {
+          "name": "class-without-body",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { private n: int32; private constructor() { this.n = 1; } get(): int32 { return this.n; } private static of(): A { return new A(); } }\nexport function make(): A { return make(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export declare class A { get(): int32; }\nexport declare function make(): A;"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "same-public-class-members",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } }\nexport function run(x: int32): int32 { const a = new A(x); return a.get(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { private z: int32; n: int32; constructor(n: int32) { this.z = 1; this.n = n; } get(): int32 { return this.n; } }\nexport function run(x: int32): int32 { return x; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "a class can go to the same threads and holds the same loans",
+      "cases": [
+        {
+          "name": "threads",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { private f: () => void; constructor(f: owned<() => void>) { this.f = f; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { private n: int32; constructor() { this.n = 1; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            { "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] },
+            {
+              "code": "LINK08",
+              "at": "constructor",
+              "start": 40,
+              "end": 51,
+              "related": [{ "module": ["app", "p.ts"], "at": "constructor", "start": 35, "end": 46 }]
+            }
+          ]
+        },
+        {
+          "name": "threads-of-parameter",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A<T> { private f: ((v: T) => void) | null; constructor() { this.f = null; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A<T> { private v: T | null; constructor() { this.v = null; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "loan-in-field",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { private b: borrow<string[], b>; constructor(b: string[]) { this.b = b; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { private a: borrow<string[], a>; constructor(a: string[]) { this.a = a; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            { "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] },
+            {
+              "code": "LINK08",
+              "at": "constructor",
+              "start": 49,
+              "end": 60,
+              "related": [{ "module": ["app", "p.ts"], "at": "constructor", "start": 49, "end": 60 }]
+            }
+          ]
+        },
+        {
+          "name": "threads-of-a-lock-in-a-shared-value",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A<T> { private v: Shared<T> | null; constructor() { this.v = null; } }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A<T> { private v: Shared<Mutex<T>> | null; constructor() { this.v = null; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
+        }
+      ]
+    }
+  ]
+}

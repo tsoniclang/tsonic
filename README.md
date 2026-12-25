@@ -23,13 +23,15 @@ export function example(): int32 {
 
 The compiler is the npm package [`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript). It writes JavaScript modules for Node.
 
+Programs can [import installed npm packages](docs/handbook/libraries/packages.md) directly. The compiler reads their types. Using a declaration that has no form in Tsonic gives `LINK10` with the reason. A small native file can wrap it. There is no guarantee about a particular package or what it does when loaded or called. The prefix `node:` always selects a Tsonic library, normally `@tsonic/node-js`.
+
 ```sh
 npm install --save-dev @tsonic/javascript
 npx tsonic-js new
 npx tsonic-js build
 ```
 
-The chapter [Installing and running](docs/handbook/install.md) continues from here.
+The chapter [Installing and running](docs/handbook/start/install.md) continues from here.
 
 ## This repository
 
@@ -44,7 +46,7 @@ This is the frontend: it reads a program, checks it and gives the result to a ta
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
 | [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
 
-Targets for .NET and Mojo come later.
+These instructions and the handbook cover `@tsonic/javascript` 0.3.0. Version 0.3.0 supports only Node 26, starting with 26.13.1. Node 22 and 24 are no longer supported. The frontend also supplies checked programs to the Mojo backend. Mojo and .NET are not yet available as released targets.
 
 This repository has these folders:
 

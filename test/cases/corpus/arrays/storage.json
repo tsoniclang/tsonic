@@ -40,6 +40,19 @@
           "refused": [
             { "code": "SIG06", "at": "Box<Node,65536>|null", "start": 105, "end": 125, "related": [{ "at": "Node", "start": 94, "end": 98 }] }
           ]
+        },
+        {
+          "name": "zero-length-array-recursive-node",
+          "library": true,
+          "source": [
+            "class Node {",
+            "    field: Node[0] | null;",
+            "    constructor() { this.field = null; }",
+            "}",
+            "export function run(): int32 { const node = new Node(); return node.field === null ? 1 : 0; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 1}]
         }
       ]
     },
@@ -93,6 +106,27 @@
           "refused": [
             { "code": "SIG06", "at": "Box<Cycle,65536>|null", "start": 106, "end": 127, "related": [{ "at": "Cycle", "start": 94, "end": 99 }] }
           ]
+        },
+        {
+          "name": "generic-storage-distinct-extents-wrapper",
+          "library": true,
+          "source": [
+            "class Box<T, N extends comptime<uint32>> {",
+            "    items: T[N];",
+            "    constructor(items: owned<T[N]>) { this.items = move(items); }",
+            "}",
+            "class Empty {",
+            "    field: Box<Empty, 0>;",
+            "    constructor() { this.field = new Box<Empty, 0>([]); }",
+            "}",
+            "export function run(): int32 {",
+            "    const empty = new Empty();",
+            "    const full = new Box<int32, 1>([7]);",
+            "    return int32(empty.field.items.slice(0).count) + full.items[0];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     }
