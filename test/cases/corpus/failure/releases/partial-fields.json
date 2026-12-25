@@ -33,6 +33,67 @@
           "calls": [{"call": "run", "with": [true], "gives": "a"}, {"call": "run", "with": [false], "gives": "b"}]
         }
       ]
+    },
+    {
+      "rule": "On failure a complete object runs its hook and an incomplete object releases only its initialized fields",
+      "cases": [
+        {
+          "name": "two-independent-fields-and-one-hook",
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item {",
+            "    left: int32;",
+            "    right: int32;",
+            "    constructor(a: boolean, b: boolean) {",
+            "        if (a) this.left = 2;",
+            "        if (b) this.right = 3;",
+            "        throw new Error(\"stop\");",
+            "    }",
+            "    @drop end(this: mut<Item>): void { note(this.left * 10 + this.right); }",
+            "}",
+            "export function run(a: boolean, b: boolean): int32[] {",
+            "    try { const item = new Item(a, b); }",
+            "    catch { note(9); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true, true], "gives": [23, 9] },
+            { "call": "run", "with": [true, false], "gives": [9] },
+            { "call": "run", "with": [false, true], "gives": [9] },
+            { "call": "run", "with": [false, false], "gives": [9] }
+          ]
+        },
+        {
+          "name": "only-the-complete-constructor-runs-the-hook",
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Item {",
+            "    n: int32;",
+            "    constructor(ready: boolean) {",
+            "        if (ready) this.n = 7;",
+            "        throw new Error(\"stop\");",
+            "    }",
+            "    @drop end(this: mut<Item>): void { note(this.n); }",
+            "}",
+            "export function run(ready: boolean): int32[] {",
+            "    try { const item = new Item(ready); }",
+            "    catch { note(9); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": [7, 9] },
+            { "call": "run", "with": [false], "gives": [9] }
+          ]
+        }
+      ]
     }
   ]
 }

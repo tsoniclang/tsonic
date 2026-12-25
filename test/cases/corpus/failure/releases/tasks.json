@@ -422,6 +422,43 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A throwing replacement installs the new task before the finalizer and releases it on the outer exit",
+      "cases": [
+        {
+          "name": "consecutive-replacements-across-a-finalizer",
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "async function start(n: owned<int32>, bad: owned<int32>): Task<void> {",
+            "    try { await later(); }",
+            "    finally { note(n); if (bad === n) throw new Error(\"end\"); }",
+            "}",
+            "export function run(bad: int32): int32[] {",
+            "    try {",
+            "        let current = start(1, bad);",
+            "        try {",
+            "            current = start(2, bad);",
+            "            current = start(3, bad);",
+            "            note(4);",
+            "        } finally { note(5); }",
+            "    } catch { note(6); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": [1, 2, 4, 5, 3] },
+            { "call": "run", "with": [1], "gives": [1, 5, 2, 6] },
+            { "call": "run", "with": [2], "gives": [1, 2, 5, 3, 6] },
+            { "call": "run", "with": [3], "gives": [1, 2, 4, 5, 3, 6] }
+          ]
+        }
+      ]
     }
   ]
 }
