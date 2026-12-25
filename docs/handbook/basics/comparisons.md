@@ -36,6 +36,31 @@ export function sameStreet(): boolean {
 }
 ```
 
+Using `===` on two whole records gives BODY03. It would leave the compiler to guess whether to compare every field or only a few of them.
+
+## Order text by character
+
+Using `<` on strings also gives BODY03. The message says that the operation needs numeric inputs.
+
+```ts {file="names.ts" refused="BODY03"}
+export function earlier(left: string, right: string): boolean {
+    return left < right;
+}
+```
+
+```errors
+return left < right;
+       ^ BODY03 expected Numeric found string An operand has an incompatible type for this operation.
+```
+
+Use [compare](string-operations.md#compare-two-names) for character order and compare the result with zero.
+
+```ts {file="names.ts" call='earlier("April", "May")' gives="true"}
+export function earlier(left: string, right: string): boolean {
+    return left.compare(right) < 0;
+}
+```
+
 ## Combine decisions
 
 Use `&&` when both tests must hold. Use `||` when at least one must hold. A leading `!` reverses a boolean.

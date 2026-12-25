@@ -50,6 +50,31 @@ export function total(): int32 {
 }
 ```
 
+A line starting with `(` or `[` can continue the previous expression. Here the compiler treats the second line as a call on the number 1. The message means that a number cannot be called.
+
+```ts {file="lines.ts" refused="CALL01"}
+export function count(): int32 {
+    const a = 1
+    (2);
+    return a;
+}
+```
+
+```errors
+const a = 1
+          ^ CALL01 expected Callable found int32 This expression cannot be called.
+```
+
+Write a semicolon after each statement to make the boundary clear. If the second number belongs in the total, write the operation explicitly.
+
+```ts {file="lines.ts" call="count()" gives="3"}
+export function count(): int32 {
+    const a = 1;
+    const b = 2;
+    return a + b;
+}
+```
+
 ## Start a return value on the same line
 
 An expression after `return` starts on that line. A line break inside a comment counts too. TypeScript can interpret the first line as returning no value. Tsonic reports a mistake when the next line starts an expression, even in a function that returns no value.

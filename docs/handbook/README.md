@@ -6,6 +6,7 @@ Start with a small program and work through the groups in order, or choose a cha
 
 ### Getting started
 
+- [Tsonic](start/overview.md)
 - [Installing and running](start/install.md)
 - [Tsonic for TypeScript programmers](start/from-typescript.md)
 - [Everything Tsonic leaves out](start/restrictions.md)
@@ -87,6 +88,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [What an arrow holds](ownership/closures.md)
 - [Arrows that own their captures](ownership/move-closures.md)
 - [Storing and returning functions](ownership/retention.md)
+- [TypeScript habits and their Tsonic form](ownership/typescript.md)
 
 ### Errors and cleanup
 

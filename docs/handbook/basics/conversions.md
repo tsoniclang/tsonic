@@ -4,6 +4,29 @@ description: "Write the destination type like a function to convert a number. Th
 spec: ["VALUES.md"]
 ---
 
+## Multiply a count by a fraction
+
+A roll holds one and a half metres of fabric. A count of rolls has type `int32`. Multiplication tries to use that type for the other number, but `1.5` has a fractional part.
+
+```ts {file="rolls.ts" refused="NUM01"}
+export function metres(count: int32): float64 {
+    return count * 1.5;
+}
+```
+
+```errors
+return count * 1.5;
+               ^ NUM01 expected int32 found Float The numeric literal does not fit the required type.
+```
+
+The message points to the literal. Convert the count before multiplying, so both numbers can have the type `float64`.
+
+```ts {file="rolls.ts" call="metres(3)" gives="4.5"}
+export function metres(count: int32): float64 {
+    return float64(count) * 1.5;
+}
+```
+
 ## Add numbers of different sizes
 
 A register may hold an 8-bit reading while your running total is a 32-bit number. The compiler needs one type for both sides of the addition.

@@ -52,6 +52,8 @@ export function fees(): int32 {
 }
 ```
 
+A local declared directly in a function body cannot reuse the name of a parameter (BIND01), but a nested block can hide that name.
+
 ## Give a variable its first value later
 
 Write a type if there is no initial value from which to infer it. A `let` without an initial value has no default. In particular, reading it does not give the JavaScript value `undefined`.

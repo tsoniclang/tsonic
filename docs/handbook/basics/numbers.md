@@ -50,6 +50,8 @@ return 256;
        ^ NUM01 expected uint8 found Integer The numeric literal does not fit the required type.
 ```
 
+Without an explicit type, `const big = 3_000_000_000` also gives NUM01 because the default type is `int32`.
+
 Use a wider type when each value must include 256. For a large identifier, write the type on the variable itself. The digits are read exactly. Here the last digit matters even though a JavaScript number would round it away.
 
 ```ts {file="invoice.ts" call="invoice()" gives="9007199254740993n"}
@@ -108,6 +110,8 @@ export function crates(): int32 {
 return 4.0;
        ^ NUM01 expected int32 found Float The numeric literal does not fit the required type.
 ```
+
+An exponent in `1e3` makes the literal floating-point too, so a destination of `int32` gives NUM01.
 
 A point makes `4.0` a floating literal even though it denotes a whole number. Use `4` for an integer, or convert a measurement whose fractional part you want to discard.
 
