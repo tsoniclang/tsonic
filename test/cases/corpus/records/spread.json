@@ -1,6 +1,40 @@
 {
   "rules": [
     {
+      "rule": "An inferred record needs at least one field after its sources are combined.",
+      "cases": [
+        {
+          "name": "operand-check-empty", "library": true,
+          "source": [
+            "class A {} export function run():void{const x={...new A()};}"
+          ],
+          "refused": [{"code": "PATTERN01", "at": "...new A()", "start": 47, "end": 57, "expected": "At least one public field", "actual": "No public fields"}]
+        },
+        {
+          "name": "operand-check-hidden", "library": true,
+          "source": [
+            "class A {private n:int32;constructor(){this.n=1;}} export function run():void{const x={...new A()};}"
+          ],
+          "refused": [{"code": "PATTERN01", "at": "...new A()", "start": 87, "end": 97, "expected": "At least one public field", "actual": "No public fields"}]
+        },
+        {
+          "name": "operand-check-typed", "library": true,
+          "source": [
+            "class A {} export function run():void{const x:{n:int32}={...new A()};}"
+          ],
+          "refused": [{"code": "RECORD01", "at": "{...new A()}", "start": 56, "end": 68, "spelling": "n"}]
+        },
+        {
+          "name": "operand-check-extra", "library": true,
+          "source": [
+            "class A {} export function run():int32{const x={...new A(),n:3};return x.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        }
+      ]
+    },
+    {
       "rule": "`{ ...source, x: v }` is a record with the public fields of the source. A field that is written after it replaces the one of the source.",
       "cases": [
         {

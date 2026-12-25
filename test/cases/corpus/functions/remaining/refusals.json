@@ -1,6 +1,33 @@
 {
   "rules": [
     {
+      "rule": "Validate the rest input before inferring a result from a recursive call.",
+      "cases": [
+        {
+          "name": "operand-check-badrest", "library": true,
+          "source": [
+            "function f(...v:(x:int32)=>int32){return f();}"
+          ],
+          "refused": [{"code": "SIG01", "at": "(x:int32)=>int32", "start": 16, "end": 32}]
+        },
+        {
+          "name": "operand-check-badrest2", "library": true,
+          "source": [
+            "function f(...v:int32){return f();}"
+          ],
+          "refused": [{"code": "SIG01", "at": "int32", "start": 16, "end": 21}]
+        },
+        {
+          "name": "operand-check-goodrest", "library": true,
+          "source": [
+            "function f(...v:Slice<int32>){return v[0];} export function run():int32{return f(5);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        }
+      ]
+    },
+    {
       "rule": "`...` gives the whole input, and only to a function that has it.",
       "cases": [
         {

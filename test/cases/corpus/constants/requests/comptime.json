@@ -1,6 +1,40 @@
 {
   "rules": [
     {
+      "rule": "A request can build its own arrows. A free arrow still needs an environment when read.",
+      "cases": [
+        {
+          "name": "operand-check-outer", "library": true,
+          "source": [
+            "export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime(invoke());})()}"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(invoke())", "start": 62, "end": 80, "related": [{"at": "invoke", "start": 71, "end": 77}]}]
+        },
+        {
+          "name": "operand-check-nested", "library": true,
+          "source": [
+            "export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime((()=>invoke())());(()=>{})()})()}"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime((()=>invoke())())", "start": 62, "end": 88, "related": [{"at": "()=>invoke()", "start": 72, "end": 84}]}]
+        },
+        {
+          "name": "operand-check-free1", "library": true,
+          "source": [
+            "export function run():void{const invoke:()=>int32=()=>1;(()=>{comptime(invoke());(()=>{})()})()}"
+          ],
+          "refused": [{"code": "CONST03", "at": "comptime(invoke())", "start": 62, "end": 80, "related": [{"at": "invoke", "start": 71, "end": 77}]}]
+        },
+        {
+          "name": "operand-check-okarrow", "library": true,
+          "source": [
+            "export function run():int32{const invoke:()=>int32=()=>1;return (()=>{const n=comptime((()=>3)());return invoke()+n;})()}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        }
+      ]
+    },
+    {
       "rule": "an explicit scalar request has one selected core owner, argument and typed value, not a call entry",
       "cases": [
         {
