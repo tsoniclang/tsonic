@@ -18,6 +18,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
+| `test/cases/uses.tsonic.ts` | [declarations used by a library client](#declarations-used-by-a-library-client) in its checked program | deciding which declarations the library promises |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
 | `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. `reasonOf` says for both commands whether an outcome of 0.2.0 is the listed one. | differences that nobody decided |
 | `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
@@ -77,6 +78,14 @@ The files by subject are:
 - `test/cases/programs/run.mjs` runs the applications. `test/cases/command/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
 
 Each target fixes a reproducible ordinary sample and provides the larger run for a release. Measure a set on a target before choosing its size. Count programs, calls and refusals per group before and after a move. Account for every difference and check that a deliberate mistake at the owning compiler operation fails the corresponding test.
+
+### Declarations used by a library client
+
+The scope of each reference library lists the declarations a client can use. Its running clients, including the generated ones, must use each exported function and overload, constructor, method, field and constant. Each public name leads to the declaration in its defining module. Several names of the same declaration need one use. The library records any gaps by declaration. A new gap fails the comparison, as does an entry that has acquired a use.
+
+`clientUses(program, client)` visits the operations of the closed bodies in `BodyList`. It takes only operations of the client instance. A call selects the declaration of the instance or external, or the requirement at the selected position of an interface. A read or write selects each field on its path and a module constant at its root. A use has the package instance, module and source position of the declaration, and for an interface the position of the requirement. A generic instance has the position of its declaration. Unresolved operations contribute nothing.
+
+This measures presence in the checked bodies of clients that run and whose results are compared. A call in a branch counts even when that branch did not run. An import, the construction of a release path and a library's own calls do not count. The same clients run on each target. Each reference library makes this comparison once for the suite.
 
 ### Groups
 
