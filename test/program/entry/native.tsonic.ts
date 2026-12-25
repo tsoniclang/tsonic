@@ -15,7 +15,7 @@ import type { Run } from "../../../src/core/storage/run.js";
 import type { Slot, SlotId } from "../../../src/core/storage/slot.js";
 import type { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
-import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
+import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached, requirementAt } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/frames.js";

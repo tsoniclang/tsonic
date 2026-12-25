@@ -13,7 +13,7 @@ import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { mutablePassing, ownedPassing, ParameterList, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { move, type mut, type uint32 } from "../../src/platform/core.js";
+import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 
 // Writes a program from plain numbers. A list is gathered first and taken by the next row that needs it.
 // A mode is 0 for a loan to read, 1 for a loan to change and 2 for a value.

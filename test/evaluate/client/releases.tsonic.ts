@@ -5,7 +5,7 @@ import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { localSlot } from "../../../src/core/storage/slot.js";
 import { always, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../../src/core/bodies/release.js";
-import type { mut, uint32 } from "../../src/platform/core.js";
+import type { mut, uint32 } from "../../../src/platform/core.js";
 import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { addSlot, type Draft } from "./bodies.tsonic.js";
 import { add, lastBlock } from "./operations.tsonic.js";

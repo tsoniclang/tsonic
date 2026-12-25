@@ -1,9 +1,9 @@
 import { Arena } from "../../../src/base/identity/arena.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import type { InstanceId } from "../../../src/core/storage/key.js";
-import { Error, is, move, type borrow, type owned, type uint32 } from "../../src/platform/core.js";
-import type { InputBytes } from "../../src/platform/input.js";
-import { appendRow, createList, type List } from "../../src/platform/list.js";
+import { Error, is, move, type borrow, type owned, type uint32 } from "../../../src/platform/core.js";
+import type { InputBytes } from "../../../src/platform/input.js";
+import { appendRow, createList, type List } from "../../../src/platform/list.js";
 import { Demand, demandCode } from "../../../src/program/applications/demand.js";
 import { BodyEvidence } from "../../../src/program/applications/sites.js";
 import { resolveHeaders } from "../../../src/signatures/headers/headers.js";

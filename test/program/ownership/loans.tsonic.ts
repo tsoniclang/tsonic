@@ -7,7 +7,7 @@ import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { Borrow } from "../../../src/core/operations/transfer.js";
-import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
+import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { LoanFlow } from "../../../src/program/loans/flow.js";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { test } from "node:test";
 import { checkFolders } from "./modules.ts";
 import { portable } from "./inventory.ts";
@@ -13,6 +14,19 @@ test("front end layers own their data and depend only on earlier stages", () => 
     const files = new Map<string, string>();
     for (const path of portable) files.set(path, readFileSync("src/" + path, "utf8"));
     checkStructure(files);
+});
+
+test("clients resolve frontend imports against the inventory including platform declarations", () => {
+    const sources = new Set(portable.map(file => "src/" + file));
+    for (const path of readdirSync("test", { recursive: true, encoding: "utf8" })) {
+        if (!path.endsWith(".tsonic.ts")) continue;
+        const client = "test/" + path.replaceAll("\\", "/");
+        const text = readFileSync(client, "utf8");
+        for (const [, name] of text.matchAll(/from "((?:\.\.\/)+src\/[^"]+)"/g)) {
+            const target = posix.join(posix.dirname(client), name).replace(/\.js$/, ".ts");
+            assert.ok(sources.has(target), client + " imports " + target);
+        }
+    }
 });
 
 test("the structure check includes type-only dependencies and re-exports", () => {

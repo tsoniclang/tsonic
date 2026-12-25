@@ -16,7 +16,7 @@ import { Relocation } from "../../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../../src/instances/shared-fields.js";
 import { substitute } from "../../../src/instances/substitute.js";
 import { domainInt8 } from "../../../src/names/declarations/standard.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { opAdd } from "../../../src/syntax/tokens/operators.js";
 import { Kind } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";

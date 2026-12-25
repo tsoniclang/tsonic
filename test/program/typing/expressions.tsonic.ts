@@ -6,9 +6,9 @@ import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limi
 import { arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { type Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
-import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../src/platform/core.js";
-import { popRow, rowCount } from "../../src/platform/list.js";
-import type { InputBytes } from "../../src/platform/input.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
+import { popRow, rowCount } from "../../../src/platform/list.js";
+import type { InputBytes } from "../../../src/platform/input.js";
 import { Demand, demandCode } from "../../../src/program/applications/demand.js";
 import { ResolvedTargets } from "../../../src/program/applications/targets.js";
 import { BodyEvidence } from "../../../src/program/applications/sites.js";

@@ -13,9 +13,9 @@ import { FlagChange, ScopeExit } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { Facts } from "../../../src/core/bodies/verified.js";
 import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
-import { createList, type List } from "../../src/platform/list.js";
+import { createList, type List } from "../../../src/platform/list.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
-import type { mut, uint32 } from "../../src/platform/core.js";
+import type { mut, uint32 } from "../../../src/platform/core.js";
 import { passing, slotAt, typeAt } from "./builder.tsonic.js";
 
 // The body of one function while it is written.

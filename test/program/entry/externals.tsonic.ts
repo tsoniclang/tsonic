@@ -1,7 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { ExternalKey } from "../../../src/core/storage/key.js";
-import { type borrow, is, type uint32 } from "../../src/platform/core.js";
+import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
 import type { External } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { textOfType } from "../../../src/program/types/type-text.js";

@@ -16,7 +16,7 @@ import { constantOf } from "../../../src/evaluate/control/result.js";
 import { run } from "../../../src/evaluate/control/run.js";
 import type { ConstantRows, Source } from "../../../src/evaluate/state/source.js";
 import type { TrailId } from "../../../src/evaluate/state/value.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 import type { Descriptions } from "../../../src/types/rows/described.js";
 import type { Quotations } from "../../../src/types/formation/quotations.js";
 import type { Types } from "../../../src/types/formation/formation.js";

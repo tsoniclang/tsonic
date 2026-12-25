@@ -12,7 +12,7 @@ import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Counter } from "../../../src/diagnostics/counter.js";
 import { budgetWork } from "../../../src/diagnostics/dimensions.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
-import { type borrow, Error, is, move, type owned, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, is, move, type owned, type uint32 } from "../../../src/platform/core.js";
 import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import { ModuleKey } from "../../../src/source/project.js";

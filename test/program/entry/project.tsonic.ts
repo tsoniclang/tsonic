@@ -1,6 +1,6 @@
 import type { Body } from "../../../src/core/bodies/body.js";
 import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
-import { is, type borrow, type uint32 } from "../../src/platform/core.js";
+import { is, type borrow, type uint32 } from "../../../src/platform/core.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
 

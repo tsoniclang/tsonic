@@ -13,7 +13,7 @@ import { type Operation, OperationRow } from "../../../src/core/operations/opera
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import type { Operand, Taken } from "../../../src/core/storage/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operations/transfer.js";
-import { appendRow, popRow } from "../../src/platform/list.js";
+import { appendRow, popRow } from "../../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
     opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../../src/syntax/tokens/operators.js";
 import { arithmeticFails, conversionFails, unaryFails } from "../../../src/types/builtins/faults.js";
@@ -22,7 +22,7 @@ import { compareIdentity, type CompareSubject, compareText, compareTruth, modeCh
     relationNotEqual } from "../../../src/types/domains/operators.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { checked } from "./checked.tsonic.js";
-import { Error, type mut, type uint32 } from "../../src/platform/core.js";
+import { Error, type mut, type uint32 } from "../../../src/platform/core.js";
 import { origin, passing, placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { domain } from "./types.tsonic.js";
 import type { Draft } from "./bodies.tsonic.js";

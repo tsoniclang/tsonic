@@ -1,7 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { domainInt32 } from "../../../src/names/declarations/standard.js";
 import { NumericBits } from "../../../src/platform/bits.js";
-import { type mut, type uint32 } from "../../src/platform/core.js";
+import { type mut, type uint32 } from "../../../src/platform/core.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opDivide } from "../../../src/syntax/tokens/operators.js";
 import { modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";

@@ -15,7 +15,7 @@ import { type LivePlace, Release, type ReleaseStep } from "../../../src/core/bod
 import type { CallSignature } from "../../../src/core/storage/signature.js";
 import { isResult, type Slot, type SlotId } from "../../../src/core/storage/slot.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
-import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";

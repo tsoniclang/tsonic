@@ -12,7 +12,7 @@ import type { Slot } from "../../../src/core/storage/slot.js";
 import { Keys } from "../../../src/instances/keys.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { move, type uint32 } from "../../src/platform/core.js";
+import { move, type uint32 } from "../../../src/platform/core.js";
 import { settled } from "../../../src/program/types/declarations.js";
 import { kindInt32, kindString } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";

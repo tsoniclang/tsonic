@@ -10,7 +10,7 @@ import { ProgramRows } from "../../../src/program/rows/program.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
 import { checked } from "./checked.tsonic.js";
-import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 import { type Builder, definition, origin, passing, slotAt, typeAt } from "./builder.tsonic.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Draft } from "./bodies.tsonic.js";

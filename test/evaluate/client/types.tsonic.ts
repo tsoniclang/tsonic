@@ -12,7 +12,7 @@ import type { LoanStep } from "../../../src/types/domains/steps.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { Scalar } from "../../../src/types/domains/value.js";
-import { Error, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { Error, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type Builder, origin, passing, typeAt } from "./builder.tsonic.js";
 
 // Types.
