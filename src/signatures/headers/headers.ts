@@ -6,7 +6,7 @@ import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations,
 import { definitionName, spelling, type DeclarationId } from "../../names/declarations/declaration.js";
 import { ComputedFunction, Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { checkOverloads } from "../contracts/overloads.js";
-import { StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../../types/rows/type-rows.js";
+import { Input, StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js";
@@ -48,9 +48,7 @@ import { SignatureFormation } from "../types/annotations.js";
 const wholeArray = "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
 
 // Whether the input for the remaining arguments has a type that a call can make of them.
-function checkRest(syntax: Syntax, definition: NodeId, types: Types, signature: TypeId, reports: mut<Reports>): void {
-    const last = types.parameterCount(signature) - 1;
-    const input = types.input(signature, last);
+function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Input, reports: mut<Reports>): void {
     const kind = types.kind(input.type);
     const access = input.access;
     if (!access.mutable() && (kind.same(kindList) || kind.same(kindArray) || (kind.same(kindSlice) && !access.owned()))) return;
@@ -219,7 +217,10 @@ export class HeaderTasks {
         const definition = bindings.definition(id);
         const data = syntax.production(definition);
         const before = reports.findingCount();
-        if (takesRest(syntax, definition)) checkRest(syntax, definition, this.table, type, reports);
+        if ((!is<Routine>(data) || data.result !== null) && takesRest(syntax, definition)) {
+            const input = this.table.input(type, this.table.parameterCount(type) - 1);
+            checkRest(syntax, definition, this.table, input, reports);
+        }
         const receiver = is<Routine>(data) ? this.receiverOf(syntax, id, data) : null;
         let external: RulesId | null = null;
         if (is<Routine>(data) && receiver !== null && data.modifiers.role.same(routineMethod) && bindings.decorator(id) !== null) {
@@ -249,6 +250,12 @@ export class HeaderTasks {
         const inputs = this.signatures.openInputs(bindings, id, this.table, reports);
         if (inputs === null || reports.findingCount() !== before || !inferable(bindings, id, data, reports)) return !reports.stopped();
         const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        if (takesRest(syntax, definition)) {
+            const last = inputs.types().count() - 1;
+            checkRest(syntax, definition, this.table, new Input(inputs.types().at(last), inputs.access(last)), reports);
+            if (reports.findingCount() !== before || reports.stopped()) return !reports.stopped();
+        }
         const receiver = this.receiverOf(syntax, id, data);
         this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (inferred(syntax, bindings.definition(id))) return true;

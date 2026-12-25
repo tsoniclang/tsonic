@@ -286,7 +286,7 @@ export function operand(fragment: Fragment, arrows: Arrows, targets: Targets, co
     const rows: borrow<TypedRows> = fragment.rows;
     const row = rows.expressions.at(fragment.input);
     const output = new BodyResult(row.type, ownedPassing, false);
-    let group = new Group(arrows);
+    let group = new Group(arrows, true);
     const around = new Surroundings(group.numbers, freePlaces(rows, fragment.range));
     let frame = new Frame(output, around, targets, constants, reports);
     if (!frame.admit(row.node)) return null;
@@ -341,8 +341,8 @@ class Group {
     readonly numbers: Numbers;
     private bodies: List<Body | null>;
 
-    constructor(arrows: Arrows) {
-        let numbers = new Numbers();
+    constructor(arrows: Arrows, operand: boolean) {
+        let numbers = new Numbers(operand);
         let bodies = createList<Body | null>();
         appendRow<Body | null>(bodies, null);
         for (let i: uint32 = 0; i < arrows.count(); i += 1) {
@@ -391,7 +391,7 @@ class Group {
 // The body of the function, then those of its arrows.
 export function lower(body: TypedBody, arrows: Arrows, targets: Targets, constants: mut<Arena<Constant>>,
     reports: mut<Reports>): List<Body> | null {
-    let group = new Group(arrows);
+    let group = new Group(arrows, false);
     const outer = lowerBody(body, new Surroundings(group.numbers, createList<Enclosed>()), targets, constants, reports);
     const range = new Range(body.rows, 0, body.rows.expressions.count());
     if (outer === null || !group.inside(body.rows, range, targets, constants, reports)) return null;

@@ -34,14 +34,27 @@ import type { Selected } from "../../typing/rows/targets.js";
 export class Numbers {
     private positions: PairIndex;
 
-    constructor() { this.positions = new PairIndex(); }
+    private readonly operand: boolean;
+
+    constructor(operand: boolean) {
+        this.positions = new PairIndex();
+        this.operand = operand;
+    }
 
     add(this: mut<Numbers>, arrow: NodeId, position: uint32): void { this.positions.insert(arrow.position, 0, position); }
 
-    at(arrow: NodeId): ClosureId {
+    // A private operand can call a free local whose arrow belongs to the surrounding function.
+    known(arrow: NodeId): ClosureId | null {
         const position = this.positions.lookup(arrow.position, 0);
-        if (position === null) throw new Error("Arrow outside of the group");
-        return new Id<ClosureKey>(position);
+        if (position !== null) return new Id<ClosureKey>(position);
+        if (this.operand) return null;
+        throw new Error("Arrow outside of the group");
+    }
+
+    at(arrow: NodeId): ClosureId {
+        const value = this.known(arrow);
+        if (value === null) throw new Error("A built closure must belong to its group");
+        return value;
     }
 }
 
@@ -266,6 +279,7 @@ export class Frame {
     }
 
     closure(arrow: NodeId): ClosureId { return this.around.numbers.at(arrow); }
+    knownClosure(arrow: NodeId): ClosureId | null { return this.around.numbers.known(arrow); }
 
     beginExpression(this: mut<Frame>): void {
         const scope = this.builder.scope();

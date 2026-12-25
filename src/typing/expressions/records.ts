@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { issueCALL06, issueRECORD01, issueRECORD02, issueSIG01 } from "../../diagnostics/codes.js";
+import { issueCALL06, issuePATTERN01, issueRECORD01, issueRECORD02, issueSIG01 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -376,6 +376,12 @@ class Content {
         if (!this.sound || reports.stopped()) return null;
         const expected = task.record;
         const site = context.bindings.syntax().span(task.node);
+        if (expected === null && this.names.names.count() === 0) {
+            const syntax = context.bindings.syntax();
+            const spread = fieldAt(syntax, task.node, task.data, 0);
+            reports.report(Finding.hinted(issuePATTERN01, syntax.span(spread), null, "A record needs at least one public field."));
+            return null;
+        }
         if (expected === null) return context.headers.editTypes().record(this.fields, reports, site);
         if (named(context.headers.types(), this.names, expected)) return expected;
         differs(context, task.node, this.names, expected, reports);

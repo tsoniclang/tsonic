@@ -59,7 +59,7 @@ function knownOf(frame: Frame, known: KnownBody | null): BodyId | ExternalId | E
         if (is<EvaluationTarget>(made)) return made;
         return is<CallableConstant>(made) ? made.target : null;
     }
-    if (!is<Selected>(known)) return frame.closure(known);
+    if (!is<Selected>(known)) return frame.knownClosure(known);
     return frame.targets.target(known);
 }
 

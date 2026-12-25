@@ -7,7 +7,7 @@ import { type Call, EvaluationTarget } from "../core/operations/call.js";
 import { Arithmetic, Compare, Convert, type OpenCompute, Unary } from "../core/operations/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/storage/constant.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
-import { type Operand, type Place, type PlaceId, type Step, type Taken, TargetStep } from "../core/storage/place.js";
+import { type Operand, type Place, type PlaceId, type Taken, TargetStep } from "../core/storage/place.js";
 import { CaptureSlot, constantSlot, Slot, type SlotId, SlotUse } from "../core/storage/slot.js";
 import { Copy, Write } from "../core/operations/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
@@ -68,7 +68,7 @@ export class Numbers {
         if (!is<Id<Slot>>(root)) return null;
         if (place.steps.count === 0) return root;
         const borrowed = is<CaptureSlot>(this.rows.slots.at(root).role) && place.steps.count === 1;
-        return borrowed && is<TargetStep>(this.rows.steps.at(new Id<Step>(place.steps.first))) ? root : null;
+        return borrowed && is<TargetStep>(this.rows.steps.at(this.rows.pool.at(place.steps, 0))) ? root : null;
     }
 
     private taken(types: Types, map: Relocation, input: Taken): NumericBits | null {
