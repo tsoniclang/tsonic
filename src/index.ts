@@ -2,7 +2,7 @@
 // description adds to the last one. A statement names its declaration by id, so its order does not matter.
 import { Diagnostics } from "./diagnostics/diagnostics.js";
 import { InputIssue } from "./diagnostics/input.js";
-import { type float64, is, move, type mut, type owned, type uint32 } from "./platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
@@ -186,8 +186,8 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
     state(project, id, "values", stated(subjectInput, position, new AllowedText(value)));
 }
 
-export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: float64): void {
-    state(project, id, "values", stated(subjectInput, position, new AllowedNumber(value)));
+export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void {
+    state(project, id, "values", stated(subjectInput, position, AllowedNumber.read(value)));
 }
 
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void {

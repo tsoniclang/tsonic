@@ -9,7 +9,6 @@ export * from "./headers.mjs";
 export * from "./providers.mjs";
 type uint32 = number;
 type int32 = number;
-type float64 = number;
 type ByteWidth = bigint;
 type InputBytes = Uint8Array;
 type owned<T> = T;
@@ -540,7 +539,7 @@ export function stateCalls(project: mut<SourceProject>, id: string, subject: str
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void;
 export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
-export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: float64): void;
+export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;

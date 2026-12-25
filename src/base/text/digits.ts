@@ -1,3 +1,4 @@
+import type { SourceText } from "../../platform/text.js";
 import type { mut, uint32 } from "../../platform/core.js";
 import { appendScalar, type TextPieces } from "../../platform/unicode.js";
 
@@ -31,4 +32,32 @@ export function appendNumber(output: mut<TextPieces>, value: uint32): void {
         left = rest;
         scale = scale / 10;
     }
+}
+
+function decimals(source: SourceText, begin: uint32): uint32 {
+    let position = begin;
+    while (true) {
+        const scalar = source.scalarAt(position);
+        if (scalar === null || scalar < digitZero || scalar > digitZero + 9) return position;
+        position += 1;
+    }
+}
+
+// The end of a number that begins with a digit, or null.
+export function numberEnd(source: SourceText, begin: uint32, real: boolean, exponent: boolean): uint32 | null {
+    let position = decimals(source, begin);
+    if (position === begin) return null;
+    if (real && source.hasScalar(position, 0x2e)) {
+        const next = decimals(source, position + 1);
+        if (next === position + 1) return null;
+        position = next;
+    }
+    if (exponent && (source.hasScalar(position, 0x65) || source.hasScalar(position, 0x45))) {
+        position += 1;
+        if (source.hasScalar(position, 0x2b) || source.hasScalar(position, 0x2d)) position += 1;
+        const next = decimals(source, position);
+        if (next === position) return null;
+        position = next;
+    }
+    return position;
 }

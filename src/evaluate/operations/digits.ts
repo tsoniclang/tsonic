@@ -1,14 +1,13 @@
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { type SourceText } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import { addWide, compareWide, lowWord, multiplyWide, negateWide, quotientWide, remainderWide, shiftLeftWide, signedWide, type Wide,
     wideInteger, wideLength, wideWord } from "../../platform/wide.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { floating } from "../../types/domains/domains.js";
-import { Literal, powerOfTen, readLiteral } from "../../types/domains/literals.js";
-import { encodeLiteral, signedInteger, widthOf } from "../../types/domains/numbers.js";
+import { powerOfTen } from "../../types/domains/literals.js";
+import { signedInteger, widthOf } from "../../types/domains/numbers.js";
 
 const zero: uint32 = 0x30;
 
@@ -219,45 +218,4 @@ function real(bits: NumericBits, single: boolean): string {
 export function numberText(bits: NumericBits, domain: NumericDomain): string {
     if (!floating(domain)) return whole(bits, domain);
     return real(bits, widthOf(domain) === 32);
-}
-
-function decimals(source: SourceText, begin: uint32): uint32 {
-    let position = begin;
-    while (true) {
-        const scalar = source.scalarAt(position);
-        if (scalar === null || scalar < zero || scalar > zero + 9) return position;
-        position += 1;
-    }
-}
-
-// The end of a number that begins with a digit, or null.
-function numberEnd(source: SourceText, begin: uint32, real: boolean): uint32 | null {
-    let position = decimals(source, begin);
-    if (position === begin) return null;
-    if (real && source.hasScalar(position, 0x2e)) {
-        const next = decimals(source, position + 1);
-        if (next === position + 1) return null;
-        position = next;
-    }
-    if (real && (source.hasScalar(position, 0x65) || source.hasScalar(position, 0x45))) {
-        position += 1;
-        if (source.hasScalar(position, 0x2b) || source.hasScalar(position, 0x2d)) position += 1;
-        const next = decimals(source, position);
-        if (next === position) return null;
-        position = next;
-    }
-    return position;
-}
-
-// The number that the whole text means, or null.
-export function numberIn(source: SourceText, domain: NumericDomain): NumericBits | null {
-    const negative = source.hasScalar(0, 0x2d);
-    let begin: uint32 = negative || source.hasScalar(0, 0x2b) ? 1 : 0;
-    const real = floating(domain);
-    const end = numberEnd(source, begin, real);
-    if (end === null || end !== source.length) return null;
-    // A zero in front of other digits would name another base.
-    while (!real && begin + 1 < end && source.hasScalar(begin, zero)) begin += 1;
-    let value = new Literal(real);
-    return readLiteral(value, source, begin, end) ? encodeLiteral(value, negative, domain) : null;
 }

@@ -4,7 +4,7 @@ import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, ExternalRules, InputRules, OperationRule, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
     calledLater, calledOverlapping, CallTime, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
@@ -18,7 +18,9 @@ import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
-    kindUnion } from "../../types/domains/domains.js";
+    kindUnion, numeric } from "../../types/domains/domains.js";
+import { SourceText } from "../../platform/text.js";
+import { numberIn } from "../../types/domains/numbers.js";
 import type { Types } from "../../types/formation/formation.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
@@ -86,9 +88,6 @@ class Stated {
     calls: Calls | null;
     requires: Requires | null;
     values: List<AllowedValue>;
-    texts: boolean;
-    truths: boolean;
-    numbers: boolean;
 
     constructor(item: Item, subject: Subject, input: uint32) {
         this.writes = null;
@@ -98,9 +97,6 @@ class Stated {
         this.calls = null;
         this.requires = null;
         this.values = createList<AllowedValue>();
-        this.texts = false;
-        this.truths = false;
-        this.numbers = false;
         for (let position: uint32 = 0; position < item.count(); position += 1) {
             const row = item.at(position);
             if (row.subject.same(subject) && row.position === input) this.learn(row);
@@ -115,20 +111,7 @@ class Stated {
         else if (is<Accepts>(fact)) this.accepts = fact;
         else if (is<CallTime>(fact)) this.calls = (this.calls ?? noCalls).and(fact);
         else if (is<Requires>(fact)) this.requires = fact;
-        else if (is<AllowedText>(fact)) {
-            this.texts = true;
-            this.allow(fact);
-        } else if (is<AllowedTruth>(fact)) {
-            this.truths = true;
-            this.allow(fact);
-        } else if (is<AllowedNumber>(fact)) {
-            this.numbers = true;
-            this.allow(fact);
-        }
-    }
-
-    private allow(this: mut<Stated>, value: AllowedValue): void {
-        appendRow<AllowedValue>(this.values, value);
+        else if (is<AllowedText | AllowedTruth | AllowedNumber>(fact)) appendRow<AllowedValue>(this.values, fact);
     }
 
     // Without a statement the functions of the input can be called at any time and on every thread.
@@ -144,10 +127,17 @@ class Stated {
     }
 }
 
-function has(types: Types, type: TypeId, kind: Kind): boolean {
-    if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kind);
+function fits(kind: Kind, value: AllowedValue): boolean {
+    if (is<AllowedText>(value)) return kind.same(kindString);
+    if (is<AllowedTruth>(value)) return kind.same(kindBoolean);
+    const domain = numeric(kind);
+    return domain !== null && numberIn(new SourceText(value.value, 0), domain) !== null;
+}
+
+function has(types: Types, type: TypeId, value: AllowedValue): boolean {
+    if (!types.kind(type).same(kindUnion)) return fits(types.kind(type), value);
     for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
-        if (types.kind(types.alternative(type, arm)).same(kind)) return true;
+        if (fits(types.kind(types.alternative(type, arm)), value)) return true;
     }
     return false;
 }
@@ -192,9 +182,9 @@ class Input implements ImplicitlyCopyable {
     }
 
     // The type of a receiver is its class, and no statement asks for it.
-    has(types: Types, kind: Kind): boolean {
+    has(types: Types, value: AllowedValue): boolean {
         const position = this.position;
-        return position !== null && has(types, types.parameterType(this.signature, position), kind);
+        return position !== null && has(types, types.parameterType(this.signature, position), value);
     }
 
     counts(types: Types): boolean {
@@ -225,7 +215,9 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const lent = access.mutable() || (!access.owned() && !input.plain);
     if (stated.escapes === null ? lent || out : stated.escapes !== out) return false;
     if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !input.counts(types)) return false;
-    if ((stated.texts && !input.has(types, kindString)) || (stated.truths && !input.has(types, kindBoolean))) return false;
+    for (let i: uint32 = 0; i < rowCount(stated.values); i += 1) {
+        if (!input.has(types, rowAt(stated.values, i))) return false;
+    }
     const calls = stated.calls;
     const accepts = stated.accepts;
     if (input.position === null) return calls === null && accepts === null;
@@ -315,7 +307,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         return null;
     }
     let rules = createList<ParameterRule>();
-    let unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
+    const unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
         : null;
     let valid = true;
     const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
@@ -335,8 +327,6 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
         }
-        // It can be called, but every argument is refused, so that no program relies on it.
-        if (stated.numbers) unsupported = unsupported ?? "a list of allowed numbers is not supported yet";
         appendRow(rules, rule(input, move(stated)));
     }
     const places = placeRules(item, reports, site);

@@ -10,7 +10,7 @@ import { Family } from "../../names/declarations/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
-import { AllowedText, AllowedTruth, type Condition, Residual } from "../../source/facts.js";
+import { AllowedText, AllowedTruth, type AllowedValue, type Condition, Residual } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Arrow, Call, Construct } from "../../syntax/nodes/expression.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
@@ -18,6 +18,10 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { numeric } from "../../types/domains/domains.js";
 import { isMinimum } from "../../types/builtins/faults.js";
+import { SourceText } from "../../platform/text.js";
+import { Calculation } from "../../types/domains/arithmetic.js";
+import { numberIn } from "../../types/domains/numbers.js";
+import type { Value } from "../rows/known.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import { Invocation } from "./calls.js";
@@ -124,14 +128,23 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
     return rules.limited() ? Finding.plain(issueEXTERNAL03, site, bindings.syntax().span(name)) : null;
 }
 
-// Whether the argument is a constant of the list.
+// The same comparison decides a declared input and rules out an omitted overload.
+export function allows(allowed: AllowedValue | null, value: Value): boolean {
+    if (allowed === null || value === null) return false;
+    if (is<AllowedText>(allowed)) return is<string>(value) && value === allowed.text;
+    if (!is<Scalar>(value)) return false;
+    if (is<AllowedTruth>(allowed)) return value.booleanValue() === allowed.value;
+    const domain = numeric(value.kind);
+    if (domain === null) return false;
+    const bits = numberIn(new SourceText(allowed.value, 0), domain);
+    let arithmetic = new Calculation();
+    return bits !== null && arithmetic.equal(value.bits, bits, domain);
+}
+
 function listed(rows: TypedRows, rule: ParameterRule, id: ExpressionId): boolean {
     const value = rows.known.constant(rows.expressions, id);
     for (let slot: uint32 = 0; slot < rule.valueCount(); slot += 1) {
-        const allowed = rule.value(slot);
-        if (is<AllowedText>(allowed) && is<string>(value) && value === allowed.text) return true;
-        const truth = is<Scalar>(value) ? value.booleanValue() : null;
-        if (is<AllowedTruth>(allowed) && truth !== null && truth === allowed.value) return true;
+        if (allows(rule.value(slot), value)) return true;
     }
     return false;
 }

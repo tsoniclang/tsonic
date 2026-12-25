@@ -125,7 +125,26 @@ export class Answer {
 export function allow(project: mut<SourceProject>, id: string, position: uint32, value: Constant): void {
     if (is<string>(value)) stateText(project, id, position, value);
     else if (is<boolean>(value)) stateTruth(project, id, position, value);
-    else stateNumber(project, id, position, value);
+    else stateNumber(project, id, position, decimal(value));
+}
+
+// The target already has a floating value. Its shortest spelling can have an exponent.
+function decimal(value: float64): string {
+    const sign = value < 0.0 ? "-" : "";
+    const magnitude = value < 0.0 ? -value : value;
+    const parts = `${magnitude}`.split("e");
+    if (parts.count === 1) return sign + parts[0];
+    const exponent = int32.parse(parts[1]);
+    if (exponent === null) throw new Error("Invalid exponent in the text of a number");
+    const digits = parts[0].split(".").join("");
+    let zeros = "";
+    if (exponent < 0) {
+        for (let i: int32 = -1; i > exponent; i -= 1) zeros += "0";
+        return sign + "0." + zeros + digits;
+    }
+    // Positive exponents start at 21, beyond the last significant digit of a float64.
+    for (let i = int32(digits.characterCount); i <= exponent; i += 1) zeros += "0";
+    return sign + digits + zeros;
 }
 
 // What is known of one input in one omission.

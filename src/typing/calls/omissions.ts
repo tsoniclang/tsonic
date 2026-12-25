@@ -9,10 +9,10 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration } from "../../names/declarations/declaration.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { AliasHeader } from "../../signatures/types/publication.js";
-import { AllowedNumber, AllowedText, AllowedTruth } from "../../source/facts.js";
 import { type InputForm, inputFunction, inputList, inputNull, inputNumber, inputObject, inputText, inputTruth, type Omission,
     type OmittedInput } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindIndex, kindNever, kindString, kindUnion, kindVariable,
     hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -26,6 +26,9 @@ import type { Context } from "../context/context.js";
 import { Choice, type ExpressionId, type TypedExpression, Undecided } from "../rows/expressions.js";
 import { converts } from "../inference/interfaces.js";
 import type { LeftOut } from "../inference/overloads.js";
+import { allows } from "./externals.js";
+import type { Value } from "../rows/known.js";
+import { fitNumber } from "../values/literals.js";
 import type { Solution } from "./solutions.js";
 
 // Null for a type that can still be everything.
@@ -111,20 +114,23 @@ class Question {
         return false;
     }
 
-    // A known value that is not in the list of the input.
-    excludes(rows: TypedRows, id: ExpressionId): boolean {
-        if (this.input.valueCount() === 0) return false;
-        const value = rows.known.constant(rows.expressions, id);
-        if (value === null) return false;
-        const truth = is<Scalar>(value) ? value.booleanValue() : null;
+    // A value not yet known cannot rule out an omitted input.
+    excludes(value: Value): boolean {
+        if (this.input.valueCount() === 0 || value === null) return false;
         for (let slot: uint32 = 0; slot < this.input.valueCount(); slot += 1) {
-            const allowed = this.input.value(slot);
-            if (is<AllowedText>(allowed) && is<string>(value) && value === allowed.text) return false;
-            if (is<AllowedTruth>(allowed) && truth !== null && truth === allowed.value) return false;
-            // Numbers are not compared yet, so any number could be this one.
-            if (is<AllowedNumber>(allowed) && !is<string>(value) && truth === null) return false;
+            if (allows(this.input.value(slot), value)) return false;
         }
         return true;
+    }
+
+    // A literal awaiting its parameter has no type until tried against the omitted signature.
+    literal(context: Context, site: NodeId, reports: mut<Reports>): boolean {
+        const type = this.type;
+        if (type === null || this.input.valueCount() === 0) return true;
+        const mark = reports.beginTrial();
+        const fitted = fitNumber(context.bindings.syntax(), context.headers.types(), site, type, reports);
+        reports.discardTrial(mark);
+        return !is<Scalar>(fitted) || !this.excludes(fitted);
     }
 }
 
@@ -152,9 +158,11 @@ function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, posi
         if (listed !== null) {
             if (!question.lists(context, rows, inputs.array(listed), reports)) return false;
         } else if (value === null) {
-            const kind = inputs.number(place) === null ? inputFunction : inputNumber;
+            const number = inputs.number(place);
+            const kind = number === null ? inputFunction : inputNumber;
             if (!question.waiting(context.headers.types(), kind)) return false;
-        } else if (question.excludes(rows, value) || !question.takes(context, rows, value, reports)) return false;
+            if (number !== null && !question.literal(context, inputs.invocation.argument(context.bindings, place), reports)) return false;
+        } else if (question.excludes(rows.known.constant(rows.expressions, value)) || !question.takes(context, rows, value, reports)) return false;
     }
     return true;
 }

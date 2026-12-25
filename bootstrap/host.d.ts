@@ -137,7 +137,7 @@ export function stateCalls(project: SourceProject, id: string, subject: string, 
 export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
 export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
 export function stateText(project: SourceProject, id: string, position: number, value: string): void;
-export function stateNumber(project: SourceProject, id: string, position: number, value: number): void;
+export function stateNumber(project: SourceProject, id: string, position: number, value: string): void;
 export function stateTruth(project: SourceProject, id: string, position: number, value: boolean): void;
 export function checkSource(project: SourceProject): Check;
 export function programModules(program: Program): readonly ModuleRow[];

@@ -130,7 +130,7 @@ IN10 text native.ts
 | `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `release` (of an owner), `identity`, `sendable`, `shareable`. For a type parameter: `takes`. |
 | `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |
 | `stateCalls(project, id, subject, position, how)` | When a function that is passed can be called: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each, or one row `"never"`. The subject is `"input"`, or `"result"` for an input of a function that the operation gives. These are counted from 0 in the order of the declaration. |
-| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. Without such a row it can have every value. |
+| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. For `stateNumber`, pass decimal text such as `"-9223372036854775808"` or `"0.125"`. Use no plus sign, leading zeros on a longer integer part or exponent. Without such a row the input can have every value. |
 
 `subject` is `"whole"`, `"receiver"`, `"input"` or `"type"`, and `position` is the number of the input or of the type parameter, or 0. What a class contains stands in its text as private fields. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
 

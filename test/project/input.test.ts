@@ -235,7 +235,7 @@ test("each statement has a known name and value, and belongs to its subject", ()
         ...["any", "program"].map(place => (project: SourceProject) => { stateThread(project, "a", place, 0); }),
         project => { stateThread(project, "a", "input", 1); },
         project => { stateText(project, "a", 0, "x"); stateText(project, "a", 0, "y"); },
-        project => { stateNumber(project, "a", 0, 1); stateNumber(project, "a", 0, 2); },
+        project => { stateNumber(project, "a", 0, "1"); stateNumber(project, "a", 0, "2"); },
         project => { stateTruth(project, "a", 0, true); stateTruth(project, "a", 0, false); },
     ];
     for (const state of good) assert.equal(accept(named(state)).count(), 1);

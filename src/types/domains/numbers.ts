@@ -1,10 +1,13 @@
+import { numberEnd } from "../../base/text/digits.js";
+import type { SourceText } from "../../platform/text.js";
+import { floating } from "./domains.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
     domainUInt64, domainUInt8, type NumericDomain } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, type uint32 } from "../../platform/core.js";
 import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWide, subtractWide,
     type Wide, wideBits, wideLength, wideWord } from "../../platform/wide.js";
-import type { Literal } from "./literals.js";
+import { Literal, readLiteral } from "./literals.js";
 
 export function widthOf(domain: NumericDomain): uint32 {
     if (domain.same(domainInt8) || domain.same(domainUInt8)) return 8;
@@ -73,4 +76,17 @@ export function encodeLiteral(value: Literal, negative: boolean, domain: Numeric
         return wideBits(subtractWide(shiftLeftWide(wideWord(1), width), value.numerator));
     }
     return compareWide(value.numerator, limit) < 0 ? wideBits(value.numerator) : null;
+}
+
+// The number that the whole text means, or null.
+export function numberIn(source: SourceText, domain: NumericDomain): NumericBits | null {
+    const negative = source.hasScalar(0, 0x2d);
+    let begin: uint32 = negative || source.hasScalar(0, 0x2b) ? 1 : 0;
+    const real = floating(domain);
+    const end = numberEnd(source, begin, real, real);
+    if (end === null || end !== source.length) return null;
+    // A zero in front of other digits would name another base.
+    while (!real && begin + 1 < end && source.hasScalar(begin, 0x30)) begin += 1;
+    let value = new Literal(real);
+    return readLiteral(value, source, begin, end) ? encodeLiteral(value, negative, domain) : null;
 }
