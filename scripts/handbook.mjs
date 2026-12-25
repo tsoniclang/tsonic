@@ -40,7 +40,7 @@ function attributes(info) {
     const match = /^(ts|js|json|sh)\s+\{(.*)\}$/.exec(info);
     if (!match) throw new Error("Expected attributes in braces");
     const kind = match[1];
-    let rest = match[2].trim();
+    let rest = match[2].trim().replace(/\\([!-/:-@[-\x60{-~])/g, "$1");
     while (rest) {
         const attr = /^(file|project|call|gives|throws|refused|result|entry|prints)=(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
         if (!attr || Object.hasOwn(result, attr[1])) throw new Error("Invalid or repeated attribute at " + rest);

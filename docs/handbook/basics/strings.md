@@ -8,7 +8,7 @@ spec: ["LANGUAGE.md", "VALUES.md", "lld/18-text-and-maps.md"]
 
 Single and double quotes give the same type. Choose the pair that makes the contents easy to read. A space inside the quotes is part of the text.
 
-```ts {file="door.ts" call="notice()" gives='"Our tour begins at \"Pier 3\"."'}
+```ts {file="door.ts" call="notice()" gives='"Our tour begins at \\"Pier 3\\"."'}
 export function notice(): string {
     const first = "Our tour";
     const last = ' begins at "Pier 3".';
@@ -18,7 +18,7 @@ export function notice(): string {
 
 Use a backslash for a quote inside the same kind of quotes. Write `\\` for a backslash, `\n` for a new line and `\t` for a tab. A Unicode escape gives a character by its number.
 
-```ts {file="gate.ts" call="gate()" gives='"Gate\t\"C\"\n→ C:\\Trips"'}
+```ts {file="gate.ts" call="gate()" gives='"Gate\t\\"C\\"\n→ C:\\\\Trips"'}
 export function gate(): string {
     return "Gate\t\"C\"\n\u2192 C:\\Trips";
 }

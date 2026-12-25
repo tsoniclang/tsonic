@@ -104,7 +104,7 @@ const read = code<(n: int32) => int32>({
 
 A spreadsheet needs one heading for each field and one cell for each value in the same order. The [record description](fields.md) supplies both. The compiler builds the header and chooses how to write each field. The program supplies the actual data.
 
-```ts {file="csv.ts" call='stock()' gives='"count,name,open\r\n12,\"Tea, black\",true"'}
+```ts {file="csv.ts" call='stock()' gives='"count,name,open\r\n12,\\"Tea, black\\",true"'}
 type Source = { text: string, types: TypeReference[] };
 
 function cell(text: string): string {
