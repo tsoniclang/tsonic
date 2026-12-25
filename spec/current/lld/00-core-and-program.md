@@ -470,7 +470,8 @@ An edge without a place comes from an operation that names no place. It is `same
 | `Widen` of a loan | the loan | the slot with the result | `same` |
 | `Copy`, `Move`, `Write` of a loan | the slot or the field with the loan | the next one | `same` |
 | `ClosureBuild` | what is captured by loan | the capture | `same` |
-| `InterfaceBuild` with a loan | the loan | `view` | `same` |
+| `InterfaceBuild` with a loan | the loan | the slot with the result | `same` |
+| `InterfaceBuild` with a loan | the slot with the result | `view` | `same` |
 | a function that is a value; a class behind an interface | its inputs and its result | those of the type or of the interface | `same`, in both directions |
 | a class behind an interface | `view` | the receiver of each function | `same` |
 | `lock` | the mutex | `guard` | `same` |
@@ -481,6 +482,10 @@ An edge without a place comes from an operation that names no place. It is `same
 | a release | `released` of the whole | `released` of a field, of the elements, of an arm or of the content | a part |
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
 | a release of a value of an interface | `released` of the interface | `released` of the class | a part |
+
+A call through an interface can reach an implementation from outside. When there is no delivery in the program, its member inputs and result use `outside`. With a delivery, a missing member is an internal error. If `Outside.gives` also holds for the interface, a loan passed as an argument can go to both destinations and a borrowed result has both sources. The receiver is the object of the interface value.
+
+For each operation, check the edges just added for its own result slot or slots, including both halves of a split. Each loan result must have an incoming edge from this operation or start directly at a constant or an absent value. `Pin` only holds a place stable. An earlier edge to the same slot cannot satisfy this check. A missing edge is an internal compiler error. Inputs, fields, interface views and the shared result node of a body are outside this check.
 
 The scan names every operation. An operation without a loan edge has one of these reasons.
 
@@ -495,7 +500,7 @@ The scan names every operation. An operation without a loan edge has one of thes
 | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start` | Control carries no loan. Each nested operation is scanned separately. The write to a result slot already reaches the result of its body. |
 | `Await`, `Yield`, `Advance` | The task result and sequence items are owners. Loans inside them keep their own nodes as for other owners. Suspension and handover are checked by the verifier. |
 
-`InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. So each `InterfaceBuild` makes either an edge that is `same` or this mark. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
+`InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. A borrowed object reaches the view through the result slot of its own `InterfaceBuild` so the origin of that slot is available to later operations. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
 
 `crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
 
