@@ -35,6 +35,9 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/generated/forms/bodies.mjs` | statements for four forms of a function | |
 | `test/cases/generated/forms/programs.mjs` | four compilations for each seed and the comparison between them | |
 | `test/cases/generated/forms/values.mjs` | types, values and the release trace for the four forms | |
+| `test/cases/evidence/definitions.mjs` | the unions and labels of the compiler and the generated tests of their alternatives | observations |
+| `test/cases/evidence/reached.tsonic.ts` | the operations, exits, conversions, statements and value types of the invoked bodies | which alternatives are required |
+| `test/cases/evidence/check.mjs` | the exact set of called cases, comparison with the definitions and controls against false marks | executing the calls |
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
@@ -149,11 +152,17 @@ The following checks are independent. An accepted source by itself proves that t
 
    The map `applicationRules` in `test/applications/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
 2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test.
-3. **Target code.** Each backend accounts for the executable lines and branches of its emitter and runtime as specified in its test design. A missing observation requires a program, removal of unused code, or an exact reason why only a compiler defect can reach that point. The check is per omission. There is no percentage threshold.
+3. **Executable code.** Account for the executable lines and branches of the shared compiler and of each backend's emitter and runtime. A missing observation requires a program, removal of unused code, or an exact reason why only a compiler defect can reach that point. The check is per omission. There is no percentage threshold.
 
 A rule whose result cannot be observed by running a program uses the optional string `noRuntime` on the rule. It is one sentence explaining why the result exists only during compilation. A platform limitation, the cost of a test or a missing adapter is not a reason. Reject empty reasons and reasons on rules with no accepted cases or with runtime evidence. The same rule can have both accepted and refused cases.
 
 A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify each check by removing the only observation of a rule, adding an unexercised form and introducing an unused runtime function, respectively.
+
+**Counting the forms of a call.** After all answers agree, the backend gives the shared check the names of the cases it ran. Require exactly the cases with calls. Compile the same sources with the test client and select only the names actually called in the first root. For each entry take the bodies of `Callers.invoked` ([part 24](24-native-targets.md#2-who-reaches-what)). This measures static reach from real calls. It does not say which branch a particular argument took. The executable code check is separate.
+
+Read the operations of the root block in written order, the exit of each leave and the rule of each conversion. Follow slots, places, the result and their constituent types and fields. For written statements take the source body of the reached instance or closure in the syntax of the same project. Skip nested arrows until they are reached themselves. Text made during checking has no written statement in those input modules and gets no mark for one. Its reached operations count as usual.
+
+Derive the alternatives of `Operation`, `Statement`, `Exit`, `Type`, the `Kind` values and the `ConversionRule` labels from their definitions. `OpenCompute` ends at instantiation and `Quoted` at evaluation (part 0). Neither belongs in a published body. The open and type-level shapes `Variable`, `SelfType`, `Application`, `Wildcard`, `ConstructorType` and `StaticValue` and their kinds are not runtime value types. In particular, a static argument inside a type does not become a second value of the program. Check that every such distinction still points to a real alternative, and that a new alternative fails without a witness.
 
 ### Declarations used by a library client
 
@@ -503,12 +512,14 @@ The runner compares the returned values, any failure, and every record in order.
 
 The cases compare what the language says about small programs. A second command compares two compilers on whole projects: 0.2.0, and a compiler with the present interface and a backend. It also measures them. It is used until no comparison with 0.2.0 is needed.
 
+Both the comparison and the separate measurement of the compiler read their inputs through the same catalog. A project can supply the form of its sources and bindings that 0.2.0 requires. The catalog returns it for the released compiler. Without such a form, it returns the ordinary project if 0.2.0 can read it and no reference otherwise. The present compiler always gets the ordinary project.
+
 ### Files
 
 | File in `test/comparisons` | Owns | Excludes |
 | --- | --- | --- |
 | `run.mjs` | the command and its arguments | |
-| `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
+| `catalog.mjs` | the groups of projects, choosing by name and compiler | the contents of a project |
 | `cases.mjs`, `recorded.mjs`, `samples.mjs`, `compilers.mjs` | the projects of one group | compiling |
 | `shapes.mjs` | programs that are written in any size | |
 | `variants.mjs` | changes to source positions, byte budgets and module order | new outcomes inferred from a run |
