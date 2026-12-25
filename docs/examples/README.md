@@ -25,4 +25,4 @@ tick lends pixel.red to advance
 
 The last line says that `tick` lends the field `pixel.red` to `advance`, which can change it. [Frontend API](../guide/frontend.md) describes the functions used here.
 
-[Calling Tsonic from JavaScript](../handbook/libraries/embedding.md) shows how a program for Node uses compiled functions.
+[Calling Tsonic from JavaScript](../handbook/modules/embedding.md) shows how a program for Node uses compiled functions.

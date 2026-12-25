@@ -7,9 +7,11 @@ Start with a small program and work through the groups in order, or choose a cha
 ### Getting started
 
 - [Overview](start/overview.md)
-- [Installing and running](start/install.md)
+- [Install Tsonic and run a program](start/install.md)
+- [Call a first library from JavaScript](start/first-library.md)
+- [Read a compiler error](start/diagnostics.md)
 - [Tsonic for TypeScript programmers](start/from-typescript.md)
-- [Everything Tsonic leaves out](start/restrictions.md)
+- [Forms left out and what to write instead](start/restrictions.md)
 
 ### Basics
 
@@ -162,9 +164,16 @@ Start with a small program and work through the groups in order, or choose a cha
 - [A file for one target](modules/targets.md)
 - [Calling Tsonic from JavaScript](modules/embedding.md)
 
+### Command line
+
+- [Starting a package with new](command-line/new.md)
+- [Checking a package](command-line/check.md)
+- [Building and running a program](command-line/build.md)
+- [Reading a compiler limit report](command-line/limits.md)
+
 ### Reference
 
 - [List of types](reference/types.md)
-- [Names of the language](reference/library.md)
 - [Compiler errors](reference/errors.md)
 - [Targets](reference/targets.md)
+- [Names of the language](reference/library.md)
