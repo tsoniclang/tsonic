@@ -15,6 +15,9 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/judge.mjs` | one case with one compiler: agrees, differs | |
+| `test/cases/generated/random.mjs` | the repeatable sequence of choices for release trees and output trees | the shape of a tree |
+| `test/cases/generated/releases.mjs` | the nested owners, their expected order of release and the last error | |
+| `test/cases/generated/chains.mjs` | long chains of owners and generated trees with their expected results | |
 | `test/cases/generated/run.mjs` | check generated sources, schedule batches and compare their outcomes | emission and platform settings |
 | `test/cases/generated/forms/bodies.mjs` | statements for four forms of a function | |
 | `test/cases/generated/forms/programs.mjs` | four compilations for each seed and the comparison between them | |
@@ -78,6 +81,8 @@ The runner of `test/cases/generated` uses the same checking, emission and execut
 Each set sends its prepared programs to `runBatch` in the same runner as the corpus. The runner matches pending names against actual refusals of the target and delivers each call's answer once. Checking and selection of generated sources precede this step. The comparison uses the model or the other members of the group. A missing member cannot make its siblings appear equal.
 
 The four forms of a generic function are the generic and written versions, each with and without guards. Each accepted form must give the same trace with no live owners at the end. The forms of seed seven instead require `CLOSE01` for suspension during close. Each seed is a separate group.
+
+Releases are compared with an order calculated from the construction of the value. Each step appends its number to a running hash, including the steps after a failure. The last failure is the one the caller sees. For nested values include clearing, removing, replacing and dropping. For long chains take both field orders for each of nine ways to own another node. Each chain runs once without errors and once with two. Each tree seed makes six trees with a mixture of fields. The full samples require multiple failures in more than fifty nested programs and more than forty trees.
 
 The files by subject are:
 
