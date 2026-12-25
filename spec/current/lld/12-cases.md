@@ -253,7 +253,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `code` | `bounds.json`, `closed-inputs.json`, `effects.json`, `findings.json`, `later-values.json`, `quote-contexts.json`, `quotes.json`, `reached.json`, `refused.json`, `requests.json`, `rounds.json`, `text-positions.json`, `text-values.json`, `texts.json`, `wrong-texts.json` |
 | `interfaces` | `bound-arguments.json`, `bounds.json`, `choices-by-arm.json`, `choices.json`, `computed-objects.json`, `indexed.json`, `interface-duties.json`, `interfaces.json`, `mutable-place.json`, `selected-slot.json`, `through-values.json`, `values.json` |
 | `limits` | `budgets.json`, `instances.json` |
-| `lists` | `elements.json`, `evaluation.json`, `exchange.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
+| `lists` | `elements.json`, `evaluation.json`, `exchange.json`, `extension.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
 | `loops` | `do.json`, `evaluation.json`, `form.json`, `indexed.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `values.json` |
 | `maps` | `evaluation.json`, `generic.json`, `get-loans.json`, `loans.json`, `loops.json`, `operations.json`, `release.json`, `types.json` |
 | `patterns` | `literals.json`, `members.json`, `results.json`, `splits-and-groups.json` |
