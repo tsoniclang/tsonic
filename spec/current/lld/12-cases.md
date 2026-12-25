@@ -172,6 +172,10 @@ For positions compare two offsets of the same text. The result for a comparison 
 
 A generator star, a type argument of a construction and the part of an arrow after a typed parameter can precede a lexical error. A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
 
+Check which constants a test or a count needs, including an inferred result in a drop hook and a computed body whose parameter reads an extent. Compare the exported arrays of two forms when zero entries occur explicitly or by construction. A private class can lack a counterpart. The header of a common form selects only the names that it needs from a description.
+
+For results that borrow, check the valid and incomplete bodies separately. A missing field or result retains its own finding when a loan has no matching place. Cover function fields of different types and positions that share a cell below a container, and check that a call that always fails does not install a loan in an unrelated place.
+
 Compare unresolved names with names of the wrong kind in static arguments and array extents. Include class, interface and function arguments, labels of a switch and an operand of `comptime`. Test which name receives the finding when a re-export or ambient module is incomplete. A finding in the source file can be the only one.
 
 Compare a sign after a complete expression with the same sign after a local annotation and a field name. Check the single lexical finding of an unfinished comment at each transition of the header of a computed arrow and at its end, at the place of `code` and inside the text. Compare a missing entry with null before checking the old value in a map.
@@ -241,7 +245,7 @@ A group with several modules has a folder for each. Paths below are relative to 
 | `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
 | `constants/failure` | `cleanup-in-constants.json`, `cleanup-requests.json`, `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
 | `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
-| `constants/requests` | `advice.json`, `comptime.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
+| `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
 | `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
 | `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `open-releases.json`, `order.json`, `tasks.json` |
@@ -260,11 +264,11 @@ A group with several modules has a folder for each. Paths below are relative to 
 | `generics/static` | `arguments.json`, `domains.json`, `extremes.json`, `imports.json`, `local-pattern-inputs.json`, `patterns.json`, `signatures.json` |
 | `loans/access` | `advice.json`, `argument-order.json`, `begun-loans.json`, `broken-writes.json`, `changed-fields.json`, `compound.json`, `exclusive-access.json`, `filled-fields.json`, `permission.json`, `read-before-change.json` |
 | `loans/choices` | `absent-arms.json`, `chosen-inputs.json`, `constant-choices.json`, `null-loans.json` |
-| `loans/origins` | `caller-storage.json`, `copied-inputs.json`, `exits.json`, `held-inputs.json`, `kept-inputs.json`, `loan-lifetimes.json`, `loan-sources.json`, `location-contracts.json`, `open-types.json`, `places.json`, `results.json`, `self-containing.json`, `waiting-loans.json` |
+| `loans/origins` | `caller-storage.json`, `copied-inputs.json`, `exits.json`, `held-inputs.json`, `kept-inputs.json`, `loan-lifetimes.json`, `loan-sources.json`, `location-contracts.json`, `open-types.json`, `places.json`, `remaining-places.json`, `results.json`, `self-containing.json`, `waiting-loans.json` |
 | `modules/callbacks` | `given-functions.json`, `given-results.json`, `inputs.json`, `positions.json`, `returned-functions.json` |
 | `modules/classes` | `arguments.json`, `class-heads.json`, `classes.json`, `conditions.json`, `interfaces.json`, `loans.json`, `owners.json`, `results.json` |
 | `modules/descriptions` | `applied-externals.json`, `contracts.json`, `described-inputs.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |
-| `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json` |
+| `modules/forms` | `classes.json`, `constant-forms.json`, `declarations.json`, `declared.json`, `imports.json`, `signatures.json`, `target-declarations.json`, `types.json`, `values.json` |
 | `modules/names` | `aliases.json`, `all-names.json`, `binding.json`, `block-scopes.json`, `double-names.json`, `forwarded-exports.json`, `language-names.json`, `locals.json`, `missing-names.json`, `namespaces.json`, `resolution.json` |
 | `modules/projects` | `bindings.json`, `entries.json`, `files.json`, `inputs.json`, `modules.json`, `packages.json`, `partial.json`, `reader.json`, `settings.json`, `structure.json` |
 | `numbers/conversions` | `16-bits.json`, `32-bits.json`, `64-bits.json`, `8-bits.json`, `destination-interval.json`, `domains.json`, `floats.json` |
