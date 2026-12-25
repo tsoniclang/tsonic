@@ -31,6 +31,24 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-shared-owner-through-both-callbacks",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Item = Shared<P>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Shared<P>(new P(7));",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result.value.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -65,6 +83,27 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-weak-handle-through-both-callbacks",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Item = Weak<P>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const owner = new Shared<P>(new P(7));",
+            "    const input: Item = owner.weak();",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    const live = result.upgrade();",
+            "    if (live === null) return 0;",
+            "    return live.value.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -99,6 +138,23 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-counter-through-both-callbacks",
+          "source": [
+            "type Item = Atomic<int32>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Atomic<int32>(7);",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -133,6 +189,24 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-mutex-through-both-callbacks",
+          "source": [
+            "type Item = Mutex<int32>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Mutex<int32>(7);",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    using held = result.lock();",
+            "    return held.value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -167,6 +241,24 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-task-through-both-callbacks",
+          "source": [
+            "async function seven(): Task<int32> { return 7; }",
+            "type Item = Task<int32>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export async function run(): Task<int32> {",
+            "    const input: Item = seven();",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return await move(result);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -201,6 +293,25 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-sequence-through-both-callbacks",
+          "source": [
+            "function* one(): Sequence<int32> { yield 7; }",
+            "type Item = Sequence<int32>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = one();",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    for (const n of move(result)) return n;",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -235,6 +346,23 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-failure-through-both-callbacks",
+          "source": [
+            "type Item = Error;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Error(\"seven\");",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result.message === \"seven\" ? 7 : 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -269,6 +397,25 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-nullable-owner-through-both-callbacks",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Item = Shared<P>|null;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Shared<P>(new P(7));",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    if (result === null) return 0;",
+            "    return result.value.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -303,6 +450,24 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-pair-of-owners-through-both-callbacks",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Item = Shared<P>[2];",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = [new Shared<P>(new P(2)), new Shared<P>(new P(5))];",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result[0].value.n + result[1].value.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -337,6 +502,25 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-boxed-owner-through-both-callbacks",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
+            "type Item = Box<Shared<P>>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Box<Shared<P>>(new Shared<P>(new P(7)));",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return result.item.value.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -371,6 +555,26 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-locked-view-through-both-callbacks",
+          "source": [
+            "const seed: int8 = 7;",
+            "class View { n: borrow<int8, x>; constructor(x: int8) { this.n = x; } }",
+            "type Item = Mutex<View>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Mutex<View>(new View(seed));",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    using held = result.lock();",
+            "    return int32(held.value.n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -405,6 +609,25 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-shared-view-through-both-callbacks",
+          "source": [
+            "const seed: int8 = 7;",
+            "class View { n: borrow<int8, x>; constructor(x: int8) { this.n = x; } }",
+            "type Item = Shared<View>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = new Shared<View>(new View(seed));",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    return int32(result.value.n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -439,6 +662,28 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-weak-view-through-both-callbacks",
+          "source": [
+            "const seed: int8 = 7;",
+            "class View { n: borrow<int8, x>; constructor(x: int8) { this.n = x; } }",
+            "type Item = Weak<View>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const owner = new Shared<View>(new View(seed));",
+            "    const input: Item = owner.weak();",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    const live = result.upgrade();",
+            "    if (live === null) return 0;",
+            "    return int32(live.value.n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -473,6 +718,27 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-task-of-a-view-through-both-callbacks",
+          "source": [
+            "const seed: int8 = 7;",
+            "class View { n: borrow<int8, x>; constructor(x: int8) { this.n = x; } }",
+            "async function read(): Task<View> { return new View(seed); }",
+            "type Item = Task<View>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export async function run(): Task<int32> {",
+            "    const input: Item = read();",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    const value = await move(result);",
+            "    return int32(value.n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -507,6 +773,27 @@
             "        export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "pass-a-sequence-of-views-through-both-callbacks",
+          "source": [
+            "const seed: int8 = 7;",
+            "class View { n: borrow<int8, x>; constructor(x: int8) { this.n = x; } }",
+            "function* one(): Sequence<View> { yield new View(seed); }",
+            "type Item = Sequence<View>;",
+            "function apply<T>(f: (x: owned<T>) => T, value: owned<T>): origins<T, value> { return f(move(value)); }",
+            "function identity(x: owned<Item>): Item { return move(x); }",
+            "export function run(): int32 {",
+            "    const input: Item = one();",
+            "    const first = apply<Item>(identity, move(input));",
+            "    const result = apply<Item>((x) => move(x), move(first));",
+            "    for (const value of move(result)) return int32(value.n);",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     }

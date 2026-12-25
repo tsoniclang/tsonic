@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "closures/callback-storage-substitutions:pass-a-counter-through-both-callbacks",
         "concurrency/traversal:observe-each-part-of-the-library",
         "concurrency/atomic-domains:atomics-through-parameters",
         "concurrency/atomic-domains:constructed-atomic-values",
@@ -124,12 +125,21 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["The operation needs a mutex at run time.", [
+        "closures/callback-storage-substitutions:pass-a-mutex-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-locked-view-through-both-callbacks",
         "concurrency/guards:guard-released-on-return",
         "concurrency/guards:narrow-a-locked-payload",
         "concurrency/storage-operands:read-and-change-guarded-calls",
         "concurrency/suspension:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "closures/callback-storage-substitutions:pass-a-shared-owner-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-weak-handle-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-nullable-owner-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-pair-of-owners-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-boxed-owner-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-shared-view-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-weak-view-through-both-callbacks",
         "concurrency/guards:upgrade-from-shared-storage",
         "concurrency/locks:weak-after-last-owner",
         "concurrency/threads:read-and-copy-the-same-shared-owner",
@@ -138,6 +148,8 @@ const left = [
         "ownership/recursive-holders:two-types-and-a-weak-handle",
     ]],
     ["A generator runs only at run time.", [
+        "closures/callback-storage-substitutions:pass-a-sequence-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-sequence-of-views-through-both-callbacks",
         "concurrency/threads:sequence-starts-on-demand",
         "concurrency/waiting-sequences:yield-at-the-width-of-the-item",
         "concurrency/async-generator-items:a-plain-sequence-can-hold-it",
@@ -158,6 +170,8 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "closures/callback-storage-substitutions:pass-a-task-through-both-callbacks",
+        "closures/callback-storage-substitutions:pass-a-task-of-a-view-through-both-callbacks",
         "concurrency/waiting-loans:use-a-borrowed-input-in-the-prefix",
         "concurrency/waiting-loans:end-a-loan-before-either-continuation",
         "concurrency/waiting-loans:closing-the-generator-finishes-synchronously",
