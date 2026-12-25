@@ -45,7 +45,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/order/order | Stable index merge, ties retain input order | moving input rows |
 | base/text/units | An offset of a text in units of the platform as one in units of UTF-16: `Units(text)` for many places of a text. `toOutside` and `toInside` for one place, in both directions | widths of a character, lines |
 | base/order/range | Check a slice without overflowing its end | allocation |
-| base/text/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
+| base/text/digits | Digit and radix recognition, decimal syntax and the decimal text of a number | choosing a numeric type |
 | base/order/stack | Mutable access to the last element | owning the stack |
 | source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; the text of each module, also after its unit was taken, which modules are for one target only. `Extents`: the places of a pass as the caller sees them | parsing unreachable files |
@@ -230,7 +230,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/relations/relations | Identity, bottom, inclusion, compatible absence and copy requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
 | types/relations/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/domains/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
-| types/domains/numbers | Encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
+| types/domains/numbers | Read decimal text and encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
 | types/domains/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/domains/value | Exact scalar values and their domains | closed constants, which are in `core/storage/constant` because one can be a function; mutable evaluation frames |
 

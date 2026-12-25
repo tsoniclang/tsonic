@@ -27,7 +27,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/lists | the operations of a list, and the release of its elements one by one | releasing one element |
 | evaluate/operations/texts | the operations of a text and a position, and joining | how a number is written |
-| evaluate/operations/digits | a number as text, with the fewest digits, and a number from a text | texts of other values |
+| evaluate/operations/digits | a number as text, with the fewest digits | texts of other values |
 | evaluate/operations/letters | a text in upper or lower case | which letters change |
 | evaluate/operations/letter-rows | which letters change, and what decides about the last `Σ` of a word, for Unicode 17.0. `scripts/letters.mjs` writes this file. | |
 | evaluate/control/call | targets, entering and leaving a frame | |
