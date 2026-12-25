@@ -70,7 +70,7 @@ A stage that needs much more time or memory than in the released compiler has a 
 
 ## 5. Handbook
 
-The handbook describes the entire language, including the forms it shares with TypeScript. `docs/handbook/README.md` alone lists the groups and pages and orders them for the web site. The handbook runner and project comparisons read the pages below the subject folders. Each sample keeps its page path. The same folder limits apply to handbook pages and tests.
+The handbook describes the entire language, including the forms it shares with TypeScript. `docs/handbook/README.md` alone lists the groups and pages and orders them for the web site. The handbook runner reads the pages below the subject folders. Each sample keeps its page path. The same folder limits apply to handbook pages and tests.
 
 A page teaches one feature. It starts with the simplest use, describes the complete rule and shows how it works with other features. A mistake and its correction show what the diagnostic means. Where TypeScript differs, the page explains the difference. YAML front matter gives the `title`, a `description` of one or two sentences and `spec`, a list of paths relative to `spec/current`. The first heading in the body is a section. Aim for 60 to 200 lines and four to ten examples. Split a longer subject. Reference pages can be longer.
 
