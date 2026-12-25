@@ -183,6 +183,7 @@ See [classes](../basics/classes.md) and [variables](../basics/variables.md).
 | `FIELD04` | There is no member with this name. |
 | `FIELD05` | Initialize the field before reading it. |
 | `FIELD06` | The field cannot be changed here. The variable needs `let`, or the input `mut<T>`, and nothing on the way may be read-only. |
+| `FIELD07` | A constructor returns the object it builds. Use a function to choose another object. |
 | `LOCAL01` | This binding may be uninitialized or already consumed. |
 | `LOCAL02` | This name cannot be assigned. A variable that changes needs `let`. |
 | `LOCAL03` | The initializer must produce a value. |

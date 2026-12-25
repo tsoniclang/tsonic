@@ -175,6 +175,58 @@
           "refused": [{ "code": "FIELD05", "at": "p", "start": 161, "end": 162, "related": [{ "at": "p", "start": 116, "end": 117 }] }]
         }
       ]
+    },
+    {
+      "rule": "A constructor always returns the object it builds. An arrow inside it has its own result.",
+      "cases": [
+        {
+          "name": "constructor-return-condition",
+          "library": true,
+          "source": "class C { constructor(n: int32) { if (n === 0) return new C(5); } }",
+          "refused": [{"code": "FIELD07", "at": "new C(5)", "start": 54, "end": 62, "related": []}]
+        },
+        {
+          "name": "constructor-return-try",
+          "library": true,
+          "source": "class C { constructor() { try { return new C(); } finally {} } }",
+          "refused": [{"code": "FIELD07", "at": "new C()", "start": 39, "end": 46, "related": []}]
+        },
+        {
+          "name": "constructor-return-finally",
+          "library": true,
+          "source": "class C { constructor() { try { return; } finally { return new C(); } } }",
+          "refused": [{"code": "FIELD07", "at": "new C()", "start": 59, "end": 66, "related": []}]
+        },
+        {
+          "name": "constructor-return-this",
+          "library": true,
+          "source": "class C { constructor() { return this; } }",
+          "refused": [{"code": "FIELD07", "at": "this", "start": 33, "end": 37, "related": []}]
+        },
+        {
+          "name": "constructor-return-number",
+          "library": true,
+          "source": "class C { constructor() { return 1; } }",
+          "refused": [{"code": "FIELD07", "at": "1", "start": 33, "end": 34, "related": []}]
+        },
+        {
+          "name": "constructor-return-plain",
+          "library": true,
+          "source": [
+            "class C {",
+            "    n: int32;",
+            "    constructor() {",
+            "        const get = (): int32 => { return 3; };",
+            "        this.n = get();",
+            "        try { return; } finally { this.n += 1; }",
+            "    }",
+            "}",
+            "export function run(): int32 { return new C().n; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        }
+      ]
     }
   ]
 }

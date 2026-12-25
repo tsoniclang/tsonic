@@ -1,5 +1,5 @@
 import { IdList } from "../../base/identity/list.js";
-import { issueBODY01, issueBODY02, issueSWITCH03 } from "../../diagnostics/codes.js";
+import { issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -333,6 +333,12 @@ class Checker {
                     result === null ? "Void" : term(context, result), "Void"));
             }
             return new Return(null);
+        }
+        const output = this.output;
+        if (is<BodyResult>(output) && output.constructing) {
+            const site = context.bindings.syntax().span(child.of(node));
+            reports.report(Finding.plain(issueFIELD07, site, null));
+            return null;
         }
         return this.given(context, child.of(node), reports);
     }
