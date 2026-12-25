@@ -20,16 +20,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -42,17 +33,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 220,
-              "end": 227,
-              "related": [
-                {"at":"tied()","start":124,"end":130}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 220, "end": 227, "related": [{"at": "tied()", "start": 124, "end": 130}]}]
         },
         {
           "name": "cleared-list-free",
@@ -71,16 +52,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -112,16 +84,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -134,17 +97,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 267,
-              "end": 274,
-              "related": [
-                {"at":"tied()","start":124,"end":130}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 267, "end": 274, "related": [{"at": "tied()", "start": 124, "end": 130}]}]
         },
         {
           "name": "cleared-functions",
@@ -162,16 +115,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -184,17 +128,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 183,
-              "end": 190,
-              "related": [
-                {"at":"l.clear()","start":133,"end":142}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 183, "end": 190, "related": [{"at": "l.clear()", "start": 133, "end": 142}]}]
         },
         {
           "name": "cleared-numbers",
@@ -212,16 +146,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -290,16 +215,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -313,17 +229,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 175,
-              "end": 182,
-              "related": [
-                {"at":"tied()","start":124,"end":130}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 175, "end": 182, "related": [{"at": "tied()", "start": 124, "end": 130}]}]
         },
         {
           "name": "arrow-free",
@@ -341,16 +247,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -382,16 +279,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -423,16 +311,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -446,17 +325,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 162,
-              "end": 169,
-              "related": [
-                {"at":"apply(tied)","start":110,"end":121}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 162, "end": 169, "related": [{"at": "apply(tied)", "start": 110, "end": 121}]}]
         },
         {
           "name": "library-in-a-variable",
@@ -474,16 +343,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -497,17 +357,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 188,
-              "end": 195,
-              "related": [
-                {"at":"tied()","start":137,"end":143}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 188, "end": 195, "related": [{"at": "tied()", "start": 137, "end": 143}]}]
         },
         {
           "name": "library-in-a-variable-free",
@@ -525,16 +375,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -566,16 +407,7 @@
               ]
             }
           ],
-          "maps": [
-            [
-              "app",
-              "native",
-              [
-                "sys",
-                "native"
-              ]
-            ]
-          ],
+          "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [
             {
               "instance": "sys",
@@ -588,17 +420,7 @@
             }
           ],
           "library": true,
-          "refused": [
-            {
-              "code": "SEND01",
-              "at": "new A()",
-              "start": 166,
-              "end": 173,
-              "related": [
-                {"at":"apply(f)","start":117,"end":125}
-              ]
-            }
-          ]
+          "refused": [{"code": "SEND01", "at": "new A()", "start": 166, "end": 173, "related": [{"at": "apply(f)", "start": 117, "end": 125}]}]
         },
         {
           "name": "a-borrowed-callback-and-its-release",

@@ -34,9 +34,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "make<View>()", "start": 171, "end": 183}
-          ]
+          "refused": [{"code": "LINK10", "at": "make<View>()", "start": 171, "end": 183}]
         },
         {
           "name": "a-loan-in-a-list-that-no-input-gives",
@@ -46,9 +44,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "make<View[]>()", "start": 166, "end": 180}
-          ]
+          "refused": [{"code": "LINK10", "at": "make<View[]>()", "start": 166, "end": 180}]
         },
         {
           "name": "a-loan-is-kept",
@@ -58,9 +54,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "ORIGIN02", "at": "new View(s)", "start": 177, "end": 188, "related": [{"at": "const s = \"a\";", "start": 157, "end": 171}]}
-          ]
+          "refused": [{"code": "ORIGIN02", "at": "new View(s)", "start": 177, "end": 188, "related": [{"at": "const s = \"a\";", "start": 157, "end": 171}]}]
         },
         {
           "name": "a-loan-is-not-kept",
@@ -100,9 +94,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "look<Edit>(x)", "start": 160, "end": 173}
-          ]
+          "refused": [{"code": "LINK10", "at": "look<Edit>(x)", "start": 160, "end": 173}]
         },
         {
           "name": "an-input-for-change-gives-a-loan-for-change",
@@ -132,9 +124,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "part<int32>(1)", "start": 74, "end": 88}
-          ]
+          "refused": [{"code": "LINK10", "at": "part<int32>(1)", "start": 74, "end": 88}]
         },
         {
           "name": "a-field-from-a-loan-in-an-owned-input",
@@ -144,9 +134,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "seen<int32[]>([1])", "start": 82, "end": 100}
-          ]
+          "refused": [{"code": "LINK10", "at": "seen<int32[]>([1])", "start": 82, "end": 100}]
         },
         {
           "name": "a-loan-for-reading-becomes-none-for-change",
@@ -156,9 +144,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "turn<See, Edit>(new See(x))", "start": 233, "end": 260}
-          ]
+          "refused": [{"code": "LINK10", "at": "turn<See, Edit>(new See(x))", "start": 233, "end": 260}]
         },
         {
           "name": "a-loan-for-change-becomes-one-for-reading",
@@ -178,9 +164,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "pair<int32, View>(1)", "start": 178, "end": 198}
-          ]
+          "refused": [{"code": "LINK10", "at": "pair<int32, View>(1)", "start": 178, "end": 198}]
         },
         {
           "name": "written-out-a-loan-for-reading-becomes-none-for-change",
@@ -190,9 +174,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "export declare function turn(x: owned<Se…", "start": 163, "end": 213}
-          ]
+          "refused": [{"code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "export declare function turn(x: owned<Se…", "start": 163, "end": 213}]
         },
         {
           "name": "the-returned-view-reads-its-original",
@@ -247,9 +229,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{"at": "wrap<View>()", "start": 215, "end": 227}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{"at": "wrap<View>()", "start": 215, "end": 227}]}]
         },
         {
           "name": "generic-an-input-for-reading-gives-no-loan-for-change",
@@ -259,9 +239,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "look<T>(x)", "start": 163, "end": 173, "related": [{"at": "wrap<Edit>(x)", "start": 225, "end": 238}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "look<T>(x)", "start": 163, "end": 173, "related": [{"at": "wrap<Edit>(x)", "start": 225, "end": 238}]}]
         },
         {
           "name": "generic-two-steps",
@@ -271,9 +249,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{"at": "twice<View>()", "start": 260, "end": 273}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "make<T>()", "start": 158, "end": 167, "related": [{"at": "twice<View>()", "start": 260, "end": 273}]}]
         },
         {
           "name": "generic-never-applied",
@@ -293,9 +269,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "take<T>(move(x))", "start": 74, "end": 90, "related": [{"at": "wrap<() => void>(() => { })", "start": 124, "end": 151}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "take<T>(move(x))", "start": 74, "end": 90, "related": [{"at": "wrap<() => void>(() => { })", "start": 124, "end": 151}]}]
         },
         {
           "name": "generic-a-function-that-is-never-called",
@@ -319,9 +293,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<T>()", "start": 102, "end": 111, "related": [{"at": "wrap<Owner>()", "start": 153, "end": 166}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<T>()", "start": 102, "end": 111, "related": [{"at": "wrap<Owner>()", "start": 153, "end": 166}]}]
         },
         {
           "name": "generic-in-an-arrow",
@@ -335,9 +307,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<T>()", "start": 164, "end": 173, "related": [{"at": "wrap<Owner>()", "start": 216, "end": 229}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<T>()", "start": 164, "end": 173, "related": [{"at": "wrap<Owner>()", "start": 216, "end": 229}]}]
         },
         {
           "name": "generic-in-a-method-of-a-generic-class",
@@ -351,9 +321,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<T>()", "start": 105, "end": 114, "related": [{"at": "new Box<Owner>().size()", "start": 158, "end": 181}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<T>()", "start": 105, "end": 114, "related": [{"at": "new Box<Owner>().size()", "start": 158, "end": 181}]}]
         },
         {
           "name": "generic-never-although-it-is-stated-to-end",
@@ -363,9 +331,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "make<T>()", "start": 67, "end": 76, "related": [{"at": "wrap<never>()", "start": 111, "end": 124}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "make<T>()", "start": 67, "end": 76, "related": [{"at": "wrap<never>()", "start": 111, "end": 124}]}]
         },
         {
           "name": "generic-a-result-although-it-is-stated-never-to-end",
@@ -375,9 +341,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "make<T>()", "start": 67, "end": 76, "related": [{"at": "wrap<int32>()", "start": 118, "end": 131}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "make<T>()", "start": 67, "end": 76, "related": [{"at": "wrap<int32>()", "start": 118, "end": 131}]}]
         },
         {
           "name": "generic-never-comes",
@@ -461,24 +425,18 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<Point>()", "start": 132, "end": 145}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<Point>()", "start": 132, "end": 145}]
         },
         {
           "name": "library-a-list",
-          "modules": [
-            {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"files\";", "export function run(): int32 { return size<int32[]>(); }"]}
-          ],
+          "modules": [{"instance": "app", "module": "entry.ts", "text": ["import { size } from \"files\";", "export function run(): int32 { return size<int32[]>(); }"]}],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "size", "name": "size", "text": "export declare function size<T>(): int32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<int32[]>()", "start": 68, "end": 83}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<int32[]>()", "start": 68, "end": 83}]
         },
         {
           "name": "library-a-class-in-a-union",
@@ -491,9 +449,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<Point | null>()", "start": 132, "end": 152}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<Point | null>()", "start": 132, "end": 152}]
         },
         {
           "name": "library-a-function-without-a-statement",
@@ -506,9 +462,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "take<() => void>(() => { })", "start": 60, "end": 87}
-          ]
+          "refused": [{"code": "LINK10", "at": "take<() => void>(() => { })", "start": 60, "end": 87}]
         },
         {
           "name": "library-a-function-that-is-never-called",
@@ -534,9 +488,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [
-            {"code": "LINK10", "at": "size<T>()", "start": 129, "end": 138, "related": [{"at": "wrap<Point>()", "start": 180, "end": 193}]}
-          ]
+          "refused": [{"code": "LINK10", "at": "size<T>()", "start": 129, "end": 138, "related": [{"at": "wrap<Point>()", "start": 180, "end": 193}]}]
         },
         {
           "name": "plain-values-of-two-types",
@@ -544,10 +496,7 @@
             {
               "instance": "app",
               "module": "entry.ts",
-              "text": [
-                "import { same } from \"files\";",
-                "export function run(): string { return same<boolean>(true) ? same<string>(\"ok\") : \"wrong\"; }"
-              ]
+              "text": ["import { same } from \"files\";", "export function run(): string { return same<boolean>(true) ? same<string>(\"ok\") : \"wrong\"; }"]
             }
           ],
           "maps": [["app", "files", ["sys", "files"]]],

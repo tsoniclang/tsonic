@@ -32,9 +32,7 @@
             "function f(): void { let r = new R(1); let k = move((): void => { bad(move(r)); r = new R(2); }); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "bad(move(r))", "start": 218, "end": 230, "related": [{ "at": "let r = new R(1);", "start": 173, "end": 190 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "bad(move(r))", "start": 218, "end": 230, "related": [{"at": "let r = new R(1);", "start": 173, "end": 190}]}]
         },
         {
           "name": "capture-whole-after-each-call-4",
@@ -44,9 +42,7 @@
             "function f(): void { let r = new R(1); let k = move((): void => { eat(move(r)); }); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "}", "start": 210, "end": 211, "related": [{ "at": "let r = new R(1);", "start": 151, "end": 168 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "}", "start": 210, "end": 211, "related": [{"at": "let r = new R(1);", "start": 151, "end": 168}]}]
         },
         {
           "name": "capture-whole-after-each-call-5",
@@ -55,9 +51,7 @@
             "function f(): void { let r = new R(1); let k = move((): R => { return move(r); }); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "return move(r);", "start": 157, "end": 172, "related": [{ "at": "let r = new R(1);", "start": 115, "end": 132 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "return move(r);", "start": 157, "end": 172, "related": [{"at": "let r = new R(1);", "start": 115, "end": 132}]}]
         },
         {
           "name": "capture-whole-after-each-call-6",
@@ -117,9 +111,7 @@
             "function f(): void { let r = new R(1); let k = (): void => { eat(move(r)); r = new R(2); }; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "r", "start": 200, "end": 201, "related": [{ "at": "let r = new R(1);", "start": 151, "end": 168 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "r", "start": 200, "end": 201, "related": [{"at": "let r = new R(1);", "start": 151, "end": 168}]}]
         },
         {
           "name": "closure-without-move-cannot-take-2",
@@ -176,20 +168,12 @@
         },
         {
           "name": "this-in-arrow-receiver-around-2",
-          "source": [
-            "class Z { x: int32; constructor() { this.x = 1; } r(): void { let k = (): void => { this.x = 2; }; } }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"FIELD06","at":"this.x","start":84,"end":90,"related":[{"at":"x","start":10,"end":11}]}
-          ]
+          "source": ["class Z { x: int32; constructor() { this.x = 1; } r(): void { let k = (): void => { this.x = 2; }; } }", "export function main(): void {}"],
+          "refused": [{"code": "FIELD06", "at": "this.x", "start": 84, "end": 90, "related": [{"at": "x", "start": 10, "end": 11}]}]
         },
         {
           "name": "this-in-arrow-receiver-around-3",
-          "source": [
-            "class Z { x: int32; constructor() { this.x = 1; } r(): void { const k = move((): int32 => this.x); } }",
-            "export function main(): void {}"
-          ],
+          "source": ["class Z { x: int32; constructor() { this.x = 1; } r(): void { const k = move((): int32 => this.x); } }", "export function main(): void {}"],
           "accepted": true
         },
         {
@@ -210,33 +194,18 @@
         },
         {
           "name": "this-in-arrow-receiver-around-5",
-          "source": [
-            "class Z { x: int32; constructor() { this.x = 1; const k = (): int32 => this.x; } }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"FIELD03","at":"this","start":71,"end":75,"related":[]}
-          ]
+          "source": ["class Z { x: int32; constructor() { this.x = 1; const k = (): int32 => this.x; } }", "export function main(): void {}"],
+          "refused": [{"code": "FIELD03", "at": "this", "start": 71, "end": 75, "related": []}]
         },
         {
           "name": "this-in-arrow-receiver-around-6",
-          "source": [
-            "class Z { x: int32; constructor() { let k = (): void => { this.x = 2; }; this.x = 1; } }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"FIELD03","at":"this","start":58,"end":62,"related":[]}
-          ]
+          "source": ["class Z { x: int32; constructor() { let k = (): void => { this.x = 2; }; this.x = 1; } }", "export function main(): void {}"],
+          "refused": [{"code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": []}]
         },
         {
           "name": "this-in-arrow-receiver-around-7",
-          "source": [
-            "class Z { x: int32; constructor() { this.x = 1; const k = (): Z => this; } }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"FIELD03","at":"this","start":67,"end":71,"related":[]}
-          ]
+          "source": ["class Z { x: int32; constructor() { this.x = 1; const k = (): Z => this; } }", "export function main(): void {}"],
+          "refused": [{"code": "FIELD03", "at": "this", "start": 67, "end": 71, "related": []}]
         },
         {
           "name": "this-in-arrow-receiver-around-run",
@@ -266,13 +235,8 @@
       "cases": [
         {
           "name": "arrow-captures-for-arrows-inside-1",
-          "source": [
-            "function f(): void { let n = 1; let k = (): void => { let j = (): void => { n = 2; }; j(); }; n = 3; k(); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"LOAN02","at":"k","start":101,"end":102,"related":[{"at":"let k = (): void => { let j = (): void =…","start":32,"end":93}]}
-          ]
+          "source": ["function f(): void { let n = 1; let k = (): void => { let j = (): void => { n = 2; }; j(); }; n = 3; k(); }", "export function main(): void {}"],
+          "refused": [{"code": "LOAN02", "at": "k", "start": 101, "end": 102, "related": [{"at": "let k = (): void => { let j = (): void =…", "start": 32, "end": 93}]}]
         },
         {
           "name": "arrow-captures-for-arrows-inside-2",
@@ -291,26 +255,16 @@
             "function f(): void { let p = new P(1); let k = (): void => { const j = (): int32 => p.n; p.n = 2; see(j()); }; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"LOAN02","at":"j","start":216,"end":217,"related":[{"at":"const j = (): int32 => p.n;","start":175,"end":202}]}
-          ]
+          "refused": [{"code": "LOAN02", "at": "j", "start": 216, "end": 217, "related": [{"at": "const j = (): int32 => p.n;", "start": 175, "end": 202}]}]
         },
         {
           "name": "arrow-captures-for-arrows-inside-4",
-          "source": [
-            "function f(): void { let n = 1; const k = (): (() => int32) => { return () => n; }; }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"ORIGIN02","at":"() => n","start":72,"end":79,"related":[{"at":"let n = 1;","start":21,"end":31}]}
-          ]
+          "source": ["function f(): void { let n = 1; const k = (): (() => int32) => { return () => n; }; }", "export function main(): void {}"],
+          "refused": [{"code": "ORIGIN02", "at": "() => n", "start": 72, "end": 79, "related": [{"at": "let n = 1;", "start": 21, "end": 31}]}]
         },
         {
           "name": "arrow-captures-for-arrows-inside-5",
-          "source": [
-            "function f(k: () => int32): () => int32 { return (): int32 => k(); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(k: () => int32): () => int32 { return (): int32 => k(); }", "export function main(): void {}"],
           "accepted": true
         },
         {
@@ -342,25 +296,13 @@
       "cases": [
         {
           "name": "closure-another-argument-cannot-use-1",
-          "source": [
-            "function g(a: mut<int32>, k: () => int32): void { }",
-            "function f(): void { let n = 1; g(n, () => n); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"ACCESS03","at":"() => n","start":89,"end":96,"related":[{"at":"n","start":86,"end":87}]}
-          ]
+          "source": ["function g(a: mut<int32>, k: () => int32): void { }", "function f(): void { let n = 1; g(n, () => n); }", "export function main(): void {}"],
+          "refused": [{"code": "ACCESS03", "at": "() => n", "start": 89, "end": 96, "related": [{"at": "n", "start": 86, "end": 87}]}]
         },
         {
           "name": "closure-another-argument-cannot-use-2",
-          "source": [
-            "function g(k: () => int32, a: mut<int32>): void { }",
-            "function f(): void { let n = 1; g(() => n, n); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"ACCESS03","at":"n","start":95,"end":96,"related":[{"at":"() => n","start":86,"end":93}]}
-          ]
+          "source": ["function g(k: () => int32, a: mut<int32>): void { }", "function f(): void { let n = 1; g(() => n, n); }", "export function main(): void {}"],
+          "refused": [{"code": "ACCESS03", "at": "n", "start": 95, "end": 96, "related": [{"at": "() => n", "start": 86, "end": 93}]}]
         }
       ]
     },
@@ -369,20 +311,12 @@
       "cases": [
         {
           "name": "returned-closure-lives-as-long-1",
-          "source": [
-            "function f(): () => int32 { let n = 1; return () => n; }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            {"code":"ORIGIN02","at":"() => n","start":46,"end":53,"related":[{"at":"let n = 1;","start":28,"end":38}]}
-          ]
+          "source": ["function f(): () => int32 { let n = 1; return () => n; }", "export function main(): void {}"],
+          "refused": [{"code": "ORIGIN02", "at": "() => n", "start": 46, "end": 53, "related": [{"at": "let n = 1;", "start": 28, "end": 38}]}]
         },
         {
           "name": "returned-closure-lives-as-long-2",
-          "source": [
-            "function f(): () => int32 { let n = 1; return move(() => n); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(): () => int32 { let n = 1; return move(() => n); }", "export function main(): void {}"],
           "accepted": true
         },
         {
@@ -401,9 +335,7 @@
             "function f(p: P, q: P): () => int32 { return () => p.n; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"ORIGIN01","at":"() => int32","start":106,"end":117,"related":[]}
-          ]
+          "refused": [{"code": "ORIGIN01", "at": "() => int32", "start": 106, "end": 117, "related": []}]
         },
         {
           "name": "returned-closure-lives-as-long-5",
@@ -412,16 +344,11 @@
             "function f(p: P, q: P): origins<() => int32, p> { return () => q.n; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"ORIGIN02","at":"() => q.n","start":139,"end":148,"related":[{"at":"q: P","start":99,"end":103}]}
-          ]
+          "refused": [{"code": "ORIGIN02", "at": "() => q.n", "start": 139, "end": 148, "related": [{"at": "q: P", "start": 99, "end": 103}]}]
         },
         {
           "name": "returned-closure-lives-as-long-6",
-          "source": [
-            "function f(k: owned<() => int32>): () => int32 { return move((): int32 => k()); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(k: owned<() => int32>): () => int32 { return move((): int32 => k()); }", "export function main(): void {}"],
           "accepted": true
         },
         {
@@ -447,35 +374,24 @@
       "cases": [
         {
           "name": "closure-sees-variable-not-copy-1",
-          "source": [
-            "export function f(a: int32): int32 { let n = a; { let k = (): void => { n = n + 1; }; k(); k(); } return n; }"
-          ],
+          "source": ["export function f(a: int32): int32 { let n = a; { let k = (): void => { n = n + 1; }; k(); k(); } return n; }"],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            {"call":"f","with":[3],"gives":5}
-          ]
+          "calls": [{"call": "f", "with": [3], "gives": 5}]
         },
         {
           "name": "closure-sees-variable-not-copy-2",
-          "source": [
-            "export function f(a: int32): int32 { let n = a; let k = move((): int32 => { n = n + 1; return n; }); k(); return k(); }"
-          ],
+          "source": ["export function f(a: int32): int32 { let n = a; let k = move((): int32 => { n = n + 1; return n; }); k(); return k(); }"],
           "library": true,
           "accepted": ["f"],
           "calls": [{ "call": "f", "with": [3], "gives": 5 }]
         },
         {
           "name": "closure-sees-variable-not-copy-3",
-          "source": [
-            "function twice(k: mut<() => void>): void { k(); k(); }",
-            "export function f(a: int32): int32 { let n = a; twice(() => { n = n * 2; }); return n; }"
-          ],
+          "source": ["function twice(k: mut<() => void>): void { k(); k(); }", "export function f(a: int32): int32 { let n = a; twice(() => { n = n * 2; }); return n; }"],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            {"call":"f","with":[3],"gives":12}
-          ]
+          "calls": [{"call": "f", "with": [3], "gives": 12}]
         },
         {
           "name": "closure-sees-variable-not-copy-4",
@@ -500,9 +416,7 @@
             "export function f(t: owned<X>): void { const k = move((): void => { const s: borrow<X> = t; }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 259, "end": 260, "related": [{ "at": "t: owned<X>", "start": 188, "end": 199 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 259, "end": 260, "related": [{"at": "t: owned<X>", "start": 188, "end": 199}]}]
         },
         {
           "name": "finish-in-closure-2",
@@ -512,9 +426,7 @@
             "export function f(t: owned<W<Tx>>): void { const k = move((): void => { const s: borrow<W<Tx>> = t; }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 268, "end": 269, "related": [{ "at": "t: owned<W<Tx>>", "start": 189, "end": 204 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 268, "end": 269, "related": [{"at": "t: owned<W<Tx>>", "start": 189, "end": 204}]}]
         },
         {
           "name": "finish-in-closure-3",
@@ -523,9 +435,7 @@
             "export function f(t: owned<Tx | null>): void { const k = move((): void => { const s: borrow<Tx | null> = t; }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 208, "end": 209, "related": [{ "at": "t: owned<Tx | null>", "start": 121, "end": 140 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 208, "end": 209, "related": [{"at": "t: owned<Tx | null>", "start": 121, "end": 140}]}]
         },
         {
           "name": "finish-in-closure-4",
@@ -534,9 +444,7 @@
             "export function f(t: owned<Tx[2]>): void { const k = move((): void => { const s: borrow<Tx[2]> = t; }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 200, "end": 201, "related": [{ "at": "t: owned<Tx[2]>", "start": 121, "end": 136 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 200, "end": 201, "related": [{"at": "t: owned<Tx[2]>", "start": 121, "end": 136}]}]
         },
         {
           "name": "finish-in-closure-5",
@@ -554,9 +462,7 @@
             "export function f(t: owned<Task<Tx>>): void { const k = move((): void => { const s: borrow<Task<Tx>> = t; }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 206, "end": 207, "related": [{ "at": "t: owned<Task<Tx>>", "start": 121, "end": 139 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 206, "end": 207, "related": [{"at": "t: owned<Task<Tx>>", "start": 121, "end": 139}]}]
         },
         {
           "name": "finish-in-closure-7",
@@ -596,9 +502,7 @@
             "export function f(t: owned<Tx>): void { let k = move((): void => { const j = move((): void => { const s: borrow<Tx> = t; }); }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 221, "end": 222, "related": [{ "at": "t: owned<Tx>", "start": 121, "end": 133 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 221, "end": 222, "related": [{"at": "t: owned<Tx>", "start": 121, "end": 133}]}]
         },
         {
           "name": "finish-in-closure-11",
@@ -607,9 +511,7 @@
             "export function f(t: owned<Tx>): void { let k = move((): void => { move(t).commit(); }); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ARROW02", "at": "t", "start": 175, "end": 176, "related": [{ "at": "t: owned<Tx>", "start": 121, "end": 133 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "t", "start": 175, "end": 176, "related": [{"at": "t: owned<Tx>", "start": 121, "end": 133}]}]
         }
       ]
     },

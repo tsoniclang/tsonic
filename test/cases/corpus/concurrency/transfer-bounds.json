@@ -1,0 +1,238 @@
+{
+  "rules": [
+    {
+      "rule": "mutexes guard transferable state, atomic fields share",
+      "cases": [
+        {
+          "name": "mutexes-guard-transferable",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "",
+            "        function f(value:int32, guard:Mutex<int32>, cell:Shared<Atomic<int32>>):void {",
+            "            send(value); send(guard); share(guard); send(cell); share(cell);",
+            "        }",
+            "        async function g(x:int32):Task<int32> {",
+            "            const v=new View(x);",
+            "            const before=v.n;",
+            "            const y=await pause();",
+            "            return before+y;",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "share-a-guard-and-an-atomic",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    n: Atomic<int32>;",
+            "    constructor() { this.n = new Atomic<int32>(3); }",
+            "}",
+            "function observe<T extends Sendable & Shareable>(x: T): void {}",
+            "export function run(): int32 {",
+            "    const m = new Mutex<int32>(2);",
+            "    const c = new Cell();",
+            "    observe(m);",
+            "    observe(c);",
+            "    using g = m.lock();",
+            "    g.value += c.n.load();",
+            "    c.n.store(g.value);",
+            "    return c.n.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        }
+      ]
+    },
+    {
+      "rule": "Task<int32> fails the share bound",
+      "cases": [
+        {
+          "name": "task-int32-fails-share-bound",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Task<int32>):void { share<Task<int32>>(v); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Task<int32>", "start": 358, "end": 369, "related": [{"at": "T extends Shareable", "start": 285, "end": 304}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Shared<Task<int32>> fails the send bound",
+      "cases": [
+        {
+          "name": "shared-task-int32-fails-send",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Shared<Task<int32>>):void { send<Shared<Task<int32>>>(v); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Shared<Task<int32>>", "start": 365, "end": 384, "related": [{"at": "T extends Sendable", "start": 233, "end": 251}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Shared<Task<int32>> fails the share bound",
+      "cases": [
+        {
+          "name": "shared-task-int32-fails-share",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Shared<Task<int32>>):void { share<Shared<Task<int32>>>(v); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Shared<Task<int32>>", "start": 366, "end": 385, "related": [{"at": "T extends Shareable", "start": 285, "end": 304}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Mutex<View> fails the send bound",
+      "cases": [
+        {
+          "name": "mutex-view-fails-send-bound",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Mutex<View>):void { send<Mutex<View>>(v); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Mutex<View>", "start": 357, "end": 368, "related": [{"at": "T extends Sendable", "start": 233, "end": 251}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Mutex<View> fails the share bound",
+      "cases": [
+        {
+          "name": "mutex-view-fails-share-bound",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:Mutex<View>):void { share<Mutex<View>>(v); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Mutex<View>", "start": 358, "end": 369, "related": [{"at": "T extends Shareable", "start": 285, "end": 304}]}]
+        }
+      ]
+    },
+    {
+      "rule": "View fails the send bound",
+      "cases": [
+        {
+          "name": "view-fails-send-bound",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "",
+            "    function send<T extends Sendable>(t:T):void {}",
+            "    function share<T extends Shareable>(t:T):void {}",
+            "function f(v:View):void { send<View>(v); }export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "View", "start": 350, "end": 354, "related": [{"at": "T extends Sendable", "start": 233, "end": 251}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Sendable cannot be asserted by an implements clause",
+      "cases": [
+        {
+          "name": "sendable-cannot-be-asserted-by",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "class Fake implements Sendable {}export function main(): void {}"
+          ],
+          "refused": [{ "code": "CAP01", "at": "Sendable", "start": 236, "end": 244 }]
+        }
+      ]
+    },
+    {
+      "rule": "Shareable cannot be asserted by an implements clause",
+      "cases": [
+        {
+          "name": "shareable-cannot-be-asserted-by",
+          "source": [
+            "",
+            "    ",
+            "    class View {",
+            "        n: borrow<int32,x>;",
+            "        constructor(x:int32) { this.n=x; }",
+            "    }",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    async function pause():Task<int32> { return 2; }",
+            "class Fake implements Shareable {}export function main(): void {}"
+          ],
+          "refused": [{ "code": "CAP01", "at": "Shareable", "start": 236, "end": 245 }]
+        }
+      ]
+    }
+  ]
+}

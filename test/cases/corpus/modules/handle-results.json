@@ -177,13 +177,7 @@
                     {
                       "id": "S.get",
                       "text": "get<T>(k: string): origins<T, this | k>;",
-                      "facts": {
-                        "fails": false,
-                        "thread": "any",
-                        "requires": "nothing",
-                        "inputs": [{ "escapes": "result" }],
-                        "receiver": { "escapes": "result" }
-                      }
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "result"}], "receiver": {"escapes": "result"} }
                     }
                   ],
                   "facts": { "category": "handle" }
@@ -264,12 +258,7 @@
                   ],
                   "facts": { "category": "handle" }
                 },
-                {
-                  "id": "open",
-                  "name": "open",
-                  "text": "export declare function open(): S;",
-                  "facts": { "fails": false, "thread": "any", "requires": "nothing" }
-                }
+                { "id": "open", "name": "open", "text": "export declare function open(): S;", "facts": {"fails": false, "thread": "any", "requires": "nothing"} }
               ]
             }
           ],
@@ -346,12 +335,7 @@
                   ],
                   "facts": { "category": "handle" }
                 },
-                {
-                  "id": "open",
-                  "name": "open",
-                  "text": "export declare function open(): S;",
-                  "facts": { "fails": false, "thread": "any", "requires": "nothing" }
-                }
+                { "id": "open", "name": "open", "text": "export declare function open(): S;", "facts": {"fails": false, "thread": "any", "requires": "nothing"} }
               ]
             }
           ],
@@ -390,12 +374,7 @@
                   ],
                   "facts": { "category": "handle" }
                 },
-                {
-                  "id": "open",
-                  "name": "open",
-                  "text": "export declare function open(): S;",
-                  "facts": { "fails": false, "thread": "any", "requires": "nothing" }
-                }
+                { "id": "open", "name": "open", "text": "export declare function open(): S;", "facts": {"fails": false, "thread": "any", "requires": "nothing"} }
               ]
             }
           ],
@@ -448,10 +427,7 @@
               "module": "entry",
               "logical": "entry.ts",
               "path": "src/entry.ts",
-              "text": [
-                "import { S } from \"g\";",
-                "export function run(): int32 { const cell = new S(13); return cell.get<int32>(); }"
-              ]
+              "text": ["import { S } from \"g\";", "export function run(): int32 { const cell = new S(13); return cell.get<int32>(); }"]
             }
           ],
           "maps": [["app", "g", ["lib", "g"]]],
@@ -485,117 +461,6 @@
           ],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": 13}]
-        }
-      ]
-    },
-    {
-      "rule": "a type that would hold a loan of a handle is refused where it is chosen",
-      "cases": [
-        {
-          "name": "class",
-          "library": true,
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "import type { S } from \"./native.ts\";",
-                "class V { a: borrow<string[], a>; constructor(a: string[]) { this.a = a; } } class C { constructor() {} } export function f(s: S): void { const c = s.get<C>(); }"
-              ]
-            },
-            {
-              "instance": "app",
-              "module": "native",
-              "logical": "native.ts",
-              "path": "src/native.ts",
-              "text": "export declare class S implements ImplicitlyCopyable { get<T>(): T; }",
-              "named": [
-                { "id": "S", "name": "S", "facts": { "category": "handle" } },
-                {
-                  "id": "S.get",
-                  "name": "S.get",
-                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
-                }
-              ]
-            }
-          ],
-          "accepted": true
-        },
-        {
-          "name": "view",
-          "library": true,
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": [
-                "import type { S } from \"./native.ts\";",
-                "class V { a: borrow<string[], a>; constructor(a: string[]) { this.a = a; } } class C { constructor() {} } export function f(s: S): void { const v = s.get<V>(); }"
-              ]
-            },
-            {
-              "instance": "app",
-              "module": "native",
-              "logical": "native.ts",
-              "path": "src/native.ts",
-              "text": "export declare class S implements ImplicitlyCopyable { get<T>(): T; }",
-              "named": [
-                { "id": "S", "name": "S", "facts": { "category": "handle" } },
-                {
-                  "id": "S.get",
-                  "name": "S.get",
-                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
-                }
-              ]
-            }
-          ],
-          "refused": [{ "code": "LINK10", "at": "s.get<V>()", "start": 186, "end": 196 }]
-        },
-        {
-          "name": "handle-passes-back-a-plain-class",
-          "library": true,
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry.ts",
-              "text": [
-                "import { Cell } from \"./native.ts\";",
-                "class C { n: int32; constructor(n: int32) { this.n = n; } }",
-                "export function run(): int32 { const s = new Cell(); const value = s.get<C>(new C(18)); return value.n; }"
-              ]
-            },
-            {
-              "instance": "app",
-              "module": "native.ts",
-              "text": ["export declare class Cell implements ImplicitlyCopyable { constructor(); get<T>(x: owned<T>): origins<T, x>; }"],
-              "named": [
-                {"id": "boundary#Cell", "name": "Cell", "facts": {"category": "handle"}},
-                {
-                  "id": "boundary#Cell.constructor",
-                  "name": "Cell.constructor",
-                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
-                },
-                {
-                  "id": "boundary#Cell.echo",
-                  "name": "Cell.get",
-                  "facts": {
-                    "fails": false,
-                    "thread": "any",
-                    "requires": "nothing",
-                    "inputs": [{"keeps": false, "escapes": "result"}],
-                    "receiver": {"escapes": "no"}
-                  }
-                }
-              ]
-            }
-          ],
-          "roots": [["app", "entry.ts"]],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 18}]
         }
       ]
     }

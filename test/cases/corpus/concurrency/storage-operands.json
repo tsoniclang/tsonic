@@ -5,10 +5,7 @@
       "cases": [
         {
           "name": "operands-members-library-types-1",
-          "source": [
-            "function f(): int32 { return await missing; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(): int32 { return await missing; }", "export function main(): void {}"],
           "refused": [
             { "code": "SUSPEND02", "at": "await missing", "start": 29, "end": 42, "related": [{ "at": "function f(): int32 { return await missi…", "start": 0, "end": 45 }] },
             { "code": "BIND04", "at": "missing", "start": 35, "end": 42, "related": [] }
@@ -16,11 +13,7 @@
         },
         {
           "name": "operands-members-library-types-2",
-          "source": [
-            "function see(n: int32): int32 { return n; }",
-            "function f(): int32 { return await see(true); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function see(n: int32): int32 { return n; }", "function f(): int32 { return await see(true); }", "export function main(): void {}"],
           "refused": [
             { "code": "SUSPEND02", "at": "await see(true)", "start": 73, "end": 88, "related": [{ "at": "function f(): int32 { return await see(t…", "start": 44, "end": 91 }] },
             { "code": "CALL03", "at": "true", "start": 83, "end": 87, "related": [{ "at": "n: int32", "start": 13, "end": 21 }] }
@@ -33,9 +26,7 @@
             "async function f(p: owned<P>): Task<int32> { return await p; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND02", "at": "p", "start": 140, "end": 141, "related": [{ "at": "async", "start": 82, "end": 87 }] }
-          ]
+          "refused": [{"code": "SUSPEND02", "at": "p", "start": 140, "end": 141, "related": [{"at": "async", "start": 82, "end": 87}]}]
         },
         {
           "name": "operands-members-library-types-4",
@@ -44,9 +35,7 @@
             "function f(a: Shared<P>): void { a.value = new P(1); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FIELD06", "at": "value", "start": 117, "end": 122, "related": [{ "at": "a", "start": 115, "end": 116 }] }
-          ]
+          "refused": [{"code": "FIELD06", "at": "value", "start": 117, "end": 122, "related": [{"at": "a", "start": 115, "end": 116}]}]
         },
         {
           "name": "operands-members-library-types-5",
@@ -55,108 +44,62 @@
             "function f(a: Shared<P>): void { (a).value = new P(1); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FIELD06", "at": "value", "start": 119, "end": 124, "related": [{ "at": "a", "start": 116, "end": 117 }] }
-          ]
+          "refused": [{"code": "FIELD06", "at": "value", "start": 119, "end": 124, "related": [{"at": "a", "start": 116, "end": 117}]}]
         },
         {
           "name": "operands-members-library-types-6",
-          "source": [
-            "function f(m: Mutex<int32>): void { using a = m.lock(); a = 1; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using a = m.lock(); a = 1; }", "export function main(): void {}"],
           "refused": [{ "code": "LOCK01", "at": "a", "start": 56, "end": 57, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-7",
-          "source": [
-            "function f(m: Mutex<int32>): void { using a = m.lock(); a.foo; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using a = m.lock(); a.foo; }", "export function main(): void {}"],
           "refused": [{ "code": "FIELD04", "at": "foo", "start": 58, "end": 61, "related": [] }]
         },
         {
           "name": "operands-members-library-types-8",
-          "source": [
-            "function f(m: Mutex<int32>): void { using a = m.lock(); const k = (): void => { a.value; }; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using a = m.lock(); const k = (): void => { a.value; }; }", "export function main(): void {}"],
           "refused": [{ "code": "LOCK01", "at": "a", "start": 80, "end": 81, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-9",
-          "source": [
-            "function f(m: Mutex<int32>): void { using a = m.lock(); (a).value = 3; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using a = m.lock(); (a).value = 3; }", "export function main(): void {}"],
           "accepted": true
         },
         {
           "name": "operands-members-library-types-10",
-          "source": [
-            "function f(m: Mutex<int32>): void { using a = missing; a.value; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using a = missing; a.value; }", "export function main(): void {}"],
           "refused": [{ "code": "BIND04", "at": "missing", "start": 46, "end": 53, "related": [] }]
         },
         {
           "name": "operands-members-library-types-11",
-          "source": [
-            "function f(m: Mutex<int32>): void { using a = m.lock(1); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{ "at": "m.lock", "start": 46, "end": 52 }] }
-          ]
+          "source": ["function f(m: Mutex<int32>): void { using a = m.lock(1); }", "export function main(): void {}"],
+          "refused": [{"code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{"at": "m.lock", "start": 46, "end": 52}]}]
         },
         {
           "name": "operands-members-library-types-12",
-          "source": [
-            "function f(m: Mutex<int32>): void { const a = m.lock(1); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{ "at": "m.lock", "start": 46, "end": 52 }] }
-          ]
+          "source": ["function f(m: Mutex<int32>): void { const a = m.lock(1); }", "export function main(): void {}"],
+          "refused": [{"code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{"at": "m.lock", "start": 46, "end": 52}]}]
         },
         {
           "name": "operands-members-library-types-13",
-          "source": [
-            "function f(m: Mutex<int32>): void { m.lock; m.value; }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY05", "at": "lock", "start": 38, "end": 42, "related": [] },
-            { "code": "FIELD04", "at": "value", "start": 46, "end": 51, "related": [] }
-          ]
+          "source": ["function f(m: Mutex<int32>): void { m.lock; m.value; }", "export function main(): void {}"],
+          "refused": [{"code": "BODY05", "at": "lock", "start": 38, "end": 42, "related": []}, {"code": "FIELD04", "at": "value", "start": 46, "end": 51, "related": []}]
         },
         {
           "name": "operands-members-library-types-14",
-          "source": [
-            "function f(a: Atomic<int32>): void { a.store(true); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(a: Atomic<int32>): void { a.store(true); }", "export function main(): void {}"],
           "refused": [{ "code": "CALL03", "at": "true", "start": 45, "end": 49, "related": [] }]
         },
         {
           "name": "operands-members-library-types-15",
-          "source": [
-            "function f(a: Atomic<int32>): void { a.load<int32>(); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "SIG03", "at": "<int32>", "start": 43, "end": 50, "related": [{ "at": "a.load", "start": 37, "end": 43 }] }
-          ]
+          "source": ["function f(a: Atomic<int32>): void { a.load<int32>(); }", "export function main(): void {}"],
+          "refused": [{"code": "SIG03", "at": "<int32>", "start": 43, "end": 50, "related": [{"at": "a.load", "start": 37, "end": 43}]}]
         },
         {
           "name": "operands-members-library-types-16",
-          "source": [
-            "function f(a: Atomic<int32>): void { a.store<int32>(); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "SIG03", "at": "<int32>", "start": 44, "end": 51, "related": [{ "at": "a.store", "start": 37, "end": 44 }] }
-          ]
+          "source": ["function f(a: Atomic<int32>): void { a.store<int32>(); }", "export function main(): void {}"],
+          "refused": [{"code": "SIG03", "at": "<int32>", "start": 44, "end": 51, "related": [{"at": "a.store", "start": 37, "end": 44}]}]
         },
         {
           "name": "operands-members-library-types-17",
@@ -178,16 +121,11 @@
             "function f(p: P): void { new Shared<P>(p); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY04", "at": "p", "start": 121, "end": 122, "related": [{ "at": "p: P", "start": 93, "end": 97 }] }
-          ]
+          "refused": [{"code": "BODY04", "at": "p", "start": 121, "end": 122, "related": [{"at": "p: P", "start": 93, "end": 97}]}]
         },
         {
           "name": "operands-members-library-types-19",
-          "source": [
-            "function f(): void { new Shared(1); new Atomic<string>(\"a\"); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(): void { new Shared(1); new Atomic<string>(\"a\"); }", "export function main(): void {}"],
           "refused": [
             { "code": "SIG03", "at": "Shared", "start": 25, "end": 31, "related": [] },
             { "code": "RESOURCE01", "at": "string", "start": 47, "end": 53, "related": [{ "at": "Atomic", "start": 40, "end": 46 }] }
@@ -195,29 +133,17 @@
         },
         {
           "name": "operands-members-library-types-20",
-          "source": [
-            "function f(): void { const s = Shared; Mutex(1); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BODY05", "at": "Shared", "start": 31, "end": 37, "related": [] },
-            { "code": "BODY05", "at": "Mutex", "start": 39, "end": 44, "related": [] }
-          ]
+          "source": ["function f(): void { const s = Shared; Mutex(1); }", "export function main(): void {}"],
+          "refused": [{"code": "BODY05", "at": "Shared", "start": 31, "end": 37, "related": []}, {"code": "BODY05", "at": "Mutex", "start": 39, "end": 44, "related": []}]
         },
         {
           "name": "operands-members-library-types-21",
-          "source": [
-            "function f(s: Shared<() => int32>): int32 { return s.value(); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(s: Shared<() => int32>): int32 { return s.value(); }", "export function main(): void {}"],
           "accepted": true
         },
         {
           "name": "operands-members-library-types-22",
-          "source": [
-            "function f(m: Mutex<() => int32>): int32 { using g = m.lock(); return g.value(); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<() => int32>): int32 { using g = m.lock(); return g.value(); }", "export function main(): void {}"],
           "accepted": true
         },
         {
@@ -231,14 +157,8 @@
         },
         {
           "name": "operands-members-library-types-24",
-          "source": [
-            "function f(m: Shared<int32>): void { inc(m.value); }",
-            "function inc(x: mut<int32>): void { x += 1; }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "ACCESS01", "at": "m.value", "start": 41, "end": 48, "related": [{ "at": "x: mut<int32>", "start": 66, "end": 79 }] }
-          ]
+          "source": ["function f(m: Shared<int32>): void { inc(m.value); }", "function inc(x: mut<int32>): void { x += 1; }", "export function main(): void {}"],
+          "refused": [{"code": "ACCESS01", "at": "m.value", "start": 41, "end": 48, "related": [{"at": "x: mut<int32>", "start": 66, "end": 79}]}]
         },
         {
           "name": "operands-members-library-types-25",
@@ -247,9 +167,7 @@
             "function f(m: Shared<P>): P { return m.value; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY04", "at": "m.value", "start": 119, "end": 126, "related": [{ "at": "value", "start": 121, "end": 126 }] }
-          ]
+          "refused": [{"code": "BODY04", "at": "m.value", "start": 119, "end": 126, "related": [{"at": "value", "start": 121, "end": 126}]}]
         },
         {
           "name": "operands-members-library-types-26",
@@ -258,9 +176,7 @@
             "function f(m: Mutex<P>): void { using g = m.lock(); const p = g.value; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY04", "at": "g.value", "start": 144, "end": 151, "related": [{ "at": "value", "start": 146, "end": 151 }] }
-          ]
+          "refused": [{"code": "BODY04", "at": "g.value", "start": 144, "end": 151, "related": [{"at": "value", "start": 146, "end": 151}]}]
         },
         {
           "name": "operands-members-library-types-27",
@@ -291,9 +207,7 @@
             "function f(a: A): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 123, "end": 124, "related": [{ "at": "k()", "start": 84, "end": 87 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 123, "end": 124, "related": [{"at": "k()", "start": 84, "end": 87}]}]
         },
         {
           "name": "operands-members-library-types-30",
@@ -317,9 +231,7 @@
             "function f(a: A): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 124, "end": 125, "related": [{ "at": "k()", "start": 85, "end": 88 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 124, "end": 125, "related": [{"at": "k()", "start": 85, "end": 88}]}]
         },
         {
           "name": "operands-members-library-types-32",
@@ -329,9 +241,7 @@
             "function f(a: owned<A>): void { new Box<A>(move(a)); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "A", "start": 171, "end": 172, "related": [{ "at": "k()", "start": 122, "end": 125 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "A", "start": 171, "end": 172, "related": [{"at": "k()", "start": 122, "end": 125}]}]
         },
         {
           "name": "operands-members-library-types-33",
@@ -341,9 +251,7 @@
             "function f(a: owned<A>): void { const b: Box<A> | null = null; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "A", "start": 176, "end": 177, "related": [{ "at": "k()", "start": 122, "end": 125 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "A", "start": 176, "end": 177, "related": [{"at": "k()", "start": 122, "end": 125}]}]
         },
         {
           "name": "operands-members-library-types-34",
@@ -364,9 +272,7 @@
             "function f(a: A): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 84, "end": 85, "related": [{ "at": "u: owned<U>", "start": 64, "end": 75 }] }
-          ]
+          "refused": [{"code": "FINISH02", "at": "}", "start": 84, "end": 85, "related": [{"at": "u: owned<U>", "start": 64, "end": 75}]}]
         },
         {
           "name": "operands-members-library-types-36",
@@ -376,9 +282,7 @@
             "function f(a: A): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 101, "end": 102, "related": [{ "at": "u: owned<U>", "start": 81, "end": 92 }] }
-          ]
+          "refused": [{"code": "FINISH02", "at": "}", "start": 101, "end": 102, "related": [{"at": "u: owned<U>", "start": 81, "end": 92}]}]
         },
         {
           "name": "operands-members-library-types-37",
@@ -388,9 +292,7 @@
             "function f<U extends Sendable>(a: A<U>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 144, "end": 145, "related": [{ "at": "this: owned<A<T>>", "start": 117, "end": 134 }] }
-          ]
+          "refused": [{"code": "FINISH02", "at": "}", "start": 144, "end": 145, "related": [{"at": "this: owned<A<T>>", "start": 117, "end": 134}]}]
         },
         {
           "name": "operands-members-library-types-38",
@@ -409,9 +311,7 @@
             "function f(m: Mutex<int32>): void { using g = m.lock(); call(move((): int32 => g.value)); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "g", "start": 139, "end": 140, "related": [{ "at": "g", "start": 102, "end": 103 }] }
-          ]
+          "refused": [{"code": "LOCK01", "at": "g", "start": 139, "end": 140, "related": [{"at": "g", "start": 102, "end": 103}]}]
         },
         {
           "name": "operands-members-library-types-40",
@@ -420,9 +320,7 @@
             "function* f(): Sequence<P> { const p = new P(1); yield p; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY04", "at": "p", "start": 137, "end": 138, "related": [{ "at": "p", "start": 117, "end": 118 }] }
-          ]
+          "refused": [{"code": "BODY04", "at": "p", "start": 137, "end": 138, "related": [{"at": "p", "start": 117, "end": 118}]}]
         },
         {
           "name": "operands-members-library-types-41",
@@ -435,18 +333,12 @@
         },
         {
           "name": "operands-members-library-types-42",
-          "source": [
-            "function* f(): Sequence<int32 | null> { yield 1; yield null; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function* f(): Sequence<int32 | null> { yield 1; yield null; }", "export function main(): void {}"],
           "accepted": true
         },
         {
           "name": "operands-members-library-types-43",
-          "source": [
-            "function* f(): Sequence<void> { yield; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function* f(): Sequence<void> { yield; }", "export function main(): void {}"],
           "refused": [{ "code": "SYN03", "at": ";", "start": 37, "end": 38, "related": [] }]
         },
         {
@@ -460,26 +352,17 @@
         },
         {
           "name": "operands-members-library-types-45",
-          "source": [
-            "function f(m: Mutex<int32>): void { using g = m.lock(); const h = move(g); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using g = m.lock(); const h = move(g); }", "export function main(): void {}"],
           "refused": [{ "code": "LOCK01", "at": "g", "start": 71, "end": 72, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-46",
-          "source": [
-            "function f(m: Mutex<int32>): void { using g = m.lock(); g; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<int32>): void { using g = m.lock(); g; }", "export function main(): void {}"],
           "refused": [{ "code": "LOCK01", "at": "g", "start": 56, "end": 57, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-47",
-          "source": [
-            "function f(s: Shared<int32 | null>): int32 { if (s.value !== null) { return s.value; } return 1; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(s: Shared<int32 | null>): int32 { if (s.value !== null) { return s.value; } return 1; }", "export function main(): void {}"],
           "accepted": true
         },
         {
@@ -488,9 +371,7 @@
             "function f(m: Mutex<int32 | null>): int32 { using g = m.lock(); g.value = 3; const n: int32 = g.value; return n; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY02", "at": "g.value", "start": 94, "end": 101, "related": [{ "at": "int32", "start": 86, "end": 91 }] }
-          ]
+          "refused": [{"code": "BODY02", "at": "g.value", "start": 94, "end": 101, "related": [{"at": "int32", "start": 86, "end": 91}]}]
         },
         {
           "name": "operands-members-library-types-49",
@@ -499,9 +380,7 @@
             "function f(s: Shared<P>): void { const w = s.weak(); const k = (): int32 => s.value.n; k(); const j = move((): int32 => s.value.n); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "s.value.n", "start": 202, "end": 211, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "s.value.n", "start": 202, "end": 211, "related": [{"at": "s: Shared<P>", "start": 93, "end": 105}]}]
         },
         {
           "name": "operands-members-library-types-50",
@@ -538,34 +417,22 @@
       "cases": [
         {
           "name": "payload-new-storage-1",
-          "source": [
-            "function f(m: Mutex<uint8>): void { using g = m.lock(); g.value = 3; }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(m: Mutex<uint8>): void { using g = m.lock(); g.value = 3; }", "export function main(): void {}"],
           "accepted": true
         },
         {
           "name": "payload-new-storage-2",
-          "source": [
-            "function f(): void { new Atomic<uint8>(3); new Shared<uint8 | null>(3); new Mutex<float64>(1); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(): void { new Atomic<uint8>(3); new Shared<uint8 | null>(3); new Mutex<float64>(1); }", "export function main(): void {}"],
           "accepted": true
         },
         {
           "name": "payload-new-storage-3",
-          "source": [
-            "function f(a: Atomic<uint8>): void { a.store(3); a.store(300); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(a: Atomic<uint8>): void { a.store(3); a.store(300); }", "export function main(): void {}"],
           "refused": [{ "code": "CALL03", "at": "300", "start": 57, "end": 60, "related": [] }]
         },
         {
           "name": "payload-new-storage-4",
-          "source": [
-            "function f(): void { new Shared<int32>(1.5); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(): void { new Shared<int32>(1.5); }", "export function main(): void {}"],
           "refused": [{ "code": "CALL03", "at": "1.5", "start": 39, "end": 42, "related": [] }]
         },
         {

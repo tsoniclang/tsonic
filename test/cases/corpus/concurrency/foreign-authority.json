@@ -1,0 +1,194 @@
+{
+  "rules": [
+    {
+      "rule": "a binding cannot borrow authority from known signed minimum",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f():int32 { return unsafe(() => abs(-2147483648)); }export function main(): void {}"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [{"code": "UNSAFE03", "at": "-2147483648", "start": 89, "end": 100, "related": [{"at": "x:int32", "start": 28, "end": 35}]}]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from a known minimum in an instance",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-a-type-argument",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f<N extends comptime<int32>>(v:int32):int32 { return unsafe(() => abs(N)); }", "export function main(): void { f<-2147483648>(1); }"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "requires": "minimum"}] } }
+              ] }
+          ],
+          "refused": [
+            { "code": "UNSAFE03", "at": "N", "start": 123, "end": 124, "related": [{ "at": "x:int32", "start": 28, "end": 35 }, { "at": "f<-2147483648>(1)", "start": 161, "end": 178 }] }
+          ]
+        },
+        {
+          "name": "binding-cannot-borrow-authority-behind-a-function",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": ["export declare function abs(g:(v:int32)=>int32,x:int32):int32;", "function f<N extends comptime<int32>>(v:int32):int32 { return unsafe(() => abs((v) => v, N)); }", "export function main(): void { f<-2147483648>(1); }"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during", "repeated"], "accepts": "passes" }, { "escapes": "no", "requires": "minimum" }] } }
+              ] }
+          ],
+          "refused": [
+            { "code": "UNSAFE03", "at": "N", "start": 152, "end": 153, "related": [{ "at": "x:int32", "start": 47, "end": 54 }, { "at": "f<-2147483648>(1)", "start": 190, "end": 207 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from escaping the precondition",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-more",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f():(v:int32)=>int32 { return abs; }export function main(): void {}"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [{ "code": "UNSAFE01", "at": "abs", "start": 83, "end": 86, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from nested input",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-more-more",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f(x:int32):int32 { return unsafe(() => abs(abs(x))); }export function main(): void {}"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 96, "end": 102, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from nested callback",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-more-more-more",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function abs(x:int32):int32;",
+                "function f(x:int32):int32 { const cb=():int32=>abs(x); return unsafe(() => abs(cb())); }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 91, "end": 97, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from ordinary same-named operation",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-more-more-more-more",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function abs(x:int32):int32;",
+                "",
+                "        function unsafe(cb:()=>int32):int32 { return cb(); }",
+                "        function f(x:int32):int32 { return unsafe(() => abs(x)); }export function main(): void {}"
+              ],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 162, "end": 168, "related": [{ "at": "abs", "start": 24, "end": 27 }], "reason": "This has to hold: x: not the smallest number of its type" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from a callback variable",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-more-more-more-more-more",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f(cb:()=>int32):int32 { return unsafe(cb); }export function main(): void {}"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [{ "code": "UNSAFE02", "at": "unsafe(cb)", "start": 84, "end": 94 }]
+        }
+      ]
+    },
+    {
+      "rule": "a binding cannot borrow authority from an unrelated receiver",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-more-more-more-more-more-more",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f(x:int32):int32 { return unsafe(() => x.abs()); }export function main(): void {}"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
+            }
+          ],
+          "refused": [{ "code": "FIELD04", "at": "abs", "start": 94, "end": 97 }]
+        }
+      ]
+    }
+  ]
+}

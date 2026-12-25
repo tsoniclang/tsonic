@@ -1,0 +1,390 @@
+{
+  "rules": [
+    {
+      "rule": "the places are counted in the order of the text",
+      "cases": [
+        {
+          "name": "in-the-result-of-a-result",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(): (a: () => void) => (b: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "repeated"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "in-the-result-of-a-result-with-one-missing",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(): (a: () => void) => (b: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "repeated"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "refused": [{"code": "LINK10", "at": "get()", "start": 53, "end": 58, "spelling": "get", "reason": "nothing says how a function that its result gets is called"}]
+        },
+        {
+          "name": "in-a-list-and-behind-null",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(): ((a: owned<() => void>) => void)[] | null;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "in-a-list-without-a-statement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(): ((a: owned<() => void>) => void)[];", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "refused": [{"code": "LINK10", "at": "get()", "start": 53, "end": 58, "spelling": "get", "reason": "nothing says how a function that its result gets is called"}]
+        },
+        {
+          "name": "what-is-inside-of-an-input-has-no-number",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(): (next: owned<(done: owned<(last: owned<() => void>) => void>) => void>, end: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "call-both-levels-of-the-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { get, record, drain } from \"g\";",
+                "export function run(): int32 {",
+                "    const f = get();",
+                "    const outer = (): void => { record(2); };",
+                "    const g = f(outer);",
+                "    const first = drain();",
+                "    g(() => { record(3); });",
+                "    return 10 * first + drain();",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#nested",
+                  "name": "get",
+                  "text": "export declare function get(): (a: () => void) => (b: owned<() => void>) => void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [{"calls": ["during", "repeated"], "accepts": "native"}, {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}],
+                    "inputs": []
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 23}]
+        }
+      ]
+    },
+    {
+      "rule": "two places that become one function are asked one by one",
+      "cases": [
+        {
+          "name": "both-stated",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get<int32>(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void);", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-the-first",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get<int32>(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void);", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "get<int32>()", "start": 53, "end": 65, "spelling": "get", "reason": "nothing says how a function that its result gets is called" }
+          ]
+        },
+        {
+          "name": "a-type-that-is-put-in-moves-no-number",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get<int32>(); get<string>(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get<T>(): (a: T, call: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-type-that-is-put-in-is-asked-at-its-place",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get<int32>(); get<() => void>(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get<T>(): (a: T, call: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "get<() => void>()", "start": 67, "end": 84, "spelling": "get", "reason": "nothing says how a function that its result gets is called" }
+          ]
+        },
+        {
+          "name": "a-type-that-is-put-in-has-no-place",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"g\";", "export function f(): void { get<(a: int32) => void>(); get<(a: owned<() => void>) => void>(); }"] }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get<T>(): T;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "get<(a: owned<() => void>) => void>()", "start": 80, "end": 117, "spelling": "get", "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called" }
+          ]
+        },
+        {
+          "name": "two-arms-collapse-to-one-call",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { get, record, drain } from \"g\";",
+                "export function run(): int32 {",
+                "    const f = get<int32>();",
+                "    f(8, () => { record(2); });",
+                "    return drain();",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#consumer",
+                  "name": "get",
+                  "text": "export declare function get<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void);",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [
+                      {},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"},
+                      {},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}
+                    ],
+                    "inputs": []
+                  }
+                },
+                {
+                  "name": "record",
+                  "id": "boundary#record",
+                  "text": "export declare function record(n: int32): void;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+                },
+                {
+                  "name": "drain",
+                  "id": "boundary#drain",
+                  "text": "export declare function drain(): int32;",
+                  "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 10}]
+        }
+      ]
+    },
+    {
+      "rule": "an alias is opened at each use",
+      "cases": [
+        {
+          "name": "used-twice",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type H = (next: owned<() => void>) => void;\nexport declare function get(): H | H;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "used-twice-with-one-statement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type H = (next: owned<() => void>) => void;\nexport declare function get(): H | H;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "nothing says how a function that its result gets is called"}]
+        },
+        {
+          "name": "with-a-type-argument",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type H<T> = (next: T) => void;\nexport declare function get(): (n: int32) => H<() => void>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "repeated"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "with-a-type-argument-and-no-statement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type H<T> = (next: T) => void;\nexport declare function get(): (n: int32) => H<() => void>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "nothing says how a function that its result gets is called"}]
+        },
+        {
+          "name": "a-function-as-a-type-argument",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type List<T> = T[];\ntype H = (next: owned<() => void>) => void;\nexport declare function get(): List<H>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{ "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "a-function-as-a-type-argument-without-a-statement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type List<T> = T[];\ntype H = (next: owned<() => void>) => void;\nexport declare function get(): List<H>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LINK10", "at": "get()", "start": 63, "end": 68, "spelling": "get", "reason": "nothing says how a function that its result gets is called"}]
+        },
+        {
+          "name": "an-alias-that-doubles",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type D0 = (n: int32) => void;\ntype D1 = D0 | D0;\ntype D2 = D1 | D1;\ntype D3 = D2 | D2;\ntype D4 = D3 | D3;\ntype D5 = D4 | D4;\ntype D6 = D5 | D5;\ntype D7 = D6 | D6;\ntype D8 = D7 | D7;\ntype D9 = D8 | D8;\ntype D10 = D9 | D9;\ntype D11 = D10 | D10;\ntype D12 = D11 | D11;\ntype D13 = D12 | D12;\ntype D14 = D13 | D13;\ntype D15 = D14 | D14;\ntype D16 = D15 | D15;\ntype D17 = D16 | D16;\ntype D18 = D17 | D17;\ntype D19 = D18 | D18;\ntype D20 = D19 | D19;\ntype D21 = D20 | D20;\ntype D22 = D21 | D21;\ntype D23 = D22 | D22;\ntype D24 = D23 | D23;\ntype D25 = D24 | D24;\ntype D26 = D25 | D25;\ntype D27 = D26 | D26;\ntype D28 = D27 | D27;\ntype D29 = D28 | D28;\ntype D30 = D29 | D29;\ntype D31 = D30 | D30;\ntype D32 = D31 | D31;\ntype D33 = D32 | D32;\ntype D34 = D33 | D33;\ntype D35 = D34 | D34;\ntype D36 = D35 | D35;\ntype D37 = D36 | D36;\ntype D38 = D37 | D37;\ntype D39 = D38 | D38;\ntype D40 = D39 | D39;\nexport declare function get(): D40;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "limits": { "work": 1000000 },
+          "limited": { "dimension": "work" }
+        },
+        {
+          "name": "an-alias-in-an-alias",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": ["import { get } from \"./native.ts\";", "export function f(): void { get(); }"] },
+            { "instance": "app", "module": "native.ts", "text": "type Pair<T> = List<T> | null;\ntype List<T> = ((a: T, next: owned<() => void>) => void)[];\nexport declare function get(): Pair<int32>;", "named": [{ "id": "get", "name": "get", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }] }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "two-aliases-of-the-same-callback",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts",
+              "text": ["import { get, record, drain } from \"./native.ts\";", "export function run(): int32 { const f = get(); f(() => { record(4); }); return drain(); }"]
+            },
+            {
+              "instance": "app",
+              "module": "native.ts",
+              "text": [
+                "type H = (next: owned<() => void>) => void;",
+                "export declare function get(): H | H;",
+                "export declare function record(n: int32): void;",
+                "export declare function drain(): int32;"
+              ],
+              "named": [
+                {
+                  "id": "boundary#forward",
+                  "name": "get",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [],
+                    "result": [
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"},
+                      {"calls": ["during", "later", "repeated", "overlapping"], "accepts": "native"}
+                    ]
+                  }
+                },
+                { "id": "boundary#record", "name": "record", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]} },
+                { "id": "boundary#drain", "name": "drain", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []} }
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        }
+      ]
+    }
+  ]
+}

@@ -195,11 +195,7 @@
         },
         {
           "name": "a-smaller-set",
-          "source": [
-            "class V<T extends int32 | uint32> { }",
-            "type S<F extends typefn<[int32 | float64]>> = F<int32>;",
-            "export function f(x: S<V>): void { }"
-          ],
+          "source": ["class V<T extends int32 | uint32> { }", "type S<F extends typefn<[int32 | float64]>> = F<int32>;", "export function f(x: S<V>): void { }"],
           "library": true,
           "refused": [{ "code": "KIND02", "at": "V", "start": 117, "end": 118, "related": [{ "at": "T extends int32 | uint32", "start": 8, "end": 32 }] }]
         },
@@ -227,21 +223,13 @@
         },
         {
           "name": "a-field-is-missing",
-          "source": [
-            "class H<T extends { x: int32, y: int32 }> { }",
-            "type With<F extends typefn<[{ x: int32 }]>> = int32;",
-            "export function f(x: With<H>): void { }"
-          ],
+          "source": ["class H<T extends { x: int32, y: int32 }> { }", "type With<F extends typefn<[{ x: int32 }]>> = int32;", "export function f(x: With<H>): void { }"],
           "library": true,
           "refused": [{ "code": "KIND02", "at": "H", "start": 125, "end": 126, "related": [{ "at": "T extends { x: int32, y: int32 }", "start": 8, "end": 40 }] }]
         },
         {
           "name": "a-field-with-another-type",
-          "source": [
-            "class H<T extends { x: int32 }> { }",
-            "type With<F extends typefn<[{ x: string }]>> = int32;",
-            "export function f(x: With<H>): void { }"
-          ],
+          "source": ["class H<T extends { x: int32 }> { }", "type With<F extends typefn<[{ x: string }]>> = int32;", "export function f(x: With<H>): void { }"],
           "library": true,
           "refused": [{ "code": "KIND02", "at": "H", "start": 116, "end": 117, "related": [{ "at": "T extends { x: int32 }", "start": 8, "end": 30 }] }]
         },
@@ -322,72 +310,49 @@
       "cases": [
         {
           "name": "a-closed-type",
-          "source": [
-            "interface Ordered { rank(): int32; }",
-            "type Use<F extends typefn<[Ordered]>> = F<int32>;"
-          ],
+          "source": ["interface Ordered { rank(): int32; }", "type Use<F extends typefn<[Ordered]>> = F<int32>;"],
           "library": true,
           "refused": [{ "code": "BOUND01", "at": "int32", "start": 79, "end": 84, "related": [{ "at": "Ordered", "start": 64, "end": 71 }] }]
         },
         {
           "name": "a-parameter-without-the-bound",
-          "source": [
-            "interface Ordered { rank(): int32; }",
-            "function f<F extends typefn<[Ordered, _]>, T>(x: F<T, T>): void { }"
-          ],
+          "source": ["interface Ordered { rank(): int32; }", "function f<F extends typefn<[Ordered, _]>, T>(x: F<T, T>): void { }"],
           "library": true,
           "refused": [{ "code": "BOUND01", "at": "T", "start": 88, "end": 89, "related": [{ "at": "Ordered", "start": 66, "end": 73 }] }]
         },
         {
           "name": "a-parameter-with-the-bound",
-          "source": [
-            "interface Ordered { rank(): int32; }",
-            "export function f<F extends typefn<[Ordered, _]>, T extends Ordered>(x: F<T, T>): void { }"
-          ],
+          "source": ["interface Ordered { rank(): int32; }", "export function f<F extends typefn<[Ordered, _]>, T extends Ordered>(x: F<T, T>): void { }"],
           "library": true,
           "accepted": []
         },
         {
           "name": "in-a-body",
-          "source": [
-            "interface Ordered { rank(): int32; }",
-            "function f<F extends typefn<[Copyable]>, T>(x: T): void { const l: F<T>[] = []; }"
-          ],
+          "source": ["interface Ordered { rank(): int32; }", "function f<F extends typefn<[Copyable]>, T>(x: T): void { const l: F<T>[] = []; }"],
           "library": true,
           "refused": [{ "code": "BOUND01", "at": "T", "start": 106, "end": 107, "related": [{ "at": "Copyable", "start": 66, "end": 74 }] }]
         },
         {
           "name": "another-number",
-          "source": [
-            "type Use<F extends typefn<[int32 | float64]>> = F<uint32>;"
-          ],
+          "source": ["type Use<F extends typefn<[int32 | float64]>> = F<uint32>;"],
           "library": true,
           "refused": [{ "code": "BOUND01", "at": "uint32", "start": 50, "end": 56, "related": [{ "at": "int32 | float64", "start": 27, "end": 42 }] }]
         },
         {
           "name": "another-shape",
-          "source": [
-            "type Use<F extends typefn<[{ x: int32 }]>> = F<{ y: int32 }>;",
-            "type Good<F extends typefn<[{ x: int32 }]>> = F<{ x: int32, y: int32 }>;"
-          ],
+          "source": ["type Use<F extends typefn<[{ x: int32 }]>> = F<{ y: int32 }>;", "type Good<F extends typefn<[{ x: int32 }]>> = F<{ x: int32, y: int32 }>;"],
           "library": true,
           "refused": [{ "code": "BOUND01", "at": "{ y: int32 }", "start": 47, "end": 59, "related": [{ "at": "{ x: int32 }", "start": 27, "end": 39 }] }]
         },
         {
           "name": "nothing-about-the-result",
-          "source": [
-            "interface Ordered { rank(): int32; }",
-            "function f<F extends typefn<[Ordered]>, T extends Ordered>(x: F<T>): int32 { return x.rank(); }"
-          ],
+          "source": ["interface Ordered { rank(): int32; }", "function f<F extends typefn<[Ordered]>, T extends Ordered>(x: F<T>): int32 { return x.rank(); }"],
           "library": true,
           "refused": [{ "code": "FIELD04", "at": "rank", "start": 123, "end": 127, "related": [] }]
         },
         {
           "name": "a-result-is-no-argument",
-          "source": [
-            "interface Ordered { rank(): int32; }",
-            "type Twice<F extends typefn<[Ordered]>, T extends Ordered> = F<F<T>>;"
-          ],
+          "source": ["interface Ordered { rank(): int32; }", "type Twice<F extends typefn<[Ordered]>, T extends Ordered> = F<F<T>>;"],
           "library": true,
           "refused": [{ "code": "BOUND01", "at": "F<T>", "start": 100, "end": 104, "related": [{ "at": "Ordered", "start": 66, "end": 73 }] }]
         },
@@ -520,20 +485,13 @@
       "cases": [
         {
           "name": "no-entry-with-a-bound",
-          "source": [
-            "type A<F extends typefn<[_]>> = int32;",
-            "type B<F extends typefn<[_, _]>> = int32;",
-            "type C<F extends typefn<[]>> = int32;"
-          ],
+          "source": ["type A<F extends typefn<[_]>> = int32;", "type B<F extends typefn<[_, _]>> = int32;", "type C<F extends typefn<[]>> = int32;"],
           "library": true,
           "refused": [{ "code": "KIND01", "at": "[_]", "start": 24, "end": 27, "related": [] }, { "code": "KIND01", "at": "[_, _]", "start": 63, "end": 69, "related": [] }, { "code": "KIND01", "at": "[]", "start": 105, "end": 107, "related": [] }]
         },
         {
           "name": "comptime-and-typefn",
-          "source": [
-            "type A<F extends typefn<[comptime<uint32>]>> = int32;",
-            "type B<F extends typefn<[typefn<1>]>> = int32;"
-          ],
+          "source": ["type A<F extends typefn<[comptime<uint32>]>> = int32;", "type B<F extends typefn<[typefn<1>]>> = int32;"],
           "library": true,
           "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 25, "end": 41, "related": [] }, { "code": "KIND01", "at": "typefn<1>", "start": 79, "end": 88, "related": [] }]
         },
@@ -570,26 +528,19 @@
         },
         {
           "name": "together-with-another-bound",
-          "source": [
-            "type A<F extends typefn<[Copyable]> & Copyable> = int32;"
-          ],
+          "source": ["type A<F extends typefn<[Copyable]> & Copyable> = int32;"],
           "library": true,
           "refused": [{ "code": "KIND01", "at": "typefn<[Copyable]>", "start": 17, "end": 35, "related": [] }]
         },
         {
           "name": "a-name-that-does-not-exist",
-          "source": [
-            "type A<F extends typefn<[Missing]>> = int32;"
-          ],
+          "source": ["type A<F extends typefn<[Missing]>> = int32;"],
           "library": true,
           "refused": [{ "code": "BIND02", "at": "Missing", "start": 25, "end": 32, "related": [] }]
         },
         {
           "name": "a-type-of-the-program-named-typefn",
-          "source": [
-            "interface typefn<T> { }",
-            "type A<F extends typefn<[Copyable]>> = int32;"
-          ],
+          "source": ["interface typefn<T> { }", "type A<F extends typefn<[Copyable]>> = int32;"],
           "library": true,
           "refused": [{ "code": "KIND01", "at": "[Copyable]", "start": 48, "end": 58, "related": [] }]
         }

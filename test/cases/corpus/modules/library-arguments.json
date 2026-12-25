@@ -1,0 +1,237 @@
+{
+  "rules": [
+    {
+      "rule": "the arguments of a class of a library keep to what it takes",
+      "cases": [
+        {
+          "name": "plain-number",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Deque } from \"lib\";",
+              "export function run(): uint32 { return new Deque<int32>().count(); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform"}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "plain-object",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Deque } from \"lib\";",
+              "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+              "export function run(): uint32 { return new Deque<Camera>().count(); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform"}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "new Deque<Camera>()", "start": 142, "end": 161, "spelling": "D.new", "reason": "a library can only be given numbers, truth values, texts, handles, functions, and values made of these"}
+          ]
+        },
+        {
+          "name": "any-to-finish",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Deque } from \"lib\";",
+              "class File { readonly n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<File>): void { } }",
+              "export function run(d: Deque<File>): uint32 { return d.count(); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "d.count()", "start": 197, "end": 206, "spelling": "D.count", "reason": "a library cannot be given a value that somebody has to finish"}
+          ]
+        },
+        {
+          "name": "any-to-finish-inside",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Deque } from \"lib\";",
+              "class File { readonly n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<File>): void { } }",
+              "class Box { f: File; constructor(f: owned<File>) { this.f = move(f); } }",
+              "export function run(d: Deque<Box>): uint32 { return d.count(); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "d.count()", "start": 269, "end": 278, "spelling": "D.count", "reason": "a library cannot be given a value that somebody has to finish"}
+          ]
+        },
+        {
+          "name": "any-to-finish-of-a-library",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Conn, Deque } from \"lib\";",
+              "export function run(d: Deque<Conn>): uint32 { return d.count(); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]},
+              {"id": "Conn", "name": "Conn", "text": "export declare class Conn", "facts": {"category": "owner", "release": "finish"}, "members": [
+                {"id": "C.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "C.close", "text": "close(this: owned<Conn>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "C.go", "text": "go(): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "d.count()", "start": 88, "end": 97, "spelling": "D.count", "reason": "a library cannot be given a value that somebody has to finish"}
+          ]
+        },
+        {
+          "name": "handle-of-handles",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { List } from \"lib\";",
+              "export function run(): string { const l = new List<List<string>>(); l.add(new List<string>()); return l.item(0).item(0); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "List", "name": "List", "text": "export declare class List<T> implements ImplicitlyCopyable", "facts": {"category": "handle", "identity": true}, "members": [
+                {"id": "L.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "L.add", "text": "add(x: T): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}},
+                {"id": "L.item", "text": "item(i: int32): T;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}], "receiver": {"escapes": "result"}}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "handle-of-handles-with-an-object",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { List } from \"lib\";",
+              "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+              "export function run(): void { const l = new List<List<Camera>>(); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "List", "name": "List", "text": "export declare class List<T> implements ImplicitlyCopyable", "facts": {"category": "handle", "identity": true}, "members": [
+                {"id": "L.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "L.add", "text": "add(x: T): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]}},
+                {"id": "L.item", "text": "item(i: int32): T;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}], "receiver": {"escapes": "result"}}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "new List<List<Camera>>()", "start": 142, "end": 166, "spelling": "L.new", "reason": "a library can only be given numbers, truth values, texts, handles, functions, and values made of these"}
+          ]
+        },
+        {
+          "name": "plain-number-argument-starts-empty",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { Deque } from \"lib\";", "export function run(): uint32 { return new Deque<int32>().count(); }"]
+            }
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "lib",
+              "native": "Lib",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Deque",
+                  "name": "Deque",
+                  "text": "export declare class Deque<T>",
+                  "facts": {"category": "owner", "release": "platform"},
+                  "members": [
+                    {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                    { "id": "boundary#Deque.constructor", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []} },
+                    {
+                      "id": "boundary#Deque.count",
+                      "text": "count(): uint32;",
+                      "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}
+                    },
+                    {
+                      "id": "boundary#Deque.push",
+                      "text": "push(this: mut<Deque<T>>, item: owned<T>): void;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]} }
+                    },
+                    {
+                      "id": "boundary#Deque.pop",
+                      "text": "pop(this: mut<Deque<T>>): T | null;",
+                      "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]} }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        }
+      ]
+    }
+  ]
+}

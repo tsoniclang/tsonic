@@ -11,9 +11,7 @@
             "function f(a: A): void { send<A>(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "A", "start": 132, "end": 133, "related": [{ "at": "k()", "start": 93, "end": 96 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "A", "start": 132, "end": 133, "related": [{"at": "k()", "start": 93, "end": 96}]}]
         },
         {
           "name": "methods-type-argument-relies-2",
@@ -24,9 +22,7 @@
             "function f(a: A): void { send<A>(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "A", "start": 152, "end": 153, "related": [{ "at": "i.m()", "start": 111, "end": 116 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "A", "start": 152, "end": 153, "related": [{"at": "i.m()", "start": 111, "end": 116}]}]
         },
         {
           "name": "methods-type-argument-relies-3",
@@ -36,9 +32,7 @@
             "function f(a: A): void { send<A>(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "A", "start": 125, "end": 126, "related": [{ "at": "k: owned<() => void>", "start": 61, "end": 81 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "A", "start": 125, "end": 126, "related": [{"at": "k: owned<() => void>", "start": 61, "end": 81}]}]
         },
         {
           "name": "methods-type-argument-relies-4",
@@ -48,9 +42,7 @@
             "function f<U>(a: A<U>): void { send<A<U>>(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BOUND01", "at": "A<U>", "start": 153, "end": 157, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
-          ]
+          "refused": [{"code": "BOUND01", "at": "A<U>", "start": 153, "end": 157, "related": [{"at": "T extends Sendable", "start": 14, "end": 32}]}]
         },
         {
           "name": "methods-type-argument-relies-5",
@@ -74,9 +66,7 @@
             "function f(a: A): void { send<A>(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "A", "start": 171, "end": 172, "related": [{ "at": "k()", "start": 86, "end": 89 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "A", "start": 171, "end": 172, "related": [{"at": "k()", "start": 86, "end": 89}]}]
         },
         {
           "name": "methods-type-argument-relies-7",
@@ -161,9 +151,7 @@
             "function f(a: A<H>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 326, "end": 327, "related": [{ "at": "k()", "start": 113, "end": 116 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 326, "end": 327, "related": [{"at": "k()", "start": 113, "end": 116}]}]
         },
         {
           "name": "methods-call-through-bound-2",
@@ -186,9 +174,7 @@
             "function f(a: A): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 210, "end": 211, "related": [{ "at": "u.run(k)", "start": 117, "end": 125 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 210, "end": 211, "related": [{"at": "u.run(k)", "start": 117, "end": 125}]}]
         },
         {
           "name": "methods-call-through-bound-4",
@@ -199,9 +185,7 @@
             "function f(a: A): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 221, "end": 222, "related": [{ "at": "u.run(k)", "start": 128, "end": 136 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 221, "end": 222, "related": [{"at": "u.run(k)", "start": 128, "end": 136}]}]
         },
         {
           "name": "methods-call-through-bound-5",
@@ -212,9 +196,7 @@
             "function f<U extends Run & Sendable>(a: A<U>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 274, "end": 275, "related": [{ "at": "this.t.run(k)", "start": 147, "end": 160 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 274, "end": 275, "related": [{"at": "this.t.run(k)", "start": 147, "end": 160}]}]
         },
         {
           "name": "methods-call-through-bound-6",
@@ -240,9 +222,7 @@
             "function f<U extends Sendable>(a: A<U>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 202, "end": 203, "related": [{ "at": "k()", "start": 91, "end": 94 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 202, "end": 203, "related": [{"at": "k()", "start": 91, "end": 94}]}]
         },
         {
           "name": "methods-call-through-bound-8",
@@ -279,9 +259,7 @@
             "function f(a: H): void { two(1, a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 153, "end": 154, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 153, "end": 154, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "methods-call-through-bound-11",
@@ -291,9 +269,7 @@
             "function f(): void { const x: H | null = mk<H>(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "H", "start": 168, "end": 169, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "H", "start": 168, "end": 169, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "methods-call-through-bound-12",
@@ -303,9 +279,7 @@
             "function f(a: H): void { if (false) { g(a); } }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 149, "end": 150, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 149, "end": 150, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "methods-call-through-bound-13",
@@ -315,9 +289,7 @@
             "function f(b: B<H>): void { }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "H", "start": 128, "end": 129, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "H", "start": 128, "end": 129, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "methods-call-through-bound-14",
@@ -327,9 +299,7 @@
             "class C { b: B<H> | null; constructor() { this.b = null; } }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "H", "start": 127, "end": 128, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "H", "start": 127, "end": 128, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "methods-call-through-bound-15",
@@ -339,9 +309,7 @@
             "function f<Y>(b: B<H<Y>>): void { }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "H<Y>", "start": 134, "end": 138, "related": [{ "at": "k()", "start": 57, "end": 60 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "H<Y>", "start": 134, "end": 138, "related": [{"at": "k()", "start": 57, "end": 60}]}]
         },
         {
           "name": "send-an-owner-that-calls-its-bound",
@@ -376,73 +344,37 @@
             "function g<X>(h: H<X>): void { send(h); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "h", "start": 151, "end": 152, "related": [{ "at": "k()", "start": 57, "end": 60 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "h", "start": 151, "end": 152, "related": [{"at": "k()", "start": 57, "end": 60}]}]
         },
         {
           "name": "type-arguments-generic-owners-2",
-          "source": [
-            "function send<T extends Sendable>(t: T): void {}",
-            "function g(h: () => void): void { send(h); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BOUND01", "at": "h", "start": 88, "end": 89, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
-          ]
+          "source": ["function send<T extends Sendable>(t: T): void {}", "function g(h: () => void): void { send(h); }", "export function main(): void {}"],
+          "refused": [{"code": "BOUND01", "at": "h", "start": 88, "end": 89, "related": [{"at": "T extends Sendable", "start": 14, "end": 32}]}]
         },
         {
           "name": "type-arguments-generic-owners-3",
-          "source": [
-            "function send<T extends Sendable>(t: T): void {}",
-            "function g<X>(h: X): void { send(h); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BOUND01", "at": "h", "start": 82, "end": 83, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
-          ]
+          "source": ["function send<T extends Sendable>(t: T): void {}", "function g<X>(h: X): void { send(h); }", "export function main(): void {}"],
+          "refused": [{"code": "BOUND01", "at": "h", "start": 82, "end": 83, "related": [{"at": "T extends Sendable", "start": 14, "end": 32}]}]
         },
         {
           "name": "type-arguments-generic-owners-4",
-          "source": [
-            "function send<T extends Sendable>(t: T): void {}",
-            "function g<X extends Sendable>(h: X): void { send(h); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function send<T extends Sendable>(t: T): void {}", "function g<X extends Sendable>(h: X): void { send(h); }", "export function main(): void {}"],
           "accepted": true
         },
         {
           "name": "type-arguments-generic-owners-5",
-          "source": [
-            "function send<T extends Shareable>(t: T): void {}",
-            "function g<X extends Sendable>(h: X): void { send(h); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BOUND01", "at": "h", "start": 100, "end": 101, "related": [{ "at": "T extends Shareable", "start": 14, "end": 33 }] }
-          ]
+          "source": ["function send<T extends Shareable>(t: T): void {}", "function g<X extends Sendable>(h: X): void { send(h); }", "export function main(): void {}"],
+          "refused": [{"code": "BOUND01", "at": "h", "start": 100, "end": 101, "related": [{"at": "T extends Shareable", "start": 14, "end": 33}]}]
         },
         {
           "name": "type-arguments-generic-owners-6",
-          "source": [
-            "class B<T extends Sendable> { constructor() {} }",
-            "function g(): void { const b = new B<() => void>(); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BOUND01", "at": "() => void", "start": 86, "end": 96, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }
-          ]
+          "source": ["class B<T extends Sendable> { constructor() {} }", "function g(): void { const b = new B<() => void>(); }", "export function main(): void {}"],
+          "refused": [{"code": "BOUND01", "at": "() => void", "start": 86, "end": 96, "related": [{"at": "T extends Sendable", "start": 8, "end": 26}]}]
         },
         {
           "name": "type-arguments-generic-owners-7",
-          "source": [
-            "class B<T extends Sendable> { constructor() {} }",
-            "function g<X>(): void { const b = new B<X>(); }",
-            "export function main(): void {}"
-          ],
-          "refused": [
-            { "code": "BOUND01", "at": "X", "start": 89, "end": 90, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }
-          ]
+          "source": ["class B<T extends Sendable> { constructor() {} }", "function g<X>(): void { const b = new B<X>(); }", "export function main(): void {}"],
+          "refused": [{"code": "BOUND01", "at": "X", "start": 89, "end": 90, "related": [{"at": "T extends Sendable", "start": 8, "end": 26}]}]
         },
         {
           "name": "type-arguments-generic-owners-8",
@@ -451,9 +383,7 @@
             "function g(): void { const b: B<() => void> | null = null; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BOUND01", "at": "() => void", "start": 81, "end": 91, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }
-          ]
+          "refused": [{"code": "BOUND01", "at": "() => void", "start": 81, "end": 91, "related": [{"at": "T extends Sendable", "start": 8, "end": 26}]}]
         },
         {
           "name": "type-arguments-generic-owners-9",
@@ -463,9 +393,7 @@
             "function g(): void { const b: B<H> | null = null; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "H", "start": 144, "end": 145, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "H", "start": 144, "end": 145, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "send-the-argument-of-an-owner",

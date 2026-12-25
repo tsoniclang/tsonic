@@ -5,9 +5,7 @@
       "cases": [
         {
           "name": "a-list-that-is-replaced",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs = [8, 9]; return 1; }; return xs[more()]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs = [8, 9]; return 1; }; return xs[more()]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 120, "end": 124, "related": [{ "at": "let more = (): uint32 => { xs = [8, 9]; …", "start": 57, "end": 109 }] }
@@ -15,9 +13,7 @@
         },
         {
           "name": "a-list-that-grows",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 1; }; return xs[more()]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 1; }; return xs[more()]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 118, "end": 122, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }
@@ -25,9 +21,7 @@
         },
         {
           "name": "only-an-element-changes",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs[0] = 3; return 1; }; return xs[more()]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs[0] = 3; return 1; }; return xs[more()]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 118, "end": 122, "related": [{ "at": "let more = (): uint32 => { xs[0] = 3; re…", "start": 57, "end": 107 }] }
@@ -35,9 +29,7 @@
         },
         {
           "name": "in-a-destination",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 1; }; xs[more()] = 5; return xs[1]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 1; }; xs[more()] = 5; return xs[1]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 111, "end": 115, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }
@@ -45,9 +37,7 @@
         },
         {
           "name": "the-value-for-an-element",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): int32 => { xs = []; return 1; }; xs[1] = more(); return xs[1]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): int32 => { xs = []; return 1; }; xs[1] = more(); return xs[1]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 113, "end": 117, "related": [{ "at": "let more = (): int32 => { xs = []; retur…", "start": 57, "end": 104 }] }
@@ -79,9 +69,7 @@
         },
         {
           "name": "a-compound-assignment",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): int32 => { xs.add(3); return 1; }; xs[1] += more(); return xs[1]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): int32 => { xs.add(3); return 1; }; xs[1] += more(); return xs[1]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 116, "end": 120, "related": [{ "at": "let more = (): int32 => { xs.add(3); ret…", "start": 57, "end": 106 }] }
@@ -89,9 +77,7 @@
         },
         {
           "name": "the-index-of-a-compound-assignment",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 1; }; xs[more()] += 1; return xs[1]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 1; }; xs[more()] += 1; return xs[1]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 111, "end": 115, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }
@@ -133,9 +119,7 @@
             "class Bag { xs: int32[]; constructor() { this.xs = [1, 2]; } more(this: mut<Bag>): uint32 { this.xs = []; return 1; } go(this: mut<Bag>): int32 { let more = (): uint32 => this.more(); return this.xs[more()]; } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "more", "start": 199, "end": 203, "related": [{ "at": "let more = (): uint32 => this.more();", "start": 146, "end": 183 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "more", "start": 199, "end": 203, "related": [{"at": "let more = (): uint32 => this.more();", "start": 146, "end": 183}]}]
         },
         {
           "name": "an-object-has-the-loan",
@@ -144,9 +128,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let holder = new Holder(xs); return xs[holder.grow()]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "holder", "start": 310, "end": 316, "related": [{ "at": "let holder = new Holder(xs);", "start": 271, "end": 299 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "holder", "start": 310, "end": 316, "related": [{"at": "let holder = new Holder(xs);", "start": 271, "end": 299}]}]
         },
         {
           "name": "an-object-has-the-loan-and-only-reads",
@@ -155,9 +137,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let holder = new Holder(xs); return xs[holder.size()]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "holder", "start": 310, "end": 316, "related": [{ "at": "let holder = new Holder(xs);", "start": 271, "end": 299 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "holder", "start": 310, "end": 316, "related": [{"at": "let holder = new Holder(xs);", "start": 271, "end": 299}]}]
         },
         {
           "name": "an-object-that-is-given-away",
@@ -167,9 +147,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let holder = new Holder(xs); return xs[end(move(holder))]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "holder", "start": 398, "end": 404, "related": [{ "at": "let holder = new Holder(xs);", "start": 350, "end": 378 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "holder", "start": 398, "end": 404, "related": [{"at": "let holder = new Holder(xs);", "start": 350, "end": 378}]}]
         },
         {
           "name": "an-interface-value-has-the-loan",
@@ -179,9 +157,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let source: Source = new Grower(xs); return xs[source.next()]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "source", "start": 329, "end": 335, "related": [{ "at": "let source: Source = new Grower(xs);", "start": 282, "end": 318 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "source", "start": 329, "end": 335, "related": [{"at": "let source: Source = new Grower(xs);", "start": 282, "end": 318}]}]
         },
         {
           "name": "a-loan-with-a-name",
@@ -190,9 +166,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let list: mut<int32[]> = xs; return xs[grow(list)]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "list", "start": 170, "end": 174, "related": [{ "at": "let list: mut<int32[]> = xs;", "start": 126, "end": 154 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "list", "start": 170, "end": 174, "related": [{"at": "let list: mut<int32[]> = xs;", "start": 126, "end": 154}]}]
         },
         {
           "name": "a-half-and-the-whole",
@@ -201,9 +175,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high]: mut<Slice<int32>> = xs.split(1); return xs[set(high)]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "high", "start": 194, "end": 198, "related": [{ "at": "high", "start": 140, "end": 144 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "high", "start": 194, "end": 198, "related": [{"at": "high", "start": 140, "end": 144}]}]
         },
         {
           "name": "a-holder-on-the-way-is-changed",
@@ -218,9 +190,7 @@
         },
         {
           "name": "the-inner-list-of-a-list",
-          "source": [
-            "export function run(): int32 { let xs: int32[][] = [[1, 2], [3]]; let more = (): uint32 => { xs.clear(); return 1; }; return xs[0][more()]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[][] = [[1, 2], [3]]; let more = (): uint32 => { xs.clear(); return 1; }; return xs[0][more()]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 131, "end": 135, "related": [{ "at": "let more = (): uint32 => { xs.clear(); r…", "start": 66, "end": 117 }] }
@@ -228,9 +198,7 @@
         },
         {
           "name": "a-row-of-calls",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 0; }; return xs[more() + more()]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): uint32 => { xs.add(3); return 0; }; return xs[more() + more()]; }"],
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "more", "start": 118, "end": 122, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] },
@@ -244,9 +212,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let more = (): void => { xs.add(3); }; try { return xs[no()]; } catch { more(); } return xs[2]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "more", "start": 178, "end": 182, "related": [{ "at": "let more = (): void => { xs.add(3); };", "start": 106, "end": 144 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "more", "start": 178, "end": 182, "related": [{"at": "let more = (): void => { xs.add(3); };", "start": 106, "end": 144}]}]
         },
         {
           "name": "a-way-that-has-ended",
@@ -256,9 +222,7 @@
             "export function run(): int32 { let bag = new Bag(); let p: mut<Bag> = bag; bag = new Bag(); try { return p.xs[no()]; } catch { return 1; } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "p.xs[no()]", "start": 217, "end": 227, "related": [{ "at": "let p: mut<Bag> = bag;", "start": 164, "end": 186 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "p.xs[no()]", "start": 217, "end": 227, "related": [{"at": "let p: mut<Bag> = bag;", "start": 164, "end": 186}]}]
         },
         {
           "name": "the-first-half-and-the-whole",
@@ -267,9 +231,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high]: mut<Slice<int32>> = xs.split(1); return xs[set(low)]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "low", "start": 194, "end": 197, "related": [{ "at": "low", "start": 135, "end": 138 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "low", "start": 194, "end": 197, "related": [{"at": "low", "start": 135, "end": 138}]}]
         },
         {
           "name": "the-same-half",
@@ -335,9 +297,7 @@
             "export function run(): int32 { let xs: K[] = [new K()]; let p: mut<int32> = xs[0].n; xs[0].m = 7; p = 5; return xs[0].n; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "p = 5", "start": 172, "end": 177, "related": [{ "at": "let p: mut<int32> = xs[0].n;", "start": 130, "end": 158 }] }
-          ]
+          "refused": [{"code": "LOAN02", "at": "p = 5", "start": 172, "end": 177, "related": [{"at": "let p: mut<int32> = xs[0].n;", "start": 130, "end": 158}]}]
         },
         {
           "name": "another-field",
@@ -362,9 +322,7 @@
         },
         {
           "name": "a-loan-that-reads",
-          "source": [
-            "export function run(): int32 { let xs: int32[] = [1, 2]; const last = (): uint32 => xs.count - 1; return xs[last()]; }"
-          ],
+          "source": ["export function run(): int32 { let xs: int32[] = [1, 2]; const last = (): uint32 => xs.count - 1; return xs[last()]; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 2 }]
@@ -401,9 +359,7 @@
         },
         {
           "name": "the-value-for-a-name",
-          "source": [
-            "export function run(): int32 { let x = 1; let more = (): int32 => { x += 5; return x + 1; }; x = more(); return x; }"
-          ],
+          "source": ["export function run(): int32 { let x = 1; let more = (): int32 => { x += 5; return x + 1; }; x = more(); return x; }"],
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 7 }]
@@ -471,9 +427,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); return o.inner.list[grow(o.inner)]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "o.inner", "start": 380, "end": 387, "related": [{ "at": "o.inner.list[grow(o.inner)]", "start": 362, "end": 389 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "o.inner", "start": 380, "end": 387, "related": [{"at": "o.inner.list[grow(o.inner)]", "start": 362, "end": 389}]}]
         },
         {
           "name": "the-object-of-the-list",
@@ -483,9 +437,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Holder(xs); return o.list[grow(o)]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "o", "start": 259, "end": 260, "related": [{ "at": "o.list[grow(o)]", "start": 247, "end": 262 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "o", "start": 259, "end": 260, "related": [{"at": "o.list[grow(o)]", "start": 247, "end": 262}]}]
         },
         {
           "name": "an-object-in-an-object-in-a-destination",
@@ -496,9 +448,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); o.inner.list[grow(o.inner)] = 7; return 1; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "o.inner", "start": 373, "end": 380, "related": [{ "at": "o.inner.list[grow(o.inner)]", "start": 355, "end": 382 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "o.inner", "start": 373, "end": 380, "related": [{"at": "o.inner.list[grow(o.inner)]", "start": 355, "end": 382}]}]
         },
         {
           "name": "an-object-in-an-object-and-the-value",
@@ -509,9 +459,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); o.inner.list[1] = grow(o.inner); return 1; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "o.inner", "start": 377, "end": 384, "related": [{ "at": "o.inner.list[1]", "start": 354, "end": 369 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "o.inner", "start": 377, "end": 384, "related": [{"at": "o.inner.list[1]", "start": 354, "end": 369}]}]
         },
         {
           "name": "three-objects-deep",
@@ -537,9 +485,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let t = new Third(xs); return t.outer.inner.list[grow(t.outer)]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "t.outer", "start": 483, "end": 490, "related": [{ "at": "t.outer.inner.list[grow(t.outer)]", "start": 459, "end": 492 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "t.outer", "start": 483, "end": 490, "related": [{"at": "t.outer.inner.list[grow(t.outer)]", "start": 459, "end": 492}]}]
         },
         {
           "name": "in-an-element",
@@ -549,9 +495,7 @@
             "export function run(): int32 { let xs: int32[] = [1, 2]; let hs: Holder[1] = [new Holder(xs)]; return hs[0].list[grow(hs[0])]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "hs[0]", "start": 277, "end": 282, "related": [{ "at": "hs[0].list[grow(hs[0])]", "start": 261, "end": 284 }] }
-          ]
+          "refused": [{"code": "ACCESS03", "at": "hs[0]", "start": 277, "end": 282, "related": [{"at": "hs[0].list[grow(hs[0])]", "start": 261, "end": 284}]}]
         },
         {
           "name": "a-field-beside-it",

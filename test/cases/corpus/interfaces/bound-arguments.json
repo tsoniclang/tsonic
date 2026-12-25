@@ -1,0 +1,272 @@
+{
+  "rules": [
+    {
+      "rule": "an application checks every exact declared contract even when both the alias result and the interface are empty",
+      "cases": [
+        {
+          "name": "application-checks-exact-declared-contract-1",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Yep=A<Good<string>>;type Via<R extends Show & I<string>>=A<R>;export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "application-checks-exact-declared-contract-2",
+          "source": [
+            "type Yep=A<Good<string>>;type Via<R extends Show & I<string>>=A<R>;interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "application-checks-exact-declared-contract-3",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Bad=A<Good<boolean>>;export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Good<boolean>", "start": 202, "end": 215, "related": [{"at": "I", "start": 172, "end": 173}]}]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-4",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Bad=A<Fake>;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Fake", "start": 202, "end": 206, "related": [{ "at": "I", "start": 172, "end": 173 }] },
+            { "code": "BOUND01", "at": "Fake", "start": 202, "end": 206, "related": [{ "at": "Show", "start": 184, "end": 188 }] }
+          ]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-5",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}function f():void{new A<Good<int32>>();}export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Good<int32>", "start": 215, "end": 226, "related": [{"at": "I", "start": 172, "end": 173}]}]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-6",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Forward<R extends I<string>>=A<R>;export function main(): void {}"
+          ],
+          "refused": [{ "code": "BOUND01", "at": "R", "start": 227, "end": 228, "related": [{ "at": "Show", "start": 184, "end": 188 }] }]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-7",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Drop<T extends Show>=boolean;type Bad=Drop<Fake>;export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Fake", "start": 239, "end": 243, "related": [{"at": "Show", "start": 211, "end": 215}]}]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-8",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}interface Ref<T extends Show>{} class Bad implements Ref<Fake>{}export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Fake", "start": 248, "end": 252, "related": [{"at": "Show", "start": 215, "end": 219}]}]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-9",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Failed=A<Good<boolean>>;export function main(): void {}"
+          ],
+          "refused": [{"code": "BOUND01", "at": "Good<boolean>", "start": 205, "end": 218, "related": [{"at": "I", "start": 172, "end": 173}]}]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-10",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Repeated<T extends I<T> & I<T>>=T;export function main(): void {}"
+          ],
+          "refused": [{ "code": "BIND01", "at": "I<T>", "start": 222, "end": 226, "related": [{ "at": "I<T>", "start": 215, "end": 219 }] }]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-11",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Bad<T extends I>=T;export function main(): void {}"
+          ],
+          "refused": [{ "code": "SIG03", "at": "I", "start": 210, "end": 211, "related": [{ "at": "I", "start": 10, "end": 11 }] }]
+        },
+        {
+          "name": "application-checks-exact-declared-contract-12",
+          "source": [
+            "interface I<X>{}interface Show{show():int32;}",
+            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
+            "    class Fake{show():int32{return 2;}}",
+            "    class A<T extends I<string> & Show>{}type Bad<T extends I<1>>=T;export function main(): void {}"
+          ],
+          "refused": [{ "code": "KIND03", "at": "1", "start": 212, "end": 213 }]
+        },
+        {
+          "name": "require-both-the-empty-claim-and-the-method",
+          "library": true,
+          "source": [
+            "interface I<X> {}",
+            "interface Show { show(): int32; }",
+            "class Good<T> implements I<T>, Show {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    show(): int32 { return this.n; }",
+            "}",
+            "type Erased<R extends Show & I<string>> = boolean;",
+            "function apply<T extends I<string> & Show>(x: T, enabled: Erased<T>): int32 {",
+            "    return enabled ? x.show() : 0;",
+            "}",
+            "export function run(n: int32): int32 { return apply(new Good<string>(n), true); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [8], "gives": 8}]
+        }
+      ]
+    },
+    {
+      "rule": "recursive and dependent bounds use the full vector and earlier claims without asking a body",
+      "cases": [
+        {
+          "name": "recursive-dependent-bounds-use-full-1",
+          "source": "type Success=Check<Good,Good>;type Also=Check<Bad,Good>;type Check<T extends I<U>,U>=T;interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-2",
+          "source": "type Check<T extends I<U>,U>=T;interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}type Failure=Check<Bad,Bad>;export function main(): void {}",
+          "refused": [{ "code": "BOUND01", "at": "Bad", "start": 167, "end": 170, "related": [{ "at": "I", "start": 21, "end": 22 }] }]
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-3",
+          "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Bad>{} class Bad implements I<Good>{}export function main(): void {}",
+          "refused": [{ "code": "BOUND01", "at": "Bad", "start": 79, "end": 82, "related": [{ "at": "I", "start": 39, "end": 40 }] }]
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-4",
+          "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface P<T>{take<X extends I<T>>(v:X):void;}class Q implements P<string>{take<Y extends I<string>>(w:Y):void{}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-5",
+          "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface P<T>{take<X extends I<T>>(v:X):void;}class Q implements P<string>{take<Y extends I<int32>>(w:Y):void{}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "take", "start": 193, "end": 197, "related": [{ "at": "take", "start": 132, "end": 136 }] }]
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-6",
+          "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface P<T>{take<X>(v:X):void;}class Q implements P<string>{take<Y extends I<string>>(w:Y):void{}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "take", "start": 180, "end": 184, "related": [{ "at": "take", "start": 132, "end": 136 }] }]
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-7",
+          "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface P<T>{take<X extends I<T>>(v:X):void;}class Q implements P<string>{take<Y>(w:Y):void{}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-dependent-bounds-use-full-8",
+          "source": "interface I<X>{} interface R<X extends I<X>>{} class Good implements I<Good>,R<Good>{} class Bad implements I<Good>{}interface Owner{take<X extends I<this>>(v:X):void;}class Live implements Owner{take<Y extends I<Live>>(w:Y):void{}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "recursive-dependent-bounds-full-vector",
+          "library": true,
+          "source": [
+            "interface I<X> {}",
+            "interface R<X extends I<X>> {}",
+            "class Good implements I<Good>, R<Good> {",
+            "  n: int32;",
+            "  constructor(n: int32) { this.n = n; }",
+            "}",
+            "class Bad implements I<Good> {",
+            "  m: int32;",
+            "  constructor(m: int32) { this.m = m; }",
+            "}",
+            "type Check<T extends I<U>, U> = T;",
+            "type Success = Check<Good, Good>;",
+            "type Also = Check<Bad, Good>;",
+            "export function run(x: int32): int32 {",
+            "  const g: Success = new Good(x);",
+            "  const b: Also = new Bad(x + 1);",
+            "  return g.n * 10 + b.m + 4;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 27}, {"call": "run", "with": [7], "gives": 82}]
+        }
+      ]
+    },
+    {
+      "rule": "wildcards in a nominal pattern compare only fixed arguments of dependent requirements",
+      "cases": [
+        {
+          "name": "wildcards-nominal-pattern-compare-only-1",
+          "source": "interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Good,_>>(x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "wildcards-nominal-pattern-compare-only-2",
+          "source": "interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Nested,Inner<_>>>(x);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "wildcards-nominal-pattern-compare-only-3",
+          "source": "interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Bad,_>>(x);}export function main(): void {}",
+          "refused": [{ "code": "BOUND01", "at": "Bad", "start": 205, "end": 208, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+        },
+        {
+          "name": "wildcards-nominal-pattern-compare-only-4",
+          "source": "interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Good,Inner<_>>>(x);}export function main(): void {}",
+          "refused": [{ "code": "BOUND01", "at": "Good", "start": 205, "end": 209, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+        },
+        {
+          "name": "wildcards-nominal-pattern-compare-only-5",
+          "source": "interface I<X>{}class Good implements I<string>{}class Bad{}class Box<T extends I<U>,U>{}class Inner<X>{}class Nested implements I<Inner<int32>>{}function matches(x:Box<Good,string>):boolean{return is<Box<Good,int32>>(x);}export function main(): void {}",
+          "refused": [{ "code": "BOUND01", "at": "Good", "start": 205, "end": 209, "related": [{ "at": "I", "start": 80, "end": 81 }] }]
+        },
+        {
+          "name": "compare-only-the-fixed-dependent-argument",
+          "library": true,
+          "source": [
+            "interface I<X> {}",
+            "class Good implements I<string> {}",
+            "class Other implements I<boolean> {}",
+            "class Box<T extends I<U>, U> {}",
+            "function matches(x: Box<Good, string> | Box<Other, boolean>): boolean {",
+            "    return is<Box<Good, _>>(x);",
+            "}",
+            "export function run(flag: boolean): boolean {",
+            "    if (flag) return matches(new Box<Good, string>());",
+            "    return matches(new Box<Other, boolean>());",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}, {"call": "run", "with": [false], "gives": false}]
+        }
+      ]
+    }
+  ]
+}

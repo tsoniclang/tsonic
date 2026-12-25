@@ -130,33 +130,9 @@
               "spelling": "Set<string>",
               "reason": "This type of the language is not shown."
             },
-            {
-              "code": "AST02",
-              "at": "Error",
-              "start": 621,
-              "end": 626,
-              "related": [],
-              "spelling": "Error",
-              "reason": "This type of the language is not shown."
-            },
-            {
-              "code": "AST02",
-              "at": "RegExp",
-              "start": 662,
-              "end": 668,
-              "related": [],
-              "spelling": "RegExp",
-              "reason": "This type of the language is not shown."
-            },
-            {
-              "code": "AST02",
-              "at": "Match",
-              "start": 704,
-              "end": 709,
-              "related": [],
-              "spelling": "Match",
-              "reason": "This type of the language is not shown."
-            },
+            { "code": "AST02", "at": "Error", "start": 621, "end": 626, "related": [], "spelling": "Error", "reason": "This type of the language is not shown." },
+            { "code": "AST02", "at": "RegExp", "start": 662, "end": 668, "related": [], "spelling": "RegExp", "reason": "This type of the language is not shown." },
+            { "code": "AST02", "at": "Match", "start": 704, "end": 709, "related": [], "spelling": "Match", "reason": "This type of the language is not shown." },
             {
               "code": "AST02",
               "at": "Position",
@@ -184,15 +160,7 @@
               "spelling": "Named",
               "reason": "An interface does not say which class is behind it."
             },
-            {
-              "code": "AST02",
-              "at": "() => int32",
-              "start": 871,
-              "end": 882,
-              "related": [],
-              "spelling": "() => int32",
-              "reason": "A function is no data."
-            }
+            { "code": "AST02", "at": "() => int32", "start": 871, "end": 882, "related": [], "spelling": "() => int32", "reason": "A function is no data." }
           ]
         },
         {
@@ -346,17 +314,7 @@
             "function count(type: TypeAst): uint32 { return 1; }",
             "export function run(): uint32 { return comptime(count(ast<View>())); }"
           ],
-          "refused": [
-            {
-              "code": "AST02",
-              "at": "View",
-              "start": 210,
-              "end": 214,
-              "related": [],
-              "spelling": "string",
-              "reason": "It is a loan. The way to it: field text."
-            }
-          ]
+          "refused": [{"code": "AST02", "at": "View", "start": 210, "end": 214, "related": [], "spelling": "string", "reason": "It is a loan. The way to it: field text."}]
         },
         {
           "name": "first-of-two-fields",
@@ -482,10 +440,7 @@
         {
           "name": "a-node-has-an-identity",
           "library": true,
-          "source": [
-            "function count(type: TypeAst): uint32 { return 1; }",
-            "export function run(): uint32 { return comptime(count(ast<TypeAst>())); }"
-          ],
+          "source": ["function count(type: TypeAst): uint32 { return 1; }", "export function run(): uint32 { return comptime(count(ast<TypeAst>())); }"],
           "refused": [
             {
               "code": "AST02",
@@ -551,10 +506,7 @@
               "module": "lib.ts",
               "logical": "lib.ts",
               "path": "src/lib.ts",
-              "text": [
-                "function count(type: TypeAst): uint32 { return 1; }",
-                "export function fields<T>(): uint32 { return comptime(count(ast<T>())); }"
-              ]
+              "text": ["function count(type: TypeAst): uint32 { return 1; }", "export function fields<T>(): uint32 { return comptime(count(ast<T>())); }"]
             },
             {
               "instance": "app",

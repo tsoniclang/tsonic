@@ -24,9 +24,7 @@
             "function g(a: H, b: H): void { send(a, b); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 154, "end": 155, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 154, "end": 155, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "each-type-argument-use-own-3",
@@ -36,9 +34,7 @@
             "function g(a: H | null): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 156, "end": 157, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 156, "end": 157, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "each-type-argument-use-own-4",
@@ -47,9 +43,7 @@
             "function send<T extends Sendable>(t: T): void {} const never1: boolean = false; function g(a: H): void { while (never1) { send(a); } }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 190, "end": 191, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 190, "end": 191, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "each-type-argument-use-own-5",
@@ -59,16 +53,11 @@
             "function g(a: H): void { return; send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 150, "end": 151, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "a", "start": 150, "end": 151, "related": [{"at": "k()", "start": 54, "end": 57}]}]
         },
         {
           "name": "each-type-argument-use-own-6",
-          "source": [
-            "function f(): void { const s = new Shared<void>(1); }",
-            "export function main(): void {}"
-          ],
+          "source": ["function f(): void { const s = new Shared<void>(1); }", "export function main(): void {}"],
           "refused": [{ "code": "SIG01", "at": "void", "start": 42, "end": 46, "related": [] }]
         },
         {
@@ -78,9 +67,7 @@
             "function f(s: Shared<P>): void { const j = move((): int32 => s.value.n); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "s.value.n", "start": 143, "end": 152, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "s.value.n", "start": 143, "end": 152, "related": [{"at": "s: Shared<P>", "start": 93, "end": 105}]}]
         },
         {
           "name": "each-type-argument-use-own-8",
@@ -89,9 +76,7 @@
             "function f(s: Shared<P>): void { const j = move((): Shared<P> => copy(s)); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "s", "start": 152, "end": 153, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
-          ]
+          "refused": [{"code": "ARROW02", "at": "s", "start": 152, "end": 153, "related": [{"at": "s: Shared<P>", "start": 93, "end": 105}]}]
         },
         {
           "name": "each-type-argument-use-own-9",
@@ -139,9 +124,7 @@
             "export function f(own: B): void { send(own); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "own", "start": 228, "end": 231, "related": [{ "at": "u.run((): void => {})", "start": 113, "end": 134 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "own", "start": 228, "end": 231, "related": [{"at": "u.run((): void => {})", "start": 113, "end": 134}]}]
         },
         {
           "name": "own-type-parameter-2",
@@ -153,9 +136,7 @@
             "export function f(own: B, h: H): void { own.m(h); send(own); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 206, "end": 214 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{"at": "u.run(k)", "start": 206, "end": 214}]}]
         },
         {
           "name": "own-type-parameter-3",
@@ -167,9 +148,7 @@
             "export function f(own: B, g: G): void { own.m(g, (): void => {}); send(own); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 190, "end": 198 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{"at": "u.run(k)", "start": 190, "end": 198}]}]
         },
         {
           "name": "own-type-parameter-4",
@@ -356,9 +335,7 @@
             "class A { constructor() {} m(b: mut<B>): void { b.k = move((): void => {}); } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "b: mut<B>", "start": 208, "end": 217 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{"at": "b: mut<B>", "start": 208, "end": 217}]}]
         },
         {
           "name": "tied-by-release-2",
@@ -378,9 +355,7 @@
             "class A { constructor() {} m(k: owned<() => void>): void { const g = move((): void => { k(); }); } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "(): void => { k(); }", "start": 170, "end": 190 }] }
-          ]
+          "refused": [{"code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{"at": "(): void => { k(); }", "start": 170, "end": 190}]}]
         },
         {
           "name": "tied-by-release-4",
@@ -510,9 +485,7 @@
             "export async function f(v: owned<V>): Task<int32> { const c: borrow<C> = v.c; const a = await w(); return a + c.n; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 185, "end": 196, "related": [{ "at": "await w()", "start": 249, "end": 258 }] }
-          ]
+          "refused": [{"code": "ORIGIN02", "at": "v: owned<V>", "start": 185, "end": 196, "related": [{"at": "await w()", "start": 249, "end": 258}]}]
         },
         {
           "name": "loan-inside-input-2",
@@ -524,9 +497,7 @@
             "export async function f(d: owned<V>): Task<int32> { return two(new V(d.c).c, await w()); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ORIGIN02", "at": "d: owned<V>", "start": 235, "end": 246, "related": [{ "at": "await w()", "start": 288, "end": 297 }] }
-          ]
+          "refused": [{"code": "ORIGIN02", "at": "d: owned<V>", "start": 235, "end": 246, "related": [{"at": "await w()", "start": 288, "end": 297}]}]
         }
       ]
     },
@@ -535,9 +506,7 @@
       "cases": [
         {
           "name": "sequence-start-1",
-          "source": [
-            "export function* f(k: owned<() => void>): Sequence<int32> { }"
-          ],
+          "source": ["export function* f(k: owned<() => void>): Sequence<int32> { }"],
           "library": true,
           "accepted": ["f"]
         },

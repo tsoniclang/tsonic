@@ -5,9 +5,7 @@
       "cases": [
         {
           "name": "without-a-value",
-          "source": [
-            "class Box<T> { @drop end(this: mut<Box<T>>): void { throw new Error(\"x\"); } }"
-          ],
+          "source": ["class Box<T> { @drop end(this: mut<Box<T>>): void { throw new Error(\"x\"); } }"],
           "library": true,
           "refused": [
             { "code": "DROP03", "at": "{ throw new Error(\"x\"); }", "start": 50, "end": 75, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { thr…", "start": 15, "end": 75 }] }
@@ -26,10 +24,7 @@
         },
         {
           "name": "in-a-called-function",
-          "source": [
-            "function stop(): void { throw new Error(\"x\"); }",
-            "class Box<T> { @drop end(this: mut<Box<T>>): void { stop(); } }"
-          ],
+          "source": ["function stop(): void { throw new Error(\"x\"); }", "class Box<T> { @drop end(this: mut<Box<T>>): void { stop(); } }"],
           "library": true,
           "refused": [
             { "code": "DROP03", "at": "{ stop(); }", "start": 98, "end": 109, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { sto…", "start": 63, "end": 109 }] }
@@ -37,10 +32,7 @@
         },
         {
           "name": "in-a-called-generic-function",
-          "source": [
-            "function stop<T>(): void { throw new Error(\"x\"); }",
-            "class Box<T> { @drop end(this: mut<Box<T>>): void { stop<T>(); } }"
-          ],
+          "source": ["function stop<T>(): void { throw new Error(\"x\"); }", "class Box<T> { @drop end(this: mut<Box<T>>): void { stop<T>(); } }"],
           "library": true,
           "refused": [
             { "code": "DROP03", "at": "{ stop<T>(); }", "start": 101, "end": 115, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { sto…", "start": 66, "end": 115 }] }
@@ -48,9 +40,7 @@
         },
         {
           "name": "behind-a-test-of-a-number",
-          "source": [
-            "class Box<T> { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Box<T>>): void { if (this.n === 1) { throw new Error(\"x\"); } } }"
-          ],
+          "source": ["class Box<T> { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Box<T>>): void { if (this.n === 1) { throw new Error(\"x\"); } } }"],
           "library": true,
           "refused": [
             { "code": "DROP03", "at": "{ if (this.n === 1) { throw new Error(\"x…", "start": 90, "end": 137, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { if …", "start": 55, "end": 137 }] }
@@ -68,9 +58,7 @@
         },
         {
           "name": "a-function-value",
-          "source": [
-            "class Box<T> { f: () => void; constructor(f: owned<() => void>) { this.f = move(f); } @drop end(this: mut<Box<T>>): void { this.f(); } }"
-          ],
+          "source": ["class Box<T> { f: () => void; constructor(f: owned<() => void>) { this.f = move(f); } @drop end(this: mut<Box<T>>): void { this.f(); } }"],
           "library": true,
           "refused": [
             { "code": "DROP03", "at": "{ this.f(); }", "start": 121, "end": 134, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { thi…", "start": 86, "end": 134 }] }
