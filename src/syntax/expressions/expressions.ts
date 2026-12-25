@@ -8,7 +8,7 @@ import { Spread } from "../nodes/expression.js";
 import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "../grammar/lookahead.js";
 import { chargeExpression, chargeParameter } from "../../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenSpread,
+    tokenLess, tokenOther, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenSpread,
     tokenTemplate } from "../tokens/terminals.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -350,7 +350,7 @@ class ExpressionParser {
                 continue;
             }
             const token = this.scanner.infixKind();
-            if (token.same(tokenArrow)) return unsupported(this.scanner, this.reports, "Expression");
+            if (token.same(tokenArrow) || token.same(tokenOther)) return unsupported(this.scanner, this.reports, "Expression");
             if (!blockEnd && token.same(tokenDot)) {
                 if (!this.member()) return false;
                 continue;

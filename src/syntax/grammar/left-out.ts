@@ -13,7 +13,7 @@ const noClaim = "The type of a value is never claimed. Test it with is<T>(value)
 const askType = "Test the type of a value with is<T>(value).";
 const onlyConstants = "An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;";
 const noValue = "An assignment has no value. Write it as a statement of its own.";
-const inModule = "A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.";
+const inModule = "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function.";
 
 // The word that begins something.
 function ofWord(scanner: Scanner): string | null {
@@ -37,11 +37,9 @@ function ofOperator(scanner: Scanner): string | null {
 
 // Signs that are read as one token and have no meaning.
 function ofSign(scanner: Scanner, production: Production, expected: Expectation | null): string | null {
-    if (expected === null) return production === "Class" && scanner.wordIs("#") ? "Write private before the name." : null;
-    // A comparison needs a left operand. The end of a name or a type supplies none.
-    if (production === "Parameters" || production === "Class" || production === "Interface" || production === "TypeAlias"
-        || production === "ModuleList" || production === "Declaration") return null;
-    if (expected !== "RParen" && expected !== "RBracket" && expected !== "Colon" && expected !== "Semicolon") return null;
+    if (expected !== null) return null;
+    if (production === "Class" && scanner.wordIs("#")) return "Write private before the name.";
+    if (production !== "Expression") return null;
     if (scanner.wordIs("==")) return "Write ===. Both sides have the same type.";
     return scanner.wordIs("!=") ? "Write !==. Both sides have the same type." : null;
 }

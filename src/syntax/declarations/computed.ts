@@ -20,7 +20,7 @@ import { evaluateRelay, evaluateYield, unaryAwait } from "../tokens/operation-ro
 import { Scanner } from "../tokens/scan.js";
 import { Evaluation, ForEach } from "../nodes/statement.js";
 import { readValue } from "./statements.js";
-import { tokenComma, tokenEnd, tokenGreater, tokenLess, tokenLParen } from "../tokens/terminals.js";
+import { tokenComma, tokenEnd, tokenError, tokenGreater, tokenLess, tokenLParen } from "../tokens/terminals.js";
 import { sequence, typeParameter } from "../events/type-data.js";
 import { builtin } from "../grammar/types.js";
 
@@ -43,10 +43,15 @@ function name(events: mut<Completions>, site: Span, spelling: string | null): vo
     events.close(data, site, first);
 }
 
+// A computed text has one item. A reported lexical error leaves no next item to recover.
+function next(scanner: mut<Scanner>, reports: mut<Reports>): boolean {
+    return scanner.scan(reports) && !scanner.kind().same(tokenError);
+}
+
 // Reads `<A, B>` if it is there. Null after a finding.
 function writtenNames(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): uint32 | null {
     if (!scanner.kind().same(tokenLess)) return 0;
-    if (!scanner.scan(reports)) return null;
+    if (!next(scanner, reports)) return null;
     let own: uint32 = 0;
     while (true) {
         const site = scanner.span();
@@ -61,9 +66,9 @@ function writtenNames(scanner: mut<Scanner>, events: mut<Completions>, reports: 
         if (!reports.admitNodes(chargeType, 2, site)) return null;
         name(events, site, scanner.decodedName());
         own += 1;
-        if (!scanner.scan(reports)) return null;
+        if (!next(scanner, reports)) return null;
         if (!scanner.kind().same(tokenComma)) break;
-        if (!scanner.scan(reports)) return null;
+        if (!next(scanner, reports)) return null;
     }
     if (scanner.kind().same(tokenGreater)) return own;
     refuse(scanner.span(), plainNames, reports);
@@ -123,13 +128,13 @@ function define(events: mut<Completions>, own: uint32, site: Span): void {
 }
 
 function read(scanner: mut<Scanner>, around: List<string>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!scanner.scan(reports)) return false;
+    if (!next(scanner, reports)) return false;
     const start = scanner.start();
     const own = writtenNames(scanner, events, reports);
     if (own === null) return false;
     const end = own === 0 ? start : scanner.end();
     if (own !== 0) {
-        if (!scanner.scan(reports)) return false;
+        if (!next(scanner, reports)) return false;
         if (!scanner.kind().same(tokenLParen)) return refuse(scanner.span(), inBrackets, reports);
     }
     const nowhere = scanner.range(start, start);
@@ -141,7 +146,7 @@ function read(scanner: mut<Scanner>, around: List<string>, events: mut<Completio
     }
     const first = events.count();
     if (scanner.kind().same(tokenEnd)) return refuse(scanner.span(), oneArrow, reports);
-    if (!readValue(scanner, events, reports, 0)) return false;
+    if (!readValue(scanner, events, reports, 0) || scanner.kind().same(tokenError)) return false;
     const last = events.at(events.count() - 1);
     if (!is<Arrow>(last.data)) return refuse(last.span, oneArrow, reports);
     if (!scanner.kind().same(tokenEnd)) return refuse(scanner.span(), oneArrow, reports);
@@ -160,9 +165,9 @@ export function parseComputed(unit: owned<UnitSource>, around: List<string>, rep
     let scanner = new Scanner(unit.key(), unit.text(), cursor);
     if (!read(scanner, around, events, reports)) return null;
     let builder = new SyntaxBuilder();
+    // ComputedFunction has no item charge. Interning its names in finish still needs table space.
     if (!builder.appendItem(move(events), reports)) return null;
     const rows = builder.finish(move(unit), true, reports);
     if (rows === null) return null;
-    while (cursor.read() !== null) continue;
     return new ParsedFile(move(rows), move(cursor));
 }
