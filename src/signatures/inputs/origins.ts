@@ -365,9 +365,9 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     }
     // A formed value has its own positions. A constructor, a direct loan or a field still waiting for its type needs the declaration.
-    const formed = !constructing && access.value() ? expandOrigins(types, callable.result, true, reports, syntax.span(annotation)) : null;
+    let paths = !constructing && access.value() ? expandOrigins(types, callable.result, true, reports, syntax.span(annotation)) : null;
     if (reports.stopped()) return null;
-    const paths = formed ?? loanPaths(bindings, annotation, constructing ? callable.owner : null, types.layouts, reports);
+    if (paths === null) paths = loanPaths(bindings, annotation, constructing ? callable.owner : null, types.layouts, reports);
     if (paths === null) return null;
     if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     const transferable = callable.carried(bindings, types, reports);
