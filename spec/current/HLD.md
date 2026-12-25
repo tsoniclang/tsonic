@@ -59,7 +59,7 @@ Two things make the driver go through the stages again. Each has one way, and bo
 
 This is the structure that the code has. The low-level design of each part lists the files of its folders. A folder or a file is added, moved or renamed in the design first and then in the code. A file that is planned is marked as not written yet. A test compares the lists with the disk.
 
-Imports go only to folders further up in this list. No cycles between files either. test/architecture checks both.
+Each layer owns a stage or a shared representation. Its [modules](lld/README.md#compiler-modules) own the decisions within it. Imports between layers go only to earlier layers. Imports between modules follow the map. Neither modules nor files can form a cycle. `test/architecture` checks both orders.
 
 | Folder | Owns | Files, by |
 | --- | --- | --- |
