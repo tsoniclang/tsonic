@@ -140,7 +140,7 @@ CALL01 is at a callee that is not a function, CALL02 at a wrong number of argume
 
 `ValueTarget.callee` is a `Taken` ([part 0](00-core-and-program.md)). When it is a slot, the `Call` uses that slot. So `verify` sees all loans of the captures at every call, and a changed place gives LOAN02 at the next call.
 
-A declared function as a value is a `CallableConstant`. A generic or overloaded one needs a context that selects one (BODY05, part 5).
+A declared function as a value is a `CallableConstant`. Only a function with one declaration and without type parameters is a value. Another one is BODY05, also if the expected type would leave one choice. An arrow that calls it takes its place, as in `n => format(n)`.
 
 ## 8. Retention
 
