@@ -169,7 +169,8 @@ export class Collecting {
         }
         const members = listOf(spelledMembers(this.project));
         const question = new Question(this.libraries.packages[0].folder, move(uses), move(members));
-        const replies = asked(this.project, question, target);
+        const replies = asked(this.project, question, target, this.findings);
+        if (!this.findings.none()) return;
         for (let position: uint32 = 0; position < question.uses.count; position += 1) {
             const use: borrow<Use> = question.uses[position];
             const reply: borrow<Reply> = replies[replyFor(replies, position)];
@@ -180,8 +181,8 @@ export class Collecting {
     }
 }
 
-function asked<T extends Target>(project: mut<SourceProject>, question: Question, target: mut<T>): Reply[] {
-    let answer = new Answer(project);
+function asked<T extends Target>(project: mut<SourceProject>, question: Question, target: mut<T>, findings: mut<Findings>): Reply[] {
+    let answer = new Answer(project, findings);
     target.describe(question, answer);
     return answer.taken();
 }

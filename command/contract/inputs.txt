@@ -419,3 +419,41 @@ $ build
 = 1
 + out/x/prior.txt
 prior
+
+== a prerequisite of the target is missing before any name can be answered
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "unavailable": true } } }
+-- src/main.ts
+import { a } from "other";
+import { twice } from "lib:math";
+export function main(): void { a(twice(2)); }
+$ check
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+$ build
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+- out/x
+
+== an empty question still needs the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "unavailable": true } } }
+-- src/main.ts
+export function main(): void {}
+$ check
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+$ build
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+- out/x
+
+== a library without entries still needs the target before checking
+-- tsonic.json
+{ "targets": { "x": { "unavailable": true } } }
+-- src/index.ts
+export function read(): int32 { return 1; }
+$ check
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+- out/x

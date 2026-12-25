@@ -18,6 +18,7 @@ const library = "lib@1";
 export class Invented<Backend extends Target> implements Target {
     private readonly backend: Backend;
     private flag: boolean;
+    private unavailable: boolean;
     // Whether the output links to the native files of each package that has the module `native.ts`.
     private links: boolean;
     // The path of one more file, right or wrong.
@@ -30,6 +31,7 @@ export class Invented<Backend extends Target> implements Target {
     constructor(backend: owned<Backend>) {
         this.backend = move(backend);
         this.flag = false;
+        this.unavailable = false;
         this.links = false;
         this.more = null;
         this.reads = null;
@@ -42,6 +44,8 @@ export class Invented<Backend extends Target> implements Target {
     input(content: owned<uint8[]>): InputBytes { return this.backend.input(move(content)); }
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
+        const unavailable = own.truth("unavailable");
+        this.unavailable = unavailable !== null && unavailable.value;
         const flag = own.truth("flag");
         this.flag = flag !== null && flag.value;
         const links = own.truth("links");
@@ -69,6 +73,7 @@ export class Invented<Backend extends Target> implements Target {
     // The library `lib:math` has `twice`, `choose`, which is left out for a text, and `never`, which cannot be used.
     describe(this: mut<Invented<Backend>>, question: Question, answer: mut<Answer>): void {
         this.asked += 1;
+        if (this.unavailable) return answer.refuse("X03", "The platform x cannot describe this package.");
         let known = false;
         let row: uint32 = 0;
         for (const use of question.uses) {

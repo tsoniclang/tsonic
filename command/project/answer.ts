@@ -2,6 +2,8 @@
 import { declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, passOn, referTo, stateCalls,
     stateFact, stateNumber, stateRequires, stateText, stateThread, stateTruth, stateWrites } from "@index";
 import type { SourceProject } from "@project/project";
+import { Findings } from "../output/finding";
+import { settingsName } from "../settings/package";
 
 // The module for a row of the question, or the reason that there is none.
 export class Reply {
@@ -44,12 +46,19 @@ const mostChoices: uint32 = 16;
 const kindCount: uint32 = 6;
 
 export class Answer {
-    private project: mut<SourceProject>;
+    private project: mut<SourceProject, project>;
     private replies: Reply[];
+    private findings: mut<Findings, findings>;
 
-    constructor(project: mut<SourceProject>) {
+    constructor(project: mut<SourceProject>, findings: mut<Findings>) {
+        this.findings = findings;
         this.project = project;
         this.replies = [];
+    }
+
+    // A missing prerequisite affects the entire question, even if the program imports nothing.
+    refuse(this: mut<Answer>, code: string, sentence: string): void {
+        this.findings.add(settingsName, code, sentence);
     }
 
     found(this: mut<Answer>, row: uint32, instance: string, module: string): void { this.replies.add(new Reply(row, instance, module, null)); }
