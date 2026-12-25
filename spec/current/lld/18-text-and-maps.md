@@ -186,9 +186,9 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 `entry.key` and `entry.value` are two locals of the body, each a loan. There is no object for the pair, and what a test shows about `entry.value` is known as for every other name. The name `entry` alone is MAP02, also in an arrow. An arrow takes the loans that it uses.
 
-**`set`** releases the old value before it stores the new one. If that release fails, the new value is stored nevertheless and then the error goes on, as for a `Write`. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
+**`set`** stores the new value and releases the old value. A failure of the release leaves the new value stored and passes the error on. The release cannot observe the order of the two operations because `set` has exclusive access to the map. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
 
-**Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
+**Evaluation.** The compiler does all operations of maps and sets. The evaluator keeps the old cell in place while releasing it and holds the replacement in `Installing` until the release ends, even on failure. This storage choice cannot be observed under the exclusive access of `set`. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
 
 | Mistake | Report |
 | --- | --- |
@@ -236,7 +236,7 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 | `builtMap`, `builtSet` | none | a new empty map or set |
 | `builtCount` | map or set | `uint32` |
 | `builtGet` | map, K | a copy of the value, or `null` |
-| `builtPut` | map for change, key owned, value owned | nothing. An old value is released first, and only then the new one is stored. |
+| `builtPut` | map for change, key owned, value owned | nothing. Store the new value and release the old one. A failure of the release leaves the new value stored. The order of the two cannot be observed. |
 | `builtReplace` | the same | the old value, or `null` |
 | `builtTake` | map for change, K | the value, or `null` |
 | `builtInclude` | set for change, key owned | `boolean`: the key is new |

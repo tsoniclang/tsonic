@@ -4,6 +4,22 @@
       "rule": "a union is copied where a test has excluded the members without a copy",
       "cases": [
         {
+          "name": "copy-the-remaining-arms-of-an-owner",
+          "source": [
+            "class Box { n: int32; constructor() { this.n = 8; } }",
+            "type Value = string | int32 | Box;",
+            "function test(v: owned<Value>): string {",
+            "    if (is<Box>(v)) return \"box\";",
+            "    const left: int32 | string = copy(v);",
+            "    return is<string>(left) ? left : `n${left}`;",
+            "}",
+            "export function run(): string { return test(\"first\") + test(5) + test(new Box()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "firstn5box" }]
+        },
+        {
           "name": "union-copy-excluded-members",
           "source": [
             "class Item implements ImplicitlyCopyable { readonly id: uint32; constructor(id: uint32) { this.id = id; } }",

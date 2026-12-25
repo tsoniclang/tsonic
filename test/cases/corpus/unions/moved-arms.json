@@ -4,6 +4,25 @@
       "rule": "an arm that is moved out of a union keeps its value and ends once",
       "cases": [
         {
+          "name": "take-a-recursive-arm",
+          "source": [
+            "@reference class Node { n: int32; next: Node | null; constructor(n: int32) { this.n = n; this.next = null; } }",
+            "function make(yes: boolean): Node | null { return yes ? new Node(27) : null; }",
+            "export function run(yes: boolean): int32 {",
+            "    const maybe = make(yes);",
+            "    if (maybe === null) return 0;",
+            "    const node: Node = move(maybe);",
+            "    return node.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 27 },
+            { "call": "run", "with": [false], "gives": 0 }
+          ]
+        },
+        {
           "name": "moved-arm-keeps-its-value-1",
           "source": [
             "class Log { n: int32; constructor() { this.n = 0; } }",

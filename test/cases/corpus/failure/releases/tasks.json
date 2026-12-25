@@ -4,6 +4,24 @@
       "rule": "the error of closing a task goes to the callers of the function that releases",
       "cases": [
         {
+          "name": "replacement-stays-installed-after-failed-release",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function work(): Task<void> { try { await later(); } finally { throw new Error(\"closed\"); } }",
+            "class Job { n: int32; tasks: Task<void>[]; constructor(n: int32) { this.n = n; this.tasks = n === 1 ? [work()] : []; } }",
+            "export function run(): int32 {",
+            "    let jobs = new Map<int32, Job>();",
+            "    jobs.set(1, new Job(1));",
+            "    try { jobs.set(1, new Job(2)); } catch (e) { if (e.message === \"closed\") return jobs[1].n; }",
+            "    return -1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
           "name": "tasks-in-a-class",
           "turn": true,
           "source": [

@@ -4,6 +4,19 @@
       "rule": "`[first, ...names]` is a list with the elements of an array, a list or a slice in their order.",
       "cases": [
         {
+          "name": "move-empty-array-in-the-middle",
+          "source": [
+            "export function run(): int32 {",
+            "    const empty = new int32[0]();",
+            "    const xs = [4, ...move(empty), 3];",
+            "    return xs[0] * 10 + xs[1];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 43 }]
+        },
+        {
           "name": "a-list",
           "source": [
             "function show(a: Slice<int32>): string { let s = \"\"; for (const x of a) { s = `${s}${x},`; } return s; }",
