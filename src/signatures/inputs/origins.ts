@@ -82,7 +82,6 @@ export class LoanPositions {
 }
 
 const several = "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.";
-const keepValue = several + " If it keeps the value, take the input as owned<T>.";
 const noInput = "No input is borrowed, so there is nothing that it could come from. Use a value instead of a borrow, or borrow an input.";
 const unusable = "Name an input that is borrowed or that can hold a borrow, and name it once.";
 const nothingHeld = "This type holds nothing that is borrowed. Leave the origins out.";
@@ -296,20 +295,21 @@ class Providers {
         if (!named && added === 0 && path.access.value()) return true;
         if (added !== 0 && (named || added === 1)) return true;
         const related = is<Constructor>(syntax.production(signature)) ? syntax.span(definitionName(syntax, signature)) : null;
-        reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), related, added === 0 ? noInput : this.advice(path)));
+        const advice = added === 0 ? noInput : this.canKeep(path) ? `${several} If it keeps the value, take the input as owned<T>.` : several;
+        reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), related, advice));
         return false;
     }
 
     // A known loan held by value belongs to a function or an interface, also inside a result.
-    private advice(path: LoanPath): string {
-        if (!path.access.value() || !path.shape.common()) return several;
+    private canKeep(path: LoanPath): boolean {
+        if (!path.access.value() || !path.shape.common()) return false;
         const receiver = this.callable.receiver;
-        if (receiver !== null && receiver.read()) return keepValue;
+        if (receiver !== null && receiver.read()) return true;
         const parameters: borrow<ParameterList> = this.callable.parameters;
         for (let slot: uint32 = 0; slot < parameters.types().count(); slot += 1) {
-            if (parameters.access(slot).read()) return keepValue;
+            if (parameters.access(slot).read()) return true;
         }
-        return several;
+        return false;
     }
 
     // Whether an input is a number, a truth value or a text that is only read.
