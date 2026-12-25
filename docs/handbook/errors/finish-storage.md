@@ -34,7 +34,7 @@ The method has already consumed its receiver on entry, so trying to finish the s
 
 ## Give each item a way out
 
-Naming an array of tickets is legal. An empty array holds nothing. A nonempty fixed array would trap its tickets because iterating over the array only lends its elements. The compiler rejects a path that abandons them.
+An empty fixed array has no tickets to issue. An array with one ticket has one duty. Following the array to the end of the block without issuing that ticket loses it.
 
 ```ts {file="bundle.ts" refused="FINISH02"}
 class Ticket {
@@ -51,24 +51,29 @@ export function bundle(): void {
 ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
-An empty array needs no action. For a nonempty order, finish each ticket directly or keep it in an owner such as `Order` above.
+A loop over an array lends each ticket. To give each one an owner, [take the whole array apart](../functions/destructuring.md) with a pattern and `move`. Each ticket records its issue by changing the number that belongs to it.
 
 ```ts {file="issue.ts" call="issued()" gives="2"}
 class Ticket {
-    @finish issue(this: owned<Ticket>): void {}
+    count: mut<int32>;
+    constructor(count: mut<int32>) { this.count = count; }
+    @finish issue(this: owned<Ticket>): void { this.count += 1; }
 }
 
 export function issued(): int32 {
-    const waiting: Ticket[0] = [];
-    let issued = 0;
-    for (let i = 0; i < 2; i++) {
-        const ticket = new Ticket();
-        move(ticket).issue();
-        issued++;
+    let adults = 0;
+    let children = 0;
+    {
+        const tickets: Ticket[2] = [new Ticket(adults), new Ticket(children)];
+        const [adult, child] = move(tickets);
+        move(adult).issue();
+        move(child).issue();
     }
-    return issued;
+    return adults + children;
 }
 ```
+
+A [list](../collections/lists.md) cannot hold such tickets. Even an empty `Ticket[]` gives `FINISH02`. Storing a ticket in a [map](../collections/maps.md) also gives `FINISH02`, even with a removal on the very next line.
 
 ## Fill an optional field
 
@@ -96,6 +101,51 @@ class Desk {
 ```errors
 this.next = new Ticket();
 ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
+```
+
+A call with [write access](../ownership/ownership.md) can change the answer to an earlier test. A ticket might already be waiting when the next line tries to install one.
+
+```ts {file="offer.ts" refused="FINISH02"}
+class Ticket {
+    @finish issue(this: owned<Ticket>): void {}
+}
+
+function offer(place: mut<Ticket | null>, ready: boolean): void {
+    if (ready && place === null) place = new Ticket();
+}
+
+export function book(ready: boolean): void {
+    let place: Ticket | null = null;
+    if (place === null) {
+        offer(place, ready);
+        place = new Ticket();
+    }
+    if (place !== null) move(place).issue();
+}
+```
+
+```errors
+place = new Ticket();
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
+```
+
+```ts {file="check.ts" call="[book(true), book(false)]" gives="[false, true]"}
+class Ticket {
+    @finish issue(this: owned<Ticket>): void {}
+}
+
+function offer(place: mut<Ticket | null>, ready: boolean): void {
+    if (ready && place === null) place = new Ticket();
+}
+
+export function book(ready: boolean): boolean {
+    let place: Ticket | null = null;
+    offer(place, ready);
+    const needed = place === null;
+    if (place === null) place = new Ticket();
+    if (place !== null) move(place).issue();
+    return needed;
+}
 ```
 
 Test the field immediately before filling it. Another call with write access might have installed a ticket since a previous test. To empty a field, [replace](../ownership/replace.md) it with `null` and take responsibility for the old value.

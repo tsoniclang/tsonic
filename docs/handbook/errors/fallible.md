@@ -80,6 +80,29 @@ The operations of the language throw errors with a fixed text. A [handler](throw
 | Ask for a group the pattern lacks | The pattern has no such group |
 | Take the same lock again on one thread | The lock is already held |
 
+## Keep the message of a compile-time error
+
+A calculation in the compiler can create an error and read its message. The error object itself cannot leave the calculation as a [constant](../compile-time/constants.md).
+
+```ts {file="failure.ts" refused="CONST03"}
+export function problem(): Error {
+    return comptime(new Error("Missing name"));
+}
+```
+
+```errors
+return comptime(new Error("Missing name"));
+       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant.
+```
+
+Return the text instead when that is all the program needs at run time.
+
+```ts {file="message.ts" call="problem()" gives='"Missing name"'}
+export function problem(): string {
+    return comptime(new Error("Missing name").message);
+}
+```
+
 ## Check the whole call
 
 A function can fail without a `throw` statement. Read the operations it uses and the functions it calls. Calling an unknown function or an interface method can fail. The compiler looks at the body when it knows which one will run. For an external call it uses the [declared contract](../modules/external.md).

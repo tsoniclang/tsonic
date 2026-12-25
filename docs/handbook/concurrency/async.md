@@ -90,6 +90,49 @@ export async function parcel(): Task<string> {
 }
 ```
 
+## Keep only a completed calculation
+
+A wait in the right half of an expression can keep the left half alive. An integer read before the wait is independent. Comparing [identities](../ownership/reference.md) needs the original object, so keeping a borrowed object for the comparison fails.
+
+```ts {file="identity.ts" refused="SUSPEND03"}
+@reference
+class Package {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+}
+
+async function next(): Task<Package> { return new Package(5); }
+
+export async function same(item: Package): Task<boolean> {
+    return item === await next();
+}
+```
+
+```errors
+return item === await next();
+       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
+```
+
+If the question is whether the label matches, read its number first. Two different objects can have the same label. For object identity, [give ownership](../ownership/ownership.md) of the input to the task instead.
+
+```ts {file="label.ts" call="await agrees()" gives="true"}
+@reference
+class Package {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+}
+
+async function next(): Task<int32> { return 5; }
+
+async function sameNumber(item: Package): Task<boolean> {
+    return item.id === await next();
+}
+
+export async function agrees(): Task<boolean> {
+    return await sameNumber(new Package(5));
+}
+```
+
 ## Wait for work that has no result
 
 A timer is useful for spacing retries. The [Node timer library](../libraries/globals.md) provides `schedulerWait`. It takes a number of milliseconds and returns `Task<void>`. Waiting tells you the timer has ended.

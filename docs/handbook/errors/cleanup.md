@@ -35,6 +35,55 @@ The field `free` [borrows](../ownership/views.md) the caller's number for change
 
 Unlike an object left to a garbage collector in JavaScript, `pass` has a known end. The same action runs if a `return`, a jump out of the block or a [throw](throwing.md) ends its life.
 
+## Keep the backing value through cleanup
+
+An [arrow that owns a capture](../ownership/move-closures.md) can hold a view. Here the arrow owns the permit. Releasing the arrow releases the permit, which still needs write access to `places`. A read before that release would compete with the permit.
+
+```ts {file="still-held.ts" refused="LOAN02"}
+class Permit {
+    free: mut<int32>;
+    constructor(free: mut<int32>) {
+        free -= 1;
+        this.free = free;
+    }
+    @drop release(this: mut<Permit>): void { this.free += 1; }
+}
+
+export function early(): int32 {
+    let places = 4;
+    const permit = new Permit(places);
+    const check = move((): int32 => permit.free);
+    return places;
+}
+```
+
+```errors
+return places;
+^ LOAN02 This access conflicts with a loan that is still live.
+```
+
+Put the arrow in a smaller block. The compiler releases it on leaving that block, even if nobody calls it.
+
+```ts {file="released.ts" call="free()" gives="4"}
+class Permit {
+    free: mut<int32>;
+    constructor(free: mut<int32>) {
+        free -= 1;
+        this.free = free;
+    }
+    @drop release(this: mut<Permit>): void { this.free += 1; }
+}
+
+export function free(): int32 {
+    let places = 4;
+    {
+        const permit = new Permit(places);
+        const check = move((): int32 => permit.free);
+    }
+    return places;
+}
+```
+
 ## Let the compiler call the method
 
 The method can have any name. A class has at most one. Its only input is the object itself, with permission to change it. It returns `void`, has no type parameters and cannot wait for a task. Trying to call it yourself could release the same permit twice.
@@ -108,6 +157,35 @@ export function average(count: int32): int32 {
 ```
 
 The compiler checks the method even if nobody constructs the class. A [failure from closing a task](release-order.md) during automatic cleanup can still reach the caller.
+
+## Keep the receiver intact
+
+A call through an arrow cannot replace the object whose cleanup is already running. Replacing it would ask for cleanup of that same object again.
+
+```ts {file="receiver.ts" refused="DROP03 DROP03"}
+class Meter {
+    used: int32;
+    constructor() { this.used = 0; }
+
+    @drop release(this: mut<Meter>): void {
+        let clear = (): void => { reset(this); };
+        clear();
+    }
+}
+
+function reset(meter: mut<Meter>): void {
+    meter = new Meter();
+}
+```
+
+```errors
+@drop release(this: mut<Meter>): void {
+                                      ^ DROP03 A drop method must keep its receiver intact and prevent errors from escaping.
+let clear = (): void => { reset(this); };
+            ^ DROP03 A drop method must keep its receiver intact and prevent errors from escaping.
+```
+
+Change just the relevant field inside the method, as `release` in the permit example changes the count. There is no need to make a replacement object.
 
 ## Let fields release themselves
 

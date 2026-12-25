@@ -26,7 +26,7 @@ The result of `upgrade` is `Shared<T> | null`. Test it before reading `value`. A
 
 ## Notice the end of the last owner
 
-A weak handle can outlive the object. Here the function returns only a weak handle. The original owner goes away before its caller tries the upgrade.
+The last strong owner closes the opportunity to upgrade before cleanup begins. An upgrade that races with it either gains ownership in time or gives `null`. A weak handle can outlive the object. Here the function returns only a weak handle. The original owner goes away before its caller tries the upgrade.
 
 ```ts {file="session.ts" call="expired()" gives="true"}
 function start(): Weak<string> {

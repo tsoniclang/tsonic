@@ -17,11 +17,11 @@ export function deposit(): int32 {
 }
 ```
 
-The read, addition and write all happen while the guard holds the lock. With an [atomic cell](atomic.md) only the separate read and write would be indivisible.
+The read, addition and write all happen while the guard holds the lock. After it releases the lock, the next holder sees these changes. With an [atomic cell](atomic.md) only the separate read and write would be indivisible.
 
 ## Give the guard a scope
 
-Only a `using` declaration can take a lock. An ordinary local variable cannot hold a guard.
+Only a `using` declaration can take a lock. The guard has no type name you can write. An ordinary local variable cannot hold a guard.
 
 ```ts {file="balance.ts" refused="LOCK01"}
 export function deposit(): void {
@@ -70,6 +70,43 @@ return guard.value;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
 
+## Keep the same guard
+
+The `using` binding identifies the lock to release on exit. A second assignment would make that choice ambiguous.
+
+```ts {file="second.ts" refused="LOCK01"}
+export function change(): void {
+    const tea = new Mutex<int32>(3);
+    const rice = new Mutex<int32>(5);
+    using guard = tea.lock();
+    guard = rice.lock();
+}
+```
+
+```errors
+guard = rice.lock();
+^ LOCK01 Acquire and release this guard through its scoped using binding.
+```
+
+Use separate blocks. Each block releases its own lock.
+
+```ts {file="stocks.ts" call="count()" gives="8"}
+export function count(): int32 {
+    const tea = new Mutex<int32>(3);
+    const rice = new Mutex<int32>(5);
+    let total = 0;
+    {
+        using guard = tea.lock();
+        total += guard.value;
+    }
+    {
+        using guard = rice.lock();
+        total += guard.value;
+    }
+    return total;
+}
+```
+
 ## Avoid taking a lock twice
 
 The compiler rejects a second lock when it can see the first one still in use.
@@ -87,7 +124,7 @@ using second = balance.lock();
 ^ LOCK02 The same mutex is already held in this scope.
 ```
 
-When a helper hides the second attempt, the same thread gets an error immediately. A different thread would wait. If a program needs more than one lock, take them in a consistent order to avoid two threads waiting for each other.
+When a helper or a callback hides the second attempt, the same thread gets an error immediately. Waiting for itself could never succeed. A different thread would wait. If a program needs more than one lock, take them in a consistent order to avoid two threads waiting for each other.
 
 ```ts {file="read.ts" call="nested()" throws="The lock is already held"}
 function read(balance: Mutex<int32>): int32 {
@@ -98,7 +135,8 @@ function read(balance: Mutex<int32>): int32 {
 export function nested(): int32 {
     const balance = new Mutex<int32>(25);
     using guard = balance.lock();
-    return read(balance);
+    const check = (): int32 => read(balance);
+    return check();
 }
 ```
 

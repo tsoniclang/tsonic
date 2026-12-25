@@ -99,6 +99,12 @@ A class with a cleanup method must also be safe to release on the receiving thre
 
 A worker cannot take over a running [task](async.md). Send it the data and start the task there. A task can keep a value that cannot be sent while it waits because it resumes on its own thread.
 
+## Finish borrowed work before returning
+
+An operation that lets a worker borrow a value must wait for the worker to finish before the borrow ends. Reading the value requires a shareable type. Exclusive access requires a transferable type and leaves the caller no simultaneous access. These are requirements on the library that coordinates the work.
+
+A callback that owns another callback also owns its captures. The thread checks apply to both, including any native operations in their bodies. Sending work away without waiting requires data the worker can keep independently.
+
 ## Prepare a batch for workers
 
 A batch that can be sent away must own its inputs. Keep formatting decisions on the sending side when they need a callback. This example builds the strings first, then checks the resulting list and hands it to an ordinary local function. No callback travels with it.

@@ -27,6 +27,8 @@ export function labels(): string {
 
 Each `yield` hands over one value and pauses the generator. The next request resumes after the `yield`. Reaching the end finishes the sequence. Unlike a TypeScript generator, a Tsonic generator receives no value in return for a `yield`.
 
+Each advance needs exclusive access to the sequence until it supplies an item, ends or throws. A callback cannot advance the same sequence while the first advance is still running. A yielded `null` is an item when the item type allows it. It does not mean the sequence has ended.
+
 ## Give the generator its inputs
 
 The caller can store the sequence before the body starts. This means the body cannot borrow a caller's object. Give it [ownership](../ownership/ownership.md) of the inputs it needs.

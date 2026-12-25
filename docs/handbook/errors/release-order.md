@@ -74,7 +74,9 @@ The [`@drop` method](cleanup.md) runs before the fields. An object releases fiel
 | Remove an item and return it | The caller takes it over |
 | Function with owned captures | Last value acquired to first |
 
-Removing and reinserting a map key puts it last. Growing a list leaves the existing items alive. At the end of a statement the program also releases temporary values that nobody took, last acquired first.
+Removing and reinserting a map key puts it last. Growing a list leaves the existing items alive. A temporary nobody takes lasts to the end of the full expression, including when that expression is the condition of a loop. The last temporary acquired goes first.
+
+Releasing recursive data does not need a deeper native stack for each link. Closing a chain of tasks waiting on one another does make nested calls and can reach the stack limit.
 
 ## Catch an error from closing a task
 
@@ -128,11 +130,75 @@ export function cancel(): boolean {
 }
 ```
 
+The same rule applies to a shorter list after `resize`. Here the last [shared owner](../concurrency/shared.md) of a pending task goes away. Even when that task throws during close, the handler sees the requested length. The extra argument gives `resize` a value to copy if it needs to grow the list.
+
+```ts {file="shrink.ts" call="left()" gives="1"}
+async function tick(): Task<void> {}
+
+async function send(): Task<void> {
+    try {
+        await tick();
+    } finally {
+        throw new Error("Cancelled");
+    }
+}
+
+export function left(): uint32 {
+    const first = new Shared<Task<void>>(tick());
+    let work: Shared<Task<void>>[] = [
+        copy(first), new Shared<Task<void>>(send())
+    ];
+    try {
+        work.resize(1, first);
+    } catch {
+        return work.count;
+    }
+    return 0;
+}
+```
+
 A `return` first prepares a result. If a release fails on the way out or [`finally`](finally.md) chooses another exit, the program releases the discarded result too. It refuses to abandon a result that [must be finished](finish.md).
 
 ## Count the parts a constructor installed
 
 A failed constructor only releases fields it has installed, last installed first. As soon as all fields are present, the object has its ordinary cleanup, even if a later check fails.
+
+Even after setting the last field, a constructor must give `this` to its caller. Moving it to another owner inside the constructor is a mistake.
+
+```ts {file="handoff.ts" refused="FIELD03"}
+class Parcel {
+    weight: int32;
+    constructor(weight: int32) {
+        this.weight = weight;
+        send(move(this));
+    }
+}
+
+function send(parcel: owned<Parcel>): void {}
+```
+
+```errors
+send(move(this));
+          ^ FIELD03 The receiver is unavailable or would escape before initialization.
+```
+
+Give the parcel away after the constructor returns. To move out just one field later, follow the [partial move rules](../ownership/partial.md). A read-only field cannot be taken that way.
+
+```ts {file="parcel.ts" call="post()" gives="5"}
+class Parcel {
+    weight: int32;
+    constructor(weight: int32) { this.weight = weight; }
+}
+
+function send(parcel: owned<Parcel>): int32 { return parcel.weight; }
+
+export function post(): int32 {
+    const ready = new Parcel(5);
+    return send(move(ready));
+}
+```
+
+## Watch the cleanup of an incomplete scanner
 
 In this example, building the scanner takes one power supply. The supply records 1 on release. A complete scanner records 2 before the supply goes. A failed test before the serial number is installed leaves only the power supply to release.
 

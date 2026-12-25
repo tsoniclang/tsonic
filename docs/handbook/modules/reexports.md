@@ -55,6 +55,29 @@ export function price(): int32 {
 }
 ```
 
+## Pass on a type that takes arguments
+
+A type-only import can supply a [type constructor](../generics/type-constructors.md). The alias below takes one type, so it fits `typefn<1>`. No run-time constructor is needed.
+
+```ts {file="batch.ts" project="wrapped"}
+export type Batch<T> = { contents: T, count: int32 };
+```
+
+```ts {file="warehouse.ts" project="wrapped"}
+export type { Batch } from "./batch.ts";
+```
+
+```ts {file="tea.ts" project="wrapped" call="size()" gives="4"}
+import type { Batch } from "./warehouse.ts";
+
+type Product<F extends typefn<1>> = F<string>;
+
+export function size(): int32 {
+    const tea: Product<Batch> = { contents: "Tea", count: 4 };
+    return tea.count;
+}
+```
+
 ## Preserve a name of the language
 
 A re-export of a name from the language keeps its meaning even with another spelling. Here `Prices` still constructs a [map](../collections/maps.md). The caller can pass it to a function asking for `Map`.

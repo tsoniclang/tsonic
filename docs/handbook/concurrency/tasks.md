@@ -86,6 +86,41 @@ export function preferLocal(): string {
 
 The pending return of `"Local"` is [discarded](../errors/release-order.md). The example throws on purpose to make the close visible. Closing a task ends the wait. Work outside the program might continue. A late result is discarded.
 
+## Wait with a result or an error ready
+
+A `finally` that waits can have a return value or an error waiting with it. The task holds that value until cleanup finishes. Here a receipt stays available after its original name has given it away. The error in the second call also arrives after the wait.
+
+```ts {file="receipt.ts" call="await orders()" gives='"sent, missing"'}
+class Receipt {
+    text: string;
+    constructor(text: string) { this.text = text; }
+}
+
+async function record(): Task<void> {}
+
+async function send(ready: boolean): Task<Receipt> {
+    try {
+        if (!ready) throw new Error("missing");
+        const receipt = new Receipt("sent");
+        return move(receipt);
+    } finally {
+        await record();
+    }
+}
+
+export async function orders(): Task<string> {
+    const first = await send(true);
+    try {
+        const second = await send(false);
+        return second.text;
+    } catch (error) {
+        return first.text + ", " + error.message;
+    }
+}
+```
+
+The `try` itself has no wait here. If closing a waiting task can reach the `finally`, that cleanup [cannot suspend again](../libraries/http.md#close-after-a-wait).
+
 ## Wait for a list of tasks
 
 Tsonic has no built-in equivalent of JavaScript's `Promise.all` or `Promise.race`. To start one request per supplier, put the tasks into a list before waiting. A loop over a list lends each element. Even moving the list into a loop does not give the loop ownership of each task.
