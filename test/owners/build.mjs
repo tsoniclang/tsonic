@@ -1,5 +1,5 @@
 // Compiles the functions that the tests of single stages call, and lists how to call them.
-import { copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { buildClient } from "../../bootstrap/client.mjs";
 import { symbol } from "./operations.mjs";
@@ -26,5 +26,4 @@ const lines = [...modules].map(([name, module]) => "export { " + name + " } from
 lines.push("export * as platform from \"./compiler/platform.mjs\";", "export const fields = " + JSON.stringify(fields) + ";",
     "export const bindings = " + JSON.stringify(bindings) + ";");
 await writeFile(join(root, "index.mjs"), lines.join("\n") + "\n");
-await copyFile(new URL("views.mjs", import.meta.url), join(root, "views.mjs"));
 await writeFile(join(parent, "owners.json"), JSON.stringify(root));

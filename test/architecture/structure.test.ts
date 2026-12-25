@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkFolders } from "./modules.ts";
-import { host, portable } from "./inventory.ts";
+import { portable } from "./inventory.ts";
 import * as rules from "./rules.ts";
 import { frontend } from "./structure.ts";
 
@@ -15,9 +15,7 @@ test("front end layers own their data and depend only on earlier stages", () => 
     checkStructure(files);
 });
 
-test("all relative imports in tests resolve to files or declared platform modules", () => {
-    const paths = readdirSync("test", { recursive: true, encoding: "utf8" });
-    rules.checkTestImports(paths.map(path => "test/" + path.replaceAll("\\", "/")), new Set(host.map(file => "src/" + file)));
+test("the import reader sees types, re-exports and literal imports outside test strings", () => {
     const example = 'import type { A } from "./a.js"; export * from "../b.js"; import("./c.js"); const text = `import "./d.js";`;';
     assert.deepEqual(rules.relativeImports("example.ts", example), ["./a.js", "../b.js", "./c.js"]);
 });

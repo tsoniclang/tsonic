@@ -138,13 +138,14 @@ export function relativeImports(file: string, text: string): string[] {
     return found.filter(name => name.startsWith("./") || name.startsWith("../"));
 }
 
-export function checkTestImports(files: string[], declarations: ReadonlySet<string>): void {
+export function checkTestImports(files: string[], supplied: ReadonlySet<string>): void {
     for (const file of files) {
         if (!/\.(?:[cm]?js|ts)$/.test(file)) continue;
         for (const name of relativeImports(file, readFileSync(file, "utf8"))) {
             const path = posix.join(posix.dirname(file), name);
-            const target = file.endsWith(".ts") ? path.replace(/\.js$/, ".ts") : path;
-            assert.ok(declarations.has(target) || statSync(target, { throwIfNoEntry: false })?.isFile(),
+            const suffix = file.endsWith(".d.ts") ? ".d.ts" : ".ts";
+            const target = file.endsWith(".ts") && !path.endsWith(".ts") ? path.replace(/(?:\.js)?$/, suffix) : path;
+            assert.ok(supplied.has(target) || statSync(target, { throwIfNoEntry: false })?.isFile(),
                 file + " imports absent " + name + " (" + target + ")");
         }
     }

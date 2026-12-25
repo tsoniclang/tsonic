@@ -14,14 +14,19 @@ export const applicationRules = new Map([
     ["lent", ["modules/projects/entries:async-main"]],
 ]);
 
-// The adapter gets only source files and arguments. An exception while building is a test failure.
-export async function runApplication(name, runProgram) {
+export function applicationFiles(name) {
     const folder = join(root, name);
     const files = { "console.ts": printing };
     for (const path of readdirSync(folder).sort()) {
         if (path.endsWith(".tsonic.ts")) files[path.replace(/\.tsonic\.ts$/, ".ts")] = readFileSync(join(folder, path), "utf8");
     }
-    const output = readFileSync(join(folder, "expected.txt"), "utf8");
+    return files;
+}
+
+// The adapter gets only source files and arguments. An exception while building is a test failure.
+export async function runApplication(name, runProgram) {
+    const files = applicationFiles(name);
+    const output = readFileSync(join(root, name, "expected.txt"), "utf8");
     const actual = await runProgram(files, []);
     assert.deepEqual(actual, { code: 0, output, errors: "" }, name);
 }

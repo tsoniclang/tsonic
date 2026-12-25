@@ -4,6 +4,19 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { applications, applicationFiles } from "../applications/run.mjs";
+import { host } from "./inventory.ts";
+import { checkTestImports } from "./rules.ts";
+
+test("all relative test imports resolve to actual inputs of the test runners", () => {
+    const supplied = new Set(host.map(file => "src/" + file));
+    for (const name of applications) {
+        for (const file of Object.keys(applicationFiles(name))) supplied.add("test/applications/" + name + "/" + file);
+    }
+    const paths = readdirSync("test", { recursive: true });
+    checkTestImports(paths.map(path => "test/" + path.replaceAll("\\", "/")), supplied);
+});
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const pages = ["spec", "docs"].flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
     .concat("README.md").filter(file => file.endsWith(".md"));
