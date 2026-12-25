@@ -10,8 +10,8 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, type Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindInterface } from "../../types/domains/domains.js";
-import { projectedBinding, ResultProjection } from "../../types/relations/origin-projection.js";
-import { noArguments, ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
+import { finishedSignature } from "../../types/relations/origin-projection.js";
+import { noArguments, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { slotOf, supplier } from "./deliveries.js";
 import { Id } from "../../base/identity/id.js";
@@ -34,17 +34,10 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
 function resultContract(headers: mut<Headers>, header: CallableHeader, constructed: TypeId | null, site: Span,
     reports: mut<Reports>): CallableHeader | null {
     const type = header.signature;
-    if (constructed === null && !headers.types().resultBinding(type).needsProjection()) return header;
     const result = constructed ?? headers.types().resultType(type);
-    let inputs = new ParameterList();
-    for (let i: uint32 = 0; i < headers.types().parameterCount(type); i += 1) {
-        const input = headers.types().input(type, i);
-        inputs.append(input.type, input.access);
-    }
-    const output = new ResultProjection(type, result);
-    const binding = projectedBinding(headers.editTypes(), output, inputs, reports, site);
-    if (binding === null) return null;
-    const signature = headers.editTypes().callable(inputs, result, binding);
+    const signature = finishedSignature(headers.editTypes(), type, result, site, reports);
+    if (signature === null) return null;
+    if (signature.same(type)) return header;
     return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
 }
 

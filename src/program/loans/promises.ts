@@ -10,6 +10,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import { Constructor } from "../../syntax/nodes/declaration.js";
+import { finishedSignature } from "../../types/relations/origin-projection.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { OriginPromise } from "../../verify/state/evidence.js";
 import type { Selected } from "../../typing/rows/targets.js";
@@ -183,13 +184,16 @@ export class Promises {
         return rowAt(this.callables, position);
     }
 
-    callable(this: mut<Promises>, bindings: Bindings, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    callable(this: mut<Promises>, bindings: Bindings, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         // The arguments of an unknown function are asked for their loans.
         for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
             if (!this.loans.include(bindings, headers, types.parameterType(type, i), site, reports)) return false;
         }
-        const contract = new Contract(type, null, types.resultType(type));
+        const result = types.resultType(type);
+        const signature = finishedSignature(headers.editTypes(), type, result, site, reports);
+        if (signature === null) return false;
+        const contract = new Contract(signature, null, result);
         const selected = this.project(bindings, headers, contract, site, reports);
         if (selected === null) return false;
         const row = this.keep(type, move(selected));

@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { declaredField, type LoanStep, namedStep, type RecordNames, recordPosition, type StepId, type StepList } from "../domains/steps.js";
-import { type TypeId, type TypeRow, type ParameterList } from "../rows/type-rows.js";
+import { type TypeId, type TypeRow, ParameterList } from "../rows/type-rows.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -351,4 +351,16 @@ export function projectedBinding(types: mut<Types>, output: ResultProjection, pa
     const projected = specialize(types, parameters, output, reports, site);
     if (reports.stopped()) return null;
     return projected === null ? id : types.internBinding(move(projected));
+}
+
+// Fields can have become concrete since the signature was formed, even without another substitution.
+export function finishedSignature(types: mut<Types>, type: TypeId, result: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+    if (result.same(types.resultType(type)) && !types.resultBinding(type).needsProjection()) return type;
+    let inputs = new ParameterList();
+    for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
+        const input = types.input(type, i);
+        inputs.append(input.type, input.access);
+    }
+    const binding = projectedBinding(types, new ResultProjection(type, result), inputs, reports, site);
+    return binding === null ? null : types.callable(inputs, result, binding);
 }

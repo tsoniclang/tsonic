@@ -332,6 +332,39 @@
           "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [7], "gives": 7}]
         }
       ]
+    },
+    {
+      "rule": "A function type uses the positions of its formed result, including fields given by a type constructor.",
+      "cases": [
+        {
+          "name": "finished-callable-recursive-field",
+          "library": true,
+          "source": [
+            "type Id<T> = (x: T) => T;",
+            "class Self<F extends typefn<1>> {",
+            "    data: F<Self<F>> | null;",
+            "    constructor() { this.data = null; }",
+            "}",
+            "function read(a: Self<Id>): int32 { return a.data === null ? 1 : 2; }",
+            "export function run(): int32 { return read(new Self<Id>()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "finished-callable-list-field",
+          "library": true,
+          "source": [
+            "type Many<T> = T[];",
+            "class A<F extends typefn<1>, T> { f: F<T>; constructor(f: owned<F<T>>) { this.f = move(f); } }",
+            "class W { a: A<Many, int32>; constructor() { this.a = new A<Many, int32>([1]); } }",
+            "function same(w: owned<W>): W { return move(w); }",
+            "export function run(): uint32 { const f = same; let w = f(new W()); return w.a.f.count; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
     }
   ]
 }
