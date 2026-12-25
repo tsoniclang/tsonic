@@ -1,129 +1,131 @@
-# Storing a borrow
+---
+title: "Storing a borrow"
+description: "A class can hold a borrow in a field. The resulting value is called a view because it depends on storage that belongs to someone else."
+spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/01-source-to-signatures.md"]
+---
 
-A class can hold a place that belongs to something else. The field has the type `borrow<T>` or `mut<T>`.
+## Read through a field
 
-```ts run example() = 25
-class Counter {
-    slot: mut<int32>;
-    constructor(slot: mut<int32>) { this.slot = slot; }
+Write `borrow<T>` for a field that reads another place. The constructor binds the field to the caller's value.
 
-    add(this: mut<Counter>, n: int32): void { this.slot += n; }
+```ts {file="display.ts" call='read()' gives='18'}
+class Display {
+    readonly source: borrow<int32>;
+    constructor(source: int32) {
+        this.source = source;
+    }
+    read(): int32 { return this.source; }
 }
 
-export function example(): int32 {
-    let row: int32[3] = [10, 20, 30];
-    let middle = new Counter(row[1]);
-    middle.add(5);
-    return row[1];            // 25
-}
-```
-
-`this.slot += n` changes the element of `row`. The field stands for that place for as long as the object exists. It cannot be set to another place later.
-
-Such an object is called a view. Typical views are an iterator over a list, an editor for a part of a document, or a session that reports to a common log.
-
-## Several borrows
-
-If the borrow can come from several parameters of the constructor, the field says which one it is.
-
-```ts run example() = 9
-class Span {
-    readonly low: borrow<int32, low>;
-    readonly high: borrow<int32, high>;
-    constructor(low: int32, high: int32) { this.low = low; this.high = high; }
-
-    length(): int32 { return this.high - this.low; }
-}
-
-export function example(): int32 {
-    const a = 1;
-    const b = 10;
-    return new Span(a, b).length();
+export function read(): int32 {
+    const temperature = 18;
+    const panel = new Display(temperature);
+    return panel.read();
 }
 ```
 
-## A view cannot stay longer than its source
+A direct borrow cannot be a record field or a type argument. A class can name the borrow and its [origin](origins.md) together. That class can then be stored inside other values.
 
-```ts fails LOAN02
-class Reader {
+## Keep the source available
+
+The borrow in the display stays live until the last use of the display that needs it. Writing the source before then conflicts with that read.
+
+```ts {file="conflict.ts" refused="LOAN02"}
+class Display {
     readonly source: borrow<int32>;
     constructor(source: int32) { this.source = source; }
 }
 
-// ---
-export function example(): int32 {
-    let reader: Reader;
-    if (true) {
-        const inner = 5;
-        reader = new Reader(inner);
-    }
-    return reader.source;
+export function read(): int32 {
+    let temperature = 18;
+    const panel = new Display(temperature);
+    temperature = 21;
+    return panel.source;
 }
 ```
 
 ```errors
-return reader.source;
+return panel.source;
        ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-A view can be moved, passed to functions and returned. The type of the function then says what it depends on.
+Read first and save an independent value if the original must change.
 
-```ts run [first(), second()] = [6, 9]
-class Span {
-    readonly low: borrow<int32, low>;
-    readonly high: borrow<int32, high>;
-    constructor(low: int32, high: int32) { this.low = low; this.high = high; }
+```ts {file="save.ts" call='read()' gives='"18 to 21"'}
+class Display {
+    readonly source: borrow<int32>;
+    constructor(source: int32) { this.source = source; }
 }
 
-function between(a: int32, b: int32): origins<Span, { low: a; high: b }> {
-    return new Span(a, b);
+export function read(): string {
+    let temperature = 18;
+    const panel = new Display(temperature);
+    const before = copy(panel.source);
+    temperature = 21;
+    return `${before} to ${temperature}`;
 }
-
-export function first(): int32 { const a = 6; const b = 9; const s = between(a, b); return s.low; }
-export function second(): int32 { const a = 6; const b = 9; const s = between(a, b); return s.high; }
 ```
 
-`{ low: a; high: b }` gives the origin of each field. `origins<Span, a | b>` would also be correct and would say less.
+## Store permission to change a place
 
-## The source is in use
+A field declared with `mut` holds exclusive access. A write through the field changes the original. The caller needs writable access to the view too.
 
-While a view is in use, the usual rules hold for its source: it can be read if the view only reads, and it cannot be touched if the view can change it.
-
-```ts fails LOAN02
-class Counter {
+```ts {file="edit.ts" call='total()' gives='15'}
+class Editor {
     slot: mut<int32>;
     constructor(slot: mut<int32>) { this.slot = slot; }
-    add(this: mut<Counter>, n: int32): void { this.slot += n; }
+    add(this: mut<this>, amount: int32): void {
+        this.slot += amount;
+    }
 }
 
-// ---
-export function example(): int32 {
-    let total = 0;
-    let counter = new Counter(total);
-    counter.add(1);
-    total = 10;
-    counter.add(1);
-    return total;
+export function total(): int32 {
+    let cents = 10;
+    let edit = new Editor(cents);
+    edit.add(5);
+    return cents;
 }
 ```
 
-```errors
-counter.add(1);
-^ LOAN02 This access conflicts with a loan that is still live.
+Assigning through `slot` updates the number. It never redirects that field to a different number. A view holding exclusive access cannot be copied.
+
+## Name the source in each constructor
+
+A field can name its source in the constructor inputs. With several constructors the name applies to each one that has that parameter. Another constructor must have a unique eligible input.
+
+```ts {file="choice.ts" call='read()' gives='7'}
+class Display {
+    value: borrow<int32, current>;
+    constructor(current: int32, previous: int32) {
+        this.value = current;
+    }
+    constructor(single: int32) { this.value = single; }
+}
+
+export function read(): int32 {
+    const high = 7;
+    const low = 4;
+    const panel = new Display(high, low);
+    return panel.value;
+}
 ```
 
-## Where views cannot go
+## Keep the lifetime through a container
 
-Some places have no known end, and a view could be forgotten there while its source disappears. A view cannot be put into
+Moving a view into a record keeps the source borrowed. Moving the enclosing record transfers that dependency along with the view.
 
-- a [`Shared`](../concurrency/shared.md) or a `@reference` object,
-- a variable that lives [across an `await` or `yield`](../concurrency/async.md),
-- another thread.
+```ts {file="container.ts" call='read()' gives='16'}
+class Gauge {
+    reading: borrow<int32>;
+    constructor(value: int32) { this.reading = value; }
+}
 
-Store a value of your own, or the position of the thing you want to find again.
+export function read(): int32 {
+    const weight = 16;
+    const parcel = { code: "A", gauge: new Gauge(weight) };
+    const shipment = move(parcel);
+    return shipment.gauge.reading;
+}
+```
 
-## Restrictions
-
-- A view that can change its source cannot be copied, because there would be two.
-- An object cannot hold a view of itself.
-- The place in a view cannot be exchanged. Make a new view.
+The same rule follows actual fields through generic classes and collections. A local borrow cannot be put into a long-lived reference object or a [shared owner](../concurrency/shared.md).

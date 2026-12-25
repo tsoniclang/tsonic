@@ -1,211 +1,119 @@
-# Origins
+---
+title: "Naming the source of a borrow"
+description: "An origin names an input whose storage must remain available while a result is in use. The function signature tells callers which inputs the result can depend on."
+spec: ["OWNERSHIP.md", "lld/01-source-to-signatures.md", "lld/03-ownership.md"]
+---
 
-When a function returns a place, the caller has to know what it belongs to. This is its origin. With one possible parameter, the compiler fills it in. With several, you write it.
+## Identify the source
 
-```ts fails ORIGIN01
-class Camera {
-    online: boolean;
-    constructor(online: boolean) { this.online = online; }
+The second argument below gives a position. The borrow comes from the first argument, named after the comma in the result.
+
+```ts {file="at.ts" call='price()' gives='25'}
+function at(prices: int32[], index: uint32): borrow<int32, prices> {
+    return prices[index];
 }
 
-export function choose(a: Camera, b: Camera): borrow<Camera> {
-    return a.online ? a : b;
+export function price(): int32 {
+    const prices: int32[] = [10, 25];
+    return at(prices, 1);
+}
+```
+
+A number, boolean or string that is only read drops out of consideration when another input is eligible. When those are the only inputs, they count. A method includes its receiver, named `this`.
+
+## Decide between two inputs
+
+The compiler uses the signature to work out the source. It does not inspect the body to guess which input supplies the result.
+
+```ts {file="which.ts" refused="ORIGIN01"}
+function lower(a: int32, b: int32): borrow<int32> {
+    if (a < b) return a;
+    return b;
 }
 ```
 
 ```errors
-export function choose(a: Camera, b: Camera): borrow<Camera> {
-                                              ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.
+function lower(a: int32, b: int32): borrow<int32> {
+                                    ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.
 ```
 
-```ts run example() = true
-class Camera {
-    online: boolean;
-    constructor(online: boolean) { this.online = online; }
+Write `a | b` when either can supply the borrow. Here the returned place can also be changed.
+
+```ts {file="low.ts" call='prices()' gives='"8 7"'}
+function lower(a: mut<int32>, b: mut<int32>): mut<int32, a | b> {
+    if (a < b) return a;
+    return b;
 }
 
-function choose(a: Camera, b: Camera): borrow<Camera, a | b> {
-    return a.online ? a : b;
-}
-
-export function example(): boolean {
-    const front = new Camera(false);
-    const back = new Camera(true);
-    return choose(front, back).online;
-}
-```
-
-`borrow<Camera, a | b>` means: a camera to read, which is `a` or `b`. The names are those of the parameters.
-
-The same is asked of a field that borrows, if the constructor has several inputs, and of the type of a function. A string, a number or a boolean that is only read counts only if there is no other input.
-
-```ts run example() = 7
-class Grid {
-    private cells: int32[];
-    constructor() { this.cells = [5, 7]; }
-
-    cell(index: uint32): borrow<int32> { return this.cells[index]; }
-}
-
-export function example(): int32 { return new Grid().cell(1); }
-```
-
-A function that returns an interface value or a function and only reads a text counts as holding that text. Take it as `owned<string>` if it does not.
-
-```ts run example() = "square"
-interface Shape { name(): string; }
-
-class Square implements Shape {
-    name(): string { return "square"; }
-}
-
-function make(kind: owned<string>): Shape {
-    if (kind === "square") return new Square();
-    throw new Error(`There is no shape ${kind}.`);
-}
-
-export function example(): string {
-    const kind = "square";
-    return make(kind).name();
+export function prices(): string {
+    let first = 8;
+    let second = 5;
+    let selected = lower(first, second);
+    selected += 2;
+    return `${first} ${second}`;
 }
 ```
 
-## Why it is written down
+Both inputs remain exclusively borrowed until the last use of `selected`. The compiler cannot release one just because you know which is smaller.
 
-The origin is a promise to the caller. After the call, both cameras count as in use for as long as the result is used, because either could be the result.
+## Keep every promise
 
-```ts fails LOAN02
-class Camera {
-    online: boolean;
-    constructor(online: boolean) { this.online = online; }
-}
+A signature naming only the first input must return a place from the first input on every path.
 
-function choose(a: mut<Camera>, b: mut<Camera>): mut<Camera, a | b> {
-    return a.online ? a : b;
-}
-
-// ---
-export function example(): void {
-    let front = new Camera(false);
-    let back = new Camera(true);
-    let chosen: mut<Camera> = choose(front, back);
-    front.online = false;
-    chosen.online = true;
+```ts {file="promise.ts" refused="ORIGIN02"}
+function choose(first: int32, second: int32): borrow<int32, first> {
+    return second;
 }
 ```
 
 ```errors
-chosen.online = true;
-^ LOAN02 This access conflicts with a loan that is still live.
-```
-
-The caller relies on the written origins of `choose`. The compiler checks that the body keeps this promise.
-
-A narrower promise allows the caller more. Here only `list` is in use afterwards.
-
-```ts run example() = 2
-class Row {
-    first: int32;
-    second: int32;
-    constructor(first: int32, second: int32) { this.first = first; this.second = second; }
-}
-
-function find(row: mut<Row>, wanted: int32): mut<int32, row> {
-    return row.first === wanted ? row.first : row.second;
-}
-
-export function example(): int32 {
-    let row = new Row(1, 7);
-    let wanted = 7;
-    let found: mut<int32> = find(row, wanted);
-    wanted = 0;               // allowed: found does not depend on it
-    found = 2;
-    return row.second;
-}
-```
-
-The body has to keep the promise.
-
-```ts fails ORIGIN02
-export function find(row: mut<int32>, other: mut<int32>): mut<int32, row> {
-    return other;
-}
-```
-
-```errors
-return other;
+return second;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
 
-## Methods
+Return `first`, or name `second` as the origin. A consumed owner cannot lend its own storage after the call.
 
-In a method, `this` is one of the parameters. If it is the only one that can be borrowed from, nothing has to be written.
+## Borrow from a method receiver
 
-```ts run example() = 4
-class Names {
-    private first: int32;
-    constructor(first: int32) { this.first = first; }
+A method can name `this` explicitly. A single eligible source would also allow the shorter result `borrow<int32>`.
 
-    get(): borrow<int32> { return this.first; }
-    getOr(fallback: int32): borrow<int32, this | fallback> { return this.first === 0 ? fallback : this.first; }
+```ts {file="method.ts" call='temperature()' gives='19'}
+class Meter {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+    reading(): borrow<int32, this> { return this.value; }
 }
 
-export function example(): int32 {
-    return new Names(0).getOr(new Names(4).get());
-}
-```
-
-## Values that contain borrows
-
-`origins<T, x>` is for a result that is a value of its own but [holds a borrow](views.md) inside.
-
-```ts run example() = 3
-class Reader {
-    readonly source: borrow<int32, source>;
-    constructor(source: int32) { this.source = source; }
-}
-
-function reader(a: int32, b: int32): origins<Reader, a> { return new Reader(a); }
-
-export function example(): int32 {
-    const three = 3;
-    return reader(three, 5).source;
+export function temperature(): int32 {
+    const meter = new Meter(19);
+    return meter.reading();
 }
 ```
 
-It also appears with a generic result, because a `T` can be such a type.
+## Describe a result with more than one borrow
 
-```ts run example() = 8
-function pick<T extends ImplicitlyCopyable>(a: T, b: T, second: boolean): origins<T, a | b> {
-    return second ? b : a;
+Use `origins` when the returned value carries borrows inside its fields. The map below names the input behind each end of the interval.
+
+```ts {file="interval.ts" call='distance()' gives='6'}
+class Interval {
+    low: borrow<int32, start>;
+    high: borrow<int32, end>;
+    constructor(start: int32, end: int32) {
+        this.low = start;
+        this.high = end;
+    }
 }
 
-export function example(): int32 { return pick(4, 8, true); }
-```
-
-## Nothing at run time
-
-Origins are checked by the compiler and do not exist in the output.
-
-## Restrictions
-
-- An origin is the name of a parameter or `this`, or several joined with `|`. It cannot be a field, such as `row.first`.
-- A result cannot refer to the storage of an `owned<T>` parameter itself. If the parameter is a [view](views.md), the result can refer to a place borrowed by the view.
-- A `mut<T>` result needs access for changing the place. The function can get this from a `mut` parameter or from a `mut` field of a view that it owns.
-
-```ts run example() = 4
-class View {
-    n: mut<int32>;
-    constructor(n: mut<int32>) { this.n = n; }
+function bounds(a: int32, b: int32): origins<Interval, { low: a; high: b }> {
+    return new Interval(a, b);
 }
 
-function cell(v: owned<View>): mut<int32, v> { return v.n; }
-
-export function example(): int32 {
-    let i = 3;
-    const view = new View(i);
-    let place: mut<int32> = cell(move(view));
-    place = 4;
-    return i;
+export function distance(): int32 {
+    const first = 4;
+    const last = 10;
+    const span = bounds(first, last);
+    return span.high - span.low;
 }
 ```
+
+Moving the result preserves each dependency. When an input type is still a type parameter, the compiler counts it as a possible source even if a later call chooses a number.

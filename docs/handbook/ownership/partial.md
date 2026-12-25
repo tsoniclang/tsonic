@@ -1,149 +1,124 @@
-# Moving part of a value
+---
+title: "Moving one field"
+description: "A field can transfer its value to another owner while the rest of the object stays in place. Put a new value in the field before using or releasing the whole object."
+spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/20-records-and-patterns.md", "lld/04-unions.md"]
+---
 
-A field can be moved out of an object. The object then has a hole, and the hole has to be filled before the object is used again or ends.
+## Take one part of a record
 
-```ts run example() = 2
-class Page {
-    number: int32;
-    constructor(number: int32) { this.number = number; }
-}
+The dispatch desk takes the list of orders and leaves the desk number alone. The list now belongs to `batch`. Filling the field again makes the desk complete.
 
-class Sheet {
-    front: Page;
-    back: Page;
-    constructor(front: owned<Page>, back: owned<Page>) {
-        this.front = move(front);
-        this.back = move(back);
-    }
-}
+```ts {file="dispatch.ts" call='dispatch()' gives='"desk 3 sent 2"'}
+type Desk = { number: int32, orders: string[] };
 
-function turn(sheet: owned<Sheet>): Sheet {
-    const front = move(sheet.front);      // front is a hole
-    sheet.front = move(sheet.back);       // now back is one
-    sheet.back = move(front);             // complete again
-    return move(sheet);
-}
-
-export function example(): int32 {
-    return turn(new Sheet(new Page(1), new Page(2))).front.number;
+export function dispatch(): string {
+    let desk: Desk = { number: 3, orders: ["tea", "milk"] };
+    const batch = move(desk.orders);
+    const number = desk.number;
+    desk.orders = [];
+    return `desk ${number} sent ${batch.count}`;
 }
 ```
 
-```ts fails MOVE02
-class Page {
-    number: int32;
-    constructor(number: int32) { this.number = number; }
-}
+Only the moved part is missing. A different field can be read. Passing the entire desk to another function requires all fields.
 
-class Sheet {
-    front: Page;
-    constructor(front: owned<Page>) { this.front = move(front); }
-}
+## Restore the field on every path
 
-// ---
-export function tear(sheet: owned<Sheet>): Sheet {
-    const front = move(sheet.front);
-    return move(sheet);
+An early return releases the local desk. The compiler reports the path where the field would still be empty.
+
+```ts {file="hole.ts" refused="MOVE02"}
+type Desk = { orders: string[] };
+
+export function dispatch(): uint32 {
+    let desk: Desk = { orders: ["tea"] };
+    const batch = move(desk.orders);
+    return batch.count;
 }
 ```
 
 ```errors
-return move(sheet);
-            ^ MOVE02 Restore the moved part before using the containing value or leaving it for cleanup.
+return batch.count;
+^ MOVE02 Restore the moved part before using the containing value or leaving it for cleanup.
 ```
 
-Nothing is written into the hole for you. There is no `undefined` that you could find there later.
+Restore the field before returning, as in the first example. Replacing the entire desk cannot fill a missing field because replacing a desk first releases the old one.
 
-## Only from what you own
+## Prepare a replacement before taking the old value
 
-The function has to own the object. Through `mut<T>` it only borrows it, and the owner could look at any time.
+A failure can leave the function just like a return. The new list might never arrive here.
 
-```ts fails MOVE01
-class Page {
-    number: int32;
-    constructor(number: int32) { this.number = number; }
+```ts {file="failure.ts" refused="MOVE02"}
+type Desk = { orders: string[] };
+
+function load(open: boolean): string[] {
+    if (!open) throw new Error("Closed");
+    return ["bread"];
 }
 
-class Sheet {
-    front: Page;
-    constructor(front: owned<Page>) { this.front = move(front); }
-}
-
-// ---
-export function take(sheet: mut<Sheet>): Page {
-    return move(sheet.front);
-}
-```
-
-```errors
-return move(sheet.front);
-            ^ MOVE01 The source does not grant ownership for this move.
-```
-
-## Errors in between
-
-If something throws while there is a hole, the object cannot be cleaned up. The compiler sees every call that can throw. Prepare the new value first, and open the hole afterwards.
-
-```ts fails MOVE02
-class Page {
-    number: int32;
-    constructor(number: int32) { this.number = number; }
-}
-
-class Sheet {
-    front: Page;
-    constructor(front: owned<Page>) { this.front = move(front); }
-}
-
-function load(number: int32): Page {
-    if (number < 0) throw new Error("no such page");
-    return new Page(number);
-}
-
-// ---
-export function change(sheet: owned<Sheet>, number: int32): Sheet {
-    const old = move(sheet.front);
-    sheet.front = load(number);           // can throw
-    return move(sheet);
+export function refresh(open: boolean): uint32 {
+    let desk: Desk = { orders: ["tea"] };
+    const batch = move(desk.orders);
+    desk.orders = load(open);
+    return batch.count;
 }
 ```
 
 ```errors
-sheet.front = load(number);           // can throw
+desk.orders = load(open);
               ^ MOVE02 Restore the moved part before using the containing value or leaving it for cleanup.
 ```
 
-Without the first line it is correct. An assignment to a field replaces the old value and cleans it up.
+Use [replace](replace.md) to keep the old value in place until the new one is ready.
 
-## A field that can be empty
+```ts {file="refresh.ts" call='refresh(true)' gives='1'}
+type Desk = { orders: string[] };
 
-To take something out and leave nothing behind, let the field be `null`.
-
-```ts run example() = 4
-class Page {
-    number: int32;
-    constructor(number: int32) { this.number = number; }
+function load(open: boolean): string[] {
+    if (!open) throw new Error("Closed");
+    return ["bread"];
 }
 
-class Tray {
-    page: Page | null;
-    constructor(page: owned<Page>) { this.page = move(page); }
-}
-
-function empty(tray: owned<Tray>): Page | null {
-    const page = move(tray.page);
-    tray.page = null;
-    return move(page);
-}
-
-export function example(): int32 {
-    const page = empty(new Tray(new Page(4)));
-    return page === null ? 0 : page.number;
+export function refresh(open: boolean): uint32 {
+    let desk: Desk = { orders: ["tea"] };
+    const batch = replace(desk.orders, load(open));
+    return batch.count;
 }
 ```
 
-## Restrictions
+## Keep borrowed values complete
 
-- A `readonly` field cannot be moved out.
-- An element of an array cannot be moved out.
-- A single field move leaves a hole even if you no longer need the object. To consume a whole object at once, use a [pattern](../basics/variables.md#several-names-from-one-value) such as `const { a, b } = move(pair);` where the class allows it.
+A writable borrow allows replacement. It cannot give up ownership of just a field. Use `replace` for a change through a borrow.
+
+```ts {file="loan.ts" refused="MOVE01"}
+type Desk = { orders: string[] };
+
+function drain(desk: mut<Desk>): string[] {
+    return move(desk.orders);
+}
+```
+
+```errors
+return move(desk.orders);
+            ^ MOVE01 The source does not grant ownership for this move.
+```
+
+## Represent an empty position
+
+A missing value represented by `null` is different from a field left empty by a move. It is a complete value the owner can read and release.
+
+```ts {file="empty.ts" call='pages()' gives='2'}
+type Tray = { pages: string[] | null };
+
+function collect(tray: mut<Tray>): string[] | null {
+    return replace(tray.pages, null);
+}
+
+export function pages(): uint32 {
+    let tray: Tray = { pages: ["one", "two"] };
+    const old = collect(tray);
+    if (old === null) return 0;
+    return old.count;
+}
+```
+
+A union keeps one ownership state for the entire active member. Even after a test you cannot move just one field from it. Neither can you move one element out of an array by index. Replace the element or take the whole value.
