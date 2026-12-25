@@ -469,6 +469,61 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A deep expression in a selected branch evaluates only its own calls, in order",
+      "cases": [
+        {
+          "name": "a-constant-test-at-the-end-of-a-choice",
+          "source": [
+            "export function run(first: boolean): int32 {",
+            "    let n: int32 = 1;",
+            "    if (first) { n += 1; n *= 5; }",
+            "    else if (true) { n += 4; n *= 3; }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 10 },
+            { "call": "run", "with": [false], "gives": 15 }
+          ]
+        },
+        {
+          "name": "a-deep-failure-stays-inside-its-branch",
+          "source": [
+            "function next(n: int32): int32 { if (n < 0) throw new Error(\"negative\"); return n + 1; }",
+            "export function run(first: boolean, seed: int32): int32 {",
+            "    try { return first ? seed : next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(next(seed)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))); } catch { return -8; }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true, -1], "gives": -1 },
+            { "call": "run", "with": [false, -1], "gives": -8 },
+            { "call": "run", "with": [false, 3], "gives": 109 }
+          ]
+        },
+        {
+          "name": "a-deep-chain-on-only-one-side-of-a-choice",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function step(value: owned<Item>): Item { value.n += 1; return move(value); }",
+            "export function run(flag: boolean, seed: int32): int32 {",
+            "    const result = flag ? step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(step(new Item(seed))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) : new Item(17);",
+            "    return result.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true, 2], "gives": 100 },
+            { "call": "run", "with": [false, 2], "gives": 17 }
+          ]
+        }
+      ]
     }
   ]
 }

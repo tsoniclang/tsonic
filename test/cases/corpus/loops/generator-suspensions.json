@@ -1,0 +1,392 @@
+{
+  "rules": [
+    {
+      "rule": "A yield resumes in the same round, including when that round also waits",
+      "cases": [
+        {
+          "name": "yield-and-wait-in-for",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    for (let i: int32 = 0; await below(i); i = await step(i)) {",
+            "        const digit = i + 1;",
+            "        if (digit === 2) continue;",
+            "        await later();",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        await later();",
+            "    }",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "yield-and-wait-in-while",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    let i: int32 = 0;",
+            "    while (await below(i)) {",
+            "        const digit = i + 1;",
+            "        i += 1;",
+            "        if (digit === 2) continue;",
+            "        await later();",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        await later();",
+            "    }",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "yield-and-wait-in-do",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    let i: int32 = 0;",
+            "    do {",
+            "        const digit = i + 1;",
+            "        i += 1;",
+            "        if (digit === 2) continue;",
+            "        await later();",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        await later();",
+            "    } while (await below(i));",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "yield-and-wait-in-for-of",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function items(): Task<int32[]> { await later(); return [1, 2, 3, 4]; }",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    for (const i of await items()) {",
+            "        yield i;",
+            "        if (i === stop) break;",
+            "        await later();",
+            "        if (i === 2) continue;",
+            "        yield 7;",
+            "    }",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 172 },
+            { "call": "run", "with": [9], "gives": 1723747 }
+          ]
+        },
+        {
+          "name": "yield-and-wait-in-for-await",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* items(): AsyncSequence<int32> { await later(); yield 1; await later(); yield 2; await later(); yield 3; await later(); yield 4; }",
+            "async function source(): Task<AsyncSequence<int32>> { await later(); return items(); }",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    for await (const i of await source()) {",
+            "        yield i;",
+            "        if (i === stop) break;",
+            "        await later();",
+            "        if (i === 2) continue;",
+            "        yield 7;",
+            "    }",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 172 },
+            { "call": "run", "with": [9], "gives": 1723747 }
+          ]
+        },
+        {
+          "name": "inner-and-outer-yields",
+          "source": [
+            "function* digits(stop: owned<int32>): Sequence<int32> {",
+            "    rows: for (let i: int32 = 1; i < 4; i += 1) {",
+            "        yield i;",
+            "        for (let j: int32 = 0; j < 2; j += 1) {",
+            "            if (i === stop) break rows;",
+            "            yield 7;",
+            "            continue rows;",
+            "        }",
+            "    }",
+            "}",
+            "export function run(stop: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    for (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 172 },
+            { "call": "run", "with": [9], "gives": 172737 }
+          ]
+        },
+        {
+          "name": "inner-and-outer-yields-and-waits",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    rows: for (let i: int32 = 0; i < 3; i = await step(i)) {",
+            "        await later();",
+            "        yield i + 1;",
+            "        for (let j: int32 = 0; j < 2; j = await step(j)) {",
+            "            if (i === stop) break rows;",
+            "            yield 7;",
+            "            await later();",
+            "            continue rows;",
+            "        }",
+            "    }",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 172 },
+            { "call": "run", "with": [9], "gives": 172737 }
+          ]
+        },
+        {
+          "name": "yield-in-loop-try-and-handler",
+          "source": [
+            "function* digits(stop: owned<int32>): Sequence<int32> {",
+            "    for (let i: int32 = 1; i < 4; i += 1) {",
+            "        try {",
+            "            yield i;",
+            "            if (i === stop) throw new Error(\"stop\");",
+            "        } catch {",
+            "            yield 8;",
+            "            continue;",
+            "        }",
+            "        try { if (i === 2) continue; } finally { yield 7; }",
+            "    }",
+            "}",
+            "export function run(stop: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    for (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 172837 },
+            { "call": "run", "with": [9], "gives": 172737 }
+          ]
+        },
+        {
+          "name": "yield-and-wait-in-loop-try-and-handler",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* digits(stop: owned<int32>): AsyncSequence<int32> {",
+            "    for (let i: int32 = 1; i < 4; i += 1) {",
+            "        try {",
+            "            yield i;",
+            "            if (i === stop) throw new Error(\"stop\");",
+            "            await later();",
+            "        } catch {",
+            "            await later();",
+            "            yield 8;",
+            "            continue;",
+            "        }",
+            "        try { if (i === 2) continue; } finally { yield 7; }",
+            "    }",
+            "}",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 172837 },
+            { "call": "run", "with": [9], "gives": 172737 }
+          ]
+        },
+        {
+          "name": "jumps-around-a-yield-in-for",
+          "source": [
+            "function* digits(stop: owned<int32>): Sequence<int32> {",
+            "    for (let i: int32 = 1; i < 5; i += 1) {",
+            "        const digit = i;",
+            "        if (digit === 2) continue;",
+            "        if (stop === 0) break;",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        if (digit === 3) continue;",
+            "        yield 7;",
+            "    }",
+            "}",
+            "export function run(stop: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    for (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [3], "gives": 173 },
+            { "call": "run", "with": [9], "gives": 17347 }
+          ]
+        },
+        {
+          "name": "jumps-around-a-yield-in-while",
+          "source": [
+            "function* digits(stop: owned<int32>): Sequence<int32> {",
+            "    let i: int32 = 1;",
+            "    while (i < 5) {",
+            "        const digit = i;",
+            "        i += 1;",
+            "        if (digit === 2) continue;",
+            "        if (stop === 0) break;",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        if (digit === 3) continue;",
+            "        yield 7;",
+            "    }",
+            "}",
+            "export function run(stop: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    for (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [3], "gives": 173 },
+            { "call": "run", "with": [9], "gives": 17347 }
+          ]
+        },
+        {
+          "name": "jumps-around-a-yield-in-do",
+          "source": [
+            "function* digits(stop: owned<int32>): Sequence<int32> {",
+            "    let i: int32 = 1;",
+            "    do {",
+            "        const digit = i;",
+            "        i += 1;",
+            "        if (digit === 2) continue;",
+            "        if (stop === 0) break;",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        if (digit === 3) continue;",
+            "        yield 7;",
+            "    } while (i < 5);",
+            "}",
+            "export function run(stop: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    for (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [3], "gives": 173 },
+            { "call": "run", "with": [9], "gives": 17347 }
+          ]
+        },
+        {
+          "name": "jumps-around-a-yield-in-of",
+          "source": [
+            "function* digits(stop: owned<int32>): Sequence<int32> {",
+            "    const items: int32[] = [1, 2, 3, 4];",
+            "    for (const i of items) {",
+            "        const digit = i;",
+            "        if (digit === 2) continue;",
+            "        if (stop === 0) break;",
+            "        yield digit;",
+            "        if (digit === stop) break;",
+            "        if (digit === 3) continue;",
+            "        yield 7;",
+            "    }",
+            "}",
+            "export function run(stop: int32): int32 {",
+            "    let n: int32 = 0;",
+            "    for (const digit of digits(stop)) n = n * 10 + digit;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [3], "gives": 173 },
+            { "call": "run", "with": [9], "gives": 17347 }
+          ]
+        }
+      ]
+    }
+  ]
+}

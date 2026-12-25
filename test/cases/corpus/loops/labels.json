@@ -42,6 +42,57 @@
         {"name":"around-an-arrow","library":true,"source":"export function run(): int32 { a: while (true) { const f = (): void => { break a; }; f(); } return 1; }","refused":[{"code":"LOOP04","at":"a","start":79,"end":80,"reason":"No loop around this place has this label."}]},
         {"name":"twice","library":true,"source":"export function run(): int32 { a: while (true) { a: while (true) { break a; } } return 1; }","refused":[{"code":"LOOP04","at":"a","start":49,"end":50,"related":[{"at":"a","start":31,"end":32}],"reason":"A loop around this one has this label already."}]}
       ]
+    },
+    {
+      "rule": "Several jumps to one label use the same destination after leaving inner loops",
+      "cases": [
+        {
+          "name": "two-breaks-through-a-finally",
+          "source": [
+            "export function run(flag: boolean): int32 {",
+            "    let value: int32 = 0;",
+            "    while (true) {",
+            "        try {",
+            "            if (flag) { value = 2; break; }",
+            "            value = 4; break;",
+            "        } finally { value = value * 10 + 7; }",
+            "    }",
+            "    return value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 27 },
+            { "call": "run", "with": [false], "gives": 47 }
+          ]
+        },
+        {
+          "name": "two-continues-and-two-breaks-to-one-loop",
+          "source": [
+            "export function run(stop: int32): int32 {",
+            "    let result: int32 = 0;",
+            "    rows: for (let i: int32 = 1; i < 6; i += 1) {",
+            "        for (let j: int32 = 0; j < 3; j += 1) {",
+            "            if (i === stop) break rows;",
+            "            if (j === 2) continue rows;",
+            "            result = result * 10 + i;",
+            "            if (i === 2) continue rows;",
+            "            if (i === 4) break rows;",
+            "        }",
+            "    }",
+            "    return result;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [9], "gives": 112334 },
+            { "call": "run", "with": [3], "gives": 112 },
+            { "call": "run", "with": [1], "gives": 0 }
+          ]
+        }
+      ]
     }
   ]
 }

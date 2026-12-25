@@ -1,0 +1,370 @@
+{
+  "rules": [
+    {
+      "rule": "A suspended test, body and step each resume at their own operation",
+      "cases": [
+        {
+          "name": "for-test-and-body",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; await below(i); i += 1) {",
+            "        if (i === 1) continue;",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i + 1;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [2], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "for-test-and-step",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; await below(i); i = await step(i)) {",
+            "        if (i === 1) continue;",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i + 1;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [2], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "for-test-and-body-and-step",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; await below(i); i = await step(i)) {",
+            "        if (i === 1) continue;",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i + 1;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [2], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "while-test-and-body",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    let i: int32 = 0;",
+            "    while (await below(i)) {",
+            "        i += 1;",
+            "        if (i === 2) continue;",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [3], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "do-test-and-body",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    let i: int32 = 0;",
+            "    do {",
+            "        i += 1;",
+            "        if (i === 2) continue;",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i;",
+            "    } while (await below(i));",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [3], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "both-jumps-on-each-side-of-a-wait",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(before: boolean, stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; await below(i); i = await step(i)) {",
+            "        if (i === 1 && before) continue;",
+            "        if (i === stop && before) break;",
+            "        n = n * 10 + 8;",
+            "        await later();",
+            "        if (i === 1) continue;",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i + 1;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true, 2], "gives": 81 },
+            { "call": "run", "with": [false, 2], "gives": 8188 },
+            { "call": "run", "with": [true, 9], "gives": 818384 },
+            { "call": "run", "with": [false, 9], "gives": 8188384 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A source runs once and a body runs once for each item even when advancement suspends",
+      "cases": [
+        {
+          "name": "for-of-source-and-body",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function items(): Task<int32[]> { await later(); return [1, 2, 3, 4]; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (const i of await items()) {",
+            "        if (i === 2) continue;",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [3], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "for-await-source-and-body",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* items(): AsyncSequence<int32> { await later(); yield 1; await later(); yield 2; await later(); yield 3; await later(); yield 4; }",
+            "async function source(): Task<AsyncSequence<int32>> { await later(); return items(); }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const i of await source()) {",
+            "        if (i === 2) continue;",
+            "        await later();",
+            "        if (i === stop) break;",
+            "        n = n * 10 + i;",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [3], "gives": 1 },
+            { "call": "run", "with": [9], "gives": 134 }
+          ]
+        },
+        {
+          "name": "for-await-source-and-advance",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* items(): AsyncSequence<int32> { await later(); yield 1; await later(); yield 2; await later(); yield 3; await later(); yield 4; }",
+            "async function source(): Task<AsyncSequence<int32>> { await later(); return items(); }",
+            "export async function run(): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const i of await source()) n = n * 10 + i;",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "gives": 1234 }
+          ]
+        },
+        {
+          "name": "for-await-advance-and-body",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* items(): AsyncSequence<int32> { await later(); yield 1; await later(); yield 2; await later(); yield 3; await later(); yield 4; }",
+            "export async function run(): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for await (const i of items()) { await later(); n = n * 10 + i; }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "gives": 1234 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A jump to the outer loop skips all remaining points of the inner loop",
+      "cases": [
+        {
+          "name": "inner-and-outer-waits-around-a-jump",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function below(i: int32): Task<boolean> { await later(); return i < 4; }",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    rows: for (let i: int32 = 0; await below(i); i = await step(i)) {",
+            "        await later();",
+            "        for (let j: int32 = 0; j < 2; j = await step(j)) {",
+            "            await later();",
+            "            if (i === stop) break rows;",
+            "            if (j === 1) continue rows;",
+            "            n = n * 10 + i + 1;",
+            "        }",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 12 },
+            { "call": "run", "with": [9], "gives": 1234 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Handlers resume on the failing round and a pending exit survives cleanup",
+      "cases": [
+        {
+          "name": "loop-try-and-catch-wait",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(fail: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; i < 3; i = await step(i)) {",
+            "        try {",
+            "            await later();",
+            "            if (i === fail) throw new Error(\"stop\");",
+            "            n = n * 10 + i + 1;",
+            "        } catch { await later(); n = n * 10 + 8; continue; }",
+            "        finally { n = n * 10 + 7; }",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 178737 },
+            { "call": "run", "with": [9], "gives": 172737 }
+          ]
+        },
+        {
+          "name": "loop-wait-with-a-pending-exit",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; i < 3; i = await step(i)) {",
+            "        try {",
+            "            if (i === 0) continue;",
+            "            if (i === stop) break;",
+            "            n = n * 10 + i + 1;",
+            "        } finally { await later(); n = n * 10 + 7; }",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 77 },
+            { "call": "run", "with": [9], "gives": 72737 }
+          ]
+        },
+        {
+          "name": "loop-waits-in-try-handler-and-separate-finalizer",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function step(i: int32): Task<int32> { await later(); return i + 1; }",
+            "export async function run(stop: int32): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    for (let i: int32 = 0; i < 3; i = await step(i)) {",
+            "        try { await later(); if (i === 1) throw new Error(\"bad\"); n = n * 10 + i + 1; }",
+            "        catch { await later(); n = n * 10 + 8; }",
+            "        try { if (i === stop) break; } finally { await later(); n = n * 10 + 7; }",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 1787 },
+            { "call": "run", "with": [9], "gives": 178737 }
+          ]
+        }
+      ]
+    }
+  ]
+}

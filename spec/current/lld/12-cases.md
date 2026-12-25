@@ -175,6 +175,8 @@ A method without a body in an external class cannot be private ([part 14](14-des
 
 For a split, check both lengths and the elements of the original storage after writing both halves. For a resize check the member of a union copied to each element. For a map check the count, keys and order after removal, clearing and reinsertion. Compare a pattern and its flags across forms. Check that a carriage return in a template contributes one line feed and cannot join a pair of surrogate escapes. Check abrupt operands of assignments, array literals, spreads, split positions, indexes and loop sources, including which effects happened before the abrupt exit.
 
+For loops with suspension, combine waits at each pair of the source, test, body, advance and step that the form admits, then at all of them together. Include nested loops, exits on either side of a wait and waits in the body, handler and finalizer of a `try`. Exercise generators with yields and with yields and waits together, wherever closing permits them. Use a task that actually suspends. Check the order of the items, skipped rounds and the effects of cleanup.
+
 When a loop source fails before the loop begins, check the handler and a later local, also inside an arrow with captures. No item, statement in the loop or later argument of the source runs. For an inferred result, check a return of a void expression and a return whose operand is abrupt. In either case the finalizer still runs. Compare class fields, constructor arguments and missing fields in a description, and observe both copies after resizing a list with an object. Matching an agreed pattern still requires execution on the target.
 
 Check which constants a test or a count needs, including an inferred result in a drop hook and a computed body whose parameter reads an extent. Compare the exported arrays of two forms when zero entries occur explicitly or by construction. A private class can lack a counterpart. The header of a common form selects only the names that it needs from a description.
@@ -254,7 +256,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `interfaces` | `bound-arguments.json`, `bounds.json`, `choices-by-arm.json`, `choices.json`, `computed-objects.json`, `indexed.json`, `interface-duties.json`, `interfaces.json`, `mutable-place.json`, `selected-slot.json`, `through-values.json`, `values.json` |
 | `limits` | `budgets.json`, `instances.json` |
 | `lists` | `elements.json`, `evaluation.json`, `exchange.json`, `extension.json`, `insert.json`, `literals.json`, `loans.json`, `operations.json`, `parts.json`, `release.json`, `spread.json`, `types.json` |
-| `loops` | `do.json`, `evaluation.json`, `form.json`, `indexed.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `values.json` |
+| `loops` | `do.json`, `evaluation.json`, `form.json`, `generator-suspensions.json`, `indexed.json`, `labels.json`, `lending.json`, `parts.json`, `sequences.json`, `suspensions.json`, `values.json` |
 | `maps` | `evaluation.json`, `generic.json`, `get-loans.json`, `loans.json`, `loops.json`, `operations.json`, `release.json`, `types.json` |
 | `patterns` | `literals.json`, `members.json`, `results.json`, `splits-and-groups.json` |
 | `records` | `fields-in-programs.json`, `inputs.json`, `literals.json`, `part-calls.json`, `parts.json`, `places.json`, `refused-parts.json`, `shape-loans.json`, `shapes.json`, `shared-fields.json`, `spread.json` |

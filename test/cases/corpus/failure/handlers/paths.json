@@ -344,6 +344,102 @@
           "calls": [{"call": "run", "throws": "first"}]
         }
       ]
+    },
+    {
+      "rule": "A finalizer runs once on either of two pending exits to the same destination",
+      "cases": [
+        {
+          "name": "a-failure-and-a-normal-return-after-a-wait",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function read(n: int32): Task<int32> {",
+            "    try { if (n === 0) throw new Error(\"zero\"); return n; }",
+            "    finally { await later(); }",
+            "}",
+            "export async function run(n: int32): Task<int32> { try { return await read(n); } catch { return -1; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": -1 },
+            { "call": "run", "with": [8], "gives": 8 }
+          ]
+        },
+        {
+          "name": "a-pending-break-after-a-wait",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "export async function run(flag: boolean): Task<int32> {",
+            "    let n: int32 = 0;",
+            "    while (true) {",
+            "        try { if (flag) { n = 2; break; } n = 5; break; }",
+            "        finally { await later(); n = 10 * n + 3; }",
+            "    }",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 23 },
+            { "call": "run", "with": [false], "gives": 53 }
+          ]
+        },
+        {
+          "name": "two-void-returns-through-one-finalizer",
+          "source": [
+            "function visit(n: mut<int32>, flag: boolean): void {",
+            "    try {",
+            "        if (flag) { n += 2; return; }",
+            "        n += 4; return;",
+            "    } finally { n = n * 10 + 3; }",
+            "}",
+            "export function run(flag: boolean): int32 { let n: int32 = 0; visit(n, flag); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 23 },
+            { "call": "run", "with": [false], "gives": 43 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Only a value that still exists is released after a finalizer on failure",
+      "cases": [
+        {
+          "name": "different-releases-behind-one-finalizer",
+          "source": [
+            "class Marker {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: owned<Shared<Atomic<int32>>>) { this.log = move(log); }",
+            "    @drop close(this: mut<Marker>): void { this.log.value.store(this.log.value.load() * 10 + 4); }",
+            "}",
+            "function finish(value: owned<Marker>): void {}",
+            "function fail(at: int32, here: int32): void { if (at === here) throw new Error(\"failed\"); }",
+            "function work(log: Shared<Atomic<int32>>, at: int32): void {",
+            "    const marker = new Marker(copy(log));",
+            "    try { fail(at, 1); finish(move(marker)); fail(at, 2); }",
+            "    finally { log.value.store(log.value.load() * 10 + 7); }",
+            "}",
+            "export function run(at: int32): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    try { work(log, at); } catch { return log.value.load() * 10 + 8; }",
+            "    return log.value.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1], "gives": 748 },
+            { "call": "run", "with": [2], "gives": 478 },
+            { "call": "run", "with": [3], "gives": 47 }
+          ]
+        }
+      ]
     }
   ]
 }
