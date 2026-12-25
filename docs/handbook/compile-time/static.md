@@ -1,96 +1,116 @@
-# Values as type parameters
+---
+title: "Inputs known at compile time"
+description: "Some operations need a value before the program starts. A known scalar, a static parameter and a required calculation can each supply one."
+spec: ["GENERICS.md", "lld/05-generics.md", "lld/07-evaluation.md", "lld/17-arrays.md"]
+---
 
-A type parameter can stand for a number or a boolean that the compiler knows.
+## Use an immutable local
 
-```ts run [example(), 1] = [6, 1]
-class Matrix<Rows extends comptime<uint32>, Cols extends comptime<uint32>> {
-    size(): uint32 { return Rows * Cols; }
-}
+A local initialized from known numbers and built-in operations can give a fixed position. The compiler rejects a position it knows is outside the array.
 
-export function example(): uint32 {
-    const m = new Matrix<2, 3>();
-    return m.size();          // 6
-}
-```
-
-`Rows extends comptime<uint32>` says that `Rows` is a `uint32`. Inside the class it can be used as a value.
-
-`Matrix<2, 3>` and `Matrix<3, 2>` are different types. A function can ask for sizes that fit.
-
-```ts fails CALL06
-class Matrix<Rows extends comptime<uint32>, Cols extends comptime<uint32>> {}
-
-// ---
-function product<A extends comptime<uint32>, B extends comptime<uint32>, C extends comptime<uint32>>(
-    left: Matrix<A, B>, right: Matrix<B, C>): Matrix<A, C> {
-    return new Matrix<A, C>();
-}
-
-export function example(): void {
-    const a = new Matrix<2, 3>();
-    const b = new Matrix<3, 4>();
-    const good = product(a, b);    // Matrix<2, 4>
-    const bad = product(b, a);
+```ts {file="position.ts" refused="INDEX01"}
+export function quota(): int32 {
+    const row = [4, 6, 8];
+    const end: uint32 = 1 + 2;
+    return row[end];
 }
 ```
 
 ```errors
-const bad = product(b, a);
-                       ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other.
+return row[end];
+           ^ INDEX01 expected 3 found 3 The index is outside the collection bounds.
 ```
 
-The sizes are found from the arguments. Nothing is checked when the program runs, because nothing is left to check.
+The last position in this row is two. A checked conversion or another immutable scalar can be part of the calculation.
 
-## What can be given
-
-A literal, a constant, or another such parameter.
-
-```ts run example() = 64
-const side: uint32 = 8;
-const cells: uint32 = side * side;
-
-function count<N extends comptime<uint32>>(board: int8[N]): uint32 { return N; }
-
-export function example(): uint32 {
-    const board = new int8[cells]();
-    return count(board);
-}
-```
-
-Arithmetic does not go between the angle brackets. `Matrix<N + 1, N>` is an error; give the number a name first.
-
-A constant inside a function works too.
-
-```ts run example() = 3
-function count<N extends comptime<uint32>>(row: int32[N]): uint32 { return N; }
-
-// ---
-export function example(): uint32 {
+```ts {file="last.ts" call='quota()' gives='8'}
+export function quota(): int32 {
+    const row = [4, 6, 8];
     const size: uint32 = 3;
-    const row = new int32[size]();
-    return count(row);
+    const last = size - 1;
+    return row[last];
 }
 ```
 
-## Booleans
+## Distinguish a call from a known value
 
-A boolean parameter makes two versions of a type or function. A test on it is decided by the compiler, and the other branch is not in the output.
+An ordinary function call can supply an index at run time. It cannot by itself supply a type argument. A `const` binding does not make the call a required evaluation.
 
-```ts run [example(), other()] = [1, 11]
-function next<Fast extends comptime<boolean>>(n: int32): int32 {
-    if (Fast) return n + 1;
-    return n + 11;
+```ts {file="call.ts" refused="KIND03"}
+function capacity(): uint32 { return 4; }
+function size<N extends comptime<uint32>>(): uint32 { return N; }
+
+export function seats(): uint32 {
+    const count = capacity();
+    return size<count>();
 }
-
-export function example(): int32 { return next<true>(0); }
-
-export function other(): int32 { return next<false>(0); }
 ```
 
-Both branches still have to be correct code.
+```errors
+return size<count>();
+            ^ KIND03 Supply a compile-time value of the required type.
+```
 
-## Restrictions
+Request the value explicitly when it must be available for the type.
 
-- The value is an integer or a boolean. Strings, floating point numbers and objects are not possible.
-- Two parameters are only the same size if they are the same name. `Matrix<A, B>` and `Matrix<A, C>` do not fit because `B` happens to equal `C`.
-- A number that is known only when the program runs cannot be used in a type.
+```ts {file="ask.ts" call='seats()' gives='4'}
+function capacity(): uint32 { return 4; }
+function size<N extends comptime<uint32>>(): uint32 { return N; }
+
+export function seats(): uint32 {
+    const count = comptime(capacity());
+    return size<count>();
+}
+```
+
+A mutable local, an ordinary input, a field read, a borrow or an overloaded operator cannot provide this knowledge just because an optimizer might predict its value.
+
+## Evaluate separately for each size
+
+A [static parameter](../generics/values.md) becomes known once the arguments to the generic function are fixed. The request can use that parameter.
+
+```ts {file="scale.ts" call='areas()' gives='"9 and 25"'}
+function square(side: uint32): uint32 { return side * side; }
+
+function area<N extends comptime<uint32>>(): uint32 {
+    return comptime(square(N));
+}
+
+export function areas(): string {
+    return `${area<3>()} and ${area<5>()}`;
+}
+```
+
+## Include the test in the input
+
+A test around a request cannot change the actual value being supplied. Here the local is known to be absent. Even though the program returns first, the compiler must process the request.
+
+```ts {file="outside.ts" refused="CONST03"}
+function square(n: uint32): uint32 { return n * n; }
+
+export function area(): uint32 {
+    const length: uint32 | null = null;
+    if (length === null) return 0;
+    return comptime(square(length));
+}
+```
+
+```errors
+return comptime(square(length));
+                       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. The tested value is null here.
+```
+
+Make the test part of the request. The square operation now runs only for a present length. The answer also supplies a static argument without relying on facts from the surrounding body.
+
+```ts {file="inside.ts" call='area()' gives='0'}
+function square(n: uint32): uint32 { return n * n; }
+function size<N extends comptime<uint32>>(): uint32 { return N; }
+
+export function area(): uint32 {
+    const length: uint32 | null = null;
+    const cells = comptime(length === null ? uint32(0) : square(length));
+    return size<cells>();
+}
+```
+
+A failure during mandatory evaluation is reported at compile time. An ordinary run-time calculation that can fail keeps its usual [error handling](../errors/throwing.md).
