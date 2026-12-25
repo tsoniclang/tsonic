@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { Findings } from "../output/finding";
 import { between } from "../settings/paths";
-import { noFields, readSettings, reserved, settingsName } from "../settings/package";
+import { noFields, readSettings, settingsName } from "../settings/package";
 import type { Target } from "../target";
 import { Located, Package, checkInternal, locate } from "./files";
 import { Sources, isFile } from "./sources";
@@ -54,7 +54,6 @@ export class Libraries {
 
     // What a name means for a package. `null` if no library covers it, so that it belongs to the target.
     find<T extends Target>(this: mut<Libraries>, asks: uint32, specifier: string, target: T, findings: mut<Findings>): Meaning | null {
-        if (reserved(specifier)) return new NoMeaning("Names that begin with tsonic belong to no library.", false);
         if (!this.direct.has(asks)) this.read(asks, target, findings);
         // The owner is decided first, whatever modules it has.
         let owners: string[] = [];

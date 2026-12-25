@@ -112,6 +112,7 @@ export function addModule(project: SourceProject, instance: string, module: stri
 export function addForm(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function nameModule(project: SourceProject, logical: string, diagnostic: string): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
+export function reservedLibraryReason(name: string): string | null;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;

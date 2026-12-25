@@ -17,7 +17,7 @@ import { Route } from "./source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, requiresNamed, Statement, type Subject,
     subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
-import { ModuleKey, SourcePaths } from "./source/project.js";
+import { libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
 
 export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);
@@ -54,6 +54,8 @@ export function nameModule(project: mut<SourceProject>, logical: string, diagnos
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
     project.input.root(new ModuleKey(instance, module, 0));
 }
+
+export function reservedLibraryReason(name: string): string | null { return libraryReservation(name); }
 
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {

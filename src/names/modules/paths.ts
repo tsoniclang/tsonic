@@ -6,7 +6,7 @@ import { TextIndex } from "../../base/text/text-index.js";
 import { issueLINK01, issueLINK07 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import type { ModuleId } from "../../source/project.js";
+import { libraryReservation, type ModuleId } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
 
 // What an import asks for: a logical path in its own package, or the name of a library.
@@ -67,7 +67,9 @@ export class ModulePaths {
         const next = this.rows.count();
         const prior = address.library ? this.libraries.insert(owner, text, next) : this.files.insert(owner, text, next);
         if (prior !== null) return new Id<Address>(prior);
-        this.answers.append(null);
+        // A reserved name has its final answer before any round can supply one.
+        const reason = address.library ? libraryReservation(address.text) : null;
+        this.answers.append(reason === null ? null : new Answer(null, reason, false, 0));
         return this.rows.add(address);
     }
 

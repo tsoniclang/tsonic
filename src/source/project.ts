@@ -1,5 +1,5 @@
 import { type borrow, is, move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
-import { validLabel } from "../platform/strings.js";
+import { startsAt, validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/identity/id.js";
 import type { IdList } from "../base/identity/list.js";
@@ -10,6 +10,12 @@ export type ModuleId = Id<ModuleKey>;
 // The host boundary also admits untyped callers.
 export function validFlag(value: boolean): boolean {
     return value === true || value === false;
+}
+
+// The names that cannot belong to a library, even when a caller offers a module for one of them.
+export function libraryReservation(name: string): string | null {
+    const reserved = name === "tsonic" || startsAt(name, 0, "tsonic/") || startsAt(name, 0, "tsonic:");
+    return reserved ? "Names that begin with tsonic belong to no library." : null;
 }
 
 export class ModuleKey implements ImplicitlyCopyable {
