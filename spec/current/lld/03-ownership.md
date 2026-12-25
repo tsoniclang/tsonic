@@ -23,7 +23,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/releases/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/state/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
 | verify/state/inside | The places that a loan from a call can refer to, and the cells in them | Which types fit |
-| verify/state/entries | One thing that a loan depends on: a region, the access and the way to it | How they are stored |
+| verify/state/entries | One thing that a loan depends on: a region, the access and the way to it. The set of places reached by these ways and how to add a distinct end | How they are stored |
 | verify/state/supports | Cells, entries and supports, each stored once | What an operation does |
 | verify/places/access | The regions that a place reaches, and the loans that an access breaks | Findings |
 | verify/places/pins | What a pin ends, and how it holds its place | Accesses, findings |
@@ -40,7 +40,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/places/conditions | For each choice: whether an arm can be reached, and what the tests before it leave there of the value in a place | How long that lasts |
 | verify/obligations/known | What is known about a value that an operation puts into another place, also about the fields of an object, and what stays known of a place that somebody else can write | The state of the walk |
 | verify/state/remainder | The arms of a union that nobody has to finish, and what their release does | When a release runs |
-| verify/obligations/quiet | Which operations have nothing to do with loans | The state of the walk |
+| verify/obligations/quiet | Which operations have nothing to do with loans, from the body, evidence and inputs of the course | The state of the walk |
 | verify/releases/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/places/demands](06-closures.md) |
 | verify/obligations/unfinished | A value that somebody has to finish is put into shared storage or a closure ([open ownership](05-generics.md#open-ownership)) | An object behind an interface, which `program/templates/groups` checks |
 | flow/regions | Places as paths from a root, whether two of them overlap, and which ones a change reaches. Also used by `typing/rows/paths` and `instances/members` | Types and declarations |
