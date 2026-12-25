@@ -1,6 +1,163 @@
 {
   "rules": [
     {
+      "rule": "An early request waits for the class, defaults and callable signatures that it uses.",
+      "cases": [
+        {
+          "name": "early-signature-class", "library": true,
+          "source": [
+            "const extent: uint32 = new Four(); interface Sized<N extends comptime<uint32>> {} class Four implements Sized<extent> {}"
+          ],
+          "refused": [{"code": "CONST02", "at": "extent", "start": 6, "end": 12,
+            "related": [{"at": "new Four()", "start": 23, "end": 33},
+              {"at": "extent", "start": 110, "end": 116}]}]
+        },
+        {
+          "name": "early-signature-member", "library": true,
+          "source": [
+            "interface I { n(): int32; }",
+            "class A implements I { n(): int32[m] { return [1]; } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m = made();"
+          ],
+          "refused": [{"code": "CONST02", "at": "m", "start": 190, "end": 191,
+            "related": [{"at": "made()", "start": 194, "end": 200},
+              {"at": "g(new A())", "start": 170, "end": 180},
+              {"at": "m", "start": 62, "end": 63}]}]
+        },
+        {
+          "name": "early-signature-interface", "library": true,
+          "source": [
+            "interface I { n(a: int32[m]): int32; }",
+            "class K implements I { n(a: int32[m]): int32 { return 1; } }",
+            "function made(): int32 { const i: I = new K(); return i.n([1]); }",
+            "const m: uint32 = uint32(made());"
+          ],
+          "refused": [{"code": "CONST02", "at": "m", "start": 172, "end": 173,
+            "related": [{"at": "made()", "start": 191, "end": 197},
+              {"at": "i.n([1])", "start": 154, "end": 162},
+              {"at": "m", "start": 25, "end": 26}]}]
+        },
+        {
+          "name": "early-signature-call", "library": true,
+          "source": [
+            "class A { n(a: int32[m]): int32 { return 1; } }",
+            "function made(): int32 { return new A().n([3]); }",
+            "const m: uint32 = uint32(made());"
+          ],
+          "refused": [{"code": "CONST02", "at": "m", "start": 104, "end": 105,
+            "related": [{"at": "made()", "start": 123, "end": 129},
+              {"at": "new A().n([3])", "start": 80, "end": 94},
+              {"at": "m", "start": 21, "end": 22}]}]
+        },
+        {
+          "name": "early-signature-constructor", "library": true,
+          "source": [
+            "class A { constructor(x: int32[m]) {} }",
+            "function made(): uint32 { const a = new A([1]); return 1; }",
+            "const m: uint32 = made();"
+          ],
+          "refused": [{"code": "CONST02", "at": "m", "start": 106, "end": 107,
+            "related": [{"at": "made()", "start": 118, "end": 124},
+              {"at": "new A([1])", "start": 76, "end": 86},
+              {"at": "m", "start": 31, "end": 32}]}]
+        },
+        {
+          "name": "early-signature-default", "library": true,
+          "source": [
+            "class Buffer<N extends comptime<uint32> = SIZE> { n: int32; constructor() { this.n = 1; } size(): uint32 { return N; } }",
+            "const SIZE: uint32 = new Buffer().size();",
+            "export function run(): uint32 { return SIZE; }"
+          ],
+          "refused": [{"code": "CONST02", "at": "SIZE", "start": 127, "end": 131,
+            "related": [{"at": "new Buffer()", "start": 142, "end": 154},
+              {"at": "SIZE", "start": 42, "end": 46}]}]
+        },
+        {
+          "name": "early-signature-nested-default", "library": true,
+          "source": [
+            "class Buffer<N extends comptime<uint32> = SIZE> { n: int32; constructor() { this.n = 1; } size(): uint32 { return N; } }",
+            "class Outer<T = Buffer> { item: uint32; constructor() { this.item = 2; } }",
+            "const SIZE: uint32 = new Outer().item;",
+            "export function run(): uint32 { return SIZE; }"
+          ],
+          "refused": [{"code": "CONST02", "at": "SIZE", "start": 202, "end": 206,
+            "related": [{"at": "new Outer()", "start": 217, "end": 228},
+              {"at": "Buffer", "start": 137, "end": 143},
+              {"at": "SIZE", "start": 42, "end": 46}]}]
+        },
+        {
+          "name": "early-signature-uncalled", "library": true,
+          "source": [
+            "class A { n(a: int32[m]): int32 { return 1; } }",
+            "function made(): uint32 { const a = new A(); return 1; }",
+            "const m: uint32 = made();",
+            "export function run(): uint32 { return m; }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "early-signature-uncalled-method", "library": true,
+          "source": [
+            "interface I { n(a: int32[m]): int32; }",
+            "class A implements I { n(a: int32[m]): int32 {return 1;} }",
+            "function made(): uint32 { const a = new A(); return 1; }",
+            "const m: uint32 = made();",
+            "export function run(): uint32 { return m; }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "early-signature-ordinary", "library": true,
+          "source": [
+            "class A { n(a: int32[m]): int32 { return 1; } }",
+            "function made(): uint32 { return 1; }",
+            "const m: uint32 = made();",
+            "export function run():int32 {return new A().n([3]);}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "early-signature-explicit", "library": true,
+          "source": [
+            "class Buffer<N extends comptime<uint32> = SIZE> { n:int32; constructor(){this.n=1;} size():uint32{return N;} }",
+            "const SIZE:uint32=new Buffer<4>().size();",
+            "export function run():uint32{return new Buffer().size();}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "early-signature-method-order", "library": true,
+          "source": [
+            "class A { n(a: int32[k]): int32 { return a[0]; } }",
+            "function made(): uint32 { return uint32(new A().n([3])); }",
+            "const m: uint32 = made(); const k:uint32=1;",
+            "export function run():uint32{return m;}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "early-signature-bound", "library": true,
+          "source": [
+            "interface I{n():int32[k]}class A implements I {n():int32[k]{return [3];}} function g<T extends I>(x:T):int32{return x.n()[0];} function made():uint32{return uint32(g(new A()));} const m:uint32=made(); const k:uint32=1;",
+            "export function run():uint32{return m;}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "early-signature-unrelated-default", "library": true,
+          "source": [
+            "class Outer<T = int32> { item: uint32; constructor() { this.item = 2; } }",
+            "class Buffer<N extends comptime<uint32> = SIZE> { n: int32; constructor() { this.n = 1; } size(): uint32 { return N; } }",
+            "const SIZE: uint32 = new Outer().item;",
+            "export function run(): uint32 { return new Buffer().size(); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    },
+    {
       "rule": "A generic conversion belongs only to the application that keeps it. A computed text uses its own header and a quoted method needs an argument before it has a body.",
       "cases": [
         {

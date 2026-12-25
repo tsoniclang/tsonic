@@ -9,9 +9,10 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { NeedHeader } from "../../signatures/inputs/inputs.js";
-import { Binary, Call, Conditional, Index, Member } from "../../syntax/nodes/expression.js";
+import { Binary, Call, Conditional, Construct, Index, Member } from "../../syntax/nodes/expression.js";
+import { ArrayType } from "../../syntax/nodes/type-syntax.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
-import { Literal, constructorNameRole, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
+import { Literal, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import {
     andAssign, orAssign, binaryDivide, binaryLogicalAnd, binaryLogicalOr, binaryRemainder, binaryShiftLeft, binaryShiftRight, binaryShiftRightUnsigned, localConst,
@@ -134,14 +135,16 @@ export class Needs {
         if (need !== null) appendRow<Step>(this.found, need);
     }
 
-    private construction(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId): void {
-        const value = bindings.value(site);
+    private construction(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, call: Construct): void {
+        const syntax = bindings.syntax();
+        const target = call.target.of(site);
+        if (is<ArrayType>(syntax.production(target))) return;
+        const value = bindings.value(syntax.child(target, 0));
         if (!is<ClassValue>(value)) return;
-        const target = new Id<Node>(site.position - 1);
-        this.header(bindings, tasks, value.owner, target);
+        this.header(bindings, tasks, value.owner, site);
         const defaults = tasks.defaultsOf(value.owner);
-        if (defaults !== null && bindings.syntax().childCount(target) - 1 < bindings.typeCount(value.owner)) {
-            appendRow<Step>(this.found, new NeedHeader(target, defaults));
+        if (defaults !== null && syntax.childCount(target) - 1 < bindings.typeCount(value.owner)) {
+            appendRow<Step>(this.found, new NeedHeader(site, defaults));
         }
     }
 
@@ -189,7 +192,7 @@ export class Needs {
             const next = measureOf(syntax, node);
             if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
-            if (is<Identifier>(data) && data.role.same(constructorNameRole)) this.construction(bindings, tasks, node);
+            if (is<Construct>(data)) this.construction(bindings, tasks, node, data);
             else if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
             else if (is<Member>(data)) this.member(bindings, tasks, node, data.name.of(node));
