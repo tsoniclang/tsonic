@@ -84,7 +84,7 @@ export function amount(line: string): string {
 
 Write flags after the last slash, at most once each. The flag `i` ignores case, `m` lets the two anchors match line boundaries and `s` lets a dot include a line break. A dot normally covers one character other than a line break.
 
-```ts {file="heading.ts" call='heading("draft\nTitle: Tea\nPrice: 5")' gives="true"}
+```ts {file="heading.ts" call='heading("notes\nTitle: Tea\nPrice: 5")' gives="true"}
 export function heading(page: string): boolean {
     return /^title:.*price:/ims.test(page);
 }

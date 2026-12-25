@@ -4,6 +4,8 @@ description: "Tsonic is a programming language with TypeScript syntax and an own
 spec: ["HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
 ---
 
+A [TypeScript program](from-typescript.md) needs changes before it can compile with Tsonic because numbers, ownership and missing values have their own rules.
+
 ## Write a function
 
 A shop sells notebooks for 250 cents each. The function takes a whole number of notebooks and returns the amount in cents.

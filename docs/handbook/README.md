@@ -6,7 +6,7 @@ Start with a small program and work through the groups in order, or choose a cha
 
 ### Getting started
 
-- [Tsonic](start/overview.md)
+- [Overview](start/overview.md)
 - [Installing and running](start/install.md)
 - [Tsonic for TypeScript programmers](start/from-typescript.md)
 - [Everything Tsonic leaves out](start/restrictions.md)
@@ -63,8 +63,6 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Interface values](types/interface-values.md)
 - [Generic interfaces](types/generic-interfaces.md)
 - [Operators of a class](types/operators.md)
-- [Generics](types/generics.md)
-- [Higher-kinded types](types/type-constructors.md)
 
 ### Collections
 
@@ -72,6 +70,20 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Lists](collections/lists.md)
 - [Parts of arrays and lists](collections/slices.md)
 - [Maps and sets](collections/maps.md)
+
+### Generics
+
+- [Generic functions](generics/functions.md)
+- [Generic classes](generics/classes.md)
+- [Bounds on type parameters](generics/bounds.md)
+- [Bounds of numeric types](generics/numbers.md)
+- [Public fields as a bound](generics/fields.md)
+- [Capabilities as bounds](generics/capabilities.md)
+- [Inference and default types](generics/inference.md)
+- [Finding types from results and claims](generics/claims.md)
+- [Values as type parameters](generics/values.md)
+- [Type constructors](generics/type-constructors.md)
+- [Bounds for type constructors](generics/constructor-bounds.md)
 
 ### Ownership
 
