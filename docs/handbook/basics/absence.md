@@ -1,152 +1,135 @@
-# null and undefined
+---
+title: "Missing values"
+description: "Write null for a missing value and include it in the type. Test for it before using the value, or give a default."
+spec: ["VALUES.md", "LANGUAGE.md", "lld/04-unions.md"]
+---
 
-`null` means that there is no value. `undefined` is another way to write `null`. They are one value with two names, and `null === undefined` is always true.
+## Leave room for a missing value
 
-A type allows a missing value only if it says so.
+A book can be free or have no recorded price. Use zero for a free book. Use `null` when the price is unknown. The vertical bar in `int32 | null` gives a choice between two types, called a [union](../types/unions.md).
 
-```ts run [half(8), half(7)] = [4, null]
-export function half(n: int32): int32 | null {
-    if (n % 2 !== 0) return null;
-    return n / 2;
+```ts {file="book.ts" call='[price("free"), price("paper"), price("other")]' gives="[0, 500, null]"}
+export function price(edition: string): int32 | null {
+    if (edition === "free") return 0;
+    if (edition === "paper") return 500;
+    return null;
 }
 ```
 
-```ts fails BODY02
-export function half(n: int32): int32 {
-    if (n % 2 !== 0) return null;
-    return n / 2;
-}
-```
+A plain `int32` cannot hold `null`. The compiler checks that each path through the function returns a value its caller expects.
 
-```errors
-if (n % 2 !== 0) return null;
-                        ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
-```
-
-## Testing
-
-Compare with `null`. After the test the compiler knows which case you are in.
-
-```ts run [next(null), next(4)] = [0, 5]
-export function next(last: int32 | null): int32 {
-    if (last === null) return 0;
-    return last + 1;          // last is an int32 here
-}
-```
-
-Without the test, the value cannot be used.
-
-```ts fails BODY03
-export function next(last: int32 | null): int32 {
-    return last + 1;
+```ts {file="book.ts" refused="BODY02"}
+export function price(known: boolean): int32 {
+    if (known) return 500;
+    return null;
 }
 ```
 
 ```errors
-return last + 1;
+return null;
+       ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
+```
+
+In TypeScript a program can distinguish `undefined` from `null`. Tsonic treats the two spellings as one absence, in a type and as a value. An uninitialised [variable](scope.md) is different. Reading it is an error.
+
+```ts {file="missing.ts" call="missing()" gives="true"}
+export function missing(): boolean {
+    const value: undefined = null;
+    return value === undefined && null === undefined;
+}
+```
+
+## Check before doing arithmetic
+
+An arithmetic operation needs a number. The compiler refuses this addition because the price might be missing.
+
+```ts {file="postage.ts" refused="BODY03"}
+export function withPostage(price: int32 | null): int32 {
+    return price + 95;
+}
+```
+
+```errors
+return price + 95;
        ^ BODY03 expected Numeric found int32 | null An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
 
-There is no `!` to skip the test and no optional chaining with `?.`.
+Return early for the missing case. In the remaining lines the compiler knows that `price` is an integer. This is called narrowing. A later assignment can change which case the variable holds.
 
-## Fallback
-
-`a ?? b` is `a`, or `b` if `a` is missing. `b` is only evaluated if it is needed.
-
-```ts run [volume(null), volume(0)] = [50, 0]
-export function volume(chosen: int32 | null): int32 {
-    return chosen ?? 50;
+```ts {file="postage.ts" call="[withPostage(null), withPostage(0)]" gives="[null, 95]"}
+export function withPostage(price: int32 | null): int32 | null {
+    if (price === null) return null;
+    return price + 95;
 }
 ```
 
-`0`, `false` and `""` are values, so they are kept.
+For a result from a call, store it once and test the stored value. A second call could return a different result. There is no postfix `!` to silence the check or `?.` to skip it.
 
-The right side can also be a call of a function that never comes back.
+## Supply a default
 
-```ts run [volume(7), 0] = [7, 0]
-function fail(text: string): never { throw new Error(text); }
+The operator `??` keeps the left value if it is present. It evaluates the right side only if the left side is absent. Zero, an empty string and `false` all count as present.
 
-export function volume(chosen: int32 | null): int32 {
-    return chosen ?? fail("no volume was chosen");
+```ts {file="settings.ts" call='[label(null, null, null), label(0, "", false)]' gives='["5 days, name [guests], alerts true", "0 days, name [], alerts false"]'}
+export function label(days: int32 | null, name: string | null, alerts: boolean | null): string {
+    const limit = days ?? 5;
+    const reader = name ?? "guests";
+    const enabled = alerts ?? true;
+    return `${limit} days, name [${reader}], alerts ${enabled}`;
 }
 ```
 
-`a ??= b` gives the place `a` the value `b` if it is `null`. The place is evaluated once, and `b` only if it is needed.
+The fallback can also [throw an error](../errors/throwing.md). A function returning `never` has no path back to its caller with a result. The caller can still use the price as a number when it is present.
 
-```ts run example() = 3
-export function example(): int32 {
-    let chosen: int32 | null = null;
-    chosen ??= 3;
-    chosen ??= 4;
-    return chosen;            // chosen is an int32 here
+```ts {file="checkout.ts" call="charge(null)" throws="No recorded price"}
+function missing(): never {
+    throw new Error("No recorded price");
+}
+
+export function charge(price: int32 | null): int32 {
+    return price ?? missing();
 }
 ```
 
-A place that is never `null` cannot have it. For an entry of a map, write `if (!ages.has(name)) ages.set(name, 0);`.
+## Save a default only when needed
 
-```ts fails ASSIGN01
-export function example(): int32 {
-    let chosen: int32 = 1;
-    chosen ??= 3;
-    return chosen;
+Use `??=` to fill a missing value in a variable, field or element. The program finds the destination once. It computes the replacement only if it will store it.
+
+```ts {file="limit.ts" call="[limit(0), limit(null)]" gives="[0, 5]"}
+export function limit(days: int32 | null): int32 {
+    let current = days;
+    current ??= 5;
+    return current;
 }
 ```
 
-```errors
-chosen ??= 3;
-^ ASSIGN01 The place is never null, so the value would never be used. The place always has a value. Write = to replace it.
-```
+## Choose a delivery address
 
-For a `boolean`, `a &&= b` is `if (a) a = b;`, and `a ||= b` is `if (!a) a = b;`.
+An order can supply an address. Otherwise use the address on the account, then a pickup point. An empty or blank line is present as a string, so this program explicitly treats it as missing before using `??`.
 
-## Fields
-
-A field with a type that allows `null` still has to be set in the constructor. There are no optional fields.
-
-```ts run example() = 3
-class Node {
-    value: int32;
-    next: int32 | null;       // the position of the next node
-
-    constructor(value: int32, next: int32 | null) {
-        this.value = value;
-        this.next = next;
+```ts {file="address.ts" call='[delivery("  ", "East Road"), delivery("King Street", null), delivery(null, null)]' gives='["Deliver to East Road", "Deliver to King Street", "Collect at shop"]'}
+function cleaned(address: string | null): string | null {
+    if (address === null) {
+        return null;
     }
+
+    const line = address.trim();
+    if (line.isEmpty) {
+        return null;
+    }
+    return line;
 }
 
-export function example(): int32 {
-    const node = new Node(3, null);
-    return node.next ?? node.value;
+function destination(order: string | null, account: string | null): string | null {
+    return cleaned(order) ?? cleaned(account);
+}
+
+export function delivery(order: string | null, account: string | null): string {
+    const address = destination(order, account);
+
+    if (address === null) {
+        return "Collect at shop";
+    }
+
+    return "Deliver to " + address;
 }
 ```
-
-The test on a field holds as long as nothing can have changed the field.
-
-```ts fails BODY03
-class Slot {
-    value: int32 | null;
-    constructor() { this.value = null; }
-    clear(this: mut<Slot>): void { this.value = null; }
-}
-
-export function example(slot: mut<Slot>): int32 {
-    if (slot.value === null) return 0;
-    slot.clear();
-    return slot.value + 1;    // clear may have removed it
-}
-```
-
-```errors
-return slot.value + 1;    // clear may have removed it
-       ^ BODY03 expected Numeric found int32 | null An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
-```
-
-## Lent values are never missing
-
-`borrow<T>` and `mut<T>` cannot be part of a union. A function that lends something for reading or gives `null` has the result `borrow<T | null>`. See [A place that may be missing](../ownership/places.md#a-place-that-may-be-missing).
-
-## Missing is not the same as empty or moved
-
-- A variable without a value yet is not `null`. Reading it is an error.
-- A variable whose value was moved away is not `null` either.
-- `int32 | null` has one case for "no value". `int32 | null | null` is the same type.

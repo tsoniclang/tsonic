@@ -1,46 +1,69 @@
 # Handbook
 
-The handbook explains every part of the language, and what the language leaves out. The first two chapters are for people who know TypeScript. After them, the chapters can be read in order or on their own.
-
-Samples with a result are compiled and run. For examples of errors, the messages shown come from the compiler. Some samples show just a declaration or a file that belongs to a package. The website hides the declarations above `// ---` in a sample.
+Start with a small program and work through the groups in order, or choose a chapter for the feature you need. Each example shows the complete source. The checker runs the examples with results and compares each refusal with the compiler’s message.
 
 ## Table of Contents
 
-### Start
+### Getting started
 
-- [Tsonic for TypeScript programmers](start/from-typescript.md)
 - [Installing and running](start/install.md)
+- [Tsonic for TypeScript programmers](start/from-typescript.md)
 - [Everything Tsonic leaves out](start/restrictions.md)
 
 ### Basics
 
-- [Modules and programs](basics/modules.md)
-- [Variables](basics/variables.md), also several names from one value
-- [Numbers](basics/numbers.md)
-- [Strings and booleans](basics/text.md)
+- [Variables and constants](basics/variables.md)
+- [Scope and later assignment](basics/scope.md)
+- [Number types and literals](basics/numbers.md)
+- [Arithmetic, overflow and division](basics/arithmetic.md)
+- [Convert between number types](basics/conversions.md)
+- [Bits and shifts](basics/bits.md)
+- [Booleans and comparisons](basics/comparisons.md)
+- [Strings and templates](basics/strings.md)
+- [Characters and positions](basics/characters.md)
+- [Search, slice and change text](basics/string-operations.md)
 - [Regular expressions](basics/regular-expressions.md)
-- [null and undefined](basics/absence.md)
-- [Functions](basics/functions.md)
-- [Control flow](basics/control.md)
-- [Classes](basics/classes.md)
+- [Replace and split with patterns](basics/replacement.md)
+- [Missing values](basics/absence.md)
+- [Comments, semicolons and names](basics/names.md)
+- [Modules and programs](basics/modules.md)
 
-### Types
+### Functions and control flow
 
-- [Objects without a class](types/records.md)
+- [Functions and results](functions/functions.md)
+- [Recursion and mutual recursion](functions/recursion.md)
+- [Remaining arguments](functions/rest.md)
+- [Arrow functions and function types](functions/arrows.md)
+- [Functions as arguments](functions/callbacks.md)
+- [Overloads](functions/overloads.md)
+- [How an overload is chosen](functions/selection.md)
+- [Conditions](functions/conditions.md)
+- [Choosing a case with switch](functions/switch.md)
+- [While, do and for loops](functions/loops.md)
+- [Break, continue and loop labels](functions/labels.md)
+- [Looping over values](functions/for-of.md)
+- [Destructuring](functions/destructuring.md)
+- [Assignment and evaluation order](functions/assignment.md)
+
+### Data types
+
+- [Type aliases](types/aliases.md)
+- [Records](types/records.md)
+- [New records from existing fields](types/spread.md)
 - [Unions and narrowing](types/unions.md)
-- [Type patterns](types/patterns.md)
+- [Type patterns and public fields](types/patterns.md)
+- [Records and classes in one union](types/mixed-unions.md)
+- [Classes and constructors](types/classes.md)
+- [Several constructors](types/constructors.md)
+- [Methods and static functions](types/methods.md)
+- [Several methods with one name](types/method-overloads.md)
+- [Private members, read-only fields and class constants](types/members.md)
 - [Interfaces](types/interfaces.md)
+- [Interface values](types/interface-values.md)
+- [Generic interfaces](types/generic-interfaces.md)
+- [Operators of a class](types/operators.md)
 - [Generics](types/generics.md)
 - [Higher-kinded types](types/type-constructors.md)
-- [Overloads](types/overloads.md)
-- [Operators](types/operators.md)
-
-### Compile time
-
-- [Running code in the compiler](compile-time/comptime.md)
-- [Values as type parameters](compile-time/static.md)
-- [Reading types and expressions in the compiler](compile-time/ast.md)
-- [Functions from a text](compile-time/code.md)
 
 ### Collections
 
@@ -51,33 +74,57 @@ Samples with a result are compiled and run. For examples of errors, the messages
 
 ### Ownership
 
-- [Owning, reading and changing](ownership/ownership.md)
-- [Copying and identity](ownership/copying.md)
-- [Returning a place](ownership/places.md)
-- [Origins](ownership/origins.md)
+- [Values, copies and identity](ownership/values.md)
+- [Reading, changing and taking](ownership/ownership.md)
+- [One change at a time](ownership/places.md)
+- [Replacing and swapping](ownership/replace.md)
+- [Copies and copy permissions](ownership/copying.md)
+- [Classes with identity](ownership/reference.md)
+- [Returning a borrow](ownership/returns.md)
+- [Naming the source of a borrow](ownership/origins.md)
 - [Storing a borrow](ownership/views.md)
-- [Moving part of a value](ownership/partial.md)
-- [Closures](ownership/closures.md)
+- [Moving one field](ownership/partial.md)
+- [What an arrow holds](ownership/closures.md)
+- [Arrows that own their captures](ownership/move-closures.md)
+- [Storing and returning functions](ownership/retention.md)
 
-### Failure
+### Errors and cleanup
 
-- [Errors](failure/errors-in-programs.md)
-- [Cleanup](failure/cleanup.md)
-- [Values that must be finished](failure/finish.md)
+- [Throwing and catching](errors/throwing.md)
+- [Operations that can throw](errors/fallible.md)
+- [Doing work on every exit](errors/finally.md)
+- [Returning an expected failure](errors/results.md)
+- [Automatic cleanup with @drop](errors/cleanup.md)
+- [The order of release](errors/release-order.md)
+- [Values that must be finished](errors/finish.md)
 
-### Concurrency
+### Async and threads
 
-- [Async functions](concurrency/async.md)
-- [Sequences](concurrency/sequences.md)
-- [Threads](concurrency/threads.md)
-- [Atomic and Mutex](concurrency/locks.md)
-- [Shared and Weak](concurrency/shared.md)
+- [Async functions and tasks](concurrency/async.md)
+- [Programs that wait](concurrency/waiting.md)
+- [Starting several tasks](concurrency/tasks.md)
+- [Borrows and await](concurrency/borrows.md)
+- [Async methods and arrows](concurrency/methods.md)
+- [Producing a sequence](concurrency/sequences.md)
+- [Waiting for a sequence](concurrency/async-sequences.md)
+- [Threads and data races](concurrency/threads.md)
+- [Reading and writing an atomic value](concurrency/atomic.md)
+- [Protecting a value with a mutex](concurrency/locks.md)
+- [Sharing ownership](concurrency/shared.md)
+- [Weak handles and cycles](concurrency/weak.md)
 
-### Outside code
+### Compile time
 
-- [Libraries and packages](libraries/packages.md)
-- [External functions and unsafe](libraries/external.md)
+- [Running code in the compiler](compile-time/comptime.md)
+- [Values as type parameters](compile-time/static.md)
+- [Reading types and expressions in the compiler](compile-time/ast.md)
+- [Functions from a text](compile-time/code.md)
+
+### Libraries
+
 - [Calling Tsonic from JavaScript](libraries/embedding.md)
+- [External functions and unsafe](libraries/external.md)
+- [Libraries and packages](libraries/packages.md)
 
 ### Reference
 
