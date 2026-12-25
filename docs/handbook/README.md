@@ -44,7 +44,7 @@ Samples with a result are compiled and run. For examples of errors, the messages
 
 ### Collections
 
-- [Fixed arrays and checked indexes](collections/arrays.md)
+- [Fixed arrays](collections/arrays.md)
 - [Lists](collections/lists.md)
 - [Parts of arrays and lists](collections/slices.md)
 - [Maps and sets](collections/maps.md)
