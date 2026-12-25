@@ -30,10 +30,10 @@ async function example() {
 // The samples of the handbook by chapter and position, and the program of docs/examples.
 export async function samples() {
     const projects = new Map([["handbook/example", example]]);
-    for (const chapter of (await readdir(new URL("docs/handbook/", root))).filter(name => name.endsWith(".md")).sort()) {
+    for (const chapter of (await readdir(new URL("docs/handbook/", root), { recursive: true })).filter(name => name.endsWith(".md")).sort()) {
         const found = [...(await textOf("docs/handbook/" + chapter)).matchAll(fence)];
         for (const [i, [, mode, rest, code]] of found.entries()) {
-            projects.set("handbook/" + chapter.slice(0, -3) + "/" + (i + 1), () => sample(mode, rest, code));
+            projects.set("handbook/" + chapter.slice(0, -3).replaceAll("\\", "/") + "/" + (i + 1), () => sample(mode, rest, code));
         }
     }
     return projects;

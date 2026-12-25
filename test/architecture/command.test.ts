@@ -79,7 +79,7 @@ test("the command names no target and no library", () => {
 });
 
 test("every code of the frontend has a sentence", () => {
-    const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
+    const codes = [...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
     const said = new Set([...(sources.get("output/messages.ts") ?? "").matchAll(/^    "([A-Z]+\d+)", "/gm)].map(([, code]) => code));
     assert.ok(codes.length > 50);
     assert.deepEqual(codes.filter(code => !said.has(code)), []);

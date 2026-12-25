@@ -82,12 +82,12 @@ test("every code of the compiler has a number of its own, a row in the handbook 
     for (const [, name, code] of issues) assert.equal(name, code);
     const twice = values => values.filter((value, position) => values.indexOf(value) !== position);
     assert.deepEqual([twice(issues.map(([, , code]) => code)), twice(issues.map(([, , , number]) => number))], [[], []]);
-    const rows = new Set([...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]));
+    const rows = new Set([...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]));
     assert.deepEqual(issues.map(([, , code]) => code).filter(code => !rows.has(code)), []);
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
+    const codes = [...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
     const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
     assert.ok(codes.length > 100);
     assert.deepEqual(sentences.toSorted(), codes.toSorted());

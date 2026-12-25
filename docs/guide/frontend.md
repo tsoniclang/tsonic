@@ -260,7 +260,7 @@ IN01 root
 
 | Field | Meaning |
 | --- | --- |
-| `code` | One of the [codes](../handbook/errors.md) |
+| `code` | One of the [codes](../handbook/reference/errors.md) |
 | `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end`. `line` and `column` are `null` for a place in the settings of a package. |
 | `related` | Other places that explain it, for example the declared type of the result |
 | `spelling` | The name in question, or `null` |

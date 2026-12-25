@@ -8,77 +8,80 @@ The samples are complete programs. Those with a result are compiled and run, and
 
 ### Start
 
-- [Tsonic for TypeScript programmers](from-typescript.md)
-- [Installing and running](install.md)
-- [Everything Tsonic leaves out](restrictions.md)
+- [Tsonic for TypeScript programmers](start/from-typescript.md)
+- [Installing and running](start/install.md)
+- [Everything Tsonic leaves out](start/restrictions.md)
 
 ### Basics
 
-- [Modules and programs](modules.md)
-- [Variables](variables.md), also several names from one value
-- [Numbers](numbers.md)
-- [Strings and booleans](text.md)
-- [Regular expressions](regular-expressions.md)
-- [null and undefined](absence.md)
-- [Functions](functions.md)
-- [Control flow](control.md)
-- [Classes](classes.md)
+- [Modules and programs](basics/modules.md)
+- [Variables](basics/variables.md), also several names from one value
+- [Numbers](basics/numbers.md)
+- [Strings and booleans](basics/text.md)
+- [Regular expressions](basics/regular-expressions.md)
+- [null and undefined](basics/absence.md)
+- [Functions](basics/functions.md)
+- [Control flow](basics/control.md)
+- [Classes](basics/classes.md)
 
 ### Types
 
-- [Objects without a class](records.md)
-- [Unions and narrowing](unions.md)
-- [Type patterns](patterns.md)
-- [Interfaces](interfaces.md)
-- [Generics](generics.md)
-- [Higher-kinded types](hkt.md)
-- [Overloads](overloads.md)
-- [Operators](operators.md)
+- [Objects without a class](types/records.md)
+- [Unions and narrowing](types/unions.md)
+- [Type patterns](types/patterns.md)
+- [Interfaces](types/interfaces.md)
+- [Generics](types/generics.md)
+- [Higher-kinded types](types/hkt.md)
+- [Overloads](types/overloads.md)
+- [Operators](types/operators.md)
 
 ### Compile time
 
-- [Running code in the compiler](comptime.md)
-- [Values as type parameters](static.md)
-- [Reading types and expressions in the compiler](ast.md)
-- [Functions from a text](code.md)
-- [Fixed arrays and checked indexes](arrays.md)
-- [Lists](lists.md)
-- [Parts of arrays and lists](slices.md)
-- [Maps and sets](maps.md)
+- [Running code in the compiler](compile-time/comptime.md)
+- [Values as type parameters](compile-time/static.md)
+- [Reading types and expressions in the compiler](compile-time/ast.md)
+- [Functions from a text](compile-time/code.md)
+
+### Collections
+
+- [Fixed arrays and checked indexes](collections/arrays.md)
+- [Lists](collections/lists.md)
+- [Parts of arrays and lists](collections/slices.md)
+- [Maps and sets](collections/maps.md)
 
 ### Ownership
 
-- [Owning, reading and changing](ownership.md)
-- [Copying and identity](copying.md)
-- [Returning a place](places.md)
-- [Origins](origins.md)
-- [Storing a borrow](views.md)
-- [Moving part of a value](partial.md)
-- [Closures](closures.md)
+- [Owning, reading and changing](ownership/ownership.md)
+- [Copying and identity](ownership/copying.md)
+- [Returning a place](ownership/places.md)
+- [Origins](ownership/origins.md)
+- [Storing a borrow](ownership/views.md)
+- [Moving part of a value](ownership/partial.md)
+- [Closures](ownership/closures.md)
 
 ### Resources
 
-- [Cleanup](cleanup.md)
-- [Values that must be finished](finish.md)
-- [Errors](failure.md)
-- [Shared and Weak](shared.md)
-- [Atomic and Mutex](locks.md)
-- [Threads](threads.md)
+- [Cleanup](resources/cleanup.md)
+- [Values that must be finished](resources/finish.md)
+- [Errors](resources/failure.md)
+- [Shared and Weak](resources/shared.md)
+- [Atomic and Mutex](resources/locks.md)
+- [Threads](resources/threads.md)
 
 ### Suspension
 
-- [Async functions](async.md)
-- [Sequences](sequences.md)
+- [Async functions](suspension/async.md)
+- [Sequences](suspension/sequences.md)
 
 ### Outside code
 
-- [Libraries and packages](packages.md)
-- [External functions and unsafe](external.md)
-- [Calling Tsonic from JavaScript](embedding.md)
+- [Libraries and packages](libraries/packages.md)
+- [External functions and unsafe](libraries/external.md)
+- [Calling Tsonic from JavaScript](libraries/embedding.md)
 
 ### Reference
 
-- [List of types](types.md)
-- [Names of the language](library.md)
-- [Compiler errors](errors.md)
-- [Targets](targets.md)
+- [List of types](reference/types.md)
+- [Names of the language](reference/library.md)
+- [Compiler errors](reference/errors.md)
+- [Targets](reference/targets.md)

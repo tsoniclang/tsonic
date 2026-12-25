@@ -5,7 +5,7 @@
 //   ```js file NAME             written to a folder of the chapter
 //   ```sh run                   run in that folder, in the order of the chapter
 //   ```ts sketch                shown only
-// test/handbook/CHAPTER has packages that stand in for those of npm. No downloaded code runs.
+// test/handbook/SUBJECT/CHAPTER has packages that stand in for those of npm. No downloaded code runs.
 // Lines above "// ---" belong to the sample. The website does not show them.
 //
 //   TSONIC_JS=PROGRAM node scripts/handbook.mjs [--write] [FOLDER]
@@ -89,12 +89,12 @@ async function check(sample) {
     if (!ran.ok) fail(ran.text);
 }
 
-const chapters = readdirSync(book).filter(name => name.endsWith(".md")).sort().map(name => ({ name, parts: partsOf(readFileSync(join(book, name), "utf8")) }));
+const chapters = readdirSync(book, { recursive: true }).filter(name => name.endsWith(".md")).sort().map(name => ({ name, parts: partsOf(readFileSync(join(book, name), "utf8")) }));
 const samples = [];
 let commands = 0;
 for (const { name, parts } of chapters) {
     const project = join(work, name.slice(0, -3));
-    mkdirSync(project);
+    mkdirSync(project, { recursive: true });
     const packages = join(root, "test/handbook", name.slice(0, -3));
     if (existsSync(packages)) cpSync(packages, join(project, "node_modules"), { recursive: true });
     for (const part of parts) {

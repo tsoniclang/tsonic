@@ -29,7 +29,7 @@ npx tsonic-js new
 npx tsonic-js build
 ```
 
-The chapter [Installing and running](docs/handbook/install.md) continues from here.
+The chapter [Installing and running](docs/handbook/start/install.md) continues from here.
 
 ## This repository
 
