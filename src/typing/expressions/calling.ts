@@ -185,10 +185,11 @@ export class Calls {
     // `replace(place, value)`. The place comes first, because the value gets its type.
     private replace(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
+        const callee = invocation.callee(syntax);
         const written = invocation.typeArgument(syntax);
         if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
-        else if (invocation.replacing(syntax, invocation.callee(syntax), reports)) {
-            const type = written === null ? null : argumentAt(context, written, invocation.callee(syntax), reports);
+        else if (invocation.replacing(syntax, callee, reports)) {
+            const type = written === null ? null : argumentAt(context, written, callee, reports);
             if (written === null || type !== null) {
                 this.stack.push(new Replacing(invocation, type));
                 this.stack.push(new Request(invocation.argument(context.bindings, 0), null, invocation.checked, false));
