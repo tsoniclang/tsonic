@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "rule": "checked narrowing and float conversion test the destination interval",
+      "cases": [
+        {
+          "name": "wide-and-narrow",
+          "source": [
+            "export function small(x: int64): int8 { return checked(int8(x)); }",
+            "        export function wide(x: float64): uint64 { return uint64(x); }",
+            "        export function roundTrip(x: uint64): uint32 { return uint32(x); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "small", "with": [{"integer": "-128"}], "gives": -128},
+            {"call": "small", "with": [{"integer": "127"}], "gives": 127},
+            {"call": "small", "with": [{"integer": "-129"}], "throws": "The result does not fit the type"},
+            {"call": "small", "with": [{"integer": "128"}], "throws": "The result does not fit the type"},
+            {"call": "small", "with": [{"integer": "4294967296"}], "throws": "The result does not fit the type"},
+            {"call": "wide", "with": [{"float": "Infinity"}], "throws": "The value does not fit the type"},
+            {"call": "wide", "with": [{"float": "-Infinity"}], "throws": "The value does not fit the type"},
+            {"call": "wide", "with": [{"float": "NaN"}], "throws": "The value does not fit the type"},
+            {"call": "wide", "with": [-1], "throws": "The value does not fit the type"},
+            {"call": "wide", "with": [18446744073709551616], "throws": "The value does not fit the type"},
+            {"call": "wide", "with": [-0.75], "gives": {"integer": "0"}},
+            {"call": "wide", "with": [17.99], "gives": {"integer": "17"}},
+            {"call": "roundTrip", "with": [{"integer": "9007199254740993"}], "gives": 1}
+          ]
+        }
+      ]
+    }
+  ]
+}

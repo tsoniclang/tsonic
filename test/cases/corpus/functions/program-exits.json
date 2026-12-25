@@ -1,0 +1,416 @@
+{
+  "rules": [
+    {
+      "rule": "a constructor, static method and mutable receiver agree on input order",
+      "cases": [
+        {
+          "name": "counter",
+          "source": [
+            "class Counter {",
+            "    value: int32;",
+            "    constructor(start: int32) { this.value = start; }",
+            "    static initial(): int32 { return 2; }",
+            "    add(this: mut<Counter>, n: int32): void { this.value += n; }",
+            "    read(): int32 { return this.value; }",
+            "}",
+            "",
+            "export function run(n: int32): int32 {",
+            "    let counter = new Counter(Counter.initial());",
+            "    counter.add(n);",
+            "    return counter.read();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [40], "gives": 42},
+            {"call": "run", "with": [-2], "gives": 0}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a nested store survives a move into an owned parameter",
+      "cases": [
+        {
+          "name": "nested",
+          "source": [
+            "class Count {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "}",
+            "",
+            "class Box {",
+            "    count: Count;",
+            "    constructor(n: int32) { this.count = new Count(n); }",
+            "}",
+            "",
+            "function take(box: owned<Box>): int32 { return box.count.n; }",
+            "",
+            "export function run(n: int32): int32 {",
+            "    let box = new Box(n);",
+            "    box.count.n = box.count.n + 1;",
+            "    return take(move(box));",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [41], "gives": 42},
+            {"call": "run", "with": [0], "gives": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "cleanup reaches an owned field exactly once on either exit",
+      "cases": [
+        {
+          "name": "release",
+          "source": [
+            "class Log {",
+            "    value: int32;",
+            "    constructor() { this.value = 0; }",
+            "}",
+            "class Stamp {",
+            "    log: mut<Log>;",
+            "    constructor(log: mut<Log>) { this.log = log; }",
+            "    @drop record(this: mut<Stamp>): void { this.log.value += 1; }",
+            "}",
+            "class Envelope {",
+            "    stamp: Stamp;",
+            "    constructor(log: mut<Log>) { this.stamp = new Stamp(log); }",
+            "}",
+            "function work(log: mut<Log>, early: boolean): void {",
+            "    const first = new Envelope(log);",
+            "    if (early) return;",
+            "}",
+            "export function run(early: boolean): int32 {",
+            "    let log = new Log();",
+            "    work(log, early);",
+            "    return log.value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [false], "gives": 1},
+            {"call": "run", "with": [true], "gives": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an owned method receiver discharges the finish obligation",
+      "cases": [
+        {
+          "name": "finish",
+          "source": [
+            "class Receipt {",
+            "    amount: int32;",
+            "    constructor(amount: int32) { this.amount = amount; }",
+            "    @finish settle(this: owned<Receipt>): void { this.amount = 0; }",
+            "}",
+            "export function run(): int32 {",
+            "    let receipt = new Receipt(42);",
+            "    const amount = receipt.amount;",
+            "    move(receipt).settle();",
+            "    return amount;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 42}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "writing through a returned mutable place changes the original field",
+      "cases": [
+        {
+          "name": "returned",
+          "source": [
+            "class Counter {",
+            "    value: int32;",
+            "    constructor(start: int32) { this.value = start; }",
+            "    current(this: mut<Counter>): mut<int32> { return this.value; }",
+            "}",
+            "export function run(start: int32): int32 {",
+            "    let counter = new Counter(start);",
+            "    let place: mut<int32> = counter.current();",
+            "    place += 2;",
+            "    return counter.value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [40], "gives": 42},
+            {"call": "run", "with": [1], "gives": 3}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a conditional returned place preserves the selected storage on both paths",
+      "cases": [
+        {
+          "name": "choose-place",
+          "source": [
+            "class Levels {",
+            "    left: int32;",
+            "    right: int32;",
+            "    constructor() { this.left = 3; this.right = 8; }",
+            "}",
+            "function choose(levels: mut<Levels>, left: boolean): mut<int32> {",
+            "    return left ? levels.left : levels.right;",
+            "}",
+            "export function run(left: boolean): int32 {",
+            "    let levels = new Levels();",
+            "    let channel: mut<int32> = choose(levels, left);",
+            "    channel += 2;",
+            "    return levels.left * 100 + levels.right;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 508},
+            {"call": "run", "with": [false], "gives": 310}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a projected read of either receiver leaves a sibling writable",
+      "cases": [
+        {
+          "name": "projected",
+          "source": [
+            "class Pair {",
+            "    a: int32;",
+            "    b: int32;",
+            "    constructor(n: int32) { this.a = n; this.b = 0; }",
+            "}",
+            "function record(value: int32, target: mut<int32>): void { target = value; }",
+            "export function run(first: boolean): int32 {",
+            "    let x = new Pair(4);",
+            "    let y = new Pair(7);",
+            "    record((first ? x : y).a, x.b);",
+            "    return x.b;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 4},
+            {"call": "run", "with": [false], "gives": 7}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a condition releases its temporary before branching and a discarded place stays owned",
+      "cases": [
+        {
+          "name": "inspect",
+          "source": [
+            "class Log {",
+            "    value: int32;",
+            "    constructor() { this.value = 0; }",
+            "}",
+            "class Stamp {",
+            "    log: mut<Log>;",
+            "    constructor(log: mut<Log>) { this.log = log; }",
+            "    @drop record(this: mut<Stamp>): void { this.log.value += 1; }",
+            "}",
+            "function test(value: Stamp, flag: boolean): boolean { return flag; }",
+            "export function run(flag: boolean): int32 {",
+            "    let log = new Log();",
+            "    if (test(new Stamp(log), flag)) return log.value;",
+            "    {",
+            "        let stamp = new Stamp(log);",
+            "        stamp;",
+            "        flag ? stamp : stamp;",
+            "    }",
+            "    return 10 + log.value;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 1},
+            {"call": "run", "with": [false], "gives": 12}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a nonreturning expression leaves previous operands evaluated",
+      "cases": [
+        {
+          "name": "effects-before-stop",
+          "source": [
+            "function stop(): never { throw new Error(\"stop\"); }",
+            "function next(count: mut<int32>): int32 { count += 1; return count; }",
+            "function two(a: int32, b: int32): int32 { return a * 10 + b; }",
+            "function part(kind: int32, count: mut<int32>): int32 {",
+            "    if (kind === 0) return two(next(count), stop());",
+            "    if (kind === 1) return next(count) + (kind === 1 ? two(next(count), stop()) : 2);",
+            "    return two(next(count), kind === 2 ? stop() : next(count));",
+            "}",
+            "export function run(kind: int32): int32 {",
+            "    let count: int32 = 0;",
+            "    try { return part(kind, count); } catch { return -count; }",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [0], "gives": -1},
+            {"call": "run", "with": [1], "gives": -2},
+            {"call": "run", "with": [2], "gives": -1},
+            {"call": "run", "with": [3], "gives": 12}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a literal arithmetic expression",
+      "cases": [
+        {
+          "name": "literal-product",
+          "source": [
+            "export function run(): int32 { return 6 * 7; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 42}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a loop continues and breaks",
+      "cases": [
+        {
+          "name": "sum",
+          "source": [
+            "function twice(n: int32): int32 { return n + n; }",
+            "",
+            "export function run(): int32 {",
+            "    let total = 0;",
+            "    for (let i = 0; i < 10; i += 1) {",
+            "        if (i === 3) continue;",
+            "        if (i === 8) break;",
+            "        total += twice(i);",
+            "    }",
+            "    return total;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 50}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call can be recursive",
+      "cases": [
+        {
+          "name": "fibonacci",
+          "source": [
+            "function fib(n: int32): int32 {",
+            "    if (n < 2) return n;",
+            "    return fib(n - 1) + fib(n - 2);",
+            "}",
+            "",
+            "export function run(n: int32): int32 { return fib(n); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [10], "gives": 55}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a while loop can finish normally",
+      "cases": [
+        {
+          "name": "loop",
+          "source": [
+            "export function run(n: int32): int32 {",
+            "    let x = 0;",
+            "    while (x < n) x += 1;",
+            "    return x;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [15], "gives": 15}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an imported function receives operands of several forms",
+      "cases": [
+        {
+          "name": "passed-to-import",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "text": [
+                "import { twice as f } from \"./math.js\";",
+                "",
+                "export function run(x: int32): int32 {",
+                "    return f(1) + f(x) + f(x + 1);",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "math",
+              "logical": "math.ts",
+              "text": "export function twice(n: int32): int32 { return n + n; }\nexport function unused(n: int32): int32 { return 1 / n; }"
+            }
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [4], "gives": 20}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the right operand is evaluated only when reached",
+      "cases": [
+        {
+          "name": "short-circuit",
+          "source": [
+            "export function run(x: boolean): string {",
+            "    return x && (1 / 0 === 0) ? \"bad\" : \"ok\";",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [false], "gives": "ok"},
+            {"call": "run", "with": [true], "throws": "Division by zero"}
+          ]
+        }
+      ]
+    }
+  ]
+}

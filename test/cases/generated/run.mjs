@@ -4,8 +4,8 @@ import { compareCalls } from "../compare.mjs";
 import { projectOf } from "../read.mjs";
 import { runBatch } from "../runner.mjs";
 
-export function prepare(compiler, source, turn) {
-    const project = projectOf({ source, library: true, turn });
+export function prepare(compiler, source, turn, boundary) {
+    const project = projectOf({ source, library: true, turn, boundary });
     return { project, ...compiler.prepare(project) };
 }
 

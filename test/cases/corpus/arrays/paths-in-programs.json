@@ -1,0 +1,254 @@
+{
+  "rules": [
+    {
+      "rule": "a smaller union can be lent after absence is excluded",
+      "cases": [
+        {
+          "name": "shapes",
+          "source": [
+            "class A { n:int32; constructor(){this.n=5;} }",
+            "class B { n:int32; constructor(){this.n=6;} }",
+            "function read(x:A|B):int32 { return is<A>(x) ? x.n : 10*x.n; }",
+            "function choose(flag:boolean):A|B { return flag ? new A() : new B(); }",
+            "function inspect(x:A|B|null):int32 {",
+            "    if (x === null) return -1;",
+            "    return read(x);",
+            "}",
+            "export function run(flag:boolean):int32 {",
+            "    const x=choose(flag);",
+            "    return inspect(x);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 5},
+            {"call": "run", "with": [false], "gives": 60}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a coalescing left operand runs once and the right operand only on absence",
+      "cases": [
+        {
+          "name": "lazy",
+          "source": [
+            "function maybe(n:mut<int32>,present:boolean):int32|null {",
+            "    n+=1;",
+            "    return present ? 7 : null;",
+            "}",
+            "function fallback(n:mut<int32>):int32 { n+=2; return 4; }",
+            "export function run(flag:boolean):int32 {",
+            "    let n=0;",
+            "    const value=maybe(n,flag) ?? fallback(n);",
+            "    return value*10+n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 71},
+            {"call": "run", "with": [false], "gives": 43}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a compound assignment saves its index and an Index has the same extent",
+      "cases": [
+        {
+          "name": "arrays",
+          "source": [
+            "function next(count:mut<uint32>):uint32 {",
+            "    const result=count;",
+            "    count+=1;",
+            "    return result;",
+            "}",
+            "export function run(i:uint32):int32 {",
+            "    let count:uint32=0;",
+            "    let row:int32[3]=[2,3,4];",
+            "    row[next(count)] += 8;",
+            "    const proof=Index.from<3>(i);",
+            "    return proof===null ? -1 : row[proof]*10 + int32(count);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [0], "gives": 101},
+            {"call": "run", "with": [1], "gives": 31},
+            {"call": "run", "with": [2], "gives": 41},
+            {"call": "run", "with": [3], "gives": -1},
+            {"call": "run", "with": [4294967295], "gives": -1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "filled arrays use their own default and a dynamic out-of-bounds access throws",
+      "cases": [
+        {
+          "name": "fill",
+          "source": [
+            "export function run(i:uint32):int32 {",
+            "    let values=new (int32|null)[2]();",
+            "    let numbers=new int32[2]();",
+            "    let flags=new boolean[2]();",
+            "    values[1]=5;",
+            "    return flags[i] ? 0 : numbers[i]+(values[i]??9);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [0], "gives": 9},
+            {"call": "run", "with": [1], "gives": 5},
+            {"call": "run", "with": [2], "throws": "The index is out of range"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a nested array place keeps distinct mutable elements apart",
+      "cases": [
+        {
+          "name": "nested",
+          "source": [
+            "function swap(x:mut<int32>,y:mut<int32>):void { const old=x;x=y;y=old; }",
+            "export function run(i:uint32):int32 {",
+            "    let matrix:int32[2][2]=[",
+            "        [1,2],[3,4]];",
+            "    swap(matrix[0][0],matrix[1][0]);",
+            "    return matrix[i][0]*10+matrix[i][1];",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [0], "gives": 32},
+            {"call": "run", "with": [1], "gives": 14}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "moving the active payload keeps its hook at the destination only",
+      "cases": [
+        {
+          "name": "released",
+          "source": [
+            "class Log { n:int32; constructor(){this.n=0;} }",
+            "class Stamp {",
+            "    log:mut<Log>;",
+            "    constructor(log:mut<Log>){this.log=log;}",
+            "    @drop note(this:mut<Stamp>):void{this.log.n+=1;}",
+            "}",
+            "function make(log:mut<Log>,flag:boolean):origins<Stamp|null, log>{",
+            "    return flag ? new Stamp(log) : null;",
+            "}",
+            "export function run(flag:boolean):int32 {",
+            "    let log=new Log();",
+            "    {",
+            "        let stamp=make(log,flag);",
+            "        if(stamp!==null){const taken=move(stamp);stamp=null;}",
+            "    }",
+            "    return log.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 1},
+            {"call": "run", "with": [false], "gives": 0}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a continue reaches the update and a break keeps its current payload",
+      "cases": [
+        {
+          "name": "phases",
+          "source": [
+            "export function run(stop:int32):int32 {",
+            "    let x:int32|null=null;",
+            "    for(let i=0;i<5;i+=1){",
+            "        if(i===stop)break;",
+            "        if(x===null){x=i;continue;}",
+            "        x=x+i;",
+            "    }",
+            "    return x??-1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [0], "gives": -1},
+            {"call": "run", "with": [1], "gives": 0},
+            {"call": "run", "with": [2], "gives": 1},
+            {"call": "run", "with": [3], "gives": 3},
+            {"call": "run", "with": [4], "gives": 6},
+            {"call": "run", "with": [5], "gives": 10}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "leaving an array releases each stored owner once",
+      "cases": [
+        {
+          "name": "release-array",
+          "source": [
+            "class Log {",
+            "    n:int32;",
+            "    constructor(){this.n=0;}",
+            "}",
+            "class Stamp {",
+            "    log:mut<Log>;",
+            "    constructor(log:mut<Log>){this.log=log;}",
+            "    @drop note(this:mut<Stamp>):void{this.log.n+=1;}",
+            "}",
+            "export function run():int32 {",
+            "    let a=new Log();",
+            "    let b=new Log();",
+            "    {",
+            "        let pair:Stamp[2]=[new Stamp(a),new Stamp(b)];",
+            "    }",
+            "    return a.n*10+b.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "gives": 11}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a coalescing choice can deliver a freshly constructed noncopyable owner",
+      "cases": [
+        {
+          "name": "choose-owner",
+          "source": [
+            "class Box {",
+            "    n:int32;",
+            "    constructor(n:int32){this.n=n;}",
+            "}",
+            "export function run(flag:boolean):int32 {",
+            "    const selected=(flag?new Box(3):null)??new Box(5);",
+            "    return selected.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "run", "with": [true], "gives": 3},
+            {"call": "run", "with": [false], "gives": 5}
+          ]
+        }
+      ]
+    }
+  ]
+}

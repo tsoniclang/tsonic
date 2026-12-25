@@ -162,6 +162,14 @@ const left = [
         "concurrency/waiting-loops",
     ]],
     ["An external operation runs only on the target.", [
+        "unions/owners-in-another-union",
+        "interfaces/selected-slot:supplier-drop",
+        "interfaces/through-values:interface-cleanup-hook-once",
+        "ownership/when-leaving",
+        "loans/caller-storage:short-circuit-coalesce-assignment",
+        "loans/caller-storage:callback-precedes-args-capture",
+        "arrays/element-lifetimes:list-part-copy-move",
+        "arrays/element-lifetimes:pop-release-once",
         "closures/callback-retention:nonretaining-foreign-forward-control",
         "modules/ambient-packages:call-ambient-size",
         "modules/applied-externals:apply-at-a-number-and-text",
@@ -213,6 +221,8 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "functions/arguments-on-entry",
+        "arrays/element-lifetimes:elements-release-failures",
         "closures/callback-storage-substitutions:pass-a-task-through-both-callbacks",
         "closures/callback-storage-substitutions:pass-a-task-of-a-view-through-both-callbacks",
         "concurrency/waiting-loans:use-a-borrowed-input-in-the-prefix",
@@ -318,7 +328,8 @@ const left = [
         "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
     ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars", "modules/modules:a-forwarded-main-keeps-its-body"]],
-    ["An `Unknown` is made only at run time.", ["unknown/values"]],
+    ["An `Unknown` is made only at run time.", [
+        "arrays/element-lifetimes:map-missing-entry","unknown/values"]],
     ["The power of a float comes from the platform.", ["numbers/power:types", "numbers/power:float"]],
 ];
 

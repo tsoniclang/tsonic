@@ -1,0 +1,272 @@
+{
+  "rules": [
+    {
+      "rule": "each element is released if some releases fail, and the last error arrives",
+      "cases": [
+        {
+          "name": "elements-release-failures",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "async function step(): Task<void> { await later(); }",
+            "function end(id: int32, bad: boolean): void { note(id); if (bad) throw new Error(`${id}`); }",
+            "// It waits when it is released, and then its finalizer runs. That can fail.",
+            "async function work(id: owned<int32>, bad: owned<boolean>): Task<void> { try { await step(); } finally { end(id, bad); } }",
+            "function three(a: boolean, b: boolean, c: boolean): Task<void>[] { return [work(1, a), work(2, b), work(3, c)]; }",
+            "export function scope(a: boolean, b: boolean, c: boolean): void { const list = three(a, b, c); note(9); }",
+            "export function fixed(a: boolean, b: boolean): void { const row: Task<void>[2] = [work(1, a), work(2, b)]; note(9); }",
+            "export function rows(a: boolean, b: boolean): void { const list: Task<void>[][] = [three(false, a, false), [work(4, b)]]; note(9); }",
+            "export function cleared(a: boolean, b: boolean, c: boolean): uint32 {",
+            "    let list = three(a, b, c);",
+            "    try { list.clear(); } catch (error) { note(6); }",
+            "    const left = list.count;",
+            "    list.add(work(5, false));",
+            "    return left;",
+            "}",
+            "export function mapped(a: boolean, b: boolean): uint32 {",
+            "    let map = new Map<string, Task<void>>();",
+            "    map.set(\"a\", work(1, a));",
+            "    map.set(\"b\", work(2, b));",
+            "    try { map.clear(); } catch (error) { note(8); }",
+            "    return map.count;",
+            "}",
+            "export function removed(bad: boolean): uint32 { let list = three(false, bad, false); { const one = list.remove(1); note(7); } return list.count; }",
+            "export function mappedSorted(a: boolean, b: boolean): int32[] {",
+            "    const left = mapped(a, b);",
+            "    const ev = events();",
+            "    if (ev.count !== 3) return [];",
+            "    let x = ev[0]; let y = ev[1]; let z = ev[2];",
+            "    if (x > y) { const t = x; x = y; y = t; }",
+            "    if (y > z) { const t = y; y = z; z = t; }",
+            "    if (x > y) { const t = x; x = y; y = t; }",
+            "    return [int32(left), x, y, z];",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "scope", "with": [false, false, false]},
+            {"call": "events", "gives": [9, 3, 2, 1]},
+            {"call": "scope", "with": [true, false, true], "throws": "1"},
+            {"call": "events", "gives": [9, 3, 2, 1]},
+            {"call": "scope", "with": [false, true, true], "throws": "2"},
+            {"call": "events", "gives": [9, 3, 2, 1]},
+            {"call": "fixed", "with": [true, true], "throws": "1"},
+            {"call": "events", "gives": [9, 2, 1]},
+            {"call": "rows", "with": [true, true], "throws": "2"},
+            {"call": "events", "gives": [9, 4, 3, 2, 1]},
+            {"call": "rows", "with": [false, true], "throws": "4"},
+            {"call": "events", "gives": [9, 4, 3, 2, 1]},
+            {"call": "cleared", "with": [true, true, false], "gives": 0},
+            {"call": "events", "gives": [3, 2, 1, 6, 5]},
+            {"call": "cleared", "with": [false, false, false], "gives": 0},
+            {"call": "events", "gives": [3, 2, 1, 5]},
+            {"call": "mappedSorted", "with": [true, false], "gives": [0, 1, 2, 8]},
+            {"call": "removed", "with": [false], "gives": 2},
+            {"call": "events", "gives": [7, 2, 3, 1]},
+            {"call": "removed", "with": [true], "throws": "2"},
+            {"call": "events", "gives": [7, 2, 3, 1]}
+          ],
+          "turn": true,
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a part of a list literal copies its elements or moves them",
+      "cases": [
+        {
+          "name": "list-part-copy-move",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "export function moved(): uint32 {",
+            "    const first = [new Token(1), new Token(2)];",
+            "    const fixed: Token[2] = [new Token(3), new Token(4)];",
+            "    const all: Token[] = [...move(first), new Token(5), ...move(fixed)];",
+            "    note(9);",
+            "    return all.count;",
+            "}",
+            "export function copied(): int32 {",
+            "    const rows = [{ n: 1 }, { n: 2 }];",
+            "    let all = [...rows.slice(1), ...rows];",
+            "    all[0].n = 7;",
+            "    return rows[1].n * 100 + all[0].n * 10 + all[2].n;",
+            "}",
+            "export function bytes(): string {",
+            "    const row: uint8[3] = [1, 2, 3];",
+            "    const more: uint8[] = [4, 5];",
+            "    const all = [...row.slice(1), ...more, 6, ...move(more), ...row];",
+            "    let text = \"\";",
+            "    for (const value of all) text += `${value}`;",
+            "    return text;",
+            "}",
+            "export function inserted(at: uint32): uint32 { let list: Token[] = [new Token(1), new Token(2)]; list.insert(at, new Token(3)); note(9); return list.count; }",
+            "export function replaced(text: string, other: string): string { return text.replaceAll(\"a\", other) + text.replaceAll(\"a\", \"$&\") + text.replaceAll(\"a\", \"-\"); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "moved", "gives": 5},
+            {"call": "events", "gives": [9, 4, 3, 5, 2, 1]},
+            {"call": "copied", "gives": 272},
+            {"call": "bytes", "gives": "2345645123"},
+            {"call": "inserted", "with": [1], "gives": 3},
+            {"call": "events", "gives": [9, 2, 3, 1]},
+            {"call": "inserted", "with": [3], "throws": "The index is out of range"},
+            {"call": "events", "gives": [3, 2, 1]},
+            {"call": "replaced", "with": ["banana", "$1"], "gives": "b$1n$1n$1b$&n$&n$&b-n-n-"},
+            {"call": "events", "gives": []}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "an element that pop gives is released once, after its use",
+      "cases": [
+        {
+          "name": "pop-release-once",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "export function last(): int32 {",
+            "    let list: Token[] = [new Token(1), new Token(2)];",
+            "    const token = list.pop();",
+            "    if (token === null) return 0;",
+            "    note(8);",
+            "    const id = token.id;",
+            "    note(9);",
+            "    return id;",
+            "}",
+            "export function dropped(): void { let list: Token[] = [new Token(1), new Token(2)]; list.pop(); note(9); }",
+            "export function none(): boolean { let list: Token[] = []; return list.pop() === null; }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "last", "gives": 2},
+            {"call": "events", "gives": [8, 9, 2, 1]},
+            {"call": "dropped"},
+            {"call": "events", "gives": [2, 9, 1]},
+            {"call": "none", "gives": true},
+            {"call": "events", "gives": []}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "each row of an array with zeros is an array of its own",
+      "cases": [
+        {
+          "name": "zero-array-rows",
+          "source": [
+            "export function ints(): string { let a = new int32[2][3](); a[0][1] = 5; return `${a[0][0]}${a[0][1]}${a[1][0]}${a[1][1]}${a[1][2]}`; }",
+            "export function bytes(): string { let a = new uint8[3][2](); a[2][1] = 255; a[2][1] += 1; a[1][0] = 7; return `${a[0][0]}${a[1][0]}${a[2][0]}${a[2][1]}`; }",
+            "export function longs(): int64 { let a = new int64[2][2](); a[1][1] = 9007199254740993; return a[0][1] + a[1][1]; }",
+            "export function deep(): string { let a = new float64[2][2][2](); a[1][0][1] = 0.5; a[0][0][1] = 2; return `${a[0][0][1]} ${a[0][1][1]} ${a[1][0][1]} ${a[1][1][1]}`; }",
+            "export function truths(): string { let a = new boolean[2][2](); a[0][0] = true; return `${a[0][0]} ${a[0][1]} ${a[1][0]}`; }",
+            "export function replaced(): string { let a = new int32[2][2](); a[0] = [1, 2]; a[1][0] = 3; return `${a[0][0]}${a[0][1]}${a[1][0]}${a[1][1]}`; }",
+            "export function empty(): int32 { const a = new int32[2][0](); let n: int32 = 0; for (const row of a) { n += 1; for (const item of row) n += 10; } return n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "ints", "gives": "05000"},
+            {"call": "bytes", "gives": "0700"},
+            {"call": "longs", "gives": {"integer": "9007199254740993"}},
+            {"call": "deep", "gives": "2 0 0.5 0"},
+            {"call": "truths", "gives": "true false false"},
+            {"call": "replaced", "gives": "1230"},
+            {"call": "empty", "gives": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a negative zero stays one in both widths, as a constant and through a call, and in a text",
+      "cases": [
+        {
+          "name": "negative-zero",
+          "source": [
+            "const wide: float64 = -0;",
+            "const narrow: float32 = -0;",
+            "function same(value: float64): float64 { return value; }",
+            "export function values(): float64[] { return [1 / wide, 1 / float64(narrow), 1 / same(wide), 1 / (0 * -1.5), 1 / -same(0)]; }",
+            "export function texts(): string { return `${wide} ${narrow} ${-same(0)}`; }",
+            "export function equal(): boolean { return wide === 0 && narrow === 0; }",
+            "export function elements(): float64 { const list: float64[] = [wide]; let row = new float64[2](); row[1] = list[0]; return 1 / row[1]; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "values", "gives": [{"float": "-Infinity"}, {"float": "-Infinity"}, {"float": "-Infinity"}, {"float": "-Infinity"}, {"float": "-Infinity"}]},
+            {"call": "texts", "gives": "-0 -0 -0"},
+            {"call": "equal", "gives": true},
+            {"call": "elements", "gives": {"float": "-Infinity"}}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a list of bytes shows only what it contains, and a part of a part counts from its own start",
+      "cases": [
+        {
+          "name": "byte-list-slice",
+          "source": [
+            "function sum(bytes: Slice<uint8>): float64 {",
+            "    let total: float64 = 0;",
+            "    for (const b of bytes) total += float64(b);",
+            "    return total;",
+            "}",
+            "export function reserved(): float64 { let list: uint8[] = [1, 2, 3]; list.reserve(8); list.add(4); list.pop(); return sum(list); }",
+            "export function part(from: uint32, to: uint32): float64 { const list: uint8[] = [1, 2, 4, 8, 16, 32]; return sum(list.slice(1, 5).slice(from, to)); }",
+            "export function change(): string { let list: int32[] = [1, 2, 3, 4, 5]; { let part: mut<Slice<int32>> = list.slice(1); let inner: mut<Slice<int32>> = part.slice(1, 3); inner[0] = 9; } return `${list[1]}${list[2]}${list[3]}`; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "reserved", "gives": 6},
+            {"call": "part", "with": [0, 4], "gives": 30},
+            {"call": "part", "with": [1, 3], "gives": 12},
+            {"call": "part", "with": [2, 2], "gives": 0},
+            {"call": "change", "gives": "294"},
+            {"call": "part", "with": [1, 5], "throws": "The index is out of range"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an entry that is missing is not one with an empty value",
+      "cases": [
+        {
+          "name": "map-missing-entry",
+          "source": [
+            "export function found(key: string): string {",
+            "    let map = new Map<string, Unknown>();",
+            "    map.set(\"empty\", Unknown.from(null));",
+            "    map.set(\"text\", Unknown.from(\"a\"));",
+            "    const value = map.get(key);",
+            "    if (value === null) return \"missing\";",
+            "    return value.isAbsent() ? \"empty\" : value.asString() ?? \"other\";",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "found", "with": ["empty"], "gives": "empty"},
+            {"call": "found", "with": ["text"], "gives": "a"},
+            {"call": "found", "with": ["none"], "gives": "missing"}
+          ]
+        }
+      ]
+    }
+  ]
+}

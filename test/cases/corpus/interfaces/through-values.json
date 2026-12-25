@@ -1,0 +1,210 @@
+{
+  "rules": [
+    {
+      "rule": "a call through an interface runs the member of the class that is inside",
+      "cases": [
+        {
+          "name": "interface-dispatch-class-member",
+          "source": [
+            "interface Shape { area(): int32; scaled(by: int32): int32; }",
+            "interface Counter { next(this: mut<this>): int32; }",
+            "interface Source<T> { read(): T; }",
+            "class Tile implements Shape { area(): int32 { return 4; } scaled(by: int32): int32 { return 4 * by; } }",
+            "class Bar implements Shape {",
+            "    readonly n: int32; constructor(n: int32) { this.n = n; }",
+            "    scaled(by: int32): int32 { return this.n * by + 1; } area(): int32 { return this.n; }",
+            "}",
+            "function seen(s: Shape): int32 { return s.area() * 100 + s.scaled(2); }",
+            "function kept(s: owned<Shape>): int32 { return seen(s); }",
+            "function pick(n: int32): Shape { if (n === 0) return new Tile(); return new Bar(n); }",
+            "function maybe(n: int32): Shape | null { return n < 0 ? null : pick(n); }",
+            "export function read(n: int32): int32 { return seen(new Bar(n)); }",
+            "export function owns(n: int32): int32 { return kept(new Bar(n)); }",
+            "export function returned(n: int32): int32 { return seen(pick(n)); }",
+            "export function chosen(flag: boolean): int32 { const s: Shape = flag ? new Tile() : new Bar(3); return seen(s); }",
+            "export function absent(n: int32): int32 { const s = maybe(n); return s === null ? 7 : s.area(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "read", "with": [3], "gives": 307},
+            {"call": "owns", "with": [5], "gives": 511},
+            {"call": "returned", "with": [0], "gives": 408},
+            {"call": "returned", "with": [6], "gives": 613},
+            {"call": "chosen", "with": [true], "gives": 408},
+            {"call": "chosen", "with": [false], "gives": 307},
+            {"call": "absent", "with": [-1], "gives": 7},
+            {"call": "absent", "with": [0], "gives": 4},
+            {"call": "absent", "with": [6], "gives": 6}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a change through an interface reaches the object inside",
+      "cases": [
+        {
+          "name": "interface-mutation-reaches-object",
+          "source": [
+            "interface Shape { area(): int32; scaled(by: int32): int32; }",
+            "interface Counter { next(this: mut<this>): int32; }",
+            "interface Source<T> { read(): T; }",
+            "class Steps implements Counter { n: int32; constructor(n: int32) { this.n = n; } next(this: mut<Steps>): int32 { this.n += 1; return this.n; } }",
+            "class Twice implements Counter { n: int32; constructor(n: int32) { this.n = n; } next(this: mut<Twice>): int32 { this.n *= 2; return this.n; } }",
+            "class Hold { counter: Counter; constructor(counter: owned<Counter>) { this.counter = move(counter); } }",
+            "function advance(c: mut<Counter>): int32 { c.next(); return c.next(); }",
+            "export function local(n: int32): int32 { let c: Counter = new Steps(n); const first = advance(c); return first * 100 + c.next(); }",
+            "export function field(n: int32): int32 { let h = new Hold(new Twice(n)); advance(h.counter); return h.counter.next(); }",
+            "export function replaced(n: int32): int32 { let h = new Hold(new Twice(n)); h.counter.next(); h.counter = new Steps(n); return advance(h.counter); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "local", "with": [3], "gives": 506},
+            {"call": "field", "with": [3], "gives": 24},
+            {"call": "replaced", "with": [3], "gives": 5}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a generic class is seen through an interface",
+      "cases": [
+        {
+          "name": "generic-class-through-interface",
+          "source": [
+            "interface Shape { area(): int32; scaled(by: int32): int32; }",
+            "interface Counter { next(this: mut<this>): int32; }",
+            "interface Source<T> { read(): T; }",
+            "class Cell<T extends ImplicitlyCopyable> implements Source<T> { v: T; constructor(v: T) { this.v = v; } read(): T { return this.v; } }",
+            "class Pair<T extends ImplicitlyCopyable> implements Source<T> {",
+            "    first: int32; readonly second: T; constructor(first: owned<int32>, second: T) { this.first = first; this.second = second; } read(): T { return this.second; }",
+            "}",
+            "function number(s: Source<int32>): int32 { return s.read(); }",
+            "function long(s: Source<string>): int32 { return s.read() === \"text\" ? 1 : 0; }",
+            "function through<T extends Source<int32>>(v: T): int32 { return number(v); }",
+            "export function numbers(n: int32): int32 { return number(new Cell<int32>(n)); }",
+            "export function texts(): int32 { return long(new Cell<string>(\"text\")) * 10 + long(new Cell<string>(\"other\")); }",
+            "export function both(n: int32): int32 { return number(new Pair<int32>(1, n)) * 10 + long(new Pair<string>(1, \"text\")); }",
+            "export function bound(n: int32): int32 { const s: Source<int32> = new Cell<int32>(n); return through(new Pair<int32>(0, n + 1)) * 10 + through<Source<int32>>(s); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "numbers", "with": [8], "gives": 8},
+            {"call": "texts", "gives": 10},
+            {"call": "both", "with": [2], "gives": 21},
+            {"call": "bound", "with": [2], "gives": 32}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the cleanup hook of an object behind an interface runs once",
+      "cases": [
+        {
+          "name": "interface-cleanup-hook-once",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "interface Shape { area(): int32; scaled(by: int32): int32; }",
+            "interface Counter { next(this: mut<this>): int32; }",
+            "interface Source<T> { read(): T; }",
+            "class Mark implements Shape {",
+            "    readonly n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Mark>): void { note(this.n); }",
+            "    area(): int32 { return this.n; } scaled(by: int32): int32 { return this.n * by; }",
+            "}",
+            "class Around implements Shape {",
+            "    inner: Shape; constructor(inner: owned<Shape>) { this.inner = move(inner); } @drop end(this: mut<Around>): void { note(100); }",
+            "    area(): int32 { return this.inner.area() + 1; } scaled(by: int32): int32 { return this.inner.scaled(by); }",
+            "}",
+            "class Plain implements Shape { area(): int32 { return 0; } scaled(by: int32): int32 { return by; } }",
+            "class Hold { shape: Shape; constructor(shape: owned<Shape>) { this.shape = move(shape); } }",
+            "function taken(s: owned<Shape>): int32 { note(50); return s.area(); }",
+            "function made(n: owned<int32>): Shape { if (n === 0) return new Plain(); return new Mark(n); }",
+            "function maybe(n: owned<int32>): Shape | null { return n < 0 ? null : made(n); }",
+            "function lent(s: Shape): int32 { return s.area(); }",
+            "export function local(n: int32): int32 { const s: Shape = new Mark(n); const t = made(n + 1); note(9); return s.area() + t.area(); }",
+            "export function loan(n: int32): int32 { const m = new Mark(n); const result = lent(m); note(9); return result; }",
+            "export function moved(n: int32): int32 { const s = made(n); const result = taken(move(s)); note(9); return result; }",
+            "export function early(n: int32): int32 { const s = made(1); if (n === 1) return taken(move(s)); return s.area() + 5; }",
+            "export function field(n: int32): int32 { let h = new Hold(new Mark(n)); h.shape = new Mark(n + 1); note(9); return h.shape.area(); }",
+            "export function nested(n: int32): int32 { const s: Shape = new Around(new Mark(n)); return s.area(); }",
+            "export function absent(n: int32): int32 { const s = maybe(n); return s === null ? 7 : s.area(); }",
+            "export function fails(n: int32): int32 { const s = made(3); return 6 / n + s.area(); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "local", "with": [1], "gives": 3},
+            {"call": "events", "gives": [9, 2, 1]},
+            {"call": "loan", "with": [4], "gives": 4},
+            {"call": "events", "gives": [9, 4]},
+            {"call": "moved", "with": [4], "gives": 4},
+            {"call": "events", "gives": [50, 4, 9]},
+            {"call": "moved", "with": [0], "gives": 0},
+            {"call": "events", "gives": [50, 9]},
+            {"call": "early", "with": [1], "gives": 1},
+            {"call": "events", "gives": [50, 1]},
+            {"call": "early", "with": [0], "gives": 6},
+            {"call": "events", "gives": [1]},
+            {"call": "field", "with": [1], "gives": 2},
+            {"call": "events", "gives": [1, 9, 2]},
+            {"call": "nested", "with": [5], "gives": 6},
+            {"call": "events", "gives": [100, 5]},
+            {"call": "absent", "with": [-1], "gives": 7},
+            {"call": "absent", "with": [0], "gives": 0},
+            {"call": "absent", "with": [6], "gives": 6},
+            {"call": "events", "gives": [6]},
+            {"call": "fails", "with": [2], "gives": 6},
+            {"call": "events", "gives": [3]},
+            {"call": "fails", "with": [0], "throws": "Division by zero"},
+            {"call": "events", "gives": [3]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "methods with the names of the parts of an interface value",
+      "cases": [
+        {
+          "name": "interface-method-name-parts",
+          "source": [
+            "interface Shape { area(): int32; scaled(by: int32): int32; }",
+            "interface Counter { next(this: mut<this>): int32; }",
+            "interface Source<T> { read(): T; }",
+            "interface Part { value(): int32; key(by: int32): int32; release(): int32; constructor_(): int32; }",
+            "class Low implements Part {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    value(): int32 { return this.n; }",
+            "    key(by: int32): int32 { return this.n * by; }",
+            "    release(): int32 { return this.n + 1; }",
+            "    constructor_(): int32 { return this.n + 2; }",
+            "}",
+            "class High implements Part {",
+            "    log: mut<Low>;",
+            "    constructor(log: mut<Low>) { this.log = log; }",
+            "    value(): int32 { return 100; }",
+            "    key(by: int32): int32 { return 100 * by; }",
+            "    release(): int32 { return 101; }",
+            "    constructor_(): int32 { return 102; }",
+            "    @drop end(this: mut<High>): void { this.log.n += 1000; }",
+            "}",
+            "function all(part: Part): int32 { return part.value() + part.key(2) + part.release() + part.constructor_(); }",
+            "export function low(): int32 { const part: Part = new Low(5); return all(part); }",
+            "export function high(): int32 { let log = new Low(0); { const part: Part = new High(log); all(part); } return log.n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "low", "gives": 28},
+            {"call": "high", "gives": 1000}
+          ]
+        }
+      ]
+    }
+  ]
+}

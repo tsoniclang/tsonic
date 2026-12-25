@@ -1,0 +1,399 @@
+{
+  "rules": [
+    {
+      "rule": "fallthrough, return and loop exits each release their own live prefix",
+      "cases": [
+        {
+          "name": "fallthrough-return-loop-releases",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "export function scopes(stop: boolean): void {",
+            "    const outer = new Token(1);",
+            "    {",
+            "        const inner = new Token(2);",
+            "        if (stop) return;",
+            "    }",
+            "    note(3);",
+            "}",
+            "export function loop(): void {",
+            "    const outer = new Token(0);",
+            "    for (let i: int32 = 1; i < 5; i += 1) {",
+            "        const local = new Token(i);",
+            "        if (i === 1) continue;",
+            "        if (i === 3) break;",
+            "        note(4);",
+            "    }",
+            "    note(5);",
+            "}",
+            "export function overwrite(transfer: boolean): void {",
+            "    let first = new Token(1);",
+            "    first = new Token(2);",
+            "    if (transfer) take(move(first));",
+            "    note(3);",
+            "}",
+            "function take(token: owned<Token>): void { note(4); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "scopes", "with": [false]},
+            {"call": "events", "gives": [2, 3, 1]},
+            {"call": "scopes", "with": [true]},
+            {"call": "events", "gives": [2, 1]},
+            {"call": "loop"},
+            {"call": "events", "gives": [1, 4, 2, 3, 5, 0]},
+            {"call": "overwrite", "with": [false]},
+            {"call": "events", "gives": [1, 3, 2]},
+            {"call": "overwrite", "with": [true]},
+            {"call": "events", "gives": [1, 4, 2, 3]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "unwind retains the original numeric fault through nested handlers and finalizers",
+      "cases": [
+        {
+          "name": "unwind-original-numeric-fault",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "export function unwind(n: int32): int32 {",
+            "    const outer = new Token(1);",
+            "    try {",
+            "        const middle = new Token(2);",
+            "        try {",
+            "            const inner = new Token(3);",
+            "            return checked(n + 1);",
+            "        } finally { note(4); }",
+            "    } catch (fault) {",
+            "        note(5);",
+            "        throw move(fault);",
+            "    } finally { note(6); }",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "unwind", "with": [4], "gives": 5},
+            {"call": "events", "gives": [3, 4, 2, 6, 1]},
+            {"call": "unwind", "with": [2147483647], "throws": "The result does not fit the type"},
+            {"call": "events", "gives": [3, 4, 2, 5, 6, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "finally can replace a pending owned return or abandon it on a new fault",
+      "cases": [
+        {
+          "name": "finally-replaces-owned-return",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "function choose(mode: int32): Token {",
+            "    try {",
+            "        return new Token(1);",
+            "    } finally {",
+            "        note(3);",
+            "        if (mode === 1) return new Token(2);",
+            "        if (mode === 2) fail(0);",
+            "    }",
+            "}",
+            "export function run(mode: int32): int32 {",
+            "    const selected = choose(mode);",
+            "    note(4);",
+            "    return selected.id;",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [0], "gives": 1},
+            {"call": "events", "gives": [3, 4, 1]},
+            {"call": "run", "with": [1], "gives": 2},
+            {"call": "events", "gives": [3, 1, 4, 2]},
+            {"call": "run", "with": [2], "throws": "Division by zero"},
+            {"call": "events", "gives": [3, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "operand failure before handoff and callee failure after handoff each clean once in reverse order",
+      "cases": [
+        {
+          "name": "operand-handoff-cleanup-order",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "function make(id: int32, d: int32): Token {",
+            "    fail(d);",
+            "    note(id + 10);",
+            "    return new Token(id);",
+            "}",
+            "function consume(a: owned<Token>, b: owned<Token>, c: int32, d: int32): void {",
+            "    note(9);",
+            "    fail(d);",
+            "}",
+            "export function run(cut: int32): void {",
+            "    consume(make(1, cut), make(2, cut - 1), fail(cut - 2), cut - 3);",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [0], "throws": "Division by zero"},
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [1], "throws": "Division by zero"},
+            {"call": "events", "gives": [11, 1]},
+            {"call": "run", "with": [2], "throws": "Division by zero"},
+            {"call": "events", "gives": [11, 12, 2, 1]},
+            {"call": "run", "with": [3], "throws": "Division by zero"},
+            {"call": "events", "gives": [11, 12, 9, 2, 1]},
+            {"call": "run", "with": [4]},
+            {"call": "events", "gives": [11, 12, 9, 2, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "receiver ownership crosses the same boundary as arguments",
+      "cases": [
+        {
+          "name": "receiver-ownership-boundary",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "class Receiver {",
+            "    @drop release(this: mut<Receiver>): void { note(1); }",
+            "    accept(this: owned<Receiver>, arg: owned<Token>, n: int32, d: int32): void { note(3); fail(d); }",
+            "}",
+            "function receiver(d: int32): Receiver { fail(d); return new Receiver(); }",
+            "export function run(cut: int32): void {",
+            "    receiver(cut).accept(new Token(2), fail(cut - 1), cut - 2);",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [0], "throws": "Division by zero"},
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [1], "throws": "Division by zero"},
+            {"call": "events", "gives": [2, 1]},
+            {"call": "run", "with": [2], "throws": "Division by zero"},
+            {"call": "events", "gives": [3, 2, 1]},
+            {"call": "run", "with": [3]},
+            {"call": "events", "gives": [3, 2, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "construction tracks installation order until the whole object exists",
+      "cases": [
+        {
+          "name": "construction-installation-order",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "function build(id: int32, d: int32): Token { fail(d); return new Token(id); }",
+            "class Packet {",
+            "    a: Token;",
+            "    b: Token;",
+            "    constructor(cut: int32) {",
+            "        this.b = build(2, cut);",
+            "        this.a = build(1, cut - 1);",
+            "        fail(cut - 2);",
+            "    }",
+            "    @drop release(this: mut<Packet>): void { note(3); }",
+            "}",
+            "export function run(cut: int32): void { const packet = new Packet(cut); note(4); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [0], "throws": "Division by zero"},
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [1], "throws": "Division by zero"},
+            {"call": "events", "gives": [2]},
+            {"call": "run", "with": [2], "throws": "Division by zero"},
+            {"call": "events", "gives": [3, 2, 1]},
+            {"call": "run", "with": [3]},
+            {"call": "events", "gives": [4, 3, 2, 1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a partially moved field can be restored without firing the whole hook prematurely",
+      "cases": [
+        {
+          "name": "partial-move-restore",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "class Packet {",
+            "    a: Token;",
+            "    b: Token;",
+            "    constructor() { this.a = new Token(1); this.b = new Token(2); }",
+            "    @drop release(this: mut<Packet>): void { note(4); }",
+            "}",
+            "function replace(packet: owned<Packet>): Packet {",
+            "    const previous = move(packet.a);",
+            "    note(packet.b.id + 10);",
+            "    packet.a = new Token(3);",
+            "    return move(packet);",
+            "}",
+            "export function run(): void { const fresh = replace(new Packet()); note(fresh.a.id + 10); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run"},
+            {"call": "events", "gives": [12, 1, 13, 4, 2, 3]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "generic forwarding preserves a mandatory transaction and consumes it even on failed commit",
+      "cases": [
+        {
+          "name": "generic-forwarding-transaction",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "class Transaction {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @finish commit(this: owned<Transaction>): void { note(1); fail(this.id); }",
+            "    @finish rollback(this: owned<Transaction>): void { note(2); }",
+            "}",
+            "function relay<T>(value: owned<T>): T { return move(value); }",
+            "function save(tx: owned<Transaction>, accept: boolean): void {",
+            "    if (accept) move(tx).commit();",
+            "    else move(tx).rollback();",
+            "}",
+            "export function run(id: int32, accept: boolean): void {",
+            "    save(relay(new Transaction(id)), accept);",
+            "    note(3);",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "run", "with": [1, true]},
+            {"call": "events", "gives": [1, 3]},
+            {"call": "run", "with": [0, false]},
+            {"call": "events", "gives": [2, 3]},
+            {"call": "run", "with": [0, true], "throws": "Division by zero"},
+            {"call": "events", "gives": [1]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a drop hook can update its own field and release a different owner",
+      "cases": [
+        {
+          "name": "drop-hook-field-release",
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop release(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "function fail(d: int32): int32 { return 1 / d; }",
+            "function update(x:mut<int32>):void { x += 1; }",
+            "class Numbered {",
+            "    id:int32;",
+            "    constructor() { this.id=40; }",
+            "    @drop close(this:mut<Numbered>):void {",
+            "        update(this.id);",
+            "        const other = new Token(42);",
+            "        note(this.id);",
+            "    }",
+            "}",
+            "export function finish():void { const n=new Numbered(); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "finish"},
+            {"call": "events", "gives": [41, 42]}
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}
