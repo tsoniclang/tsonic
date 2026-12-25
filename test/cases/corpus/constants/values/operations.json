@@ -34,11 +34,13 @@
             "    m.set(\"b\", 2);",
             "    m.set(\"c\", 3);",
             "    const gone = m.remove(\"b\");",
+            "    let prior = \"\";",
+            "    for (const item of m) prior += item.key;",
             "    m.clear();",
             "    if (m.count !== 0 || m.has(\"a\") || m.has(\"c\")) return \"old entry\";",
             "    m.set(\"c\", 4);",
             "    m.set(\"a\", 5);",
-            "    let text = `${gone ?? 0}:${m.count}`;",
+            "    let text = `${prior}:${gone ?? 0}:${m.count}`;",
             "    for (const item of m) text += ` ${item.key}${item.value}`;",
             "    return text;",
             "}",
@@ -48,7 +50,7 @@
           ],
           "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
-          "calls": [{"call": "run", "gives": "2:2 c4 a5"}, {"call": "direct", "gives": "2:2 c4 a5"}]
+          "calls": [{"call": "run", "gives": "ac:2:2 c4 a5"}, {"call": "direct", "gives": "ac:2:2 c4 a5"}]
         },
         {
           "name": "count-of-empty-map-constant",
@@ -191,6 +193,120 @@
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": 1}],
           "cuts": ["evaluationSteps", "evaluationBytes"]
+        }
+      ]
+    },
+    {
+      "rule": "A description records each field, constructor argument and member. A smaller allowance can stop a description or a copy of stored elements.",
+      "cases": [
+        {
+          "name": "described-constructor",
+          "library": true,
+          "source": [
+            "class Pair { a: int32; b: int32; constructor(a: int32) { this.a = a; this.b = 1; } }",
+            "function inspect(t: TypeAst): string {",
+            "    if (!is<ClassType>(t)) return \"other\";",
+            "    const c: borrow<ConstructorAst | null> = t.construction;",
+            "    if (c === null) return \"none\";",
+            "    return `${t.fields.count}:${c.inputs[0].name}:${c.missing[0].name}`;",
+            "}",
+            "const answer = comptime(inspect(ast<Pair>()));",
+            "export function run(): string { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "2:a:b"}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "described-union",
+          "library": true,
+          "source": [
+            "function inspect(t: TypeAst): uint32 { return is<UnionType>(t) ? t.members.count : 0; }",
+            "const answer = comptime(inspect(ast<int32 | string>()));",
+            "export function run(): uint32 { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "described-map",
+          "library": true,
+          "source": [
+            "function text(t: TypeAst): string { return is<BasicType>(t) ? t.name : \"?\"; }",
+            "function inspect(t: TypeAst): string {",
+            "    if (!is<MapType>(t)) return \"other\";",
+            "    return text(ast(t.key)) + \":\" + text(ast(t.value));",
+            "}",
+            "const answer = comptime(inspect(ast<Map<string, int32>>()));",
+            "export function run(): string { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "string:int32"}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "copied-resize-element",
+          "library": true,
+          "source": [
+            "class Pair implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "const item: Pair = new Pair(6);",
+            "function work(): int32 {",
+            "    let items: Pair[] = [];",
+            "    items.resize(2, item);",
+            "    items[0].n = 7;",
+            "    return items[0].n * 100 + items[1].n * 10 + item.n;",
+            "}",
+            "const answer = work();",
+            "export function run(): int32 { return answer; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 766}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "constant-into-a-wider-union",
+          "library": true,
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "const item: Item | string = new Item(8);",
+            "function number(v: Item | string | null): int32 { return is<Item>(v) ? v.n : 0; }",
+            "const result = number(item);",
+            "export function run(): int32 { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "constant-in-an-array",
+          "library": true,
+          "source": [
+            "class Point implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "const point = new Point(8);",
+            "function test(): int32 {",
+            "    let row: Point[2] = [point, point];",
+            "    row[0].n = 9;",
+            "    return row[0].n * 10 + row[1].n;",
+            "}",
+            "const result = test();",
+            "export function run(): int32 { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 98}],
+          "cuts": ["evaluationSteps", "evaluationBytes"]
+        },
+        {
+          "name": "nested-called-arrows",
+          "library": true,
+          "source": [
+            "function apply(f: () => int32): int32 { return f(); }",
+            "const value = comptime(apply(() => apply(() => 3)));",
+            "export function run(): int32 { return value; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}],
+          "cuts": ["work", "evaluationSteps", "evaluationBytes"]
         }
       ]
     }

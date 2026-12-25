@@ -358,7 +358,7 @@ const left = [
         "loans/origins/kept-inputs:across-wait-independent",
         "loans/origins/kept-inputs:stored-before-wait-independent",
     ]],
-    ["A pattern is matched only at run time.", ["patterns/literals", "patterns/members", "patterns/results", "patterns/splits-and-groups"]],
+    ["A pattern is matched only at run time.", ["modules/forms/values:flags-in-different-order", "patterns/literals", "patterns/members", "patterns/results", "patterns/splits-and-groups"]],
     ["`code` makes a function only for the program.", [
         "generics/constructors/bounds:in-a-text",
         "ast/json",

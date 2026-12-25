@@ -142,6 +142,41 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A return replaced by a finalizer still evaluates its operand. An abrupt operand also enters the finalizer.",
+      "cases": [
+        {
+          "name": "void-before-a-final-return",
+          "library": true,
+          "source": [
+            "function note(log: mut<int32[]>): void { log.add(7); }",
+            "function work(log: mut<int32[]>): void {",
+            "    try { return note(log); } finally { log.add(8); return; }",
+            "}",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    work(log);",
+            "    return log[0] * 10 + log[1];",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 78}]
+        },
+        {
+          "name": "never-before-a-final-return",
+          "library": true,
+          "source": [
+            "function stop(log: mut<int32[]>): never { log.add(8); throw new Error(\"stop\"); }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    try { return stop(log); } finally { return log[0]; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        }
+      ]
     }
   ]
 }
