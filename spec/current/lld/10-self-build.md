@@ -88,6 +88,8 @@ A TypeScript fence starts with `ts` and attributes in braces. An attribute value
 | `{file="main.ts" entry="main" refused="ENTRY02"}` | Select this file as the application entry for a refusal or a `result="compiles"` check. Without an explicit entry these checks use a library. |
 | `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
 
+In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
+
 For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js` and `json` blocks with the same project have paths relative to the package folder. TypeScript files stay relative to `src`.
 
 `scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Packages for a page can be supplied under its relative path without the extension in `test/handbook`. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
