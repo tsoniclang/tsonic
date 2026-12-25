@@ -139,7 +139,7 @@ The machine has one list of activities. The last one is running.
 | `InScope(mark, body)` | the end of a scope. The root scope of a body is one too, although no `Scope` operation has its mark. Only a departure ends it. |
 | `InChoice` | the end of the selected block |
 | `InLoop(loop, part)` | the end of body or step |
-| `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region |
+| `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region. Each region has a scope. Only a present handler gives an `InHandler` |
 | `InFinalizer(protect, waiting)` | the end of the finalizer. `waiting` is the departure that continues after it, or null. |
 | `Draining(list, position, then, error)` | release steps. `then` is a departure, the `Write` that stores next, or the list around an `Either`. |
 | `Discarding(location, type, position)` | the hook, then the parts of one value |
@@ -171,7 +171,9 @@ The machine never works out what to release. It looks for the row `(scope, edge)
 
 **Operations of the language.** The loop selects the family of the built-in target once and passes the target to the operation. Only the list family needs the collection type to select the implementation. On a map or set its `count`, `clear` and `reserve` belong to the map operations. A `replace` of a place belongs to transfer for every type, including a whole map or set. A list or map operation that starts releases takes the number of the operation from the loop.
 
-**Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking a number, text, position, entry or key reads the value directly or through its loan. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
+A map removes only a live entry found by its key or selected during a clear. A filled array lists each changed position once. Sorting these positions compares distinct indices, since the two runs of a merge do not overlap.
+
+**Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking an error for `throw`, a number, text, position, entry or key reads the value directly or through its loan. An error can need an allowance for the trail at its first throw. A split takes a loan of its source, including a constant, so only its position and bounds need checking. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
 
 A callable constant denotes a declared function. A slot can also hold the loan of such a constant. A call reads either form without taking the function. Creating an error takes its text directly. The input of `ast(reference)` is in a slot, since the reference cannot leave its evaluation as a constant ([part 22](22-ast.md#7-where-an-ast-can-be)). Reading either input cannot fail for want of object storage. Making the nodes of the answer can still exhaust that allowance.
 

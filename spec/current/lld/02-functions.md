@@ -229,12 +229,14 @@ At an exclusive argument, first check whether the value fits the written paramet
 
 **`do`.** `syntax` has `DoLoop(body, test)`. The typed `Loop` gets `late`: the test comes after the body. In core it is the one `Loop`, with the test in the step: `Choose(test) else Leave(break)`. So a `continue` goes to the test. Names of the body are not visible in the test. For the facts, the body always runs once: what it stores is known after the loop, and `do { return 1; } while (a);` does not reach its end. A semicolon after `)` can be left out, also on the same line, as in TypeScript.
 
+In a compound assignment a target index can fail or have type `never`. Once a place has been read, its previous value has a slot. Giving this slot to the first parameter of an overloaded operator can change the mode of access and always supplies a slot. There is no second evaluation of the target.
+
 **Labels.** A label stands before `while`, `do` or `for`, and `break name` and `continue name` go to that loop. The name stands on the same line as the word.
 
 - The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes, and whether the word had a label: `LoopExit { breaking, loops, named }`. Only the rule for `break` in a `switch` asks for the last one ([part 20](20-records-and-patterns.md#5-switch)). No later stage knows the name of a label, and an arrow starts without any.
 - LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
 - Labels have names of their own: `rows` can be a variable too.
-- `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame/frame` finds the loop by the same number. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
+- `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame/frame` finds the loop by the same number, counting each enclosing loop once even across several blocks of that loop. The parser has checked the target. Failing to find it is an internal error. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
 - JavaScript prints a label where a jump passes a loop. .NET has `br` and `leave`. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
 
 | File | Change |

@@ -172,6 +172,8 @@ For positions compare two offsets of the same text. The result for a comparison 
 
 A generator star, a type argument of a construction and the part of an arrow after a typed parameter can precede a lexical error. A method without a body in an external class cannot be private ([part 14](14-descriptions.md)).
 
+For a split, check both lengths and the elements of the original storage after writing both halves. For a resize check the member of a union copied to each element. For a map check the count, keys and order after removal, clearing and reinsertion. Use a smaller step or space allowance to stop evaluation while it handles a helper, a release, a slice or a description. Compare a pattern and its flags across forms. Check that a carriage return in a template contributes one line feed and cannot join a pair of surrogate escapes. Check abrupt operands of assignments, array literals, spreads, split positions, indexes and loop sources, including which effects happened before the abrupt exit.
+
 Check which constants a test or a count needs, including an inferred result in a drop hook and a computed body whose parameter reads an extent. Compare the exported arrays of two forms when zero entries occur explicitly or by construction. A private class can lack a counterpart. The header of a common form selects only the names that it needs from a description.
 
 For results that borrow, check the valid and incomplete bodies separately. A missing field or result retains its own finding when a loan has no matching place. Cover function fields of different types and positions that share a cell below a container, and check that a call that always fails does not install a loan in an unrelated place.
@@ -246,7 +248,7 @@ A group with several modules has a folder for each. Paths below are relative to 
 | `constants/failure` | `cleanup-in-constants.json`, `cleanup-requests.json`, `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
 | `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
-| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `writable-arguments.json` |
+| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
 | `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `open-releases.json`, `order.json`, `tasks.json` |
 | `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `several-lost-results.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
