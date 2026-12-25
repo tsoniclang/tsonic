@@ -1,8 +1,10 @@
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Unary } from "../../core/operations/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Advance, Await } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
+import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
+import type { PlaceId } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import { suspends } from "../../core/bodies/walk.js";
@@ -27,7 +29,7 @@ export class Outcome implements ImplicitlyCopyable {
 }
 
 export const nowhere = new Outcome(false, false, false, false);
-// Of an operation with blocks, until control comes out of them.
+// Reached, without a way out. Also the initial answer for an operation with blocks.
 export const entered = new Outcome(true, false, false, false);
 
 const completes = new Outcome(true, false, true, false);
@@ -58,9 +60,20 @@ function callOutcome(course: Course, row: Call): Outcome {
     return new Outcome(true, fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
 }
 
+// The place that an operation reads because the source names it.
+export function readPlace(operation: Operation): PlaceId | null {
+    if (is<Copy>(operation)) return operation.place;
+    if (is<Move>(operation)) return operation.place;
+    if (is<Borrow>(operation)) return operation.place;
+    if (is<Find>(operation)) return operation.map;
+    return is<Test>(operation) ? operation.place : null;
+}
+
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
+    const read = readPlace(operation);
+    if (read !== null && course.evidence.isNever(course.body.rows.places.at(read).type)) return entered;
     if (is<Compute>(operation)) return continuing(computeFails(operation) && !course.before());
     if (is<Await>(operation)) {
         const task = operation.task;

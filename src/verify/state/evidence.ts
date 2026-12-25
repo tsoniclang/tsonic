@@ -112,6 +112,7 @@ export interface Evidence {
     routine(): Span;
     // Whether the body waits, and whether it gives a sequence.
     form(): BodyForm;
+    isNever(type: TypeId): boolean;
     // Whether a task of this type can end with a value.
     settles(type: TypeId): boolean;
     // Whether an external function or an operation of the language can replace the whole of what the input refers to, and

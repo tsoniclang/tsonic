@@ -1,6 +1,56 @@
 {
   "rules": [
     {
+      "rule": "a place of type never is checked before control ends at its read",
+      "cases": [
+        {
+          "name": "discarded-never-local-still-needs-initialization",
+          "library": true,
+          "source": "function read(): void { let x: never; x; }",
+          "refused": [{"code":"LOCAL01","at":"x","start":38,"end":39,"related":[{"at":"x","start":28,"end":29}]}]
+        },
+        {
+          "name": "never-receiver-has-no-method",
+          "source": "function f(n:never):void{n.toString();}",
+          "library": true,
+          "refused": [{"code": "FIELD04", "at": "toString", "start": 27, "end": 35, "actual": "Never"}]
+        },
+        {
+          "name": "a-read-of-a-never-field-needs-the-enclosing-object",
+          "source": "class N{n:never;constructor(){}} class P{a:N;constructor(){}} class C{p:P;constructor(){const k=((this.p).a).n;new P()}}",
+          "library": true,
+          "refused": [
+            {"code": "FIELD01", "at": "}", "start": 30, "end": 31, "related": [{"at": "n", "start": 8, "end": 9}]},
+            {"code": "FIELD01", "at": "}", "start": 59, "end": 60, "related": [{"at": "a", "start": 41, "end": 42}]},
+            {"code": "FIELD05", "at": "p", "start": 103, "end": 104, "related": [{"at": "p", "start": 70, "end": 71}]}
+          ]
+        },
+        {
+          "name": "never-places-in-arguments-operands-and-conditions",
+          "source": [
+            "function take(n: int32, m: int32): void {}",
+            "function given(x: never): void { take(1, x); }",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> { return move(x); }",
+            "type Item = Task<int32>;",
+            "function id(x: owned<Item>) { return move(x); }",
+            "function named(x: owned<never>): void { app<Item>(id, x); }",
+            "function earlier(x: never): void { take(x, 1); }",
+            "function discard(x: never): void { x; }",
+            "function test(x: { value: never }): void { if (x.value) {} }",
+            "function sum(x: { value: never }): int32 { return 1 + x.value; }",
+            "function element(xs: int32[], n: never): int32 { return xs[n]; }",
+            "function literal(n: never): void { const xs: int32[] = [1, n, 2]; }",
+            "class Box<T> { value: T; constructor(x: owned<T>) { this.value = move(x); } }",
+            "function project(x: Box<never>): void { const n = x.value; }",
+            "export function read(xs: never[]): int32 { return xs[0]; }"
+          ],
+          "library": true,
+          "accepted": ["read"],
+          "calls": [{"call": "read", "with": [[]], "throws": "The index is out of range"}]
+        }
+      ]
+    },
+    {
       "rule": "a value containing never supplies an exact equation, unlike an abrupt operand",
       "cases": [
         {

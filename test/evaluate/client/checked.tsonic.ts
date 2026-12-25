@@ -63,6 +63,7 @@ class Answers implements Evidence {
     // Nothing here waits, and no release can fail as far as these bodies are checked.
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return ordinaryForm; }
+    isNever(type: TypeId): boolean { return false; }
     settles(type: TypeId): boolean { return true; }
     mayFail(external: ExternalId): boolean { return true; }
     independent(external: ExternalId): boolean { return true; }

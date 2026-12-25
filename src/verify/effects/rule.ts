@@ -12,7 +12,7 @@ import type { Departing } from "./waiting.js";
 // The walk decides when each of these is called, and joins with the `Merge` of the same class.
 // A rule never looks for the next operation. An answer of false means that a unit of work was refused.
 export interface Rule<K, V> {
-    // Whether the operation has nothing to do with this rule, also if it fails. Then the walk goes on to the next one.
+    // Whether the operation has nothing to do with this rule, also if it fails. Only the walk knows whether control can go on.
     skips(operation: OperationId): boolean;
     // The operation reads and takes its inputs. An error leaves it in this state.
     take(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;

@@ -4,7 +4,6 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { ArrayBuild, Begin, ClosureBuild, Complete } from "../../core/operations/build.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { Find, Test } from "../../core/operations/compute.js";
 import { Leave, Advance, Yield } from "../../core/operations/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../../core/bodies/edge.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
@@ -15,7 +14,7 @@ import type { Parts } from "../../core/operations/parts.js";
 import { ArmStep, FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
+import { Borrow, Move, Write } from "../../core/operations/transfer.js";
 import { issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import { chargeFlow } from "../../diagnostics/dimensions.js";
@@ -25,6 +24,7 @@ import { type borrow, Error, is, type mut, type origins, type uint32 } from "../
 import type { Span } from "../../source/span.js";
 import type { Conditions, Found } from "../places/conditions.js";
 import type { Course } from "../effects/course.js";
+import { readPlace } from "../effects/outcome.js";
 import { dutyNothing, dutyRelease } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { hole, setState, settle, stateOf, usual } from "../obligations/holdings.js";
@@ -42,15 +42,6 @@ import { empty, full, joined, lesser, maybe, possible, present, type State, unfi
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "../state/subjects.js";
 import { delivered, enclosed, keepCaptures, listed, stored } from "../obligations/unfinished.js";
 import type { Departing } from "../effects/waiting.js";
-
-// The place that an operation reads because the source names it.
-function readPlace(operation: Operation): PlaceId | null {
-    if (is<Copy>(operation)) return operation.place;
-    if (is<Move>(operation)) return operation.place;
-    if (is<Borrow>(operation)) return operation.place;
-    if (is<Find>(operation)) return operation.map;
-    return is<Test>(operation) ? operation.place : null;
-}
 
 // What each slot and each field holds.
 export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {

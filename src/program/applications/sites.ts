@@ -370,7 +370,7 @@ export class BodyEvidence implements Evidence {
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();
-        return !types.kind(types.resultType(signature ?? this.calleeType(target, callee))).same(kindNever);
+        return !this.isNever(types.resultType(signature ?? this.calleeType(target, callee)));
     }
 
     // A constant is a declared function with its type.
@@ -429,10 +429,9 @@ export class BodyEvidence implements Evidence {
         return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
     }
 
-    settles(type: TypeId): boolean {
-        const types = this.headers.types();
-        return !types.kind(types.argument(type, 0)).same(kindNever);
-    }
+    isNever(type: TypeId): boolean { return this.headers.types().kind(type).same(kindNever); }
+
+    settles(type: TypeId): boolean { return !this.isNever(this.headers.types().argument(type, 0)); }
 
     private rules(external: ExternalId): borrow<ExternalRules, this> {
         return this.demand.externals.rules(external);

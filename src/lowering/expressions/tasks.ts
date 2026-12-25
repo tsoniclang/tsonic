@@ -6,7 +6,7 @@ import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindAbsence, lengthVaries, hasEntries } from "../../types/domains/domains.js";
+import { kindAbsence, kindNever, lengthVaries, hasEntries } from "../../types/domains/domains.js";
 import { type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
@@ -82,6 +82,7 @@ export class Project implements ImplicitlyCopyable {
         if (transfer !== null) {
             const call = rows.expressions.at(this.visit.id).node;
             const result = explicit(frame, call, place, transfer.moving);
+            if (frame.targets.kind(stored).same(kindNever)) return null;
             const converted = widen(frame, row, stored, row.type, result);
             return deliver(frame, call, converted, this.visit.mode);
         }
@@ -93,6 +94,7 @@ export class Project implements ImplicitlyCopyable {
         }
         // The rows of a path behind a choice do not say what each arm holds.
         const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored);
+        if (frame.targets.kind(stored).same(kindNever)) return null;
         return this.path.next === null ? widen(frame, row, stored, row.type, input) : input;
     }
 }

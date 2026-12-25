@@ -486,7 +486,7 @@ export function discard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): v
     const row = rows.expressions.at(id);
     const kind = frame.targets.kind(row.type);
     const place = is<Read | Building | Element | Projection | View | Payload | Choice>(row.meaning);
-    const read = place && !kind.same(kindVoid) && !kind.same(kindNever);
+    const read = place && !kind.same(kindVoid);
     granted(frame, rows, id, read ? readPassing : null);
 }
 
