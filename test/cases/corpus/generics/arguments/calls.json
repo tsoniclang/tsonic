@@ -254,6 +254,60 @@
           "accepted": true
         },
         {
+          "name": "projected-result-forwarded-call",
+          "library": true,
+          "source": [
+            "function invoke<T>(run:()=>T):T{return run();}",
+            "function call<T>(run:()=>T):T{return invoke(run);}",
+            "function noop():void{}",
+            "function f():int32{call(noop);return 4;}",
+            "export function run():int32{return comptime(f())*10+f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 44}]
+        },
+        {
+          "name": "projected-result-selected-call",
+          "library": true,
+          "source": [
+            "function call<T>(b:boolean,run:()=>T):T{return b?run():run();}",
+            "function noop():void{}",
+            "function f():int32{call(false,noop);return 3;}",
+            "export function run():int32{return comptime(f())*10+f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 33}]
+        },
+        {
+          "name": "projected-result-failed-call",
+          "library": true,
+          "source": [
+            "function call<T>(run:()=>T):T{return run();}",
+            "function noop():void{throw new Error(\"x\");}",
+            "function f():int32{try{call(noop);}catch{return 2;}return 3;}",
+            "export function run():int32{return comptime(f())*10+f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 22}]
+        },
+        {
+          "name": "projected-result-never-returns",
+          "library": true,
+          "source": [
+            "function call<T>(run:()=>T):T{return run();}",
+            "function stop():never{throw new Error(\"stop\");}",
+            "function f():int32{try{call(stop);}catch{return 4;}return 3;}",
+            "export function run():int32{return comptime(f())*10+f();}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 44}]
+        },
+        {
+          "name": "projected-result-cannot-supply-void",
+          "source": "function call<T>(run:()=>T){return run()}function noop():void{}function use(){comptime(call(noop))}export function main():void{}",
+          "refused": [{"code": "CONST03", "at": "comptime(call(noop))", "start": 78, "end": 98}]
+        },
+        {
           "name": "a-void-result-propagates-failure",
           "library": true,
           "source": [
