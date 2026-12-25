@@ -4,6 +4,31 @@ description: "A type constructor takes one or more types to make a type. With `t
 spec: ["GENERICS.md", "lld/05-generics.md", "lld/01-source-to-signatures.md"]
 ---
 
+## Keep the choice in one place
+
+A reader of a settings file may find a missing port or a missing flag. The rest of the application needs both. Use one declaration for the fields and choose how each type handles absence. Here `F extends typefn<1>` means that `F` takes one type argument.
+
+```ts {file="settings.ts" call='port()' gives='8080'}
+type Maybe<T> = T | null;
+type Present<T> = T;
+
+type Settings<F extends typefn<1>> = {
+    port: F<int32>,
+    secure: F<boolean>
+};
+
+function resolve(raw: Settings<Maybe>): Settings<Present> {
+    return { port: raw.port ?? 8080, secure: raw.secure ?? false };
+}
+
+export function port(): int32 {
+    const raw: Settings<Maybe> = { port: null, secure: true };
+    return resolve(raw).port;
+}
+```
+
+In `Settings<Maybe>` each field may be `null`. In `Settings<Present>` the port is an `int32` and the flag is a `boolean`. The `resolve` function supplies the missing defaults.
+
 ## Apply a type twice
 
 A box needs an item type. Write `F extends typefn<1>` for something that accepts one type argument. Here the alias applies the chosen constructor twice.
@@ -87,28 +112,5 @@ export function amount(): int32 {
 ```
 
 The compiler cannot determine `F` by working backwards from the finished type. Several aliases can give the same result, and one might ignore its argument. Supply `F` or use a [claim](claims.md) that names it.
-
-## Keep the choice in one place
-
-The same constructor can describe several fields. This example separates settings where a value may be missing from settings ready to use.
-
-```ts {file="settings.ts" call='port()' gives='8080'}
-type Maybe<T> = T | null;
-type Present<T> = T;
-
-type Settings<F extends typefn<1>> = {
-    port: F<int32>,
-    secure: F<boolean>
-};
-
-function resolve(raw: Settings<Maybe>): Settings<Present> {
-    return { port: raw.port ?? 8080, secure: raw.secure ?? false };
-}
-
-export function port(): int32 {
-    const raw: Settings<Maybe> = { port: null, secure: true };
-    return resolve(raw).port;
-}
-```
 
 If the constructor only accepts some types, state [bounds on its arguments](constructor-bounds.md).

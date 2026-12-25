@@ -95,6 +95,40 @@ export function price(): int32 {
 }
 ```
 
+## Return the type supplied to a method
+
+A generic result can carry a borrow. Even if the argument can be copied, the compiler needs to know whether the result depends on the receiver or on the argument. The receiver is the object before the dot.
+
+```ts {file="origin.ts" refused="ORIGIN01"}
+interface Backup {
+    take<T extends Copyable>(item: T): T;
+}
+```
+
+```errors
+take<T extends Copyable>(item: T): T;
+                                   ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.
+```
+
+Name the input as the [origin](../ownership/origins.md) in both signatures. The result can then depend on `item` alone.
+
+```ts {file="backup.ts" call="saved()" gives="8"}
+interface Backup {
+    take<T extends Copyable>(item: T): origins<T, item>;
+}
+
+class Local implements Backup {
+    take<T extends Copyable>(item: T): origins<T, item> {
+        return copy(item);
+    }
+}
+
+export function saved(): int32 {
+    const backup = new Local();
+    return backup.take(8);
+}
+```
+
 ## Create values with a static function
 
 There is one static function on the class. It has no instance from which to get `T`. Give the function its own parameter.

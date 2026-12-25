@@ -184,7 +184,7 @@ export function left(): string {
 }
 ```
 
-Removing an item leaves the earlier positions unchanged. For sorting, [exchange two positions](places.md#separate-array-positions) after comparing them.
+Removing an item leaves the earlier positions unchanged. For a complete sort using exchanges, see [mapping, filtering, sorting and reducing](../collections/algorithms.md).
 
 ## Share one object between owners
 

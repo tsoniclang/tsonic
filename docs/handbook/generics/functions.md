@@ -96,6 +96,18 @@ export function price(): int32 {
 }
 ```
 
+## Translate a TypeScript type expression
+
+The following forms give `SYN03` in Tsonic. Choose the spelling that describes the operation you need.
+
+| TypeScript form | Tsonic approach |
+| --- | --- |
+| `keyof T` | Use a [field bound](fields.md) for known names or [read the fields during compilation](../compile-time/fields.md) to enumerate names. |
+| A mapped type | Use a [record alias](../types/aliases.md) for fixed fields. To produce field-by-field operations, [generate a function for the type](../compile-time/generation.md). |
+| A conditional type | Use [overloads](../functions/overloads.md) for different input and result pairs or [a type description](../compile-time/ast.md) to choose a calculation. |
+| A generic arrow | Write a [named generic function](#read-different-kinds-of-lists). A [callback](../functions/callbacks.md#call-a-generic-function-inside-an-arrow) can call it. |
+| A default type argument on a function | Let the arguments [supply the type](inference.md) or write the type at the call. |
+
 ## Total two kinds of order
 
 A caller can supply an operation as an argument. Here the loop handles the quantities and the callback knows how to turn each item into a price. Neither caller has to change its data to use the same total function.
