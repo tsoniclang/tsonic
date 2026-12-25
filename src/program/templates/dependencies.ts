@@ -131,7 +131,8 @@ export function siteOf(step: Step): NodeId | null {
 export function origin(bindings: Bindings, step: Step): Span {
     const syntax = bindings.syntax();
     if (is<Question>(step)) return syntax.span(step.node);
-    if (is<Named | NeedMember>(step)) return syntax.span(step.site);
+    if (is<Named>(step)) return syntax.span(step.site);
+    if (is<NeedMember>(step)) return syntax.span(step.site);
     if (is<Helper>(step)) return syntax.span(bindings.nameNode(step.id));
     if (is<Reach>(step)) return syntax.span(bindings.nameNode(step.id));
     if (is<NeedType>(step)) return syntax.span(bindings.nameNode(step.id));

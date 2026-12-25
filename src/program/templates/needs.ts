@@ -134,20 +134,21 @@ export class Needs {
         if (need !== null) appendRow<Step>(this.found, need);
     }
 
+    private construction(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId): void {
+        const value = bindings.value(site);
+        if (!is<ClassValue>(value)) return;
+        const target = new Id<Node>(site.position - 1);
+        this.header(bindings, tasks, value.owner, target);
+        const defaults = tasks.defaultsOf(value.owner);
+        if (defaults !== null && bindings.syntax().childCount(target) - 1 < bindings.typeCount(value.owner)) {
+            appendRow<Step>(this.found, new NeedHeader(target, defaults));
+        }
+    }
+
     private name(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, tested: boolean, measured: boolean): void {
         const syntax = bindings.syntax();
         const value = bindings.value(site);
         if (is<Family>(value)) this.family(bindings, tasks, value, site);
-        if (is<ClassValue>(value)) {
-            const name = syntax.production(site);
-            if (!is<Identifier>(name) || !name.role.same(constructorNameRole)) return;
-            const target = new Id<Node>(site.position - 1);
-            this.header(bindings, tasks, value.owner, target);
-            const defaults = tasks.defaultsOf(value.owner);
-            if (defaults !== null && syntax.childCount(target) - 1 < bindings.typeCount(value.owner)) {
-                appendRow<Step>(this.found, new NeedHeader(target, defaults));
-            }
-        }
         if (is<ConstantValue>(value)) {
             if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, bindings.whole(value.owner)));
             if ((tested || measured) && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));
@@ -188,7 +189,8 @@ export class Needs {
             const next = measureOf(syntax, node);
             if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
-            if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);
+            if (is<Identifier>(data) && data.role.same(constructorNameRole)) this.construction(bindings, tasks, node);
+            else if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
             else if (is<Member>(data)) this.member(bindings, tasks, node, data.name.of(node));
             else if (is<Local>(data)) {
