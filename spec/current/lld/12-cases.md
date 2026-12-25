@@ -10,6 +10,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | --- | --- | --- |
 | `test/cases/corpus/<group>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
+| `test/cases/boundary.mjs` | declarations and ownership facts of the native operations of shared cases | target links and implementations |
 | `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
 | `test/cases/compare.mjs` | differences between an expectation and an outcome, as texts | |
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
@@ -78,6 +79,19 @@ The caller supplies the public compiler functions as `api`. The target supplies 
 **A wait that actually suspends.** A single-source case with `"turn": true` gets one additional module, `turn.ts`, in the same package. Its source imports `later` from `"./turn"`, with a local name if needed. The module declares `export declare function later(): Task<void>;`. The named operation `later` takes no inputs, needs nothing, cannot fail or call back before returning and uses the current loop. Each adapter links it to a task that is still pending on return and completes in a later turn. It makes no promise about the order in which two such tasks finish. A program that needs an order has one task wait for the other. The same declaration and link serve generated programs. A case that only awaits an already completed task cannot require a suspension ([part 9](09-concurrency.md)).
 
 The 104 cases that depend on closing a suspended task use this import. Their expected results are unchanged. Of these, 51 were compared with 0.2.0 and now fall outside that comparison because its adapter cannot supply the named operation. A second implementation of the operation solely for the old compiler would test a different input.
+
+**A native call.** A single-source case with `"boundary": true` also gets `boundary.ts` in its package. Import from `"./boundary"`. The one module in `test/cases/boundary.mjs` owns the declarations, including overloaded names, and their facts. A target links the used operations by id to its native test module. It uses the usual calls, conversions, handling of errors and releases. No link may depend on a case name or its expected answer.
+
+| Operation | Effect observed by the caller |
+| --- | --- |
+| `reset` on a mutable loan of the transaction | Increment its integer field without replacing the receiver. Its finish method records the changed field. |
+| `abs` on an integer or a boolean | Absolute value or the unchanged truth value. Only the integer overload requires exclusion of its minimum. |
+| `apply` | Call the borrowed function once before returning its integer. Its owner still releases it. |
+| `keep` and `callKept` | Take ownership without a call. A later call takes the saved function, invokes it and releases it, including on failure. No saved value may leak into another test. |
+| `failClose`, `record` and `drain` | Count a close before raising an error. Recording adds a number. Reading the sum resets it to zero. |
+| `B` | Construct with a nonminimum integer. Its method returns the stored value. |
+
+Use these operations whenever a test needs the same contract. Check both the value and the observable order, including the lifetime of a capture after the function that supplied it has returned. The interpreter cannot evaluate an external call. Every such example still runs on each target.
 
 ### Programs, generated sets and commands
 
