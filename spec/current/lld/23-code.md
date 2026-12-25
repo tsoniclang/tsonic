@@ -81,6 +81,8 @@ A private function or class of the home can be named, because the text belongs t
 
 ## 4. The function in a definition and in an instance
 
+A generic definition includes the proofs of the texts in its arrows, however deeply nested. Each body records its own requests. A body with none of its own can still contain an arrow with a request.
+
 In a definition `code<F>(…)` is the expression of an explicit evaluation ([part 7](07-evaluation.md)) with a mark: the operand has the type of the record, and the whole has the type `F`. It lowers in the same way, to a call without inputs with an `EvaluationTarget` that names the place and has the mark. So a template has nothing new in core.
 
 | Where | What stands there |
