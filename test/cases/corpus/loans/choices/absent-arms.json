@@ -101,7 +101,7 @@
             "export function run(): int32 { let log = new Log(); const m = make(log); log.n = 1; return m.log.n; }"
           ],
           "library": true,
-          "refused": [{"code": "LOAN02", "at": "log.n = 1", "start": 295, "end": 304, "related": [{"at": "const m = make(log);", "start": 274, "end": 294}]}]
+          "refused": [{"code": "LOAN02", "at": "m.log.n", "start": 313, "end": 320, "related": [{"at": "const m = make(log);", "start": 274, "end": 294}]}]
         }
       ]
     },

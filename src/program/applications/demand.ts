@@ -88,6 +88,8 @@ export class Followed {
 export class Demand {
     readonly bindings: borrow<Bindings, bindings>;
     layouts: origins<Layouts, bindings>;
+    // How far the fields are known. Promises can need them before the hooks are requested.
+    private expanded: uint32;
     promises: Promises;
     externals: Externals;
     deliveries: Deliveries;
@@ -121,6 +123,7 @@ export class Demand {
         this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
+        this.expanded = 0;
         this.promises = new Promises();
         this.externals = new Externals();
         this.deliveries = new Deliveries();
@@ -288,7 +291,7 @@ export class Demand {
         for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
             this.layouts.include(headers, headers.types().argument(target.actuals, slot));
         }
-        if (!this.promises.external(this.bindings, headers, target, reports)) return null;
+        if (!this.components(headers, asked.site, reports) || !this.promises.external(this.bindings, headers, target, reports)) return null;
         if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
         return reports.stopped() ? null : id;
     }
@@ -374,7 +377,8 @@ export class Demand {
             const quotes = meaning.quotes;
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
-                if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
+                this.layouts.signature(headers, meaning.target.header.signature);
+                if (!this.components(headers, site, reports) || !this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
             } else if (quotes !== null) {
                 if (!this.quote(headers, rows, row, meaning, reports)) return false;
             } else {
@@ -453,8 +457,8 @@ export class Demand {
             const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
-            if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
             this.layouts.signature(headers, header.signature);
+            if (!this.components(headers, site, reports) || !this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
         }
         return true;
     }
@@ -470,17 +474,21 @@ export class Demand {
         return this.reserve(new InstanceKey(hook, type, noArguments, null), reports) !== null;
     }
 
-    // Completes the layouts from this position on.
+    // A loan path can cross the fields of further applications. The same list includes those as they are found.
+    private components(this: mut<Demand>, headers: mut<Headers>, other: Span, reports: mut<Reports>): boolean {
+        while (this.expanded < this.layouts.count()) {
+            const type = this.layouts.at(this.expanded);
+            const site = this.siteOf(headers, type, other);
+            if (!this.layouts.expand(headers, type, site, reports) || !this.layouts.paid(site, reports)) return false;
+            this.expanded += 1;
+        }
+        return true;
+    }
+
+    // Completes the layouts from this position on. The members of an interface can name further types.
     settle(this: mut<Demand>, headers: mut<Headers>, start: uint32, other: Span, reports: mut<Reports>): boolean {
-        let expanded = start;
         for (let next = start; next < this.layouts.count(); next += 1) {
-            // An origin path can cross the field of an application that an earlier projection added. The members of an
-            // interface can name further types.
-            for (; expanded < this.layouts.count(); expanded += 1) {
-                const type = this.layouts.at(expanded);
-                const site = this.siteOf(headers, type, other);
-                if (!this.layouts.expand(headers, type, site, reports) || !this.layouts.paid(site, reports)) return false;
-            }
+            if (!this.components(headers, other, reports)) return false;
             const type = this.layouts.at(next);
             const site = this.siteOf(headers, type, other);
             if (!this.examine(headers, type, site, reports)) return false;
