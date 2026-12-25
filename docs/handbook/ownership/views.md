@@ -129,3 +129,36 @@ export function read(): int32 {
 ```
 
 The same rule follows actual fields through generic classes and collections. A local borrow cannot be put into a long-lived reference object or a [shared owner](../concurrency/shared.md).
+
+## Edit a pair of balances
+
+A transfer can hold permission to change two amounts without owning either account. The bank keeps the accounts. After the last operation on the transfer it can read both updated balances.
+
+```ts {file="transfer.ts" call="balances()" gives='"70 and 50"'}
+type Account = { cents: int32 };
+
+class Transfer {
+    debit: mut<int32, from>;
+    credit: mut<int32, to>;
+
+    constructor(from: mut<int32>, to: mut<int32>) {
+        this.debit = from;
+        this.credit = to;
+    }
+
+    pay(this: mut<this>, amount: int32): void {
+        if (amount > this.debit) return;
+        this.debit -= amount;
+        this.credit += amount;
+    }
+}
+
+export function balances(): string {
+    let cash: Account = { cents: 100 };
+    let card: Account = { cents: 20 };
+    let transfer = new Transfer(cash.cents, card.cents);
+    transfer.pay(20);
+    transfer.pay(10);
+    return `${cash.cents} and ${card.cents}`;
+}
+```

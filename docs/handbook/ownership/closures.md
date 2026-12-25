@@ -96,7 +96,22 @@ export function sum(): int32 {
 
 ## Test a captured value inside the body
 
-A test outside an arrow may have stopped being true by the time a caller invokes it. Test the value inside the arrow to use the narrower type.
+A test outside an arrow may have stopped being true by the time a caller invokes it. Even a `const` for the function cannot carry the earlier test into the arrow body.
+
+```ts {file="outside.ts" refused="FIELD04"}
+function discount(coupon: { cents: int32 } | null): int32 {
+    if (coupon === null) return 100;
+    const read = (): int32 => coupon.cents;
+    return 100 - read();
+}
+```
+
+```errors
+const read = (): int32 => coupon.cents;
+                                 ^ FIELD04 "cents" found { cents: int32 } | null There is no member with this name. The value can be null. Test it with === null first, or say with ?? what counts instead.
+```
+
+Test the value inside the arrow to use the narrower type.
 
 ```ts {file="coupon.ts" call='price()' gives='75'}
 function discount(coupon: { cents: int32 } | null): int32 {
@@ -106,5 +121,37 @@ function discount(coupon: { cents: int32 } | null): int32 {
 
 export function price(): int32 {
     return discount({ cents: 25 });
+}
+```
+
+## Count late deliveries
+
+The loop below knows how to visit a shipment. The callback keeps the counts for one report. It borrows the deadline for reading and the two totals for changing, then releases all three when the report no longer needs the callback.
+
+```ts {file="late.ts" call="report()" gives='"2 late, 1 on time"'}
+type Delivery = { route: string, minutes: int32 };
+
+function each(
+    jobs: Delivery[],
+    visit: mut<(job: Delivery) => void>
+): void {
+    for (const job of jobs) visit(job);
+}
+
+export function report(): string {
+    const deadline = 30;
+    let late = 0;
+    let prompt = 0;
+    const jobs: Delivery[] = [
+        { route: "Bay", minutes: 33 },
+        { route: "Mill", minutes: 24 },
+        { route: "Park", minutes: 42 }
+    ];
+    let tally = (job: Delivery): void => {
+        if (job.minutes > deadline) late++;
+        else prompt++;
+    };
+    each(jobs, tally);
+    return `${late} late, ${prompt} on time`;
 }
 ```

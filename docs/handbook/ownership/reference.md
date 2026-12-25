@@ -106,3 +106,38 @@ export function compare(): string {
 ```
 
 Identity gives no guarantee of a fixed memory address. Persistent fields of a reference class cannot keep [loans of local values](views.md).
+
+## Find a device after a transfer
+
+Two scanners have the same model. A repair desk has to recognize the particular scanner it borrowed from the customer. The check compares identities after the scanner changes owners.
+
+```ts {file="repair.ts" call="repair()" gives='"same unit, different unit"'}
+@reference
+class Scanner {
+    model: string;
+    checked: boolean;
+
+    constructor(model: string) {
+        this.model = model;
+        this.checked = false;
+    }
+}
+
+function inspect(device: owned<Scanner>): Scanner {
+    device.checked = true;
+    return move(device);
+}
+
+function match(record: Scanner, device: Scanner): string {
+    return record === device ? "same unit" : "different unit";
+}
+
+export function repair(): string {
+    const device = new Scanner("Q");
+    const spare = new Scanner("Q");
+    const returned = inspect(move(device));
+    const first = match(returned, returned);
+    const other = match(returned, spare);
+    return first + ", " + other;
+}
+```

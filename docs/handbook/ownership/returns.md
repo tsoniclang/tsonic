@@ -84,20 +84,7 @@ export function change(): int32 {
 
 A map lookup can lend a value that may be missing. Put `null` inside the borrowed type. A borrow cannot itself be a member of a union.
 
-The type of the entries matters. A map of numbers copies the number out of the map. A function cannot return a borrow of that temporary result.
-
-```ts {file="copy.ts" refused="LOAN01"}
-function find(prices: Map<string, int32>, key: string): borrow<int32 | null, prices> {
-    return prices.get(key);
-}
-```
-
-```errors
-return prices.get(key);
-       ^ LOAN01 This cannot be lent here, or the loan does not allow what is done with it. The value is made here, and only a place that exists longer can be lent. Give the value itself.
-```
-
-Return `int32 | null` by value for those prices. For a list of prices, `get` lends the list. The following function can pass that borrow on to the caller.
+For a list of prices, `get` lends the list. The following function can pass that borrow on to the caller.
 
 ```ts {file="lookup.ts" call="price()" gives="75"}
 function find(prices: Map<string, int32[]>, key: string): borrow<int32[] | null, prices> {
@@ -112,6 +99,21 @@ export function price(): int32 {
     return options[0];
 }
 ```
+
+A map of numbers copies the number out of the map. A function cannot return a borrow of that temporary result.
+
+```ts {file="copy.ts" refused="LOAN01"}
+function find(prices: Map<string, int32>, key: string): borrow<int32 | null, prices> {
+    return prices.get(key);
+}
+```
+
+```errors
+return prices.get(key);
+       ^ LOAN01 This cannot be lent here, or the loan does not allow what is done with it. The value is made here, and only a place that exists longer can be lent. Give the value itself.
+```
+
+Return `int32 | null` by value for those prices.
 
 ## Return a value that can outlive the call
 
@@ -130,3 +132,36 @@ return step;
 ```
 
 Return a plain `int32` for a calculation. For a borrow, return a place supplied by the caller as in `first`.
+
+## Correct a booking in place
+
+The booking desk keeps one list of reservations. A helper checks the position and lends one booking for change. The desk can read the full list again once the correction is complete.
+
+```ts {file="desk.ts" call="label()" gives='"Tariq, seat 8"'}
+type Booking = { name: string, seat: int32 };
+
+function booking(
+    rows: mut<Booking[]>,
+    index: uint32
+): mut<Booking, rows> {
+    return rows[index];
+}
+
+function changeSeat(
+    rows: mut<Booking[]>,
+    index: uint32,
+    seat: int32
+): void {
+    let selected = booking(rows, index);
+    selected.seat = seat;
+}
+
+export function label(): string {
+    let rows: Booking[] = [
+        { name: "Ira", seat: 4 },
+        { name: "Tariq", seat: 5 }
+    ];
+    changeSeat(rows, 1, 8);
+    return `${rows[1].name}, seat ${rows[1].seat}`;
+}
+```

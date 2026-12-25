@@ -4,6 +4,8 @@ description: "An owner is responsible for a value until the value is transferred
 spec: ["OWNERSHIP.md", "lld/03-ownership.md"]
 ---
 
+When you make a list, its owner is responsible for keeping it alive and releasing it. A borrow gives a reader temporary access to that list. A move transfers responsibility to a new owner. Tsonic has no garbage collector that keeps the same object alive for two independent names. Even on a platform with garbage collection, the language checks who owns each value.
+
 ## Start with two numbers
 
 Assigning a number to a new variable copies its value. Changing the second variable leaves the first one alone.
