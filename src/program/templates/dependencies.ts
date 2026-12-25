@@ -4,7 +4,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
-import { NeedConstant, type NeedHeader, type Prerequisite } from "../../signatures/inputs/inputs.js";
+import { Finished, NeedConstant, NeedHeader, type Prerequisite } from "../../signatures/inputs/inputs.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -93,7 +93,27 @@ export class Named implements ImplicitlyCopyable {
     }
 }
 
-export type Step = Prerequisite | Helper | Reach | Named | NeedType | NeedResult | Useful | Question;
+// A concrete claim whose comparison needs a signature before it can select the body.
+export class NeedMember implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly head: NodeId;
+    readonly required: DeclarationId;
+
+    constructor(site: NodeId, head: NodeId, required: DeclarationId) {
+        this.site = site;
+        this.head = head;
+        this.required = required;
+    }
+}
+
+export type Step = Prerequisite | Helper | Reach | Named | NeedType | NeedResult | NeedMember | Useful | Question;
+
+// Resume the check with the declaration's header. Only a finished header can ask for an inferred result.
+export function signatureNeeded(tasks: HeaderTasks, site: NodeId, id: DeclarationId): NeedHeader | NeedResult {
+    const key = tasks.dependency(id);
+    if (key !== null && !is<Finished>(tasks.state(key))) return new NeedHeader(site, key);
+    return new NeedResult(site, id, false);
+}
 
 // A question has no use of its own to show, and a cleanup method that a type needs shows the place of the type.
 export function siteOf(step: Step): NodeId | null {
@@ -111,7 +131,7 @@ export function siteOf(step: Step): NodeId | null {
 export function origin(bindings: Bindings, step: Step): Span {
     const syntax = bindings.syntax();
     if (is<Question>(step)) return syntax.span(step.node);
-    if (is<Named>(step)) return syntax.span(step.site);
+    if (is<Named | NeedMember>(step)) return syntax.span(step.site);
     if (is<Helper>(step)) return syntax.span(bindings.nameNode(step.id));
     if (is<Reach>(step)) return syntax.span(bindings.nameNode(step.id));
     if (is<NeedType>(step)) return syntax.span(bindings.nameNode(step.id));

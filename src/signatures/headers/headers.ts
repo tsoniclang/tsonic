@@ -301,6 +301,7 @@ export class HeaderTasks {
     argument(position: uint32): NeedConstant { return this.inputs.argument(position); }
     state(key: HeaderId): HeaderState { return this.inputs.state(key); }
     dependency(id: DeclarationId): HeaderId | null { return this.inputs.forDeclaration(id); }
+    defaultsOf(id: DeclarationId): HeaderId | null { return this.inputs.defaultsOf(id); }
 
     private resume(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
         const subject = this.inputs.subject(key);
@@ -365,6 +366,14 @@ export class HeaderTasks {
             if (!this.inputs.pending(id) && !this.collectContracts(bindings, id, reports)) return false;
         }
         return true;
+    }
+
+    // Resume just the comparison needed by an early use of a concrete claim.
+    member(this: mut<HeaderTasks>, bindings: Bindings, head: NodeId, required: DeclarationId,
+        reports: mut<Reports>): boolean | DeclarationId {
+        const contract = this.members.contracts.atHead(head);
+        let witnesses = new Witnesses(bindings, this.members.contracts, this.members.conformance);
+        return witnesses.member(this.table, this.signatures, contract, required, reports);
     }
 
     membersReady(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {

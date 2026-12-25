@@ -4,14 +4,14 @@ import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, QuotedValue, TypeBinder } from "../../names/declarations/symbol.js";
+import { BinderValue, ClassValue, ConstantValue, Family, LocalValue, ParameterValue, QuotedValue, TypeBinder } from "../../names/declarations/symbol.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { NeedHeader } from "../../signatures/inputs/inputs.js";
 import { Binary, Call, Conditional, Index, Member } from "../../syntax/nodes/expression.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
-import { Literal, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
+import { Literal, constructorNameRole, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import {
     andAssign, orAssign, binaryDivide, binaryLogicalAnd, binaryLogicalOr, binaryRemainder, binaryShiftLeft, binaryShiftRight, binaryShiftRightUnsigned, localConst,
@@ -138,6 +138,16 @@ export class Needs {
         const syntax = bindings.syntax();
         const value = bindings.value(site);
         if (is<Family>(value)) this.family(bindings, tasks, value, site);
+        if (is<ClassValue>(value)) {
+            const name = syntax.production(site);
+            if (!is<Identifier>(name) || !name.role.same(constructorNameRole)) return;
+            const target = new Id<Node>(site.position - 1);
+            this.header(bindings, tasks, value.owner, target);
+            const defaults = tasks.defaultsOf(value.owner);
+            if (defaults !== null && syntax.childCount(target) - 1 < bindings.typeCount(value.owner)) {
+                appendRow<Step>(this.found, new NeedHeader(target, defaults));
+            }
+        }
         if (is<ConstantValue>(value)) {
             if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, bindings.whole(value.owner)));
             if ((tested || measured) && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));

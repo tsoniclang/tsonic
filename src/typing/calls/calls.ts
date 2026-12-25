@@ -362,7 +362,10 @@ export class Invocation implements ImplicitlyCopyable {
         const header = context.headers.at(id);
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
-            if (type === null) throw new Error("Missing signature of a declaration");
+            if (type === null) {
+                context.trials.need(this.call, id, reports);
+                return null;
+            }
             reports.report(Finding.difference(issueCALL01, syntax.span(this.call), null, "Callable",
                 term(context, type)));
             return null;

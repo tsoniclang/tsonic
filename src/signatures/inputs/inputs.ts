@@ -346,7 +346,9 @@ export class HeaderInputs {
         return true;
     }
 
-    waitsForDefaults(id: DeclarationId): boolean { return this.lookup(id, defaultPart) !== null; }
+    defaultsOf(id: DeclarationId): HeaderId | null { return this.lookup(id, defaultPart); }
+
+    waitsForDefaults(id: DeclarationId): boolean { return this.defaultsOf(id) !== null; }
 
     declaration(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         if (!bindings.hasInputCandidates()) return true;

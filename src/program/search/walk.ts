@@ -4,11 +4,11 @@ import { issueLINK08 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { NeedHeader } from "../../signatures/inputs/inputs.js";
@@ -23,7 +23,7 @@ import type { Local } from "../../typing/rows/locals.js";
 import { operandRows } from "../../typing/context/requests.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { requirements } from "../projection/deliveries.js";
-import { Helper, Named, NeedResult, Reach, type Step } from "../templates/dependencies.js";
+import { Helper, Named, NeedMember, NeedResult, Reach, signatureNeeded, type Step } from "../templates/dependencies.js";
 import type { Initializers } from "../templates/initializers.js";
 import { bodyAt, placeOf } from "../templates/requests.js";
 import type { Waiting } from "./waiting.js";
@@ -73,6 +73,21 @@ export function headersOf(bindings: Bindings, tasks: HeaderTasks, step: Named, w
     }
 }
 
+// A pending claim remains on the work list until its comparison selects the method.
+export function followMember(bindings: Bindings, tasks: mut<HeaderTasks>, step: NeedMember,
+    work: mut<List<Step>>, reports: mut<Reports>): boolean {
+    const answer = tasks.member(bindings, step.head, step.required, reports);
+    if (is<Id<Declaration>>(answer)) {
+        appendRow<Step>(work, signatureNeeded(tasks, step.site, answer));
+        return true;
+    }
+    if (!answer || reports.hasErrors()) return false;
+    popRow(work);
+    const method = tasks.implementation(step.head, step.required);
+    if (method !== null) appendRow<Step>(work, new Helper(step.site, method));
+    return true;
+}
+
 // Finds the code that checked rows can run, and the types whose values they can release. The bodies of a group that runs
 // before the project is checked need nothing else.
 export class Walk {
@@ -93,6 +108,9 @@ export class Walk {
         for (let i = members.count(); i > 0; i -= 1) {
             const method = this.headers.implementation(head, members.at(i - 1));
             if (method !== null) appendRow<Step>(work, new Helper(site, method));
+            else if (is<ClassType>(this.headers.types().at(this.headers.bound(head).receiver).shape)) {
+                appendRow<Step>(work, new NeedMember(site, head, members.at(i - 1)));
+            }
         }
         return true;
     }

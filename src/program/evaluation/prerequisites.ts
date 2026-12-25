@@ -22,7 +22,7 @@ import { ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import { Local } from "../../syntax/nodes/statement.js";
 import { Unresolved } from "../../typing/rows/returned.js";
 import type { Bodies } from "../search/bodies.js";
-import { Entry, Found, Helper, Marks, Named, NeedResult, NeedType, origin, Path, Question, Reach, siteOf, type Step, Useful } from "../templates/dependencies.js";
+import { Entry, Found, Helper, Marks, Named, NeedMember, NeedResult, NeedType, origin, Path, Question, Reach, signatureNeeded, siteOf, type Step, Useful } from "../templates/dependencies.js";
 import { Early } from "./fragments.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Intact } from "../rows/intact.js";
@@ -31,7 +31,7 @@ import type { Evaluations } from "./outcomes.js";
 import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request } from "../applications/translation.js";
 import type { Waiting } from "../search/waiting.js";
-import { headersOf, unread, Walk } from "../search/walk.js";
+import { followMember, headersOf, unread, Walk } from "../search/walk.js";
 
 const typing: uint32 = 0;
 const asking: uint32 = 1;
@@ -173,9 +173,9 @@ export class Order {
         return true;
     }
 
-    // The check came to a function that has no result yet. It begins again when there is one.
-    private wait(this: mut<Order>, open: Unresolved): boolean {
-        appendRow<Step>(this.work, new NeedResult(open.site, open.declaration, false));
+    // The check has identified the declaration it needs. Resume after its signature is available.
+    private wait(this: mut<Order>, tasks: HeaderTasks, open: Unresolved): boolean {
+        appendRow<Step>(this.work, signatureNeeded(tasks, open.site, open.declaration));
         return true;
     }
 
@@ -196,7 +196,7 @@ export class Order {
             if (!this.members(bindings, tasks, reports)) return false;
             let headers = tasks.view();
             const source = check(bindings, headers, id, reports);
-            if (is<Unresolved>(source)) return this.wait(source);
+            if (is<Unresolved>(source)) return this.wait(tasks, source);
             if (source === null) return false;
             this.bodies.keep(id, move(source));
             this.active.pop();
@@ -223,7 +223,7 @@ export class Order {
         if (!this.members(bindings, tasks, reports)) return false;
         let headers = tasks.view();
         const source = check(bindings, headers, id, reports);
-        if (is<Unresolved>(source)) return this.wait(source);
+        if (is<Unresolved>(source)) return this.wait(tasks, source);
         if (source === null) return false;
         const type = source.result();
         let returns = source.returns();
@@ -242,7 +242,7 @@ export class Order {
         if (!this.members(bindings, tasks, reports)) return false;
         let headers = tasks.view();
         const source = request(bindings, headers, id, reports);
-        if (is<Unresolved>(source)) return this.wait(source);
+        if (is<Unresolved>(source)) return this.wait(tasks, source);
         if (source === null) return false;
         const type = source.result();
         this.inputs.keep(id, move(source));
@@ -362,7 +362,7 @@ export class Order {
         if (!this.members(bindings, tasks, reports)) return false;
         let headers = tasks.view();
         const source = ask(bindings, headers, step.owner, step.node, reports);
-        if (is<Unresolved>(source)) return this.wait(source);
+        if (is<Unresolved>(source)) return this.wait(tasks, source);
         if (reports.stopped()) return false;
         if (source === null) {
             this.answered.insert(step.node.position, 0, 0);
@@ -452,6 +452,7 @@ export class Order {
         if (is<Question>(next)) return this.question(bindings, tasks, next, entering, reports);
         if (is<Reach>(next)) return this.reach(bindings, tasks, next, entering, reports);
         if (is<Named>(next)) return this.named(bindings, tasks, next, entering, reports);
+        if (is<NeedMember>(next)) return followMember(bindings, tasks, next, this.work, reports);
         if (is<NeedConstant>(next)) return this.constant(bindings, tasks, next, entering, reports);
         if (is<Useful>(next)) return this.constant(bindings, tasks, next, entering, reports);
         if (this.inputs.has(next.id)) return this.done();

@@ -1,6 +1,7 @@
 import { Error, type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { CallableHeader, type Declarations, MemberEvidence } from "../types/publication.js";
-import { definitionName, type DeclarationId } from "../../names/declarations/declaration.js";
+import { Id } from "../../base/identity/id.js";
+import { definitionName, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { takesRest, typeParameterCount } from "../../names/bindings/inputs.js";
@@ -212,8 +213,9 @@ export class Witnesses {
         return renamed !== null && renamed.position === actual.position;
     }
 
+    // A declaration as the answer means its signature is needed before the comparison can finish.
     member(this: mut<Witnesses>, types: mut<Types>, formation: mut<SignatureFormation>,
-        contract: Contract, required: DeclarationId, reports: mut<Reports>): boolean {
+        contract: Contract, required: DeclarationId, reports: mut<Reports>): boolean | DeclarationId {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const site = syntax.span(contract.site);
@@ -223,7 +225,7 @@ export class Witnesses {
         if (!reports.admitWork(chargeConformance, 1, site)) return false;
         const name = bindings.nameNode(required);
         const expected = formation.annotations.get(bindings.definition(required));
-        if (expected === null) return true;
+        if (expected === null) return required;
         const signature = formation.substitutions.project(types, contract.environment, expected, reports, site);
         if (signature === null) return !reports.stopped();
         if (owner === null) {
@@ -239,7 +241,7 @@ export class Witnesses {
             const member = bindings.definition(candidate);
             const data = syntax.production(member);
             if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
-                && formation.annotations.get(member) === null) return true;
+                && formation.annotations.get(member) === null) return candidate;
             if (bindings.quotedCount(candidate) !== 0 || bindings.hasDropDecorator(candidate)) continue;
             if (takesRest(syntax, member) !== takesRest(syntax, bindings.definition(required))) continue;
             if (this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
@@ -265,7 +267,8 @@ export class Witnesses {
                 for (let member = parent + 1; member < limit; member += 1) {
                     if (!this.bindings.syntax().belongsTo(member, parent)) break;
                     const required = this.bindings.declarationAt(member);
-                    if (!this.member(types, formation, contract, required, reports)) return false;
+                    const answer = this.member(types, formation, contract, required, reports);
+                    if (!is<Id<Declaration>>(answer) && !answer) return false;
                 }
             }
         }
