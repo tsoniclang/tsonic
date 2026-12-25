@@ -412,7 +412,7 @@ export class Execution {
         reports: mut<Reports>): boolean {
         if (this.results.ready.lookup(position, 0) !== null || this.refused(headers, position)) return true;
         const name = this.requests.site(this.bindings, position);
-        if (!this.start(headers, position, name, reports)) return false;
+        if (!this.start(headers, position, name, reports)) return !reports.stopped() && this.refused(headers, position);
         while (rowCount(this.work) !== 0) {
             if (!this.step(headers, evaluations, reports)) this.discard(evaluations);
             if (reports.stopped()) return false;

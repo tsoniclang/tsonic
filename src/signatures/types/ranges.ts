@@ -1,4 +1,4 @@
-import { is, Error, type mut, type uint32 } from "../../platform/core.js";
+import { is, type mut, type uint32 } from "../../platform/core.js";
 import { WrittenRange } from "./requests.js";
 import { NamedTypes } from "./named-types.js";
 import { isStaticLiteral, staticLiteral } from "../inputs/static.js";
