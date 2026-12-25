@@ -95,6 +95,8 @@ test("every name of the language appears in a checked example", () => {
 
 test("the coverage list points each compiler code to an explanation", () => {
     const codes = [...read("src/diagnostics/codes.ts").matchAll(/^export const issue([A-Z]+\d+) = /gm)];
-    checkPages(coverage.diagnostics, codes.map(match => match[1] ?? "").sort(), (text, code) =>
+    const inputs = [...read("src/diagnostics/input.ts").matchAll(/new InputIssue\("([A-Z]+\d+)",/g)];
+    const all = new Set([...codes, ...inputs].map(match => match[1] ?? ""));
+    checkPages(coverage.diagnostics, [...all].sort(), (text, code) =>
         text.split("\n").some(line => line.startsWith("| `" + code + "` | ") && line.slice(0, -1).split(" | ")[1]?.trim()));
 });
