@@ -1,5 +1,7 @@
 # Required observations
 
+Keep a test if it checks a promise of the specification or handbook, a defect that occurred, or a result an ordinary program can depend on. Apply this rule to existing and new tests alike. Remove tests whose only purpose is to reach a line or branch. Keep one exact boundary test for each kind of limit.
+
 Each row names what must be observed for one or more decisions of the [index](README.md#decision-index), and an opposite that must be refused or must behave differently. The last column names cases that show it. The [case corpus](lld/12-cases.md) has more cases for most rows.
 
 - A refused program must fail at the intended operation with its own code. An earlier unrelated finding does not count.
