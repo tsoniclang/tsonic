@@ -58,6 +58,12 @@ function flowOf(text, native = null) {
     const at = name => { assert.ok(nodes.has(name), name + " in " + [...nodes.keys()].join("; ")); return nodes.get(name); };
     const list = (name, origins, crossing) => {
         const marks = api.reached(flow, at(name), origins, crossing);
+        if (!origins) {
+            for (const [other, node] of nodes) {
+                const sources = api.reached(flow, node, true, crossing);
+                assert.equal(api.marked(marks, node), api.marked(sources, at(name)), name + " to " + other);
+            }
+        }
         return [...nodes].filter(([other, node]) => other !== name && api.marked(marks, node)).map(([other]) => other).sort();
     };
     const edges = node => { const found = api.edgesTo(flow, node); return range(api.size(found)).map(i => api.value(found, i)).map(edge => ({ kind: api.kindOf(flow, edge), from: api.beginning(flow, edge) })); };

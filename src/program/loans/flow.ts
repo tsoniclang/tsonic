@@ -58,21 +58,18 @@ export class LoanFlow {
         return move(result);
     }
 
-    // Marks what the marked loans come from, and what comes from them. An edge with a mark in `stops` is not followed.
-    towardsOrigins(marks: mut<Uint32Vector>, stops: Uint32Vector): void { spread(this.backward, marks, stops); }
-    towardsUses(marks: mut<Uint32Vector>, stops: Uint32Vector): void { spread(this.forward, marks, stops); }
-}
-
-function spread(graph: Graph, marks: mut<Uint32Vector>, stops: Uint32Vector): void {
-    let pending = new Uint32Vector(0xffff_ffff);
-    for (let node: uint32 = 0; node < graph.count(); node += 1) if (marks.at(node) !== 0) pending.append(node);
-    while (pending.count() !== 0) {
-        const node = pending.pop();
-        for (let edge = graph.first(node); edge !== 0; edge = graph.next(edge)) {
-            const reached = graph.target(edge);
-            if (marks.at(reached) !== 0 || stops.at(edge - 1) !== 0) continue;
-            marks.replace(reached, 1);
-            pending.append(reached);
+    // Mark the origins of the selected loans without following edges marked in stops.
+    towardsOrigins(marks: mut<Uint32Vector>, stops: Uint32Vector): void {
+        let pending = new Uint32Vector(0xffff_ffff);
+        for (let node: uint32 = 0; node < this.backward.count(); node += 1) if (marks.at(node) !== 0) pending.append(node);
+        while (pending.count() !== 0) {
+            const node = pending.pop();
+            for (let edge = this.backward.first(node); edge !== 0; edge = this.backward.next(edge)) {
+                const reached = this.backward.target(edge);
+                if (marks.at(reached) !== 0 || stops.at(edge - 1) !== 0) continue;
+                marks.replace(reached, 1);
+                pending.append(reached);
+            }
         }
     }
 }

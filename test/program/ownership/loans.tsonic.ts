@@ -106,7 +106,19 @@ export function reached(flow: LoanFlow, node: uint32, origins: boolean, crossing
     marks.replace(node, 1);
     const stops = crossing ? zeros(flow.edgeCount()) : flow.crossings();
     if (origins) flow.towardsOrigins(marks, stops);
-    else flow.towardsUses(marks, stops);
+    else {
+        let uses = new Uint32Vector(flow.nodes.count());
+        uses.append(node);
+        for (let position: uint32 = 0; position < uses.count(); position += 1) {
+            for (let edge = flow.firstFrom(uses.at(position)); edge !== 0; edge = flow.nextFrom(edge)) {
+                if (stops.at(edge - 1) !== 0) continue;
+                const target = flow.edge(edge - 1).to;
+                if (marks.at(target) !== 0) continue;
+                marks.replace(target, 1);
+                uses.append(target);
+            }
+        }
+    }
     return move(marks);
 }
 export function marked(marks: Uint32Vector, node: uint32): boolean { return marks.at(node) !== 0; }
