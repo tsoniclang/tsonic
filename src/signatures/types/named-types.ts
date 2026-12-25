@@ -87,8 +87,14 @@ export class NamedTypes {
         if (application && this.annotations.loans.permits(syntax, node)) {
             const referent = syntax.child(node, 1);
             const type = this.annotations.get(referent);
-            if (type === null || !this.substitutions.requirements().value(types, type, lentPosition, reports, syntax.span(referent))) return null;
-            return type;
+            if (type === null) return null;
+            // A map describes loans carried by the result. Only a loan itself needs a value after substitution.
+            if (target.isOriginContract()) {
+                if (!types.kind(type).same(kindVoid)) return type;
+                reports.report(inputPosition.missing(syntax.span(referent)));
+                return null;
+            }
+            return this.substitutions.requirements().value(types, type, lentPosition, reports, syntax.span(referent)) ? type : null;
         }
         if (target.isQuotedAccess()) return this.quoted(node, target, types, reports);
         if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {

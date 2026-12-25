@@ -47,7 +47,7 @@ const sentences = [
     "ENTRY03", "The application entry cannot take parameters.",
     "ENTRY04", "The application needs a single unambiguous main function.",
     "ENTRY05", "The application entry cannot have type parameters.",
-    "SIG01", "An input needs a value type such as int32 or boolean.",
+    "SIG01", "This position needs a value type such as int32 or boolean. It cannot be void, even through a type argument.",
     "SIG02", "Each union arm must have a value type.",
     "SIG03", "Supply the number of type arguments required by this declaration.",
     "SIG04", "This type cannot be applied as a type constructor.",

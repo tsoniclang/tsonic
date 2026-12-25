@@ -43,6 +43,89 @@
       ]
     },
     {
+      "rule": "an origin map on an open result requires no value when the result becomes void",
+      "cases": [
+        {
+          "name": "conditional-origin-inferred",
+          "library": true,
+          "source": "function visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);}function g(n:int32):void{}export function run():int32{visit(3,g);return 1;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "conditional-origin-explicit",
+          "library": true,
+          "source": "function visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);}function g(n:int32):void{}export function run():int32{visit<void>(3,g);return 1;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "conditional-origin-method",
+          "library": true,
+          "source": "class Visitor { visit<R>(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);} } function g(n:int32):void{}export function run():int32{const v=new Visitor();v.visit(3,g);return 2;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "conditional-origin-owner",
+          "library": true,
+          "source": "class Visitor<R> { visit(n:int32,f:(n:int32)=>R):origins<R,f>{return f(n);} } function g(n:int32):void{}export function run():int32{const v=new Visitor<void>();v.visit(3,g);return 3;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "conditional-origin-two-sources",
+          "library": true,
+          "source": "function visit<P extends ImplicitlyCopyable,R>(p:P,f:(p:P)=>R):origins<R,p | f>{return f(p);}function g(n:int32):void{}export function run():int32{visit(3,g);return 4;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "conditional-origin-async-plain",
+          "library": true,
+          "source": "async function f<R>(op:()=>R):Task<R>{return op();} function g():void{}export async function run():Task<int32>{await f(g);return 5;}",
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        },
+        {
+          "name": "conditional-origin-written-void",
+          "library": true,
+          "source": "function f(n:int32):origins<void,n>{}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 28, "end": 32}]
+        },
+        {
+          "name": "conditional-origin-borrow",
+          "library": true,
+          "source": "function f<R>(a:int32):borrow<R,a>{while(true){}}export function run():void{f<void>(1);}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 78, "end": 82}]
+        },
+        {
+          "name": "conditional-origin-mutable",
+          "library": true,
+          "source": "function f<R>(a:mut<int32>):mut<R,a>{while(true){}}export function run():void{let i=1;f<void>(i);}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 88, "end": 92}]
+        },
+        {
+          "name": "conditional-origin-owner-borrow",
+          "library": true,
+          "source": "class X<R>{f(a:int32):borrow<R,a>{while(true){}}}export function run():void{const x=new X<void>();}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 90, "end": 94}]
+        },
+        {
+          "name": "conditional-origin-value-input",
+          "library": true,
+          "source": "function f<R>(n:int32,op:(n:int32)=>R,x:R):origins<R,op>{return op(n);}function g(n:int32):void{}export function run():void{f<void>(1,g,g(2));}",
+          "refused": [{"code": "SIG01", "at": "void", "start": 126, "end": 130}]
+        },
+        {
+          "name": "conditional-origin-task-with-origins",
+          "library": true,
+          "source": "async function f<R>(op:()=>R):origins<Task<R>,op>{return op();} function g():void{}export async function run():Task<void>{await f(g);}",
+          "refused": [{"code": "ORIGIN01", "at": "origins<Task<R>,op>", "start": 30, "end": 49, "reason": "This type holds nothing that is borrowed. Leave the origins out."}]
+        }
+      ]
+    },
+    {
       "rule": "two eligible roots require a named provider even when a later use chooses a scalar",
       "cases": [
         {

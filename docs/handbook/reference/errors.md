@@ -78,7 +78,7 @@ See [generics](../types/generics.md), [interfaces](../types/interfaces.md) and [
 
 | Code | Meaning |
 | --- | --- |
-| `SIG01` | An input needs a value type such as int32 or boolean. |
+| `SIG01` | This position needs a value type such as int32 or boolean. It cannot be void, even through a type argument. |
 | `SIG02` | Each union arm must have a value type. |
 | `SIG03` | Supply the number of type arguments required by this declaration. |
 | `SIG04` | This type cannot be applied as a type constructor. |
