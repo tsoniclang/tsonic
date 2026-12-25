@@ -86,6 +86,55 @@
           ],
           "roots": [["app", "index"]],
           "accepted": true
+        },
+        {
+          "name": "alias-reexport-normalized-callable",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": [
+                "import { type Shape as Answer, run } from \"./public.js\";",
+                "import { evaluate as local } from \"./geometry/../point.js\";",
+                "import { type Value } from \"./po\\u0069nt.js\";",
+                "function check(value: Answer): Answer { return value; }",
+                "function again(value: Value): Value { return local(value); }",
+                "export function combine(x: int32): int32 {",
+                "  const a: Answer = run(x);",
+                "  const b: Value = again(x);",
+                "  return check(a) + b;",
+                "}",
+                "export function main(): void {}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "public",
+              "logical": "public.ts",
+              "path": "app/public.ts",
+              "text": "export { type Value as Shape, evaluate as run } from \"./point.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export type Value = int32; export function evaluate(x: int32): Value { return x + 1; }"
+            },
+            {
+              "instance": "app",
+              "module": "unused",
+              "logical": "unused.ts",
+              "path": "app/unused.ts",
+              "text": "not in the source closure"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": ["combine"],
+          "calls": [{"call": "combine", "with": [3], "gives": 8}]
         }
       ]
     },
@@ -133,6 +182,32 @@
           ],
           "roots": [["app", "index"]],
           "refused": [{ "code": "ENTRY01", "module": ["app", "earlier"], "at": "main", "start": 16, "end": 20 }]
+        },
+        {
+          "name": "a-forwarded-main-keeps-its-body",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "earlier",
+              "logical": "earlier.ts",
+              "path": "app/earlier.ts",
+              "text": [
+                "function main(): int32 { return 17; }",
+                "export { main as launch };"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": ["export { launch as main } from \"./earlier.js\";"]
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": ["main"],
+          "library": true,
+          "calls": [{"call": "main", "gives": 17}]
         }
       ]
     },
@@ -289,6 +364,38 @@
           "refused": [
             { "code": "BIND03", "module": ["app", "point"], "at": "Native", "start": 61, "end": 67, "related": [{ "at": "Native", "start": 47, "end": 53 }] }
           ]
+        },
+        {
+          "name": "type-cycle-heads-before-run",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": [
+                "import { type Flag } from \"./point\";",
+                "export type Native = int32;",
+                "export function read(b: boolean): int32 {",
+                "  if (b) { const value: Flag = 1; return value; }",
+                "  const value: Flag = 2;",
+                "  return value;",
+                "}",
+                "export function main(): void {}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "import type { Native } from \"./index\"; export type Flag = Native;"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "with": [true], "gives": 1}, {"call": "read", "with": [false], "gives": 2}]
         }
       ]
     }

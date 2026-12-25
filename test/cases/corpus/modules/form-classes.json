@@ -378,6 +378,30 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "accepted": true
+        },
+        {
+          "name": "same-public-class-members",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } }\nexport function run(x: int32): int32 { const a = new A(x); return a.get(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A { private z: int32; n: int32; constructor(n: int32) { this.z = 1; this.n = n; } get(): int32 { return this.n; } }\nexport function run(x: int32): int32 { return x; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },

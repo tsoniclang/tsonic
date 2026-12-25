@@ -150,6 +150,40 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "at": "f", "start": 52, "end": 53, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 52, "end": 53 }] }]
+        },
+        {
+          "name": "interface-whole-run",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export interface I<T> { get(a: T): int32; }",
+                "export type Box = I<int32>;",
+                "class A implements I<int32> { get(a: int32): int32 { return a + 1; } }",
+                "export function run(x: int32): int32 { const a: Box = new A(); return a.get(x); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export interface I<T> { get(a: T): int32; }",
+                "export type Box = I<int32>;",
+                "class A implements I<int32> { get(a: int32): int32 { return a + 1; } }",
+                "export function run(x: int32): int32 { const a: Box = new A(); return a.get(x); }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 6}]
         }
       ]
     },
@@ -224,6 +258,38 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "accepted": true
+        },
+        {
+          "name": "hidden-type-same-name",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "class H { n: int32; constructor(n: int32) { this.n = n; } }",
+                "export function make(n: int32): H { return new H(n); }",
+                "export function run(x: int32): int32 { return make(x).n; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "class H { n: int32; constructor(n: int32) { this.n = n; } }",
+                "export function make(n: int32): H { return new H(n); }",
+                "export function run(x: int32): int32 { return make(x).n; }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["make", "run"],
+          "calls": [{"call": "run", "with": [9], "gives": 9}]
         }
       ]
     },
@@ -412,6 +478,30 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "at": "n", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "constant-same-value",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export const n: int32 = 2 * 3;\nexport function run(x: int32): int32 { return n + x; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export const n: int32 = 6;\nexport function run(x: int32): int32 { return n + x; }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 10}]
         }
       ]
     },
@@ -477,6 +567,40 @@
           ],
           "roots": [["app","p.t.ts"]],
           "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"f","start":86,"end":87,"related":[{"module":["app","p.ts"],"at":"f","start":86,"end":87}]}]
+        },
+        {
+          "name": "typefn-entry-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export interface O { r(): int32; }",
+                "class Pair<A, B> {}",
+                "export function f<F extends typefn<[Copyable & O, _]>>(x: int32): int32 { return x + 1; }",
+                "export function run(x: int32): int32 { return f<Pair>(x); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export interface O { r(): int32; }",
+                "class Pair<A, B> {}",
+                "export function f<F extends typefn<[O & Copyable, _]>>(x: int32): int32 { return x + 1; }",
+                "export function run(x: int32): int32 { return f<Pair>(x); }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 8}]
         }
       ]
     }

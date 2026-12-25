@@ -18,7 +18,8 @@
             }
           ],
           "roots": [["app", "u.ts"]],
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "form-of-an-imported-module",
@@ -225,6 +226,37 @@
               "related": [{ "module": ["app", "p.ts"], "at": "Int", "start": 18, "end": 21 }]
             }
           ]
+        },
+        {
+          "name": "pass-on-same-declaration",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "import { S } from \"./s\";\nexport { S };\nexport function run(x: int32): int32 { const s = new S(x); return s.get(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export { S } from \"./s\";\nexport function run(x: int32): int32 { return x; }"
+            },
+            {
+              "instance": "app",
+              "module": "s.ts",
+              "logical": "s.ts",
+              "path": "src/s.ts",
+              "text": "export class S { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6], "gives": 6}]
         }
       ]
     }

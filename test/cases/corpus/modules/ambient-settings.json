@@ -121,7 +121,8 @@
           ],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
           "ambient": { "app": ["g", "h"] },
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 2}]
         },
         {
           "name": "same-declaration",
@@ -352,6 +353,30 @@
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]],
           "ambient": { "app": ["g"] },
           "refused": [{ "code": "LINK03", "module": ["lib", "g"], "at": "now", "start": 9, "end": 12 }]
+        },
+        {
+          "name": "an-unexported-map-does-not-hide-the-language-map",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export function run(): int32 {",
+                "    let m = new Map<string, int32>();",
+                "    m.set(\"eight\", 8);",
+                "    return m.get(\"eight\") ?? 0;",
+                "}"
+              ]
+            },
+            {"instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts", "text": "class Map { constructor() {} }"}
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "ambient": {"app": ["g"]},
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
         }
       ]
     }

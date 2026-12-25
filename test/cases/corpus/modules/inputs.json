@@ -251,6 +251,23 @@
           ],
           "roots": [["ab", "c"]],
           "refused": [{ "code": "SYN01", "at": "/*", "start": 0, "end": 2 }]
+        },
+        {
+          "name": "canonical-root-composite-run",
+          "library": true,
+          "modules": [
+            {
+              "instance": "a",
+              "module": "bc",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function run(x: int32): int32 { return x + 1; }"
+            },
+            {"instance": "ab", "module": "c", "logical": "entry.ts", "path": "src/entry.ts", "text": "/*"}
+          ],
+          "roots": [["a", "bc"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}]
         }
       ]
     },
@@ -385,6 +402,17 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "decode-a-valid-replacement-character",
+          "library": true,
+          "source": [
+            "// �",
+            "export function run(): string { return \"�\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "�"}],
+          "cuts": ["bytes", "nodes"]
         }
       ]
     },
@@ -411,6 +439,16 @@
             }
           ],
           "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "a.ts" }
+        },
+        {
+          "name": "nonbmp-comment-run",
+          "library": true,
+          "source": [
+            "// 🪶\r",
+            "export function run(x: int32): int32 { return x + 1; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}]
         }
       ]
     },
@@ -432,6 +470,17 @@
           "name": "outcomes-do-not-expose-partial-3",
           "source": "",
           "refused": [{ "code": "ENTRY01", "at": "", "start": 0, "end": 0 }]
+        },
+        {
+          "name": "a-complete-result-at-the-smallest-work-limit",
+          "library": true,
+          "source": [
+            "function twice(n: int32): int32 { return 2 * n; }",
+            "export function run(): int32 { return twice(21); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 42}],
+          "cuts": ["work"]
         }
       ]
     }

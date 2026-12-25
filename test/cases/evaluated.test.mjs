@@ -316,7 +316,7 @@ const left = [
         "code/reached:skip-in-a-builder",
         "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
-    ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars"]],
+    ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars", "modules/modules:a-forwarded-main-keeps-its-body"]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
     ["The power of a float comes from the platform.", ["numbers/power:types", "numbers/power:float"]],
 ];

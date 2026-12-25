@@ -516,6 +516,29 @@
           "roots": [["app", "index"]],
           "maps": [["app", "lib", ["app", "none"]]],
           "invalid": { "code": "IN08", "field": "mappings", "instance": "app", "module": "none" }
+        },
+        {
+          "name": "logical-inventory-specifier-run",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { evaluate } from \"./point.ts\"; export function run(x: int32): int32 { return evaluate(x); }"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export function evaluate(x: int32): int32 { return x + 2; }"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 6}]
         }
       ]
     }

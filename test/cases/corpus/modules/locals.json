@@ -188,6 +188,16 @@
           "name": "declaration-storage-no-inhabitants-not-2",
           "source": "function stop():never{return stop();}function f():int32{let slot=stop();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "the-initializer-does-not-continue",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"stopped\"); }",
+            "export function run(): int32 { let slot = stop(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "stopped"}]
         }
       ]
     },
@@ -242,6 +252,22 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "inner-block-outer-later-values",
+          "library": true,
+          "source": [
+            "export function pick(b: boolean): int32 {",
+            "  if (b) {",
+            "    const x: int32 = 1;",
+            "    return x;",
+            "  }",
+            "  const x: int32 = 2;",
+            "  return x;",
+            "}"
+          ],
+          "accepted": ["pick"],
+          "calls": [{"call": "pick", "with": [true], "gives": 1}, {"call": "pick", "with": [false], "gives": 2}]
         }
       ]
     }

@@ -357,7 +357,8 @@
           ],
           "roots": [["app","p.t.ts"]],
           "library": true,
-          "accepted": ["f"]
+          "accepted": ["f"],
+          "calls": [{"call": "f", "gives": 1}]
         },
         {
           "name": "one-form-names-them",

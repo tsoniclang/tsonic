@@ -25,6 +25,31 @@
           "maps": [["app", "types", ["app", "point"]]],
           "cuts": ["nodes", "work"],
           "accepted": true
+        },
+        {
+          "name": "lower-limits-two-modules-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { Flag } from \"types\"; export function yes(): Flag { return true; }"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export type Flag = boolean;"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "maps": [["app", "types", ["app", "point"]]],
+          "cuts": ["nodes", "work"],
+          "accepted": ["yes"],
+          "calls": [{"call": "yes", "gives": true}]
         }
       ]
     },
@@ -86,6 +111,36 @@
           ],
           "roots": [["app", "index"]],
           "accepted": true
+        },
+        {
+          "name": "export-lookup-overload-forward-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { pick } from \"./barrel\"; function select(): () => boolean { return pick; } export function run(): boolean { return select()(); }"
+            },
+            {
+              "instance": "app",
+              "module": "barrel",
+              "logical": "barrel.ts",
+              "path": "app/barrel.ts",
+              "text": "export { pick } from \"./point\";"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export function pick(): boolean { return true; }function pick(text: string): string { return text; }"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
@@ -112,6 +167,33 @@
           ],
           "roots": [["app", "index"]],
           "accepted": true
+        },
+        {
+          "name": "type-value-local-forwarding-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": [
+                "import { Flag, type Flag as JustType } from \"./point.js\";",
+                "function checked(value: JustType): Flag { return value; }",
+                "export function run(value: boolean): boolean { return Flag() && checked(value); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "type Flag = boolean; function Flag(): boolean { return true; } function Flag(value: string): string { return value; } export { Flag };"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}]
         }
       ]
     },
@@ -165,6 +247,43 @@
           "refused": [
             { "code": "LINK04", "module": ["app", "4096"], "at": "main", "start": 9, "end": 13, "related": [{ "at": "main", "start": 9, "end": 13 }] }
           ]
+        },
+        {
+          "name": "thousands-forwarding-modules-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": [
+                "import { run as distant } from \"./1\";",
+                "export function run(value: int32): int32 { return distant(value); }"
+              ]
+            },
+            {
+              "repeat": {
+                "instance": "app",
+                "module": "{i+1}",
+                "logical": "{i+1}.ts",
+                "path": "app/{i+1}.ts",
+                "text": "export { run } from \"./{i+2}\";"
+              },
+              "times": 4095
+            },
+            {
+              "instance": "app",
+              "module": "4096",
+              "logical": "4096.ts",
+              "path": "app/4096.ts",
+              "text": "export function run(value: int32): int32 { return value; }"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "limits": {"modules": 1000000},
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 5}]
         }
       ]
     },
@@ -256,6 +375,36 @@
           ],
           "maps": [["app", "library", ["library", "index"]]],
           "refused": [{ "code": "LINK07", "at": "\"library/hidden\"", "start": 19, "end": 35 }]
+        },
+        {
+          "name": "mapped-package-module-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": "import { visible } from \"library\"; export function run(value: int32): int32 { return visible(value); }"
+            },
+            {
+              "instance": "library",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "library/index.ts",
+              "text": "export function visible(value: int32): int32 { return value; }"
+            },
+            {
+              "instance": "library",
+              "module": "hidden",
+              "logical": "hidden.ts",
+              "path": "library/hidden.ts",
+              "text": "export function hidden(): void {}"
+            }
+          ],
+          "maps": [["app", "library", ["library", "index"]]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 4}]
         }
       ]
     }

@@ -30,7 +30,8 @@
           "library": true,
           "accepted": [
             "run"
-          ]
+          ],
+          "calls": [{"call": "run", "gives": 21}]
         },
         {
           "name": "three-endings",

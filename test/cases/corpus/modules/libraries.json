@@ -73,7 +73,8 @@
           ],
           "roots": [["beta", "common"], ["alpha", "common"], ["alpha", "empty"]],
           "library": true,
-          "accepted": ["main", "main"]
+          "accepted": ["main", "main"],
+          "calls": [{"call": "main", "gives": "ok"}]
         }
       ]
     },
@@ -122,7 +123,8 @@
           ],
           "roots": [["alpha", "common"], ["beta", "common"]],
           "library": true,
-          "accepted": ["same", "same"]
+          "accepted": ["same", "same"],
+          "calls": [{"call": "same", "with": [true], "gives": true}]
         }
       ]
     },
@@ -302,6 +304,23 @@
           ],
           "roots": [["alpha", "common"]],
           "accepted": true
+        },
+        {
+          "name": "library-empty-repeated-roots-valid",
+          "library": true,
+          "modules": [
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function run(): int32 { return 7; }"
+            },
+            {"instance": "beta", "module": "common", "logical": "entry.ts", "path": "src/entry.ts", "text": ""}
+          ],
+          "roots": [["alpha", "common"], ["beta", "common"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -353,6 +372,30 @@
           "library": true,
           "limits": { "diagnostics": 1 },
           "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
+        },
+        {
+          "name": "library-shared-node-order-result",
+          "library": true,
+          "modules": [
+            {
+              "instance": "beta",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): int32 { return 7; }"
+            },
+            {
+              "instance": "alpha",
+              "module": "common",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "export function main(): int32 { return 7; }"
+            }
+          ],
+          "roots": [["beta", "common"], ["alpha", "common"]],
+          "accepted": ["main", "main"],
+          "cuts": ["nodes", "work"],
+          "calls": [{"call": "main", "gives": 7}]
         }
       ]
     },

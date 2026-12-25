@@ -10,6 +10,13 @@
             "type Done = void; type main = boolean;export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "forward-alias-labels-return-text",
+          "library": true,
+          "source": ["export type Label = Text; export function echo(value: string): Label { return value; } type Text = string;"],
+          "accepted": ["echo"],
+          "calls": [{"call": "echo", "with": ["ok"], "gives": "ok"}]
         }
       ]
     },
@@ -65,6 +72,13 @@
           "name": "alias-does-not-confer-intrinsic-10",
           "source": "type Bad = string export function main(): void {}",
           "refused": [{ "code": "SYN03", "at": "export", "start": 18, "end": 24 }]
+        },
+        {
+          "name": "alias-int32-name-is-boolean",
+          "library": true,
+          "source": ["type int32 = boolean; export function check(value: boolean): int32 { return value; }"],
+          "accepted": ["check"],
+          "calls": [{"call": "check", "with": [true], "gives": true}]
         }
       ]
     },
@@ -118,6 +132,18 @@
           "source": "type A = string; /*",
           "cuts": ["nodes"],
           "refused": [{ "code": "SYN01", "at": "/*", "start": 17, "end": 19 }]
+        },
+        {
+          "name": "alias-chain-thousands-return",
+          "library": true,
+          "source": {
+            "parts": [
+              {"repeat": "type T{i} = T{i+1};", "times": 4096},
+              "type T4096 = boolean; export function check(value: boolean): T0 { return value; }"
+            ]
+          },
+          "accepted": ["check"],
+          "calls": [{"call": "check", "with": [true], "gives": true}]
         }
       ]
     }

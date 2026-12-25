@@ -145,7 +145,8 @@
           ],
           "maps": [["app", "g", ["lib", "g"]]],
           "ambient": { "app": ["g"] },
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
         },
         {
           "name": "nothing-used",
@@ -356,7 +357,8 @@
           ],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
           "ambient": { "app": ["g"] },
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": "a"}]
         },
         {
           "name": "import-of-the-same",

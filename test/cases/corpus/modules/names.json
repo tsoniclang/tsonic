@@ -22,6 +22,13 @@
           "refused": [
             { "code": "BIND01", "at": "main", "start": 53, "end": 57, "related": [{ "at": "ma\\u0069n", "start": 16, "end": 25 }] }
           ]
+        },
+        {
+          "name": "decoded-escaped-export-run",
+          "library": true,
+          "source": ["export function r\\u0075n(x: int32): int32 { return x + 2; }"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 7}]
         }
       ]
     },
@@ -54,6 +61,21 @@
             "export function main(): void {}"
           ],
           "refused": [{ "code": "SYN05", "at": "\\u0069f", "start": 9, "end": 16, "spelling": "if" }]
+        },
+        {
+          "name": "unicode-identities-without-normalization",
+          "library": true,
+          "source": [
+            "export function 𐐀(x: int32): int32 { return x + 1; }",
+            "export function \\u00E9(x: int32): int32 { return x + 2; }",
+            "export function é(x: int32): int32 { return x + 3; }"
+          ],
+          "accepted": ["𐐀", "é", "é"],
+          "calls": [
+            {"call": "𐐀", "with": [1], "gives": 2},
+            {"call": "é", "with": [1], "gives": 3},
+            {"call": "é", "with": [1], "gives": 4}
+          ]
         }
       ]
     },

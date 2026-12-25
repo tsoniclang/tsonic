@@ -35,7 +35,8 @@
             "export function run(n: int32): int32 { return both(n) + new Node().n; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}]
         },
         {
           "name": "index-and-operators",
@@ -166,7 +167,8 @@
             "export function run(n: int32): boolean { return int32(n); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": true}]
         },
         {
           "name": "a-type-hides-only-the-type",
@@ -280,7 +282,8 @@
             { "instance": "app", "module": "last", "logical": "last.ts", "path": "src/last.ts", "text": "export function copy(): int32 { return 7; }" }
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         },
         {
           "name": "passed-on-at-an-entry",

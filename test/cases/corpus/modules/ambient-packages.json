@@ -110,7 +110,8 @@
           ],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]],
           "ambient": { "app": ["g"] },
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
         },
         {
           "name": "import-from-a-list-without-a-path",
@@ -370,7 +371,8 @@
           ],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]],
           "ambient": { "lib": ["h"] },
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 1}]
         },
         {
           "name": "list-of-the-library-only",

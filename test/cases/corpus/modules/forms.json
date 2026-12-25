@@ -11,7 +11,8 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function f(): int32 { return 1; }" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 2}]
         },
         {
           "name": "declared-function",
@@ -212,7 +213,8 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "f", "gives": 2}]
         },
         {
           "name": "nested-braces",
@@ -437,6 +439,38 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "at": "f", "start": 53, "end": 54, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "overload-set-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export function f(a: int32): int32 { return a + 1; }",
+                "export function f(a: string): string { return a; }",
+                "export function run(): int32 { return f(\"abc\") === \"abc\" ? f(3) : 0; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export function f(a: string): string { return a; }",
+                "export function f(a: int32): int32 { return a + 1; }",
+                "export function run(): int32 { return f(\"abc\") === \"abc\" ? f(3) : 0; }"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["f", "f", "run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     },
