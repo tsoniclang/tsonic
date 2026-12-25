@@ -1,11 +1,9 @@
-import { Id } from "../../base/identity/id.js";
 import { commonUnits, orderAt } from "../../base/text/text-order.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { toInside, toOutside } from "../../base/text/units.js";
 import type { Join } from "../../core/operations/build.js";
-import { BuiltInTarget, type Call } from "../../core/operations/call.js";
+import type { BuiltInTarget, Call } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
-import { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { domainInt32, domainUInt8, domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
@@ -14,29 +12,24 @@ import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../../pl
 import { SourceText, unitWidth, width8 } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../../types/domains/domains.js";
-import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
+import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
-    builtUpper, builtWidth, familyText } from "../../types/builtins/operations.js";
+    builtUpper, builtWidth } from "../../types/builtins/operations.js";
 import { type Fault, faultForeign, faultOrder, faultSeparator } from "../../types/domains/operators.js";
-import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
-import { isUnion, valueOf, zeroOf } from "../state/constants.js";
+import { isUnion, zeroOf } from "../state/constants.js";
 import { numberIn, numberText } from "./digits.js";
 import { before, lowerText, upperText } from "./letters.js";
-import { give, present, Spot, take, elementAt, lentConstant, inputOf, resultOf } from "../state/location.js";
+import { give, present, takeFlat, takeLoan, elementAt, inputOf, resultOf } from "../state/location.js";
 import { countAt, location } from "./lists.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { Cell, ConstantPlace, plainCell, PositionValue, TextValue, type Value, placeOf, type Location } from "../state/value.js";
+import { Cell, plainCell, PositionValue, TextValue, type Value, type Location } from "../state/value.js";
 
-// Whether the call is an operation that this file has.
-export function ofText(call: Call): boolean {
-    const target = call.target;
-    return is<BuiltInTarget>(target) && target.operation.family.same(familyText);
-}
-
+// Slice checks order and the text of both positions. Search and trim also stop at character boundaries.
 function part(text: string, start: uint32, end: uint32): string {
     const result = sliceUnits(text, start, end);
     if (result === null) throw new Error("A position inside of a character");
@@ -44,24 +37,30 @@ function part(text: string, start: uint32, end: uint32): string {
 }
 
 // Characters with the property White_Space.
-function blank(scalar: uint32 | null): boolean {
-    if (scalar === null) return false;
+function blank(scalar: uint32): boolean {
     return (scalar >= 9 && scalar <= 13) || scalar === 0x20 || scalar === 0x85 || scalar === 0xa0 || scalar === 0x1680
         || (scalar >= 0x2000 && scalar <= 0x200a) || scalar === 0x2028 || scalar === 0x2029 || scalar === 0x202f
         || scalar === 0x205f || scalar === 0x3000;
+}
+
+// The ends move by whole characters. An index strictly between them always gives a character.
+function spaceAt(text: string, offset: uint32): uint32 {
+    const scalar = scalarAt(text, offset);
+    if (scalar === null) throw new Error("No character begins here");
+    return blank(scalar) ? unitWidth(scalar) : 0;
 }
 
 function trimmed(text: string): string {
     let start: uint32 = 0;
     let end = unitLength(text);
     while (start < end) {
-        const scalar = scalarAt(text, start);
-        if (scalar === null || !blank(scalar)) break;
-        start += unitWidth(scalar);
+        const width = spaceAt(text, start);
+        if (width === 0) break;
+        start += width;
     }
     while (end > start) {
         const last = before(text, end);
-        if (!blank(scalarAt(text, last))) break;
+        if (spaceAt(text, last) === 0) break;
         end = last;
     }
     return part(text, start, end);
@@ -126,48 +125,32 @@ function decoded(bytes: Uint32Vector): string | null {
 function numberOf(value: uint32, domain: NumericDomain): Scalar { return Scalar.number(domain, new NumericBits(0, value)); }
 
 // Reads the inputs of one operation and writes its result.
-class TextCall {
+export class TextCall {
     private readonly code: borrow<Verified, code>;
     private readonly call: Call;
-    private readonly operation: BuiltIn;
+    private readonly target: BuiltInTarget;
 
     constructor(code: Verified, call: Call, target: BuiltInTarget) {
         this.code = code;
         this.call = call;
-        this.operation = target.operation;
+        this.target = target;
     }
 
-    // The value of an input, or what it refers to. Null if the account does not have enough.
-    private value(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): Value | null {
-        const taken = inputOf(this.code, this.call, position);
-        const cell = take(machine, source, account, this.code, taken);
-        if (cell === null) return null;
-        const value = placeOf(cell.value);
-        if (!is<Id<Slot>>(taken) || value === null) return cell.value;
-        const known = present(machine, source, new Spot(value, cell.arm), this.code.body.rows.slots.at(taken).type);
-        if (known !== null) return known.value;
-        if (!is<ConstantPlace>(value)) throw new Error("Expected a constant");
-        const made = valueOf(source, machine.memory, account, value.constant);
-        return made === null ? null : made.value;
-    }
-
-    // The operation pays for the units that it looks at, not for taking the text.
-    private text(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): string | null {
-        const value = this.value(machine, source, account, position);
-        if (value === null) return null;
+    // These are the three flat input types of the checked text operations.
+    private text(machine: mut<Machine>, source: Source, position: uint32): string {
+        const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, position));
         if (!is<TextValue>(value)) throw new Error("Expected a text");
         return value.text;
     }
 
-    private place(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): PositionValue | null {
-        const value = this.value(machine, source, account, position);
-        if (value === null) return null;
+    private place(machine: mut<Machine>, source: Source, position: uint32): PositionValue {
+        const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, position));
         if (!is<PositionValue>(value)) throw new Error("Expected a position");
         return value;
     }
 
-    private number(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): uint32 {
-        const value = this.value(machine, source, account, position);
+    private number(machine: mut<Machine>, source: Source, position: uint32): uint32 {
+        const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, position));
         if (!is<Scalar>(value)) throw new Error("Expected a number");
         return value.bits.low;
     }
@@ -176,6 +159,7 @@ class TextCall {
     private give(machine: mut<Machine>, source: Source, value: Value | null): null {
         const slot = resultOf(this.call);
         const type = this.code.body.rows.slots.at(slot).type;
+        // Only operations with an optional result pass null.
         let cell = value === null ? zeroOf(source.types(), type) : plainCell(value);
         if (cell === null) throw new Error("Expected a type with null");
         if (value !== null && isUnion(source.types(), type)) cell = new Cell(value, this.present(source, type));
@@ -216,14 +200,13 @@ class TextCall {
     // The list or the slice that is the first input.
     private elements(machine: mut<Machine>, source: Source, account: mut<Account>): Location | null {
         const taken = inputOf(this.code, this.call, 0);
-        const cell = lentConstant(taken, readPassing) ?? take(machine, source, account, this.code, taken);
-        if (cell === null) return null;
-        const place = location(cell);
+        const place = location(takeLoan(machine, this.code, taken));
         return account.takeSteps(countAt(machine, source, place)) ? place : null;
     }
 
     private element(machine: Machine, source: Source, place: Location, position: uint32, kind: Kind): Value {
         const type = source.types().existingPrimitive(kind);
+        // fromBytes reads bytes and join reads texts. Neither element needs an object.
         const cell = present(machine, source, elementAt(machine, source, place, position, type), type);
         if (cell === null || cell.value === null) throw new Error("Expected a value without parts");
         return cell.value;
@@ -236,6 +219,7 @@ class TextCall {
         let bytes = new Uint32Vector(0xffff_ffff);
         for (let position: uint32 = 0; position < count; position += 1) {
             const value = this.element(machine, source, list, position, kindUInt8);
+            // fromBytes takes only a slice of uint8.
             if (!is<Scalar>(value)) throw new Error("Expected a byte");
             bytes.append(value.bits.low);
         }
@@ -260,8 +244,7 @@ class TextCall {
     }
 
     private replaceAll(machine: mut<Machine>, source: Source, account: mut<Account>, text: string, searched: string): Fault | null {
-        const by = this.text(machine, source, account, 2);
-        if (by === null) return null;
+        const by = this.text(machine, source, 2);
         const size = unitLength(searched);
         if (size === 0) return faultSeparator;
         let output = createText();
@@ -280,12 +263,13 @@ class TextCall {
 
     private together(machine: mut<Machine>, source: Source, account: mut<Account>): null {
         const list = this.elements(machine, source, account);
-        const separator = this.text(machine, source, account, 1);
-        if (list === null || separator === null) return null;
+        const separator = this.text(machine, source, 1);
+        if (list === null) return null;
         const count = countAt(machine, source, list);
         let output = createText();
         for (let position: uint32 = 0; position < count; position += 1) {
             const value = this.element(machine, source, list, position, kindString);
+            // join is defined only on lists of text.
             if (!is<TextValue>(value)) throw new Error("Expected a text");
             const between = position === 0 ? "" : separator;
             if (!account.takeText(unitLength(between) + unitLength(value.text))) return null;
@@ -296,10 +280,8 @@ class TextCall {
     }
 
     private slice(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): Fault | null {
-        const from = this.place(machine, source, account, 1);
-        if (from === null) return null;
-        const to = this.call.inputs.count === 3 ? this.place(machine, source, account, 2) : new PositionValue(text, unitLength(text));
-        if (to === null) return null;
+        const from = this.place(machine, source, 1);
+        const to = this.call.inputs.count === 3 ? this.place(machine, source, 2) : new PositionValue(text, unitLength(text));
         if (from.text !== text || to.text !== text) return faultForeign;
         return to.offset < from.offset ? faultOrder : this.words(machine, source, account, part(text, from.offset, to.offset));
     }
@@ -322,8 +304,7 @@ class TextCall {
     private find(machine: mut<Machine>, source: Source, account: mut<Account>, text: string, searched: string): Fault | null {
         let start: uint32 = 0;
         if (this.call.inputs.count === 3) {
-            const from = this.place(machine, source, account, 2);
-            if (from === null) return null;
+            const from = this.place(machine, source, 2);
             if (from.text !== text) return faultForeign;
             start = from.offset;
         }
@@ -332,9 +313,8 @@ class TextCall {
 
     // Operations with two texts.
     private both(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): Fault | null {
-        const operation = this.operation;
-        const other = this.text(machine, source, account, 1);
-        if (other === null) return null;
+        const operation = this.target.operation;
+        const other = this.text(machine, source, 1);
         const size = unitLength(text);
         const length = unitLength(other);
         if (operation.same(builtFind)) return this.find(machine, source, account, text, other);
@@ -356,9 +336,8 @@ class TextCall {
     }
 
     private position(machine: mut<Machine>, source: Source, account: mut<Account>): null {
-        const operation = this.operation;
-        const place = this.place(machine, source, account, 0);
-        if (place === null) return null;
+        const operation = this.target.operation;
+        const place = this.place(machine, source, 0);
         const text = place.text;
         const scalar = scalarAt(text, place.offset);
         if (operation.same(builtCode)) {
@@ -366,17 +345,15 @@ class TextCall {
         }
         if (operation.same(builtNext)) return this.at(machine, source, text, scalar === null ? null : place.offset + unitWidth(scalar));
         if (operation.same(builtPrevious)) return this.at(machine, source, text, place.offset === 0 ? null : before(text, place.offset));
-        const other = this.text(machine, source, account, 1);
-        if (other === null) return null;
+        const other = this.text(machine, source, 1);
         const common = this.common(account, text, place.offset, other);
         if (common === null) return null;
         return this.at(machine, source, text, common === unitLength(other) ? place.offset + common : null);
     }
 
     private numbered(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): null {
-        const target = this.call.target;
-        if (!is<BuiltInTarget>(target)) throw new Error("Expected an operation");
-        const domain = numeric(source.types().kind(target.type));
+        // Only a numeric type has parse. The target carries that type.
+        const domain = numeric(source.types().kind(this.target.type));
         if (domain === null) throw new Error("Expected a number type");
         const units = unitLength(text);
         // The digits are read one by one as numbers of any size.
@@ -387,7 +364,7 @@ class TextCall {
 
     // Operations that go through the whole text.
     private through(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): null {
-        const operation = this.operation;
+        const operation = this.target.operation;
         if (operation.same(builtToBytes)) return this.bytes(machine, source, account, text);
         if (operation.same(builtParse)) return this.numbered(machine, source, account, text);
         if (!account.takeRead(unitLength(text))) return null;
@@ -396,12 +373,13 @@ class TextCall {
         if (operation.same(builtTrim)) return this.words(machine, source, account, trimmed(text));
         if (operation.same(builtUpper)) return this.words(machine, source, account, upperText(text));
         if (operation.same(builtLower)) return this.words(machine, source, account, lowerText(text));
+        // run selects exactly the operations above for a scan of one text.
         throw new Error("Unknown operation of a text");
     }
 
     // Operations that look at one place of the text.
     private single(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): Fault | null {
-        const operation = this.operation;
+        const operation = this.target.operation;
         const size = unitLength(text);
         if (operation.same(builtIsEmpty)) return this.give(machine, source, truth(size === 0));
         if (operation.same(builtUnits)) return this.count(machine, source, size);
@@ -409,35 +387,37 @@ class TextCall {
         if (operation.same(builtEnd)) return this.at(machine, source, text, size);
         if (operation.same(builtSlice)) return this.slice(machine, source, account, text);
         if (operation.same(builtOffset16)) {
-            const place = this.place(machine, source, account, 1);
-            if (place === null) return null;
+            const place = this.place(machine, source, 1);
             if (place.text !== text) return faultForeign;
             const outside = toOutside(text, place.offset);
             if (!account.takeRead(outside.read)) return null;
+            // at16 rejects an offset inside a character. Every other position was made on a boundary.
             if (outside.offset === null) throw new Error("No character begins here");
             return this.count(machine, source, outside.offset);
         }
-        const number = this.number(machine, source, account, 1);
+        const number = this.number(machine, source, 1);
         if (operation.same(builtCodeAt)) {
+            // A lowered text loop tests the end before this read and advances by the width of each character.
             const scalar = scalarAt(text, number);
             if (scalar === null) throw new Error("No character begins here");
             return this.count(machine, source, scalar);
         }
+        // Of the single-position operations only codeAt and at16 take an integer.
         if (!operation.same(builtAt16)) throw new Error("Unknown operation of a text");
         const inside = toInside(text, number);
         return account.takeRead(inside.read) ? this.at(machine, source, text, inside.offset) : null;
     }
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
-        const operation = this.operation;
+        const operation = this.target.operation;
         if (operation.same(builtJoin)) return this.together(machine, source, account);
         if (operation.same(builtFromBytes)) return this.fromBytes(machine, source, account);
         if (operation.same(builtWidth)) {
-            const scalar = this.number(machine, source, account, 0);
+            const scalar = this.number(machine, source, 0);
             return this.count(machine, source, unitWidth(scalar));
         }
         if (operation.same(builtFromCode)) {
-            const scalar = this.number(machine, source, account, 0);
+            const scalar = this.number(machine, source, 0);
             if (!character(scalar)) return this.give(machine, source, null);
             let output = createText();
             appendScalar(output, scalar);
@@ -446,8 +426,7 @@ class TextCall {
         if (operation.same(builtAfter) || operation.same(builtNext) || operation.same(builtPrevious) || operation.same(builtCode)) {
             return this.position(machine, source, account);
         }
-        const text = this.text(machine, source, account, 0);
-        if (text === null) return null;
+        const text = this.text(machine, source, 0);
         const pair = operation.same(builtSplit) || operation.same(builtReplaceAll) || operation.same(builtFind) || operation.same(builtFindLast) || operation.same(builtContains)
             || operation.same(builtStartsWith) || operation.same(builtEndsWith) || operation.same(builtCompare);
         if (pair) return this.both(machine, source, account, text);
@@ -455,13 +434,6 @@ class TextCall {
             || operation.same(builtLower) || operation.same(builtToBytes) || operation.same(builtParse);
         return all ? this.through(machine, source, account, text) : this.single(machine, source, account, text);
     }
-}
-
-// The operation is complete afterwards, or it has failed.
-export function answer(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, call: Call): Fault | null {
-    const target = call.target;
-    if (!is<BuiltInTarget>(target)) throw new Error("Expected an operation of a text");
-    return new TextCall(code, call, target).run(machine, source, account);
 }
 
 // What `${x}` gives for the value.
@@ -473,7 +445,8 @@ export function scalarText(value: Scalar): string {
     return holds ? "true" : "false";
 }
 
-function shown(value: Value | null): string {
+// A template part is a text, number or truth value.
+function shown(value: Value): string {
     if (is<TextValue>(value)) return value.text;
     if (!is<Scalar>(value)) throw new Error("Expected a text, a number or a truth value");
     return scalarText(value);
@@ -483,9 +456,7 @@ export function join(machine: mut<Machine>, source: Source, account: mut<Account
     let output = createText();
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
         const taken: Taken = code.body.rows.taken.at(code.body.rows.pool.at(operation.parts, position));
-        const cell = take(machine, source, account, code, taken);
-        if (cell === null) return null;
-        const text = shown(cell.value);
+        const text = shown(takeFlat(machine, source, code, taken));
         if (!account.takeText(unitLength(text))) return null;
         appendText(output, text);
     }

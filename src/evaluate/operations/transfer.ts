@@ -1,30 +1,17 @@
 import { Id } from "../../base/identity/id.js";
 import { FieldStep, type Place, type PlaceId, type Step, stepType } from "../../core/storage/place.js";
-import { BuiltInTarget, type Call } from "../../core/operations/call.js";
+import type { Call } from "../../core/operations/call.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move, type Write } from "../../core/operations/transfer.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Account } from "../state/account.js";
-import { copyOf, isUnion, valueOf } from "../state/constants.js";
-import { give, inputOf, lentConstant, owned, present, put, resolve, resultOf, Spot, take } from "../state/location.js";
+import { isUnion } from "../state/constants.js";
+import { copyAt, give, inputOf, lentConstant, owned, present, put, resolve, resultOf, Spot, take, takeLoan } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { Cell, CellPlace, ConstantPlace, emptied, placeOf, ShownValue } from "../state/value.js";
-
-// An independent value of what the place holds. Null if the account does not have enough.
-function copied(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    id: PlaceId): Cell | null {
-    const type = code.body.rows.places.at(id).type;
-    const spot = resolve(machine, source, code, id);
-    const known = present(machine, source, spot, type);
-    if (known !== null) return copyOf(machine.memory, account, known);
-    const location = spot.location;
-    if (!is<ConstantPlace>(location)) throw new Error("Expected a constant");
-    const made = valueOf(source, machine.memory, account, location.constant);
-    return made === null || spot.arm === null ? made : new Cell(made.value, spot.arm);
-}
+import { Cell, CellPlace, emptied, placeOf, ShownValue } from "../state/value.js";
 
 function lent(machine: Machine, source: Source, code: Verified, id: PlaceId): Cell {
     const spot = resolve(machine, source, code, id);
@@ -58,7 +45,9 @@ export function transfer(machine: mut<Machine>, source: Source, account: mut<Acc
         const cell = moved(machine, source, account, code, operation.place);
         if (cell !== null) give(machine, operation.result, cell);
     } else {
-        const cell = copied(machine, source, account, code, operation.place);
+        const place = operation.place;
+        const spot = resolve(machine, source, code, place);
+        const cell = copyAt(machine, source, account, spot, code.body.rows.places.at(place).type);
         if (cell !== null) give(machine, operation.result, cell);
     }
 }
@@ -102,17 +91,11 @@ function fitting(source: Source, type: TypeId, before: Cell, cell: Cell): Cell {
     return isUnion(source.types(), type) ? cell : new Cell(cell.value, before.arm);
 }
 
-// Whether the call puts a value into a place and gives back the old one.
-export function ofPlace(call: Call): boolean {
-    const target = call.target;
-    return is<BuiltInTarget>(target) && target.operation.replaces();
-}
-
 // It has the cost of a `Move` and a `Write`.
 export function replace(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, call: Call): void {
-    const loan = take(machine, source, account, code, inputOf(code, call, 0));
+    const loan = takeLoan(machine, code, inputOf(code, call, 0));
     const cell = take(machine, source, account, code, inputOf(code, call, 1));
-    if (loan === null || cell === null || !account.takeSteps(1)) return;
+    if (cell === null || !account.takeSteps(1)) return;
     const place = placeOf(loan.value);
     if (place === null) throw new Error("Expected a loan");
     const spot = new Spot(place, null);

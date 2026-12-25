@@ -10,7 +10,7 @@ import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "./account.js";
-import { armOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
+import { armOf, copyOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { Cell, CellPlace, ConstantPlace, emptyCell, EntryValue, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
@@ -254,6 +254,16 @@ export function present(machine: Machine, source: Source, spot: Spot, type: Type
     return value === null ? null : seen(source.types(), type, spot, new Cell(value, arm));
 }
 
+// Only a constant that needs objects has no cell. Both it and a copy can run out of space.
+export function copyAt(machine: mut<Machine>, source: Source, account: mut<Account>, spot: Spot, type: TypeId): Cell | null {
+    const known = present(machine, source, spot, type);
+    if (known !== null) return copyOf(machine.memory, account, known);
+    const location = spot.location;
+    if (!is<ConstantPlace>(location)) throw new Error("Expected a constant");
+    const made = valueOf(source, machine.memory, account, location.constant);
+    return made === null || spot.arm === null ? made : new Cell(made.value, spot.arm);
+}
+
 // A value that an operation reads and does not take.
 export function valueAt(machine: Machine, source: Source, code: Verified, operand: Operand): Value {
     let cell: Cell | null = null;
@@ -278,12 +288,38 @@ export function lentConstant(taken: Taken, content: PassingMode): Cell | null {
     return plainCell(new ConstantPlace(taken));
 }
 
-// Takes an input. A slot is empty afterwards. Null if the account does not have enough.
+// Only a constant with parts can require an allocation when taken.
 export function take(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     taken: Taken): Cell | null {
-    if (!is<Id<Slot>>(taken)) return valueOf(source, machine.memory, account, taken);
+    return is<Id<Slot>>(taken) ? takeSlot(machine, code, taken) : valueOf(source, machine.memory, account, taken);
+}
+
+// A loan in a slot, or a loan of a constant without making any objects.
+export function takeLoan(machine: mut<Machine>, code: Verified, taken: Taken): Cell {
+    return is<Id<Slot>>(taken) ? takeSlot(machine, code, taken) : plainCell(new ConstantPlace(taken));
+}
+
+// Numbers, keys, text, positions and entries have no parts. A loan to one reads its place.
+export function takeFlat(machine: mut<Machine>, source: Source, code: Verified, taken: Taken): Value {
+    let value: Value | null = null;
+    if (is<Id<Slot>>(taken)) {
+        const cell = takeSlot(machine, code, taken);
+        const place = placeOf(cell.value);
+        if (place === null) value = cell.value;
+        else {
+            const known = present(machine, source, new Spot(place, cell.arm), code.body.rows.slots.at(taken).type);
+            if (known !== null) value = known.value;
+        }
+    } else value = flat(source.value(taken));
+    // A verified operand here cannot be a constant that needs objects, or an empty slot.
+    if (value === null) throw new Error("Expected a value without parts");
+    return value;
+}
+
+function takeSlot(machine: mut<Machine>, code: Verified, taken: SlotId): Cell {
     const place = slotPlace(machine, code, taken);
     const cell = machine.memory.read(place.object, place.position);
+    // Lowering gives each taken slot a single use. A second take is a defect in the body.
     if (cell.value === null) throw new Error("The input was taken before");
     machine.memory.write(place.object, place.position, emptyCell);
     return cell;

@@ -1,64 +1,44 @@
-import { BuiltInTarget, type Call } from "../../core/operations/call.js";
+import type { BuiltInTarget, Call } from "../../core/operations/call.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
-import { hasEntries, insideAt } from "../../types/domains/domains.js";
-import { passing } from "../../types/relations/keys.js";
+import { insideAt } from "../../types/domains/domains.js";
 import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude, builtMap,
-    builtPut, builtReplace, builtReserve, builtSet, builtTake, familyMap } from "../../types/builtins/operations.js";
+    builtPut, builtReplace, builtReserve, builtSet, builtTake } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { Discarding, Draining, Installing, Shrinking } from "../state/activity.js";
-import { copyOf, isUnion, zeroOf } from "../state/constants.js";
+import { isUnion, zeroOf } from "../state/constants.js";
 import { location, objectAt } from "./lists.js";
-import { give, lentConstant, present, Spot, take, inputOf, resultOf } from "../state/location.js";
+import { copyAt, give, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { Cell, CellPlace, emptyCell, EntryValue, type ObjectId, plainCell, placeOf, type Value } from "../state/value.js";
-
-// Whether the call is an operation of a map, a set or an entry.
-export function ofMap(source: Source, call: Call): boolean {
-    const target = call.target;
-    if (!is<BuiltInTarget>(target)) return false;
-    return target.operation.family.same(familyMap) || hasEntries(source.types().kind(target.type));
-}
+import { Cell, CellPlace, emptyCell, EntryValue, type ObjectId, plainCell, type Value } from "../state/value.js";
 
 // One operation of a map or a set. It is complete afterwards, except if values have to be released first.
-class MapCall {
+export class MapCall {
+    private readonly id: OperationId;
     private readonly code: borrow<Verified, code>;
     private readonly call: Call;
     private readonly operation: BuiltIn;
     private readonly type: TypeId;
 
-    constructor(code: Verified, call: Call) {
-        const target = call.target;
-        if (!is<BuiltInTarget>(target)) throw new Error("Expected an operation of a map");
+    constructor(code: Verified, call: Call, target: BuiltInTarget, id: OperationId) {
+        this.id = id;
         this.code = code;
         this.call = call;
         this.operation = target.operation;
         this.type = target.type;
     }
 
-    // Null if the account does not have enough.
-    private input(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): Cell | null {
-        const taken = inputOf(this.code, this.call, position);
-        return take(machine, source, account, this.code, taken);
-    }
-
     private result(machine: mut<Machine>, value: Value): void { give(machine, resultOf(this.call), plainCell(value)); }
 
-    // The key of the second input, which can be a loan.
-    private key(machine: mut<Machine>, source: Source, account: mut<Account>): Value | null {
-        const taken = inputOf(this.code, this.call, 1);
-        const mode = passing(source.types(), this.operation, this.type, 1);
-        const given = lentConstant(taken, mode) ?? take(machine, source, account, this.code, taken);
-        if (given === null) return null;
-        const place = placeOf(given.value);
-        if (place === null) return given.value;
-        const cell = present(machine, source, new Spot(place, given.arm), source.types().argument(this.type, 0));
-        return cell === null ? null : cell.value;
+    // A text key can be lent. All key types have a value without parts.
+    private key(machine: mut<Machine>, source: Source): Value {
+        return takeFlat(machine, source, this.code, inputOf(this.code, this.call, 1));
     }
 
     // The value inside, or `null`, as the result has it.
@@ -69,21 +49,21 @@ class MapCall {
             give(machine, slot, isUnion(source.types(), inside) ? cell : new Cell(cell.value, inside));
             return;
         }
+        // The result types of get, replace and remove all include null.
         const nothing = zeroOf(source.types(), this.code.body.rows.slots.at(slot).type);
         if (nothing === null) throw new Error("Expected a type with null");
         give(machine, slot, nothing);
     }
 
     private get(machine: mut<Machine>, source: Source, account: mut<Account>, map: ObjectId): void {
-        const key = this.key(machine, source, account);
-        if (key === null) return;
+        const key = this.key(machine, source);
         const at = machine.memory.entries.find(map, key);
         if (at === null) {
             this.optional(machine, source, null);
             return;
         }
-        const known = present(machine, source, new Spot(new CellPlace(map, at), null), source.types().argument(this.type, 1));
-        const copy = known === null ? null : copyOf(machine.memory, account, known);
+        const spot = new Spot(new CellPlace(map, at), null);
+        const copy = copyAt(machine, source, account, spot, source.types().argument(this.type, 1));
         if (copy !== null) this.optional(machine, source, copy);
     }
 
@@ -98,9 +78,9 @@ class MapCall {
 
     // False if the operation goes on with the release of the old value.
     private put(machine: mut<Machine>, source: Source, account: mut<Account>, map: ObjectId): boolean {
-        const key = this.key(machine, source, account);
-        const value = this.input(machine, source, account, 2);
-        if (key === null || value === null) return true;
+        const key = this.key(machine, source);
+        const value = take(machine, source, account, this.code, inputOf(this.code, this.call, 2));
+        if (value === null) return true;
         const at = machine.memory.entries.find(map, key);
         const replacing = this.operation.same(builtReplace);
         if (at === null) {
@@ -115,17 +95,14 @@ class MapCall {
             machine.memory.write(map, at, value);
             return true;
         }
-        const operation = machine.current;
-        if (operation === null) throw new Error("No operation is open");
-        machine.push(new Draining(null, new Installing(operation, place, value), null));
+        machine.push(new Draining(null, new Installing(this.id, place, value), null));
         machine.push(new Discarding(place, source.types().argument(this.type, 1), 0));
         return false;
     }
 
     // Takes the entry out. Its place stays empty.
-    private take(machine: mut<Machine>, source: Source, account: mut<Account>, map: ObjectId): void {
-        const key = this.key(machine, source, account);
-        if (key === null) return;
+    private take(machine: mut<Machine>, source: Source, map: ObjectId): void {
+        const key = this.key(machine, source);
         const at = machine.memory.entries.find(map, key);
         const cell = at === null ? null : machine.memory.read(map, at);
         if (at !== null) {
@@ -139,8 +116,7 @@ class MapCall {
     }
 
     private include(machine: mut<Machine>, source: Source, account: mut<Account>, set: ObjectId): void {
-        const key = this.key(machine, source, account);
-        if (key === null) return;
+        const key = this.key(machine, source);
         const fresh = machine.memory.entries.find(set, key) === null;
         if (fresh) this.append(machine, account, set, key, plainCell(truth(true)));
         this.result(machine, truth(fresh));
@@ -148,9 +124,9 @@ class MapCall {
 
     // No key can be found any more. The values follow, the last one first.
     private clear(machine: mut<Machine>, source: Source, account: mut<Account>, map: ObjectId): void {
-        const operation = machine.current;
         const at = insideAt(source.types().kind(this.type));
-        if (operation === null || at === null) throw new Error("No operation is open");
+        // The loop directs clear here only for a map or set. Both have a stored element type.
+        if (at === null) throw new Error("Expected a map or set");
         const keys = machine.memory.keysOf(map);
         for (let left = machine.memory.count(keys); left > 0; left -= 1) {
             if (!account.takeSteps(1)) return;
@@ -158,7 +134,7 @@ class MapCall {
             if (key !== null) machine.memory.entries.remove(map, key);
         }
         const inside = source.types().argument(this.type, at);
-        machine.push(new Draining(null, new Shrinking(operation, map, inside, 0), null));
+        machine.push(new Draining(null, new Shrinking(this.id, map, inside, 0), null));
     }
 
     // The first entry from this position on.
@@ -172,9 +148,9 @@ class MapCall {
         this.result(machine, new EntryValue(position < count ? position : null));
     }
 
-    private entry(machine: mut<Machine>, source: Source, account: mut<Account>, input: uint32): uint32 | null {
-        const cell = this.input(machine, source, account, input);
-        const value = cell === null ? null : cell.value;
+    private entry(machine: mut<Machine>, source: Source, input: uint32): uint32 | null {
+        // Lowering passes the entry of the same iteration to found and following.
+        const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, input));
         if (!is<EntryValue>(value)) throw new Error("Expected an entry");
         return value.position;
     }
@@ -189,33 +165,33 @@ class MapCall {
             return true;
         }
         if (operation.same(builtFound)) {
-            const entry = this.entry(machine, source, account, 0);
+            const entry = this.entry(machine, source, 0);
             this.result(machine, truth(entry !== null));
             return true;
         }
-        const receiver = this.input(machine, source, account, 0);
-        if (receiver === null) return true;
+        const receiver = takeLoan(machine, this.code, inputOf(this.code, this.call, 0));
         const map = objectAt(machine, location(receiver));
         if (operation.same(builtCount)) {
             const count = machine.memory.entries.count(map);
             this.result(machine, Scalar.number(domainUInt32, new NumericBits(0, count)));
         } else if (operation.same(builtGet)) this.get(machine, source, account, map);
         else if (operation.same(builtPut) || operation.same(builtReplace)) return this.put(machine, source, account, map);
-        else if (operation.same(builtTake) || operation.same(builtExclude)) this.take(machine, source, account, map);
+        else if (operation.same(builtTake) || operation.same(builtExclude)) this.take(machine, source, map);
         else if (operation.same(builtInclude)) this.include(machine, source, account, map);
         else if (operation.same(builtFirst)) this.walk(machine, account, map, 0);
         else if (operation.same(builtFollowing)) {
-            const entry = this.entry(machine, source, account, 1);
+            const entry = this.entry(machine, source, 1);
+            // The loop runs following only on the arm where found was true.
             if (entry === null) throw new Error("Expected an entry");
             this.walk(machine, account, map, entry + 1);
         } else if (operation.same(builtClear)) {
             this.clear(machine, source, account, map);
             return false;
-        } else if (!operation.same(builtReserve)) throw new Error("Unknown operation of a map");
+        } else {
+            // Reserve evaluates its count, but the interpreter charges when entries are added.
+            if (!operation.same(builtReserve)) throw new Error("Unknown operation of a map");
+            takeFlat(machine, source, this.code, inputOf(this.code, this.call, 1));
+        }
         return true;
     }
-}
-
-export function enter(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, call: Call): void {
-    if (new MapCall(code, call).run(machine, source, account)) machine.advance(source);
 }

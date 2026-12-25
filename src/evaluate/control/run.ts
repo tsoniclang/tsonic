@@ -1,7 +1,7 @@
 import { CaptureSlot } from "../../core/storage/slot.js";
 import type { Id } from "../../base/identity/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
-import { Call } from "../../core/operations/call.js";
+import { BuiltInTarget, Call } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
@@ -12,6 +12,8 @@ import type { Operand, Place } from "../../core/storage/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/transfer.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { Error, is, type mut } from "../../platform/core.js";
+import { familyList, familyMap, familyText } from "../../types/builtins/operations.js";
+import { hasEntries } from "../../types/domains/domains.js";
 import { type Fault, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
 import { Captures, Discarding, Draining, Elements, Replacing, Steps } from "../state/activity.js";
@@ -20,16 +22,16 @@ import { call, neededByCall, request } from "./call.js";
 import { compute } from "../operations/compute.js";
 import { control, ended, fail, through } from "./control.js";
 import { codeOf } from "../state/frame.js";
-import { change, ofList } from "../operations/lists.js";
-import { answer, ofText } from "../operations/texts.js";
+import { ListCall } from "../operations/lists.js";
+import { TextCall } from "../operations/texts.js";
 import { otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
-import { enter, ofMap } from "../operations/maps.js";
+import { MapCall } from "../operations/maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "../state/outcome.js";
 import { capture, discard, element, release } from "./release.js";
 import { divide } from "../operations/parts.js";
 import type { Source } from "../state/source.js";
-import { ofPlace, replace, store, transfer } from "../operations/transfer.js";
+import { replace, store, transfer } from "../operations/transfer.js";
 
 // Only the operand of a request can stand behind a test that did not run. Everywhere else such a value is an error of the compiler.
 function behindTest(machine: Machine, source: Source): boolean { return machine.depth() === 1 && source.operand(); }
@@ -119,23 +121,27 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
     if (missing !== null) return missing;
     if (!account.takeSteps(1)) return null;
     if (is<Call>(operation)) {
-        if (ofText(operation)) {
-            const fault = answer(machine, source, account, code, operation);
+        const target = operation.target;
+        if (!is<BuiltInTarget>(target)) return call(machine, source, account, code, operation);
+        const family = target.operation.family;
+        if (family.same(familyText)) {
+            const fault = new TextCall(code, operation, target).run(machine, source, account);
             if (fault === null) machine.advance(source);
             else fail(machine, source, account, id, fault);
             return null;
         }
-        if (ofMap(source, operation)) {
-            enter(machine, source, account, code, operation);
+        // Maps and sets share count, clear and reserve with lists. Replacing a place works on every type.
+        if (family.same(familyMap) || (family.same(familyList) && hasEntries(source.types().kind(target.type)))) {
+            if (new MapCall(code, operation, target, id).run(machine, source, account)) machine.advance(source);
             return null;
         }
-        if (ofPlace(operation)) {
+        if (target.operation.replaces()) {
             replace(machine, source, account, code, operation);
             machine.advance(source);
             return null;
         }
-        if (!ofList(operation)) return call(machine, source, account, code, operation);
-        const fault = change(machine, source, account, code, operation);
+        if (!family.same(familyList)) return call(machine, source, account, code, operation);
+        const fault = new ListCall(source, code, operation, target, id).run(machine, source, account);
         if (fault !== null) fail(machine, source, account, id, fault);
         return null;
     }

@@ -1,37 +1,32 @@
 import { Id } from "../../base/identity/id.js";
-import { BuiltInTarget, type Call } from "../../core/operations/call.js";
-import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize,
-    familyList } from "../../types/builtins/operations.js";
+import type { BuiltInTarget, Call } from "../../core/operations/call.js";
+import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize } from "../../types/builtins/operations.js";
 import { AggregateConstant, FilledConstant } from "../../core/storage/constant.js";
-import type { Slot } from "../../core/storage/slot.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { type Fault, faultBounds, faultOrder } from "../../types/domains/operators.js";
-import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { Discarding, Draining, Shrinking } from "../state/activity.js";
-import { copyOf, isUnion, valueOf, zeroOf } from "../state/constants.js";
-import { elementAt, give, owned, present, put, Spot, take, lentConstant, inputOf, resultOf } from "../state/location.js";
+import { isUnion, zeroOf } from "../state/constants.js";
+import { copyAt, elementAt, give, owned, put, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
 import { CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, placeOf, SlicePlace,
     Cell } from "../state/value.js";
 
-// Whether the call is an operation of a list.
-export function ofList(call: Call): boolean {
-    const target = call.target;
-    return is<BuiltInTarget>(target) && target.operation.family.same(familyList);
-}
-
+// Each receiver here has a loan mode in the checked signature, including a borrowed list constant.
 export function location(cell: Cell): Location {
     const place = placeOf(cell.value);
     if (place === null) throw new Error("Expected a loan");
     return place;
 }
 
+// A growing collection lives in an object. Slices and constants are read separately by countAt.
 export function objectAt(machine: Machine, place: Location): ObjectId {
     const value = is<CellPlace>(place) ? machine.memory.read(place.object, place.position).value : null;
     if (!is<Id<ObjectMark>>(value)) throw new Error("Expected a list");
@@ -45,25 +40,23 @@ export function countAt(machine: Machine, source: Source, place: Location): uint
         const object = objectAt(machine, place);
         return machine.memory.count(object);
     }
+    // An arm step selects the payload before this access. A constant with a count is a filled array or an aggregate of elements.
     const constant = source.value(place.constant);
     if (is<FilledConstant>(constant)) return source.types().size(source.types().extent(constant.type)) ?? 0;
     if (!is<AggregateConstant>(constant)) throw new Error("Expected a constant list");
-    if (!isUnion(source.types(), constant.type)) return constant.components.count;
-    const payload = source.value(source.component(constant.components, 0));
-    if (!is<AggregateConstant>(payload)) throw new Error("Expected a constant list");
-    return payload.components.count;
+    return constant.components.count;
 }
 
 // One operation of a list. It is complete afterwards, except if elements have to be released first.
-class ListCall {
+export class ListCall {
+    private readonly id: OperationId;
     private readonly code: borrow<Verified, code>;
     private readonly call: Call;
     private readonly operation: BuiltIn;
     private readonly element: TypeId;
 
-    constructor(source: Source, code: Verified, call: Call) {
-        const target = call.target;
-        if (!is<BuiltInTarget>(target)) throw new Error("Expected an operation of a list");
+    constructor(source: Source, code: Verified, call: Call, target: BuiltInTarget, id: OperationId) {
+        this.id = id;
         this.code = code;
         this.call = call;
         this.operation = target.operation;
@@ -76,17 +69,9 @@ class ListCall {
         return take(machine, source, account, this.code, taken);
     }
 
-    // What the first input refers to.
-    private receiver(machine: mut<Machine>, source: Source, account: mut<Account>): Location | null {
-        const taken = inputOf(this.code, this.call, 0);
-        const cell = lentConstant(taken, readPassing) ?? take(machine, source, account, this.code, taken);
-        return cell === null ? null : location(cell);
-    }
-
-    private number(machine: mut<Machine>, source: Source, account: mut<Account>, input: uint32): uint32 | null {
-        const cell = this.input(machine, source, account, input);
-        if (cell === null) return null;
-        const value = cell.value;
+    private number(machine: mut<Machine>, source: Source, input: uint32): uint32 {
+        // List indices, lengths and spare counts have the type uint32.
+        const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, input));
         if (!is<Scalar>(value)) throw new Error("Expected a number");
         return value.bits.low;
     }
@@ -102,8 +87,9 @@ class ListCall {
 
     // The elements of another list, or copies of those in a part.
     private append(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
-        const room = this.number(machine, source, account, 1);
-        const given = room === null ? null : this.input(machine, source, account, 2);
+        // The extra room is a hint for allocation. Its argument is consumed before the source.
+        this.number(machine, source, 1);
+        const given = this.input(machine, source, account, 2);
         if (given === null) return;
         const taken = this.operation.same(builtAppendOwned) ? given.value : null;
         const place = taken === null ? location(given) : null;
@@ -116,7 +102,7 @@ class ListCall {
             if (is<Id<ObjectMark>>(taken)) cell = machine.memory.read(taken, position);
             else if (place !== null) {
                 const spot = elementAt(machine, source, place, position, this.element);
-                cell = this.copied(machine, source, account, spot);
+                cell = copyAt(machine, source, account, spot, this.element);
             }
             if (cell === null) return;
             machine.memory.push(list, cell);
@@ -125,9 +111,9 @@ class ListCall {
 
     // The position was checked before.
     private insert(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
-        const position = this.number(machine, source, account, 1);
+        const position = this.number(machine, source, 1);
         const value = this.input(machine, source, account, 2);
-        if (position === null || value === null) return;
+        if (value === null) return;
         const count = machine.memory.count(list);
         if (account.takeSteps(count - position) && account.takeElements(1)) machine.memory.insert(list, position, value);
     }
@@ -138,6 +124,7 @@ class ListCall {
         const slot = resultOf(this.call);
         if (count === 0) {
             const type = this.code.body.rows.slots.at(slot).type;
+            // The result of pop always includes null, also for a union element.
             const nothing = zeroOf(source.types(), type);
             if (nothing === null) throw new Error("Expected a type with null");
             give(machine, slot, nothing);
@@ -149,8 +136,7 @@ class ListCall {
 
     private remove(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): Fault | null {
         const count = machine.memory.count(list);
-        const position = this.number(machine, source, account, 1);
-        if (position === null) return null;
+        const position = this.number(machine, source, 1);
         if (position >= count) return faultBounds;
         if (!account.takeSteps(count - position)) return null;
         const cell = machine.memory.remove(list, position);
@@ -159,13 +145,12 @@ class ListCall {
     }
 
     // A loan of a part. The end is checked first.
-    private part(machine: mut<Machine>, source: Source, account: mut<Account>, place: Location): Fault | null {
+    private part(machine: mut<Machine>, source: Source, place: Location): Fault | null {
         const count = countAt(machine, source, place);
         const written = this.call.inputs.count;
         const none: uint32 = 0;
-        const start = written < 2 ? none : this.number(machine, source, account, 1);
-        const end = written < 3 ? count : this.number(machine, source, account, 2);
-        if (start === null || end === null) return null;
+        const start = written < 2 ? none : this.number(machine, source, 1);
+        const end = written < 3 ? count : this.number(machine, source, 2);
         if (end > count || (written === 2 && start > count)) return faultBounds;
         if (end < start) return faultOrder;
         const whole = is<SlicePlace>(place) ? place.whole : place;
@@ -176,9 +161,8 @@ class ListCall {
 
     // Two elements change places. Both positions are checked before.
     private exchange(machine: mut<Machine>, source: Source, account: mut<Account>, place: Location): Fault | null {
-        const first = this.number(machine, source, account, 1);
-        const second = this.number(machine, source, account, 2);
-        if (first === null || second === null) return null;
+        const first = this.number(machine, source, 1);
+        const second = this.number(machine, source, 2);
         const count = countAt(machine, source, place);
         if (first >= count || second >= count) return faultBounds;
         // As much as one step more for the second element.
@@ -194,36 +178,22 @@ class ListCall {
 
     // The elements from `left` on are released, the last one first.
     private shrink(machine: mut<Machine>, list: ObjectId, left: uint32): void {
-        const operation = machine.current;
-        if (operation === null) throw new Error("No operation is open");
-        machine.push(new Draining(null, new Shrinking(operation, list, this.element, left), null));
-    }
-
-    // One more copy of the value, or null.
-    private copied(machine: mut<Machine>, source: Source, account: mut<Account>, spot: Spot): Cell | null {
-        const known = present(machine, source, spot, this.element);
-        if (known !== null) return copyOf(machine.memory, account, known);
-        const place = spot.location;
-        if (!is<ConstantPlace>(place)) throw new Error("Expected a constant");
-        const made = valueOf(source, machine.memory, account, place.constant);
-        return made === null || spot.arm === null ? made : new Cell(made.value, spot.arm);
+        machine.push(new Draining(null, new Shrinking(this.id, list, this.element, left), null));
     }
 
     // False if the operation goes on with releases.
     private resize(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): boolean {
-        const count = this.number(machine, source, account, 1);
-        if (count === null) return true;
+        const count = this.number(machine, source, 1);
         if (count < machine.memory.count(list)) {
             this.shrink(machine, list, count);
             return false;
         }
         const taken = inputOf(this.code, this.call, 2);
-        const loan = is<Id<Slot>>(taken) ? take(machine, source, account, this.code, taken) : plainCell(new ConstantPlace(taken));
-        if (loan === null) return true;
+        const loan = takeLoan(machine, this.code, taken);
         const spot = new Spot(location(loan), loan.arm);
         while (machine.memory.count(list) < count) {
             if (!account.takeSteps(1) || !account.takeElements(1)) return true;
-            const cell = this.copied(machine, source, account, spot);
+            const cell = copyAt(machine, source, account, spot, this.element);
             if (cell === null) return true;
             machine.memory.push(list, cell);
         }
@@ -232,10 +202,9 @@ class ListCall {
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
         const operation = this.operation;
-        const place = this.receiver(machine, source, account);
-        if (place === null) return null;
+        const place = location(takeLoan(machine, this.code, inputOf(this.code, this.call, 0)));
         if (operation.effect.lends) {
-            const fault = this.part(machine, source, account, place);
+            const fault = this.part(machine, source, place);
             if (fault === null) machine.advance(source);
             return fault;
         }
@@ -262,14 +231,14 @@ class ListCall {
             return null;
         } else if (operation.same(builtResize)) {
             if (!this.resize(machine, source, account, list)) return null;
-        } else if (!operation.same(builtReserve)) throw new Error("Unknown operation of a list");
+        } else {
+            // Reserve evaluates its count, but the interpreter charges only for live elements.
+            if (!operation.same(builtReserve)) throw new Error("Unknown operation of a list");
+            this.number(machine, source, 1);
+        }
         if (fault === null) machine.advance(source);
         return fault;
     }
-}
-
-export function change(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, call: Call): Fault | null {
-    return new ListCall(source, code, call).run(machine, source, account);
 }
 
 // Releases one more element. False if there is none.
