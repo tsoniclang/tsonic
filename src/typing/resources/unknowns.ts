@@ -26,7 +26,7 @@ export function numberNamed(context: mut<Context>, callee: NodeId, list: NodeId 
     const syntax = context.bindings.syntax();
     const argument = onlyArgument(syntax, callee, list, reports);
     if (argument === null) return null;
-    const type = argumentAt(context, argument, reports);
+    const type = argumentAt(context, argument, callee, reports);
     if (type === null || context.headers.types().kind(type).numeric()) return type;
     const site = context.bindings.syntax().span(argument);
     reports.report(Finding.plain(issueRESOURCE01, site, context.bindings.syntax().span(callee)));

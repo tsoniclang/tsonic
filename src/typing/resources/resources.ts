@@ -28,7 +28,7 @@ import { unknownName } from "../places/missing.js";
 import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
     shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
     shapeSlice, shapeKey, shapePattern, shapeMatch, shapeMatches, shapeRewriter } from "../rows/offers.js";
-import { resolve } from "../inputs/static.js";
+import { writtenType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
 import { inside } from "../values/slices.js";
@@ -236,9 +236,8 @@ class Subject implements ImplicitlyCopyable {
 }
 
 // The type of values that is written here.
-export function argumentAt(context: mut<Context>, argument: NodeId, reports: mut<Reports>): TypeId | null {
-    if (!resolve(context, argument, reports)) return null;
-    const inside = context.headers.typeAt(argument);
+export function argumentAt(context: mut<Context>, argument: NodeId, head: NodeId, reports: mut<Reports>): TypeId | null {
+    const inside = writtenType(context, argument, head, null, reports);
     if (inside === null) return null;
     if (!context.headers.types().kind(inside).same(kindVoid)) return inside;
     reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(argument), null));
@@ -304,7 +303,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         let actuals = new IdList<TypeRow>();
         for (let position: uint32 = 1; position <= value.arity(); position += 1) {
             const argument = context.bindings.syntax().child(target, position);
-            const inside = argumentAt(context, argument, reports);
+            const inside = argumentAt(context, argument, context.bindings.syntax().child(target, 0), reports);
             if (inside === null) return null;
             if (position === 1 && !isKey(context.headers.types().kind(inside))) {
                 const syntax = context.bindings.syntax();
@@ -322,7 +321,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const operation = creation(value);
         if (operation === null) throw new Error("Expected a resource with a constructor");
         const argument = context.bindings.syntax().child(target, 1);
-        const inside = argumentAt(context, argument, reports);
+        const inside = argumentAt(context, argument, context.bindings.syntax().child(target, 0), reports);
         if (inside === null) return null;
         const syntax = context.bindings.syntax();
         const kind = context.headers.types().kind(inside);
