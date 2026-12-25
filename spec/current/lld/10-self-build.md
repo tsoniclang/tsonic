@@ -76,7 +76,9 @@ A page teaches one feature. It starts with the simplest use, describes the compl
 
 ### Examples
 
-A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The checker uses these forms:
+A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The same example runs on both targets unless a fence names one with `target="js"` or `target="mojo"`. Put the JavaScript form first. A project can have shared source and different files or commands for the two targets. For each target, select the shared fences and those naming that target, then check the project as a unit. Every fence of a checked example belongs to at least one complete project. Unrecognized targets and incomplete projects fail the check. Keep the expected answer with the example.
+
+The checker uses these forms:
 
 | Example | Check |
 | --- | --- |
@@ -84,15 +86,19 @@ A TypeScript fence starts with `ts` and attributes in braces. An attribute value
 | `{file="total.ts" call="total()" throws="No prices"}` | Build and run the call. It must throw with exactly this message. |
 | `{file="total.ts" result="compiles"}` | The compiler accepts the package. |
 | `{file="total.ts" refused="LOCAL01"}` | The compiler refuses it with the listed codes in order, separated by spaces. The following `errors` block shows the source lines and actual messages. |
-| `{file="main.ts" prints="Tea\nCoffee\n"}` | Select this file as the application entry, build, then run with Node in the package folder. Require exit status zero and exactly this standard output, including the final line feed. Each `\n` represents one line feed. |
+| `{file="main.ts" prints="Tea\nCoffee\n"}` | Select this file as the application entry, build and run the program in the package folder. Require exit status zero and exactly this standard output, including the final line feed. Each `\n` represents one line feed. |
 | `{file="main.ts" entry="main" refused="ENTRY02"}` | Select this file as the application entry for a refusal or a `result="compiles"` check. Without an explicit entry these checks use a library. |
 | `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
 
 In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
 
-For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js` and `json` blocks with the same project have paths relative to the package folder. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
+For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js`, `mojo` and `json` blocks with the same project have paths relative to the package folder. Mark a JavaScript file or `package.json` for JavaScript and a Mojo file for Mojo. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
-`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Every page shows its own files, including those of packages it supplies for a command example. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the driver in the Mojo target. Each run reports the number of examples checked, the number for the other target alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. Both runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
+
+An example sees only the libraries it imports, from `TSONIC_NODE_JS` and `TSONIC_GLOBALS_JS` or `TSONIC_NODE_MOJO` and `TSONIC_GLOBALS_MOJO`, and `TSONIC_JSON` on either target. The defaults are the sibling folders `node-js`, `globals-js`, `node-mojo`, `globals-mojo` and `libs/json`. Report a missing library by name. No downloaded code is needed.
+
+Each JavaScript call runs in a new process. For Mojo, put the calls of a page in one application, with a folder per project. A generated caller checks the same values and failures in the order written. If a group fails, run each of its projects separately to locate the error. Entries, refusal checks and command projects stay separate.
 
 ### Coverage
 
