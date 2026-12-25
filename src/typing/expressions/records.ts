@@ -379,7 +379,7 @@ class Content {
         if (expected === null && this.names.names.count() === 0) {
             const syntax = context.bindings.syntax();
             const spread = fieldAt(syntax, task.node, task.data, 0);
-            reports.report(Finding.hinted(issuePATTERN01, syntax.span(spread), null, "A record needs at least one public field."));
+            reports.report(Finding.difference(issuePATTERN01, syntax.span(spread), null, "At least one public field", "No public fields"));
             return null;
         }
         if (expected === null) return context.headers.editTypes().record(this.fields, reports, site);
