@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { programs, small } from "../../escapes/conditions.mjs";
-import { writes } from "../../escapes/writes.mjs";
+import { programs, small } from "../../escapes/unions/conditions.mjs";
+import { writes } from "../../escapes/unions/writes.mjs";
 import { prepare, runSet } from "./run.mjs";
 
 // Each program tries every assignment of the variables in its condition.

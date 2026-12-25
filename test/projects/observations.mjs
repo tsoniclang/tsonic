@@ -1,4 +1,4 @@
-import { compare, compareCalls } from "../cases/compare.mjs";
+import { compare, compareCalls } from "../cases/comparison/compare.mjs";
 import { caseProject } from "./cases.mjs";
 
 // Two compilers can make the same mistake. Check the current result against the case as well.

@@ -1,13 +1,13 @@
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { catalog, chosen, read } from "./catalog.mjs";
-import { formOf } from "../cases/forms.mjs";
+import { formOf } from "../cases/comparison/forms.mjs";
 import { entryFor, listedHere } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { released } from "./released.mjs";
-import { costTable, counts, growthTable, stageTable } from "./report.mjs";
+import { costTable, counts, growthTable, stageTable } from "./execution/report.mjs";
 import { shapeNames, shapeSize } from "./shapes.mjs";
-import { results } from "./workers.mjs";
+import { results } from "./execution/workers.mjs";
 
 const usage = `Usage: node test/projects/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
        node test/projects/run.mjs time CURRENT [NAME ...]

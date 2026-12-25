@@ -1,9 +1,9 @@
 // What the test of a target does with the shared cases.
 import assert from "node:assert/strict";
-import { compareCalls } from "./compare.mjs";
+import { compareCalls } from "./comparison/compare.mjs";
 import { build } from "./current.mjs";
 import { callAll } from "./emitted.mjs";
-import { found } from "./judge.mjs";
+import { found } from "./comparison/judge.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
 export async function calledCases() {

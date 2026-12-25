@@ -1,28 +1,28 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { least, programs as bodies } from "./bodies.mjs";
-import { programs as conditions, small } from "./conditions.mjs";
+import { least, programs as bodies } from "./unions/bodies.mjs";
+import { programs as conditions, small } from "./unions/conditions.mjs";
 import { programs as described } from "./described.mjs";
 import { programs as functionHolders } from "./function-holders.mjs";
 import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
-import { judge } from "./judge.mjs";
-import { programs as knownArms } from "./known-arms.mjs";
+import { judge } from "./unions/judge.mjs";
+import { programs as knownArms } from "./unions/known-arms.mjs";
 import { programs as led } from "./led.mjs";
-import { withLibrary } from "./library.mjs";
+import { withLibrary } from "./threads/library.mjs";
 import { programs as noOwner } from "./no-owner.mjs";
-import { programs as shapes } from "./open-shapes.mjs";
+import { programs as shapes } from "./open/shapes.mjs";
 import { programs as numberBounds, random } from "./number-bounds.mjs";
-import { programs as openTypes } from "./open-types.mjs";
-import { programs as openWays } from "./open-ways.mjs";
+import { programs as openTypes } from "./open/types.mjs";
+import { programs as openWays } from "./open/ways.mjs";
 import { programs as results } from "./results.mjs";
 import { agree, check, compare, cover, decide, outcome, repeat } from "./outcomes.mjs";
-import { programs as threadBodies } from "./thread-bodies.mjs";
-import { programs as threads } from "./threads.mjs";
+import { programs as threadBodies } from "./threads/bodies.mjs";
+import { programs as threads } from "./threads/transfer.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
 import { programs as waysOut } from "./ways-out.mjs";
-import { writes } from "./writes.mjs";
+import { writes } from "./unions/writes.mjs";
 
 const alone = source => ({ source, library: true });
 

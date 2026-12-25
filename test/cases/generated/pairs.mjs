@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { programs as led } from "../../escapes/led.mjs";
-import { programs as shapes } from "../../escapes/open-shapes.mjs";
-import { programs as ways } from "../../escapes/open-ways.mjs";
+import { programs as shapes } from "../../escapes/open/shapes.mjs";
+import { programs as ways } from "../../escapes/open/ways.mjs";
 import { programs as results } from "../../escapes/results.mjs";
-import { modelled } from "../../escapes/model.mjs";
+import { modelled } from "../../escapes/unions/model.mjs";
 import { prepare, runSet } from "./run.mjs";
 
 export function groups({ every, from }) {

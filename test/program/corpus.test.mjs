@@ -7,7 +7,7 @@ import { compileClient } from "./build.mjs";
 const range = count => Array.from({ length: count }, (_, i) => i);
 
 test("every program of the corpus has a text for each instance and answers about its loans", async () => {
-    const api = await compileClient("test/program/loans.tsonic.ts", { roots: ["src/index.ts"] });
+    const api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
     let programs = 0;
     for (const { name, content } of await readCases()) {
         if (content.accepted === undefined) continue;

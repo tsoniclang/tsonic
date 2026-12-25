@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current } from "./current.mjs";
-import { formOf } from "./forms.mjs";
-import { intended, reasonOf } from "./intended.mjs";
-import { judge } from "./judge.mjs";
-import { applicationRules, applications } from "./programs/run.mjs";
+import { formOf } from "./comparison/forms.mjs";
+import { intended, reasonOf } from "./comparison/intended.mjs";
+import { judge } from "./comparison/judge.mjs";
+import { applicationRules, applications } from "../programs/run.mjs";
 import { corpusRules } from "./read.mjs";
 import { calledCases, runCalls } from "./runner.mjs";
 

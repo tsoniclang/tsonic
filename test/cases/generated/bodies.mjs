@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { least, programs } from "../../escapes/bodies.mjs";
-import { judge } from "../../escapes/judge.mjs";
-import { compareCalls } from "../compare.mjs";
+import { least, programs } from "../../escapes/unions/bodies.mjs";
+import { judge } from "../../escapes/unions/judge.mjs";
+import { compareCalls } from "../comparison/compare.mjs";
 import { prepare, runSet } from "./run.mjs";
 
 function calls({ source, ways }) {

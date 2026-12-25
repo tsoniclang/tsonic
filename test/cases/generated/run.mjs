@@ -1,6 +1,6 @@
 // The sets supply programs and comparisons. A set can compare a group of answers as well as each with a model.
 import assert from "node:assert/strict";
-import { compareCalls } from "../compare.mjs";
+import { compareCalls } from "../comparison/compare.mjs";
 import { projectOf } from "../read.mjs";
 import { runBatch } from "../runner.mjs";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { endedOnce, programs } from "../../escapes/known-arms.mjs";
+import { endedOnce, programs } from "../../escapes/unions/known-arms.mjs";
 import { runSet } from "./run.mjs";
 
 function* cases(count) {

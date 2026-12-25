@@ -1,5 +1,5 @@
 // Compares what two compilers do with one project. `released` and `current` are results of the worker.
-import { reasonOf } from "../cases/intended.mjs";
+import { reasonOf } from "../cases/comparison/intended.mjs";
 
 const show = value => { const text = JSON.stringify(value) ?? "nothing"; return text.length > 300 ? text.slice(0, 300) + "…" : text; };
 const place = ({ module, start, end }) => [module, start, end];

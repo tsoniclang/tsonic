@@ -1,4 +1,4 @@
-import { intended as cases } from "../cases/intended.mjs";
+import { intended as cases } from "../cases/comparison/intended.mjs";
 
 const section = "high-level design, section 11";
 const union = "Code outside cannot tell the arms of such a union apart, so the export is refused (JS_ENTRY, design of the output, section 5).";

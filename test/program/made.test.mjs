@@ -3,7 +3,7 @@ import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
+before(async () => { api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
 
 function check(source, depth = 128) {
     const project = api.createProject(false);

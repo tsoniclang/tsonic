@@ -6,7 +6,7 @@ const parts = ["builder", "types", "bodies", "operations", "releases", "function
 
 // Compiles the client once for a test process, also if several files ask for it at the same time.
 export async function load() {
-    compiled ??= compileClient("test/evaluate/session.tsonic.ts", { roots: parts.map(name => "test/evaluate/" + name + ".tsonic.ts") });
+    compiled ??= compileClient("test/evaluate/client/session.tsonic.ts", { roots: parts.map(name => "test/evaluate/client/" + name + ".tsonic.ts") });
     client = await compiled;
     return client;
 }

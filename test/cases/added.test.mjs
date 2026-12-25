@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { added, addedTo, takes, withText, wrong } from "./added.mjs";
 import { current } from "./current.mjs";
-import { judge } from "./judge.mjs";
+import { judge } from "./comparison/judge.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
 // STEP=1 takes all cases, and FIRST other ones.
