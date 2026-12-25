@@ -154,10 +154,11 @@ export class HeaderTasks {
     // The applications of the available headers, including the next group of texts.
     settle(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         const end = rowCount(this.signatures.work().kinds.applications);
-        if (this.settled < end) {
+        const first = this.settled;
+        if (first < end) {
             let applications = new Applications(bindings.syntax(), this.members.contracts, this.claimed);
-            if (!applications.check(this.table, this.signatures, this.settled, reports)
-                || !this.shapes(bindings, this.settled, reports)) return false;
+            if (!applications.check(this.table, this.signatures, first, reports)
+                || !this.shapes(bindings, first, reports)) return false;
             this.settled = end;
         }
         return this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
