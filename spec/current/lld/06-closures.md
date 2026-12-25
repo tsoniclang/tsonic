@@ -31,7 +31,7 @@ This part covers arrows with their captured places, calls of function values, an
 
 Each arrow has its own `TypedBody` with its own rows. Nothing in it refers to an expression of the outer body. So an attempt can check an arrow and discard it, and a repeated loop round discards it with its other rows.
 
-A known body is a `Selected` function or the node of an arrow. `typing/rows/known` keeps it for a `const`, next to the known value. `lowering/expressions/closures` turns the node into the position in the group.
+A known body is a `Selected` function or the node of an arrow. `typing/rows/known` keeps it for a `const`, next to the known value. `lowering/expressions/closures` turns the node into the position in the group. In a private group for a required operand, an arrow from outside the group has no body number. The call still uses its value, so reading an unavailable capture gives CONST03 as in [part 7](07-evaluation.md). Every arrow built in the group must have its number.
 
 The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured. A request alone makes no capture: the operand of a `comptime(…)` runs while the compiler runs, and the arrow has only its answer ([section 5](#5-captures)).
 

@@ -413,7 +413,7 @@ So the walk also knows where a `Write` replaces a value and what a scope still o
 
 **Truth values and members are different facts.** After `const known = x === null; x = other();` the name `known` has its old value, and nothing is known about `x`. A name never passes its answer on to a place, and a write to the place does not change the name.
 
-**New numbers.** An instance is written from the rows that are left. `Ways` gets the new numbers together with the body: a scope whose first failing exit is gone begins with the next operation that is left. All else is computed from the new body: which slots, places, constants and arrows are used, the types and targets that it names, and everything that verification finds.
+**New numbers.** An instance is written from the rows that are left. `Ways` gets the new numbers together with the body: a scope whose first failing exit is gone begins with the next operation that is left. All else is computed from the new body: which slots, places, constants and arrows are used, the types and targets that it names, and everything that verification finds. When recovering the value of a borrowed capture, read the identity of its single step from the pool of the body. The position in the pool is not the identity of the step.
 
 ### Requests
 
