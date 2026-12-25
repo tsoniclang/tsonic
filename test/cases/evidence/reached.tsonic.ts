@@ -17,7 +17,7 @@ import { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Callers } from "../../../src/program/targets/callers.js";
+import { invoked } from "./invoked.tsonic.js";
 import type { SourceProject } from "../../../src/project/project.js";
 import { Arrow } from "../../../src/syntax/nodes/expression.js";
 import type { Node, NodeId } from "../../../src/syntax/nodes/node.js";
@@ -105,8 +105,7 @@ function collectTypes(found: mut<Observations>, program: Program, pending: mut<I
 export function observe(program: Program, project: mut<SourceProject>, entry: uint32): Observations {
     const syntax = source(project);
     const bodies = new BodyList(program);
-    const callers = new Callers(program, bodies);
-    const reached = callers.invoked(program, bodies, program.rows.entries.at(new Id<Entry>(entry)));
+    const reached = invoked(program, bodies, program.rows.entries.at(new Id<Entry>(entry)));
     let found = new Observations();
     let pending = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < bodies.count; i += 1) {
