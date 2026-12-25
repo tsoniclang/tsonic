@@ -56,6 +56,8 @@ For `Test`, prepare a place once, including any computed root. Read the tag with
 
 For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. Install each result with its selected grant and any widening before leaving the arm. If the test already holds a read loan of exactly the result type, the present arm can pass that loan directly. For example, `x ?? y` on two optional integers can keep the read loan of the whole optional integer. This avoids a chain of loans of payloads wrapped back into the same union. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
 
+Keep the access needed through the test. In `let p: mut<int32> = x ?? y` the loan of the writable left place must allow change. Otherwise the present arm would have to turn a loan for reading into one for change. For a call, the fallback can be a function that changes a capture even though the left is a choice of ordinary functions. In `((g ?? h) ?? writer)()` with optional functions, the test only reads `g ?? h`. An optional function cannot be a changing function ([part 6](06-closures.md#6-functions-that-change-what-they-captured)). Do not widen a loan for change.
+
 A layout follows every alternative and every element type. A releasable union has one `ArmPart` for each relevant alternative. Only the active one is released. A nonempty array of releasable elements has one `ElementsPart` and releases in reverse index order. The verifier and program use the same answers for the whole value and its parts.
 
 ## 6. Arrays and checks
