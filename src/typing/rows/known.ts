@@ -248,7 +248,8 @@ export class Known {
     record(this: mut<Known>, rows: Arena<TypedExpression>, locals: Locals, meaning: Meaning): void {
         const proof = this.derive(rows, meaning);
         const folded = is<Required>(meaning) && proof !== null && this.standings.at(meaning.operand) === fixed;
-        this.standings.append(folded ? fixed : this.measure(locals, meaning));
+        const standing = folded ? fixed : this.measure(locals, meaning);
+        this.standings.append(standing);
         this.values.append(proof);
     }
 
