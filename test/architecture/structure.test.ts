@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { checkFolders } from "./modules.ts";
 import { portable } from "./inventory.ts";
 import * as rules from "./rules.ts";
 import { frontend } from "./structure.ts";
@@ -29,6 +30,7 @@ test("the limits count explicit inputs and the complete function", () => {
 });
 
 test("no source, test, script or file of cases has more than 600 lines", () => {
+    checkFolders(["test", "scripts", "bootstrap", "command", "launcher", "spec/current/lld"]);
     const files = ["src", "test", "scripts", "bootstrap"].flatMap(folder =>
         readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
     const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));

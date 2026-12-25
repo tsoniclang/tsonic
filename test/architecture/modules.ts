@@ -52,18 +52,39 @@ function ordered(graph: ReadonlyMap<string, ReadonlySet<string>>): void {
     for (const name of graph.keys()) walk(name);
 }
 
-function subject(folder: string, files: Set<string>): void {
+function subject(folder: string, files: Set<string>, limit = 20): void {
     const unit = (file: string) => posix.basename(file).split(".")[0]!;
     const units = new Set([...files].map(unit));
     const repeated = new Map<string, number>();
-    assert.ok(units.size <= 20, folder + " has " + units.size + " units, limit 20");
-    for (const part of folder.split("/")) assert.ok(!["internal", "misc", "common", "helpers", "support"].includes(part), folder);
+    assert.ok(units.size <= limit, folder + " has " + units.size + " units, limit " + limit);
+    assert.notEqual(folder, "test", "A test needs a subject");
+    for (const part of folder.split("/")) {
+        assert.ok(!["internal", "misc", "common", "helpers"].includes(part), folder);
+        if (part === "support") assert.ok(folder.startsWith("test/"), folder);
+    }
     for (const name of units) {
         const first = name.split("-")[0]!;
         const count = (repeated.get(first) ?? 0) + 1;
         assert.ok(count < 3, folder + " needs a folder for " + first);
         repeated.set(first, count);
     }
+}
+
+// Only files directly in the same folder count. The numbered chapters are one document.
+export function checkFolders(roots: string[]): void {
+    const byFolder = new Map<string, Set<string>>();
+    for (const root of roots) {
+        for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
+            if (!item.isFile()) continue;
+            const folder = item.parentPath.replaceAll("\\", "/");
+            const files = byFolder.get(folder) ?? new Set<string>();
+            files.add(item.name);
+            byFolder.set(folder, files);
+        }
+    }
+    for (const [folder, files] of byFolder) subject(folder, files, folder === "spec/current/lld" ? 30 : 20);
+    subject("test/comparisons/libraries", new Set(["one.json", "one.LICENSE"]), 1);
+    assert.throws(() => subject("test", new Set(["a.test.mjs"])), /needs a subject/);
 }
 
 // Every file is counted, even when no entry imports it.
