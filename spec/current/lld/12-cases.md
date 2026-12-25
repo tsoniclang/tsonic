@@ -186,7 +186,7 @@ This measures presence in the checked bodies of clients that run and whose resul
 | `concurrency` | locks, shared values, tasks, sequences, external modules |
 | `limits` | resource limits |
 
-A group with several modules has a folder for each. Paths below are relative to `test/cases/corpus`. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix.
+A group with several modules has a folder for each. Paths below are relative to `test/cases/corpus`. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
 
 | Group and subject | Files |
 | --- | --- |
