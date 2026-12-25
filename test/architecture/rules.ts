@@ -144,7 +144,8 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
         for (const name of relativeImports(file, readFileSync(file, "utf8"))) {
             const path = posix.join(posix.dirname(file), name);
             const suffix = file.endsWith(".d.ts") ? ".d.ts" : ".ts";
-            const target = file.endsWith(".ts") && !path.endsWith(".ts") ? path.replace(/(?:\.js)?$/, suffix) : path;
+            const extension = posix.extname(path);
+            const target = file.endsWith(".ts") && (extension === ".js" || extension === "") ? path.slice(0, path.length - extension.length) + suffix : path;
             assert.ok(supplied.has(target) || statSync(target, { throwIfNoEntry: false })?.isFile(),
                 file + " imports absent " + name + " (" + target + ")");
         }
