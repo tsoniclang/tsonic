@@ -276,12 +276,12 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `concurrency/threads` | `atomic-domains.json`, `bounds.json`, `one-thread.json`, `releases.json`, `transfer-bounds.json`, `transfer.json`, `weak-after-release.json` |
 | `concurrency/waiting` | `loans.json`, `loops.json`, `sequences.json`, `suspend.json`, `suspension.json`, `wait-and-close.json` |
 | `constants/applications` | `calls.json`, `deferred.json`, `instances.json`, `places.json`, `results.json` |
-| `constants/failure` | `cleanup-in-constants.json`, `cleanup-requests.json`, `conditional-cleanup.json`, `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
+| `constants/failure` | `cleanup-in-constants.json`, `cleanup-inputs.json`, `cleanup-requests.json`, `conditional-cleanup.json`, `evaluation-limits.json`, `failed-questions.json`, `later-failures.json`, `refused-constants.json`, `refused-projects.json`, `repeated-causes.json` |
 | `constants/narrowing` | `narrowed-inputs.json`, `patterns.json`, `tested-inputs.json`, `types-of-a-test.json`, `union-inputs.json`, `values-in-a-test.json` |
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
-| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `writable-arguments.json` |
+| `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
-| `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `open-releases.json`, `order.json`, `tasks.json` |
+| `failure/releases` | `after-a-finalizer.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `hooks.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `tasks.json` |
 | `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `several-lost-results.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
 | `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
 | `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
@@ -292,12 +292,12 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `generics/arguments` | `advice.json`, `aliases.json`, `annotation-types.json`, `calls.json`, `defaults.json`, `kinds.json`, `literal-arguments.json`, `type-constructors.json`, `union-arguments.json`, `wildcards.json` |
 | `generics/bounds` | `capabilities.json`, `expanded-bounds.json`, `insufficient-width.json`, `partitions.json`, `shape-bounds.json`, `transfer-bounds.json` |
 | `generics/constructors` | `bounds.json`, `container-classes.json`, `container-functions.json`, `findings.json`, `forms.json` |
-| `generics/instances` | `captured-projection.json`, `claims.json`, `cleanup-methods.json`, `endless-types.json`, `identity.json`, `origins.json`, `program-bodies.json`, `proofs-of-bodies.json`, `reads.json`, `templates.json` |
+| `generics/instances` | `captured-projection.json`, `claims.json`, `cleanup-methods.json`, `endless-types.json`, `identity.json`, `origins.json`, `places.json`, `program-bodies.json`, `proofs-of-bodies.json`, `reads.json`, `templates.json` |
 | `generics/numbers` | `bounds.json`, `by-width.json`, `failures.json`, `known-members.json`, `matrix-selection.json`, `members.json`, `operators.json`, `tests.json`, `values.json` |
 | `generics/static` | `arguments.json`, `domains.json`, `extremes.json`, `imports.json`, `local-pattern-inputs.json`, `patterns.json`, `signatures.json` |
 | `loans/access` | `advice.json`, `argument-order.json`, `begun-loans.json`, `broken-writes.json`, `changed-fields.json`, `compound.json`, `exclusive-access.json`, `filled-fields.json`, `permission.json`, `read-before-change.json` |
 | `loans/choices` | `absent-arms.json`, `chosen-inputs.json`, `constant-choices.json`, `null-loans.json` |
-| `loans/origins` | `caller-storage.json`, `copied-inputs.json`, `exits.json`, `held-inputs.json`, `kept-inputs.json`, `loan-lifetimes.json`, `loan-sources.json`, `location-contracts.json`, `open-types.json`, `places.json`, `rebuilt-view.json`, `remaining-places.json`, `results.json`, `self-containing.json`, `waiting-loans.json` |
+| `loans/origins` | `caller-storage.json`, `copied-inputs.json`, `exits.json`, `held-inputs.json`, `kept-inputs.json`, `loan-lifetimes.json`, `loan-sources.json`, `location-contracts.json`, `open-types.json`, `places.json`, `rebuilt-view.json`, `remaining-places.json`, `results.json`, `self-containing.json`, `through-fields.json`, `waiting-loans.json` |
 | `modules/callbacks` | `given-functions.json`, `given-results.json`, `inputs.json`, `positions.json`, `returned-functions.json` |
 | `modules/classes` | `arguments.json`, `class-heads.json`, `classes.json`, `conditions.json`, `interfaces.json`, `loans.json`, `owners.json`, `results.json` |
 | `modules/descriptions` | `applied-externals.json`, `contracts.json`, `described-inputs.json`, `external-crossings.json`, `left-out-functions.json`, `left-out-members.json`, `libraries.json` |

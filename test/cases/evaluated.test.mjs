@@ -151,6 +151,7 @@ const left = [
         "loans/origins/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["The operation needs a mutex at run time.", [
+        "generics/instances/places:lock-twice",
         "loans/origins/held-inputs:guard-computed-read-output",
         "closures/callbacks/persistent:read-the-view-through-the-guard",
         "concurrency/guards/guarded-values",
@@ -339,6 +340,7 @@ const left = [
         "loans/choices/constant-choices:task-outlives-the-call",
         "loans/choices/constant-choices:text-after-a-wait",
         "unions/value-cases:in-an-async-function",
+        "failure/releases/partial-fields",
         "failure/releases/open-releases",
         "failure/results/replaced-values:the-first-value-of-a-local",
         "failure/results/replaced-values:the-old-value-has-its-error-caught",
@@ -360,7 +362,11 @@ const left = [
         "loans/origins/kept-inputs:across-wait-independent",
         "loans/origins/kept-inputs:stored-before-wait-independent",
     ]],
-    ["A pattern is matched only at run time.", ["modules/forms/values:flags-in-different-order", "patterns/literals", "patterns/members", "patterns/results", "patterns/splits-and-groups"]],
+    ["A pattern is matched only at run time.", [
+        "generics/instances/places:pattern",
+        "modules/forms/values:flags-in-different-order",
+        "patterns/literals", "patterns/members", "patterns/results", "patterns/splits-and-groups",
+    ]],
     ["`code` makes a function only for the program.", [
         "generics/constructors/bounds:in-a-text",
         "ast/json",

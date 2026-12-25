@@ -1,0 +1,132 @@
+{
+  "rules": [
+    {
+      "rule": "A borrowed common field can come from a reference object or a value",
+      "cases": [
+        {
+          "name": "common-field",
+          "library": true,
+          "source": [
+            "@reference class Cat { age: int32; constructor(n: int32) { this.age = n; } }",
+            "class Dog { age: int32; constructor(n: int32) { this.age = n; } }",
+            "function age(pet: Cat | Dog): borrow<int32> { return pet.age; }",
+            "function copyAge(pet: Cat | Dog): int32 { return age(pet); }",
+            "export function run(): int32 { return copyAge(new Cat(2)) * 10 + copyAge(new Dog(3)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 23}]
+        }
+      ]
+    },
+    {
+      "rule": "A choice of two loans can lead to the same original through another borrowed field",
+      "cases": [
+        {
+          "name": "same-origin",
+          "library": true,
+          "source": [
+            "class View implements ImplicitlyCopyable {",
+            "    n: borrow<int32, value>;",
+            "    constructor(value: int32) { this.n = value; }",
+            "}",
+            "class Holder {",
+            "    x: borrow<View | null, v>;",
+            "    constructor(v: View) { this.x = v; }",
+            "}",
+            "export function run(n: int32, side: boolean): int32 {",
+            "    const row = new View(n);",
+            "    const left = new Holder(row);",
+            "    const right = new Holder(row);",
+            "    const p: borrow<Holder> = side ? left : right;",
+            "    const x: borrow<View | null> = p.x;",
+            "    return x === null ? -1 : x.n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, true], "gives": 3}, {"call": "run", "with": [7, false], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "A loan through a selected holder preserves the common field of either record",
+      "cases": [
+        {
+          "name": "borrowed-records",
+          "library": true,
+          "source": [
+            "type A = { n: int32, tag: int32 };",
+            "type B = { n: int32 };",
+            "class Gate {",
+            "    item: borrow<A | B, x>;",
+            "    constructor(x: A | B) { this.item = x; }",
+            "}",
+            "export function run(n: int32, left: boolean): int32 {",
+            "    const a: A | B = { n: n, tag: 1 };",
+            "    const b: A | B = { n: n + 1 };",
+            "    const first = new Gate(a);",
+            "    const second = new Gate(b);",
+            "    const chosen: borrow<Gate> = left ? first : second;",
+            "    return chosen.item.n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, true], "gives": 3}, {"call": "run", "with": [3, false], "gives": 4}]
+        }
+      ]
+    },
+    {
+      "rule": "The first pair and the remaining list keep both loans of their own elements",
+      "cases": [
+        {
+          "name": "array-parts",
+          "library": true,
+          "source": [
+            "class Stereo implements ImplicitlyCopyable {",
+            "    left: borrow<int32, first>;",
+            "    right: borrow<int32, second>;",
+            "    constructor(first: int32, second: int32) { this.left = first; this.right = second; }",
+            "}",
+            "export function run(a: int32, b: int32): int32 {",
+            "    const inputs: Stereo[2] = [new Stereo(a, b), new Stereo(b, a)];",
+            "    const [first, ...tail] = move(inputs);",
+            "    return first.left * 1000 + first.right * 100 + tail[0].left * 10 + tail[0].right;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, 7], "gives": 3773}]
+        }
+      ]
+    },
+    {
+      "rule": "A generic list pattern passes on loans of the fallback, the first element or the tail",
+      "cases": [
+        {
+          "name": "default-and-rest",
+          "library": true,
+          "source": [
+            "class Stereo implements ImplicitlyCopyable {",
+            "    left: borrow<int32, first>;",
+            "    right: borrow<int32, second>;",
+            "    constructor(first: int32, second: int32) { this.left = first; this.right = second; }",
+            "}",
+            "function take<T extends ImplicitlyCopyable>(items: owned<T[]>, fallback: T): origins<T, items | fallback> {",
+            "    const [first = fallback, ...rest] = move(items);",
+            "    if (rest.count === 0) return first;",
+            "    return rest[0];",
+            "}",
+            "export function run(a: int32, b: int32): int32 {",
+            "    const v = new Stereo(a, b);",
+            "    const w = new Stereo(b, a);",
+            "    const empty = take<Stereo>([], v);",
+            "    const one = take<Stereo>([w], v);",
+            "    const two = take<Stereo>([w, v], w);",
+            "    return empty.left * 100 + one.left * 10 + two.left;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2, 7], "gives": 272}]
+        }
+      ]
+    }
+  ]
+}
