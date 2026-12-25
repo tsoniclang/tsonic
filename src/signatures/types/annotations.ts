@@ -183,6 +183,8 @@ export class SignatureFormation {
         if (written === null || parameter === null) throw new Error("Missing default");
         const owner = types.variable(parameter).declaration;
         const slot = own.count();
+        // The domain already has its finding. Its default has no type to be read against.
+        if (bindings.staticBound(binder) !== null && types.bounds.binderDomain(owner, slot) === null) return false;
         this.editWork().kinds.expectDefault(bindings, binder, new Application(owner, written, slot));
         if (!this.resolveRange(bindings, types,
             new WrittenRange(written.position, syntax.subtreeEnd(written), null, null, null), reports)) return false;
@@ -389,7 +391,7 @@ export class SignatureFormation {
             const form = syntax.production(target);
             if (is<Call>(form) && form.typeArguments !== null) {
                 const value = bindings.callTarget(target);
-                if (is<CoreDeclaration>(value) && (value.isPatternOperation() || value.isShapeOperation())) pattern = form.typeArguments.of(target);
+                if (is<CoreDeclaration>(value) && value.isPatternOperation()) pattern = form.typeArguments.of(target);
             }
             if (is<Arrow>(form)) {
                 const inputs = new ArrowInputs(target, form.parameters, form.annotation === null ? null : form.annotation.of(target), self, argumentRole);

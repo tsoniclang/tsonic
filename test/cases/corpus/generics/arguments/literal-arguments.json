@@ -1,6 +1,57 @@
 {
   "rules": [
     {
+      "rule": "A written argument of an overloaded call can stand for a type or a static value",
+      "cases": [
+        {
+          "name": "a-constant-chooses-the-static-overload",
+          "source": [
+            "function test<T>(): boolean { return true; }",
+            "function test<N extends comptime<int32>>(): boolean { return false; }",
+            "const size = 3;",
+            "export function run(): boolean { return test<size>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": false}]
+        },
+        {
+          "name": "a-local-chooses-the-first-static-overload",
+          "source": [
+            "function test<N extends comptime<int32>>(): boolean { return false; }",
+            "function test<T>(): boolean { return true; }",
+            "export function run(): boolean { const size: int32 = 3; return test<size>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": false}]
+        },
+        {
+          "name": "a-type-and-a-value-can-fit-different-overloads",
+          "source": [
+            "type size = int32;",
+            "const size = 3;",
+            "function test<T>(): boolean { return true; }",
+            "function test<N extends comptime<int32>>(): boolean { return false; }",
+            "export function run(): boolean { return test<size>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "CALL04", "at": "test<size>()", "start": 190, "end": 202, "related": [{"at": "test", "start": 89, "end": 93}]}]
+        },
+        {
+          "name": "neither-overload-takes-a-value",
+          "source": [
+            "function test(): void {}",
+            "function test<T>(): boolean { return true; }",
+            "const size = 3;",
+            "export function run(): boolean { return test<size>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "SIG03", "at": "<size>", "start": 130, "end": 136, "related": [{"at": "test", "start": 9, "end": 13}]}]
+        }
+      ]
+    },
+    {
       "rule": "The elements of an array literal say the type parameter",
       "cases": [
         {

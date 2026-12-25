@@ -134,7 +134,8 @@ export function writtenType(context: mut<Context>, site: NodeId, binder: NodeId,
     const written = context.headers.typeAt(site);
     if (written !== null) return written;
     const syntax = context.bindings.syntax();
-    if (!isStaticLiteral(syntax, site)) throw new Error("Expected a static literal");
+    // A name of a value may fit another overload. Here the parameter requires a type.
+    if (!isStaticLiteral(syntax, site) && context.bindings.inputSource(site) === null) throw new Error("Expected a written type argument");
     const term = domain === null ? null : staticLiteral(syntax, context.headers.editTypes(), site, domain, reports);
     if (term === null && !reports.stopped()) reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
     return term;

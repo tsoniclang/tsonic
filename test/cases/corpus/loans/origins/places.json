@@ -3,6 +3,19 @@
     {
       "rule": "what is written through a loan from a call stays in the object that the loan came from",
       "cases": [
+        {
+          "name": "a-platform-owner-can-hold-a-place-without-declared-contents",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { Owner } from \"files\";", "class In { f: () => int32; constructor() { this.f = () => 1; } }", "function at(c: mut<Owner>): mut<In> { throw new Error(\"missing\"); }", "export function run(x: owned<Owner>): Owner { let c = move(x); const n = new Shared<int32>(1); at(c).f = () => n.value; return move(c); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "() => n.value", "start": 269, "end": 282, "related": [{"at": "const n = new Shared<int32>(1);", "start": 227, "end": 258}]}]
+        },
         { "name": "method",
           "source": [
             "class In { f: () => int32; constructor() { this.f = () => 1; } }",

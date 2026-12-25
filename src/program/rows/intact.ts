@@ -5,7 +5,7 @@ import { chargeDependency } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { parameters, typeParameters } from "../../names/bindings/inputs.js";
+import { parameters } from "../../names/bindings/inputs.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { ClassValue, ConstantValue, DeclaredType, Family } from "../../names/declarations/symbol.js";
@@ -181,8 +181,8 @@ export class Intact {
         const definition = bindings.definition(found);
         const body = bodyOf(syntax, definition);
         const inside = body !== null && (span.start() >= syntax.span(body).start() || inPattern(syntax, definition, span));
-        const binders = typeParameters(syntax, definition);
-        if (inside || (binders !== null && covers(syntax.span(binders), span))) this.blocked.replace(found.position, 1);
+        // A published header can still have a finding when a requirement reaches it later.
+        this.blocked.replace(found.position, 1);
         this.refuse(found, inside ? wrongBody : wrongHeader);
     }
 

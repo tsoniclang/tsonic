@@ -1,6 +1,23 @@
 {
   "rules": [
     {
+      "rule": "A requirement in a library member can refuse an earlier input type without hiding another body",
+      "cases": [
+        {
+          "name": "an-interface-member-requires-a-value-before-its-receiver-is-used",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { Src } from \"lib\";\nfunction first(s: mut<Src<void>>): void { s.next(); }\nfunction other(): int32 { return true; }"}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [{"id": "Src", "name": "Src", "text": "export interface Src<T>", "facts": {}, "members": [{"id": "Src.0", "text": "next(this: mut<this>): T | null;", "facts": {}}]}]}
+          ],
+          "refused": [{"code": "SIG02", "at": "Src<void>", "start": 49, "end": 58}, {"code": "BODY02", "at": "true", "start": 114, "end": 118, "related": [{"at": "int32", "start": 99, "end": 104}]}]
+        }
+      ]
+    },
+    {
       "rule": "each application of an external function is checked with its types",
       "cases": [
         {

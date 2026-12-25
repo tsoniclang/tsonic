@@ -103,7 +103,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isCodeOperation(): boolean { return this.operation(codeOperation); }
     isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
-    isPatternOperation(): boolean { return this.operation(patternOperation); }
+    isPatternOperation(): boolean { return this.operation(patternOperation) || this.isShapeOperation(); }
     isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }

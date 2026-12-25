@@ -4,6 +4,18 @@
       "rule": "A type parameter of a class, an interface or an alias can have a default, which stands for an argument that is left out.",
       "cases": [
         {
+          "name": "a-bad-domain-leaves-the-next-default-independent",
+          "source": "class V<N extends comptime<Unknown> = int32, M extends comptime<boolean> = 2> {}",
+          "library": true,
+          "refused": [{"code": "KIND01", "at": "comptime<Unknown>", "start": 18, "end": 35}, {"code": "KIND03", "at": "2", "start": 75, "end": 76, "related": [{"at": "M extends comptime<boolean> = 2", "start": 45, "end": 76}]}]
+        },
+        {
+          "name": "a-literal-default-also-needs-a-valid-domain",
+          "source": "class V<N extends comptime<string> = 1> {}",
+          "library": true,
+          "refused": [{"code": "KIND01", "at": "comptime<string>", "start": 18, "end": 34}]
+        },
+        {
           "name": "class",
           "source": [
             "class Box<T = int32> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
