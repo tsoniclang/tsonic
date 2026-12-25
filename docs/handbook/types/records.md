@@ -17,7 +17,7 @@ export function total(): int32 {
 
 Here `item` is a `string` and the two numbers are `int32`. Without an expected type the compiler gives each field the type its value would have on its own. A price of `1.25` would give that field the type `float64`.
 
-Use at least one field. Write each name once, as an identifier. You cannot quote or compute a field name, or read a field with `line["item"]`.
+Use at least one field. Write each name once, as an identifier. For example, write `item` in place of `"item"` or `[key]`, and `line.item` in place of `line["item"]`.
 
 ## Give the fields a type
 
@@ -99,7 +99,7 @@ export function label(): string {
 }
 ```
 
-Without a type for `stop`, neither `null` nor `[]` tells the compiler what the field can hold. A record type has no optional fields, `readonly` fields or index signatures.
+Without a type for `stop`, neither `null` nor `[]` tells the compiler what the field can hold. Replace `gate?: string` with `gate: string | null`. For a `readonly` field use a [class](members.md). For an index signature like `[street: string]: int32`, use `Map<string, int32>`.
 
 ## Pass exactly the fields a function expects
 
