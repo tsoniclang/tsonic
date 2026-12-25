@@ -133,7 +133,10 @@ export function allows(allowed: AllowedValue | null, value: Value): boolean {
     if (allowed === null || value === null) return false;
     if (is<AllowedText>(allowed)) return is<string>(value) && value === allowed.text;
     if (!is<Scalar>(value)) return false;
-    if (is<AllowedTruth>(allowed)) return value.booleanValue() === allowed.value;
+    if (is<AllowedTruth>(allowed)) {
+        const truth = value.booleanValue();
+        return truth !== null && truth === allowed.value;
+    }
     const domain = numeric(value.kind);
     if (domain === null) return false;
     const bits = numberIn(new SourceText(allowed.value, 0), domain);
