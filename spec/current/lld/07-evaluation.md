@@ -404,7 +404,7 @@ const k: uint32 = size();
 function f(x: int32): int32 { try { return x << k; } catch { return 7; } }   // NUM04, also with `const j = f(1)`
 ```
 
-The same goes for an application of a generic function that only the evaluation needed: the program checks its instance too, and does not have it.
+The same goes for an application of a generic function that only the evaluation needed: the program checks its instance too, and does not have it. Only an entry at its own position in the callable index is such an application. A private question or operand has a body number and an enclosing declaration. It is never a call of that declaration, even inside a cleanup method.
 
 Whether a cleanup method lets an error out (DROP03) depends on such values too, by itself or through what it calls. So a body that is checked for the evaluation never gives this finding. The program gives it, after all constants have run, also for a cleanup method that only the evaluation needed:
 
