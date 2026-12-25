@@ -133,6 +133,31 @@
           "refused": [
             { "code": "FINISH02", "at": "new Self<F>()", "start": 155, "end": 168, "related": [{ "at": "new Self<F>()", "start": 155, "end": 168 }] }
           ]
+        },
+        {
+          "name": "self-through-type-constructor-application",
+          "library": true,
+          "source": [
+            "class Self<F extends typefn<1>> {",
+            "  data: F<Self<F>> | null;",
+            "  value: int32;",
+            "  constructor(value: int32) {",
+            "    this.data = null;",
+            "    this.value = value;",
+            "  }",
+            "  read(): int32 {",
+            "    return this.value;",
+            "  }",
+            "}",
+            "type Id<T> = T;",
+            "type No<T> = int32;",
+            "export function run(x: int32): int32 {",
+            "  let s: Self<No> = new Self<No>(x);",
+            "  return s.read();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },

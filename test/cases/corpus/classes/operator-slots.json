@@ -149,6 +149,25 @@
           "name": "only-bound-compiler-table-introduces-8",
           "source": "class Cell { static [operators.add](a:int32,b:uint8):Cell{return new Cell();} }export function main(): void {}",
           "refused": [{ "code": "OP03", "at": "add", "start": 31, "end": 34, "related": [{ "at": "Cell", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "bound-compiler-table-slot-operator",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "  value: int32;",
+            "  constructor(value: int32) { this.value = value; }",
+            "  static [operators.add](a: Cell, b: uint8): Cell {",
+            "    return new Cell(a.value + 1);",
+            "  }",
+            "}",
+            "export function run(x: int32): int32 {",
+            "  let result: Cell = new Cell(x) + 0;",
+            "  return result.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     },
@@ -250,6 +269,24 @@
           "refused": [
             { "code": "BODY02", "at": "(1+2)+value", "start": 182, "end": 193, "related": [{ "at": "uint8", "start": 169, "end": 174 }] }
           ]
+        },
+        {
+          "name": "outer-result-nested-arithmetic-slot",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "  flag: boolean;",
+            "  constructor(flag: boolean) { this.flag = flag; }",
+            "  static [operators.add](value: Cell, part: int32): boolean { return value.flag; }",
+            "  static [operators.add](value: Cell, part: uint8): uint8 { return part; }",
+            "}",
+            "export function run(flag: boolean): boolean {",
+            "  let cell: Cell = new Cell(flag);",
+            "  return cell + (1 + 2);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}]
         }
       ]
     },
@@ -375,6 +412,25 @@
           "name": "update-that-cannot-return-has-4",
           "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{checked(new Cell()+(1+1));}",
           "accepted": true
+        },
+        {
+          "name": "a-throwing-operator-does-not-write-back",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    value: int32;",
+            "    constructor(value: int32) { this.value = value; }",
+            "    static [operators.add](a: Cell, b: uint8): never { throw new Error(\"stop\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    let cell = new Cell(9);",
+            "    try { cell += 1; }",
+            "    catch (error) { if (error.message === \"stop\") return cell.value; }",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
         }
       ]
     },
@@ -385,7 +441,8 @@
           "name": "work-cut-withholds-operator-use",
           "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}}export function main():void{let cell=new Cell();cell+=4;}",
           "cuts": ["work"],
-          "accepted": true
+          "accepted": true,
+          "calls": [{"call": "run", "with": [5], "gives": 6}]
         }
       ]
     }

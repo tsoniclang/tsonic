@@ -19,6 +19,27 @@
             "    }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "closure-terminal-scope-separate",
+          "library": true,
+          "source": [
+            "function take(action:mut<()=>void>):void{action();}",
+            "export function run(flag:boolean):int32{",
+            "    let result:int32=0;",
+            "    take(() => {",
+            "        for(let step:uint32=0;step<2;step+=1){",
+            "            if(step>0){result=1; return;}",
+            "        }",
+            "        {result=2; return;}",
+            "    });",
+            "    {if(flag)return result;}",
+            "    {false;}",
+            "    return result+10;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 11}]
         }
       ]
     },
@@ -43,6 +64,28 @@
             "        }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "deferred-callback-repeating-loop-slots",
+          "library": true,
+          "source": [
+            "function take(test:()=>boolean):void{test();}",
+            "export function run(value:int32, active:boolean):int32{",
+            "    const task:(input:int32|null,flag:boolean)=>int32=(input,flag)=>{",
+            "        let x=input;",
+            "        if(x===null)return 0;",
+            "        for(take(()=>{return flag;});flag;take(()=>{return flag;})){",
+            "            if(x===null)break;",
+            "            x=null;",
+            "        }",
+            "        if(x===null)return 2;",
+            "        return 1;",
+            "    };",
+            "    return task(value,active);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5, true], "gives": 2}, {"call": "run", "with": [5, false], "gives": 1}]
         }
       ]
     },

@@ -43,6 +43,22 @@
           "name": "initialized-parameter-local-enclosing-arrow-3",
           "source": "function mark():void{const inner:(slot:int32)=>()=>int32=outer=>()=>outer;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "initialized-lexical-roots-preserved",
+          "library": true,
+          "source": [
+            "export function run(param: int32): int32 {",
+            "    const local = param + 1;",
+            "    const inner: (slot: int32) => int32 = outer => {",
+            "        const read: () => int32 = () => outer + local;",
+            "        return read();",
+            "    };",
+            "    return inner(10);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 16}]
         }
       ]
     },

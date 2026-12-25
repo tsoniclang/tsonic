@@ -52,6 +52,26 @@
             "    }function via(b:Box<boolean>):void{(b).same('x');(Box).same('x');}export function main(): void {}"
           ],
           "refused": [{ "code": "CALL03", "at": "'x'", "start": 168, "end": 171, "related": [{ "at": "v:T", "start": 71, "end": 74 }] }]
+        },
+        {
+          "name": "instance-formals-class-parameter",
+          "library": true,
+          "source": [
+            "class Box<T> {",
+            "  shadow<T>(v: T): void {}",
+            "  same(this: Box<T>, v: owned<T>): T { return move(v); }",
+            "  static same(v: string): string { return copy(v); }",
+            "  constructor() {}",
+            "}",
+            "export function run(v: boolean): boolean {",
+            "  let b = new Box<boolean>();",
+            "  b.shadow(1);",
+            "  Box.same(\"x\");",
+            "  return b.same(v);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}]
         }
       ]
     },
@@ -68,6 +88,21 @@
             "    } function next():void{}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "callable-field-initialized-receiver",
+          "library": true,
+          "source": [
+            "class Holder {",
+            "    step: (v: int32) => int32;",
+            "    constructor() { this.step = next; (this).run(0); }",
+            "    run(v: int32): int32 { return this.step(v); }",
+            "}",
+            "function next(v: int32): int32 { return v + 1; }",
+            "export function run(x: int32): int32 { const holder = new Holder(); return holder.run(x); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     },
@@ -260,6 +295,42 @@
             }
           ],
           "refused": [{ "code": "LINK06", "at": "Meter", "start": 86, "end": 91, "related": [{ "at": "Meter", "start": 24, "end": 29 }] }]
+        },
+        {
+          "name": "named-static-operation-value-import",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import {Counter as Meter} from \"./model\";",
+                "export function run(x: int32): int32 {",
+                "  let m: Meter = Meter.build(x);",
+                "  return m.valueOf();",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "model",
+              "logical": "model.ts",
+              "path": "src/model.ts",
+              "text": [
+                "export class Counter {",
+                "  private value: int32;",
+                "  constructor(x: int32) { this.value = x; }",
+                "  private read(this: Counter, extra: int32): int32 { return this.value + extra; }",
+                "  public valueOf(): int32 { return ((this.read))(2); }",
+                "  static build(x: int32): Counter { return new Counter(x); }",
+                "}"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 5}]
         }
       ]
     }

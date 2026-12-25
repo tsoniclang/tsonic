@@ -12,6 +12,19 @@
           "name": "closure-keeps-own-callable-type-2",
           "source": "function run():void{const callback:null|((n:int32)=>int32)=x=>x;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "closure-type-injection-undefined-absence",
+          "library": true,
+          "source": [
+            "export function run(n:int32):int32{",
+            "    const callback:((n:int32)=>int32)|undefined=x=>x+1;",
+            "    if(callback===undefined)return 0;",
+            "    return callback(n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     },
@@ -57,6 +70,21 @@
           "name": "written-components-not-body-operations-8",
           "source": "function run():void{const f:((b:boolean)=>boolean)|((n:int32)=>int32)=(x:boolean)=>!x;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "union-arrow-written-components",
+          "library": true,
+          "source": [
+            "type NumberFn = (x: int32) => int32;",
+            "type TruthFn = (b: boolean) => boolean;",
+            "export function run(n: int32): int32 {",
+            "    const f: NumberFn | TruthFn = (x: int32) => x + 1;",
+            "    if (is<NumberFn>(f)) return f(n);",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     },
@@ -74,6 +102,24 @@
             "        }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "callable-arm-input-and-origin-slots",
+          "library": true,
+          "source": [
+            "type Update = (x: mut<int32>) => void;",
+            "type Right = (a: int32, b: int32) => borrow<int32, b>;",
+            "export function run(a: int32, b: int32): int32 {",
+            "    let n: int32 = a;",
+            "    const update: Update | ((x: int32) => void) = (value: mut<int32>) => { value = 1; };",
+            "    const pick: ((a: int32, b: int32) => borrow<int32, a>) | Right = (a, b): borrow<int32, b> => b;",
+            "    if (is<Update>(update)) update(n);",
+            "    if (is<Right>(pick)) return pick(b, n);",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5, 9], "gives": 1}]
         }
       ]
     },
@@ -136,6 +182,23 @@
           "refused": [
             { "code": "CALL06", "at": "accept(x=>int8(1))", "start": 70, "end": 88, "related": [{ "at": "T", "start": 16, "end": 17 }] }
           ]
+        },
+        {
+          "name": "infer-the-argument-of-an-optional-callable",
+          "library": true,
+          "source": [
+            "function accept<T extends ImplicitlyCopyable>(fn: ((x: T) => T) | undefined, value: T): T {",
+            "    if (fn === undefined) return value;",
+            "    return fn(value);",
+            "}",
+            "export function run(): int32 {",
+            "    const a = accept((x: int32) => x + 1, 3);",
+            "    const b = accept((x: int32): int32 => x * 2, a);",
+            "    return accept<int32>(x => x + 1, b);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
         }
       ]
     },
@@ -167,6 +230,24 @@
           "refused": [
             { "code": "CALL06", "at": "direct<boolean>((x:boolean,y):int32=>y)", "start": 305, "end": 344, "related": [{ "at": "U", "start": 18, "end": 19 }] }
           ]
+        },
+        {
+          "name": "anchor-filtered-union-equations",
+          "library": true,
+          "source": [
+            "function direct<T, U>(fn: ((x: T, y: int32) => int32) | ((x: boolean, y: int32) => origins<U, y>)): int32 { return 1; }",
+            "function call<T, U>(fn: ((x: T, y: int32) => int32) | ((x: boolean, y: int32) => origins<U, y>), seed: T): int32 { return 2; }",
+            "function reverse<T, U>(seed: T, fn: ((x: T, y: int32) => int32) | ((x: boolean, y: int32) => origins<U, y>)): int32 { return 3; }",
+            "export function run(seed: int32): int32 {",
+            "    const a = direct<int8>((x: boolean, y): int32 => y);",
+            "    const b = call((x: boolean, y): int32 => y, int8(2));",
+            "    const c = reverse(int8(2), (x: boolean, y): int32 => y);",
+            "    const d = call((x: boolean, y): int32 => y, 2);",
+            "    return 1000 * a + 100 * b + 10 * c + d;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 1232}]
         }
       ]
     },
@@ -182,6 +263,20 @@
           "name": "later-callable-supplies-missing-arm-2",
           "source": "function run<T,U,V>(second:((x:T)=>int8)|((x:boolean)=>U),first:((x:U)=>int32)|((x:boolean)=>V),seed:T):void{}function apply():void{const a=(x:boolean):int32=>1;const b=(x:boolean):int8=>1;run(b,a,int32(2));}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "later-callable-arm-discriminator",
+          "library": true,
+          "source": [
+            "function combine<T, U, V>(first: ((x: U) => int32) | ((x: boolean) => V), second: ((x: T) => int8) | ((x: boolean) => U), seed: T): int32 { return 1; }",
+            "export function run(seed: int32): int32 {",
+            "    const a = (x: boolean): int32 => 1;",
+            "    const b = (x: boolean): int8 => 1;",
+            "    return combine(a, b, seed);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 1}]
         }
       ]
     },
@@ -205,6 +300,23 @@
           "name": "leading-union-punctuation-keeps-semantic-2",
           "source": "type Illegal=|void;export function main(): void {}",
           "refused": [{ "code": "SIG02", "at": "void", "start": 14, "end": 18 }]
+        },
+        {
+          "name": "leading-union-punctuation-membership",
+          "library": true,
+          "source": [
+            "type Single = | int32;",
+            "function first(a: Single, b: int32): borrow<int32, | a | b> { return a; }",
+            "function same<T extends & ImplicitlyCopyable>(arg: T): T { return arg; }",
+            "export function run(a: int32, b: int32): int32 {",
+            "    const callback: | ((v: Single) => int32) | undefined = x => x;",
+            "    const copied = same<| int32>(a);",
+            "    ",
+            "    if (callback === undefined) return 0; return callback(first(copied, b));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6, 9], "gives": 6}]
         }
       ]
     }

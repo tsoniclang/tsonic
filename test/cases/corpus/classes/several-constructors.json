@@ -211,6 +211,20 @@
           ],
           "library": true,
           "accepted": []
+        },
+        {
+          "name": "select-the-constructor-by-its-argument",
+          "library": true,
+          "source": [
+            "class A {",
+            "    value: int32;",
+            "    constructor(n: int32) { this.value = n; }",
+            "    constructor(flag: boolean) { this.value = flag ? 2 : 3; }",
+            "}",
+            "export function run(): int32 { return new A(7).value * 10 + new A(true).value; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 72}]
         }
       ]
     },
@@ -489,6 +503,52 @@
           "roots": [["app", "p.t.ts"]],
           "library": true,
           "refused": [{ "code": "LINK08", "at": "constructor", "start": 66, "end": 77, "related": [{ "module": ["app","p.ts"], "at": "constructor", "start": 66, "end": 77 }], "spelling": "constructor" }]
+        },
+        {
+          "name": "same-public-constructors-any-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": [
+                "export class A {",
+                "  readonly n: int32;",
+                "  constructor() { this.n = 1; }",
+                "  constructor(n: int32) { this.n = n; }",
+                "}",
+                "export function run(x: int32): int32 {",
+                "  let a0 = new A();",
+                "  let a1 = new A(x);",
+                "  return a0.n + a1.n;",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": [
+                "export class A {",
+                "  readonly n: int32;",
+                "  constructor(n: int32) { this.n = n; }",
+                "  constructor() { this.n = 1; }",
+                "}",
+                "export function run(x: int32): int32 {",
+                "  let a0 = new A();",
+                "  let a1 = new A(x);",
+                "  return a0.n + a1.n;",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     }

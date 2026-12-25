@@ -50,6 +50,22 @@
           "refused": [
             {"code":"BODY03","at":"k","start":45,"end":46,"related":[]}
           ]
+        },
+        {
+          "name": "function-owned-move",
+          "library": true,
+          "source": [
+            "function invoke(k: owned<() => int32>): int32 {",
+            "    const f = move(k);",
+            "    return f();",
+            "}",
+            "export function run(x: int32): int32 {",
+            "    const c: () => int32 = () => x;",
+            "    return invoke(move(c));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 8}]
         }
       ]
     },
@@ -89,6 +105,20 @@
           "refused": [
             {"code":"ACCESS01","at":"h","start":115,"end":116,"related":[{"at":"k: mut<(n: int32) => int32>","start":53,"end":80}]}
           ]
+        },
+        {
+          "name": "declared-function-value",
+          "library": true,
+          "source": [
+            "function h(n: int32): int32 { return n; }",
+            "export function run(x: int32): int32 {",
+            "    const k: (n: int32) => int32 = h;",
+            "    const j = h;",
+            "    return k(j(x));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [11], "gives": 11}]
         }
       ]
     },
@@ -152,6 +182,25 @@
           "refused": [
             {"code":"ACCESS01","at":"n","start":85,"end":86,"related":[]}
           ]
+        },
+        {
+          "name": "call-through-value-class-field",
+          "library": true,
+          "source": [
+            "class K {",
+            "    k: () => int32;",
+            "    constructor(k: owned<() => int32>) {",
+            "        this.k = move(k);",
+            "    }",
+            "}",
+            "export function run(x: int32): int32 {",
+            "    const c: () => int32 = () => x;",
+            "    const h = new K(move(c));",
+            "    return h.k();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [13], "gives": 13}]
         }
       ]
     },
@@ -185,6 +234,16 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "propagate-a-failure-through-a-function-value",
+          "library": true,
+          "source": [
+            "function fail(): int32 { throw new Error(\"from the function\"); }",
+            "export function run(): int32 { const k: () => int32 = fail; return k(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "from the function"}]
         }
       ]
     },
@@ -230,6 +289,31 @@
           "refused": [
             {"code":"BODY01","at":"}","start":46,"end":47,"related":[{"at":"int32","start":35,"end":40}]}
           ]
+        },
+        {
+          "name": "jump-stays-in-arrow",
+          "library": true,
+          "source": [
+            "function helper(x: int32): int32 {",
+            "    let n: int32 = x;",
+            "    while (n > 0) {",
+            "        const k = (v: mut<int32>): int32 => {",
+            "            while (v > 0) {",
+            "                v = v - 1;",
+            "                continue;",
+            "            }",
+            "            return v;",
+            "        };",
+            "        return k(n);",
+            "    }",
+            "    return n;",
+            "}",
+            "export function run(x: int32): int32 {",
+            "    return helper(x);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 0}]
         }
       ]
     }

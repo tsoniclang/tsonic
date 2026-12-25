@@ -8,6 +8,14 @@
           "source": "export function main():void {const invoke:()=>int32=()=>1; invoke();}",
           "cuts": ["work", "nodes", "depth"],
           "accepted": true
+        },
+        {
+          "name": "closure-checked-body-no-named-entry",
+          "library": true,
+          "source": ["export function run():int32{const invoke:()=>int32=()=>1;return invoke();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}],
+          "cuts": ["nodes", "work"]
         }
       ]
     }

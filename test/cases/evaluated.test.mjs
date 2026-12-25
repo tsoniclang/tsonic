@@ -162,6 +162,7 @@ const left = [
         "concurrency/waiting-loops",
     ]],
     ["An external operation runs only on the target.", [
+        "closures/callback-retention:nonretaining-foreign-forward-control",
         "modules/ambient-packages:call-ambient-size",
         "modules/applied-externals:apply-at-a-number-and-text",
         "modules/applied-externals:invoke-the-function-given-for-T",

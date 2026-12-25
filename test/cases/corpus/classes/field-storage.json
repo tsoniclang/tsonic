@@ -188,6 +188,26 @@
             "}export function main(): void {}"
           ],
           "refused": [{ "code": "FIELD05", "at": "value", "start": 74, "end": 79, "related": [{ "at": "value", "start": 17, "end": 22 }] }]
+        },
+        {
+          "name": "independent-roots-constructor-receiver-result",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    value:int32|null;",
+            "    constructor(value:int32|null){this.value=value;if(this.value!==null)this.value+=1;}",
+            "    read():int32{if(this.value===null)return 1;return this.value;}",
+            "    reset(this:mut<Cell>):void{this.value=null;}",
+            "}",
+            "export function run(flag:boolean):int32{",
+            "    let empty=new Cell(null);",
+            "    let filled=new Cell(4);",
+            "    if(flag)return empty.read();",
+            "    return filled.read();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "gives": 5}]
         }
       ]
     },
@@ -259,6 +279,33 @@
           "refused": [
             { "code": "ACCESS03", "at": "p.left", "start": 404, "end": 410, "related": [{ "at": "p.left.value", "start": 391, "end": 403 }] }
           ]
+        },
+        {
+          "name": "prefix-grants-disjoint-siblings-result",
+          "library": true,
+          "source": [
+            "class Cell {",
+            "    value:int32|null;",
+            "    constructor(value:int32|null){this.value=value;}",
+            "    reset(this:mut<Cell>):void{this.value=null;}",
+            "}",
+            "class Pair {",
+            "    left:Cell;",
+            "    right:Cell;",
+            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
+            "}",
+            "function take(first:mut<int32>,second:mut<int32>):int32{return first+second;}",
+            "function read(p:mut<Pair>):int32{",
+            "    if(p.left.value===null||p.right.value===null)return 0;",
+            "    return take(p.left.value,p.right.value);",
+            "}",
+            "export function run():int32{",
+            "    let p=new Pair();",
+            "    return read(p);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     },
@@ -324,6 +371,37 @@
           ],
           "cuts": ["work"],
           "accepted": true
+        },
+        {
+          "name": "stopping-projected-grant-prefix-join-result",
+          "library": true,
+          "cuts": ["work"],
+          "source": [
+            "class Cell {",
+            "    value:int32|null;",
+            "    constructor(value:int32|null){this.value=value;}",
+            "    reset(this:mut<Cell>):void{this.value=null;}",
+            "}",
+            "class Pair {",
+            "    left:Cell;",
+            "    right:Cell;",
+            "    constructor(){this.left=new Cell(1);this.right=new Cell(2);}",
+            "}",
+            "function reset(item:mut<int32|null>):void{item=null;}",
+            "function increment(item:mut<int32>):void{item+=1;}",
+            "function inspect(pair:mut<Pair>):int32{",
+            "    if(pair.left.value===null)return -1;",
+            "    increment((pair.left.value));",
+            "    pair.right.reset();pair.left.reset();if(pair.left.value===null)return 0;",
+            "    return pair.left.value;",
+            "}",
+            "export function run():int32{",
+            "    let pair=new Pair();",
+            "    return inspect(pair);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
         }
       ]
     }

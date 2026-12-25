@@ -7,6 +7,26 @@
           "name": "constructor-static-arguments-use-immutable",
           "source": "class Dim<N extends comptime<uint32>>{}function make():Dim<3>{const size=uint32(3);const local=new Dim<size>();return new Dim<size>();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "constructor-static-immutable-local-identity",
+          "library": true,
+          "source": [
+            "class Dim<N extends comptime<uint32>> { size(): uint32 { return N; } }",
+            "function make(): Dim<3> {",
+            "  const size = uint32(3);",
+            "  ",
+            "  return new Dim<size>();",
+            "}",
+            "function accept(value: Dim<3>): int32 { return 7; }",
+            "export function run(flag: boolean): int32 {",
+            "  const value = make();",
+            "  if (flag) { return accept(value); }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 0}]
         }
       ]
     },
@@ -36,6 +56,21 @@
           "name": "literal-constructor-static-arguments-remain",
           "source": "class Dim<N extends comptime<uint32>>{}function make():Dim<3>{return new Dim<3>();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "literal-constructor-static-arguments",
+          "library": true,
+          "source": [
+            "class Dim<N extends comptime<uint32>> { size(): uint32 { return N; } }",
+            "function make(): Dim<3> { return new Dim<3>(); }",
+            "function accept(value: Dim<3>): int32 { return 12; }",
+            "export function run(flag: boolean): int32 {",
+            "  if (flag) { return accept(make()); }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 12}, {"call": "run", "with": [false], "gives": 0}]
         }
       ]
     },
@@ -74,6 +109,22 @@
           "name": "closed-forwarded-constructor-inputs-keep",
           "source": "class Dim<N extends comptime<uint32>>{}function make<N extends comptime<uint32>>():Dim<N>{const extent=N;return new Dim<extent>();}function test():Dim<5>{return make<5>();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "forwarded-constructor-defining-context",
+          "library": true,
+          "source": [
+            "class Dim<N extends comptime<uint32>> { size(): uint32 { return N; } }",
+            "function make<N extends comptime<uint32>>(): Dim<N> { const extent = N; return new Dim<extent>(); }",
+            "function test(): Dim<5> { return make<5>(); }",
+            "function accept(value: Dim<5>): int32 { return 7; }",
+            "export function run(flag: boolean): int32 {",
+            "  if (flag) { return accept(test()); }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 0}]
         }
       ]
     }
