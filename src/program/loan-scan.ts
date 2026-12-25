@@ -1,18 +1,20 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
-import { ClosureBuild, InterfaceBuild } from "../core/build.js";
+import { type ArrayBuild, type ArrayFill, type Begin, ClosureBuild, type Complete, InterfaceBuild, type Join, type Quoted, Widen } from "../core/build.js";
 import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../core/call.js";
-import { Compare } from "../core/compute.js";
+import { type Arithmetic, type Bound, Compare, type Convert, type Find, type Not, type OpenCompute, type Test, type Unary } from "../core/compute.js";
 import { CallableConstant, type Constant } from "../core/constant.js";
+import type { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
 import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType, PayloadPart } from "../core/layout.js";
 import type { OperationRow } from "../core/operation.js";
+import type { Unpack, UnpackList } from "../core/parts.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Release, type ReleaseStep } from "../core/release.js";
 import type { Slot } from "../core/slot.js";
 import { Split } from "../core/split.js";
-import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import { Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/transfer.js";
 import type { Facts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { grows } from "../types/domains.js";
@@ -163,16 +165,23 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, id: Id<OperationRow>
         if (held !== null) table.same(at.loan(operation.value), held);
         else table.write(at.places.start(operation.place));
     } else if (is<Call>(operation)) scanCall(table, at, operation);
+    else if (is<Widen>(operation)) table.same(at.loan(operation.value), at.loan(operation.result));
     else if (is<Split>(operation)) scanSplit(table, at, operation);
     else if (is<ClosureBuild>(operation)) {
         scanClosure(table, at, operation);
     } else if (is<InterfaceBuild>(operation)) {
         scanInterface(table, at, operation);
-    } else if (is<Compare>(operation) && identity(operation)) {
+    } else if (is<Compare>(operation)) {
+        if (!identity(operation)) return;
         scanCompare(table, at, operation.left);
         scanCompare(table, at, operation.right);
-    }
+    } else withoutLoan(operation);
 }
+
+// A new operation needs a decision here even if no test uses it to pass on a loan.
+function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Convert | OpenCompute | Bound | Test | Find
+    | Begin | Complete | ArrayBuild | ArrayFill | Join | Quoted | Unpack | UnpackList
+    | Scope | Choose | Loop | Protect | Leave | Start | Await | Yield | Advance): void {}
 
 // A release lends the value to the hook of its type.
 function scanReleases(table: mut<LoanTable>, at: LoanBody): void {

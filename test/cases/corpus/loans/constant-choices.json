@@ -1,0 +1,133 @@
+{
+  "rules": [
+    {
+      "rule": "A borrowed constant survives the branch, call or suspension that chose it.",
+      "cases": [
+        {
+          "name": "present-and-absent-paths",
+          "library": true,
+          "source": [
+            "class Entry {",
+            "    readonly path: string | null;",
+            "    constructor(path: string | null) { this.path = path; }",
+            "}",
+            "function pathOf(entry: Entry): string {",
+            "    const path = (entry.path ?? \"\").split(\"?\").join(\"%3F\").split(\"#\").join(\"%23\");",
+            "    return \"[\" + path + \"]\";",
+            "}",
+            "export function run(): string {",
+            "    let result = \"\";",
+            "    const parts = [\"1\", \"2\", \"3\", \"4\"];",
+            "    for (const value of parts) result += pathOf(new Entry(value)) + pathOf(new Entry(null));",
+            "    return result;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "[1][][2][][3][][4][]" }]
+        },
+        {
+          "name": "text-after-a-wait",
+          "library": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "const fallback = \"text\";",
+            "export async function run(): Task<string> {",
+            "    const a: borrow<string> = fallback;",
+            "    await later();",
+            "    return a + \":\" + fallback;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "text:text" }]
+        },
+        {
+          "name": "choose-a-module-text",
+          "library": true,
+          "source": [
+            "const fallback = \"long enough for a real heap string\";",
+            "function back(s:string,b:boolean): borrow<string,s> { return b ? s : fallback; }",
+            "export function run():string {const s=\"q\"; const r:borrow<string>=back(s,false); return r + \":\" + back(s,true);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "long enough for a real heap string:q" }]
+        }
+      ]
+    },
+    {
+      "rule": "A widened read loan preserves its origin. A loan for change requires the exact storage type.",
+      "cases": [
+        {
+          "name": "module-text",
+          "library": true,
+          "source": [
+            "const fallback=\"alternative\"; function back(s:string): borrow<string | null,s> { return fallback; } export function run(): string { const s=\"a\"; const q:borrow<string|null>=back(s); return q??\"no\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "alternative" }]
+        },
+        {
+          "name": "two-functions",
+          "library": true,
+          "source": [
+            "function inner(s: string): borrow<string | null, s> { return s; }",
+            "function outer(s: string): borrow<string | null, s> { return inner(s); }",
+            "export function run(): string { const s = \"a\"; const q: borrow<string | null> = outer(s); return q ?? \"no\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "field-and-capture",
+          "library": true,
+          "source": [
+            "class View { text: borrow<string | null, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): string { const s = \"a\"; const v = new View(s); const q: borrow<string | null> = v.text; const read = (): string => q ?? \"no\"; return read(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "field",
+          "library": true,
+          "source": [
+            "class Source { text: string; constructor(text: string) { this.text = text; } }",
+            "function read(source: Source): borrow<string | null, source> { return source.text; }",
+            "export function run(): string { const source = new Source(\"a\"); const q: borrow<string | null> = read(source); return q ?? \"no\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "element",
+          "library": true,
+          "source": [
+            "function read(items: Slice<string>): borrow<string | null, items> { return items[0]; }",
+            "export function run(): string { const items: string[] = [\"a\"]; const q: borrow<string | null> = read(items); return q ?? \"no\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "no-mutable-conversion",
+          "library": true,
+          "source": [
+            "function widen(x: mut<string>): mut<string | null, x> { return x; }",
+            "export function run():string{let x=\"a\";return widen(x)??\"none\";}"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "x", "start": 63, "end": 64 }]
+        },
+        {
+          "name": "mutate-exact-type",
+          "library": true,
+          "source": [
+            "function same(x: mut<string | null>): mut<string | null, x> { return x; }",
+            "export function run(): string { let s: string | null = \"a\"; let r: mut<string | null> = same(s); r = \"b\"; return s ?? \"no\"; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "b" }]
+        }
+      ]
+    }
+  ]
+}

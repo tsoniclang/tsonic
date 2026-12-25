@@ -507,3 +507,16 @@ export function run(): void { let total: int32 = 1; const other: int32 = 2; cons
     assert.ok(run.last("total") > run.size("total"));
     assert.ok(run.last("other") <= run.size("other"));
 });
+
+test("widening a loan preserves its origin through both calls, an owner and absence add no loan", () => {
+    const flow = flowOf(`
+function give(value: string): borrow<string | null, value> { return value; }
+function pass(value: string): borrow<string | null, value> { return give(value); }
+export function read(input: string): borrow<string | null, input> { return pass(input); }
+export function none(input: string): borrow<string | null, input> { return null; }
+export function own(input: string): string | null { return input; }
+`);
+    assert.deepEqual(flow.origins("read"), ["give", "give.value", "pass", "pass.value", "read.input"]);
+    assert.deepEqual(flow.origins("none"), []);
+    assert.deepEqual(flow.origins("own"), []);
+});
