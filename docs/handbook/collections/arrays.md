@@ -48,6 +48,15 @@ export function thickness(): int32 {
 
 Without a specified type, `[1, 2]` contains `int32` values and `[1, 2.5]` contains `float64` values. Give an empty array a type, as in `const none: int32[0] = []`. To mix numbers with missing measurements, write `const cm: (int32 | null)[3] = [20, 20, null]`.
 
+A zero-length array stores no element. Even the following recursive [class](../types/classes.md) has a fixed size because it contains no child. Use a [list](trees.md) for a tree that can grow.
+
+```ts {file="leaf.ts" result="compiles"}
+export class Leaf {
+    children: Leaf[0];
+    constructor() { this.children = []; }
+}
+```
+
 ## Start with zeroes
 
 `new int32[3]()` reserves three positions and puts zero in each. Use `let` to change an element. A `const` protects the elements as well as the variable.

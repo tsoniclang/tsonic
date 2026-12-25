@@ -99,6 +99,22 @@ export function distance(metres: float64): uint8 {
 }
 ```
 
+```ts {file="trips.ts" call="whole(Infinity)" throws="The value does not fit the type"}
+export function whole(distance: float64): int32 {
+    return int32(distance);
+}
+```
+
+## Store a measurement in less space
+
+Converting between floating-point types preserves negative zero, both infinities and NaN. A large finite value already stored in a `float64` may become infinite when converted to `float32`.
+
+```ts {file="meter.ts" call="[small(-0), small(Infinity), small(-Infinity), small(NaN), small(1e40)]" gives="[-0, Infinity, -Infinity, NaN, Infinity]"}
+export function small(reading: float64): float32 {
+    return float32(reading);
+}
+```
+
 ## Keep a fraction when dividing
 
 Convert before dividing. Converting the result of an integer division cannot recover the part already discarded.

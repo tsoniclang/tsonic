@@ -18,6 +18,24 @@ export function parcels(): int32 {
 
 A decimal point or an exponent gives a [floating-point](#measure-a-fraction) literal. The default is `float64`. TypeScript uses `number` for these different jobs. Tsonic names the size and the kind of each number.
 
+Without a type on either side of a calculation, two integer literals use `int32`. A decimal point or an exponent on either side selects `float64`.
+
+```ts {file="portions.ts" call="portions()" gives='"2 trays, 2.5 trays by weight"'}
+export function portions(): string {
+    const full = 5 / 2;
+    const measured = 5 / 2.0;
+    return `${full} trays, ${measured} trays by weight`;
+}
+```
+
+An expected result type can reach both sides of a built-in calculation on literals. For [bit operations](bits.md) it reaches both operands, including a choice between values. For a shift or integer power it reaches the left operand. The count or exponent uses `uint32`.
+
+```ts {file="flags.ts" call="[flags(true, 2), flags(false, 2)]" gives="[130, 2]"}
+export function flags(urgent: boolean, others: uint8): uint8 {
+    return ((urgent ? 1 : 0) << 7) | others;
+}
+```
+
 ## Choose a range
 
 A bit is one binary digit. With eight bits there are 256 possible values. An unsigned type uses them all for zero and positive numbers. A signed type also holds negative numbers.
@@ -29,11 +47,11 @@ A bit is one binary digit. With eight bits there are 256 possible values. An uns
 | `int32` | −2,147,483,648 | 2,147,483,647 | `uint32` | 4,294,967,295 |
 | `int64` | −9,223,372,036,854,775,808 | 9,223,372,036,854,775,807 | `uint64` | 18,446,744,073,709,551,615 |
 
-Unsigned types start at zero. The ranges stay the same on every target. A destination gives a literal its type, including the minus sign of a negative value.
+Unsigned types start at zero. The ranges stay the same on every target. A destination gives a literal its type, including the minus sign of a negative value. Parentheses around a literal do not give it a default type.
 
 ```ts {file="limits.ts" call="coldest()" gives="-128"}
 export function coldest(): int8 {
-    return -128;
+    return -(128);
 }
 ```
 
@@ -93,6 +111,37 @@ A `float32` has 24 binary digits of precision, including its leading digit. A `f
 export function lostStep(): boolean {
     const samples: float32 = 16_777_216;
     return samples + 1 === samples;
+}
+```
+
+## Read a very small measurement
+
+The smallest nonzero magnitudes are called subnormal values. They have fewer significant digits. Smaller magnitudes may round to zero. Here `1e-45` stays positive in `float32`, but `1e-46` rounds to zero.
+
+```ts {file="signal.ts" call="weakSignals()" gives="true"}
+export function weakSignals(): boolean {
+    const faint: float32 = 1e-45;
+    const lost: float32 = 1e-46;
+    return faint > 0 && lost === 0;
+}
+```
+
+At the other end, a literal that would round to infinity is an error. Choose a wider type or a different unit.
+
+```ts {file="signal.ts" refused="NUM01"}
+export function large(): float32 {
+    return 1e40;
+}
+```
+
+```errors
+return 1e40;
+       ^ NUM01 expected float32 found Float The numeric literal does not fit the required type.
+```
+
+```ts {file="signal.ts" call="large()" gives="1e40"}
+export function large(): float64 {
+    return 1e40;
 }
 ```
 

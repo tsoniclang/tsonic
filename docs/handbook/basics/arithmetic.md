@@ -45,6 +45,14 @@ export function average(hours: float64): float64 {
 }
 ```
 
+For a floating-point remainder, discard the fractional part of the quotient. A finite amount divided into infinitely large groups leaves the original amount. An infinite amount has no defined remainder.
+
+```ts {file="offcuts.ts" call="[offcut(-7.5, 2), offcut(3, Infinity), offcut(Infinity, 4), offcut(1, 0)]" gives="[-1.5, 3, NaN, NaN]"}
+export function offcut(length: float64, width: float64): float64 {
+    return length % width;
+}
+```
+
 ## Raise a number to a power
 
 `**` raises the left number to the power on the right. For an integer base the exponent is a `uint32`, a nonnegative whole number. Exponent zero gives one. In a chain the rightmost power runs first.
@@ -55,7 +63,27 @@ export function capacity(bits: uint32): int32 {
 }
 ```
 
-For a floating-point power both numbers must have the same floating type. The platform calculates it at run time. The last digits can vary, so a [compile-time calculation](../compile-time/comptime.md) cannot depend on it.
+A minus sign directly in front of the base would leave the order unclear.
+
+```ts {file="change.ts" refused="SYN06"}
+export function change(amount: int32): int32 {
+    return -amount ** 2;
+}
+```
+
+```errors
+return -amount ** 2;
+               ^ SYN06 in Expression found ** This is not part of the language here. Say what the sign belongs to: (-a) ** b, or -(a ** b).
+```
+
+Put parentheses around the signed base to square it. Put them around the power to negate its result.
+
+```ts {file="change.ts" call="[square(3), loss(3)]" gives="[9, -9]"}
+export function square(amount: int32): int32 { return (-amount) ** 2; }
+export function loss(amount: int32): int32 { return -(amount ** 2); }
+```
+
+For a floating-point power both numbers must have the same floating type. The platform calculates it at run time. The last digits can vary, so a [compile-time calculation](../compile-time/comptime.md) cannot depend on it. Even the result for one raised to NaN or for either sign of one raised to infinity can depend on the platform.
 
 ```ts {file="square.ts" call="side(81)" gives="9"}
 export function side(area: float64): float64 {
@@ -87,6 +115,35 @@ Put `checked` around the integer calculation that must fit. The check applies to
 ```ts {file="limit.ts" call="tick(255)" throws="The result does not fit the type"}
 export function tick(counter: uint8): uint8 {
     return checked(counter + 1);
+}
+```
+
+A call alone has no integer operation for `checked` to guard. The same boundary applies to a [callback](../functions/callbacks.md) or the implementation of a [class operator](../types/operators.md).
+
+```ts {file="counter.ts" refused="NUM03"}
+function advance(count: uint8): uint8 { return count + 1; }
+export function next(count: uint8): uint8 {
+    return checked(advance(count));
+}
+```
+
+```errors
+return checked(advance(count));
+       ^ NUM03 This arithmetic scope has no applicable operation.
+```
+
+Put the check where the addition occurs.
+
+```ts {file="counter.ts" call="next(255)" throws="The result does not fit the type"}
+function advance(count: uint8): uint8 { return checked(count + 1); }
+export function next(count: uint8): uint8 { return advance(count); }
+```
+
+For the smallest signed value and a divisor of −1, the remainder still fits even though the quotient would overflow.
+
+```ts {file="balance.ts" call="remaining(-128)" gives="0"}
+export function remaining(balance: int8): int8 {
+    return checked(balance % -1);
 }
 ```
 

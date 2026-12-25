@@ -64,7 +64,8 @@ A `Position` keeps the text and a place within it. The start lies before the fir
 
 ```ts {file="first.ts" call='[first("😀!"), first("")]' gives='["😀", ""]'}
 export function first(text: string): string {
-    const code = text.start.code;
+    const start: Position = text.start;
+    const code = start.code;
     if (code === null) return "";
     return string.fromCode(code) ?? "";
 }
