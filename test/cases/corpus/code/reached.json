@@ -1,6 +1,38 @@
 {
   "rules": [
     {
+      "rule": "A text in an arrow belongs to the generic definition that contains it.",
+      "cases": [
+        {
+          "name": "collected-codeOk", "library": true,
+          "source": [
+            "function f<T>():int32{return (()=>code<()=>int32>({text:\"() => 4\",types:[]}))()();}",
+            "export function run():int32{return f<int32>();}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "collected-codeNested", "library": true,
+          "source": [
+            "function f<T>():int32{return (()=>(()=>code<()=>int32>({text:\"() => 4\",types:[]}))())()();}",
+            "export function run():int32{return f<int32>();}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 4}]
+        },
+        {
+          "name": "collected-second4", "library": true,
+          "source": "class Hidden{}function text<A>():string{return(()=>code<()=>string>({text:text<Hidden>(),types:[]}))()()}function run(){text<Hidden>()}",
+          "refused": [
+            {"code": "CODE03", "at": "code", "start": 51, "end": 55,
+              "related": [{"at": "text<Hidden>()", "start": 74, "end": 88},
+                {"at": "(()=>code<()=>string>({text:text<Hidden>…", "start": 46, "end": 102},
+                {"at": "code<()=>string>({text:text<Hidden>(),ty…", "start": 51, "end": 99},
+                {"at": "text<Hidden>()", "start": 120, "end": 134}]}
+          ]
+        }
+      ]
+    },
+    {
       "rule": "A call during compilation may skip a code application. Reaching it stops even if the made function is never invoked.",
       "cases": [
         {

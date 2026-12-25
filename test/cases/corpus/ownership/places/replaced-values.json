@@ -1,6 +1,31 @@
 {
   "rules": [
     {
+      "rule": "The known type of a displaced value has a layout even if no variable names it.",
+      "cases": [
+        {
+          "name": "collected-layout", "library": true,
+          "source": [
+            "function stop():never{throw new Error(\"bad\")}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|Sequence<T>|null;constructor(v:T){this.value=v;}}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2}",
+            "export function run():int32{let x=new Box<int32>(3);return f(x);}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "collected-second3", "library": true,
+          "source": "function stop():never{throw new Error(\"bad\")}class Box<T extends ImplicitlyCopyable>{value:T|Sequence<T>|null;constructor(v:T){this.value}}function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2}",
+          "refused": [
+            {"code": "FIELD05", "at": "value", "start": 132, "end": 137,
+              "related": [{"at": "value", "start": 85, "end": 90}]},
+            {"code": "FIELD01", "at": "}", "start": 137, "end": 138,
+              "related": [{"at": "value", "start": 85, "end": 90}]}
+          ]
+        }
+      ]
+    },
+    {
       "rule": "The loans of the old value go to the result, and those of the new one into the place.",
       "cases": [
         {
