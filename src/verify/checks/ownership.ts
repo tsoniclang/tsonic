@@ -129,14 +129,14 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
-        const inputs = this.inputs.of(operation);
+        const inputCount = this.inputs.of(operation).count();
         this.lacking = false;
         this.refused = false;
         this.spilling = false;
         let work: uint32 = 0;
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            const slot = inputs.at(position).slot;
-            if (inputs.at(position).taken) work += this.records.subjects.parts(this.records.subjects.slot(slot));
+        for (let position: uint32 = 0; position < inputCount; position += 1) {
+            const slot = this.inputs.of(operation).at(position).slot;
+            if (this.inputs.of(operation).at(position).taken) work += this.records.subjects.parts(this.records.subjects.slot(slot));
             if (!this.readable(held, slot)) this.miss(slot, operation);
         }
         const read = readPlace(row);
@@ -152,7 +152,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         this.drain(held, operation);
         if (is<Move>(row)) this.moveOut(held, row, operation);
-        this.fillers.begins(row, inputs, this.begun);
+        this.fillers.begins(row, this.inputs.of(operation), this.begun);
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) rouse(this.records, held, this.begun.at(position));
         if (is<Call>(row)) {
             stored(this.records, this.body, row, operation);
@@ -189,9 +189,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     // The slots that the operation takes over are empty afterwards.
     private drain(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId): void {
-        const inputs = this.inputs.of(operation);
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            const input = inputs.at(position);
+        const inputCount = this.inputs.of(operation).count();
+        for (let position: uint32 = 0; position < inputCount; position += 1) {
+            const input = this.inputs.of(operation).at(position);
             const subject = this.records.subjects.slot(input.slot);
             if (input.taken) this.clear(held, subject, operation);
         }

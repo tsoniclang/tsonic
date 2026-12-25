@@ -186,29 +186,29 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
-        const inputs = this.inputs.of(operation);
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            const input = inputs.at(position);
+        const inputCount = this.inputs.of(operation).count();
+        for (let position: uint32 = 0; position < inputCount; position += 1) {
+            const input = this.inputs.of(operation).at(position);
             if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             this.useAll(held, cells, operation);
         }
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            const input = inputs.at(position);
+        for (let position: uint32 = 0; position < inputCount; position += 1) {
+            const input = this.inputs.of(operation).at(position);
             if (input.taken && this.ledger.waits(input.slot)) this.start(held, position, operation);
         }
     }
 
     // A loan has waited in this input. Now the operation can change the place, and the other inputs must allow that.
     private start(this: mut<Loans>, held: mut<Lending>, first: uint32, operation: OperationId): void {
-        const inputs = this.inputs.of(operation);
-        const slot = inputs.at(first).slot;
+        const inputCount = this.inputs.of(operation).count();
+        const slot = this.inputs.of(operation).at(first).slot;
         const by = this.scopes.filler(slot);
         if (by === null || this.refused) return;
         this.ledger.start(held, slot, by);
         this.blame.certain(this.ledger, issueLOAN02, by);
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            const input = inputs.at(position);
+        for (let position: uint32 = 0; position < inputCount; position += 1) {
+            const input = this.inputs.of(operation).at(position);
             if (position === first || !input.taken || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             // One that was made before is broken by `by`.
@@ -300,9 +300,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     // The loans of the slots that the operation takes over are somewhere else now.
     private drain(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
-        const inputs = this.inputs.of(operation);
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            const input = inputs.at(position);
+        const inputCount = this.inputs.of(operation).count();
+        for (let position: uint32 = 0; position < inputCount; position += 1) {
+            const input = this.inputs.of(operation).at(position);
             if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             this.ledger.clear(held, cells);

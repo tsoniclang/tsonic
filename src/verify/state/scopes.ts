@@ -45,7 +45,8 @@ export class Scopes {
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
             const scope = body.rows.slots.at(id).scope.position;
-            this.ends.replace(scope, this.ends.at(scope) + 1);
+            const count = this.ends.at(scope);
+            this.ends.replace(scope, count + 1);
             this.slots.append(subjects.slot(id));
         }
         let first: uint32 = 0;
