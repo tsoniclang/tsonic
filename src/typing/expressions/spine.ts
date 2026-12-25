@@ -404,9 +404,10 @@ class Spine {
                 this.calls.stack.push(task.arm);
             }
             else if (is<LiteralInput>(task)) {
-                if (!reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(task.node))) return null;
-                const fitted = task.fit(context, rows, reports);
-                this.calls.stack.results.append(fitted === null ? faulty(context, rows, task.node) : fitted);
+                if (reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(task.node))) {
+                    const fitted = task.fit(context, rows, reports);
+                    this.calls.stack.results.append(fitted === null ? faulty(context, rows, task.node) : fitted);
+                }
             } else {
                 const before = rows.expressions.count();
                 const result = this.finish(context, rows, task, reports);
@@ -415,7 +416,10 @@ class Spine {
                 if (result.position >= before && checks(context.headers.types(), meaning)) this.calls.stack.checks += 1;
                 this.calls.stack.results.append(result);
             }
-            if (reports.stopped()) return null;
+            if (reports.stopped()) {
+                this.records.stop(context, rows, this.calls.stack, reports);
+                return null;
+            }
         }
         if (this.calls.stack.results.count() !== 1) throw new Error("Expression did not produce one typed result");
         const result = this.calls.stack.results.pop();

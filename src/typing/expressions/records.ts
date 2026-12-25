@@ -127,25 +127,34 @@ class Trial {
     members: IdList<TypeRow>;
     next: uint32;
     fitting: IdList<TypeRow>;
-    probe: Probe;
 
-    constructor(members: owned<IdList<TypeRow>>, probe: owned<Probe>) {
+    constructor(members: owned<IdList<TypeRow>>) {
         this.members = move(members);
         this.next = 0;
         this.fitting = new IdList<TypeRow>();
-        this.probe = move(probe);
     }
 }
 
 // Record literals in one expression.
 export class RecordSite {
     private trials: List<Trial>;
-    // Sources that are typed only for their names.
-    private lessons: List<Probe>;
+    // Name discovery and member trials can nest in either order.
+    private probes: List<Probe>;
 
     constructor() {
         this.trials = createList<Trial>();
-        this.lessons = createList<Probe>();
+        this.probes = createList<Probe>();
+    }
+
+    private discard(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, stack: mut<Stack>, reports: mut<Reports>): boolean {
+        const probe = popRow(this.probes);
+        stack.checks = probe.checks;
+        return probe.discard(context, rows, reports);
+    }
+
+    // The expression stopped before the pending sources and members could finish.
+    stop(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, stack: mut<Stack>, reports: mut<Reports>): void {
+        while (rowCount(this.probes) !== 0) this.discard(context, rows, stack, reports);
     }
 
     // What the place asks for says which record it is. Several members of a union are tried one after the other.
@@ -171,8 +180,7 @@ export class RecordSite {
             return;
         }
         if (several) {
-            const probe = new Probe(context, rows, stack.checks, reports);
-            appendRow(this.lessons, move(probe));
+            appendRow(this.probes, new Probe(context, rows, stack.checks, reports));
             stack.push(new Sources(task));
             for (let position = task.data.fields.count; position > 0; position -= 1) {
                 const inner = context.bindings.syntax();
@@ -208,9 +216,9 @@ export class RecordSite {
                 if (name !== null && names.find(name) === null) names.add(name, value.node);
             }
         }
-        const probe = popRow(this.lessons);
-        stack.checks = probe.checks;
-        if (probe.discard(context, rows, reports) && sound) this.choose(context, rows, stack, new Literal(task, move(names)), reports);
+        const clean = this.discard(context, rows, stack, reports);
+        if (reports.stopped()) return;
+        if (clean && sound) this.choose(context, rows, stack, new Literal(task, move(names)), reports);
         else gather(context, stack, task, null);
     }
 
@@ -236,8 +244,8 @@ export class RecordSite {
         if (members.count() === 1) gather(context, stack, task, members.at(0));
         else if (members.count() !== 0) {
             const first = members.at(0);
-            const probe = new Probe(context, rows, stack.checks, reports);
-            appendRow(this.trials, new Trial(move(members), move(probe)));
+            appendRow(this.probes, new Probe(context, rows, stack.checks, reports));
+            appendRow(this.trials, new Trial(move(members)));
             stack.push(task);
             gather(context, stack, task, first);
         } else if (!records) gather(context, stack, task, null);
@@ -253,13 +261,11 @@ export class RecordSite {
         const sound = !is<Faulty>(rows.expressions.at(stack.results.pop()).meaning);
         let trial = popRow(this.trials);
         const member = trial.members.at(trial.next);
-        stack.checks = trial.probe.checks;
-        if (trial.probe.discard(context, rows, reports) && sound) trial.fitting.append(member);
+        if (this.discard(context, rows, stack, reports) && sound) trial.fitting.append(member);
         trial.next += 1;
         if (trial.next < trial.members.count()) {
             const next = trial.members.at(trial.next);
-            const probe = new Probe(context, rows, stack.checks, reports);
-            trial.probe = move(probe);
+            appendRow(this.probes, new Probe(context, rows, stack.checks, reports));
             appendRow(this.trials, move(trial));
             stack.push(task);
             gather(context, stack, task, next);
