@@ -173,6 +173,9 @@ export class Bodies {
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const key = group.key(i);
             if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
+            // A private question or operand can share this key without being the callable instance.
+            const instance = group.instance(key);
+            if (instance === null || instance.position !== i) continue;
             const hook = group.layouts.hooked(key.declaration);
             if (!hook && (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting)) continue;
             appendRow(this.evaluated, new Applied(key, group.requested(i)));

@@ -4,6 +4,38 @@
       "rule": "a cleanup method answers its requests for each of its types, wherever a value of the class ends",
       "cases": [
         {
+          "name": "private-cleanup-original", "library": true,
+          "source": [
+            "function same<T>(x: owned<T>): T { return move(x); } class B<N extends comptime<int32>> { v: int32; constructor() { this.v = 1; } @drop end(this: mut<B<N>>): void { if (comptime(N === comptime(same(0)))) this.v = 2; } } export function run(): int32 { const b = new B<3>(); return 1; }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "private-cleanup-two-owners", "library": true,
+          "source": [
+            "function same<T>(x:owned<T>):T{return move(x);}",
+            "class Log{n:Atomic<int32>;constructor(){this.n=new Atomic<int32>(0);}}",
+            "class Box<N extends comptime<int32>>{log:Shared<Log>;constructor(x:Shared<Log>){this.log=copy(x);}@drop end(this:mut<Box<N>>):void{if(comptime(N===comptime(same(0))))this.log.value.n.store(1);else this.log.value.n.store(this.log.value.n.load()*10+N);}}",
+            "export function run():int32{const l=new Shared<Log>(new Log());{const a=new Box<0>(l);}{const b=new Box<3>(l);}return l.value.n.load();}"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 13}]
+        },
+        {
+          "name": "private-cleanup-arrow", "library": true,
+          "source": [
+            "function same<T>(x: owned<T>): T { return move(x); } class B<N extends comptime<int32>> { v: int32; constructor() { this.v = 1; } @drop end(this: mut<B<N>>): void { if (comptime(N === comptime((():int32=>same(0))()))) this.v = 2; } } export function run(): int32 { const b = new B<3>(); return 1; }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "private-cleanup-loan", "library": true,
+          "source": [
+            "function lent<T>(x:T):borrow<T>{return x;}",
+            "function same<T>(x: owned<T>): T { return move(x); } class B<N extends comptime<int32>> { v: int32; constructor() { this.v = 1; } @drop end(this: mut<B<N>>): void { if (N === comptime(lent(8))) this.v = 2; } } export function run(): int32 { const b = new B<3>(); return 1; }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1}]
+        },
+        {
           "name": "list",
           "source": [
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
