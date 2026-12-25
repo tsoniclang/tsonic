@@ -613,7 +613,7 @@ A project with more than 100000 bytes of source is compiled three times in a pro
 
 ## Tests by subject
 
-Each rule names its own tests. These are the other files of the same modules and the shared test clients. A client only constructs inputs or reads results. The test decides which result is required.
+The structure check uses the same subject and size rules for source and test modules. In `test/comparisons/libraries` the license of an adapted program is a companion of that program. The companion and its JSON source form one unit. Each rule names its own tests. These are the other files of the same modules and the shared test clients. A client only constructs inputs or reads results. The test decides which result is required.
 
 | Module | Tests or provides | Additional files |
 | --- | --- | --- |
