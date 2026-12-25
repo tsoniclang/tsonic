@@ -89,11 +89,7 @@ export class NamedTypes {
             const type = this.annotations.get(referent);
             if (type === null) return null;
             // A map describes loans carried by the result. Only a loan itself needs a value after substitution.
-            if (target.isOriginContract()) {
-                if (!types.kind(type).same(kindVoid)) return type;
-                reports.report(inputPosition.missing(syntax.span(referent)));
-                return null;
-            }
+            if (target.isOriginContract() && !types.kind(type).same(kindVoid)) return type;
             return this.substitutions.requirements().value(types, type, lentPosition, reports, syntax.span(referent)) ? type : null;
         }
         if (target.isQuotedAccess()) return this.quoted(node, target, types, reports);
