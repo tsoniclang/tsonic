@@ -314,6 +314,9 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | `command` imports only what section 3 allows, compares nothing with the name of a target or library, and has every file in the table | `test/architecture` of `tsonic` |
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
 | The invented target refuses the whole question with imports, without imports and for a library without entries. Only its finding appears. | `command/contract` |
+| With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `test/cases/command/contract.mjs` |
+| Match the short escapes of a rules file to the same characters written as numbers in a source literal. Refuse a different text. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
+| End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
 | `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
