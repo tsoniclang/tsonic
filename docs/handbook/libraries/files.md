@@ -142,36 +142,3 @@ export async function main(): Task<void> {
 ```
 
 An earlier test of whether a file exists cannot guarantee a later read. A different process could remove it in between. Handle the failure of the read itself. The example passes other errors back to the caller.
-
-## Files, paths and streams
-
-Each name appears once per module. See also [processes and utilities](process.md) and [networking](http.md). Follow the [Node signatures](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) for overloads and members.
-
-| Module | Names |
-| --- | --- |
-| `node:path` | `basename`, `delimiter`, `dirname`, `extname`, `format`, `isAbsolute`, `join`, `matchesGlob`, `normalize`, `parse` |
-| `node:path` | `ParsedPath`, `relative`, `resolve`, `sep`, `toNamespacedPath` |
-| `node:path/posix` | Same names as `node:path`, using POSIX paths. |
-| `node:path/win32` | Same names as `node:path`, using Windows paths. |
-| `node:fs` | `accessSync`, `appendFileSync`, `chmodSync`, `chownSync`, `closeSync`, `constants`, `copyFileSync`, `CopyOptions`, `cpSync`, `createReadStream` |
-| `node:fs` | `createWriteStream`, `Dirent`, `existsSync`, `FileHandle`, `FSWatcher`, `GlobOptions`, `globSync`, `lchownSync`, `linkSync`, `lstatSync` |
-| `node:fs` | `lutimesSync`, `MakeDirectoryOptions`, `mkdirSync`, `mkdtempSync`, `opendirSync`, `OpenOptions`, `openSync`, `ReadDirectoryEntriesOptions`, `ReadDirectoryOptions`, `readdirEntriesSync` |
-| `node:fs` | `readdirSync`, `readFileSync`, `readlinkSync`, `readSync`, `realpathSync`, `renameSync`, `rmdirSync`, `RmOptions`, `rmSync`, `StatFs` |
-| `node:fs` | `statfsSync`, `StatOptions`, `Stats`, `statSync`, `StreamOptions`, `symlinkSync`, `truncateSync`, `unlinkSync`, `utimesSync`, `watch` |
-| `node:fs` | `WatchEvent`, `WatchOptions`, `writeFileSync`, `WriteStreamOptions`, `writeSync` |
-| `node:fs/promises` | `access`, `appendFile`, `chmod`, `chown`, `copyFile`, `cp`, `glob`, `lchown`, `link`, `lstat` |
-| `node:fs/promises` | `lutimes`, `mkdir`, `mkdtemp`, `open`, `opendir`, `readdir`, `readdirEntries`, `readFile`, `readlink`, `rename` |
-| `node:fs/promises` | `rm`, `rmdir`, `stat`, `statfs`, `symlink`, `truncate`, `unlink`, `utimes`, `watch`, `writeFile` |
-| `node:readline` | `createInterface`, `Interface`, `ReadLineOptions` |
-| `node:readline/promises` | `createInterface`, `Interface` |
-| `node:tty` | `isatty`, `ReadStream`, `WindowSize`, `WriteStream` |
-| `node:buffer` | `Buffer`, `isAscii`, `isUtf8`, `maxLength`, `stringMaxLength`, `transcode` |
-| `node:string_decoder` | `StringDecoder` |
-| `node:stream` | `compose`, `Duplex`, `finished`, `getDefaultHighWaterMark`, `isDisturbed`, `PassThrough`, `pipeline`, `Readable`, `ReadableSource`, `setDefaultHighWaterMark` |
-| `node:stream` | `StreamCompletion`, `StreamStage`, `Transform`, `Writable`, `WritableSink` |
-| `node:stream/promises` | `finished`, `pipeline` |
-| `node:stream/consumers` | `bytes`, `text` |
-| `node:zlib` | `brotliCompress`, `brotliCompressSync`, `brotliDecompress`, `brotliDecompressSync`, `BrotliOptions`, `crc32`, `createBrotliCompress`, `createBrotliDecompress`, `createDeflate`, `createDeflateRaw` |
-| `node:zlib` | `createGunzip`, `createGzip`, `createInflate`, `createInflateRaw`, `createUnzip`, `createZstdCompress`, `createZstdDecompress`, `deflate`, `deflateRaw`, `deflateRawSync` |
-| `node:zlib` | `deflateSync`, `gunzip`, `gunzipSync`, `gzip`, `gzipSync`, `inflate`, `inflateRaw`, `inflateRawSync`, `inflateSync`, `unzip` |
-| `node:zlib` | `unzipSync`, `ZlibOptions`, `zstdCompress`, `zstdCompressSync`, `zstdDecompress`, `zstdDecompressSync`, `ZstdOptions` |

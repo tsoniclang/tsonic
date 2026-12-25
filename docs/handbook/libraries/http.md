@@ -177,30 +177,3 @@ export async function main(): Task<void> {
 ```
 
 These examples exchange small messages of known size. For a larger body, process one piece at a time with the [async sequence](../concurrency/async-sequences.md) in the [web server project](../projects/server.md).
-
-## HTTP and network modules
-
-Each name appears once per module. See also [files and streams](files.md) and [processes and utilities](process.md). Follow the [Node signatures](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) for overloads and members.
-
-| Module | Names |
-| --- | --- |
-| `node:http` | `Agent`, `AgentOptions`, `ClientRequest`, `createServer`, `get`, `globalAgent`, `Headers`, `IncomingMessage`, `METHODS`, `request` |
-| `node:http` | `RequestOptions`, `Server`, `ServerOptions`, `ServerResponse`, `STATUS_CODES`, `validateHeaderName`, `validateHeaderValue` |
-| `node:https` | `Agent`, `AgentOptions`, `createServer`, `get`, `globalAgent`, `METHODS`, `request`, `RequestOptions`, `Server`, `ServerOptions` |
-| `node:https` | `STATUS_CODES` |
-| `node:http2` | `ClientHttp2Session`, `ClientHttp2Stream`, `ClientSessionOptions`, `ClientSessionRequestOptions`, `connect`, `createSecureServer`, `createServer`, `SecureServer`, `SecureServerOptions`, `Server` |
-| `node:http2` | `ServerHttp2Session`, `ServerHttp2Stream`, `ServerOptions`, `Settings` |
-| `node:url` | `domainToASCII`, `domainToUnicode`, `fileURLToPath`, `format`, `HttpUrlOptions`, `LegacyUrl`, `parse`, `pathToFileURL`, `QueryEntry`, `resolve` |
-| `node:url` | `URL`, `URLSearchParams`, `urlToHttpOptions` |
-| `node:querystring` | `escape`, `parse`, `ParseOptions`, `QueryEntry`, `QueryString`, `stringify`, `StringifyOptions`, `unescape` |
-| `node:dns` | `AnyAaaaRecord`, `AnyARecord`, `AnyCaaRecord`, `AnyCnameRecord`, `AnyMxRecord`, `AnyNaptrRecord`, `AnyNsRecord`, `AnyPtrRecord`, `AnyRecord`, `AnySoaRecord` |
-| `node:dns` | `AnySrvRecord`, `AnyTlsaRecord`, `AnyTxtRecord`, `CaaRecord`, `getDefaultResultOrder`, `getServers`, `lookup`, `LookupAddress`, `lookupAll`, `LookupOptions` |
-| `node:dns` | `lookupService`, `LookupServiceResult`, `MxRecord`, `NaptrRecord`, `resolve4`, `resolve6`, `resolveAny`, `resolveCaa`, `resolveCname`, `resolveMx` |
-| `node:dns` | `resolveNaptr`, `resolveNs`, `resolvePtr`, `Resolver`, `ResolverOptions`, `resolveSoa`, `resolveSrv`, `resolveTlsa`, `resolveTxt`, `reverse` |
-| `node:dns` | `setDefaultResultOrder`, `setServers`, `SoaRecord`, `SrvRecord`, `TlsaRecord` |
-| `node:dns/promises` | Same names as `node:dns`. |
-| `node:net` | `AddressInfo`, `BlockList`, `connect`, `ConnectOptions`, `connectPath`, `createConnection`, `createServer`, `getDefaultAutoSelectFamily`, `getDefaultAutoSelectFamilyAttemptTimeout`, `isIP` |
-| `node:net` | `isIPv4`, `isIPv6`, `Server`, `ServerOptions`, `setDefaultAutoSelectFamily`, `setDefaultAutoSelectFamilyAttemptTimeout`, `Socket`, `SocketAddress` |
-| `node:dgram` | `createSocket`, `RemoteInfo`, `Socket`, `SocketOptions` |
-| `node:tls` | `checkServerIdentity`, `connect`, `ConnectOptions`, `createSecureContext`, `createServer`, `DEFAULT_MAX_VERSION`, `DEFAULT_MIN_VERSION`, `getCiphers`, `PeerCertificate`, `SecureContext` |
-| `node:tls` | `SecureContextOptions`, `Server`, `ServerOptions`, `TLSSocket` |

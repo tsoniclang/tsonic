@@ -120,39 +120,3 @@ export function main(): void {
     out.write(line("Rice", 90, mode) + "\n");
 }
 ```
-
-## Processes, timers and utilities
-
-Each name appears once per module. See also [files and streams](files.md) and [networking](http.md). Follow the [Node signatures](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) for overloads and members.
-
-| Module | Names |
-| --- | --- |
-| `node:process` | `abort`, `arch`, `argv`, `availableMemory`, `chdir`, `constrainedMemory`, `cpuUsage`, `CpuUsage`, `cwd`, `emitWarning` |
-| `node:process` | `env`, `environment`, `execArgv`, `execPath`, `exit`, `exitCode`, `getegid`, `geteuid`, `getgid`, `getgroups` |
-| `node:process` | `getuid`, `hrtime`, `initgroups`, `kill`, `MemoryUsage`, `memoryUsage`, `onBeforeExit`, `onExit`, `onSignal`, `onUncaughtException` |
-| `node:process` | `onUnhandledRejection`, `onWarning`, `pid`, `platform`, `ppid`, `ProcessEnv`, `ReadStream`, `release`, `resourceUsage`, `ResourceUsage` |
-| `node:process` | `setegid`, `seteuid`, `setExitCode`, `setgid`, `setgroups`, `setTitle`, `setuid`, `stderr`, `stdin`, `stdout` |
-| `node:process` | `threadCpuUsage`, `title`, `umask`, `uptime`, `version`, `versions`, `WarningOptions`, `WriteStream` |
-| `node:console` | `assert`, `clear`, `Console`, `ConsoleOptions`, `count`, `countReset`, `debug`, `dir`, `error`, `group` |
-| `node:console` | `groupEnd`, `info`, `log`, `time`, `timeEnd`, `timeLog`, `trace`, `warn` |
-| `node:os` | `arch`, `availableParallelism`, `constants`, `CpuInfo`, `cpus`, `devNull`, `endianness`, `EOL`, `freemem`, `getPriority` |
-| `node:os` | `homedir`, `hostname`, `loadavg`, `machine`, `NetworkAddress`, `NetworkInterface`, `networkInterfaces`, `OsConstants`, `platform`, `release` |
-| `node:os` | `setPriority`, `tmpdir`, `totalmem`, `type`, `uptime`, `userInfo`, `UserInfo`, `version` |
-| `node:child_process` | `ChildExit`, `ChildProcess`, `exec`, `execFile`, `execFileBytes`, `ExecFileBytesResult`, `ExecFileOptions`, `execFileSync`, `execFileSyncBytes`, `ExecFileSyncOptions` |
-| `node:child_process` | `ExecResult`, `execSync`, `spawn`, `SpawnOptions`, `spawnSync`, `SpawnSyncOptions`, `SpawnSyncResult` |
-| `node:worker_threads` | `BroadcastChannel`, `isMainThread`, `MessageChannel`, `MessagePort`, `parentPort`, `ResourceLimits`, `threadId`, `Worker`, `workerData`, `WorkerOptions` |
-| `node:timers` | `clearImmediate`, `clearInterval`, `clearTimeout`, `Immediate`, `setImmediate`, `setInterval`, `setTimeout`, `Timeout` |
-| `node:timers/promises` | `schedulerWait`, `setImmediate`, `setInterval`, `setTimeout`, `TimerOptions` |
-| `node:perf_hooks` | `EventLoopUtilization`, `eventLoopUtilization`, `IntervalHistogram`, `MarkOptions`, `MeasureOptions`, `monitorEventLoopDelay`, `performance`, `Performance`, `PerformanceEntry`, `PerformanceObserver` |
-| `node:perf_hooks` | `PerformanceObserverEntryList`, `PerformanceObserverOptions` |
-| `node:events` | `defaultMaxListeners`, `EventEmitter`, `eventNames`, `EventSubscription`, `getMaxListeners`, `listenerCount`, `on`, `once`, `setMaxListeners` |
-| `node:assert` | `assert`, `deepStrictEqual`, `doesNotMatch`, `doesNotReject`, `doesNotThrow`, `equal`, `fail`, `ifError`, `match`, `notDeepStrictEqual` |
-| `node:assert` | `notEqual`, `notStrictEqual`, `ok`, `rejects`, `rejectsCode`, `strictEqual`, `throws`, `throwsCode` |
-| `node:assert/strict` | `assert`, `deepEqual`, `deepStrictEqual`, `doesNotMatch`, `doesNotReject`, `doesNotThrow`, `equal`, `fail`, `ifError`, `match` |
-| `node:assert/strict` | `notDeepEqual`, `notDeepStrictEqual`, `notEqual`, `notStrictEqual`, `ok`, `rejects`, `rejectsCode`, `strictEqual`, `throws`, `throwsCode` |
-| `node:util` | `format`, `FormatOptions`, `formatWithOptions`, `inspect`, `isDeepStrictEqual`, `parseArgs`, `ParseArgsOption`, `ParseArgsOptionsConfig`, `ParseArgsResult`, `parseEnv` |
-| `node:util` | `stripVTControlCharacters`, `styleText`, `TextDecoder`, `TextEncodeIntoResult`, `TextEncoder`, `toUSVString` |
-| `node:crypto` | `Cipher`, `createCipheriv`, `createDecipheriv`, `createHash`, `createHmac`, `createPrivateKey`, `createPublicKey`, `createSecretKey`, `createSign`, `createVerify` |
-| `node:crypto` | `Decipher`, `diffieHellman`, `generateKeyPair`, `generateKeyPairSync`, `getCiphers`, `getHashes`, `Hash`, `hash`, `hkdf`, `hkdfSync` |
-| `node:crypto` | `Hmac`, `KeyObject`, `KeyPair`, `KeyPairOptions`, `pbkdf2`, `pbkdf2Sync`, `randomBytes`, `randomFill`, `randomFillSync`, `randomInt` |
-| `node:crypto` | `randomUUID`, `scrypt`, `ScryptOptions`, `scryptSync`, `sign`, `Sign`, `timingSafeEqual`, `verify`, `Verify` |
