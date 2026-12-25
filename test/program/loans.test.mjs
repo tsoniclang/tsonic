@@ -520,3 +520,22 @@ export function own(input: string): string | null { return input; }
     assert.deepEqual(flow.origins("none"), []);
     assert.deepEqual(flow.origins("own"), []);
 });
+
+test("an interface supplied only by the entry has its loan inputs and results outside", () => {
+    const flow = flowOf(point + `
+interface Sink { put(p: mut<Point>): mut<Point, p>; }
+function use(p: mut<Point>): void { p.y = 2; }
+export function run(s: Sink, p: mut<Point>): void { use(s.put(p)); }`);
+    assert.ok(flow.origins("outside").includes("run.p"));
+    assert.ok(flow.origins("use.p").includes("outside"));
+});
+
+test("a call through a local or supplied interface has both sources", () => {
+    const flow = flowOf(point + sink + `
+function use(p: mut<Point>): void { p.y = 2; }
+function send(s: Sink, p: mut<Point>): void { use(s.put(p)); }
+export function run(s: Sink, p: mut<Point>): void { send(s, p); send(new Left(), p); }`);
+    assert.ok(flow.origins("outside").includes("send.p"));
+    assert.ok(flow.origins("use.p").includes("outside"));
+    assert.ok(flow.origins("use.p").includes("Left.put"));
+});

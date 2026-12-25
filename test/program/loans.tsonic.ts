@@ -149,11 +149,18 @@ function lends(flow: LoanFlow, body: uint32, borrowed: Borrow): boolean {
 // Whether the value lends its object, and an edge says so, or has it itself, and the mark says so.
 function shows(flow: LoanFlow, code: Body, body: uint32, build: InterfaceBuild): boolean {
     const view = flow.nodes.view(code.rows.slots.at(build.result).type);
-    if (view === null) return true;
+    if (view === null) return false;
     const value = build.value;
     if (!is<Id<Slot>>(value) || code.rows.slots.at(value).content.owned()) return flow.owned(view);
-    const lent = flow.nodes.slot(body, value);
-    for (let edge = flow.firstTo(view); edge !== 0; edge = flow.nextTo(edge)) if (flow.edge(edge - 1).from === lent && flow.edge(edge - 1).same) return true;
+    const result = flow.nodes.slot(body, build.result);
+    return connected(flow, flow.nodes.slot(body, value), result) && connected(flow, result, view);
+}
+
+function connected(flow: LoanFlow, from: uint32, to: uint32): boolean {
+    for (let edge = flow.firstTo(to); edge !== 0; edge = flow.nextTo(edge)) {
+        const row = flow.edge(edge - 1);
+        if (row.from === from && row.same) return true;
+    }
     return false;
 }
 

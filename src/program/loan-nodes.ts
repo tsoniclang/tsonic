@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { DeliveryKey, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Cleanup, Field } from "../core/layout.js";
 import type { SlotId } from "../core/slot.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { kindCallable, kindGuard } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { type BodyList, SlotSpace } from "./body-list.js";
@@ -93,11 +93,12 @@ export class LoanNodes {
     functionInput(type: TypeId, position: uint32): uint32 { return this.functions.at(type.position) - 1 + position; }
     functionResult(program: Program, type: TypeId): uint32 { return this.functionInput(type, program.types.parameterCount(type)); }
 
-    // An input of a function of an interface. The receiver is input 0, and the result comes after the inputs. Null if the
-    // program sees no class through the interface.
-    member(seen: TypeId, member: uint32, position: uint32): uint32 | null {
+    // The receiver is input zero. Without a delivery the caller can only reach an outside implementation.
+    member(seen: TypeId, member: uint32, position: uint32): uint32 {
+        if (this.views.at(seen.position) === 0) return this.outside;
         const first = this.members.lookup(seen.position, member);
-        return first === null ? null : first + position;
+        if (first === null) throw new Error("Missing function of an interface");
+        return first + position;
     }
 
     // The object that a value of an interface shows, or the loan of it.
