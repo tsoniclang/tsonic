@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "concurrency/traversal:observe-each-part-of-the-library",
         "concurrency/atomic-domains:atomics-through-parameters",
         "concurrency/atomic-domains:constructed-atomic-values",
         "concurrency/resource-grants:drop-loop-rechecks-flag",
@@ -137,6 +138,8 @@ const left = [
         "ownership/recursive-holders:two-types-and-a-weak-handle",
     ]],
     ["A generator runs only at run time.", [
+        "concurrency/threads:sequence-starts-on-demand",
+        "concurrency/waiting-sequences:yield-at-the-width-of-the-item",
         "concurrency/async-generator-items:a-plain-sequence-can-hold-it",
         "concurrency/closure-frames:between-items",
         "classes/several-methods:sequence",
@@ -155,6 +158,15 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "concurrency/waiting-loans:use-a-borrowed-input-in-the-prefix",
+        "concurrency/waiting-loans:end-a-loan-before-either-continuation",
+        "concurrency/waiting-loans:closing-the-generator-finishes-synchronously",
+        "concurrency/waiting-sequences:failure-when-ending-a-suspended-task",
+        "concurrency/waiting-sequences:replace-stored-owner-after-a-wait",
+        "concurrency/waiting-sequences:generic-sequence-owns-its-item",
+        "concurrency/waiting:await-void-and-number",
+        "concurrency/waiting:owned-text-after-the-wait",
+        "concurrency/waiting:task-and-sequence-returned-by-methods",
         "concurrency/advice:text-input",
         "concurrency/async-arrows:it-is-read-before",
         "concurrency/async-arrows:it-waits-in-an-ordinary-function",

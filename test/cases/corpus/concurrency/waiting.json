@@ -225,6 +225,22 @@
           "refused": [
             { "code": "FINISH02", "at": "f()", "start": 118, "end": 121, "related": [{ "at": "f()", "start": 118, "end": 121 }] }
           ]
+        },
+        {
+          "name": "await-void-and-number",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function answer(): Task<int32> { await later(); return 17; }",
+            "export async function run(): Task<int32> {",
+            "    await later();",
+            "    const n = await answer();",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 17}],
+          "turn": true
         }
       ]
     },
@@ -367,6 +383,18 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "owned-text-after-the-wait",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function echo(text: owned<string>): Task<string> { await later(); return text + \"!\"; }",
+            "export async function run(): Task<string> { return await echo(\"long enough for the text to own memory\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "long enough for the text to own memory!"}],
+          "turn": true
         }
       ]
     },
@@ -471,6 +499,28 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "task-and-sequence-returned-by-methods",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class A {",
+            "    async read(): Task<int32> { await later(); return 5; }",
+            "    *items(this: owned<A>): Sequence<int32> { yield 3; }",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    const a = new A();",
+            "    const task = a.read();",
+            "    const items = new A().items();",
+            "    let total: int32 = 0;",
+            "    for (const item of move(items)) total += item;",
+            "    return total + await move(task);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}],
+          "turn": true
         }
       ]
     }

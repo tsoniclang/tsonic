@@ -456,6 +456,21 @@
           ],
           "library": true,
           "refused": [{ "code": "SUSPEND03", "at": "f", "start": 241, "end": 242, "related": [{ "at": "const f = (): int32 => a.n;", "start": 193, "end": 220 }] }]
+        },
+        {
+          "name": "read-the-indexed-item-before-waiting",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements Indexed<A> { items: A[]; constructor() { this.items = [new A(1), new A(7)]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<A, this> { return this.items[position]; } }",
+            "async function total(b: owned<B>): Task<int32> { let n: int32 = 0; for (const a of b) { n += a.n; await pause(); } return n; }",
+            "export async function run(): Task<int32> { return await total(new B()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}],
+          "turn": true
         }
       ]
     },
@@ -474,20 +489,26 @@
         {
           "name": "a-source-that-was-removed",
           "source": [
-            "async function pause(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
             "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; const row = rows.remove(index); for (const value of row) { await pause(); total += value; } return total; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "with": [[[2], [3, 4]], 1], "gives": 7}, {"call": "run", "with": [[[], [7]], 0], "gives": 0}]
         },
         {
           "name": "a-source-that-was-replaced",
           "source": [
-            "async function pause(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function pause(): Task<void> { await later(); }",
             "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; const row = replace(rows[index], []); for (const value of row) { await pause(); total += value; } return total; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "with": [[[2], [3, 4]], 1], "gives": 7}, {"call": "run", "with": [[[], [7]], 0], "gives": 0}]
         }
       ]
     }

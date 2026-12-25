@@ -138,6 +138,23 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "failure-when-ending-a-suspended-task",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function pending(): Task<void> {",
+            "    try { await later(); } finally { throw new Error(\"on close\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    try { const task = pending(); } catch (e) { return e.message === \"on close\" ? 1 : 2; }",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}],
+          "turn": true
         }
       ]
     },
@@ -292,6 +309,27 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "replace-stored-owner-after-a-wait",
+          "source": [
+            "import { later } from \"./turn\";",
+            "class Pair {",
+            "    n: int32;",
+            "    m: int32;",
+            "    constructor(n: int32) { this.n = n; this.m = n + 1; }",
+            "    @drop end(this: mut<Pair>): void {}",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    let p = new Pair(1);",
+            "    for (let i: int32 = 0; i < 3; i += 1) { await later(); p = new Pair(p.m); }",
+            "    return 10 * p.n + p.m;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 45}],
+          "turn": true
         }
       ]
     },
@@ -368,6 +406,24 @@
           "refused": [
             { "code": "SUSPEND02", "at": "await pau()", "start": 84, "end": 95, "related": [{ "at": "constructor() { const n = await pau(); }", "start": 58, "end": 98 }] }
           ]
+        },
+        {
+          "name": "generic-sequence-owns-its-item",
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function* one<T extends Sendable & Copyable>(item: owned<T>): AsyncSequence<T> {",
+            "    await later();",
+            "    yield move(item);",
+            "}",
+            "export async function run(): Task<int32> {",
+            "    for await (const item of one<int32>(9)) return item;",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}],
+          "turn": true
         }
       ]
     },
@@ -447,6 +503,20 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "yield-at-the-width-of-the-item",
+          "source": [
+            "function* bytes(): Sequence<uint8> { yield 0; yield 255; }",
+            "export function run(): int32 {",
+            "    let total: int32 = 0;",
+            "    for (const item of bytes()) total += int32(item);",
+            "    return total;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 255}]
         }
       ]
     }
