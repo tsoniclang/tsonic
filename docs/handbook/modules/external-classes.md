@@ -4,6 +4,28 @@ description: "Describe a class supplied by a library. Separate an independent va
 spec: ["lld/14-descriptions.md", "BOUNDARIES.md"]
 ---
 
+## Leave the implementation outside the declaration
+
+An external class describes operations supplied by another language. It cannot set a static constant in its declaration.
+
+```ts {file="printer.ts" refused="SYN06"}
+declare class Printer {
+    static readonly width: int32 = 80;
+}
+```
+
+```errors
+static readonly width: int32 = 80;
+       ^ SYN06 in Class found readonly This is not part of the language here.
+```
+
+For a fixed value defined in Tsonic, declare an ordinary [constant](../compile-time/constants.md). For a value that comes from the printer, describe a method, as the next example does with the ticket count.
+
+```ts {file="label.ts" call="fits(70)" gives="true"}
+const width: int32 = 80;
+export function fits(columns: int32): boolean { return columns <= width; }
+```
+
 ## Keep a handle to a JavaScript object
 
 A handle lets the program call methods on an object the library owns. Here a label printer keeps its last ticket number in JavaScript. The Tsonic declaration gives callers the constructor and two methods. It exposes no field.

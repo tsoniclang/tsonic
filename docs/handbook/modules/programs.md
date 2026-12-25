@@ -62,6 +62,40 @@ export function main(): void {
 
 An entry can return `Task<void>` if the program needs to [wait for work](../concurrency/waiting.md). A plain `void` entry ends when it returns. Neither passes a number back as the exit status.
 
+## Check the files reached by imports
+
+The compiler checks every function in the selected modules, even one that has no callers. Here an unused function returns text where its signature requires a number.
+
+```ts {file="sales.ts" refused="BODY02"}
+function total(): int32 { return "250"; }
+export function ready(): boolean { return true; }
+```
+
+```errors
+function total(): int32 { return "250"; }
+                                 ^ BODY02 expected int32 found string The value does not have the type that this place asks for.
+```
+
+A cycle of declarations is allowed. The compiler knows the exported names and their signatures before checking the bodies. The two steps below each return a number and the calls stop when there are no more items. A cycle that needs the value of a [constant](../compile-time/constants.md) to compute itself is a different problem.
+
+```ts {file="first.ts" project="turns" call="first(5)" gives="3"}
+import { second } from "./second.ts";
+export function first(items: int32): int32 {
+    if (items <= 0) return 0;
+    return 1 + second(items - 1);
+}
+```
+
+```ts {file="second.ts" project="turns"}
+import { first } from "./first.ts";
+export function second(items: int32): int32 {
+    if (items <= 0) return 0;
+    return first(items - 1);
+}
+```
+
+`first` counts the turns that belong to the first of two people taking an item in turn. Importing the files starts no work. Put a [call that starts the program](../start/restrictions.md) inside `main`.
+
 ## Check a library for other Tsonic programs
 
 Leave `main` out of the settings. A [source library](writing-libraries.md) installs its source files. Another program compiles the modules it imports. Check a library on its own with `check`. That checks every module available to the target.

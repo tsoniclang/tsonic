@@ -121,6 +121,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Automatic cleanup with @drop](errors/cleanup.md)
 - [The order of release](errors/release-order.md)
 - [Values that must be finished](errors/finish.md)
+- [Fields and containers that must be finished](errors/finish-storage.md)
 
 ### Async and threads
 

@@ -59,7 +59,9 @@ export function receipt(): int32 {
 
 ## Find the owner of a name
 
-The compiler first looks at the direct dependencies of the package containing the import. Two installed Tsonic libraries claiming the same import give `LINK02`. The compiler will not guess which one you meant. Different packages in the program may depend on different versions.
+The compiler first looks at the direct dependencies of the package containing the import. The installed package instance and the module within it identify a declaration. Two relative paths to that same module share it. Identical files in two separate installations have separate declarations.
+
+Two installed Tsonic libraries claiming the same import give `LINK02`. The compiler will not guess which one you meant. Different packages in the program may depend on different versions.
 
 If one library owns the import, the module must exist there and be public. Keep file endings off library imports. A [private module](writing-libraries.md) stays inaccessible even when you know where the file lives.
 

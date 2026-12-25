@@ -27,7 +27,66 @@ export function amount(): int32 { return gross(200); }
 
 Callers can import `gross` from `payments.ts`. They have to go to `tax.ts` itself for `percent`.
 
+## Pass on both a function and a type
+
+A single list can carry types and values. Write `type` before each type-only name in a mixed list. To pass on only selected types use `export type` with a list in braces.
+
+```ts {file="catalog.ts" project="prices"}
+export type Product = { title: string, cents: int32 };
+export type Order = { item: Product, count: int32 };
+export function cost(order: Order): int32 {
+    return order.item.cents * order.count;
+}
+```
+
+```ts {file="shop.ts" project="prices"}
+import { cost, type Order } from "./catalog.ts";
+export { cost as total, type Order };
+export type { Product } from "./catalog.ts";
+```
+
+```ts {file="till.ts" project="prices" call="price()" gives="240"}
+import { total, type Product, type Order } from "./shop.ts";
+
+export function price(): int32 {
+    const tea: Product = { title: "Tea", cents: 120 };
+    const order: Order = { item: tea, count: 2 };
+    return total(order);
+}
+```
+
+## Preserve a name of the language
+
+A re-export of a name from the language keeps its meaning even with another spelling. Here `Prices` still constructs a [map](../collections/maps.md). The caller can pass it to a function asking for `Map`.
+
+```ts {file="names.ts" project="names"}
+export { Map as Prices };
+```
+
+```ts {file="lookup.ts" project="names" call="price()" gives="120"}
+import { Prices } from "./names.ts";
+
+function tea(items: Map<string, int32>): int32 { return items["Tea"]; }
+
+export function price(): int32 {
+    let prices = new Prices<string, int32>();
+    prices.set("Tea", 120);
+    return tea(prices);
+}
+```
+
 ## Pass on a group
+
+A re-export cannot introduce a namespace for a caller. Use the plain star to pass on names and [import with a prefix](imports.md) where needed.
+
+```ts {file="stock.ts" refused="SYN06"}
+export * as stationery from "./paper.ts";
+```
+
+```errors
+export * as stationery from "./paper.ts";
+         ^ SYN06 in ModuleList found as This is not part of the language here. A module is no value and has no name for others. Write export * from, or export { a, b } from.
+```
 
 `export *` passes on the other module's exports, including any it passes on in turn. Two routes to the same declaration still give one name.
 

@@ -118,6 +118,27 @@ Watch [argument and return order](release-order.md) too. A later argument can fa
 
 A [union](../types/unions.md) that might hold a request still carries the duty. Test the value directly. Where the compiler knows it is `null`, nothing needs finishing.
 
+Saving the answer to the test in a boolean loses the connection to the request. Here the compiler cannot prove that the early return leaves nothing to finish.
+
+```ts {file="remember.ts" refused="FINISH02"}
+class Reservation {
+    @finish book(this: owned<Reservation>): void {}
+}
+
+export function complete(hold: owned<Reservation | null>): void {
+    const empty = hold === null;
+    if (empty) return;
+    if (hold !== null) move(hold).book();
+}
+```
+
+```errors
+if (empty) return;
+           ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
+```
+
+Test the value itself. At the end of a branch, a possible reservation still needs a decision if any path could have left one there. In this version only the path with no reservation returns immediately.
+
 ```ts {file="optional.ts" call="[submit(true), submit(false)]" gives='["booked", "absent"]'}
 class Reservation {
     @finish book(this: owned<Reservation>): void {}
@@ -135,7 +156,7 @@ export function submit(ready: boolean): string {
 }
 ```
 
-Storage must leave a way to finish the value. For example, `Shared` releases its contents automatically, so it cannot own a reservation. A class that owns one can pass the duty on through its own finish methods. Each such method must finish that field or hand it on before anything can throw.
+Storage must leave a way to finish the value. For example, `Shared` releases its contents automatically, so it cannot own a reservation. A class that owns one can pass the duty on through its own finish methods. Each such method must finish that field or hand it on before anything can throw. See [fields and containers that must be finished](finish-storage.md).
 
 ## Cancel when a check fails
 
