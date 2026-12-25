@@ -358,11 +358,11 @@ test("every row of an answer is paid before it is read", () => {
 test("what adds to the last row throws without one", () => {
     const project = createProject(true);
     assert.throws(() => nameModule(project, "a", "b"), /Nothing was added/);
-    assert.throws(() => declareItem(project, "a", "a", "a", ""), /Nothing was added/);
-    assert.throws(() => declareType(project, "a", "a", "a", ""), /Nothing was added/);
-    assert.throws(() => declareMember(project, "a", "a", ""), /Nothing was added/);
-    assert.throws(() => nameItem(project, "a", "a"), /Nothing was added/);
-    assert.throws(() => omitItem(project, "a", null, "a", 1, "b"), /Nothing was added/);
+    assert.throws(() => declareItem(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
+    assert.throws(() => declareType(project, "a", "a", "a", ""), /Cannot select the last row of an empty list/);
+    assert.throws(() => declareMember(project, "a", "a", ""), /Cannot select the last row of an empty list/);
+    assert.throws(() => nameItem(project, "a", "a"), /Cannot select the last row of an empty list/);
+    assert.throws(() => omitItem(project, "a", null, "a", 1, "b"), /Cannot select the last row of an empty list/);
 });
 
 test("a part of a buffer is decoded exactly and is not needed afterwards", () => {
