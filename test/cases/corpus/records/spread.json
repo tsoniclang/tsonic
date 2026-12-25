@@ -164,7 +164,6 @@
         },
         {
           "name": "a-union-by-its-types",
-          "cuts": ["work"],
           "source": [
             "type U = { a: int32, n: string } | { a: int32, n: boolean };",
             "function f(u: U): int32 { return is<{ a: int32, n: string }>(u) ? 1 : 2; }",
@@ -213,7 +212,6 @@
         },
         {
           "name": "no-member-has-these-names",
-          "cuts": ["work"],
           "source": [
             "export function run(): void { const a = { x: 1 }; const p: { x: int32, y: int32 } | { z: int32 } = { ...a }; }"
           ],

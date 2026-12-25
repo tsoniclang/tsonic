@@ -11,7 +11,7 @@ function lower(enough) {
 const refused = (outcome, dimension) => outcome.limited?.dimension === dimension;
 
 // The smallest limit that does not refuse, if a larger one refuses less.
-function smallest(check, project, dimension) {
+export function smallest(check, project, dimension) {
     const at = limit => check({ ...project, limits: { ...project.limits, [dimension]: limit } });
     let low = -1, high = 1;
     while (refused(at(high), dimension)) {
