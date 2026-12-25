@@ -141,9 +141,9 @@ ${stop}`;
 }
 ```
 
-Use `` \` `` to print a backtick. Escape the dollar sign in `\${name}` when showing a reader the template itself.
+Use `` \` `` to print a backtick. Escape the dollar sign in `\${name}` when showing a reader the template itself. In the result, `\x60` is the character number for a backtick.
 
-```ts {file="guide.ts" call="instruction()" gives='"Write `${name}`."'}
+```ts {file="guide.ts" call="instruction()" gives='"Write \x60${name}\x60."'}
 export function instruction(): string {
     return `Write \`\${name}\`.`;
 }

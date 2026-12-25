@@ -240,6 +240,10 @@ for (const path of pages) {
             if (/^```ts\b/m.test(part.text)) failures.push(name + ": unclosed TypeScript fence");
             continue;
         }
+        if (info.includes("`")) {
+            failures.push(name + ": a backtick in the opening fence makes the example ordinary prose");
+            continue;
+        }
         if (info === "ts sketch") continue;
         if (/^ts\b|^(?:js|json|sh)\s/.test(info)) {
             try {
