@@ -3,8 +3,8 @@ import { Choose } from "../../core/operations/control.js";
 import { Origin, roleCondition, roleResult } from "../../core/storage/origin.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
-import { ownedPassing, type PassingMode } from "../../types/rows/type-rows.js";
+import { is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import type { PassingMode } from "../../types/rows/type-rows.js";
 import { truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Choice, type ExpressionId, ShortCircuit, type TypedExpression } from "../../typing/rows/expressions.js";
@@ -35,18 +35,11 @@ export class Fork implements ImplicitlyCopyable {
         this.no = no;
     }
 
-    static begin(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, value: Taken | null,
-        mode: PassingMode | null): Fork | null {
-        const source = row.meaning;
-        if (!is<Choice | ShortCircuit>(source)) throw new Error("Expected a conditional value");
-        const id = is<Choice>(source) ? source.test : source.left;
-        const test = predicate(frame, rows, id, value);
-        if (test === null) return null;
-        const access = is<Choice>(source) && mode !== null ? mode : ownedPassing;
-        const result = resultOfExpression(frame, row.type, access);
-        if (is<Choice>(source)) return new Fork(test, result, source.yes, source.no, access);
-        if (source.decisive) return new Fork(test, result, null, source.right, access);
-        return new Fork(test, result, source.right, null, access);
+    static begin(frame: mut<Frame>, row: TypedExpression, source: Choice | ShortCircuit, test: Operand, mode: PassingMode): Fork {
+        const result = resultOfExpression(frame, row.type, mode);
+        if (is<Choice>(source)) return new Fork(test, result, source.yes, source.no, mode);
+        if (source.decisive) return new Fork(test, result, null, source.right, mode);
+        return new Fork(test, result, source.right, null, mode);
     }
 
     arm(frame: mut<Frame>, row: TypedExpression, value: Taken | null): Block {

@@ -221,9 +221,7 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         const type = frame.output.type;
         const value = widen(frame, source, source.type, type, input);
         if (frame.stopped()) return;
-        // Verification of a private operand also visits the other arm of a constant choice.
         if (value === null && !frame.targets.kind(source.type).same(kindVoid)) {
-            if (frame.fragment) frame.emit(origin, new Leave(new ReturnExit(null)));
             frame.endExpression(origin);
             return;
         }
