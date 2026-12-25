@@ -207,4 +207,4 @@ Differences from 0.2.0: a function keeps inputs of every mode (section 8). Takin
 - `test/cases/corpus/closures/callbacks/persistent.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
-- `test/projects`: random programs with closures, compared with 0.2.0 ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.
+- `test/comparisons`: random programs with closures, compared with 0.2.0 ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.

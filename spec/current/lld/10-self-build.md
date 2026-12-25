@@ -33,7 +33,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/CHAPTER` has packages that stand in for those of npm. | |
-| `test/projects/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
+| `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
 
@@ -60,6 +60,6 @@ Equal generations do not prove that the output is right. A fault that both the c
 
 ## 4. Measurement
 
-The commands of `test/projects/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
+The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
 
 A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).

@@ -16,7 +16,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/comparison/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/comparison/judge.mjs` | one case with one compiler: agrees, differs | |
-| `test/programs/run.mjs` | complete applications from `test/programs/<name>`, arguments, expected streams and exits | native files and build flags |
+| `test/applications/run.mjs` | complete applications from `test/applications/<name>`, arguments, expected streams and exits | native files and build flags |
 | `test/cases/command/cases.mjs` | the steps of a command case and their observations | the executable of a target |
 | `test/cases/command/tree.mjs` | names, contents and links of a folder | |
 | `test/cases/command/faults.mjs` | failures and interruption at a selected filesystem call, confined to the test folder | |
@@ -43,7 +43,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/comparison/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. `reasonOf` says for both commands whether an outcome of 0.2.0 is the listed one. | differences that nobody decided |
 | `test/cases/comparison/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
-| `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
+| `test/comparisons` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the text of a number that [part 18](18-text-and-maps.md) fixes | a backend |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
@@ -117,7 +117,7 @@ Use these operations whenever a test needs the same contract. Check both the val
 
 ### Programs, generated sets and commands
 
-Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. The inputs in `test/programs/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`, with `error.txt` when an error is expected. The printing declaration in `test/programs/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
+Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. The inputs in `test/applications/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`, with `error.txt` when an error is expected. The printing declaration in `test/applications/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. The models and generators of [section 5](#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
 
@@ -137,7 +137,7 @@ The files by subject are:
 
 - `test/cases/generated/run.mjs` schedules the sets and uses `runner.mjs`. `signatures.mjs` places each kind of type in each part of a signature. `bodies.mjs`, `pairs.mjs`, `given-away.mjs`, `known-arms.mjs`, `conditions.mjs`, and `number-bounds.mjs` select the examples of section 5.
 - In the same folder `releases.mjs` generates nested releases, `chains.mjs` chains and trees, and `written.mjs` generic functions paired with their written instances. `forms/bodies.mjs`, `forms/programs.mjs` and `forms/values.mjs` make the bodies, four forms, and types of another comparison of generic functions. `unions.mjs`, `inputs.mjs` and `numeric.mjs` cover uses of unions, inputs against constant evaluation and exact arithmetic.
-- `test/programs/run.mjs` runs the applications. `test/cases/command/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
+- `test/applications/run.mjs` runs the applications. `test/cases/command/cases.mjs` reads and executes the steps of a command case, `tree.mjs` compares folders, and `faults.mjs` supplies faults for the file operations. [Part 21](21-command.md#10-tests) specifies what they prove.
 
 Each target fixes a reproducible ordinary sample and provides the larger run for a release. Measure a set on a target before choosing its size. Count programs, calls and refusals per group before and after a move. Account for every difference and check that a deliberate mistake at the owning compiler operation fails the corresponding test.
 
@@ -147,7 +147,7 @@ The following checks are independent. An accepted source by itself proves that t
 
 1. **Rules.** For each rule with an accepted case, `cases.test.mjs` requires a nonempty list of calls on an accepted case of that rule, a complete application that names the rule, or the reason described below. A complete application refers to a rule by the path and name of one of its accepted cases. The reader resolves that name to exactly one rule. A missing case or application is an error. A call or application must exercise the stated rule and have an independent expectation. Rules with refusals alone continue to require the specified findings.
 
-   The map `applicationRules` in `test/programs/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
+   The map `applicationRules` in `test/applications/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
 2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test.
 3. **Target code.** Each backend accounts for the executable lines and branches of its emitter and runtime as specified in its test design. A missing observation requires a program, removal of unused code, or an exact reason why only a compiler defect can reach that point. The check is per omission. There is no percentage threshold.
 
@@ -505,7 +505,7 @@ The cases compare what the language says about small programs. A second command 
 
 ### Files
 
-| File in `test/projects` | Owns | Excludes |
+| File in `test/comparisons` | Owns | Excludes |
 | --- | --- | --- |
 | `run.mjs` | the command and its arguments | |
 | `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
@@ -527,7 +527,7 @@ The cases compare what the language says about small programs. A second command 
 | `judge.mjs` | two results: agree, intended, differ, not comparable, no reference | |
 | `intended.mjs` | names of projects with an intended difference and the reason. Names of `test/cases/comparison/intended.mjs` count as well. | |
 | `execution/report.mjs` | tables | |
-| `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
+| `runner.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
 
 ### Errors on the way out
 
@@ -570,7 +570,7 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 | `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift each expected diagnostic and related range in UTF-16 units and set the byte budget to the new UTF-8 length. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
 | `budgets` | Give each changed single source one byte less. The first admission request must fail with the exact byte count, even for a source with a syntax error. |
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
-| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/projects/libraries/README.md), including sequence closure at every prefix. |
+| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/comparisons/libraries/README.md), including sequence closure at every prefix. |
 
 A variant is made only from a case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the reason for any intended difference of its original case. The one-byte-short project has its own expectation.
 
@@ -579,9 +579,9 @@ The catalog supplies an observation for these projects. During comparison the pr
 ### The commands
 
 ```sh
-node test/projects/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
-node test/projects/run.mjs time CURRENT [NAME ...]
-node test/projects/run.mjs scale CURRENT [SHAPE ...]
+node test/comparisons/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
+node test/comparisons/run.mjs time CURRENT [NAME ...]
+node test/comparisons/run.mjs scale CURRENT [SHAPE ...]
 ```
 
 `RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build.
@@ -631,5 +631,5 @@ Each rule names its own tests. These are the other files of the same modules and
 | `test/escapes/unions` | ownership of the live arm under tests and writes | See the tests of the corresponding rule. |
 | `test/verify/random` | generated bodies compared with the ownership model | `test/verify/random/loans.test.mjs`, `test/verify/random/owners.test.mjs`, `test/verify/random/protected.test.mjs`, `test/verify/random/suspensions.test.mjs` |
 | `test/cases/comparison` | expected calls, refusals, limits and differences with the release | Case runner table above |
-| `test/projects/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
-| `test/programs` | application runner and its shared console declaration | See the tests of the corresponding rule. |
+| `test/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
+| `test/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
