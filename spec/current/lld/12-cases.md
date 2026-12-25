@@ -101,6 +101,18 @@ The files by subject are:
 
 Each target fixes a reproducible ordinary sample and provides the larger run for a release. Measure a set on a target before choosing its size. Count programs, calls and refusals per group before and after a move. Account for every difference and check that a deliberate mistake at the owning compiler operation fails the corresponding test.
 
+### Evidence for a rule, a form and a target
+
+The following checks are independent. An accepted source by itself proves that the compiler accepts it. Emitting an entry does not prove its result.
+
+1. **Rules.** For each rule with an accepted case, `cases.test.mjs` requires a nonempty list of calls on an accepted case of that rule, a complete application that names the rule, or the reason described below. A complete application refers to a rule by the path and name of one of its accepted cases. The reader resolves that name to exactly one rule. A missing case or application is an error. A call or application must exercise the stated rule and have an independent expectation. Rules with refusals alone continue to require the specified findings.
+2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test.
+3. **Target code.** Each backend accounts for the executable lines and branches of its emitter and runtime as specified in its test design. A missing observation requires a program, removal of unused code, or an exact reason why only a compiler defect can reach that point. The check is per omission. There is no percentage threshold.
+
+A rule whose result cannot be observed by running a program uses the optional string `noRuntime` on the rule. It is one sentence explaining why the result exists only during compilation. A platform limitation, the cost of a test or a missing adapter is not a reason. Reject empty reasons and reasons on rules with no accepted cases or with runtime evidence. The same rule can have both accepted and refused cases.
+
+A backend cannot select which of the shared cases it executes. A temporary refusal follows the exact `pending` check above. Before release its list must be empty. Verify each check by removing the only observation of a rule, adding an unexercised form and introducing an unused runtime function, respectively.
+
 ### Declarations used by a library client
 
 The scope of each reference library lists the declarations a client can use. Its running clients, including the generated ones, must use each exported function and overload, constructor, method, field and constant. Each public name leads to the declaration in its defining module. Several names of the same declaration need one use. The library records any gaps by declaration. A new gap fails the comparison, as does an entry that has acquired a use.
