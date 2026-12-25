@@ -71,6 +71,29 @@ export function seats(a: uint32, b: uint32): int32 {
 
 An index known to fit the array can still equal another index. Two different variable names alone prove nothing.
 
+## Lend part of a writable input again
+
+A borrow made through another borrow is a reborrow. The helper has access to the whole counter. While `total` has exclusive access to `sold`, the helper can still change `returned`.
+
+```ts {file="reborrow.ts" call='sales()' gives='13'}
+type Counter = { sold: int32, returned: int32 };
+
+function update(counter: mut<Counter>): void {
+    let total: mut<int32> = counter.sold;
+    counter.returned += 1;
+    total += 3;
+    counter.sold -= counter.returned;
+}
+
+export function sales(): int32 {
+    let counter = { sold: 11, returned: 0 };
+    update(counter);
+    return counter.sold;
+}
+```
+
+The last change through `total` ends the restriction on `counter.sold`. A cleanup method that still needs the borrow would keep it live longer.
+
 ## Read while preparing a call
 
 A later argument can read a place reserved for change. The read here copies a number before the call starts. It no longer needs the original place.
@@ -112,6 +135,8 @@ export function repeat(): int32 {
 }
 ```
 
+The delay applies to a place such as a variable or a list element. If an earlier call supplies a writable borrow as its result, that borrow has already begun.
+
 ## Keep the storage type exact
 
 An input declared `mut<int32 | null>` could store `null`. A plain integer variable has no room for that alternative.
@@ -151,3 +176,41 @@ export function number(): int32 {
 ```
 
 A borrow returned from a call can extend the restriction until its last use. See [returning a borrow](returns.md).
+
+## Keep a selected alternative in place
+
+Changing a union to `null` would remove the integer that `amount` borrows.
+
+```ts {file="remove.ts" refused="LOAN02"}
+function read(count: mut<int32 | null>): int32 {
+    if (count === null) return 0;
+    let amount: mut<int32> = count;
+    count = null;
+    return amount;
+}
+```
+
+```errors
+return amount;
+       ^ LOAN02 This access conflicts with a loan that is still live.
+```
+
+Save the number first. Once the borrow ends the whole slot is available again.
+
+```ts {file="save.ts" call='take()' gives='6'}
+function read(count: mut<int32 | null>): int32 {
+    if (count === null) return 0;
+    let amount: mut<int32> = count;
+    amount++;
+    const saved: int32 = amount;
+    count = null;
+    return saved;
+}
+
+export function take(): int32 {
+    let count: int32 | null = 5;
+    return read(count);
+}
+```
+
+A write through `amount` changes the integer in the caller's slot immediately. A later error cannot undo the change.

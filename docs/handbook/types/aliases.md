@@ -103,4 +103,4 @@ type Folder = { name: string, children: Contents };
                                         ^ BIND03 Expanding this type alias leads back to its own definition.
 ```
 
-Put a class between the two names, as in the [catalogue of sections](records.md#refer-back-to-a-record). The class supplies an identity for the type. A list lets the number of levels vary.
+Put a class between the two names, as in the [catalogue of sections](records.md#refer-back-to-a-record). The class supplies an identity for the type. A list lets the number of levels vary. A fixed array with a positive length would still store a child inside its parent. An array of length zero stores no child, though its element type must still be valid.

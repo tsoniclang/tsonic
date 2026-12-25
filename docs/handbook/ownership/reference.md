@@ -105,7 +105,7 @@ export function compare(): string {
 }
 ```
 
-Identity gives no guarantee of a fixed memory address. Persistent fields of a reference class cannot keep [loans of local values](views.md).
+Identity gives no guarantee of a fixed memory address. An object cannot keep a borrow into its own storage because a transfer could relocate that storage. Persistent fields of a reference class cannot keep [loans of local values](views.md).
 
 ## Find a device after a transfer
 

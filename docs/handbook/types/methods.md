@@ -26,6 +26,41 @@ export function duration(): int32 {
 }
 ```
 
+## Keep the receiver with a callback
+
+A method name alone does not remember which meeting it belongs to.
+
+```ts {file="unbound.ts" refused="BODY05"}
+class Meeting {
+    minutes(): int32 { return 45; }
+}
+
+export function duration(): int32 {
+    const meeting = new Meeting();
+    const read = meeting.minutes;
+    return read();
+}
+```
+
+```errors
+const read = meeting.minutes;
+                     ^ BODY05 expected Callable This name cannot be a value here. Call the function, write new for a class, or name what the module contains.
+```
+
+An arrow can [capture](../ownership/closures.md) the meeting and make the call later.
+
+```ts {file="callback.ts" call='duration()' gives='45'}
+class Meeting {
+    minutes(): int32 { return 45; }
+}
+
+export function duration(): int32 {
+    const meeting = new Meeting();
+    const read = () => meeting.minutes();
+    return read();
+}
+```
+
 ## Let the caller see a change
 
 A read receiver cannot change a field.

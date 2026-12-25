@@ -18,6 +18,39 @@ export function balance(): int32 {
 
 Assignment is a statement. Write separate statements for two updates. The forms `i++`, `++i`, `i--` and `--i` also stand alone and give no value.
 
+## Combine an operation with a write
+
+A kitchen squares the width of a tray, counts four trays, removes two damaged pieces and shares the rest between two counters. Each counter packs boxes of thirteen. The remainder is the number of loose pieces on one counter.
+
+```ts {file="batch.ts" call='remaining()' gives='4'}
+export function remaining(): int32 {
+    let pieces = 3;
+    pieces **= 2;
+    pieces *= 4;
+    pieces -= 2;
+    pieces /= 2;
+    pieces %= 13;
+    return pieces;
+}
+```
+
+The same form works for [bits](../basics/bits.md). Here the low three bits describe options. Set one, toggle another and remove the high bits. The shifts put the remaining option in its output position.
+
+```ts {file="flags.ts" call='flag()' gives='4'}
+export function flag(): uint8 {
+    let bits: uint8 = 0b0010;
+    bits |= 0b0001;
+    bits ^= 0b0010;
+    bits &= 0b0111;
+    bits <<= 4;
+    bits >>= 1;
+    bits >>>= 1;
+    return bits;
+}
+```
+
+Each statement stores the result back into the original type. See [the operator table](../reference/operators.md) for every spelling.
+
 ## Evaluate a call from left to right
 
 The expression that gives the receiver runs before the arguments. Each argument runs once, even when a function ignores the input.
@@ -40,7 +73,7 @@ export function tickets(): string {
 
 ## Resolve an index once
 
-The index runs and the bounds check completes before the right side. A compound update reads the old value once. Here the first call changes `step` to one and the second call sees that change.
+The index runs and the bounds check completes before the right side. Neither the index calculation nor the right side can move the collection or invalidate the selected position. A compound update reads the old value once. Here the first call changes `step` to one and the second call sees that change.
 
 ```ts {file="index.ts" call='steps()' gives='"12, 2"'}
 function index(step: mut<int32>): uint32 {

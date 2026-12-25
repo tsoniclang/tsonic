@@ -21,6 +21,21 @@ export function tickets(): string {
 
 A union is closed. Repeating an alternative adds nothing. With `type Ticket = int32 | string`, the spelling `Ticket | string` has the same two alternatives. An alias and its expansion count as one.
 
+## Write one alternative per line
+
+The first alternative can start with a vertical bar too. Parentheses group a type. A branch of type `never` contributes no possible value, so this stock count can hold an integer or be missing.
+
+```ts {file="optional.ts" call='available()' gives='0'}
+type Stock =
+    | (int32)
+    | never
+    | undefined;
+
+function count(stock: Stock): int32 { return stock ?? 0; }
+
+export function available(): int32 { return count(null); }
+```
+
 ## Handle a missing value
 
 Add `null` to admit absence. The spelling `undefined` denotes the same case. A check on the left of `&&` lets the right side use the present value.

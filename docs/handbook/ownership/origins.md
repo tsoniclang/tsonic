@@ -117,3 +117,56 @@ export function distance(): int32 {
 ```
 
 Moving the result preserves each dependency. When an input type is still a type parameter, the compiler counts it as a possible source even if a later call chooses a number.
+
+## Follow a borrow through a record
+
+A weather report wraps a range. The map follows the same field names as the result. An accidental reversal of the two numbers would break both promises.
+
+```ts {file="reversed.ts" refused="ORIGIN02"}
+class Range {
+    low: borrow<int32, start>;
+    high: borrow<int32, end>;
+    constructor(start: int32, end: int32) {
+        this.low = start;
+        this.high = end;
+    }
+}
+type Reading = { limits: Range };
+
+function report(a: int32, b: int32): origins<Reading, { limits: { low: a; high: b } }> {
+    return { limits: new Range(b, a) };
+}
+```
+
+```errors
+return { limits: new Range(b, a) };
+       ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
+Pass the inputs in the order the result promises.
+
+```ts {file="range.ts" call='width()' gives='6'}
+class Range {
+    low: borrow<int32, start>;
+    high: borrow<int32, end>;
+    constructor(start: int32, end: int32) {
+        this.low = start;
+        this.high = end;
+    }
+}
+
+type Reading = { limits: Range };
+
+function report(a: int32, b: int32): origins<Reading, { limits: { low: a; high: b } }> {
+    return { limits: new Range(a, b) };
+}
+
+export function width(): int32 {
+    const left = 4;
+    const right = 10;
+    const reading = report(left, right);
+    return reading.limits.high - reading.limits.low;
+}
+```
+
+When an entire field comes from one input unchanged, the input name can cover that part of the map. For a fixed array or union include all the sources that any position or alternative can need.

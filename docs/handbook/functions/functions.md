@@ -129,7 +129,7 @@ function coupon(member: boolean) {
 ^ RESULT02 Some ways through the function give a value and others end without one. Write the result, or give a value on every way.
 ```
 
-Write the result for exports, `main`, public methods, functions without a body, overloads, operators, generators and [borrowed results](../ownership/returns.md). An inferred result that might contain a borrow needs a unique source. Use [origins](../ownership/origins.md) to name it when several inputs could supply it.
+Write the result for exports, `main`, public methods, functions without a body, overloads, operators, generators and results that are or contain [borrows](../ownership/returns.md). An inferred result that might contain a borrow needs a unique source. Use [origins](../ownership/origins.md) to name it when several inputs could supply it.
 
 ## Make change for a sale
 

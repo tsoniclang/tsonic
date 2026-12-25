@@ -8,18 +8,21 @@ spec: ["lld/20-records-and-patterns.md", "lld/04-unions.md", "lld/02-functions.m
 
 A case with no statements shares the body of the next case. Write `default` last to cover every other value.
 
-```ts {file="status.ts" call='[status(200),status(204),status(500)]' gives='["ok","ok","error"]'}
+```ts {file="status.ts" call='[status(200),status(204),status(-1),status(500)]' gives='["ok","ok","offline","error"]'}
 const missing: int32 = 404;
 
 export function status(code: int32): string {
     switch (code) {
         case 200:
         case 204: return "ok";
+        case -1: return "offline";
         case missing: return "missing";
         default: return "error";
     }
 }
 ```
+
+Here the client uses `-1` when it cannot reach the service. The named constant `missing` matches 404.
 
 Numbers and strings used as cases must be known at compile time and fit the comparison type. Value cases need a default even for a small integer. Repeating a value, including `0.0` and `-0.0`, or testing for NaN gives `SWITCH02`.
 

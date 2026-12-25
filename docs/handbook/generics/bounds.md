@@ -71,6 +71,8 @@ function label<T extends Named & Priced>(item: T): string {
 export function ticket(): string { return label(new Tea()); }
 ```
 
+Two bounds may promise the same method. Compatible requirements give the caller one operation. If they disagree, a call must identify a unique declaration.
+
 ## Carry a requirement through another function
 
 The outer function also needs the bound. Its own callers might supply a type the inner function cannot use.

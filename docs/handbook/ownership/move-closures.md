@@ -46,6 +46,54 @@ export function count(): uint32 {
 }
 ```
 
+## Take just one field
+
+A moving arrow takes what it uses in the order the places first appear in the source. Reading one field twice makes one capture. A call on the whole object would take the object.
+
+```ts {file="part.ts" call='print()' gives='"A 3"'}
+type Batch = { tickets: int32[], label: string };
+
+export function print(): string {
+    let batch: Batch = { tickets: [4, 5, 6], label: "A" };
+    const size = move(() => batch.tickets.count);
+    batch.tickets = [];
+    return batch.label + " " + `${size()}`;
+}
+```
+
+The new list fills the space left by the transfer. See [moving one field](partial.md).
+
+## Decide which counter should change
+
+A moving arrow would copy the number behind the writable input. A change to that copy could never reach the caller. The compiler rejects the write.
+
+```ts {file="detached.ts" refused="ARROW02"}
+function increment(count: mut<int32>): void {
+    let step = move(() => { count++; });
+    step();
+}
+```
+
+```errors
+let step = move(() => { count++; });
+                        ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
+```
+
+Use a borrowing arrow to change the original.
+
+```ts {file="attached.ts" call='tickets()' gives='2'}
+function increment(count: mut<int32>): void {
+    let step = () => { count++; };
+    step();
+}
+
+export function tickets(): int32 {
+    let count = 1;
+    increment(count);
+    return count;
+}
+```
+
 ## Keep the state for another call
 
 A moving arrow can change a value it owns. The function itself then needs a writable local. Here each call advances the private counter.
@@ -90,6 +138,37 @@ export function post(): string {
         return sent.count;
     });
     return `${run()} then ${run()}`;
+}
+```
+
+## Restore the contents even when work fails
+
+A reporting function borrows the items for each print run. The arrow takes the items field and temporarily exchanges its contents for an empty list. The caller fills the original field with a new list. A `finally` block puts them back before the next call, even when the printer fails.
+
+```ts {file="retry.ts" call='retry()' gives='2'}
+type Tray = { items: string[] };
+
+function print(items: string[], online: boolean): uint32 {
+    if (!online) throw new Error("Offline");
+    return items.count;
+}
+
+export function retry(): uint32 {
+    let tray: Tray = { items: ["bill", "receipt"] };
+    let run = move((online: boolean): uint32 => {
+        const batch = replace(tray.items, []);
+        try {
+            return print(batch, online);
+        } finally {
+            tray.items = move(batch);
+        }
+    });
+    tray.items = [];
+    try {
+        return run(false);
+    } catch {
+        return run(true);
+    }
 }
 ```
 

@@ -23,7 +23,7 @@ A `BasicType` names a number type, `boolean`, `string` or `null`. The `comptime`
 
 ## Read one level at a time
 
-An array has a length and an element type. The element is a `TypeReference`, a reference to another type description. Call `ast` with the reference to inspect the next level.
+An `ArrayType` describes a fixed array by its length and element type. The element is a `TypeReference`, a reference to another type description. Call `ast` with the reference to inspect the next level.
 
 ```ts {file="array.ts" call='row()' gives='"4 uint8"'}
 function describe(type: TypeAst): string {

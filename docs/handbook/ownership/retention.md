@@ -27,6 +27,8 @@ export function amount(): int32 {
 
 ## Name several sources
 
+The sources that keep a returned function alive describe its captures. A borrow returned by a later call of that function has its own origins.
+
 A result can depend on more than one input. The signature below tells the caller to keep both prices available for the returned calculation.
 
 ```ts {file="two.ts" call='total()' gives='23'}
@@ -100,6 +102,8 @@ export function greet(): string {
     return notices.first();
 }
 ```
+
+The same lifetime check applies to an interface value or a generic value that the function keeps through an input it can change. These types can hide borrowed data.
 
 ## Call without storing
 

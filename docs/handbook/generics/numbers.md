@@ -53,6 +53,8 @@ export function halves(): string {
 
 An ordinary variable of type `int32` cannot replace that literal in a generic body. Use a named numeric conversion such as `float64(value)` for a particular result type. There is no conversion named `T`.
 
+For `T extends int32 | float64`, write `${float64(n)}` inside a template string because both choices fit `float64` exactly.
+
 ## Supply a nondefault type
 
 A bound does not influence inference. A bare `3` normally gives `int32` even when that choice is outside the bound.
@@ -93,6 +95,57 @@ export function scale(): int16 {
 ```
 
 A shift by eight would be out of range for `int8`. Overflow, rounding and division by zero follow each chosen type. A checked calculation must support checking for all the choices.
+
+## Forward a smaller set
+
+A helper that handles all three widths below can handle either width of a small counter. In the other direction a caller could supply the missing width.
+
+```ts {file="forward.ts" call='count()' gives='13'}
+function advance<T extends uint8 | uint16 | uint32>(n: T): T {
+    return n + 1;
+}
+
+function small<T extends uint8 | uint16>(n: T): T {
+    return advance<T>(n);
+}
+
+export function count(): uint16 { return small<uint16>(12); }
+```
+
+Every choice is a copyable number with no borrow. It can cross a thread boundary. Arithmetic in the generic definition can fail if it can fail for any choice.
+
+## Select one operation for the whole set
+
+Overloads accepting individual numbers cannot accept an open type parameter. The compiler needs one choice when checking the body.
+
+```ts {file="overloads.ts" refused="CALL03"}
+function print(n: int32): string { return "items"; }
+function print(n: float64): string { return "kg"; }
+
+function label<T extends int32 | float64>(n: T): string {
+    return print(n);
+}
+```
+
+```errors
+return print(n);
+             ^ CALL03 expected int32 found T The argument does not match its parameter.
+```
+
+Give the helper a bound that covers both types. An absence check still narrows `T | null` to `T`.
+
+```ts {file="quantity.ts" call='status()' gives='"items"'}
+function print<T extends int32 | float64>(n: T): string {
+    return is<int32>(n) ? "items" : "kg";
+}
+
+function label<T extends int32 | float64>(n: T | null): string {
+    if (n === null) return "missing";
+    return print<T>(n);
+}
+
+export function status(): string { return label<int32>(7); }
+```
 
 ## Cover the bound in a switch
 

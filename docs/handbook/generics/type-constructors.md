@@ -94,7 +94,7 @@ export function book(): string {
 
 ## Provide an operation on the result
 
-Knowing that `F` accepts a type tells the function nothing about fields on `F<int32>`. Supply a function that knows the chosen container.
+Knowing that `F` accepts a type tells the function nothing about fields on `F<int32>`. Nor does it promise that the result can be copied, stored indefinitely or discarded without finishing it. Supply a function that knows the chosen container.
 
 ```ts {file="read.ts" call='amount()' gives='15'}
 type Price<T> = { cents: T };

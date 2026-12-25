@@ -47,6 +47,36 @@ type Numbers = Store<Queue>;
 
 Use a bracketed requirement as above, or choose a constructor that accepts every type.
 
+## Write the requirement without a parameter name
+
+The position already identifies the input. A named entry looks like a tuple component and is refused.
+
+```ts {file="named.ts" refused="SYN03"}
+interface Ranked { rank(): int32; }
+type Board<F extends typefn<[T: Ranked]>> = F<Job>;
+class Job implements Ranked { rank(): int32 { return 1; } }
+```
+
+```errors
+type Board<F extends typefn<[T: Ranked]>> = F<Job>;
+                              ^ SYN03 expected RBracket found : The next token does not match the required syntax.
+```
+
+Leave out the name. Entries cannot be optional or collect remaining arguments. A constructor accepting every type also accepts each ranked type.
+
+```ts {file="plain.ts" call='rank()' gives='1'}
+interface Ranked { rank(): int32; }
+class Job implements Ranked { rank(): int32 { return 1; } }
+type Board<F extends typefn<[Ranked]>> = F<Job>;
+type Open<F extends typefn<1>> = Board<F>;
+type Slot<T> = { next: T };
+
+export function rank(): int32 {
+    const jobs: Open<Slot> = { next: new Job() };
+    return jobs.next.rank();
+}
+```
+
 ## Leave one position open
 
 Write `_` for an argument with no requirement. An entry can also require several permissions joined by `&`. Here only the first position needs a public field.

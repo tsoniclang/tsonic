@@ -79,6 +79,28 @@ export function restore(): int32 {
 
 A class with its own cleanup or required completion cannot request this operation. A stored exclusive borrow cannot be duplicated. A copy of a [read view](views.md) still depends on the original source.
 
+## Copy a view through a local name
+
+A display stores a borrow of the current reading. Copying it through a short-lived local copies the borrow. The new display needs the reading to stay alive, even after the local has gone away.
+
+```ts {file="display.ts" call='reading()' gives='18'}
+class Display implements Copyable {
+    value: borrow<int32>;
+    constructor(current: int32) { this.value = current; }
+}
+
+export function reading(): int32 {
+    const current = 18;
+    const first = new Display(current);
+    let second: Display;
+    {
+        const alias: borrow<Display> = first;
+        second = copy(alias);
+    }
+    return second.value;
+}
+```
+
 ## Build a fresh list
 
 A list cannot be copied with `copy`. A record or class containing one cannot use fieldwise copying either.
@@ -123,4 +145,39 @@ export function price(): string {
 }
 ```
 
-An input named as the [origin of a result](origins.md) is lent instead. A method always borrows its read receiver. For a type parameter, its [bounds](../generics/capabilities.md) determine the available copies.
+An input named as the [origin of a result](origins.md) is lent instead. The signature used for the call decides this even through an interface or a function value. A method always borrows its read receiver. For a type parameter, its [bounds](../generics/capabilities.md) determine the available copies.
+
+## Read an input before changing its source
+
+A concrete `int32` input gets a copy. In a generic function the bound must promise that copy, even if every call in the program happens to supply a number.
+
+```ts {file="open.ts" refused="ACCESS03"}
+function store<T>(previous: T, target: mut<T>): void {}
+
+function save<T>(value: mut<T>): void {
+    store(value, value);
+}
+```
+
+```errors
+store(value, value);
+             ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away.
+```
+
+Give `T` a bound that allows the first argument to be copied. The same operation then works for every allowed type.
+
+```ts {file="snapshot.ts" call='save()' gives='9'}
+function store<T extends ImplicitlyCopyable>(previous: T, target: mut<T>): void {
+    target = previous;
+}
+
+function keep<T extends ImplicitlyCopyable>(value: mut<T>): void {
+    store(value, value);
+}
+
+export function save(): int32 {
+    let value = 9;
+    keep(value);
+    return value;
+}
+```

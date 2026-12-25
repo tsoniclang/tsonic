@@ -86,6 +86,20 @@ export function size(): int32 {
 }
 ```
 
+## Test for an optional capability of the input
+
+An inventory can contain items sold by weight and items sold by count. When no field is required of every caller, use `has`. Each application gives its own answer.
+
+```ts {file="weight.ts" call='units()' gives='"g and pieces"'}
+function unit<T>(item: T): string {
+    return has<{ grams: int32 }>(item) ? "g" : "pieces";
+}
+
+export function units(): string {
+    return unit({ grams: 250 }) + " and " + unit({ count: 2 });
+}
+```
+
 ## Keep the access read-only
 
 Even `mut<T>` does not promise that the particular field is writable. The type might have a read-only field. It could also have cleanup that needs the field.

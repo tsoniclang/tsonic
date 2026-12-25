@@ -22,7 +22,15 @@ Records and classes expose public fields. Name each field once. For a union, fir
 
 A comma can skip a position. A gap in a fixed array must still be within its length. A gap in a list does not read an element.
 
-For example, `const [home, , away] = values` reads positions zero and two.
+This scoreboard shows home goals, the minute and away goals. Only positions zero and two contribute to the total.
+
+```ts {file="scores.ts" call='goals()' gives='5'}
+export function goals(): int32 {
+    const values = [3, 90, 2];
+    const [home, , away] = values;
+    return home + away;
+}
+```
 
 An array position outside the length is always an error. A missing list element throws unless it has a default.
 
@@ -169,6 +177,17 @@ export function value(): int32 {
 ```
 
 A failure while collecting parts leaves every destination alone. For owners that cannot be copied, move both right-hand values. The special `split` operation on slices lends two parts instead of taking them apart.
+
+Parentheses distinguish a record assignment from the start of a block. After each colon write the place to update. Here both destinations are fields of an existing label.
+
+```ts {file="dispatch.ts" call='dispatch()' gives='"East 5"'}
+export function dispatch(): string {
+    let label = { area: "", boxes: 0 };
+    const order = { region: "East", quantity: 5 };
+    ({ region: label.area, quantity: label.boxes } = order);
+    return `${label.area} ${label.boxes}`;
+}
+```
 
 ## Prepare labels for a collection desk
 

@@ -21,6 +21,19 @@ export function price(): int16 {
 
 Occurrences of the same parameter must agree. When only bare numbers are available, inference uses their ordinary default types. An array literal can wait for a list, fixed array or slice parameter.
 
+When the element type is open, the first element with an established type can fix it. Here the first literal waits for `last`. Without a collection type to aim for, an array literal supplies a fixed array. The operand of a class operator also starts as a fixed array.
+
+```ts {file="batch.ts" call='count()' gives='11'}
+function first<T extends uint16 | uint32>(values: T[]): T {
+    return values[0];
+}
+
+export function count(): uint16 {
+    const last: uint16 = 12;
+    return first([11, last]);
+}
+```
+
 ## Supply an argument the inputs cannot give
 
 A desired result type alone cannot select the type argument. An empty container has no elements from which to infer it.
@@ -84,6 +97,25 @@ export function pair(): string {
 ```
 
 Defaults use names visible at the declaration. They must satisfy their bounds for every permitted earlier argument. A later parameter cannot supply an earlier default. Functions, methods and type constructor parameters have no defaults.
+
+## Omit a type and a size
+
+The default on the interface fixes its result type. The alias supplies both the kind of reading and the number of positions. A caller can replace the first argument and keep the default size.
+
+```ts {file="readings.ts" call='sum()' gives='42'}
+interface Sensor<T = int32> { read(): T; }
+type Pair<T = int32, N extends comptime<uint32> = 2> = T[N];
+
+class Meter implements Sensor {
+    read(): int32 { return 21; }
+}
+
+export function sum(): int32 {
+    const sensor = new Meter();
+    const readings: Pair = [sensor.read(), sensor.read()];
+    return readings[0] + readings[1];
+}
+```
 
 ## Choose a class before construction
 

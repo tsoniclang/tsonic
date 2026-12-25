@@ -49,6 +49,30 @@ export function cost(): int32 {
 
 A compound assignment stores the result back in the original place. If the operation returns a different type, use a new variable.
 
+## Compute the loose change
+
+A voucher covers a whole number of cents. Subtract a purchase first. The remainder after using as many vouchers as possible is the cash left over.
+
+```ts {file="vouchers.ts" call='change()' gives='25'}
+class Amount {
+    private readonly cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+    static [operators.subtract](a: Amount, b: Amount): Amount {
+        return new Amount(a.cents - b.cents);
+    }
+    static [operators.remainder](a: Amount, voucher: int32): int32 {
+        return a.cents % voucher;
+    }
+}
+
+export function change(): int32 {
+    const balance = new Amount(500) - new Amount(175);
+    return balance % 100;
+}
+```
+
+Each operator takes two ordinary read inputs. Subtraction here produces another amount. The remainder gives a count of cents.
+
 ## Specify operand order
 
 The compiler looks on both classes for matching declarations and considers each declaration once. It never exchanges the arguments to make a call fit.

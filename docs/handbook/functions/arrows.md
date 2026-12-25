@@ -68,7 +68,7 @@ const convert = hours => hours * 60;
                 ^ ARROW01 Provide a compatible callable type for this arrow function.
 ```
 
-Write `(hours: int32) => hours * 60` or put a function type on `convert`. In a union of function types the written parts must identify one suitable signature. The compiler does not use the operations inside the body to choose among them.
+Write `(hours: int32) => hours * 60` or put a function type on `convert`. In a union of function types the written parts must identify one suitable signature. It tries signatures with the exact number of inputs first. If none fit, it considers signatures with more inputs. The compiler does not use the operations inside the body to choose among them.
 
 ## Leave off unused inputs
 

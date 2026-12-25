@@ -99,9 +99,25 @@ export function last(): int32 {
 }
 ```
 
-## Separate moving from sharing
+## Transfer without copying
 
-`Movable` permits the transfer of an owner. It cannot grant ownership of borrowed data. `Sendable` concerns moving to another thread. `Shareable` concerns access from more than one thread.
+`Movable` permits the transfer of an owner. It cannot grant ownership of borrowed data. An implicit copy also permits an explicit copy, and every copyable type is movable. A list here needs only the last permission.
+
+```ts {file="relay.ts" call='seats()' gives='3'}
+function relay<T extends Movable>(item: owned<T>): origins<T, item> {
+    return move(item);
+}
+
+export function seats(): uint32 {
+    const row: string[] = ["Ana", "Bo", "Kai"];
+    const next = relay(move(row));
+    return next.count;
+}
+```
+
+## Pass a value to another thread
+
+`Sendable` concerns moving to another thread. `Shareable` concerns access from more than one thread.
 
 ```ts {file="send.ts" call='size()' gives='3'}
 function pass<T extends Sendable>(value: owned<T>): T {

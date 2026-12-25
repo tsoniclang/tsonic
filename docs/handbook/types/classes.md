@@ -84,7 +84,7 @@ constructor() { this.total = this.minimum(); }
                                              ^ FIELD01 Initialize every field on each successful constructor path.
 ```
 
-Put a calculation that needs no instance in a [static function](methods.md).
+Put a calculation that needs no instance in a [static function](methods.md). The constructor itself must leave `this` with the caller. It cannot move it away.
 
 ## Keep a list in the class
 
@@ -106,7 +106,7 @@ export function passengers(): uint32 {
 
 ## Use a class with no fields
 
-A class without fields or a written constructor gets an empty constructor. A class with [several constructors](constructors.md) gets only the ones you declare.
+A class with no fields and no written constructor gets an empty constructor. A class with [several constructors](constructors.md) gets only the ones you declare.
 
 ```ts {file="stamp.ts" call='letter()' gives='85'}
 class Stamp {

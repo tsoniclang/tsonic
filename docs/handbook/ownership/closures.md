@@ -77,6 +77,19 @@ const add = (amount: int32): void => { total += amount; };
             ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
 ```
 
+## Select which function to call
+
+A conditional call checks each choice separately. The fixed price can stay in a `const`. Only the function that changes the running price needs `let`.
+
+```ts {file="choice.ts" call='[quote(false),quote(true)]' gives='[10,11]'}
+export function quote(raise: boolean): int32 {
+    const fixed = () => 10;
+    let rate = 10;
+    let increase = () => { rate++; return rate; };
+    return (raise ? increase : fixed)();
+}
+```
+
 ## Pass a changing callback
 
 The receiving function needs a `mut` parameter. This lets it invoke the callback without taking ownership of it.

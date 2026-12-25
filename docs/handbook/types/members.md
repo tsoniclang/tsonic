@@ -10,10 +10,10 @@ An ordinary field is public. A private field is accessible from code inside the 
 
 ```ts {file="compare.ts" call='higher()' gives='true'}
 class Bid {
-    private cents: int32;
+    private readonly cents: int32;
     constructor(cents: int32) { this.cents = cents; }
 
-    beats(other: Bid): boolean {
+    public beats(other: Bid): boolean {
         return this.cents > other.cents;
     }
 }
@@ -23,7 +23,7 @@ export function higher(): boolean {
 }
 ```
 
-An outside function cannot read the private amount. Use the public `beats` method to compare bids.
+Writing `public` on `beats` is optional. The amount is private and can be set only once. An outside function cannot read it. Use the public `beats` method to compare bids.
 
 ```ts {file="outside.ts" refused="FIELD02"}
 class Bid {

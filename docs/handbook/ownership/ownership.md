@@ -60,7 +60,7 @@ Use `let` when the caller should see the change. A writable input must still hol
 
 ## Take ownership
 
-Write `owned<T>` when the function needs an owner. It can modify, store, return or release the value. A new list can go straight into the call. An existing list needs a transfer.
+Write `owned<T>` when the function needs an owner. It can modify, store, return or release the value. A new list can go straight into the call. A temporary that only lends its contents lasts through the expression and cannot support a later borrow. An existing list needs a transfer.
 
 ```ts {file="named.ts" refused="BODY04"}
 function close(queue: owned<string[]>): uint32 {
@@ -97,7 +97,7 @@ Even for a number, an explicit `move` consumes the original. A plain number pass
 
 ## Return an owner
 
-Write the result type alone. An ordinary result gives the caller ownership. A named local of a type without implicit copying needs `move` when returned.
+Write the result type alone. `owned<T>` is for a parameter or receiver. Nesting access modes cannot increase the permission at a call. An ordinary result gives the caller ownership. A named local of a type without implicit copying needs `move` when returned.
 
 ```ts {file="collect.ts" call='count()' gives='2'}
 function pending(): string[] {

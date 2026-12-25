@@ -92,6 +92,47 @@ export function capacity(): uint32 {
 
 Two different size parameters stand for separate values, even when some callers happen to pass the same number. Type arguments do not contain arithmetic expressions.
 
+## Supply a signed offset
+
+An integer argument can have a minus sign if the declared type admits the value. The hour here stays within the same day.
+
+```ts {file="offset.ts" call='local()' gives='7'}
+function adjust<Offset extends comptime<int32>>(hour: int32): int32 {
+    return hour + Offset;
+}
+
+export function local(): int32 {
+    return adjust<-5>(12);
+}
+```
+
+## Check a position for each size
+
+A body may use a constant position before the compiler knows the length. Each call must supply a size that admits the position.
+
+```ts {file="short.ts" refused="INDEX01"}
+function second<N extends comptime<uint32>>(row: int32[N]): int32 {
+    return row[1];
+}
+
+export function ticket(): int32 { return second([4]); }
+```
+
+```errors
+return row[1];
+           ^ INDEX01 expected 1 found 1 The index is outside the collection bounds.
+```
+
+Supply at least two elements when the calculation needs the second one.
+
+```ts {file="two-seats.ts" call='ticket()' gives='8'}
+function second<N extends comptime<uint32>>(row: int32[N]): int32 {
+    return row[1];
+}
+
+export function ticket(): int32 { return second([4, 8]); }
+```
+
 ## Select a flag
 
 Fixed-width integers and booleans can supply static values. A flag can choose a calculation without becoming a regular input.

@@ -40,6 +40,24 @@ export function number(): int32 {
 
 An interface value supplies its own type arguments. A class with the same method but no claim supplies none.
 
+## Find a claim inside a union
+
+The argument can still identify `T` when the function also accepts absence. A bare `null` would need the caller to supply the type.
+
+```ts {file="maybe.ts" call='label()' gives='"ready"'}
+interface Source<T> { next(): T; }
+class Queue implements Source<string> {
+    next(): string { return "ready"; }
+}
+
+function read<T>(source: Source<T> | null): origins<T | null, source> {
+    if (source === null) return null;
+    return source.next();
+}
+
+export function label(): string { return read(new Queue()) ?? "empty"; }
+```
+
 ## Read a bound after finding the class
 
 The compiler first finds `S` from the argument. It can then look at the claim of that class to find the missing `T` in the bound.
@@ -77,7 +95,7 @@ export function items(): int32 { return size(new Batch()); }
                                         ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other. Several claims are possible. Write the type arguments in the call, as in make<int32>().
 ```
 
-Write the intended argument. Equal claims count once after their type arguments have been filled in.
+An additional argument can identify a single matching claim. When several remain, write the intended type argument. Equal claims count once after their type arguments have been filled in.
 
 ```ts {file="one.ts" call='items()' gives='12'}
 interface Unit<T> { count(): int32; }
@@ -106,4 +124,39 @@ function describe<T>(source: Source<T>): string { return "claim"; }
 export function chosen(): string { return describe(new Meter()); }
 ```
 
+## Read a size from a declaration
+
 A claim can also name a [static argument](values.md) or a [type constructor](type-constructors.md) directly. The compiler never has to invert a calculation to find them.
+
+```ts {file="size.ts" call='sides()' gives='3'}
+interface Sized<N extends comptime<uint32>> { name(): string; }
+
+class Triangle implements Sized<3> {
+    name(): string { return "triangle"; }
+}
+
+function count<N extends comptime<uint32>>(shape: Sized<N>): uint32 {
+    return N;
+}
+
+export function sides(): uint32 { return count(new Triangle()); }
+```
+
+## Find a type constructor in a claim
+
+Here the claim names `Box` directly. It gives `F` without asking the compiler to work backwards from a field of type `Box<int32>`.
+
+```ts {file="maker.ts" call='label()' gives='"box"'}
+type Box<T> = { item: T };
+interface Maker<F extends typefn<1>> { name(): string; }
+
+class Factory implements Maker<Box> {
+    name(): string { return "box"; }
+}
+
+function read<F extends typefn<1>>(maker: Maker<F>): string {
+    return maker.name();
+}
+
+export function label(): string { return read(new Factory()); }
+```

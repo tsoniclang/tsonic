@@ -20,7 +20,7 @@ export function dispatch(): string {
 }
 ```
 
-Only the moved part is missing. A different field can be read. Passing the entire desk to another function requires all fields.
+The field must be writable. A `readonly` field cannot be taken and filled again. Only the moved part is missing. A different field can be read. Passing the entire desk to another function requires all fields.
 
 ## Restore the field on every path
 

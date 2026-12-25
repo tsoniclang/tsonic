@@ -98,6 +98,27 @@ export function days(): int32 {
 
 The hidden value keeps its ownership and cleanup rules. It may hold a borrow. When a result could borrow from several inputs, state its [origins](../ownership/origins.md). Interfaces that need the hidden class in a method signature work as [bounds](generic-interfaces.md) only. A bound states which operations a type must provide.
 
+## Pass the same interface on
+
+A function with an interface bound can take a value already stored under that interface. The same method runs again. Another interface with identical methods would require a separate claim on the concrete class.
+
+```ts {file="forward.ts" call='charge()' gives='75'}
+interface Rate { cents(): int32; }
+
+class Local implements Rate {
+    cents(): int32 { return 75; }
+}
+
+function read<T extends Rate>(rate: T): int32 {
+    return rate.cents();
+}
+
+export function charge(): int32 {
+    const rate: Rate = new Local();
+    return read<Rate>(rate);
+}
+```
+
 ## Apply discounts in order
 
 Each entry in this list holds a different kind of discount. A fixed reduction of 100 cents brings the price down to 900. The membership discount then takes a tenth of that amount.
@@ -157,4 +178,4 @@ export function choice(): string {
 }
 ```
 
-The last call can only put the week into `Pass`, since `null` is the other choice. If two interfaces fit, give the variable your chosen interface type first, as with `hidden`.
+The last call can only put the week into `Pass`, since `null` is the other choice. If two interfaces fit, give the variable your chosen interface type first, as with `hidden`. An existing union keeps its alternatives. To deliver each class to a different interface, test the alternatives and handle them separately.

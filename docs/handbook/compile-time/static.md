@@ -65,6 +65,37 @@ export function seats(): uint32 {
 
 A mutable local, an ordinary input, a field read, a borrow or an overloaded operator cannot provide this knowledge just because an optimizer might predict its value.
 
+## Check both sides of a choice
+
+To use a conditional directly as a known scalar, the compiler needs constant inputs on both sides. Here the call to `capacity` prevents that even though the other branch wins.
+
+```ts {file="conditional.ts" refused="KIND03"}
+function capacity(): uint32 { return 9; }
+function size<N extends comptime<uint32>>(): uint32 { return N; }
+
+export function seats(): uint32 {
+    const count: uint32 = true ? 4 : capacity();
+    return size<count>();
+}
+```
+
+```errors
+return size<count>();
+            ^ KIND03 Supply a compile-time value of the required type.
+```
+
+With an explicit request the compiler can run the choice. It never reaches the failing call.
+
+```ts {file="selected.ts" call='seats()' gives='4'}
+function capacity(): uint32 { throw new Error("No room"); }
+function size<N extends comptime<uint32>>(): uint32 { return N; }
+
+export function seats(): uint32 {
+    const count = comptime(true ? uint32(4) : capacity());
+    return size<count>();
+}
+```
+
 ## Evaluate separately for each size
 
 A [static parameter](../generics/values.md) becomes known once the arguments to the generic function are fixed. The request can use that parameter.

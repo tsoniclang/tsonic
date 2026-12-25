@@ -92,6 +92,8 @@ export function arrived(): boolean {
 
 The wildcard belongs inside a type application. It never supplies a type for a new variable. For example, `Parcel<int32 | string>` is one exact application and does not match `Parcel<int32>`.
 
+A wildcard matches any argument. An argument written as `int32 | string` instead asks for exactly that union inside the application. A box containing only integers has a different type.
+
 ## Combine patterns
 
 A union at the top of a pattern matches any of the alternatives. Nested applications can use wildcards too.
@@ -106,6 +108,23 @@ function packed(value: Shipment): boolean {
 
 export function boxed(): boolean {
     return packed(new Box<Box<string>>());
+}
+```
+
+## Match the types supplied by a caller
+
+The caller can supply a union as one argument. The test matches every member of that union. In the second call, `int32` already belongs to `T`, so 42 takes the first branch.
+
+```ts {file="match.ts" call='labels()' gives='"code, other"'}
+function label<T>(id: T | int32): string {
+    if (is<T>(id)) return "other";
+    return "code";
+}
+
+export function labels(): string {
+    const text = label<string | boolean>(42);
+    const shared = label<string | int32>(42);
+    return text + ", " + shared;
 }
 ```
 

@@ -87,6 +87,44 @@ export function one(): string { return pack(1); }
 export function two(): string { return pack(1, 2); }
 ```
 
+## Test the input on each visit
+
+One call has to select the same function every time through a loop. Here a known number identifies a duplicate order and stops processing. The other overload accepts an absent number and can return.
+
+```ts {file="duplicate.ts" refused="LOOP02"}
+function reject(id: int32): never { throw new Error(`Duplicate ${id}`); }
+function reject(id: int32 | null): void {}
+
+function scan(id: mut<int32 | null>, attempts: int32): void {
+    if (id === null) return;
+    for (let i = 0; i < attempts; i++) {
+        reject(id);
+        id = null;
+    }
+}
+```
+
+```errors
+reject(id);
+^ LOOP02 Loop-dependent choices do not converge on a consistent operation.
+```
+
+The initial test is outside the loop. To rely on it again, the compiler would have to assume that `reject` never returns. That is exactly what the choice of overload has to decide. Test inside the loop so every visit supplies its own evidence.
+
+```ts {file="guard.ts" call='scan(2)' throws="Duplicate 42"}
+function reject(id: int32): never { throw new Error(`Duplicate ${id}`); }
+function reject(id: int32 | null): void {}
+
+export function scan(attempts: int32): void {
+    let id: int32 | null = 42;
+    for (let i = 0; i < attempts; i++) {
+        if (id === null) return;
+        reject(id);
+        id = null;
+    }
+}
+```
+
 ## Keep a generic choice
 
 A type parameter stands for every type its bound allows. A call in a generic body must work for all of them. Putting a particular type into that body later cannot change the chosen function.

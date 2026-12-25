@@ -110,6 +110,61 @@ export function read(): int32 {
 }
 ```
 
+A name must appear in at least one constructor. Change the origin to `current` in this class so it matches the parameter in the previous example.
+
+```ts {file="unknown.ts" refused="ORIGIN01"}
+class Screen {
+    value: borrow<int32, reading>;
+    constructor(current: int32) { this.value = current; }
+}
+```
+
+```errors
+value: borrow<int32, reading>;
+                     ^ ORIGIN01 It has to be clear from which input something borrowed comes. Name an input that is borrowed or that can hold a borrow, and name it once.
+```
+
+## Preserve the caller's source
+
+A function can read through a borrowed display. Replacing the caller's display with one tied to a different input would change the caller's lifetime requirements, even if the function threw afterwards.
+
+```ts {file="redirect.ts" refused="ORIGIN02"}
+class Display {
+    value: borrow<int32>;
+    constructor(current: int32) { this.value = current; }
+}
+
+function refresh(display: mut<Display>, next: int32): void {
+    display = new Display(next);
+}
+```
+
+```errors
+display = new Display(next);
+          ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
+Return a new display so the caller can see its origin.
+
+```ts {file="fresh.ts" call='reading()' gives='8'}
+class Display {
+    value: borrow<int32>;
+    constructor(current: int32) { this.value = current; }
+}
+
+function refresh(next: int32): Display {
+    return new Display(next);
+}
+
+export function reading(): int32 {
+    const next = 8;
+    const display = refresh(next);
+    return display.value;
+}
+```
+
+A borrow of the display itself also needs that display to stay alive. Moving a view can carry its access to the original data onward. Borrowing a view that holds exclusive access lets you [borrow through it](places.md#lend-part-of-a-writable-input-again) only while the parent permission lasts.
+
 ## Keep the lifetime through a container
 
 Moving a view into a record keeps the source borrowed. Moving the enclosing record transfers that dependency along with the view.
@@ -128,7 +183,7 @@ export function read(): int32 {
 }
 ```
 
-The same rule follows actual fields through generic classes and collections. A local borrow cannot be put into a long-lived reference object or a [shared owner](../concurrency/shared.md).
+The same rule follows actual fields through generic classes and collections. A type parameter that no field uses stores nothing. If cleanup reads a view, its source must last through that cleanup. A local borrow cannot be put into a long-lived reference object or a [shared owner](../concurrency/shared.md).
 
 ## Edit a pair of balances
 

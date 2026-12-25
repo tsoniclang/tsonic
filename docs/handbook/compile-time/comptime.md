@@ -113,7 +113,7 @@ export function seats(): int32 {
 
 ## Decide what can leave the compiler
 
-Numbers, strings, booleans, absence, regular expressions and records, arrays, lists and value classes made from eligible data can become results. A closed union can carry such a value too. An object with identity, a borrow, a function or a map cannot escape.
+Numbers, strings, booleans, absence, regular expressions and records, arrays, lists and value classes made from eligible data can become results. A closed union can carry such a value too. A value class with cleanup or a required finish cannot supply a constant. Objects with identity and values that borrow must also stay out of the result.
 
 ```ts {file="map.ts" refused="CONST03"}
 export function count(): uint32 {
@@ -127,7 +127,7 @@ const table = comptime(new Map<string, int32>());
               ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant.
 ```
 
-An evaluated function can build temporary data and return an eligible answer. A request cannot read files, use the clock or network, call foreign code, suspend, run a thread or depend on observable cleanup. Exceeding a [project limit](../command-line/limits.md) stops compilation.
+An evaluated function can build temporary data and return an eligible answer. A calculation may change its own temporary data. It cannot depend on the clock, randomness, files or the network. Foreign and unsafe calls are unavailable. The same applies to synchronization, suspension and work on another thread. A result cannot carry a function, map or guard back into the program. Exceeding a [project limit](../command-line/limits.md) stops compilation.
 
 ## Prepare a table of delivery charges
 
