@@ -58,6 +58,8 @@ function attributes(info) {
     if (!result.file || !/^(?:[\w.-]+\/)*[\w.-]+$/.test(result.file) || result.file.split("/").some(name => name === "." || name === "..")) {
         throw new Error("Expected a relative file name");
     }
+    if (kind === "js" && !/\.[cm]?js$/.test(result.file)) throw new Error("Expected a JavaScript file name");
+    if (kind === "json" && !result.file.endsWith(".json")) throw new Error("Expected a JSON file name");
     if (kind !== "ts") return result;
     if (!result.file.endsWith(".ts")) throw new Error("Expected a TypeScript file name relative to src");
     if ("entry" in result && (result.entry !== "main" || !("refused" in result || "result" in result))) {
@@ -159,7 +161,8 @@ else assert.deepStrictEqual(await invoke(), await new Function("return (" + outc
 // visible only to a sample that imports a module it supplies.
 function libraries(place, sources) {
     const dependencies = {};
-    const imports = [...sources.values()].flatMap(text => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
+    const imports = [...sources].filter(([name]) => name.endsWith(".ts"))
+        .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
     for (const [prefix, key, folder, name] of [
         ["node:", "TSONIC_NODE_JS", "node-js", "@tsonic/node-js"],
         ["js:", "TSONIC_GLOBALS_JS", "globals-js", "@tsonic/globals-js"],
@@ -190,13 +193,14 @@ async function runLine(line, place) {
     if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
 }
 
-async function check({ place, sources, outcome, part, commands }) {
+async function check({ place, sources, outcome, part, commands, packages }) {
     if (!outcome && !commands.length) throw new Error("No outcome for the project");
     if (outcome && commands.length) throw new Error("A project needs just one outcome");
-    if (!commands.length && [...sources.keys()].some(name => !name.endsWith(".ts"))) {
-        throw new Error("Check settings and JavaScript files with a sh block");
+    if (!commands.length && (sources.has("package.json") || sources.has("tsonic.json"))) {
+        throw new Error("Check package settings with a sh block");
     }
     mkdirSync(place, { recursive: true });
+    if (packages) cpSync(packages, join(place, "node_modules"), { recursive: true });
     for (const [file, code] of sources) {
         mkdirSync(dirname(join(place, file)), { recursive: true });
         writeFileSync(join(place, file), code);
@@ -245,8 +249,9 @@ for (const path of pages) {
     const project = join(work, String(chapters.length)), groups = new Map();
     chapters.push({ path, name, text, parts });
     mkdirSync(project);
-    const packages = join(root, "test/handbook", name.slice(0, -3));
-    if (!name.startsWith("..") && existsSync(packages)) cpSync(packages, join(project, "node_modules"), { recursive: true });
+    const folder = join(root, "test/handbook", name.slice(0, -3));
+    const packages = !name.startsWith("..") && existsSync(folder) ? folder : undefined;
+    if (packages && parts.some(part => part.info === "sh run")) cpSync(packages, join(project, "node_modules"), { recursive: true });
     for (const part of parts) {
         const { info, code } = part;
         if (info === undefined) {
@@ -268,7 +273,7 @@ for (const path of pages) {
                 const outcome = example(part);
                 const key = outcome.project ?? part;
                 if (!groups.has(key)) {
-                    const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
+                    const sample = { name, info, packages, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
                     groups.set(key, sample);
                     samples.push(sample);
                 }
