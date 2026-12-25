@@ -347,6 +347,8 @@ For a place in a text of `code`, the place is that of the `code`, and `text` has
 
 `"cuts": ["work"]` in an accepted or refused case says: with any lower limit of this dimension the check stops with this dimension and gives neither a program nor diagnostics, and from the smallest sufficient limit on it gives the expectation. The runner finds the smallest sufficient limit. If it is at most 400, all lower limits are tried, otherwise 400 with equal distances and the last ones. The number itself is not part of a case, because each compiler counts its own steps.
 
+The cases exercise the lower limits of existing programs. They include nested record trials that succeed and a spread that fails to match any member. Every smaller allowance must give the limit even when the check stops inside a trial. The first sufficient allowance must give the same result as the full check.
+
 ### Calls
 
 An accepted library can have `calls`. They run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.

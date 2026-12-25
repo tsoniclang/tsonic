@@ -220,6 +220,8 @@ A record type is a row in `types` with its fields in the order of positions: nam
 | a union with records, but none with these names | RECORD02 |
 | nothing, or a type that is no record and no such union | Each value is typed alone, and the type is formed from the results. `null` or `[]` alone is CALL06. For another type the finding is that of any value that does not fit. |
 
+Trials that find the names of spread fields and trials that check a member can nest inside each other. The record checker keeps the active probes in the order they began. Each completion discards the last probe. If a limit or an unresolved result stops the expression, it discards all probes still open in that expression, innermost first. The work and the reason for stopping stay.
+
 The typed tree gets one row, `RecordValue`, with the values in the order of the source and the position of each field.
 
 ### A field that several members have
