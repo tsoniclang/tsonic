@@ -467,6 +467,7 @@ An edge without a place comes from an operation that names no place. It is `same
 | --- | --- | --- | --- |
 | a call | what the caller gives | the input of the function, of the function type, of the function of the interface, or `outside` | `same` |
 | a call | the result of the function | the slot with the result | `same` |
+| `Widen` of a loan | the loan | the slot with the result | `same` |
 | `Copy`, `Move`, `Write` of a loan | the slot or the field with the loan | the next one | `same` |
 | `ClosureBuild` | what is captured by loan | the capture | `same` |
 | `InterfaceBuild` with a loan | the loan | `view` | `same` |
@@ -480,6 +481,19 @@ An edge without a place comes from an operation that names no place. It is `same
 | a release | `released` of the whole | `released` of a field, of the elements, of an arm or of the content | a part |
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
 | a release of a value of an interface | `released` of the interface | `released` of the class | a part |
+
+The scan names every operation. An operation without a loan edge has one of these reasons.
+
+| Operations | Why there is no edge |
+| --- | --- |
+| `Pin`, `Unpin` | Holding a place stable gives no access to it. |
+| `Arithmetic`, `Unary`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | A computed value, check or entry index carries no loan. Open operations end at instantiation. |
+| `Compare` | The result is a truth value. Identity marks both places as compared. |
+| `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `Unpack`, `UnpackList` | These make or divide owners. A loan inside an owned part keeps the node of its field, capture or interface view. A field written by loan has its own `Write`. |
+| `Join`, `Quoted` | Joining makes a text. Quotations are for evaluation only. |
+| `Widen` of an owner or a written absence | There is no source loan. A loan for change requires the exact storage type and cannot be widened. |
+| `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start` | Control carries no loan. Each nested operation is scanned separately. The write to a result slot already reaches the result of its body. |
+| `Await`, `Yield`, `Advance` | The task result and sequence items are owners. Loans inside them keep their own nodes as for other owners. Suspension and handover are checked by the verifier. |
 
 `InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. So each `InterfaceBuild` makes either an edge that is `same` or this mark. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
 
