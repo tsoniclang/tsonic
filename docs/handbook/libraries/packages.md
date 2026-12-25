@@ -1,6 +1,6 @@
 # Libraries and packages
 
-A program gets everything outside the language from libraries: files, the screen, the network. There are libraries in Tsonic, the modules of the platform, and packages from npm, which a program reaches through a native file.
+A program uses libraries for files, the screen and the network. It can import libraries written in Tsonic, modules of the platform and installed packages from npm.
 
 ## Modules of Node
 
@@ -62,9 +62,15 @@ export function report(path: string): string {
 - What has no form in Tsonic is left out. Using it is `LINK10` with the reason. A native file can call it.
 - A few modules of Node have only a name with the prefix, such as `node:sqlite`. If the library does not have such a module, a native file can import it.
 
+## Packages from npm
+
+On JavaScript, a program can import an installed npm package directly. The compiler reads its TypeScript declarations. You can use every declaration that has a form in Tsonic. If you use one that the reader cannot express, the compiler reports `LINK10` there and gives the reason. Other declarations of the same package remain available.
+
+There is no guarantee that a particular package works or that its code behaves as declared when loaded or called. The prefix `node:` always selects a Tsonic library, even if Node has a module with that name.
+
 ## A wrapper for a package
 
-The compiler does nothing for packages from npm. A [native file](external.md) is a module in JavaScript that belongs to a module of the program. For a package from npm, it is a small wrapper: it calls the package and gives the program only the functions that it needs. This example does it for express.
+If the package has no usable declaration for the operation you need, you can wrap it in a small [native file](external.md). The file calls the package and exposes only the functions that the program needs. This example wraps express.
 
 ```sh
 npm install express
