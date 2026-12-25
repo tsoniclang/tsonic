@@ -3,6 +3,7 @@
 import type { TokenKind, TypeKind } from "./vocabulary.js";
 import type { Choice, List } from "./providers.mjs";
 export type { TokenKind } from "./vocabulary.js";
+export * from "./collections.mjs";
 export * from "./constants.mjs";
 export * from "./headers.mjs";
 export * from "./providers.mjs";
@@ -306,16 +307,6 @@ export class OriginLayouts {
     private constructor(); private readonly brand: void;
     expand(types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null;
 }
-export class PairIndex {
-    private readonly brand: void; constructor();
-    lookup(left: uint32, right: uint32): uint32 | null;
-    pop(this: mut<PairIndex>): void;
-    leftAt(row: uint32): uint32;
-    rightAt(row: uint32): uint32;
-    valueAt(row: uint32): uint32;
-    insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null;
-    count(): uint32;
-}
 export class ParameterList {
     private readonly brand: void; constructor();
     append(this: mut<ParameterList>, type: TypeId, access: PassingMode): void;
@@ -462,13 +453,6 @@ export class SyntaxFile {
     root(): NodeId;
     findName(text: string): NameId | null;
 }
-export class TextIndex {
-    private readonly brand: void; constructor(limit: uint32);
-    lookup(key: string): uint32 | null;
-    intern(this: mut<TextIndex>, key: string): uint32 | null;
-    key(index: uint32): string;
-    count(): uint32;
-}
 export class Terminal {
     private constructor(); private readonly brand: void;
     same(other: Terminal): boolean;
@@ -513,14 +497,6 @@ export class Types {
     alternative(id: TypeId, position: uint32): TypeId;
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
-}
-export class Uint32Vector {
-    private readonly brand: void; constructor(limit: uint32);
-    count(): uint32;
-    at(index: uint32): uint32;
-    append(this: mut<Uint32Vector>, value: uint32): void;
-    extend(this: mut<Uint32Vector>, count: uint32): void;
-    clear(this: mut<Uint32Vector>): void;
 }
 export class UnitSource {
     private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, references: null);
