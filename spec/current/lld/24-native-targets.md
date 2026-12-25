@@ -226,6 +226,8 @@ The facts have a list of releases for each [exit of a scope](00-core-and-program
 
 - `kept` has one for each release step (`code.facts.releases`) whose storage the target gives back itself, also if the type has nothing to release. A target whose platform does that for every place gives only zeros. Mojo has ones for the places that it keeps in a `Space`.
 - A step is left out if its type has nothing to release, or if the facts say that it is `plain`, except where `kept` has one.
+- `Releases.fails(step)` answers for the value in the place. For a whole slot with a [known nonthrowing function](00-core-and-program.md#which-releases-can-fail) the answer is false. The supplier is an arrow whose owned captures cannot fail on release, a named function or a function made by `code`. Every other value is unknown here, including a choice, a field, an element, a changed slot and an input. It uses `Releasing.throws(type)`. A target still gives back storage and runs any nonthrowing cleanup.
+
 - `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo checks each way out by itself, so it writes a list for every way and uses only `Releases` and `Exits`.
 
 ## 9. Interfaces of a library

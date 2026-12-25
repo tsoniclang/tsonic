@@ -68,6 +68,8 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
 | `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
 
+**The function in a slot.** `verify/fallible` asks `verify/suppliers` what filled the whole slot. It follows a single write, move, copy or loan to a named function, a function made by `code` or an arrow. A named function and a function made by `code` have no captures. For an arrow the same question applies to its owned captures. Only when the whole release cannot fail does verify publish the supplier in [the facts](00-core-and-program.md#which-releases-can-fail). This is the same decision that selects the failed-release edge. A slot filled on two branches, a replacement, a loan for change, an input, a capture at entry to a body, a field and an element have no such proof.
+
 So `clear` of an `int32[]` cannot fail and does not make a handler reachable, and `clear` of a `Task<void>[]` can.
 
 ## 3. Typing

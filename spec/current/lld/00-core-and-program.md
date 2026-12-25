@@ -291,6 +291,8 @@ A value that has to be finished cannot be released, so there the return is FINIS
 
 A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `fails` of its body says it (section 6). A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 
+**A known function.** The verifier can prove that ending a particular function value cannot fail even when another value of its type owns a task. `Facts.ends.at(slot)` gives this proof for a whole owned slot. It names the closure that supplied the value, or a function without an environment. No proof means the ordinary rules for the type apply. This fact also applies when the slot supplies an owned capture to a known closure. It says nothing about the value of an input or a field after a write. See [part 8](08-failure.md#2-which-operations-can-fail).
+
 **Closing.** A body that is closed while it waits cannot go on. The `closed` edge goes out of all scopes and enters no handler around the suspension. This stays so if something on the way fails:
 
 - An error of a release, or an error that a finalizer lets out, takes the place of the one before. It passes the handlers around the suspension as well. The remaining finalizers and releases run, and the last error arrives at whoever closed the body.
@@ -332,6 +334,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `exits(scope)` | its `ScopeExit` rows |
 | `continuations(protect)` | the edges that wait for its finalizer |
 | `replaced(write)` | first store, or the list of releases for the previous value |
+| `ends.at(slot)` | the known supplier of a function with a nonthrowing release, or null |
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `fails` of the body | can a call of this body end with an error, of an operation or of a release. It is the answer that gives each call of the body its error edge. The errors of a task or a sequence stay inside. |
