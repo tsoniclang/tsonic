@@ -260,6 +260,39 @@
           "boundary": true
         }
       ]
+    },
+    {
+      "rule": "An unreceived optional task result releases its shared owner and nested function exactly once",
+      "cases": [
+        {
+          "name": "unreceived-optional-shared-result-with-a-callable-field",
+          "source": [
+            "class Item {",
+            "    read: () => int32;",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: owned<Shared<Atomic<int32>>>) {",
+            "        this.read = (): int32 => 7; this.log = move(log);",
+            "    }",
+            "    @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 7); }",
+            "}",
+            "async function make(log: owned<Shared<Atomic<int32>>>, present: boolean): Task<Shared<Item> | null> {",
+            "    if (!present) return null;",
+            "    return new Shared<Item>(new Item(move(log)));",
+            "}",
+            "export function run(present: boolean): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    { const task = make(copy(log), present); }",
+            "    return log.value.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 7 },
+            { "call": "run", "with": [false], "gives": 0 }
+          ]
+        }
+      ]
     }
   ]
 }
