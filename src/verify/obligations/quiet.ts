@@ -5,13 +5,14 @@ import type { Body } from "../../core/bodies/body.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
 import { type Build, ClosureBuild } from "../../core/operations/build.js";
 import type { Compute } from "../../core/operations/compute.js";
-import { type InputRun, type OperationInputs, resultOf, partSlots } from "../../core/bodies/inputs.js";
+import { type InputRun, resultOf, partSlots } from "../../core/bodies/inputs.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
 import { Borrow, Copy, type Move, Pin, type Write } from "../../core/operations/transfer.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import type { Course } from "../effects/course.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Evidence } from "../state/evidence.js";
 import type { Fallible } from "./fallible.js";
 import { computeFails } from "../effects/outcome.js";
@@ -41,12 +42,13 @@ export class Quiet {
     private operations: Uint32Vector;
 
     // `asked` is false if nobody asks which loans hold when an operation fails.
-    constructor(body: Body, evidence: Evidence, fallible: Fallible, spares: Spares, asked: boolean, inputs: OperationInputs) {
+    constructor(course: Course, fallible: Fallible, spares: Spares, asked: boolean) {
+        const body: borrow<Body> = course.body;
         this.slots = new Uint32Vector(body.rows.slots.count());
         this.operations = new Uint32Vector(body.rows.operations.count());
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
-            this.slots.append(silent(slot, evidence) ? 1 : 0);
+            this.slots.append(silent(slot, course.evidence) ? 1 : 0);
         }
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
             const operation = body.rows.operations.at(new Id<OperationRow>(row)).operation;
@@ -58,7 +60,7 @@ export class Quiet {
             const id = new Id<OperationRow>(row);
             const operation = body.rows.operations.at(id).operation;
             const failing = asked && (fails(operation) || fallible.at(null, id));
-            const quiet = !failing && this.apart(body, operation, inputs.of(id));
+            const quiet = !failing && this.apart(body, operation, course.inputs.of(id));
             this.operations.append(quiet ? 1 : 0);
         }
     }

@@ -1,7 +1,8 @@
-import type { SetId } from "../../base/identity/sets.js";
+import { noMembers, type SetId } from "../../base/identity/sets.js";
 import type { Region, RegionId } from "../../flow/regions.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
 export class Access implements ImplicitlyCopyable {
     readonly changes: boolean;
@@ -72,6 +73,36 @@ export class Reached implements ImplicitlyCopyable {
     }
 
     same(other: Reached): boolean { return this.region.same(other.region) && this.way.same(other.way); }
+}
+
+// All ends of a place and the loans crossed to reach them.
+export class Reach {
+    ends: List<Reached>;
+    // The loans on the way, each at its own place.
+    crossed: List<Reached>;
+    type: TypeId;
+    // Whether the place is a loan itself.
+    content: PassingMode;
+    // The last loan on the way is as the caller has given it.
+    unchanged: boolean;
+
+    constructor(start: RegionId, type: TypeId, content: PassingMode) {
+        this.ends = createList<Reached>();
+        this.crossed = createList<Reached>();
+        this.type = type;
+        this.content = content;
+        this.unchanged = true;
+        appendRow(this.ends, new Reached(start, by(noMembers<Region>())));
+    }
+
+    direct(): boolean { return rowCount(this.crossed) === 0; }
+}
+
+export function addEnd(ends: mut<List<Reached>>, row: Reached): void {
+    for (let position: uint32 = 0; position < rowCount(ends); position += 1) {
+        if (rowAt(ends, position).same(row)) return;
+    }
+    appendRow(ends, row);
 }
 
 // One thing that a loan depends on.

@@ -1,7 +1,7 @@
 import type { mut, uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import type { Ledger, Reach } from "./access.js";
-import { Access, Entry, Touch } from "../state/entries.js";
+import type { Ledger } from "./access.js";
+import { Access, Entry, type Reach, Touch } from "../state/entries.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 
 // A pin reads which place this is, and nothing inside of it. So it ends the loans for change that could make it another

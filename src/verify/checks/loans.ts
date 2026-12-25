@@ -25,11 +25,11 @@ import type { Merge } from "../../flow/paths.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { Ledger, type Reach } from "../places/access.js";
+import { Ledger } from "../places/access.js";
 import { Blame, declared, filledAt, spanOf } from "../obligations/blame.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { type Course, inputOf } from "../effects/course.js";
-import { Access, Entry, Touch } from "../state/entries.js";
+import { Access, Entry, type Reach, Touch } from "../state/entries.js";
 import type { Evidence } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import type { Handover } from "../releases/handover.js";
@@ -57,7 +57,6 @@ import { Cells, loanCells } from "../state/inside.js";
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private readonly body: borrow<Body, course>;
-    private readonly evidence: borrow<Evidence, course>;
     private readonly scopes: borrow<Scopes, scopes>;
     private readonly fallible: borrow<Fallible, fallible>;
     // The result of the body outlives what the caller has lent.
@@ -86,7 +85,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.fallible = fallible;
         this.lasting = !evidence.form().same(ordinaryForm);
         this.body = body;
-        this.evidence = evidence;
         this.scopes = scopes;
         this.ledger = new Ledger(course, scopes, suppliers);
         this.blame = new Blame();
@@ -103,7 +101,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const asked = closing.asked();
         this.closing = move(closing);
         this.spares = new Spares(this.ledger, suppliers.fillers);
-        this.quiet = new Quiet(body, evidence, fallible, this.spares, asked, course.inputs);
+        this.quiet = new Quiet(course, fallible, this.spares, asked);
     }
 
     private charge(this: mut<Loans>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -256,7 +254,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // places. What they hold can be in each of them then.
     private elements(this: mut<Loans>, held: mut<Lending>, row: Call, target: BuiltInTarget, operation: OperationId): void {
         const list = inputOf(this.body, row, 0);
-        const type = this.evidence.inside(target.type);
+        const type = this.ledger.evidence.inside(target.type);
         if (!is<Id<Slot>>(list) || type === null) throw new Error("Expected the loan of a list");
         const reach = this.ledger.elements(held, list, type);
         const use = target.operation.effect.elements;
@@ -531,7 +529,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (this.body.rows.slots.at(slot).name === null) return;
         const other = this.ledger.locked(held, slot);
         if (other === null) return;
-        const site = declared(this.ledger, slot, this.evidence.routine());
+        const site = declared(this.ledger, slot, this.ledger.evidence.routine());
         this.blame.add(Misuse.plain(issueLOCK02, site, declared(this.ledger, other, site)));
     }
 

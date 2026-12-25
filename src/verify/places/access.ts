@@ -14,9 +14,9 @@ import { InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js
 import type { Region, RegionId, Regions } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { meet, relays } from "../state/arms.js";
-import { by, Entry, Reached, Touch, Way } from "../state/entries.js";
+import { addEnd, by, Entry, Reach, Reached, Touch, Way } from "../state/entries.js";
 import type { Crossings } from "../effects/crossings.js";
 import type { Evidence } from "../state/evidence.js";
 import { landings, loanCells, positionCells, supportIn, usualIn } from "../state/inside.js";
@@ -25,28 +25,6 @@ import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
 import type { Suppliers } from "../effects/suppliers.js";
 import { type Lending, noSupport, type SupportId, Supports } from "../state/supports.js";
-
-export class Reach {
-    ends: List<Reached>;
-    // The loans on the way, each at its own place.
-    crossed: List<Reached>;
-    type: TypeId;
-    // Whether the place is a loan itself.
-    content: PassingMode;
-    // The last loan on the way is as the caller has given it.
-    unchanged: boolean;
-
-    constructor(start: RegionId, type: TypeId, content: PassingMode) {
-        this.ends = createList<Reached>();
-        this.crossed = createList<Reached>();
-        this.type = type;
-        this.content = content;
-        this.unchanged = true;
-        appendRow(this.ends, new Reached(start, by(noMembers<Region>())));
-    }
-
-    direct(): boolean { return rowCount(this.crossed) === 0; }
-}
 
 // All loans of a body, and which of them an access breaks.
 export class Ledger {
@@ -375,7 +353,7 @@ export class Ledger {
                 const row: Reached = rowAt(places, at);
                 const all = this.supports.cells.union(used, row.way.through);
                 const needed = this.supports.cells.union(needs, row.way.needs);
-                add(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
+                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
             }
         }
     }
@@ -612,11 +590,4 @@ export class Ledger {
         }
         return false;
     }
-}
-
-function add(ends: mut<List<Reached>>, row: Reached): void {
-    for (let position: uint32 = 0; position < rowCount(ends); position += 1) {
-        if (rowAt(ends, position).same(row)) return;
-    }
-    appendRow(ends, row);
 }

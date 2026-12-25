@@ -12,7 +12,8 @@ import type { RegionId } from "../../flow/regions.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
-import type { Ledger, Reach } from "../places/access.js";
+import type { Reach } from "../state/entries.js";
+import type { Ledger } from "../places/access.js";
 import { Crossings } from "../effects/crossings.js";
 import { dutyFinish, type Evidence } from "../state/evidence.js";
 import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, ownerOf, partBehind, partFirst,

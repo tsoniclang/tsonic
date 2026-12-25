@@ -10,8 +10,8 @@ import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Copy } from "../../core/operations/transfer.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import type { Ledger, Reach } from "./access.js";
-import { Access, Entry } from "../state/entries.js";
+import type { Ledger } from "./access.js";
+import { Access, Entry, type Reach } from "../state/entries.js";
 import { type Lending, noSupport } from "../state/supports.js";
 
 // The slot of the copy that a call gets a loan of, also as an arm of a union. Null if the input is something else.
