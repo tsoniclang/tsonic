@@ -59,6 +59,7 @@ It is a pattern and a literal in one. The part of the literal is a `RecordSource
 
     if (has<{ age: int32 }>(x)) console.log(`${x.age}`);
 
+- Both `is` and `has` take a type pattern. A name at its root must name a type (BIND02). A static argument inside the pattern can name a value.
 - `is<T>(x)` asks for exactly the member `T`, with its patterns. `has<{…}>(x)` asks for a member with at least these public fields with exactly these types: a record or a class. A `readonly` field counts. A private field does not, also inside of its own class. A method, a static field, an interface value, a function, a number, a text and `Unknown` have no fields.
 - The members that fit are known to the compiler. A program compares only which member the value is. Nothing looks at fields while the program runs. The operand is evaluated once. It can be any expression, as for `is`: only for a variable or a field, or an element with a known index, something is known afterwards.
 - After the test, `x` has the members that fit, and in the other branch the others, under the rules of part 4 for places that stay the same.
