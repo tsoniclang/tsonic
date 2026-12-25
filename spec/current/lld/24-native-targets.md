@@ -29,6 +29,7 @@ All of them are core and no interface: a backend in this repository family impor
 
     export class Callers {
         constructor(program: Program, bodies: BodyList);
+        invoked(program: Program, bodies: BodyList, entry: Entry): Uint32Vector;
         startsTask(): Reached;
         uses(constants: Uint32Vector, externals: Uint32Vector): Reached;    // one for each marked row of `program.rows`
     }
@@ -41,6 +42,8 @@ All of them are core and no interface: a backend in this repository family impor
     export function requirementAt(program: Program, type: TypeId, position: uint32): Id<Requirement>;
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
+
+`invoked` follows these same edges in the other direction, from one entry to what it can call and release. Its answer has a mark for each reached body by its number in `BodyList`. Take only bodies that `Reach` finds from that entry, including the functions and closures available as values. A function of the right type in another export cannot be supplied by this entry. Making a closure or a table alone does not call any member. The reverse graph is needed only for this question.
 
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
 
