@@ -257,6 +257,107 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A type with never inside it still has values. Looking for a value can fail or return null, and an empty iteration ends normally.",
+      "cases": [
+        {
+          "name": "missing-map-value",
+          "library": true,
+          "source": [
+            "export function run(): boolean {",
+            "    const values = new Map<string, never>();",
+            "    return values.get(\"missing\") === null;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": true}
+          ]
+        },
+        {
+          "name": "empty-iteration",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "    const values: never[] = [];",
+            "    for (const value of values) return value;",
+            "    return 3;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 3}
+          ]
+        },
+        {
+          "name": "no-shared-payload",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    const handles: Shared<never>[] = [];",
+            "    try { return handles[0].value; }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "empty-list-of-tasks",
+          "library": true,
+          "source": [
+            "async function read(tasks: mut<Task<never>[]>): Task<int32> { return await tasks.remove(0); }",
+            "export function run(): uint32 {",
+            "    const tasks: Task<never>[] = [];",
+            "    return tasks.count;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 0}
+          ]
+        },
+        {
+          "name": "never-through-the-element-parameter",
+          "library": true,
+          "source": [
+            "function take<T>(items: mut<T[]>): T { return items.remove(0); }",
+            "export function run(): string {",
+            "    let items: never[] = [];",
+            "    try { take<never>(items); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The index is out of range"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "If the split position cannot return, no half is produced.",
+      "cases": [
+        {
+          "name": "abrupt-split-position",
+          "library": true,
+          "source": [
+            "function end(): never { throw new Error(\"no split\"); }",
+            "export function run(): string {",
+            "    const values: int32[] = [2];",
+            "    try { const [first] = values.split(end()); }",
+            "    catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "no split"}
+          ]
+        }
+      ]
     }
   ]
 }

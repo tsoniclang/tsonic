@@ -487,6 +487,25 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A declared function passed for reading can be called twice, with each input of the caller.",
+      "cases": [
+        {
+          "name": "lend-a-declared-function",
+          "library": true,
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function apply(f: (n: int32) => int32): int32 { return f(2) * 10 + f(3); }",
+            "const result = apply(twice);",
+            "export function run(): int32 { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 46}
+          ]
+        }
+      ]
     }
   ]
 }
