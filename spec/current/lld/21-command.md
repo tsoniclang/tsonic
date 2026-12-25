@@ -144,7 +144,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `null` | SET01. No field takes it. |
 
 - Every value has its start and its end as offsets in UTF-16 units. A field has the place of its name too.
-- The first mistake in the form ends the reading of this file, because nothing after it is certain. Of the fields all mistakes are found.
+- The first mistake in the form ends the reading of this file, because nothing after it is certain. The reader keeps this one finding. A failed read without it is an internal error. Of the fields all mistakes are found.
 - Not accepted: comments, a comma at the end, a double name, half of a pair of surrogates, bytes that are no UTF-8, more than 64 levels, more than 1 MiB. These are SET01, and a double name is SET02 with the first one as related place.
 
 **Fields.** Every reader of an object asks for its fields through `Fields`:
