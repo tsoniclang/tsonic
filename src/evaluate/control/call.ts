@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BuiltIn, builtError, builtErrorText } from "../../types/builtins/operations.js";
-import { CallableConstant } from "../../core/storage/constant.js";
+import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { rootScope } from "../../core/storage/marks.js";
@@ -13,7 +13,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Account } from "../state/account.js";
 import { Calling, Hooked, Requested } from "../state/activity.js";
 import { type CodeId, codeOf, requestCode } from "../state/frame.js";
-import { give, inputOf, lentConstant, owned, slotCell, Spot, take } from "../state/location.js";
+import { give, inputOf, lentConstant, owned, slotCell, Spot, take, takeFlat, takeLoan } from "../state/location.js";
 import { describe, referenced } from "../operations/describe.js";
 import type { Machine } from "../state/machine.js";
 import { NeededInstance, Prohibited } from "../state/outcome.js";
@@ -36,16 +36,20 @@ function shown(machine: Machine, code: Verified, call: Call): ShownValue {
     return value;
 }
 
-function functionOf(machine: Machine, source: Source, code: Verified, target: ValueTarget): FunctionValue {
-    const callee = target.callee;
-    const held = is<Id<Slot>>(callee) ? behind(machine, slotCell(machine, code, callee).value) : null;
-    if (is<FunctionValue>(held)) return held;
-    // A declared function that is lent stays a constant.
-    const id = is<Id<Slot>>(callee) ? is<ConstantPlace>(held) ? held.constant : null : callee;
-    if (id === null) throw new Error("Expected a function");
+function declared(source: Source, id: ConstantId): FunctionValue {
     const constant = source.value(id);
     if (!is<CallableConstant>(constant)) throw new Error("Expected a function");
     return new FunctionValue(constant.target, null);
+}
+
+function functionOf(machine: Machine, source: Source, code: Verified, target: ValueTarget): FunctionValue {
+    const callee = target.callee;
+    if (!is<Id<Slot>>(callee)) return declared(source, callee);
+    const held = behind(machine, slotCell(machine, code, callee).value);
+    if (is<FunctionValue>(held)) return held;
+    // A verified function slot can otherwise only point at a lent declared function.
+    if (!is<ConstantPlace>(held)) throw new Error("Expected a function");
+    return declared(source, held.constant);
 }
 
 // The function that the call reaches with the values of this moment.
@@ -123,6 +127,7 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
         const taken = from.body.rows.taken.at(from.body.rows.pool.at(call.inputs, position));
         const into = codeOf(source, id).body.rows.pool.at(codeOf(source, id).body.inputs, position);
         const content = codeOf(source, id).body.rows.slots.at(into).content;
+        // Taking an owned constant with parts can exhaust the allocation allowance.
         const cell = lentConstant(taken, content) ?? take(machine, source, account, from, taken);
         if (cell === null) return;
         if (seen === null || position !== 0) machine.memory.write(slots, into.position, cell);
@@ -135,12 +140,8 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
     begin(machine, source, id, slots, environment);
 }
 
-// A new error with its text. Null if the account does not have enough.
-function created(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Call): Cell | null {
-    const taken = code.body.rows.taken.at(code.body.rows.pool.at(operation.inputs, 0));
-    const cell = take(machine, source, account, code, taken);
-    if (cell === null) return null;
-    const text = cell.value;
+function created(machine: mut<Machine>, source: Source, code: Verified, operation: Call): Cell {
+    const text = takeFlat(machine, source, code, inputOf(code, operation, 0));
     if (!is<TextValue>(text)) throw new Error("Expected a text");
     return plainCell(new ErrorValue(faultThrow, text.text, null));
 }
@@ -159,10 +160,10 @@ function complete(machine: mut<Machine>, source: Source, operation: Call, cell: 
     machine.advance(source);
 }
 
-// The type that the reference of a call of `ast` leads to. Null if the account does not have enough.
-function asked(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Call): TypeId | null {
-    const cell = take(machine, source, account, code, inputOf(code, operation, 0));
-    return cell === null ? null : referenced(machine, behind(machine, cell.value));
+// The reference belongs to this evaluation. It cannot be a constant of the program.
+function asked(machine: mut<Machine>, code: Verified, operation: Call): TypeId {
+    const cell = takeLoan(machine, code, inputOf(code, operation, 0));
+    return referenced(machine, behind(machine, cell.value));
 }
 
 // Enters the body. The operation is complete when that ends, or here for an error that is created and for the node of a type. No other
@@ -174,8 +175,8 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
     if (is<Id<ExternalKey>>(target)) {
         const row = source.descriptions().callOf(target.position);
         if (row === null) return new Prohibited(machine.keepTrail(source), false, null);
-        const subject = row.subject ?? asked(machine, source, account, code, operation);
-        const node = subject === null ? null : describe(machine, source, account, row.result, subject);
+        const subject = row.subject ?? asked(machine, code, operation);
+        const node = describe(machine, source, account, row.result, subject);
         if (node !== null) complete(machine, source, operation, node);
         return null;
     }
@@ -183,8 +184,8 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {
-        const cell = target.same(builtError) ? created(machine, source, account, code, operation) : told(machine, code, operation);
-        if (cell !== null) complete(machine, source, operation, cell);
+        const cell = target.same(builtError) ? created(machine, source, code, operation) : told(machine, code, operation);
+        complete(machine, source, operation, cell);
     }
     return null;
 }
