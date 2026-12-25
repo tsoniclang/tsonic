@@ -94,7 +94,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    listCreated(newTarget(folder, target, settings.main === null));
+    listCreated(newTarget(folder, target, settings.main === null, settings.layout.output));
     return done;
 }
 

@@ -184,7 +184,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
         emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
-        created(folder: string, library: boolean): NewFile[];
+        created(folder: string, library: boolean, output: string): NewFile[];
     }
 
     export function run<T extends Target>(target: mut<T>, words: Slice<string>): int32;      // the exit code
@@ -291,6 +291,8 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
 
     export function main(): void {
     }
+
+`Target.created` gets the output folder relative to the package. Use the output for this target from the settings just read. For a new package use the same default as for a package with no output setting. The target can use this path for a task in the project file.
 
 The files of the target are the project file of the platform and the settings for an editor (part 13, section 4). They belong to the project from then on, and no command changes them.
 

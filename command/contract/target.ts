@@ -120,9 +120,10 @@ export class Invented<Backend extends Target> implements Target {
         output.next("Start it with x.");
     }
 
-    created(folder: string, library: boolean): NewFile[] {
+    created(folder: string, library: boolean, output: string): NewFile[] {
         let files: NewFile[] = [];
-        files.add(new NewFile("x.project", library ? "library\n" : "application\n"));
+        const kind = library ? "library" : "application";
+        files.add(new NewFile("x.project", `${kind}\n${output}\n`));
         return move(files);
     }
 }

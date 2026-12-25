@@ -197,6 +197,7 @@ $ new
 }
 + x.project
 application
+out/x
 $ build
 > Wrote out/x
 > Start it with x.
@@ -215,6 +216,7 @@ $ new --library node:
 }
 + x.project
 library
+out/x
 $ check
 > Checked 1 modules
 = 0
@@ -253,6 +255,16 @@ $ new
 $ new --library a
 ! There is a tsonic.json in this folder already.
 = 2
+
+== new uses the configured output of the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "output": "here/{target}" } }, "output": "there" }
+$ new
+> Wrote x.project
+= 0
++ x.project
+application
+here/x
 
 == new for a target that the package does not name
 -- tsonic.json

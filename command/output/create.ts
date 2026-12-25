@@ -2,7 +2,7 @@
 import { MakeDirectoryOptions, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { NewFile, Target } from "../target";
-import { settingsName } from "../settings/package";
+import { defaultOutput, settingsName } from "../settings/package";
 
 const mainText = "export function main(): void {\n}\n";
 
@@ -44,7 +44,7 @@ export function plainName(name: string): boolean {
 // manager has made one before it could install the command.
 export function newPackage<T extends Target>(folder: string, target: T, library: string | null): Created {
     let result = new Created();
-    const files = target.created(folder, library !== null);
+    const files = target.created(folder, library !== null, defaultOutput(target.name()));
     const source = library === null ? "src/main.ts" : "src/index.ts";
     if (existsSync(join(folder, source))) {
         result.kept.add(source);
@@ -59,9 +59,9 @@ export function newPackage<T extends Target>(folder: string, target: T, library:
 }
 
 // The files of a target for a package that exists. Those that are there stay as they are.
-export function newTarget<T extends Target>(folder: string, target: T, library: boolean): Created {
+export function newTarget<T extends Target>(folder: string, target: T, library: boolean, output: string): Created {
     let result = new Created();
-    writeAll(result, folder, target.created(folder, library));
+    writeAll(result, folder, target.created(folder, library, output));
     return move(result);
 }
 

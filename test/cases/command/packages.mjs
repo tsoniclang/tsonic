@@ -52,6 +52,20 @@ $ new
 > Left tsconfig.json as it is
 = 0
 
+== new and build with an output set for this target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "${name}": { "output": "built/{target}" } }, "output": "other" }
+-- src/main.ts
+export function main(): void {}
+$ new
+> Wrote ${platform}
+> Wrote tsconfig.json
+= 0
+$ build
+> Wrote built/${name}
+> ${next.replaceAll("out/", "built/")}
+= 0
+
 == a new library is checked
 $ new --library acme
 > Wrote tsonic.json
