@@ -1,0 +1,101 @@
+{
+  "rules": [
+    {
+      "rule": "An owned input starts held and is released once whether or not it moves into another call",
+      "cases": [
+        {
+          "name": "pass-or-keep",
+          "library": true,
+          "source": [
+            "class Counter { n: int32; constructor() { this.n = 0; } }",
+            "class Ticket {",
+            "    tally: mut<Counter>;",
+            "    constructor(tally: mut<Counter>) { this.tally = tally; }",
+            "    @drop release(this: mut<Ticket>): void { this.tally.n += 1; }",
+            "}",
+            "function take(item: owned<Ticket>): void {}",
+            "function pass(item: owned<Ticket>, transfer: boolean): void {",
+            "    if (transfer) take(move(item));",
+            "}",
+            "function test(send: boolean): int32 {",
+            "    let log = new Counter();",
+            "    pass(new Ticket(log), send);",
+            "    return log.n;",
+            "}",
+            "export function run(): int32 { return comptime(test(true) * 10 + test(false)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 11}]
+        }
+      ]
+    },
+    {
+      "rule": "If construction fails, the displaced value and the installed values are each released exactly once",
+      "cases": [
+        {
+          "name": "replace-or-install",
+          "library": true,
+          "source": [
+            "class Counter { n: int32; constructor() { this.n = 0; } }",
+            "class Ticket {",
+            "    tally: mut<Counter>;",
+            "    constructor(tally: mut<Counter>) { this.tally = tally; }",
+            "    @drop release(this: mut<Ticket>): void { this.tally.n += 1; }",
+            "}",
+            "class Pair {",
+            "    a: origins<Ticket, first | other>;",
+            "    b: origins<Ticket, second>;",
+            "    ready: boolean;",
+            "    constructor(first: mut<Counter>, second: mut<Counter>, other: mut<Counter>, early: boolean, fail: boolean) {",
+            "        if (early) this.a = new Ticket(first);",
+            "        this.b = new Ticket(second);",
+            "        this.a = new Ticket(other);",
+            "        if (fail) throw new Error(\"stop\");",
+            "        this.ready = true;",
+            "    }",
+            "}",
+            "function test(early: boolean): int32 {",
+            "    let a = new Counter();",
+            "    let b = new Counter();",
+            "    let c = new Counter();",
+            "    try { const pair = new Pair(a, b, c, early, true); }",
+            "    catch { return a.n * 100 + b.n * 10 + c.n; }",
+            "    return 0;",
+            "}",
+            "export function run(): int32 { return comptime(test(true) * 1000 + test(false)); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 111011}]
+        }
+      ]
+    },
+    {
+      "rule": "Two constants that fail in the same cleanup report the cause once at the cleanup method",
+      "cases": [
+        {
+          "name": "one-failing-hook",
+          "library": true,
+          "source": [
+            "function bad(): void { throw new Error(\"bad\"); }",
+            "class Test<N extends comptime<int32>> {",
+            "    @drop dispose(this: mut<Test<N>>): void { bad(); }",
+            "}",
+            "function work(): int32 { const a = new Test<1>(); return 7; }",
+            "const a = work();",
+            "const b = work();",
+            "export function run(): int32 { return a + b; }"
+          ],
+          "refused": [
+            {
+              "code": "DROP03",
+              "at": "{ bad(); }",
+              "start": 133,
+              "end": 143,
+              "related": [{"at": "@drop dispose(this: mut<Test<N>>): void …", "start": 93, "end": 143}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

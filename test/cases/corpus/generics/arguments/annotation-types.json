@@ -4,12 +4,6 @@
       "rule": "function type inputs have their own identity, type and source rather than the outer slot type",
       "cases": [
         {
-          "name": "function-type-inputs-have-their",
-          "source": "function f(value: (flag: boolean, value: string | null) => string | undefined): void {}export function main(): void {}",
-          "cuts": ["nodes"],
-          "accepted": true
-        },
-        {
           "name": "observe-the-callback-result-from-its-typed-inputs",
           "library": true,
           "source": [

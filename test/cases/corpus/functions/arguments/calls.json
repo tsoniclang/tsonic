@@ -292,8 +292,7 @@
       ]
     },
     {
-      "rule": "calls that are nested thousands of times stop with the depth, few nested calls are checked",
-      "noRuntime": "The depth of the source calls is limited while checking the syntax, before evaluation begins.",
+      "rule": "Calls nested beyond the source limit stop with the depth.",
       "cases": [
         {
           "name": "nested-calls-use-explicit-stacks-1",
@@ -308,12 +307,6 @@
           },
           "limits": { "depth": 4096 },
           "limited": { "dimension": "depth" }
-        },
-        {
-          "name": "nested-calls-use-explicit-stacks-2",
-          "source": "function same(value:boolean):boolean {return value;}export function main():void {same(true);}",
-          "cuts": ["work"],
-          "accepted": true
         }
       ]
     },

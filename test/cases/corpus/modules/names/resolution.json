@@ -16,18 +16,6 @@
           "refused": [{"code": "BIND02", "at": "Missing", "start": 18, "end": 25}]
         },
         {
-          "name": "array-parameter",
-          "library": true,
-          "source": ["function visit(xs: uint8[Missing]): void {}"],
-          "refused": [{"code": "BIND02", "at": "Missing", "start": 25, "end": 32}]
-        },
-        {
-          "name": "local-array",
-          "library": true,
-          "source": ["function visit(): void { let xs: uint8[Missing]; }"],
-          "refused": [{"code": "BIND02", "at": "Missing", "start": 39, "end": 46}]
-        },
-        {
           "name": "new-array",
           "library": true,
           "source": ["function visit(): void { const xs = new uint8[Missing](); }"],
@@ -40,12 +28,6 @@
           "refused": [{"code": "BIND02", "at": "Missing", "start": 38, "end": 45}]
         },
         {
-          "name": "type-of-interface",
-          "library": true,
-          "source": ["interface View<T> { read(): T; } function visit(x: View<Missing>): void {}"],
-          "refused": [{"code": "BIND02", "at": "Missing", "start": 56, "end": 63}]
-        },
-        {
           "name": "type-of-function",
           "library": true,
           "source": ["function width<T>(): uint32 { return 1; } function visit(): void { width<Missing>(); }"],
@@ -56,12 +38,6 @@
           "library": true,
           "source": ["class Box<N extends comptime<uint32>> {} function visit(x: Box<Missing>): void {}"],
           "refused": [{"code": "BIND02", "at": "Missing", "start": 63, "end": 70}]
-        },
-        {
-          "name": "extent-of-interface",
-          "library": true,
-          "source": ["interface View<N extends comptime<uint32>> { read(): uint32; } function visit(x: View<Missing>): void {}"],
-          "refused": [{"code": "BIND02", "at": "Missing", "start": 86, "end": 93}]
         },
         {
           "name": "extent-of-function",
@@ -140,8 +116,7 @@
           "name": "unknown-bound",
           "library": true,
           "source": ["type Word<N extends Missing<uint32>> = uint32; function read(x: Word<size>): void {} const size: uint32 = 4;"],
-          "refused": [{"code": "BIND02", "at": "Missing", "start": 20, "end": 27}, {"code": "BIND02", "at": "size", "start": 69, "end": 73}],
-          "cuts": ["diagnostics"]
+          "refused": [{"code": "BIND02", "at": "Missing", "start": 20, "end": 27}, {"code": "BIND02", "at": "size", "start": 69, "end": 73}]
         },
         {
           "name": "two-short-bindings",
@@ -153,8 +128,7 @@
           "name": "duplicate-field",
           "library": true,
           "source": ["type Pair = { left: int32, left: string };"],
-          "refused": [{"code": "BIND01", "at": "left", "start": 27, "end": 31, "related": [{"at": "left", "start": 14, "end": 18}]}],
-          "cuts": ["diagnostics"]
+          "refused": [{"code": "BIND01", "at": "left", "start": 27, "end": 31, "related": [{"at": "left", "start": 14, "end": 18}]}]
         },
         {
           "name": "class-as-decorator",

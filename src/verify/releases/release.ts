@@ -18,7 +18,7 @@ import { hole, needOf, stateOf } from "../obligations/holdings.js";
 import { Misuse } from "../places/journal.js";
 import { type ListId, type ListRow, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
-import { givenBy, returnOf } from "../state/returns.js";
+import { givenBy } from "../state/returns.js";
 import { empty, present, type State, type StateId, unfinished, unsure, whole } from "../state/state.js";
 import { dutyOf, type Subject, type SubjectId } from "../state/subjects.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -36,9 +36,6 @@ export class Request {
         this.edge = edge;
         this.reports = reports;
     }
-
-    // A release has failed after a return.
-    late(records: Records): boolean { return this.edge.way.same(wayReleased) && returnOf(records.body, this.edge.operation) !== null; }
 
     // A release that has failed gives its own position.
     site(records: Records): Span {

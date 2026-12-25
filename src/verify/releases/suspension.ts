@@ -149,12 +149,13 @@ export class Survivors {
         this.known = new PairIndex();
     }
 
-    add(this: mut<Survivors>, operation: OperationId, slot: SlotId): void {
-        if (this.known.insert(slot.position, operation.position, 0) !== null) return;
+    add(this: mut<Survivors>, operation: OperationId, slot: SlotId): boolean {
+        if (this.known.insert(slot.position, operation.position, 0) !== null) return false;
         this.lasts.extend(operation.position + 1);
         this.links.append(this.lasts.at(operation.position));
         this.slots.append(slot);
         this.lasts.replace(operation.position, this.slots.count());
+        return true;
     }
 
     // The entries of an operation form a chain that ends with zero.
@@ -301,8 +302,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         pending.append(slot);
         while (pending.count() !== 0) {
             const next = pending.pop();
-            if (this.survivors.has(cut, next)) continue;
-            this.survivors.add(cut, next);
+            if (!this.survivors.add(cut, next)) continue;
             if (this.body.rows.slots.at(next).content.owned() || !this.suppliers.lasts(next)) continue;
             const parts = this.suppliers.parts(next);
             this.chains.work += parts.count();

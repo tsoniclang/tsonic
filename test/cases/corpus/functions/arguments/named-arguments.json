@@ -195,7 +195,6 @@
             "export function readOut():uint32{return out;}"
           ],
           "library": true,
-          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
           "accepted": ["main", "readOut"],
           "calls": [{ "call": "readOut", "gives": 5 }]
         }

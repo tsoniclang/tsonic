@@ -383,14 +383,17 @@
       ]
     },
     {
-      "rule": "all count-work cuts stop publication and nested static requests share their answers without recursion",
-      "noRuntime": "Reusing an answer during static count evaluation changes the work charged during compilation only.",
+      "rule": "Addition in a shift count takes precedence over the shift. Nested static requests still obey the depth limit.",
       "cases": [
         {
-          "name": "all-count-work-cuts-stop-1",
-          "source": "function sample(input:int32):int32{return input << 1 + 2;}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "add-before-shift",
+          "library": true,
+          "source": [
+            "function sample(input: int32): int32 { return input << 1 + 2; }",
+            "export function run(): int32 { return sample(1); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
         },
         {
           "name": "all-count-work-cuts-stop-2",

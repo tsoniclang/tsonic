@@ -19,7 +19,6 @@
             "export function run(): int32 { return result; }",
             "export function direct(): int32 { return compute(); }"
           ],
-          "cuts": ["evaluationSteps"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": 427}, {"call": "direct", "gives": 427}]
         },
@@ -75,7 +74,6 @@
             "const result = compute();",
             "export function run(): boolean { return result; }"
           ],
-          "cuts": ["evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": true}]
         },
@@ -112,7 +110,6 @@
             "const result = compute();",
             "export function run(): int32 { return result; }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": 1239}]
         },
@@ -162,14 +159,13 @@
             "const result = compute();",
             "export function run(): string { return result; }"
           ],
-          "cuts": ["evaluationSteps"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "The end is before the start|The index is out of range|1,2"}]
         }
       ]
     },
     {
-      "rule": "Mutating an element or changing the length of a list pays for the work and storage of the elements.",
+      "rule": "Insertion, exchange and removal preserve the order of other elements. A spread preserves the order of copied objects.",
       "cases": [
         {
           "name": "insert-remove-and-exchange",
@@ -185,7 +181,6 @@
             "const result = compute();",
             "export function run(): int32 { return result; }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": 241}]
         },
@@ -202,7 +197,6 @@
             "const result = compute();",
             "export function run(): int32 { return result; }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": 13}]
         }

@@ -1,0 +1,65 @@
+{
+  "rules": [
+    {
+      "rule": "A zero-filled array in an optional constant keeps its array arm",
+      "cases": [
+        {
+          "name": "filled-array",
+          "library": true,
+          "source": [
+            "const filled: int32[2] | null = new int32[2]();",
+            "const present: boolean = filled !== null;",
+            "export function run(): boolean { return present; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": true}]
+        }
+      ]
+    },
+    {
+      "rule": "An array whose elements have no zero stores each union member explicitly",
+      "cases": [
+        {
+          "name": "distinct-elements",
+          "library": true,
+          "source": [
+            "const values: (int32 | string)[2] = [2, \"a\"];",
+            "function count(): int32 {",
+            "    const first = values[0];",
+            "    const last = values[1];",
+            "    if (!is<int32>(first) || !is<string>(last)) return -1;",
+            "    return last === \"a\" ? first : 0;",
+            "}",
+            "export function run(): int32 { return comptime(count()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 2}]
+        }
+      ]
+    },
+    {
+      "rule": "A copy through a widened loan of a constant record keeps its active member",
+      "cases": [
+        {
+          "name": "widened-record",
+          "library": true,
+          "source": [
+            "type Pair = { x: int32, y: int32 };",
+            "const point: Pair = { x: 2, y: 7 };",
+            "function read(value: Pair | null): int32 {",
+            "    const other = copy(value);",
+            "    return other === null ? 0 : other.x + other.y;",
+            "}",
+            "function test(): int32 {",
+            "    const value: borrow<Pair | null> = point;",
+            "    return read(value);",
+            "}",
+            "export function run(): int32 { return comptime(test()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 9}]
+        }
+      ]
+    }
+  ]
+}

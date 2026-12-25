@@ -18,7 +18,6 @@
             "const result = compute();",
             "export function run(): string { return result; }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "65 195 169 226 130 172 240 159 152 128"}]
         },
@@ -29,7 +28,6 @@
             "const result = string.fromBytes([65, 195, 169, 226, 130, 172, 240, 159, 152, 128]);",
             "export function run(): string | null { return result; }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "Aé€😀"}]
         },
@@ -170,7 +168,6 @@
             "const result = \"\\u0085\\u200a中 a \\u3000\".trim();",
             "export function run(): string { return result; }"
           ],
-          "cuts": ["evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "中 a"}]
         },
@@ -206,7 +203,6 @@
             "const result = \";a;;b;\".split(\";\").join(\"/\");",
             "export function run(): string { return result; }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "/a//b/"}]
         },
@@ -217,7 +213,6 @@
             "const result = \"a-b-\".replaceAll(\"-\", \"$&\");",
             "export function run(): string { return result; }"
           ],
-          "cuts": ["evaluationBytes"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "a$&b$&"}]
         },

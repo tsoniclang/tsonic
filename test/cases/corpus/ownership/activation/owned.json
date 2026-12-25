@@ -98,7 +98,7 @@
       ]
     },
     {
-      "rule": "owned activation reinstallation and forwarding preserve all four exact budget frontiers",
+      "rule": "An owned input can be moved, reinstalled and forwarded to another call.",
       "cases": [
         {
           "name": "owned-activation-reinstallation-forwarding-preserve",
@@ -107,7 +107,6 @@
             "export function readAnswer():int32{return answer;}"
           ],
           "library": true,
-          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
           "accepted": ["main", "readAnswer"],
           "calls": [{ "call": "readAnswer", "gives": 4 }]
         }

@@ -1,8 +1,10 @@
 import type { Id } from "../../base/identity/id.js";
+import type { Body } from "../../core/bodies/body.js";
 import type { ClosureId, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { type borrow, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Source } from "./source.js";
 import type { ObjectId } from "./value.js";
 
@@ -45,4 +47,10 @@ export function codeOf(source: Source, code: CodeId): borrow<Verified, source> {
 export function instanceOf(source: Source, code: CodeId): InstanceId | null {
     if (is<RequestCode>(code)) return null;
     return is<Id<InstanceKey>>(code) ? code : source.closure(code).owner;
+}
+
+// The copy and release of a closure use the same ownership of each capture.
+export function ownedCapture(body: Body, position: uint32): TypeId | null {
+    const slot = body.rows.slots.at(body.rows.pool.at(body.captures, position));
+    return slot.content.owned() ? slot.type : null;
 }

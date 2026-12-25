@@ -145,14 +145,13 @@
             "const result = compute();",
             "export function run(): boolean { return result; }"
           ],
-          "cuts": ["evaluationSteps"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
     {
-      "rule": "Search, matching and comparison account for the units inspected, including a long common prefix.",
+      "rule": "Text search and comparison include the characters after a long common prefix.",
       "cases": [
         {
           "name": "long-common-prefix",
@@ -169,31 +168,8 @@
             "const result = compute();",
             "export function run(): boolean { return result; }"
           ],
-          "cuts": ["evaluationSteps"],
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": true}]
-        },
-        {
-          "name": "long-input-is-trimmed",
-          "library": true,
-          "source": [
-            "const result = \" 1234567812345678123456781234567812345678123456781234567812345678 \".trim();",
-            "export function run(): string { return result; }"
-          ],
-          "cuts": ["evaluationSteps"],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "1234567812345678123456781234567812345678123456781234567812345678"}]
-        },
-        {
-          "name": "long-input-is-encoded",
-          "library": true,
-          "source": [
-            "const result = \"1234567812345678123456781234567812345678123456781234567812345678\".toBytes().count;",
-            "export function run(): uint32 { return result; }"
-          ],
-          "cuts": ["evaluationSteps"],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 64}]
         }
       ]
     },

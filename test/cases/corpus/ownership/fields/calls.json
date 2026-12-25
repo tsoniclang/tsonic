@@ -160,14 +160,19 @@
       ]
     },
     {
-      "rule": "restoration through a nonfailing callee retains every prior work cut",
-      "noRuntime": "An insufficient allowance while checking restoration stops publication before the callee can run.",
+      "rule": "A nonfailing checked division can fill the field of an object after its earlier value was moved.",
       "cases": [
         {
-          "name": "restoration-through-nonfailing-callee-retains",
-          "source": "class Box{value:int32;constructor(){this.value=1;}}function keep(n:int32):int32{return checked(n/2);}function run(n:int32):int32{let cell=new Box();const was=move(cell.value);cell.value=keep(n);return was;}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "restore-from-checked-division",
+          "library": true,
+          "source": [
+            "class Box { value: int32; constructor() { this.value = 1; } }",
+            "function keep(n: int32): int32 { return checked(n / 2); }",
+            "function restore(n: int32): int32 { let cell = new Box(); const was = move(cell.value); cell.value = keep(n); return was * 10 + cell.value; }",
+            "export function run(): int32 { return restore(8); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 14 }]
         }
       ]
     },

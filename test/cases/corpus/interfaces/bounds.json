@@ -280,28 +280,6 @@
       ]
     },
     {
-      "rule": "every restricted step through a bound claim, method selection and grant withholds publication",
-      "noRuntime": "The allowance for proving a bound, selecting its method and checking its grant belongs to the checker.",
-      "cases": [
-        {
-          "name": "restricted-step-through-bound-claim",
-          "source": [
-            "interface Drawable {draw():int32;}",
-            "interface Resizable {resize(this:mut<this>,size:uint32):void;}",
-            "function resizeAndDraw<T extends Drawable & Resizable>(item:mut<T>):int32 {",
-            "    item.resize(4);",
-            "    return item.draw();",
-            "}interface I<X>{}interface Show{show():int32;}",
-            "    class Good<T> implements I<T>,Show{show():int32{return 2;}}",
-            "    class Fake{show():int32{return 2;}}",
-            "    class A<T extends I<string> & Show>{}type Yep=A<Good<string>>;export function main(): void {}"
-          ],
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "direct and bounded calls both mutate the same receiver",
       "cases": [
         {

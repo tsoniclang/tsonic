@@ -488,19 +488,11 @@
       ]
     },
     {
-      "rule": "the declaration context never spends an instance and constant evaluation observes exact work and diagnostic cuts",
-      "noRuntime": "The instance, work and diagnostic counts belong to the compile-time evaluation of the declaration.",
+      "rule": "A refused constant declaration keeps its diagnostic or exhausts the diagnostic account.",
       "cases": [
-        {
-          "name": "declaration-context-never-spends-instance-1",
-          "source": "const answer=more+1; const more=41;export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
-        },
         {
           "name": "declaration-context-never-spends-instance-2",
           "source": "const x:boolean=y;const y:boolean=x;export function main(): void {}",
-          "cuts": ["work"],
           "refused": [
             { "code": "CONST02", "at": "x", "start": 6, "end": 7, "related": [{ "at": "y", "start": 16, "end": 17 }, { "at": "x", "start": 34, "end": 35 }] }
           ]

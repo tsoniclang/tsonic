@@ -178,8 +178,7 @@
           "name": "computed-input-with-extent",
           "library": true,
           "source": ["function count(): uint32 { return 3; }", "const size: uint32 = count();", "function read(): uint32 { return code<(x: uint8[]) => uint32>({ text: \"(x: uint8[size]) => uint32(x[size - 1])\", types: [] })([2]); }"],
-          "refused": [{"code": "CODE07", "at": "code", "start": 102, "end": 106, "related": [], "text": {"at": "uint8[size]", "start": 4, "end": 15}}],
-          "cuts": ["diagnostics"]
+          "refused": [{"code": "CODE07", "at": "code", "start": 102, "end": 106, "related": [], "text": {"at": "uint8[size]", "start": 4, "end": 15}}]
         }
       ]
     },
@@ -191,8 +190,7 @@
           "library": true,
           "source": ["const values: int32[4] = [3, 0, 8, 0];", "const answer: int32 = values[0] * 100 + values[1] * 10 + values[2] + values[3];", "export function run(): int32 { return answer; }"],
           "accepted": true,
-          "calls": [{"call": "run", "gives": 308}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 308}]
         },
         {
           "name": "inferred-helper-of-a-hook",

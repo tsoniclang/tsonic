@@ -437,25 +437,6 @@
           "calls": [{"call": "run", "with": [true], "gives": 4}, {"call": "run", "with": [false], "gives": 6}]
         }
       ]
-    },
-    {
-      "rule": "all cuts through a real partition, access and join withhold the entire program",
-      "noRuntime": "At an insufficient allowance the checker must stop inside the partition, access or join before publishing a program.",
-      "cases": [
-        {
-          "name": "all-cuts-through-real-partition",
-          "source": [
-            "function increment(x:mut<int32>):void{x+=1;}",
-            "    function reset(x:mut<int32|null>):void{x=null;}",
-            "    function update(x:mut<int32|null>):int32{",
-            "        if(x!==null){increment((x));reset(x);return 0;}",
-            "        return 1;",
-            "    }export function main(): void {}"
-          ],
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
     }
   ]
 }

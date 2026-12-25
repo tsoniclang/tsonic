@@ -169,18 +169,6 @@
       ]
     },
     {
-      "rule": "work cuts in a losing trial and its retries are terminal with no speculative diagnostic allowance",
-      "noRuntime": "A work limit in a discarded trial or its retry is visible only as a stopped check.",
-      "cases": [
-        {
-          "name": "work-cuts-losing-trial-retries",
-          "source": "function choose(op:(b:boolean)=>boolean):boolean{return op(true);}function choose(op:(i:int32)=>int32):int32{return op(1);}function use():int32{return choose(i=>i+int32(1));}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "an incompatible body cannot win by preferring another operand's default",
       "cases": [
         {

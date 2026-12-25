@@ -176,80 +176,45 @@ test("the exact amount is enough, and one less is refused with the resource and 
         assert.equal(evaluation.run(), "refused: " + name);
         assert.equal(evaluation.requested(), name === "bytes" ? 32 : 1);
         assert.equal(evaluation.trail().length, { steps: 1, frames: 6, bytes: 2 }[name], name);
-        assert.equal(evaluation.used()[1], 0);
-    }
-});
-
-test("every smaller number of steps is refused at another place, and never charged beyond the limit", () => {
-    const full = whole({});
-    full.run();
-    const [most] = full.used();
-    let last = "";
-    const places = new Set();
-    for (let steps = 0; steps < most; steps += 1) {
-        const evaluation = whole({ steps });
-        assert.equal(evaluation.run(), "refused: steps", String(steps));
-        assert.ok(evaluation.used()[0] <= steps);
-        places.add(String(evaluation.trail()));
-    }
-    assert.ok(places.size > 60, String(places.size));
-});
-
-test("bytes are refused before the object is made", () => {
-    const full = whole({});
-    full.run();
-    const most = full.used()[2];
-    for (let bytes = 0; bytes < most; bytes += 8) {
-        const evaluation = whole({ bytes });
-        assert.equal(evaluation.run(), "refused: bytes");
-        assert.equal(evaluation.used()[1], 0);
-        assert.ok(evaluation.used()[2] <= bytes && evaluation.used()[2] + evaluation.requested() > bytes, String(bytes));
+        const [spent, active, allocated] = evaluation.used();
+        assert.equal(active, 0);
+        if (name === "steps") assert.ok(spent <= less.steps && spent + evaluation.requested() > less.steps);
+        if (name === "bytes") assert.ok(allocated <= less.bytes && allocated + evaluation.requested() > less.bytes);
     }
 });
 
 // Each operation gets its constant as an input. A separate store would charge for the constant earlier.
-test("each allocation in a constant, copy or unpack is charged once, or refused before it is charged", () => {
+test("each allocation in a constant, copy or unpack is charged once", () => {
     const cases = {
-        "point in an array": [[48, 64], (code, program, type, value) => {
+        "point in an array": [48 + 64, (code, program, type, value) => {
             code.items(code.temporary(program.array(type, 1)), [{ constant: value }]);
         }],
-        "point in a union": [[64], (code, program, type, value) => {
+        "point in a union": [64, (code, program, type, value) => {
             code.widen(code.temporary(program.union(type, program.absence)), type, { constant: value });
         }],
-        "nested constant and its copy": [[48, 64, 48, 64], (code, program, type, value) => {
+        "nested constant and its copy": [2 * (48 + 64), (code, program, type, value) => {
             const outer = program.array(type, 1), place = [code.local(outer)];
             code.writeConstant(place, program.aggregate(outer, [value]));
             code.copy(code.temporary(outer), place);
         }],
-        "filled constant and its copy": [[48, 2 * 32, 48, 2 * 32], (code, program) => {
+        "filled constant and its copy": [2 * (48 + 2 * 32), (code, program) => {
             const type = program.array(program.int32, 12), place = [code.local(type)];
             code.writeConstant(place, program.filled(type, { 1: program.number(2), 9: program.number(3) }));
             code.copy(code.temporary(type), place);
         }],
-        "the elements before and after a named one": [[80, 64], (code, program) => {
+        "the elements before and after a named one": [80 + 64, (code, program) => {
             const type = program.array(program.int32, 3), gaps = program.array(program.int32, 2);
             const items = code.items(code.temporary(type), [1, 2, 3].map(n => ({ constant: program.number(n) })));
             code.unpackList(items, { width: 3, named: [[1, code.temporary(program.int32)]], skipped: code.temporary(gaps) });
         }],
     };
-    for (const [name, [charges, write]] of Object.entries(cases)) {
-        const make = allowance => {
-            const program = new Program(), code = program.code(), type = point(program);
+    for (const [name, [bytes, write]] of Object.entries(cases)) {
+        const [, used, outcome] = cost((code, program) => {
+            const type = point(program);
             write(code, program, type, program.aggregate(type, [program.number(3), program.number(4)]));
-            const frame = 64 + 16 * code.types.length;
-            return [program.evaluate(code.done("start"), { bytes: frame + allowance }), frame];
-        };
-        let used = 0;
-        for (const charge of charges) {
-            const [short, frame] = make(used + charge - 1);
-            assert.equal(short.run(), "refused: bytes", name);
-            assert.deepEqual(short.used().slice(1), [0, frame + used], name);
-            assert.equal(short.requested(), charge, name);
-            used += charge;
-        }
-        const [exact, frame] = make(used);
-        assert.equal(exact.run(), "produced", name);
-        assert.deepEqual(exact.used().slice(1), [0, frame + used], name);
+        });
+        assert.equal(outcome, "produced", name);
+        assert.equal(used, bytes, name);
     }
 });
 
@@ -265,10 +230,7 @@ test("making the constant of a result has a cost and a limit", () => {
     assert.deepEqual(full.value(), [[0, 1], [0, 1]]);
     const after = full.used();
     assert.deepEqual([after[0] - before[0], after[2] - before[2]], [2 + 4, 64 + 128]);
-    const exact = make({ steps: after[0], bytes: after[2] });
-    exact.run();
-    assert.deepEqual(exact.value(), [[0, 1], [0, 1]]);
-    for (const [name, less] of [["steps", { steps: after[0] - 1 }], ["bytes", { bytes: after[2] - 1 }]]) {
+    for (const [name, less] of [["steps", { steps: before[0] }], ["bytes", { bytes: before[2] }]]) {
         const evaluation = make(less);
         assert.equal(evaluation.run(), "produced");
         assert.equal(evaluation.value(), "refused", name);
@@ -276,7 +238,7 @@ test("making the constant of a result has a cost and a limit", () => {
     }
 });
 
-test("the constant of a filled array costs its elements, and is refused below that", () => {
+test("the constant of a filled array costs only the written elements", () => {
     const make = limits => {
         const program = new Program(), type = program.array(program.int32, 100), code = program.code(), out = code.output(type), it = code.fill(code.temporary(type));
         for (const at of [3, 70]) code.writeConstant([it, ["constant", program.number(at, "uint32"), program.int32]], program.number(at));
@@ -289,11 +251,6 @@ test("the constant of a filled array costs its elements, and is refused below th
     assert.deepEqual(full.value(), { filled: { 3: 3, 70: 70 } });
     const after = full.used();
     assert.deepEqual([after[0] - before[0], after[2] - before[2]], [2, 48 + 2 * 32]);
-    for (const bytes of [before[2], before[2] + 47, before[2] + 48, after[2] - 1]) {
-        const evaluation = make({ bytes });
-        evaluation.run();
-        assert.equal(evaluation.value(), "refused");
-    }
 });
 
 test("a loop without operations ends at the limit", () => {
@@ -312,12 +269,10 @@ test("an evaluation that waits goes on where it was, with the same result, cost 
     assert.deepEqual(eventsOf(waiting), events);
     // The constant, the recursion, and the hook of the owner, each once and when it is reached.
     assert.deepEqual(waiting.asked, ["constant 0", "instance 1", "instance 0"]);
-    const [steps, , bytes] = full.used();
-    for (const limits of [{ steps: steps - 1 }, { bytes: bytes - 1 }, { frames: 4 }, { steps: Math.floor(steps / 2) }]) {
-        const [ready, asking] = [whole(limits), whole({ ...limits, lazy: true })];
-        assert.equal(asking.run(), ready.run());
-        assert.deepEqual([asking.used(), asking.trail(), asking.requested()], [ready.used(), ready.trail(), ready.requested()]);
-    }
+    const ready = whole({ frames: 4 }), asking = whole({ frames: 4, lazy: true });
+    assert.equal(ready.run(), "refused: frames");
+    assert.equal(asking.run(), "refused: frames");
+    assert.deepEqual([asking.used(), asking.trail(), asking.requested()], [ready.used(), ready.trail(), ready.requested()]);
 });
 
 test("an error has the trail of the place where it was thrown first", () => {

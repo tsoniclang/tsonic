@@ -243,33 +243,36 @@
       ]
     },
     {
-      "rule": "budget cuts never publish a partial round or convert a dependency cycle to a winner",
-      "noRuntime": "A budget stop during a constraint round publishes neither a candidate nor a program.",
+      "rule": "Two interdependent calls can form a selection cycle only if the loop repeats.",
       "cases": [
         {
-          "name": "budget-cuts-never-publish-partial-1",
+          "name": "selection-cycle",
           "source": [
             "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
             "        if(a.value===null||b.value===null)return;",
             "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);}",
             "    }export function main(): void {}"
           ],
-          "cuts": ["work"],
           "refused": [
             { "code": "LOOP02", "at": "step(a.value,b)", "start": 326, "end": 341, "related": [{ "at": "step(b.value,a)", "start": 342, "end": 357 }, { "at": "a.value", "start": 250, "end": 257 }] },
             { "code": "LOOP02", "at": "step(b.value,a)", "start": 342, "end": 357, "related": [{ "at": "step(a.value,b)", "start": 326, "end": 341 }, { "at": "b.value", "start": 266, "end": 273 }] }
           ]
         },
         {
-          "name": "budget-cuts-never-publish-partial-2",
+          "name": "break-before-a-second-round",
+          "library": true,
           "source": [
-            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}function step(value:int32,dst:mut<Cell>):void{dst.value=null;}function step(value:int32|null,dst:Cell):void{}function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{",
-            "        if(a.value===null||b.value===null)return;",
-            "        for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);break;}",
-            "    }export function main(): void {}"
+            "class Cell { value: int32 | null; constructor(value: int32 | null) { this.value = value; } }",
+            "function step(value: int32, dst: mut<Cell>): void { dst.value = null; }",
+            "function step(value: int32 | null, dst: Cell): void {}",
+            "function choose(a: mut<Cell>, b: mut<Cell>, n: uint32): void {",
+            "    if (a.value === null || b.value === null) return;",
+            "    for (let i: uint32 = 0; i < n; i += 1) { step(a.value, b); step(b.value, a); break; }",
+            "}",
+            "export function run(): int32 { let a = new Cell(1); let b = new Cell(2); choose(a, b, 3); return (a.value ?? 0) * 10 + (b.value ?? 0); }"
           ],
-          "cuts": ["work"],
-          "accepted": true
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
         },
         {
           "name": "budget-cuts-never-publish-partial-3",

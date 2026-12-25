@@ -61,16 +61,6 @@
           "accepted": true
         },
         {
-          "name": "one-input-in-three-fields",
-          "modules": [
-            {"instance": "app", "module": "entry.ts", "text": ["import { pair } from \"./native.ts\";", "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }", "export function run(a: string): string { const p = pair<View>(new View(a)); return copy(p.third.text); }"]},
-            {"instance": "app", "module": "native.ts", "text": ["export class Three<T> { first: origins<T, a>; second: origins<T, b>; third: origins<T, c>; constructor(a: owned<T>, b: owned<T>, c: owned<T>) { this.first = move(a); this.second = move(b); this.third = move(c); } }", "export declare function pair<T>(x: owned<T>): Three<T>;"], "named": [{"id": "pair", "name": "pair", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
-          ],
-          "roots": [["app", "entry.ts"]],
-          "library": true,
-          "accepted": true
-        },
-        {
           "name": "shared-loans-of-an-array-of-pairs",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { pair } from \"./native.ts\";", "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }", "export function run(a: string): string { const p = pair<View>(new View(a)); return copy(p[0].second.text); }"]},

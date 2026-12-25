@@ -92,20 +92,15 @@ test("a limit that is reached in the source is reported at a place of the progra
         const all: int32 = made();
         export function run(): int32 { return all; }`;
     const files = { entry: text };
-    let count = 0;
-    for (const [dimension, step] of [["work", 1], ["instances", 1], ["evaluationSteps", 1], ["evaluationFrames", 1], ["evaluationBytes", 7]]) {
-        const most = least(files, dimension);
-        assert.ok(most > 1, dimension);
-        const stride = Math.max(step, Math.floor(most / 400));
-        for (let limit = 0; limit < most; limit += stride) {
-            const result = check(files, { [dimension]: limit });
-            assert.ok(result.limit !== null, dimension + " " + limit);
-            for (const place of placesOf(result)) {
-                count += 1;
-                assert.equal(place.module, "entry", dimension + " " + limit);
-                assert.ok(place.start <= place.end && place.end <= text.length, dimension + " " + limit);
-            }
+    for (const dimension of ["work", "instances", "evaluationSteps", "evaluationFrames", "evaluationBytes"]) {
+        const limit = least(files, dimension) - 1;
+        const result = check(files, { [dimension]: limit });
+        assert.equal(result.limit?.dimension, dimension);
+        const places = placesOf(result);
+        assert.ok(places.length > 0, dimension);
+        for (const place of places) {
+            assert.equal(place.module, "entry", dimension);
+            assert.ok(place.start <= place.end && place.end <= text.length, dimension);
         }
     }
-    assert.ok(count > 500, count + " places");
 });

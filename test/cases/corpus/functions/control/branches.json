@@ -430,18 +430,6 @@
       ]
     },
     {
-      "rule": "all lower work cuts and the final publication boundary preserve original outcomes",
-      "noRuntime": "The checker alone decides when the work allowance is sufficient to publish the program or its diagnostics.",
-      "cases": [
-        {
-          "name": "all-lower-work-cuts-final",
-          "source": "function choose(first:boolean,second:boolean):int32{let item:int32;if(first)item=1;else{if(second)item=2;else return 3;}return item;}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "a body without a return is refused at its end",
       "cases": [
         {

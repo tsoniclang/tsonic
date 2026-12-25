@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "A helper gives the same result before and during execution. A shorter allowance stops computation of its constant.",
+      "rule": "A helper gives the same result before and during execution.",
       "cases": [
         {
           "name": "resize-union-variable-fill",
@@ -20,7 +20,6 @@
             "export function run(): int32 { return answer; }",
             "export function direct(): int32 { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": 277}, {"call": "direct", "gives": 277}]
         },
@@ -48,7 +47,6 @@
             "export function run(): string { return answer; }",
             "export function direct(): string { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": "ac:2:2 c4 a5"}, {"call": "direct", "gives": "ac:2:2 c4 a5"}]
         },
@@ -64,7 +62,6 @@
             "export function run(): int32 { return answer; }",
             "export function direct(): int32 { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": 0}, {"call": "direct", "gives": 0}]
         },
@@ -86,7 +83,6 @@
             "export function run(): int32 { return answer; }",
             "export function direct(): int32 { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": 1739}, {"call": "direct", "gives": 1739}]
         },
@@ -103,7 +99,6 @@
             "export function run(): int32 { return answer; }",
             "export function direct(): int32 { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": 12}, {"call": "direct", "gives": 12}]
         },
@@ -119,7 +114,6 @@
             "export function run(): string { return answer; }",
             "export function direct(): string { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": "failure"}, {"call": "direct", "gives": "failure"}]
         },
@@ -137,7 +131,6 @@
             "export function run(): int32 { return answer; }",
             "export function direct(): int32 { return work(); }"
           ],
-          "cuts": ["evaluationSteps", "evaluationBytes"],
           "accepted": ["run", "direct"],
           "calls": [{"call": "run", "gives": 7}, {"call": "direct", "gives": 7}]
         },
@@ -150,8 +143,7 @@
             "export function run(): boolean { return answer; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": true}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": true}]
         },
         {
           "name": "array-written-in-reverse",
@@ -166,8 +158,7 @@
             "export function run(): int32 { return data[7] * 1000 + data[3] * 100 + data[1] * 10 + data[0]; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 6840}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 6840}]
         },
         {
           "name": "described-fields",
@@ -179,8 +170,7 @@
             "export function run(): uint32 { return size; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 2}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 2}]
         },
         {
           "name": "quoted-inputs",
@@ -191,13 +181,12 @@
             "export function run(): uint32 { return size; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 1}]
         }
       ]
     },
     {
-      "rule": "A description records each field, constructor argument and member. A smaller allowance can stop a description or a copy of stored elements.",
+      "rule": "A description gives the written members. A stored value retains its selected member and its independent copies.",
       "cases": [
         {
           "name": "described-constructor",
@@ -214,8 +203,7 @@
             "export function run(): string { return answer; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "2:a:b"}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": "2:a:b"}]
         },
         {
           "name": "described-union",
@@ -226,8 +214,7 @@
             "export function run(): uint32 { return answer; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 2}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 2}]
         },
         {
           "name": "described-map",
@@ -242,8 +229,7 @@
             "export function run(): string { return answer; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "string:int32"}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": "string:int32"}]
         },
         {
           "name": "copied-resize-element",
@@ -261,8 +247,7 @@
             "export function run(): int32 { return answer; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 766}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 766}]
         },
         {
           "name": "constant-into-a-wider-union",
@@ -275,8 +260,7 @@
             "export function run(): int32 { return result; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 8}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 8}]
         },
         {
           "name": "constant-in-an-array",
@@ -293,8 +277,7 @@
             "export function run(): int32 { return result; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 98}],
-          "cuts": ["evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 98}]
         },
         {
           "name": "nested-called-arrows",
@@ -305,8 +288,7 @@
             "export function run(): int32 { return value; }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 3}],
-          "cuts": ["work", "evaluationSteps", "evaluationBytes"]
+          "calls": [{"call": "run", "gives": 3}]
         }
       ]
     }

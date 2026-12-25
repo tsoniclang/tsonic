@@ -35,7 +35,7 @@ import { binary, unary } from "../values/operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "../places/unions.js";
-import { constant, resultOfExpression, stored } from "../values/values.js";
+import { constant, stored } from "../values/values.js";
 import { Arm, Computed, ConvertInput, CopiedInput, Fill, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
@@ -290,12 +290,7 @@ class Expressions {
         const root = rootOf(frame, rows, path.leaf);
         const slot = !itself && answered(frame, rows, root) ? null : named(frame, rows, root);
         if (slot !== null) this.put(slot);
-        else if (is<Present>(rows.expressions.at(root).meaning)) {
-            if (frame.targets.kind(rows.expressions.at(root).type).same(kindNever)) {
-                popRow(this.values);
-                this.put(null);
-            }
-        } else this.push(new Visit(root, null));
+        else if (!is<Present>(rows.expressions.at(root).meaning)) this.push(new Visit(root, null));
     }
 
     private project(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Project): void {
@@ -312,19 +307,29 @@ class Expressions {
         }
     }
 
-    private select(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Selection): void {
-        const visit = task.project.visit;
-        const row = rows.expressions.at(task.suffix === null ? task.project.path.leaf : visit.id);
-        const computed = popRow(this.values);
-        const test = predicate(frame, rows, task.choice.test, computed);
+    private select(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit,
+        choice: Choice | ShortCircuit, selection: Selection | null): void {
+        const id = is<Choice>(choice) ? choice.test : choice.left;
+        const test = predicate(frame, rows, id, popRow(this.values));
         if (test === null) {
             this.put(null);
             return;
         }
-        const mode = visit.mode ?? ownedPassing;
-        const result = resultOfExpression(frame, row.type, mode);
-        const fork = new Fork(test, result, task.choice.yes, task.choice.no, mode);
-        this.arm(frame, row, new Arm(visit, fork, null, task));
+        const row = rows.expressions.at(selection !== null && selection.suffix === null ? selection.project.path.leaf : visit.id);
+        const mode = is<Choice>(choice) && visit.mode !== null ? visit.mode : ownedPassing;
+        if (is<Choice>(choice)) {
+            const first = rows.expressions.at(choice.yes);
+            // The left has run. An impossible present value is not a written arm and cannot reach a join.
+            if (is<Present>(first.meaning) && frame.targets.kind(first.type).same(kindNever)) {
+                popRow(this.values);
+                if (selection === null || selection.suffix === null) this.push(new ConvertInput(choice.no, row.type, mode));
+                this.child(visit, selection, choice.no, mode);
+                return;
+            }
+        }
+        const fork = Fork.begin(frame, row, choice, test, mode);
+        const yes = selection === null ? presentArm(frame, rows, row, fork, this.values) : null;
+        this.arm(frame, row, new Arm(visit, fork, yes, selection));
     }
 
     private pair(this: mut<Expressions>, left: ExpressionId, right: ExpressionId, mode: PassingMode): void {
@@ -338,10 +343,12 @@ class Expressions {
         const first = task.yes === null;
         const child = first ? task.fork.yes : task.fork.no;
         if (child === null) this.put(constant(frame, row.type, truth(first)));
-        else if (task.selection !== null) {
-            const path = new Segment(child, task.selection.suffix);
-            this.push(new Project(task.visit, path, task.selection.project.transfer));
-        } else this.push(new Visit(child, task.fork.mode));
+        else this.child(task.visit, task.selection, child, task.fork.mode);
+    }
+
+    private child(this: mut<Expressions>, visit: Visit, selection: Selection | null, id: ExpressionId, mode: PassingMode): void {
+        if (selection === null) this.push(new Visit(id, mode));
+        else this.push(new Project(visit, new Segment(id, selection.suffix), selection.project.transfer));
     }
 
     private finish(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
@@ -379,13 +386,7 @@ class Expressions {
             if (op.question.retain && source !== null) this.put(source);
             value = tested(frame, rows.expressions.at(op.subject), op, source);
         } else if (is<Choice | ShortCircuit>(op)) {
-            const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);
-            if (fork === null) {
-                this.put(null);
-                return;
-            }
-            const yes = presentArm(frame, rows, row, fork, this.values);
-            this.arm(frame, row, new Arm(visit, fork, yes, null));
+            this.select(frame, rows, visit, op, null);
             return;
         } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
             const right = popRow(this.values);
@@ -474,7 +475,7 @@ class Expressions {
                 this.put(value);
             } else if (is<Finish>(task)) this.finish(frame, rows, task.visit);
             else if (is<Project>(task)) this.project(frame, rows, task);
-            else if (is<Selection>(task)) this.select(frame, rows, task);
+            else if (is<Selection>(task)) this.select(frame, rows, task.project.visit, task.choice, task);
             else if (is<Computed>(task)) {
                 const root = popRow(this.values);
                 const value = task.project.finish(frame, rows, root, this.segments);

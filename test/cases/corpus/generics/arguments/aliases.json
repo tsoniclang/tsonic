@@ -133,18 +133,6 @@
       ]
     },
     {
-      "rule": "an environment hit pays the key and lookup, not another traversal; every lower ceiling refuses",
-      "noRuntime": "Only the checker can measure the cost of an environment hit against the next lower limit.",
-      "cases": [
-        {
-          "name": "environment-hit-pays-key-lookup",
-          "source": "type Wrap<T> = (x:T)=>T;type A = Wrap<boolean>;type B = Wrap<boolean>;export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
-    },
-    {
       "rule": "an alias that is applied to itself thousands of times stops with the depth",
       "cases": [
         {

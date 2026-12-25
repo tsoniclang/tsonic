@@ -322,14 +322,24 @@
       ]
     },
     {
-      "rule": "each refusal before copying a closed union remains a resource outcome, not a copy error",
-      "noRuntime": "A check stopped before the copy publishes no code and must distinguish its limit from a copy diagnostic.",
+      "rule": "Copying an optional class value preserves the absence and creates a distinct object for the present arm.",
       "cases": [
         {
-          "name": "each-refusal-before-copying-closed",
-          "source": "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}function clone(x:Point|null):Point|null{return copy(x);}export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "copy-an-optional-class",
+          "library": true,
+          "source": [
+            "class Point implements ImplicitlyCopyable { x: int32; constructor(x: int32) { this.x = x; } }",
+            "function clone(x: Point | null): Point | null { return copy(x); }",
+            "export function run(): int32 {",
+            "    const source = new Point(3);",
+            "    let other = clone(source);",
+            "    if (other === null || clone(null) !== null) return 0;",
+            "    other.x = 8;",
+            "    return source.x * 10 + other.x;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 38 }]
         }
       ]
     },

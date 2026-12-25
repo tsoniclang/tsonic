@@ -343,14 +343,20 @@
       ]
     },
     {
-      "rule": "kind, projection and normalization work share the original stopping account",
-      "noRuntime": "The account shared by kind checking, projection and normalization exists only during compilation.",
+      "rule": "A nullable type constructor applied twice still admits one null member.",
       "cases": [
         {
-          "name": "kind-projection-normalization-work-share",
-          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;type Nullable<T>=T|null;type Answer=Twice<Nullable,string>;export function main(): void {}",
-          "cuts": ["work"],
-          "accepted": true
+          "name": "twice-nullable",
+          "library": true,
+          "source": [
+            "type Twice<F extends typefn<1>, T> = F<F<T>>;",
+            "type Nullable<T> = T | null;",
+            "type Answer = Twice<Nullable, string>;",
+            "function read(input: Answer): string { return input ?? \"empty\"; }",
+            "export function run(): string { return read(null) + read(\"!\"); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "empty!" }]
         }
       ]
     },
@@ -370,18 +376,6 @@
           },
           "limits": { "depth": 9000 },
           "limited": { "dimension": "depth" }
-        }
-      ]
-    },
-    {
-      "rule": "concrete storage work discovered after construction must close even at a limit",
-      "noRuntime": "The checker must finish the storage work or stop without publishing the instance.",
-      "cases": [
-        {
-          "name": "concrete-storage-work-discovered-after",
-          "source": "type Ignore<T>=string;class Item<F extends typefn<1>>{slot:F<Item<F>>|null;constructor(){this.slot=null;}}export function main():void{new Item<Ignore>();}",
-          "cuts": ["work"],
-          "accepted": true
         }
       ]
     },

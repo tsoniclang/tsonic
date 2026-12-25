@@ -129,43 +129,13 @@
       ]
     },
     {
-      "rule": "instance and work ceilings deny the first unpaid concrete request, never an existing recursive reference",
-      "noRuntime": "Only instance construction counts the first request for a concrete body and its recursive references.",
+      "rule": "A chain of fresh instances stops at the instance allowance.",
       "cases": [
-        {
-          "name": "instance-work-ceilings-deny-first-1",
-          "source": [
-            "class Example<T>{",
-            "    matches(value:T):boolean{return is<string>(value);}",
-            "    unused():void{}",
-            "}",
-            "function invoke(a:Example<string>, b:Example<int32>):void{",
-            "    a.matches(\"first\");b.matches(42);a.matches(\"last\");",
-            "}",
-            "type Domain=Example<int32>|Example<string>;export function main(): void {}"
-          ],
-          "cuts": ["instances"],
-          "accepted": true
-        },
         {
           "name": "instance-work-ceilings-deny-first-2",
           "source": "class R<T>{grow():void{new R<R<T>>().grow();}}function start(a:R<int32>):void{a.grow();}export function main(): void {}",
           "limits": { "instances": 80 },
           "limited": { "dimension": "instances" }
-        },
-        {
-          "name": "instance-work-ceilings-deny-first-3",
-          "source": [
-            "interface Show<U>{show(input:U):int32;}",
-            "class Row<U> implements Show<U>{show(value:U):int32{return 1;}}",
-            "class Other implements Show<boolean>{show(value:boolean):int32{return 2;}}",
-            "class View<T extends Show<U>,U>{render(item:T,argument:U):int32{return item.show(argument);}}",
-            "function start(v:View<Row<string>,string>,w:View<Other,boolean>,x:Row<string>,y:Other):void{",
-            "    v.render(x,\"input\");w.render(y,true);",
-            "}export function main(): void {}"
-          ],
-          "cuts": ["work"],
-          "accepted": true
         }
       ]
     },

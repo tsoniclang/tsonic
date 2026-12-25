@@ -309,8 +309,8 @@
       ]
     },
     {
-      "rule": "a library shares one node, diagnostic and work account in canonical module order",
-      "noRuntime": "The order of charging the shared module account is observable only through limits and diagnostics during checking.",
+      "rule": "The same logical module name can belong to different packages. Diagnostic limits apply to the project.",
+      "noRuntime": "The two roots have entries with the same name. The program entries and the diagnostic account are checked together.",
       "cases": [
         {
           "name": "library-shares-one-node-diagnostic-1",
@@ -332,7 +332,6 @@
           ],
           "roots": [["beta", "common"], ["alpha", "common"]],
           "library": true,
-          "cuts": ["nodes", "work"],
           "accepted": ["main", "main"]
         },
         {

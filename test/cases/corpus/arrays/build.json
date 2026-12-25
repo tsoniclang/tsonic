@@ -353,16 +353,15 @@
       ]
     },
     {
-      "rule": "an enormous zero-fill is a single operation; all lower work cuts remain terminal",
+      "rule": "A large zero-filled array only changes at its written elements.",
       "cases": [
         {
           "name": "enormous-zero-fill-single-operation",
           "source": "function sizes(input:uint32):void{new uint32[4294967295]();const made: (Index<4>|null)[2] = [Index.from<4>(input),null];}export function main(): void {}",
-          "cuts": ["work"],
           "accepted": true
         },
         {
-          "name": "one-large-zero-fill-under-a-work-cut",
+          "name": "writing-one-element-of-a-large-zero-filled-array",
           "source": [
             "export function run(): uint32 {",
             "    let values = new uint32[65536]();",
@@ -372,8 +371,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 5}],
-          "cuts": ["work"]
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     }

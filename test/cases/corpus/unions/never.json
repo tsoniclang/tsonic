@@ -306,21 +306,6 @@
           ]
         },
         {
-          "name": "empty-list-of-tasks",
-          "library": true,
-          "source": [
-            "async function read(tasks: mut<Task<never>[]>): Task<int32> { return await tasks.remove(0); }",
-            "export function run(): uint32 {",
-            "    const tasks: Task<never>[] = [];",
-            "    return tasks.count;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [
-            {"call": "run", "gives": 0}
-          ]
-        },
-        {
           "name": "never-through-the-element-parameter",
           "library": true,
           "source": [

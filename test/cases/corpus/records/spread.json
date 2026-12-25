@@ -502,6 +502,20 @@
           "refused": [{ "code": "SYN03", "at": "}", "start": 46, "end": 47, "related": [] }]
         }
       ]
+    },
+    {
+      "rule": "A work limit during a record spread must unwind the member trials in reverse order.",
+      "cases": [
+        {
+          "name": "record-spread-restores-its-trial",
+          "library": true,
+          "source": [
+            "export function run(): void { const a = { x: 1 }; const p: { x: int32, y: int32 } | { z: int32 } = { ...a }; }"
+          ],
+          "limits": { "work": 98 },
+          "limited": { "dimension": "work" }
+        }
+      ]
     }
   ]
 }

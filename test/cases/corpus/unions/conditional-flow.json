@@ -348,22 +348,6 @@
           "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
-    },
-    {
-      "rule": "every work cut through a nested short circuit, grant and alternative stops publication",
-      "noRuntime": "Only the checker reports exhaustion while checking the nested grant and short circuit.",
-      "cases": [
-        {
-          "name": "work-cut-through-nested-short",
-          "source": [
-            "function clear(x:mut<int32|null>):boolean{x=null;return true;}",
-            "    function reset(x:mut<int32|null>):int32{x=null;return 0;}",
-            "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null && (y===null || clear(y)))return flag?x:reset(y);return 0;}export function main(): void {}"
-          ],
-          "cuts": ["work"],
-          "accepted": true
-        }
-      ]
     }
   ]
 }

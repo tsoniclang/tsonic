@@ -1,0 +1,95 @@
+{
+  "rules": [
+    {
+      "rule": "The next lock observes the value installed by a previous call",
+      "cases": [
+        {
+          "name": "lock-twice",
+          "library": true,
+          "source": [
+            "function lock<T extends ImplicitlyCopyable>(m: Mutex<T | null>, value: T): int32 {",
+            "    using g = m.lock();",
+            "    if (g.value !== null) return 1;",
+            "    g.value = value;",
+            "    return g.value === null ? -1 : 2;",
+            "}",
+            "export function run(): int32 {",
+            "    const m = new Mutex<int32 | null>(null);",
+            "    return lock<int32>(m, 5) * 10 + lock<int32>(m, 6);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 21}]
+        }
+      ]
+    },
+    {
+      "rule": "A test of the entry of a map sees the actual type of the stored value",
+      "cases": [
+        {
+          "name": "test-entry",
+          "library": true,
+          "source": [
+            "function tag<T>(items: Map<string, T>): int32 {",
+            "    if (!items.has(\"n\")) return 0;",
+            "    return is<int32>(items[\"n\"]) ? 1 : 2;",
+            "}",
+            "export function run(): int32 {",
+            "    let numbers = new Map<string, int32>();",
+            "    let labels = new Map<string, string>();",
+            "    labels.set(\"n\", \"blue\");",
+            "    const empty = tag<int32>(numbers);",
+            "    numbers.set(\"n\", 7);",
+            "    return empty * 100 + tag<int32>(numbers) * 10 + tag<string>(labels);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 12}]
+        }
+      ]
+    },
+    {
+      "rule": "An indexed write changes one field and preserves the other",
+      "cases": [
+        {
+          "name": "write-one-field",
+          "library": true,
+          "source": [
+            "type Row = { n: int32 | null, m: int32 | null };",
+            "function update<T extends ImplicitlyCopyable>(items: mut<Row[]>, i: uint32, value: T): int32 {",
+            "    if (items[0].m === null || !is<int32>(value)) return -1;",
+            "    items[i].n = 9;",
+            "    return (items[0].n ?? 0) * 10 + (items[0].m ?? 0);",
+            "}",
+            "export function run(i: uint32): int32 {",
+            "    let rows: Row[] = [{ n: null, m: 7 }, { n: 3, m: 2 }];",
+            "    return update<int32>(rows, i, 5);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 97}, {"call": "run", "with": [1], "gives": 7}]
+        }
+      ]
+    },
+    {
+      "rule": "A pattern literal keeps its flags and runs only in the selected arm",
+      "cases": [
+        {
+          "name": "pattern",
+          "library": true,
+          "source": [
+            "function matches<T>(t: T, x: string): boolean {",
+            "    if (!is<string>(t)) return false;",
+            "    return /^ok$/i.test(x);",
+            "}",
+            "export function run(): boolean {",
+            "    return matches<string>(\"s\", \"Ok\") && !matches<string>(\"s\", \"okay\") && !matches<int32>(3, \"Ok\");",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": true}]
+        }
+      ]
+    }
+  ]
+}

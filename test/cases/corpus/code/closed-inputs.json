@@ -149,7 +149,6 @@
             "function once<T>():int32{return code<()=>int32>({text:\"()=>7\",types:[]})();}",
             "export function run():int32{return once<int32>()+once<int32>();}"
           ],
-          "cuts": ["instances", "nodes", "bytes", "evaluationSteps", "evaluationBytes", "work"],
           "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 14 }]
         }

@@ -93,10 +93,9 @@ function write(machine: mut<Machine>, source: Source, account: mut<Account>, id:
 
 // Operations that are complete at once, or fail.
 function simple(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    operation: Operation): Fault | null {
+    operation: Operation): Fault | Prohibited | null {
     if (is<Move>(operation) || is<Copy>(operation) || is<Borrow>(operation)) {
-        transfer(machine, source, account, code, operation);
-        return null;
+        return transfer(machine, source, account, code, operation);
     }
     if (is<Begin>(operation) || is<Complete>(operation) || is<ArrayBuild>(operation) || is<ArrayFill>(operation)
         || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)
@@ -153,6 +152,7 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         return new Prohibited(machine.keepTrail(source), false, null);
     } else {
         const fault = simple(machine, source, account, code, operation);
+        if (is<Prohibited>(fault)) return fault;
         if (fault === null) machine.advance(source);
         else fail(machine, source, account, id, fault);
     }

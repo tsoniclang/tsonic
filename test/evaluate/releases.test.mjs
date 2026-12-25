@@ -361,6 +361,27 @@ test("a plain release does nothing", () => {
     }), []);
 });
 
+test("an error can be copied during evaluation but cannot become a constant", () => {
+    const program = new Program(), code = program.code(), type = program.failure(), out = code.output(type);
+    const error = code.builtIn("error", type, [{ constant: program.textValue("seven") }], code.temporary(type));
+    code.leave(out, code.copy(code.temporary(type), [error]));
+    const evaluation = program.evaluate(code.done("start", out));
+    assert.equal(evaluation.run(), "produced");
+    assert.equal(evaluation.store(), "prohibited");
+});
+
+test("copying an owned interface stops at the copy before a result is produced", () => {
+    const program = new Program(), code = program.code(), seen = program.view(), out = code.output(seen);
+    const point = program.record("Point", { x: program.int32 }), made = code.begin(code.temporary(point));
+    code.writeConstant([made, field(0, program.int32)], program.number(1));
+    code.complete(made);
+    const shown = code.show(code.temporary(seen), program.delivery(point, seen, []), made, "value");
+    code.leave(out, code.copy(code.temporary(seen), [shown]));
+    const evaluation = program.evaluate(code.done("start", out));
+    assert.equal(evaluation.run(), "prohibited");
+    assert.deepEqual(evaluation.trail(), []);
+});
+
 test("facts that do not fit the body are found when it runs", () => {
     const wrong = {
         "released twice": (code, it, type, note) => released(code, note, () => [1, 2].map(() => ({ place: [it], type }))),
@@ -374,21 +395,9 @@ test("facts that do not fit the body are found when it runs", () => {
         assert.throws(() => log.events((code, place) => write(code, log.own(code, place, 1), log.owner, () => log.note(code, place, 1))), /empty|twice|taken before/, name);
     }
     const others = {
-        "copied before it is complete": [/copied/, (code, program) => {
+        "copied before it is complete": [/empty/, (code, program) => {
             const point = program.record("Point", { x: program.int32 });
             code.copy(code.temporary(point), [code.begin(code.temporary(point))]);
-        }],
-        "an error that is copied": [/copied/, (code, program) => {
-            const type = program.failure(), it = code.local(type);
-            code.write([it], code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type)));
-            code.copy(code.temporary(type), [it]);
-        }],
-        "an owner behind an interface that is copied": [/copied/, (code, program) => {
-            const point = program.record("Point", { x: program.int32 }), seen = program.view(), it = code.local(seen), made = code.begin(code.temporary(point));
-            code.writeConstant([made, field(0, program.int32)], program.number(1));
-            code.complete(made);
-            code.write([it], code.show(code.temporary(seen), program.delivery(point, seen, []), made, "value"));
-            code.copy(code.temporary(seen), [it]);
         }],
         "a loan that a function takes as a value": [/own/, (code, program) => {
             const point = program.record("Point", { x: program.int32 }), seen = program.view(), callee = program.code(), it = code.local(point), made = code.begin(code.temporary(point));

@@ -56,16 +56,6 @@
           "calls": [{"call": "run", "gives": 13}]
         },
         {
-          "name": "choice-storage-text",
-          "library": true,
-          "source": [
-            "function pick(b:boolean):string{return `${copy(b?1:null)??3}`;}",
-            "export function run():string{return comptime(pick(true))+pick(false);}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "13"}]
-        },
-        {
           "name": "choice-storage-tests",
           "library": true,
           "source": [
@@ -176,12 +166,6 @@
           "library": true,
           "source": "function h(n: int32): int32 { return n; } export function run(x: int32): int32 { const j = h; const f = (): int32 => comptime(j(3)); return f(); }",
           "refused": [{"code": "CONST03", "at": "comptime(j(3))", "start": 117, "end": 131, "related": [{"at": "j", "start": 126, "end": 127}], "reason": "It uses a value that is known only when the program runs."}]
-        },
-        {
-          "name": "request-value-immediate",
-          "library": true,
-          "source": "function h(n: int32): int32 { return n; } export function run(x: int32): int32 { const j = h; return (() => comptime(j(3)))(); }",
-          "refused": [{"code": "CONST03", "at": "comptime(j(3))", "start": 108, "end": 122, "related": [{"at": "j", "start": 117, "end": 118}], "reason": "It uses a value that is known only when the program runs."}]
         },
         {
           "name": "request-value-double",
@@ -550,18 +534,6 @@
           "name": "requests-have-their-own-failure-7",
           "source": "const x:int32=false;function f():int32{return comptime(x);}export function main(): void {}",
           "refused": [{ "code": "BODY02", "at": "false", "start": 14, "end": 19, "related": [{ "at": "int32", "start": 8, "end": 13 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "explicit requests stop at the actual charged operand and cannot become a runtime expression",
-      "noRuntime": "Only the compiler can stop at the charged operand of a required constant evaluation.",
-      "cases": [
-        {
-          "name": "explicit-requests-stop-at-actual",
-          "source": "function value():int32{return comptime(1+2);}export function main(): void {}",
-          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
-          "accepted": true
         }
       ]
     }

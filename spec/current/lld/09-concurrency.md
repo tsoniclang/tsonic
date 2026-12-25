@@ -10,7 +10,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | typing/resources/resources | Creating `Shared`, `Mutex` and `Atomic`, and the members of the library types | Loans, releases |
 | typing/branches/guards | The local of `using`, and where the name of a guard may be | Whether the lock is held already |
 | typing/calls/externals | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
-| lowering/expressions/suspension | `Start`, `Await`, `Yield` and the form of a body | Rules |
+| lowering/expressions/suspension | `Start`, `Await`, `Yield` and the copies of inputs for an async body | Rules |
 | lowering/expressions/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
 | verify/releases/suspension | The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while the body is being closed | Loans |
 | verify/effects/suppliers | The one body, or external operation, that a function slot is known to hold (section 4) | |
@@ -50,8 +50,8 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | `ResourceCall` in typing/rows/expressions | operation, type, first, count, input | A built-in operation of this resource. A receiver is the first input. `input` is the type of the value that is given, if there is one. |
 | `Payload` in typing/rows/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
 | `Yielding` in typing/rows/statements | value, element | The element type is that of the sequence |
-| `FunctionModifier` in syntax/tokens/modifier | word, star | The places of `async` and `*`. The kind of a body follows from these two and is computed from its function or arrow, not stored ([part 15](15-iteration-and-async.md#2-async-methods-and-arrows)). |
-| `BuiltIn` in types/builtins/operations | label, inputs, effect | The built-in operation that was selected. Typing, core and the evaluator use the same constant ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). |
+| `FunctionModifier` in syntax/tokens/modifier | word, star | The places of `async` and `*`. `program/types/declarations` computes the form from these marks and stores it in `Instance.form` or `Closure.form` ([part 15](15-iteration-and-async.md#2-async-methods-and-arrows)). |
+| `BuiltIn` in types/builtins/operations | label, family, inputs, effect | The built-in operation that was selected. Typing, core and the evaluator use the same constant ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). |
 | `Crossing` in verify/releases/suspension | cut, earlier | A chain: this value was there before these suspensions. It is sorted by operation and equal chains are one row, so two paths meet by content. |
 | `Closing` in verify/releases/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
 

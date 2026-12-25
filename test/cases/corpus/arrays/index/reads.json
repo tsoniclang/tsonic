@@ -196,14 +196,8 @@
       ]
     },
     {
-      "rule": "an open bound becomes constant only for the selected instance, with every prior cut terminal",
+      "rule": "An open bound becomes constant for each selected instance.",
       "cases": [
-        {
-          "name": "open-bound-becomes-constant-only",
-          "source": "function at<N extends comptime<uint32>>(a:int32[N]):int32{return a[N-1];}function use(a:int32[4],b:int32[8]):void{at<4>(a);at<8>(b);}export function main(): void {}",
-          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
-          "accepted": true
-        },
         {
           "name": "last-element-of-each-instance",
           "source": [

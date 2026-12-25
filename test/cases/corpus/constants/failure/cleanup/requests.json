@@ -406,6 +406,74 @@
           "calls": [{ "call": "run", "gives": 4 }]
         }
       ]
+    },
+    {
+      "rule": "coalescing with a null left evaluates it once, uses the fallback place and releases its value once",
+      "cases": [
+        {
+          "name": "coalesced-function-in-an-array", "library": true,
+          "source": [
+            "function call(run: () => void): int32 { run(); return 2; }",
+            "function noop(): void {}",
+            "export function run(): int32 { return comptime(call([(null ?? noop) ?? noop][0])); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "coalesced-function-skips-failure", "library": true,
+          "source": [
+            "function call(run: () => void): int32 { run(); return 2; }",
+            "function noop(): void {}",
+            "function stop(): never { throw new Error(\"fallback\"); }",
+            "export function run(): int32 { return comptime(call([(null ?? noop) ?? stop()][0])); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "coalesced-function-in-a-spread", "library": true,
+          "source": [
+            "function call(run: () => void): int32 { run(); return 2; }",
+            "function noop(): void {}",
+            "export function run(): int32 { return comptime(call([...[(null ?? noop) ?? noop]][0])); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "coalesced-function-releases-its-capture", "library": true,
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log>; constructor(log: mut<Log>) { this.log = log; } @drop end(this: mut<Mark>): void { this.log.n += 1; } }",
+            "function see(mark: Mark): void {}",
+            "function call(run: () => void): int32 { run(); return 2; }",
+            "function noop(): void {}",
+            "function count(): int32 {",
+            "    let log = new Log();",
+            "    { const m = new Mark(log); call([(null ?? move((): void => { see(m); })) ?? noop][0]); }",
+            "    return log.n;",
+            "}",
+            "export function run(): int32 { return comptime(count()) * 10 + count(); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 11}]
+        },
+        {
+          "name": "absent-left-still-runs-once", "library": true,
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "function left(log: mut<Log>): null { log.n += 1; return null; }",
+            "function count(): int32 { let log = new Log(); const n = left(log) ?? 2; return log.n * 10 + n; }",
+            "export function run(): int32 { return comptime(count()) * 100 + count(); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 1212}]
+        },
+        {
+          "name": "project-the-selected-place", "library": true,
+          "source": [
+            "function read(): int32 { const a = { b: 3 }; return (null ?? a).b; }",
+            "export function run(): int32 { return comptime(read()) * 10 + read(); }"
+          ],
+          "accepted": ["run"], "calls": [{"call": "run", "gives": 33}]
+        }
+      ]
     }
   ]
 }
