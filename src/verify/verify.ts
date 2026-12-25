@@ -123,7 +123,9 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
-    return publish(rule.records, walk.outcomes, survivors, spares, facts);
+    const places = publish(rule.records, walk.outcomes, survivors, spares, facts);
+    facts.ends = move(fallible).takeEnds();
+    return move(places);
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {

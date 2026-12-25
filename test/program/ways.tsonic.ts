@@ -1,10 +1,11 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
 import { type Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
-import type { ExternalKey } from "../../src/core/key.js";
+import type { ExternalKey, InstanceKey } from "../../src/core/key.js";
 import type { ScopeMark } from "../../src/core/marks.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import { Release, type ReleaseList, type ReleaseListId, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
+import type { Slot } from "../../src/core/slot.js";
 import type { Verified } from "../../src/core/verified.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
@@ -132,3 +133,38 @@ export function supply(program: Program, links: Links): Supply {
 }
 export function linkAt(supply: Supply, position: uint32): uint32 | null { return supply.at(position); }
 export function linkedTwice(supply: Supply, position: uint32): boolean { return supply.repeated(position); }
+
+class End {
+    readonly body: string;
+    readonly owner: string;
+    readonly fails: boolean;
+
+    constructor(body: string, owner: string, fails: boolean) {
+        this.body = body;
+        this.owner = owner;
+        this.fails = fails;
+    }
+}
+
+// For each named owner whose type can fail, the decision on its actual release.
+export function endings(program: Program): List<End> {
+    let result = createList<End>();
+    const owners = releasing(program);
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < bodies.instances; i += 1) {
+        const name = program.rows.instances.at(new Id<InstanceKey>(i)).name;
+        const code: borrow<Verified> = bodies.code(program, i);
+        const steps = new Releases(code, owners, kept(code, true));
+        for (let j: uint32 = 0; j < code.facts.releases.count(); j += 1) {
+            const id = new Id<ReleaseStep>(j);
+            const step = code.facts.releases.at(id);
+            if (!is<Release>(step) || !owners.throws(step.type)) continue;
+            const root = code.body.rows.places.at(step.place).root;
+            if (!is<Id<Slot>>(root)) continue;
+            const owner = code.body.rows.slots.at(root).name;
+            if (owner === null || owner.text === null) continue;
+            appendRow(result, new End(name, owner.text, steps.fails(id)));
+        }
+    }
+    return move(result);
+}

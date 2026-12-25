@@ -1,7 +1,13 @@
 import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { Table } from "../base/table.js";
-import { type ImplicitlyCopyable, move, type owned } from "../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut, type owned } from "../platform/core.js";
 import type { Body } from "./body.js";
+import { wholeSlot } from "./fillers.js";
+import type { ClosureId, ClosureKey } from "./key.js";
+import type { PlaceId } from "./place.js";
+import type { SlotId } from "./slot.js";
 import type { ScopeMark } from "./marks.js";
 import type { OperationRow } from "./operation.js";
 import { Pool } from "./pool.js";
@@ -29,7 +35,34 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
+// The supplier of a function whose release is known not to fail. A named function has no environment.
+export class FunctionEnd implements ImplicitlyCopyable {
+    readonly closure: ClosureId | null;
+
+    constructor(closure: ClosureId | null) { this.closure = closure; }
+}
+
+export class FunctionEnds {
+    // Zero for no proof, one for a function without an environment, otherwise two more than the closure.
+    private rows: Uint32Vector;
+
+    constructor() { this.rows = new Uint32Vector(0xffff_ffff); }
+
+    note(this: mut<FunctionEnds>, slot: SlotId, known: FunctionEnd): void {
+        this.rows.extend(slot.position + 1);
+        this.rows.replace(slot.position, known.closure === null ? 1 : known.closure.position + 2);
+    }
+
+    at(slot: SlotId): FunctionEnd | null {
+        if (slot.position >= this.rows.count()) return null;
+        const row = this.rows.at(slot.position);
+        if (row === 0) return null;
+        return new FunctionEnd(row === 1 ? null : new Id<ClosureKey>(row - 2));
+    }
+}
+
 export class Facts {
+    ends: FunctionEnds;
     operations: Table<OperationRow, OperationFacts>;
     // Nothing changes the place of this `Copy` before the call that gets the copy is over. So the call can get the place itself.
     spare: Table<OperationRow, boolean>;
@@ -46,6 +79,7 @@ export class Facts {
     fails: boolean;
 
     constructor() {
+        this.ends = new FunctionEnds();
         this.fails = false;
         this.operations = new Table<OperationRow, OperationFacts>();
         this.spare = new Table<OperationRow, boolean>();
@@ -69,5 +103,11 @@ export class Verified {
     constructor(body: owned<Body>, facts: owned<Facts>) {
         this.body = move(body);
         this.facts = move(facts);
+    }
+
+    // A field, an element or a place behind a loan has no proof for the whole slot.
+    end(place: PlaceId): FunctionEnd | null {
+        const slot = wholeSlot(this.body.rows, place);
+        return slot === null ? null : this.facts.ends.at(slot);
     }
 }

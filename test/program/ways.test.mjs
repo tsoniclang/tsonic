@@ -64,3 +64,27 @@ test("in every shared case each exit has its list, once with and once without a 
     assert.deepEqual(wrong.slice(0, 20), []);
     assert.ok(bodies > 5000, String(bodies));
 });
+
+test("only the precise release of a known function loses the failure edge", async () => {
+    const expected = new Map([
+        ["known", ["f", false]], ["constant", ["f", false]], ["nested", ["g", false]], ["owned", ["f", false]],
+        ["changed", ["g", true]], ["choice", ["f", true]], ["field", ["h", true]], ["list", ["fs", true]],
+        ["input", ["f", true]], ["replaced", ["f", true]],
+    ]);
+    for (const { name, content } of await readCases()) {
+        if (!name.startsWith("closures/function-ends:")) continue;
+        const key = name.split(":")[1];
+        const { program } = api.checkSource(build(api, projectOf(content)));
+        const ends = [...api.endings(program)];
+        const check = (body, owner, fails) => {
+            const observed = ends.filter(row => row.body === body && row.owner === owner);
+            assert.ok(observed.length > 0, name + " " + body + " " + owner);
+            for (const row of observed) assert.equal(row.fails, fails, name + " " + owner);
+        };
+        check(key === "input" ? "take" : "first", ...expected.get(key));
+        if (key !== "changed") check("second", "g", true);
+        if (key === "choice") for (const owner of ["a", "b"]) check("first", owner, false);
+        expected.delete(key);
+    }
+    assert.equal(expected.size, 0);
+});

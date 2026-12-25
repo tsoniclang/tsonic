@@ -4,13 +4,14 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
-import { Call, elementUse } from "../core/call.js";
+import { Call, elementUse, EvaluationTarget } from "../core/call.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
+import { FunctionEnd, FunctionEnds } from "../core/verified.js";
 import { Write } from "../core/transfer.js";
-import { type borrow, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Course } from "./course.js";
 import type { Evidence } from "./evidence.js";
@@ -75,6 +76,7 @@ export function uncertain(course: Course, types: IdList<TypeRow>): boolean {
 // Which releases of a body can end with an error, and where one does.
 export class Fallible {
     private readonly course: borrow<Course, course>;
+    private ends: FunctionEnds;
     private readonly suppliers: borrow<Suppliers, suppliers>;
     // Zero for a type whose release cannot fail, else one.
     private types: PairIndex;
@@ -91,6 +93,7 @@ export class Fallible {
 
     constructor(course: Course, suppliers: Suppliers) {
         this.course = course;
+        this.ends = new FunctionEnds();
         this.suppliers = suppliers;
         this.types = new PairIndex();
         this.places = new PairIndex();
@@ -127,15 +130,29 @@ export class Fallible {
         let seen = new PairIndex();
         let pending = new IdList<Slot>();
         pending.append(slot);
+        let known: FunctionEnd | null = null;
         while (pending.count() !== 0) {
             const id = pending.pop();
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || !this.type(row.type) || seen.insert(id.position, 0, 0) !== null) continue;
             const source = this.suppliers.of(id);
             if (source === null) return true;
+            if (id.same(slot)) {
+                if (is<ClosureBuild>(source)) known = new FunctionEnd(source.body);
+                else if (is<EvaluationTarget>(source) ? source.made : this.course.evidence.supplied(source) !== null) known = new FunctionEnd(null);
+            }
             if (is<ClosureBuild>(source)) captured(this.course, source, pending);
         }
+        // Only after every owned capture passed the same test.
+        if (known !== null) this.ends.note(slot, known);
         return false;
+    }
+
+    takeEnds(this: owned<Fallible>): FunctionEnds {
+        const none = new FunctionEnds();
+        const ends = move(this.ends);
+        this.ends = move(none);
+        return move(ends);
     }
 
     private owner(this: mut<Fallible>, records: Records, step: OwnerStep): boolean {

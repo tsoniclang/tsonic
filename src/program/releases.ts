@@ -75,7 +75,7 @@ export class Releases {
         let work = workNone;
         if (is<Release>(step)) {
             const some = kept.at(id.position) !== 0 || (!step.plain && releasing.has(step.type));
-            if (some) work = releasing.throws(step.type) ? workThrowing : workSafe;
+            if (some) work = releasing.throws(step.type) && code.end(step.place) === null ? workThrowing : workSafe;
         } else {
             const first = this.of(step.first);
             const second = this.of(step.second);
