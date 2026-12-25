@@ -1,8 +1,6 @@
 # Installing and running
 
-This chapter describes 0.3.0. The published package is still 0.2.0 and has a [different command line](https://www.npmjs.com/package/@tsonic/javascript/v/0.2.0).
-
-The compiler for JavaScript is an npm package. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests.
+The compiler for JavaScript is the npm package `@tsonic/javascript`. Version 0.3.0 supports only Node 26, starting with 26.13.1. Node 22 and 24 are no longer supported. The [0.2.0 command line](https://www.npmjs.com/package/@tsonic/javascript/v/0.2.0) differs from the commands in this chapter.
 
 ```sh
 npm install --save-dev @tsonic/javascript
