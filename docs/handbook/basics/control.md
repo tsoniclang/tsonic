@@ -100,7 +100,7 @@ export function firstRow(): int32 {
 
 ## for...of
 
-`for (const item of source)` goes through the values of an [array](../collections/arrays.md), a [list](../collections/lists.md), a [map or a set](../collections/maps.md), a [string](text.md), a [sequence](../concurrency/sequences.md) or a value of a class that implements [`Indexed`](../types/interfaces.md#indexed). `for await` goes through a [sequence that waits](../concurrency/async.md#values-that-arrive-one-after-another).
+`for (const item of source)` goes through the values of an [array](../collections/arrays.md), a [list](../collections/lists.md), a [slice](../collections/slices.md), a [map or a set](../collections/maps.md), a [string](text.md), a [sequence](../concurrency/sequences.md) or a value of a class that implements [`Indexed`](../types/interfaces.md#indexed). `for await` goes through a [sequence that waits](../concurrency/async.md#values-that-arrive-one-after-another).
 
 ```ts run example() = 60
 export function example(): int32 {

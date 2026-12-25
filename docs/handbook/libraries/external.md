@@ -202,6 +202,8 @@ function width(): int32 {
 | `value.isAbsent()` | whether it is `null` or `undefined` |
 | `Unknown.from(x)` | an `Unknown` from a text, a truth value, a number, `null` or a `Shareable` library handle |
 
+`Unknown.from` takes [ownership](../ownership/ownership.md) of its argument. Its type must be known. For a union, [narrow](../types/unions.md) it first.
+
 Nothing is converted: the text `"3"` is no number. An `Unknown` can be held, copied and passed on. It cannot be compared, used in a constant, or given to another thread. An `Unknown` with nothing inside is not `null`: `value === null` is false for it, and `value.isAbsent()` is true.
 
 ## Restrictions

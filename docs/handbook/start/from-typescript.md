@@ -240,7 +240,7 @@ See [Several names from one value](../basics/variables.md#several-names-from-one
 
 ## The type of a result can be left out
 
-Most functions that are not exported get their result types from their bodies, as in TypeScript. An exported function has to write it. See [The type of the result](../basics/functions.md#the-type-of-the-result).
+Most functions that are not exported get their result types from their bodies, as in TypeScript. An exported function needs a written result type. See [The type of the result](../basics/functions.md#the-type-of-the-result).
 
 ## `is` replaces `typeof` and `instanceof`
 

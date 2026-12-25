@@ -40,7 +40,7 @@ export function sign(n: int32): int32 {
 ^ BODY01 expected int32 found Fallthrough A reachable path ends without returning a value.
 ```
 
-A list, a map or an object that cannot be copied in a local variable is given back with `return move(list);`. See [Giving a result back](../ownership/ownership.md#giving-a-result-back).
+To return a local variable of a type that has no implicit copy, write `return move(list);`. See [Giving a result back](../ownership/ownership.md#giving-a-result-back).
 
 ## The type of the result
 
@@ -87,7 +87,7 @@ A parameter can only be read, unless its type says otherwise.
 
 | Type | The function can |
 | --- | --- |
-| `T` | read a copy if the type is [copied implicitly](../ownership/ownership.md#inside-one-statement), otherwise read the caller’s value |
+| `T` | read the caller’s value if the result depends on this input or the type has no [implicit copy](../ownership/ownership.md#inside-one-statement). Otherwise read a copy |
 | `mut<T>` | read and change the caller's value |
 | `owned<T>` | take a value of its own, which the caller makes, copies or moves |
 
