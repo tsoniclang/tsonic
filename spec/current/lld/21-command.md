@@ -44,6 +44,8 @@ The folder in which the command runs is the package. No other folder can be name
 
 Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` and what to start next go to the output. Nothing is printed twice, and there is no color.
 
+If `checkSource` throws or the target reports a compiler defect with `output.fail(message)`, leave the older output intact, write `The compiler failed. This is a compiler defect. Please report it at https://github.com/tsoniclang/tsonic/issues.` once before the message on the error stream and exit with 3. File errors keep their own text.
+
     src/main.ts:3:5 BIND04 "x" No value with this name is visible here.
       related src/text.ts:1:1
     tsonic.json:4:17 SET03 output must be a folder inside of the package.
