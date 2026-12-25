@@ -33,7 +33,7 @@ export function example(): int32 {
 
 `ImplicitlyCopyable` suits small values such as points, colours and ids. All fields must be implicitly copyable too.
 
-A plain parameter of such a type gets a copy as well, so the function does not see what the caller changes during the call:
+A plain parameter of such a type gets a copy too unless it is [an origin of the result](ownership.md#inside-one-statement), so the function does not see what the caller changes during the call:
 
 ```ts run example() = 12
 function step(n: mut<int32>): int32 { n += 1; return n; }
@@ -99,7 +99,7 @@ A class with a method for [cleanup](../failure/cleanup.md), or one that [must be
 
 ## Reading needs no copy
 
-A parameter of type `T` reads the caller's value. So calls do not copy, even for large values.
+A plain parameter of a type without implicit copying reads the caller’s value. Even a large buffer can be lent this way.
 
 ```ts run example() = 1024
 class Buffer {

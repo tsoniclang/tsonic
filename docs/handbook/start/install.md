@@ -1,5 +1,7 @@
 # Installing and running
 
+This chapter describes 0.3.0. The published package is still 0.2.0 and has a [different command line](https://www.npmjs.com/package/@tsonic/javascript/v/0.2.0).
+
 The compiler for JavaScript is an npm package. Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests.
 
 ```sh
@@ -12,7 +14,7 @@ The command is `tsonic-js`. It works on the package in the current folder.
 | --- | --- |
 | `tsonic-js new` | Makes a program, or adds the files for JavaScript to a package. It never changes a file. |
 | `tsonic-js new --library NAME` | Makes [a library](#a-library) |
-| `tsonic-js check` | Finds all errors and writes nothing |
+| `tsonic-js check` | Checks the package without writing any output |
 | `tsonic-js build` | Checks the package and writes the output |
 
 `check` and `build` stop after 200 errors. `--diagnostics COUNT` changes this number.
@@ -96,7 +98,7 @@ npm pkg set name=acme version=0.1.0
 npx tsonic-js check
 ```
 
-`new` writes the name into `tsonic.json` and makes `src/index.ts`. npm needs a name and a version in `package.json` too, and cannot install the library without them. Libraries that this one uses belong in its `dependencies`.
+`new` writes the name into `tsonic.json` and makes `src/index.ts`. Give the library a name and a version in `package.json` for publication on npm. Libraries that this one uses belong in its `dependencies`.
 
 A program installs it like any other package, from npm or from a folder:
 
@@ -106,7 +108,7 @@ npm install ../acme
 
 The module `src/index.ts` is imported as `acme`, and `src/net/http.ts` as `acme/net/http`. For these names the `name` in `tsonic.json` counts, not the one in `package.json`.
 
-The archive of a library needs only its sources and `tsonic.json`. With `"files": ["src", "tsonic.json"]` in `package.json`, `npm pack` and `npm publish` take nothing else.
+For a library whose sources and native files are all under `src`, put `"files": ["src", "tsonic.json"]` in `package.json`. npm also includes `package.json` and files such as the README and license. Use `npm pack --dry-run` to see the list.
 
 ## Settings
 
@@ -114,7 +116,7 @@ All settings are in `tsonic.json`. The same package gives the same output for ev
 
 | Field | Meaning |
 | --- | --- |
-| `main` | The file with `main`. A package without it is a library. |
+| `main` | The file with `main`. Without it a package can be a library for Tsonic or export functions to JavaScript. |
 | `targets` | The targets that the package is made for: a list, or an object with the settings of each target |
 | `source` | The folder with the sources. The default is `src`. |
 | `output` | The folder for the output. The default is `out/{target}`. |
@@ -146,7 +148,7 @@ return count + extra;
                ^ BODY03 expected uint32 found int32 An operand has an incompatible type for this operation.
 ```
 
-[Compiler errors](../reference/errors.md) lists all codes. If there is an error anywhere in the package, nothing is written.
+[Compiler errors](../reference/errors.md) lists all codes. If checking fails, the build writes no output.
 
 ## Editors
 

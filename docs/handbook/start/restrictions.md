@@ -9,7 +9,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Feature | Reason |
 | --- | --- |
 | `any` and `unknown` | Every operation is chosen by the compiler from the type |
-| `as`, `!`, and a function with the result `x is T` | A type is never claimed without proof. Test with `is<T>` or compare with `null`. |
+| `as`, `value!`, and a function with the result `x is T` | A type is never claimed without proof. Test with `is<T>` or compare with `null`. |
 | Prototypes, adding fields, `delete` | A class has exactly the fields it declares |
 | `Object.freeze`, property descriptors, `Symbol`, `Proxy` | As above |
 | `JSON` | It looks for fields while the program runs |
@@ -72,5 +72,5 @@ These are the rules that need getting used to. Each one is explained in its chap
 - A value that is not copied implicitly must be moved or copied by name. See [Copying and identity](../ownership/copying.md).
 - Two parts of a program cannot change the same place at the same time. See [Owning, reading and changing](../ownership/ownership.md).
 - A borrow cannot outlive the thing it borrows. See [Origins](../ownership/origins.md).
-- A borrow cannot be held across `await` or `yield`, except in a loop over a value that the function owns. See [Async functions](../concurrency/async.md).
+- A borrow usually ends before `await` or `yield`. See the exceptions in [Async functions](../concurrency/async.md#borrows-end-before-await).
 - An object cannot refer to itself. Use positions in a list, or [`Shared` and `Weak`](../concurrency/shared.md).

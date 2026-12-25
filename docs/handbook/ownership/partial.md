@@ -146,4 +146,4 @@ export function example(): int32 {
 
 - A `readonly` field cannot be moved out.
 - An element of an array cannot be moved out.
-- An object cannot be taken apart into its fields. Even if you no longer need it, the hole has to be filled.
+- A single field move leaves a hole even if you no longer need the object. To consume a whole object at once, use a [pattern](../basics/variables.md#several-names-from-one-value) such as `const { a, b } = move(pair);` where the class allows it.

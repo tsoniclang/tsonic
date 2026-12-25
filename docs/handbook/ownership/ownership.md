@@ -8,7 +8,7 @@ Other code can use the value without owning it. The type of a parameter says whi
 | --- | --- | --- |
 | `x: T` | read it | keeps it |
 | `x: mut<T>` | read and change it | keeps it and sees the changes |
-| `x: owned<T>` | do anything with it | gives it up |
+| `x: owned<T>` | own the value | gives a new value, a copy or a value moved from its place |
 
 The examples on this page use this class.
 
@@ -23,7 +23,7 @@ export function open(): Account { return new Account(0); }
 
 ## Reading
 
-A plain parameter lets a function read. The object is not copied. The function cannot change the value or keep it.
+A plain parameter lets a function read. Here the caller lends its `Account` because the class does not allow a copy. The function cannot change the account or take it away. See [when a plain input gets a copy](#inside-one-statement).
 
 ```ts run example() = 100n
 class Account {
@@ -125,7 +125,7 @@ export function example(): int64 {
 
 ## Taking
 
-`owned<T>` takes the value. The caller writes `move` to show that it is giving the value up.
+`owned<T>` takes the value. To give up the account, the caller writes `move`.
 
 ```ts run example() = 100n
 class Account {
@@ -144,7 +144,7 @@ export function example(): int64 {
 }
 ```
 
-Leaving out `move` is an error, so you can see at the call that the value is gone.
+Without `move` the compiler refuses this call. For a type that is copied implicitly, the caller can instead pass a copy just by writing the name.
 
 ```ts fails BODY04
 class Account {
@@ -239,7 +239,7 @@ The place is any place that can be changed: a variable, a field, an element or t
 
 ## Giving a result back
 
-A `return` needs a value of its own, as an `owned<T>` parameter does. A local variable is given back with `move`.
+A result that the caller owns follows the same rules as an `owned<T>` parameter. A local variable can give a copy if its type allows one. To give its value away, write `move`.
 
 ```ts fails BODY04
 export function evens(limit: int32): int32[] {
@@ -393,7 +393,7 @@ export function example(): int64 {
 
 ## Restrictions
 
-- A parameter without `mut` or `owned` can be read, and cannot be moved or stored.
+- A parameter without `mut` or `owned` gives read access. To keep a value of your own, you need a copy.
 - A `mut` parameter must hold a complete value when the function ends, including when it throws.
 - Two arguments of one call cannot change overlapping places.
 - The type of a `mut` argument must match exactly. An `int32` variable cannot be passed as `mut<int32 | null>`, because the function could store `null` in it.

@@ -32,7 +32,7 @@ A declaration or an import with the same name comes first, in the file that has 
 | Name | Members |
 | --- | --- |
 | [`T[N]`](../collections/arrays.md) | `[a, b]` with `N` values, or `new T[N]()`; `a[i]`, `.exchange(i, j)` |
-| [`T[]`](../collections/lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.exchange(i, j)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
+| [`T[]`](../collections/lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.insert(i, value)`, `.pop()`, `.remove(i)`, `.exchange(i, j)`, `.clear()`, `.reserve(n)`, `.resize(n, value)`, `.join(separator)` for a list of strings |
 | [`Slice<T>`](../collections/slices.md) | `a.slice(start)`, `a.slice(start, end)` and `a.split(at)` of an array, a list or a slice; `part[i]`, `.count`, `.exchange(i, j)` |
 | [`Index<N>`](../collections/arrays.md) | `Index.from<N>(i)` gives `Index<N> \| null` |
 | [`Indexed<T>`](../types/interfaces.md#indexed) | An interface: `count(): uint32`, `at(position: uint32): borrow<T, this>` |
@@ -43,6 +43,10 @@ A declaration or an import with the same name comes first, in the file that has 
 | --- | --- |
 | [`Map<K, V>`](../collections/maps.md) | `new Map<K, V>()`; `m[k]`, `.count`, `.has(k)`, `.get(k)`, `.set(k, value)`, `.replace(k, value)`, `.remove(k)`, `.clear()`, `.reserve(n)` |
 | [`Set<K>`](../collections/maps.md) | `new Set<K>()`; `.count`, `.has(k)`, `.add(k)`, `.remove(k)`, `.clear()`, `.reserve(n)` |
+
+## Text
+
+The [members of `string`](../basics/text.md#members) include `split`, `replaceAll` and `toBytes`. A [`Position`](../basics/text.md#positions) belongs to a text. For example, `text.start` and `text.end` give its first position and the one after its last character.
 
 ## Patterns for text
 

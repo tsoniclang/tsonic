@@ -4,18 +4,18 @@ The meaning of a program does not depend on the platform. The compiler checks th
 
 | Target | State | Output |
 | --- | --- | --- |
-| JavaScript | works | ES modules for Node |
-| .NET | coming later | |
-| Mojo | coming later | |
+| JavaScript | The published package is `@tsonic/javascript` 0.2.0. The repository has 0.3.0. | ES modules for Node |
+| .NET | Not available yet | |
+| Mojo | The frontend supplies checked programs to the backend. No package is available yet. | |
 
 ## JavaScript
 
 - Whole numbers up to 32 bits are JavaScript numbers. The generated code keeps them in range.
 - `int64` and `uint64` are `BigInt`. They are exact and slower than the smaller types. Use them where the range is needed.
 - `float32` is rounded after each operation, as on other platforms.
-- An array of numbers is a typed array.
+- An array of `uint8` is a `Uint8Array`. Other fixed arrays are ordinary JavaScript arrays.
 - Memory of objects is freed by JavaScript. [Cleanup](../failure/cleanup.md) still runs at the exact place that the language says.
-- Borrows, origins and moves do not exist in the output.
+- The compiler checks moves and origins. A borrow can be a value or a place given by an object and a key. The [manifest](../libraries/embedding.md#changing-arguments) says which to pass.
 
 ## A file for one target
 

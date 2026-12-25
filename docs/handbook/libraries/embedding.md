@@ -94,7 +94,7 @@ task.take(({ ok, value }) => {
 });
 ```
 
-A promise is easy to make from it:
+To make a promise, use this call instead. A task accepts only one `take`.
 
 ```js
 const promise = new Promise((done, fail) => task.take(({ ok, value }) => ok ? done(value) : fail(value)));
@@ -106,7 +106,7 @@ A `Sequence` is an iterator. `for...of` works, and closes it at the end or after
 
 ## Errors
 
-An error leaves the function as a JavaScript exception. `throw new Error("no such page")` gives an `Error` with this message. An operation of the language that fails, such as a division by zero, gives a `RangeError` with more information:
+An error leaves the function as a JavaScript exception. `throw new Error("no such page")` gives an `Error` with that message. Division by zero also gives an `Error`. Use its `category` to tell which operation failed.
 
 | Property | Example |
 | --- | --- |
@@ -117,7 +117,7 @@ An error leaves the function as a JavaScript exception. `throw new Error("no suc
 
 ## Workers
 
-Output made with the setting [`"worker": true`](../start/install.md#settings) runs in a Node worker and can share values with other workers. An application starts its own worker. For a library, start the worker yourself and load the same output in every worker.
+With [`"worker": true`](../start/install.md#settings) the output supports sharing values with Node workers. The program still starts on the main thread. Start any workers you need and load the same output in each worker.
 
 Handles are posted with `postMessage`.
 

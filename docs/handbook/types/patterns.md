@@ -71,4 +71,4 @@ export function second(n: int32): int32 { return project<string>(n); }
 - `_` replaces a whole type argument. It has no name, and the type it matched cannot be used further.
 - `_` alone is not a pattern: `is<_>(x)` would always be true.
 - A pattern does not follow interfaces. To ask an object of an unknown class what it can do, put a method in the interface.
-- There is no way to turn a type into a text or a value.
+- While the program runs, a pattern cannot turn a type into a value. In the compiler, [`ast<T>()`](../compile-time/ast.md) gives the structure of a type.

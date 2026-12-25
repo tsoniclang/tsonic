@@ -99,7 +99,7 @@ chosen.online = true;
 ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-The compiler does not look into `choose` to find out more. A change in the body of a function can therefore never break its callers. Only a change in its type can.
+The caller relies on the written origins of `choose`. The compiler checks that the body keeps this promise.
 
 A narrower promise allows the caller more. Here only `list` is in use afterwards.
 
@@ -190,5 +190,22 @@ Origins are checked by the compiler and do not exist in the output.
 ## Restrictions
 
 - An origin is the name of a parameter or `this`, or several joined with `|`. It cannot be a field, such as `row.first`.
-- An `owned<T>` parameter cannot be the origin of a place, because the function is its owner and the value ends with the function.
-- A `mut<T>` result needs a `mut<T>` parameter as its origin.
+- A result cannot refer to the storage of an `owned<T>` parameter itself. If the parameter is a [view](views.md), the result can refer to a place borrowed by the view.
+- A `mut<T>` result needs access for changing the place. The function can get this from a `mut` parameter or from a `mut` field of a view that it owns.
+
+```ts run example() = 4
+class View {
+    n: mut<int32>;
+    constructor(n: mut<int32>) { this.n = n; }
+}
+
+function cell(v: owned<View>): mut<int32, v> { return v.n; }
+
+export function example(): int32 {
+    let i = 3;
+    const view = new View(i);
+    let place: mut<int32> = cell(move(view));
+    place = 4;
+    return i;
+}
+```

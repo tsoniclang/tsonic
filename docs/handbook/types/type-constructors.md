@@ -118,7 +118,7 @@ export function example(): int32 {
 }
 ```
 
-- An entry is written like the bound of a type parameter: interfaces, record types and capabilities with `&`, or a union of numeric types, as in `typefn<[int32 | float64]>`. `_` is an argument without a bound: `typefn<[Ordered, _]>`.
+- An entry is written like the bound of a type parameter: interfaces, record types and capabilities with `&`, or a union of numeric types, as in `typefn<[int32 | float64]>`. `_` is an argument without a bound: `typefn<[Ordered, _]>`. At least one entry needs a bound. For a single unbounded argument write `typefn<1>`.
 - An entry cannot name a type parameter or `this`.
 - `F<X>` needs an `X` that fulfils the entry. This is checked where `F<X>` is written.
 - A class or an alias fits if its own bounds ask for nothing more than the entries say. One without bounds always fits.

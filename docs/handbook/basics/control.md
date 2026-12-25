@@ -111,7 +111,7 @@ export function example(): int32 {
 }
 ```
 
-The item is always `const` and has no written type. It is a borrow of the element, so nothing is copied. An array, a list, a map or a set cannot change until the loop has ended.
+The item is always `const` and has no written type. A sequence gives the loop ownership of each item. A string gives each character as a `uint32`. For the other sources the loop borrows the elements for reading, and the source cannot change until the loop ends.
 
 ```ts fails LOAN02
 export function example(row: mut<int32[]>): void {

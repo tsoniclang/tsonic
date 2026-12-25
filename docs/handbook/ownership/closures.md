@@ -15,10 +15,10 @@ export function example(): int32 {
 
 ## What it holds
 
-The compiler looks at how the function uses each variable.
+The compiler looks at the places the function uses. If it only changes `p.n`, you can still change `p.m`. An element with a known index can also be a separate place.
 
-- A variable that is only read is borrowed for reading.
-- A variable that is changed is borrowed for changing.
+- A place that is only read is borrowed for reading.
+- A place that is changed is borrowed for changing.
 
 Nothing is copied.
 
@@ -83,7 +83,7 @@ return () => start + 1;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
 
-A variable of a type that is [copied implicitly](copying.md#implicit-copies) is copied, and you can go on using it. `move` takes every other variable that the function uses. To keep one, make a copy first and let the function use the copy.
+A captured place of an implicitly copyable type is copied, and you can go on using it. Other places are moved. Moving a field leaves a [hole](partial.md). To keep the value, make a copy first and let the function use the copy.
 
 ```ts run example() = 15
 export function example(): int32 {
@@ -147,7 +147,7 @@ If it can depend on several parameters, write `origins<() => int32, a | b>`. See
 
 ## Calling again
 
-A function value can be called any number of times. So it cannot give away what it holds. The error is at the function value, because a second call would find nothing there.
+A function value can be called any number of times. If it moves a value out of a capture it owns, it has to put a value back on every way out, even after an error. Otherwise the next call would find nothing there.
 
 ```ts fails ARROW02
 class Letter {
@@ -211,5 +211,5 @@ events.on(() => amount);
 
 - There are no closures that can be called only once.
 - `===` does not compare functions.
-- A value that [must be finished](../failure/finish.md) cannot be held by a closure, because the closure could be dropped.
+- A closure cannot take ownership of a value that must be finished, because it could drop the value. It can borrow the value while its owner keeps it alive.
 - `this` in an arrow function is the `this` around it, as in JavaScript.

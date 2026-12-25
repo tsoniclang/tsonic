@@ -113,7 +113,7 @@ export function example(amount: int32): string {
 
 ## Handing it on
 
-A function that takes `owned<Transaction>` takes over the duty. A function that returns one passes it to the caller. An ordinary method with `this: owned<Transaction>` has to call one of the `@finish` methods itself.
+A function that takes `owned<Transaction>` takes over the duty. A function that returns one passes it to the caller. An ordinary method with `this: owned<Transaction>` must call a `@finish` method or hand the duty on, for example by returning `move(this)`.
 
 The duty goes with the value. A class with a field of this type must be finished too, and so it needs `@finish` methods of its own. A type that could never be finished cannot be made.
 
@@ -127,5 +127,5 @@ The duty goes with the value. A class with a field of this type must be finished
 
 ## Restrictions
 
-- Such a value cannot be put into a `Shared`, a closure or a task, because nobody would check its end.
+- A `Shared`, a `Mutex` or a closure cannot take ownership of such a value. A task can give one as its result. The caller must take over the duty or hand it on. Dropping that task is an error.
 - Generic code treats every `T` as if it could be such a value. See [Generics](../types/generics.md).

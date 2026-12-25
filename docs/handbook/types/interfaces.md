@@ -54,7 +54,7 @@ return measure(new Square());    // Square does not say that it is a Shape
 
 **As a type.** A value of type `Shape` can be an object of any class that implements it. Which `area` is called is decided when the program runs. A list, a field or a result can hold different classes.
 
-**As a bound.** With `<T extends Shape>` the compiler knows the class at every call, and calls its method directly.
+**As a bound.** With `<T extends Shape>` the compiler calls the method directly when `T` is a class. If `T` is `Shape` itself, the value keeps its choice of method and the call goes through the interface.
 
 ```ts run example() = 9
 interface Shape { area(): int32; }

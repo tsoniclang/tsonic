@@ -153,8 +153,8 @@ return a === b;
 ## Restrictions
 
 - There is no `number` and no `bigint` type.
-- Two number types never mix in one operation.
-- `+` does not join strings.
+- Arithmetic takes two numbers of the same type, except that shift counts and the exponents of integer powers are `uint32`.
+- `+` [joins two strings](text.md#joining). It never turns a number into a string.
 - `++` and `--` are statements and have no value.
 - An operation on `uint8` gives a `uint8`. Small types are not widened to `int32` first.
 - One function for several number types needs a [type parameter with these types as its bound](../types/generics.md#numbers-of-several-types).

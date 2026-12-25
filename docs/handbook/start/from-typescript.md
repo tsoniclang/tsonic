@@ -6,7 +6,7 @@ This page goes through the differences you will meet first. Each section links t
 
 ## There is no `number`
 
-You choose a size. A whole number in the source is an `int32` unless something else is expected. A number with a decimal point is a `float64`.
+You choose a size. A number takes its type from where it is used. Without an expected type a whole number is an `int32`, and a number with a decimal point or an exponent is a `float64`.
 
 ```ts compiles
 export function area(width: int32, height: int32): int32 {
@@ -18,7 +18,7 @@ export function half(x: float64): float64 {
 }
 ```
 
-Types of different sizes do not mix. You convert by calling the type you want.
+Arithmetic takes numbers of the same type. A shift count or the exponent of an integer power is a `uint32`. To convert, call the type you want.
 
 ```ts fails BODY03
 export function total(count: uint32, extra: int32): uint32 {
@@ -144,7 +144,7 @@ See [Owning, reading and changing](../ownership/ownership.md).
 
 ## A result is given away with `move`
 
-A `return` is such a hand-over too. A list, a map or an object in a variable has to be moved out of it.
+A `return` hands over a value too. A list, a map or an object that cannot be copied has to be moved out of its variable.
 
 ```ts fails BODY04
 export function upTo(n: int32): int32[] {
@@ -186,7 +186,7 @@ See [One change at a time](../ownership/ownership.md#one-change-at-a-time).
 
 ## Parameters are read-only
 
-A function cannot change its argument unless the parameter type is `mut<T>`.
+A function needs `mut<T>` to change an argument that the caller keeps. With `owned<T>` it gets a value of its own.
 
 ```ts fails FIELD06
 class Settings {
@@ -240,7 +240,7 @@ See [Several names from one value](../basics/variables.md#several-names-from-one
 
 ## The type of a result can be left out
 
-A function that is not exported gets the type of its result from its body, as in TypeScript. An exported function has to write it. See [The type of the result](../basics/functions.md#the-type-of-the-result).
+Most functions that are not exported get their result types from their bodies, as in TypeScript. An exported function has to write it. See [The type of the result](../basics/functions.md#the-type-of-the-result).
 
 ## `is` replaces `typeof` and `instanceof`
 
@@ -271,7 +271,7 @@ export function example(n: int32): string {
 }
 ```
 
-See [Unions and narrowing](../types/unions.md#all-cases). There are no `as` casts and there is no `!` operator.
+See [Unions and narrowing](../types/unions.md#all-cases). There are no `as` casts or non-null assertions (`value!`). The boolean operator `!value` works as usual.
 
 ## Importing a module runs nothing
 
@@ -283,7 +283,7 @@ These parts of TypeScript do not exist in Tsonic.
 
 | Missing | Use |
 | --- | --- |
-| `any`, `unknown`, `as`, `!` | Unions and `is<T>` |
+| `any`, `unknown`, `as`, `value!` | Unions and `is<T>` |
 | `number` | A sized number type |
 | `var` | `let` and `const` |
 | `a?.b` | Compare `a` with `null` first |

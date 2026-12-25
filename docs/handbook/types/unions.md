@@ -117,7 +117,21 @@ export function example(n: int32): string {
 }
 ```
 
-A `default` at the end takes what is left. With a case that asks for a type or for `null`, the value of the `switch` is a variable or a field.
+A `default` at the end takes what is left. To test for a type, for fields or for `null`, use a variable, a field or an element with a known index, such as `values[0]`. With a variable index, give the element a name first.
+
+```ts fails SWITCH04
+function read(values: (int32 | null)[2], i: uint32): void {
+    switch (values[i]) {
+        case null: return;
+        case is<int32>: return;
+    }
+}
+```
+
+```errors
+switch (values[i]) {
+        ^ SWITCH04 A case that tests a type, fields or null needs a variable, a field or an element with a known index behind switch. Store the value in a const first.
+```
 
 When only a number or a text is left, a case can have a [value](../basics/control.md#if).
 
@@ -161,7 +175,7 @@ export function example(person: boolean): int32 {
 }
 ```
 
-In a `switch` it is written `case has<{ age: int32 }>:`. The compiler finds the members that fit. The program compares only which member the value is. If no member has the fields, or every member has them, the test is an error.
+In a `switch` it is written `case has<{ age: int32 }>:`. The compiler finds the members that fit. The program compares only which member the value is. A case can take every member left, but it must take at least one. Outside a `switch` the test is an error if every member fits or none does.
 
 A method cannot be called on a union, even if all members have one with this name. Describe it with an [interface](interfaces.md).
 
@@ -181,7 +195,7 @@ return pet.sound();
 
 ## How long a test holds
 
-The result of a test belongs to a place: a variable, or a field of one. It holds until something may have changed that place.
+The result of a test belongs to a place: a variable, a field or an element with a known index. It holds until something may have changed that place.
 
 ```ts run example(3) = 4
 class Reading {
@@ -197,7 +211,7 @@ function next(reading: Reading): int32 {
 export function example(n: int32): int32 { return next(new Reading(n)); }
 ```
 
-The result of a call is not a place. Store it first, then test the variable.
+To test the value of a call and use the result again, store it in a variable first.
 
 ## Changing the inside
 
@@ -252,4 +266,4 @@ export function example(): int32 {
 
 - The members are types. A union of values, such as `"left" | "right"` or `1 | 2`, does not exist.
 - A function cannot return a type as its result, as `x is T` does in TypeScript. Test where you need the answer.
-- Only an exact member can be tested. `is<Shape>(x)` for an interface asks if the union was declared with that interface as a member. It does not look into the object.
+- A [type pattern](patterns.md) can match one or more declared members. `is<Shape>(x)` for an interface asks if the union was declared with that interface as a member. It does not look into the object.

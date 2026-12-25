@@ -54,7 +54,7 @@ export async function main(): Task<void> {
 
 ## Borrows end before `await`
 
-While a function waits, other code runs. The caller of the function has gone on, and the value it lent may no longer exist. So nothing borrowed can be used after an `await`.
+While a function waits, its caller can go on and the value it lent may disappear. A loan from the caller cannot cross an `await`, even inside an object that the function owns.
 
 ```ts fails SUSPEND03
 class Pixel {
@@ -108,7 +108,9 @@ export async function example(): Task<string> {
 }
 ```
 
-A loop can wait if the function owns the source: a local value, an input that is `owned<T>`, or the result of a call. The items stay borrowed from round to round, also after an `await`.
+A loop over an array, a list, a string, a map or a set can wait if the function owns the source. The source can be a local value, an input that is `owned<T>`, or the result of a call. The loop’s loan can stay in use after an `await`.
+
+Another exception is a temporary that the function owns while preparing a call. In `use(new Pixel(1), await step())` the first argument can stay lent if it contains no loan. In `use(pixel, await step())` a loan of the named variable `pixel` cannot stay. Both exceptions apply to `yield` too.
 
 ```ts run finished(example) = 3
 async function send(name: string): Task<uint32> { return name.byteCount; }
@@ -237,7 +239,7 @@ export async function example(): Task<int32> {
 ```
 
 - The function runs only while somebody waits for the next value. No value is prepared early.
-- Each round of the loop waits. So nothing borrowed can be used after it, as after an `await`.
+- Each round waits, with the same [borrowing rules](#borrows-end-before-await) as an `await`.
 - After a `break`, a `return` or a `throw` in the loop, the sequence is closed and its cleanup runs.
 - `yield*` in such a function takes a `Sequence` or an `AsyncSequence`.
 - `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. `for` over a list that the function owns [can wait too](#borrows-end-before-await).
@@ -245,7 +247,16 @@ export async function example(): Task<int32> {
 ## Restrictions
 
 - `await` and `for await` work only in an `async` function.
-- The task that `await` takes has to be [`Sendable`](threads.md), and so its result.
+- A task runs on the thread that started it and cannot be sent to another. Its result may be a type without [`Sendable`](threads.md), such as a function.
 - Constructors and the methods with `@drop` and `@finish` cannot be `async`.
 - A value that must be finished cannot be yielded by an `async` function, because nobody may take it.
 - There is no built-in way to wait for several tasks at once, and no timer. These come from the [platform](../libraries/external.md).
+
+```ts run finished(example) = 7
+async function maker(): Task<() => int32> { return () => 7; }
+
+export async function example(): Task<int32> {
+    const read = await maker();
+    return read();
+}
+```

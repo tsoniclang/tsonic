@@ -23,7 +23,7 @@ The size is the size in memory where the platform lets the compiler choose. The 
 | `{ a: A, b: B }` | An object with exactly these fields | [Objects without a class](../types/records.md) |
 | `(n: A) => B` | A function | [Functions](../basics/functions.md) |
 | `Box<A>` | A generic class with its argument | [Generics](../types/generics.md) |
-| `A & B` | Both interfaces, only in a bound | [Interfaces](../types/interfaces.md) |
+| `A & B` | Both requirements, only in a bound. These can be interfaces, fields and capabilities | [Interfaces](../types/interfaces.md) |
 | `type Name<T> = …` | Another name for a type | [Type functions](../types/type-constructors.md) |
 
 ## How a value is passed
@@ -34,7 +34,7 @@ These are not types of values. They say how a value is given to a function, a re
 | --- | --- | --- |
 | `mut<T>` | Access for reading and changing | [Ownership](../ownership/ownership.md) |
 | `owned<T>` | The parameter takes the value | [Ownership](../ownership/ownership.md) |
-| `borrow<T>` | Access for reading, for results and fields | [Returning a place](../ownership/places.md) |
+| `borrow<T>` | Access for reading, for results, fields and local variables | [Returning a place](../ownership/places.md) |
 | `borrow<T, a \| b>` | The same, with its origin | [Origins](../ownership/origins.md) |
 | `origins<T, a>` | A value that holds something borrowed from `a` | [Origins](../ownership/origins.md) |
 
@@ -45,6 +45,8 @@ After `extends` in a list of type parameters:
 | Bound | The argument |
 | --- | --- |
 | An interface | implements it |
+| `{ width: int32 }` | has the named [public fields](../types/records.md#fields-as-a-bound) |
+| `int32 \| float64` | is one of the [numeric types](../types/generics.md#numbers-of-several-types) |
 | `Movable` | can be moved |
 | `Copyable` | can be copied with `copy` |
 | `ImplicitlyCopyable` | is copied by assignment |
@@ -57,7 +59,7 @@ A class can claim `Copyable` and `ImplicitlyCopyable` with `implements`. The com
 
 ## Types of the language
 
-`T[N]`, `T[]`, `Slice`, `Index`, `Map`, `Set`, `Shared`, `Weak`, `Atomic`, `Mutex`, `RegExp`, `Match`, `Error`, `Unknown`, `Task`, `Sequence` and `AsyncSequence`. See [Names of the language](library.md).
+`T[N]`, `T[]`, `Slice`, `Index`, `Indexed`, `Position`, `Map`, `Set`, `Shared`, `Weak`, `Atomic`, `Mutex`, `RegExp`, `Match`, `Error`, `Unknown`, `Task`, `Sequence` and `AsyncSequence`. See [Names of the language](library.md).
 
 ## Classes and records
 

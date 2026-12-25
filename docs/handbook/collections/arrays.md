@@ -17,7 +17,7 @@ export function example(): int32 {
 
 ## Making one
 
-Write the values in brackets. The type of the elements comes from the place that takes the array: a variable with a type, a parameter, a result. Without such a type it is the type of the elements, and number literals are `int32`.
+Write the values in brackets. The type of the elements comes from the place that takes the array: a variable with a type, a parameter, a result. Without such a type it is the type of the elements, and numbers take their [usual types](../basics/numbers.md#writing-a-number).
 
 `new T[N]()` makes one without values. Numbers start at zero, booleans at `false` and types with `null` at `null`. Other types have no such start, so their values must be given.
 
@@ -37,7 +37,7 @@ const points = new Point[4]();
                ^ CALL02 expected 4 found 0 No signature accepts this number of arguments, or an array has another number of elements.
 ```
 
-The elements are stored in the array itself. An array of 1000 `float32` is one block of 4000 bytes.
+The array owns its elements. Where the target controls the layout, 1000 values of type `float32` need 4000 bytes for the numbers. JavaScript uses a `Uint8Array` for bytes and ordinary arrays for other numbers.
 
 ## Indexes
 

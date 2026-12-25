@@ -60,9 +60,11 @@ export function example(): uint32 {
 | `a.pop()` | takes the last value out, or gives `null` if there is none |
 | `a.remove(i)` | takes the value at `i` out. The values after it move up. |
 | `a.exchange(i, j)` | lets the values at `i` and `j` change places. Both positions are checked first. |
-| `a.clear()` | releases all values and keeps the memory |
-| `a.reserve(n)` | makes room for `n` values in one step |
+| `a.clear()` | releases every element and leaves the list empty |
+| `a.reserve(n)` | asks for room for `n` elements in all, without changing the count |
 | `a.resize(n, value)` | makes the number of values `n`. New ones are copies of `value`. |
+
+Where the target controls capacity, `reserve` makes room in one allocation if more is needed. On JavaScript a list of bytes reserves room. Other lists evaluate `n` and leave the storage to JavaScript. The storage left after `clear` depends on the target.
 
 A value that is found by a key instead of a number belongs in a [map](maps.md).
 
@@ -91,7 +93,7 @@ export function example(): string {
 ```
 
 - The values are copied if they are copied by themselves, such as numbers, texts and records of these. Others are given away with the whole list: `[...move(left), ...move(right)]`.
-- `[...a]` is a copy of the list `a`.
+- `[...a]` copies the elements of `a` into a new list if they are implicitly copyable.
 - All sources have the same type of values. `[...bytes]` is no `int32[]` if `bytes` is a `uint8[]`.
 - The place cannot ask for a fixed size, as `int32[3]` does, because the number of values is not written.
 - A map, a set or a text cannot stand after `...`. Add their values in a loop.
@@ -114,7 +116,7 @@ return [...jobs];
 
 ## A list has one owner
 
-A list cannot be copied. It is given away with `move`, and lent to a function that only reads it.
+The operation `copy(a)` cannot copy a list. It is given away with `move`, and lent to a function that only reads it.
 
 ```ts run example() = 3
 function count(names: string[]): uint32 { return names.count; }

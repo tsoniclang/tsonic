@@ -203,7 +203,7 @@ point.x = 2;
 ^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
-If every constructor is `private`, only the static functions of the class can make objects. This is a way to guarantee that every object is valid.
+If every constructor is `private`, only code inside the class can make an object. A static function can make the first one, and an instance method can make another.
 
 ```ts run [example(150), example(30)] = [null, 30]
 class Percent {

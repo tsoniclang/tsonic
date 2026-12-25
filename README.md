@@ -46,7 +46,7 @@ This is the frontend: it reads a program, checks it and gives the result to a ta
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
 | [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
 
-Targets for .NET and Mojo come later.
+The published JavaScript package is `@tsonic/javascript` 0.2.0. These instructions and the handbook describe 0.3.0, which is still in the repository. The frontend also supplies checked programs to the Mojo backend. Mojo and .NET are not yet available as released targets.
 
 This repository has these folders:
 

@@ -4,7 +4,7 @@ A program uses libraries for files, the screen and the network. It can import li
 
 ## Modules of Node
 
-The names `node:fs`, `node:path` and the others belong to a library in Tsonic, `@tsonic/node-js`. It has the same names and types on every platform, and its functions give the results of Node.
+The names `node:fs`, `node:path` and the others belong to a library in Tsonic. On JavaScript, install `@tsonic/node-js`. Each target has its own packages and can support a different set of modules.
 
 ```sh
 npm install @tsonic/node-js
@@ -12,7 +12,7 @@ npm install @tsonic/node-js
 
 Without it, an import of `node:fs` is `LINK07`. The message says that no installed library has the name.
 
-`console`, `Math` and `Date` are in the library `@tsonic/globals-js`. Its module is called `js:globals`. The functions give the results of JavaScript on every platform: `Math.round(2.5)` is 3.
+On JavaScript, `@tsonic/globals-js` provides `console`, `Math` and `Date` through `js:globals`. The reference for these operations is JavaScript. For example, `Math.round(2.5)` gives 3.
 
 ```sh
 npm install @tsonic/globals-js
@@ -53,7 +53,7 @@ export function report(path: string): string {
 | `...paths: string[]` | an [input for the remaining arguments](../basics/functions.md) with the type `Slice<string>`: `join(a, b)`, `join(...parts)`. With `any` it is `Slice<Unknown>`. |
 | `Uint8Array`, `Buffer` | `Slice<uint8>` as an input, `uint8[]` as a result |
 | `Promise<T>` as a result | [`Task<T>`](../concurrency/async.md) |
-| `any`, `unknown` | [`Unknown`](external.md#values-without-a-known-type). `Unknown.from` makes one from a text, a truth value, a number or `null`. |
+| `any`, `unknown` | [`Unknown`](external.md#values-without-a-known-type). `Unknown.from` makes one from a text, a truth value, a number, `null` or a `Shareable` library handle. |
 | an object with options | a class with these fields. Those that are not set are not passed. |
 | an exception | an [error](../failure/errors-in-programs.md) that can be caught |
 

@@ -12,7 +12,7 @@ export function example(): int32 {
 }
 ```
 
-A key is a `string`, a `boolean` or an integer. A value has any type.
+A key is a `string`, a `boolean` or an integer. A value must be one that the map can release [on its own](#owner-and-release).
 
 ```ts fails MAP01
 export function example(weights: Map<float64, string>): void {}
@@ -34,12 +34,12 @@ export function example(weights: Map<float64, string>): void {}
 | `m.set(k, value)` | adds an entry, or replaces its value |
 | `m.replace(k, value)` | the same, and gives the old value or `null` |
 | `m.remove(k)` | takes the entry out and gives its value or `null` |
-| `m.clear()` | removes all entries and keeps the memory |
-| `m.reserve(n)` | makes room for `n` entries in one step |
+| `m.clear()` | removes all entries |
+| `m.reserve(n)` | asks for room for `n` entries in all, without changing the count |
 
 `m[k] = value` changes a value that is there. Only `set` and `replace` add an entry.
 
-A set has `count`, `has`, `clear` and `reserve` too. `s.add(k)` gives `true` if the key is new, and `s.remove(k)` gives `true` if it was there.
+A set has `count`, `has`, `clear` and `reserve` too. `s.add(k)` gives `true` if the key is new, and `s.remove(k)` gives `true` if it was there. The [capacity rules for lists](lists.md#operations) apply to both collections. On JavaScript `reserve` evaluates `n` and leaves the storage to JavaScript.
 
 `get`, `replace` and `remove` are not there for values that can be `null`, because the result would not say whether there was an entry.
 

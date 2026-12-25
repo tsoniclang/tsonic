@@ -5,15 +5,18 @@
 | Operators | On | Result |
 | --- | --- | --- |
 | `+` `-` `*` `/` `%` | Two numbers of the same type | That type |
+| `+` | Two strings | `string` |
+| `**` | An integer and a `uint32` exponent, or two floats of the same type | The type of the left side |
 | `-x` `+x` | A number | The same type |
-| `&` `\|` `^` `~` `<<` `>>` | Integers of the same type. The count of a shift is a `uint32`. | That type |
-| `<` `<=` `>` `>=` | Two numbers of the same type | `boolean` |
+| `&` `\|` `^` `~` | Integers of the same type | That type |
+| `<<` `>>` `>>>` | An integer and a `uint32` count | The type of the left side |
+| `<` `<=` `>` `>=` | Two numbers of the same type, or two positions in the same text | `boolean` |
 | `===` `!==` | Two values of the same simple type, a value and `null`, or two `@reference` objects | `boolean` |
 | `!` `&&` `\|\|` | Booleans | `boolean` |
-| `??` | A value that may be missing, and a fallback | The type without `null` |
+| `??` | A value that may be missing, and a fallback | The present value or the fallback. If the fallback can be `null`, so can the result. |
 | `? :` | A condition and two values | The type of the values |
 
-`a += b` is `a = a + b`, but the place `a` is worked out only once, before `b`. From then on `b` can read it, but not change it: `x += x`, `row[0] += row[1]` and `p.x += p.sum()` are fine, and `n += list.pop() ?? 0` is too, but `x += change(x)` is refused with `ACCESS03`. Put the right side into a `const` first. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=` and `>>=`.
+`a += b` is `a = a + b`, but the place `a` is worked out only once, before `b`. From then on `b` can read it, but not change it: `x += x`, `row[0] += row[1]` and `p.x += p.sum()` are fine, and `n += list.pop() ?? 0` is too, but `x += change(x)` is refused with `ACCESS03`. Put the right side into a `const` first. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `**=`, `<<=`, `>>=` and `>>>=`.
 
 [Numbers](../basics/numbers.md) describes overflow and division. The operators for numbers also work on two values of a type parameter if its bound names [numeric types that all have the operator](generics.md#numbers-of-several-types).
 

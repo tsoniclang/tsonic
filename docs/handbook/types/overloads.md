@@ -21,7 +21,7 @@ Methods, static functions, [constructors](../basics/classes.md#several-construct
 1. Functions with a wrong number of arguments are left out.
 2. Functions whose parameters do not accept the arguments are left out.
 3. Of the rest, a parameter with exactly the type of the argument is better than a union or an interface that also accepts it.
-4. For an arrow function, a parameter with the same number of inputs is better than one with more.
+4. For an arrow function, prefer the parameter that leaves out fewer inputs. For an array literal, compare its elements and prefer a fixed array over a list or a slice. The list and the slice tie.
 5. One function has to be at least as good as every other for each argument, and better for one of them. Otherwise the call is an error.
 
 A function with an [input for any number of arguments](../basics/functions.md#any-number-of-arguments) is looked at only if no other one fits.
@@ -38,7 +38,7 @@ The order in which the functions are written makes no difference. Neither does t
 
 ## A number in the source
 
-`10` has no type of its own yet. If an `int32` version exists, it is taken. If there are only others, the call is unclear and you have to say which one.
+A bare `10` prefers an `int32` parameter. If only one parameter accepts it, that one wins, even if it is an `int16`. With two equally good choices you must give the number a type.
 
 ```ts fails CALL04
 function store(n: int16): void {}

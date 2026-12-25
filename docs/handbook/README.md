@@ -2,7 +2,7 @@
 
 The handbook explains every part of the language, and what the language leaves out. The first two chapters are for people who know TypeScript. After them, the chapters can be read in order or on their own.
 
-The samples are complete programs. Those with a result are compiled and run, and the error messages below the others are those of the compiler. Lines above `// ---` in a sample are declarations that it needs; the website does not show them.
+Samples with a result are compiled and run. For examples of errors, the messages shown come from the compiler. Some samples show just a declaration or a file that belongs to a package. The website hides the declarations above `// ---` in a sample.
 
 ## Table of Contents
 

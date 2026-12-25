@@ -12,7 +12,7 @@ export function example(text: string): string {
 }
 ```
 
-What a pattern matches is the same as in JavaScript with the flag `u`, on every platform. Character properties such as `\p{L}` and case-insensitive matching follow Unicode 17.0. Node 26.13.1 uses that version.
+What a pattern matches is the same as in the 2024 edition of ECMAScript with the flag `u`, on every platform. Character properties such as `\p{L}` and case-insensitive matching follow Unicode 17.0. Node 26.13.1 uses that version.
 
 ## Searching
 
@@ -105,6 +105,6 @@ return /(a|b/.test(text);
 | `$1` and `$&` in the new text | a function |
 | escapes that are only allowed without `u`, such as `\-` outside of `[…]` | the character without the backslash |
 
-The flags `i`, `m` and `s` are the same as in JavaScript.
+The flags `i`, `m` and `s` are the same as in JavaScript. A newer JavaScript engine may also accept flags inside a group, such as `(?i:a)`, or the same group name in different alternatives. Tsonic refuses both.
 
 Some patterns need very long for some texts, as in JavaScript. Take this into account if patterns or texts come from other people.

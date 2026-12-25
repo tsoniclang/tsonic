@@ -77,7 +77,7 @@ export function example(): string {
 - The literal has exactly the fields that are expected, as every other literal. Without an expected type fields can be added: `{ ...person, floor: 5 }`.
 - The fields are copied if they are copied by themselves. Otherwise the value is given away as a whole, as in `{ ...move(person), age: 56 }`, or the field gets a value of its own after the `...`. A field that is replaced needs no copy.
 - Of a class only the public fields are taken. The result is a record and no object of the class.
-- A name stands once, except for the fields that replace others. A field before a `...` that has it too, and a name in two sources, are RECORD01.
+- A field written before a `...` that also gives it is RECORD01. If two sources give the same name, write the replacement after both of them, as in `{ ...a, ...b, id: 5 }`. Otherwise this too is RECORD01.
 
 ```ts fails RECORD01
 type Point = { x: int32, y: int32 };
@@ -93,7 +93,7 @@ return { ...place, x: 5 };
             ^ RECORD01 "name" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
 ```
 
-To leave a field out, take it away with a pattern first: `const { name, ...point } = place;`.
+To leave a field out, take it away with a pattern first: `const { name, ...point } = move(place);`.
 
 ## Names for the fields
 
@@ -111,7 +111,7 @@ The rules are in [Several names from one value](../basics/variables.md#several-n
 
 ## Asking for fields
 
-`is<T>` asks for one exact member of a union. `has<{ … }>` asks for every member that has at least these public fields with these types, whether it is a record or a class.
+`is<T>` asks which members of a union match the [type pattern](patterns.md). `has<{ … }>` asks for every member that has at least these public fields with these types, whether it is a record or a class.
 
 ```ts run [example(0), example(1), example(2)] = [9, 30, 0]
 class Cat {

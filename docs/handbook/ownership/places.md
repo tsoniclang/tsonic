@@ -54,7 +54,7 @@ export function example(): int32 {
 
 ## The rest is locked
 
-While you use a place, the object it belongs to cannot be changed in another way. The compiler looks at the last use of the place, not at the end of the block.
+While you use a returned place, its [origin](origins.md) stays borrowed. Here either field of the object could be the one returned. The borrow ends at its last use, which can be before the end of the block.
 
 ```ts fails LOAN02
 class Levels {

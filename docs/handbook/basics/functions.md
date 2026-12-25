@@ -26,7 +26,7 @@ export function example(): int32 {
 
 In an interface and in a function type an input has a name.
 
-Every path has to return a value.
+In a function with a result, every path that returns has to give a value.
 
 ```ts fails BODY01
 export function sign(n: int32): int32 {
@@ -40,11 +40,11 @@ export function sign(n: int32): int32 {
 ^ BODY01 expected int32 found Fallthrough A reachable path ends without returning a value.
 ```
 
-A list, a map or an object in a local variable is given back with `return move(list);`. See [Giving a result back](../ownership/ownership.md#giving-a-result-back).
+A list, a map or an object that cannot be copied in a local variable is given back with `return move(list);`. See [Giving a result back](../ownership/ownership.md#giving-a-result-back).
 
 ## The type of the result
 
-A function that is not exported can leave out the type of its result. It is then the type of the values that the function returns. If they have different types, it is the union of them.
+Most functions that are not exported can leave out the result type. It is then the type of the values that the function returns. If they have different types, it is the union of them.
 
 ```ts run example() = 56
 function load(full: boolean) {
@@ -78,7 +78,7 @@ The result has to be written for
 
 - exported functions, public methods, the methods of an interface and `main`,
 - functions that share a name with another one, and generators,
-- functions that call themselves, unless they give no value,
+- one function in a cycle when its result depends on itself,
 - a result that is [borrowed](../ownership/origins.md) or holds something borrowed.
 
 ## Parameters
@@ -87,9 +87,9 @@ A parameter can only be read, unless its type says otherwise.
 
 | Type | The function can |
 | --- | --- |
-| `T` | read the caller's value |
+| `T` | read a copy if the type is [copied implicitly](../ownership/ownership.md#inside-one-statement), otherwise read the caller’s value |
 | `mut<T>` | read and change the caller's value |
-| `owned<T>` | keep the value, which the caller gives up |
+| `owned<T>` | take a value of its own, which the caller makes, copies or moves |
 
 This is the main idea of the language and has [its own chapter](../ownership/ownership.md).
 
@@ -125,7 +125,7 @@ export function all(): int32 {
 `...` in the call gives an array that exists. Nothing is copied. It is then the only argument for this parameter.
 
 - The type is `Slice<T>`, `T[]` or `T[N]`, or `owned<T[]>` or `owned<T[N]>` if the function keeps the values. Prefer `Slice<T>`. A `T[]` makes a list for each call.
-- With `T[N]` the call has to have `N` such arguments, or `N` is a [type parameter](../compile-time/static.md) and the call says it.
+- With `T[N]` the call has to have `N` such arguments. If `N` is a [type parameter](../compile-time/static.md), the compiler can infer it from their count.
 - Functions, methods, static functions and constructors can have it, also [without a body](../libraries/external.md), and so can the methods of an interface. An arrow function cannot.
 - The array ends with the call, so the function cannot return a part of it to its caller, except of an array that was given with `...`.
 - A function that is stored as a value takes the array itself: `const f: (values: Slice<int32>) => int32 = sum;`.

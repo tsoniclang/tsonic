@@ -139,7 +139,7 @@ Here `x` is another name for the field `point.x`, not a copy. See [Owning, readi
 
 ## Several names from one value
 
-A pattern on the left gives names to the parts of a value. Braces take fields of a record or a class by their names. Brackets take elements of an array or a list by their positions.
+A pattern on the left gives names to the parts of a value. Braces take fields of a record or a class by their names. Brackets take elements of an array, a list or a slice by their positions.
 
 ```ts run example() = 37
 class Size {
@@ -159,11 +159,11 @@ export function example(): int32 {
 
 - `height: rows` gives the field `height` the name `rows`. A pattern can stand there too: `{ size: { width } }`.
 - `= "none"` is the value if the field is `null`, or if a list has no element at this position. It is evaluated only then. If the part is always there, a default is an error.
-- `...others` is a new list with the remaining elements, or a record with the remaining public fields.
+- `...others` is a new list with the remaining elements, or a record with the remaining public fields. It owns them, so the right side must be a new value or one that you move.
 - `const [n, name] = [1, "one"];` makes no array, so the values can have different types. All of them are evaluated before `n` has its value.
-- An empty position in brackets leaves out one element. An array must have that position. A list that is too short fails as `values[2]` does.
+- A gap in brackets skips a position. A fixed array must have that position. A list needs only the positions that you read without a default. So `const [n, , ] = xs;` works for a list of one element.
 
-The parts of a place that belongs to something else stay there. Each name gets a copy if the type is copied implicitly, and otherwise a loan for reading. A new value is taken apart, and each name owns its part. To take a variable apart, move it: `const { name } = move(user);`.
+The parts of a place that belongs to something else stay there. With `const` each name gets a copy if the type is copied implicitly, and otherwise a loan for reading. With `let` each part must allow an implicit copy. A new value is taken apart, and each name owns its part. To take a variable apart, move it: `const { name } = move(user);`.
 
 ```ts fails PATTERN03
 class User {
@@ -182,7 +182,7 @@ const { name, ...others } = user;
               ^ PATTERN03 This value cannot be taken apart, because its parts belong together or to something else.
 ```
 
-A union has to be narrowed first, and a class with `@drop`, `@finish` or `@reference` is never taken apart. Its fields can be read by a pattern while it stays in one piece.
+A union has to be narrowed first, and a class with `@drop`, `@finish`, `@reference` or a field that borrows is never taken apart. Its fields can be read by a pattern while it stays in one piece.
 
 ### Values for variables that exist
 

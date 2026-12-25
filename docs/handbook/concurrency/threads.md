@@ -9,7 +9,7 @@ Two properties of a type matter.
 | `Sendable` | A value can be given to another thread, which then owns it and cleans it up. |
 | `Shareable` | Several threads can read the same value at the same time. |
 
-The compiler works them out from the fields. A class cannot claim them.
+The compiler checks the fields and the methods needed on the other thread. A class cannot claim these properties.
 
 ```ts fails CAP01
 export class Job implements Sendable {}
@@ -41,7 +41,7 @@ export function example(): boolean {
 | Type | Can be sent | Can be shared |
 | --- | --- | --- |
 | Numbers, booleans, strings | yes | yes |
-| A class | if all fields can | if all fields can |
+| A class | if its fields can be sent and its methods and cleanup can run on another thread | if its fields can be shared and its read methods can run on another thread |
 | `Shared<T>`, `Weak<T>` | if `T` can be sent and shared | the same |
 | `Atomic<T>` | yes | yes |
 | `Mutex<T>` | if `T` can be sent | if `T` can be sent |
@@ -50,6 +50,8 @@ export function example(): boolean {
 | A function, a value of an interface, `Unknown` | no | no |
 | A task, a sequence | no | no |
 | An external type | if its description says so | the same |
+
+Even a class without fields can fail this check. For example, a cleanup method that calls a function tied to the thread of the program rules out `Sendable`.
 
 `Shared<T>` needs both. The thread that lets go last cleans the object up, and until then both threads read it.
 
