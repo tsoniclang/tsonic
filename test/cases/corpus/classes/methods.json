@@ -58,20 +58,17 @@
           "library": true,
           "source": [
             "class Box<T> {",
-            "  shadow<T>(v: T): void {}",
-            "  same(this: Box<T>, v: owned<T>): T { return move(v); }",
-            "  static same(v: string): string { return copy(v); }",
-            "  constructor() {}",
+            "    shadow<T>(v: owned<T>): T { return move(v); }",
+            "    same(this: Box<T>, v: owned<T>): T { return move(v); }",
+            "    static same(v: string): string { return copy(v); }",
             "}",
-            "export function run(v: boolean): boolean {",
-            "  let b = new Box<boolean>();",
-            "  b.shadow(1);",
-            "  Box.same(\"x\");",
-            "  return b.same(v);",
+            "export function run(v: boolean): string {",
+            "    const b = new Box<boolean>();",
+            "    return b.same(v) ? Box.same(\"x\") + `${b.shadow(7)}` : \"no\";",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": true}]
+          "calls": [{"call": "run", "with": [true], "gives": "x7"}, {"call": "run", "with": [false], "gives": "no"}]
         }
       ]
     },
@@ -95,11 +92,16 @@
           "source": [
             "class Holder {",
             "    step: (v: int32) => int32;",
-            "    constructor() { this.step = next; (this).run(0); }",
-            "    run(v: int32): int32 { return this.step(v); }",
+            "    value: int32;",
+            "    constructor(n: int32) {",
+            "        this.step = next;",
+            "        this.value = n;",
+            "        this.value = (this).run();",
+            "    }",
+            "    run(): int32 { return this.step(this.value); }",
             "}",
             "function next(v: int32): int32 { return v + 1; }",
-            "export function run(x: int32): int32 { const holder = new Holder(); return holder.run(x); }"
+            "export function run(x: int32): int32 { const holder = new Holder(x); return holder.value; }"
           ],
           "accepted": ["run"],
           "calls": [{"call": "run", "with": [4], "gives": 5}]

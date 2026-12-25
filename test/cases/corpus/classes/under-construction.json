@@ -149,7 +149,7 @@
             "    return this.value;",
             "  }",
             "}",
-            "type Id<T> = T;",
+            "",
             "type No<T> = int32;",
             "export function run(x: int32): int32 {",
             "  let s: Self<No> = new Self<No>(x);",

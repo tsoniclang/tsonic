@@ -34,7 +34,7 @@
             "        {result=2; return;}",
             "    });",
             "    {if(flag)return result;}",
-            "    {false;}",
+            "    ",
             "    return result+10;",
             "}"
           ],

@@ -12,24 +12,25 @@
           "name": "nominal-classes-normalized-alias-order",
           "library": true,
           "source": [
-            "type Flip<L,R> = Pair<R,L>;",
-            "type First = Flip<Pair<string,boolean>,string>;",
-            "class Pair<A,B> {}",
-            "class Other<A,B> {}",
-            "type Second = Pair<string,Pair<string,boolean>>;",
-            "type Third = Other<string,Pair<string,boolean>>;",
-            "type Fourth = Pair<Pair<string,boolean>,string>;",
-            "function check(left: First, right: Second, other: Third, fourth: Fourth): int32 { return 11; }",
-            "export function run(flag: boolean): int32 {",
-            "  const a = new Pair<string, Pair<string, boolean>>();",
-            "  const b = new Other<string, Pair<string, boolean>>();",
-            "  const c = new Pair<Pair<string, boolean>, string>();",
-            "  if (flag) { return check(a, a, b, c); }",
-            "  return 12;",
+            "type Flip<L, R> = Pair<R, L>;",
+            "type First = Flip<Pair<string, boolean>, string>;",
+            "class Pair<A, B> {}",
+            "class Other<A, B> {}",
+            "type Second = Pair<string, Pair<string, boolean>>;",
+            "type Third = Other<string, Pair<string, boolean>>;",
+            "type Fourth = Pair<Pair<string, boolean>, string>;",
+            "function select(x: First): int32 { return 1; }",
+            "function select(x: Third): int32 { return 2; }",
+            "function select(x: Fourth): int32 { return 3; }",
+            "export function run(): int32 {",
+            "    const a: Second = new Pair<string, Pair<string, boolean>>();",
+            "    const b = new Other<string, Pair<string, boolean>>();",
+            "    const c = new Pair<Pair<string, boolean>, string>();",
+            "    return 100 * select(a) + 10 * select(b) + select(c);",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 11}, {"call": "run", "with": [false], "gives": 12}]
+          "calls": [{"call": "run", "gives": 123}]
         }
       ]
     },
@@ -53,7 +54,21 @@
               "module": "entry",
               "logical": "entry.ts",
               "path": "src/entry.ts",
-              "text": "import { identity as ref, Peer } from \"./classes.js\"; import type { Peer as P } from \"./classes.js\"; @ref export class Box<T> {} export @r\\u0065f class Other {} type A = Box<P>; type B = Box<Peer>; function same(left:A,right:B):boolean { return left === right; } export function run(flag: boolean): boolean { const box = new Box<Peer>(); const alias: A = box; return flag ? same(alias, box) : !same(alias, box); }"
+              "text": [
+                "import { identity as ref, Peer } from \"./classes.js\";",
+                "import type { Peer as P } from \"./classes.js\";",
+                "@ref export class Box<T> {}",
+                "export @r\\u0065f class Other {}",
+                "type A = Box<P>;",
+                "type B = Box<Peer>;",
+                "function same(left: A, right: B): boolean { return left === right; }",
+                "export function run(flag: boolean): boolean {",
+                "    const box = new Box<Peer>();",
+                "    const alias: A = box;",
+                "    if (flag) return same(alias, box);",
+                "    return same(alias, new Box<Peer>());",
+                "}"
+              ]
             },
             {
               "instance": "app",
@@ -131,15 +146,15 @@
           "source": [
             "type reference = boolean;",
             "@reference class Link {}",
-            "function accept(value: Link): int32 { return 7; }",
-            "export function run(flag: boolean): int32 {",
-            "  const link = new Link();",
-            "  if (flag) { return accept(link); }",
-            "  return 0;",
+            "function same(a: Link, b: Link): reference { return a === b; }",
+            "export function run(): boolean {",
+            "    const link = new Link();",
+            "    const alias = link;",
+            "    return same(alias, link) && !same(link, new Link());",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 0}]
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     },
@@ -317,17 +332,35 @@
           "name": "renamed-constructor-control",
           "library": true,
           "modules": [
-            {"instance": "app", "module": "module", "logical": "module.ts", "text": "export class Pair<T,U> {}"},
+            {
+              "instance": "app",
+              "module": "module",
+              "logical": "module.ts",
+              "text": [
+                "export class Pair<T, U> {",
+                "    left: T;",
+                "    right: U;",
+                "    constructor(x: owned<T>, y: owned<U>) { this.left = move(x); this.right = move(y); }",
+                "}"
+              ]
+            },
             {
               "instance": "app",
               "module": "entry",
               "logical": "entry.ts",
               "path": "src/entry.ts",
-              "text": "import { Pair as P } from \"./module.js\"; function create(): P<boolean,string> { return new P<boolean,string>(); } function accept(value: P<boolean,string>): int32 { return 11; } export function run(flag: boolean): int32 { const pair = create(); if (flag) { return accept(pair); } return 12; }"
+              "text": [
+                "import { Pair as P } from \"./module.js\";",
+                "function create(flag: boolean): P<boolean, string> { return new P<boolean, string>(flag, \"ok\"); }",
+                "export function run(flag: boolean): string {",
+                "    const p = create(flag);",
+                "    return p.left ? p.right : \"empty\";",
+                "}"
+              ]
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 11}, {"call": "run", "with": [false], "gives": 12}]
+          "calls": [{"call": "run", "with": [true], "gives": "ok"}, {"call": "run", "with": [false], "gives": "empty"}]
         }
       ]
     },

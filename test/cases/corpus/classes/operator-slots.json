@@ -158,16 +158,16 @@
             "  value: int32;",
             "  constructor(value: int32) { this.value = value; }",
             "  static [operators.add](a: Cell, b: uint8): Cell {",
-            "    return new Cell(a.value + 1);",
+            "    return new Cell(a.value + int32(b));",
             "  }",
             "}",
             "export function run(x: int32): int32 {",
-            "  let result: Cell = new Cell(x) + 0;",
+            "  let result: Cell = new Cell(x) + 3;",
             "  return result.value;",
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [4], "gives": 5}]
+          "calls": [{"call": "run", "with": [4], "gives": 7}]
         }
       ]
     },
@@ -286,7 +286,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": true}]
+          "calls": [{"call": "run", "with": [true], "gives": true}, {"call": "run", "with": [false], "gives": false}]
         }
       ]
     },
