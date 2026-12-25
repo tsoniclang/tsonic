@@ -77,12 +77,88 @@ return comptime(read(n));    // n is known only when the program runs
        ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. It uses a value that is known only when the program runs.
 ```
 
-- It cannot use parameters of the function around it, or variables that can change.
+- It cannot use parameters of the function around it, or variables that can change. It can use a `const` whose value the compiler knows.
 - It cannot call external functions: no files, no clock, no network.
 - It cannot use `await` or `yield`.
 - The result must be plain data: numbers, booleans, strings, `null`, arrays, lists, and classes made of these. A closure, a borrow, a `@reference` object or a value with `@drop` cannot be a result.
 
 The work is limited. A loop without an end is reported as an error instead of stopping the compiler.
+
+## Constants of a function
+
+A request can read a `const` of the function around it. If the type of the constant is a union, the compiler knows which member the value is.
+
+```ts run example() = 9
+function square(n: uint32): uint32 { return n * n; }
+
+export function example(): uint32 {
+    const side: uint32 | null = 3;
+    if (side === null) return 0;
+    return comptime(square(side));
+}
+```
+
+A request always runs, also in a place that the program never reaches. A test around it only says which member is allowed. Put the test into the request if the value can be another one.
+
+```ts fails CONST03
+function square(n: uint32): uint32 { return n * n; }
+
+// ---
+export function example(): uint32 {
+    const side: uint32 | null = null;
+    if (side === null) return 0;
+    return comptime(square(side));
+}
+```
+
+```errors
+return comptime(square(side));
+                       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. The tested value is null here.
+```
+
+```ts run example() = 0
+function square(n: uint32): uint32 { return n * n; }
+
+export function example(): uint32 {
+    const side: uint32 | null = null;
+    return comptime(side === null ? 0 : square(side));
+}
+```
+
+A constant that is used as a static argument has one more limit. The compiler works out its value by itself, without the tests around it, because it needs the value before it checks the body. Here it does not know that `side` is a number, so `area` has no value for `width<area>`:
+
+```ts fails KIND03
+function width<N extends comptime<uint32>>(): uint32 { return N; }
+function square(n: uint32): uint32 { return n * n; }
+
+// ---
+export function example(): uint32 {
+    const side: uint32 | null = 3;
+    if (side === null) return 0;
+    const area: uint32 = comptime(square(side));
+    return width<area>();
+}
+```
+
+```errors
+return width<area>();
+             ^ KIND03 Supply a compile-time value of the required type.
+```
+
+With the test in the request it has one:
+
+```ts run example() = 9
+function width<N extends comptime<uint32>>(): uint32 { return N; }
+function square(n: uint32): uint32 { return n * n; }
+
+export function example(): uint32 {
+    const side: uint32 | null = 3;
+    const area: uint32 = comptime(side === null ? 0 : square(side));
+    return width<area>();
+}
+```
+
+An arrow function does not capture what only a request in it reads. The compiler has already run the request.
 
 ## Knowing and running
 

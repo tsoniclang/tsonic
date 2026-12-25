@@ -1,19 +1,19 @@
 import { Child } from "./children.js";
-import { Routine, RoutineModifiers } from "./declaration.js";
+import { type Field, type ModuleConstant, OperatorKey, Routine, RoutineModifiers } from "./declaration.js";
 import { operatorBaseName, receiverNameRole, decoratorNameRole, modifierStatic, modifierPrivate,
-    modifierPublic, modifierReadonly } from "./leaves.js";
+    modifierPublic, modifierReadonly , type Modifier } from "./leaves.js";
 import { RoutineRole, routineFunction, routineMethod, routineStaticMethod, routineRequirement,
-    ordinaryParameter, receiverParameterRole } from "./declaration-roles.js";
-import { Prefix, plain, parameters, parameter, operatorKey, field, constructorMember, decorator } from "./declaration-data.js";
+    ordinaryParameter, receiverParameterRole, restParameter } from "./declaration-roles.js";
+import { Prefix, plain, parameters, parameter, operatorKey, field, constantMember, constructorMember, decorator } from "./declaration-data.js";
 import { FunctionModifier } from "./modifier.js";
 import { issueBIND01, issueSYN04 } from "../diagnostics/codes.js";
-import { chargeClass, chargeDecorator, chargeInterface, chargeParameter } from "../diagnostics/dimensions.js";
-import { tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenStar, type Terminal } from "./terminals.js";
+import { chargeClass, chargeDecorator, chargeInterface, chargeParameter, chargeType } from "../diagnostics/dimensions.js";
+import { tokenAssign, tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenLBrace, tokenLBracket, tokenLParen,
+    tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenSpread, tokenStar, type Terminal } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readResult, readType, typeParameters } from "./types.js";
@@ -21,7 +21,7 @@ import type { Production } from "../platform/vocabulary.js";
 import { beginsParts } from "./lookahead.js";
 import type { Scanner } from "./scan.js";
 import { passBlock } from "./skim.js";
-import { inputParts, readBlock } from "./statements.js";
+import { inputParts, readBlock, readValue } from "./statements.js";
 
 // Whether a member goes on with this after a modifier.
 function goesOn(terminal: Terminal): boolean {
@@ -58,6 +58,17 @@ export class Opening implements ImplicitlyCopyable {
     }
 }
 
+// Which inputs a head can have beside those with a name: parts of a value, and one for the remaining arguments.
+class InputForms implements ImplicitlyCopyable {
+    readonly parts: boolean;
+    readonly rest: boolean;
+
+    constructor(parts: boolean, rest: boolean) {
+        this.parts = parts;
+        this.rest = rest;
+    }
+}
+
 export class Members {
     private scanner: mut<Scanner>;
     // What is read here has no body.
@@ -71,12 +82,15 @@ export class Members {
         this.headers = headers;
     }
 
-    private parameters(this: mut<Members>, events: mut<Completions>, receiver: Child | null, bodied: boolean, reports: mut<Reports>): boolean {
+    private parameters(this: mut<Members>, events: mut<Completions>, receiver: Child | null, takes: InputForms, reports: mut<Reports>): boolean {
         let firstSlot = true;
         while (!this.scanner.kind().same(tokenRParen)) {
+            const start = this.scanner.start();
+            const rest = takes.rest && this.scanner.kind().same(tokenSpread);
+            if (rest && !this.scanner.scan(reports)) return false;
             const parts = beginsParts(this.scanner.kind());
             // Without a body nothing takes the parts.
-            if (parts && !bodied) return failure(this.scanner, reports, "BindingName", "Parameters");
+            if (parts && (rest || !takes.parts)) return failure(this.scanner, reports, "BindingName", "Parameters");
             if (!parts && !word(this.scanner.kind())) return failure(this.scanner, reports, "RParen", "Parameters");
             const first = events.count();
             const name = this.scanner.span();
@@ -91,10 +105,11 @@ export class Members {
             if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Parameters");
             if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters", 0)) return false;
             const end = events.lastEnd();
-            const data = parameter(new Children(events, first), self ? receiverParameterRole : ordinaryParameter);
-            events.close(data, this.scanner.range(name.start(), end), first);
+            const role = self ? receiverParameterRole : rest ? restParameter : ordinaryParameter;
+            const data = parameter(new Children(events, first), role);
+            events.close(data, this.scanner.range(start, end), first);
             firstSlot = false;
-            if (!this.scanner.kind().same(tokenComma)) break;
+            if (rest || !this.scanner.kind().same(tokenComma)) break;
             if (!this.scanner.scan(reports)) return false;
         }
         if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, reports, "RParen", "Parameters");
@@ -119,9 +134,10 @@ export class Members {
 
     callable(this: mut<Members>, form: RoutineRole, mark: Opening, name: Span,
         events: mut<Completions>, reports: mut<Reports>): boolean {
+        const operator = is<OperatorKey>(events.at(events.count() - 1).data);
         const head = new Children(events, mark.first).at(mark.prefix.slot);
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(mark.first) : null;
-        if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
+        if (types !== null && !typeParameters(this.scanner, events, false, reports)) return false;
         if (!this.scanner.kind().same(tokenLParen)) {
             const prefix = this.scanner.kind().same(tokenOther) && this.scanner.start() === name.end();
             return failure(this.scanner, reports, "LParen", prefix ? "BindingName" : "Parameters");
@@ -129,8 +145,8 @@ export class Members {
         if (!this.scanner.scan(reports)) return false;
         const method = form.same(routineMethod) || form.same(routineRequirement);
         const receiver = method && keyword(this.scanner, "this") ? events.nextChild(mark.first) : null;
-        const bodied = !this.external && !form.same(routineRequirement);
-        if (!this.parameters(events, receiver, bodied, reports)) return false;
+        const takes = new InputForms(!this.external && !form.same(routineRequirement), !operator);
+        if (!this.parameters(events, receiver, takes, reports)) return false;
         const inputs = parameters(new Children(events, mark.first), mark.prefix, types, receiver);
         // Without a colon the body decides.
         const result = this.scanner.kind().same(tokenColon) ? events.nextChild(mark.first) : null;
@@ -209,12 +225,28 @@ export class Members {
     private field(this: mut<Members>, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Class");
         if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Class", 0)) return false;
+        const data = field(new Children(events, mark.first), mark.prefix);
+        return this.stored(data, mark, events, reports);
+    }
+
+    // `static readonly name = value`
+    private constant(this: mut<Members>, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
+        if (this.scanner.kind().same(tokenColon)) {
+            if (!reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.scanner.scan(reports)) return false;
+            if (!readType(this.scanner, events, reports, "Class", 0)) return false;
+        }
+        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, reports, "Assign", "Class");
+        if (!this.scanner.scan(reports) || !readValue(this.scanner, events, reports, 0)) return false;
+        const data = constantMember(new Children(events, mark.first), mark.prefix);
+        return this.stored(data, mark, events, reports);
+    }
+
+    private stored(this: mut<Members>, data: Field | ModuleConstant, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
         const terminated = this.scanner.kind().same(tokenSemicolon);
         if (!terminated && !this.scanner.kind().same(tokenRBrace) && !this.scanner.lineBefore()) {
             return failure(this.scanner, reports, "Semicolon", "Class");
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
-        const data = field(new Children(events, mark.first), mark.prefix);
         events.close(data, this.scanner.range(mark.start, end), mark.first);
         return !terminated || this.scanner.scan(reports);
     }
@@ -261,6 +293,13 @@ export class Members {
         return false;
     }
 
+    private word(this: mut<Members>, modifier: Modifier, decorated: boolean, events: mut<Completions>, reports: mut<Reports>): boolean {
+        if (decorated) return unsupported(this.scanner, reports, "Decorator");
+        if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
+        events.leaf(modifier, this.scanner.span());
+        return this.scanner.scan(reports);
+    }
+
     member(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         const first = events.count();
@@ -274,15 +313,11 @@ export class Members {
             if (!this.scanner.scan(reports)) return false;
         }
         const shared = keyword(this.scanner, "static") && staticMember(this.scanner);
+        if (shared && !this.word(modifierStatic, decorated, events, reports)) return false;
         const frozen = keyword(this.scanner, "readonly") && sameLineMember(this.scanner);
-        if (decorated && (shared || frozen)) {
-            return unsupported(this.scanner, reports, "Decorator");
-        }
-        if (frozen || shared) {
-            if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
-            events.leaf(frozen ? modifierReadonly : modifierStatic, this.scanner.span());
-            if (!this.scanner.scan(reports)) return false;
-        }
+        // A class without a body has no values.
+        if (frozen && shared && this.external) return unsupported(this.scanner, reports, "Class");
+        if (frozen && !this.word(modifierReadonly, decorated, events, reports)) return false;
         const prefix = new Prefix(events.rootCount() - roots, decorated ? new Child(1) : null, restricted, frozen);
         const marked = this.scanner.kind().same(tokenStar) || asyncMember(this.scanner);
         const modifier = marked ? this.suspension(decorated ? "Decorator" : frozen ? "Class" : null, reports) : null;
@@ -295,7 +330,7 @@ export class Members {
     private named(this: mut<Members>, mark: Opening, shared: boolean, events: mut<Completions>, reports: mut<Reports>): boolean {
         const frozen = mark.prefix.frozen;
         const decorated = mark.prefix.decorator !== null;
-        if (shared && this.scanner.kind().same(tokenLBracket)) {
+        if (shared && !frozen && this.scanner.kind().same(tokenLBracket)) {
             return this.operator(mark, events, reports);
         }
         const initializing = !shared && word(this.scanner.kind()) && this.scanner.wordIs("constructor");
@@ -308,8 +343,8 @@ export class Members {
         }
         if (initializing) {
             if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, reports, "LParen", "Class");
-            const bodied = !this.external;
-            if (!this.scanner.scan(reports) || !this.parameters(events, null, bodied, reports)) return false;
+            const takes = new InputForms(!this.external, true);
+            if (!this.scanner.scan(reports) || !this.parameters(events, null, takes, reports)) return false;
             return this.construction(mark, events, reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {
@@ -318,6 +353,7 @@ export class Members {
             return this.next(reports);
         }
         if (mark.suspension !== null) return failure(this.scanner, reports, "LParen", "Parameters");
+        if (shared) return this.constant(mark, events, reports);
         return this.field(mark, events, reports);
     }
 

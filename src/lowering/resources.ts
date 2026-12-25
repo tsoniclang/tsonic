@@ -1,24 +1,27 @@
 import { Id } from "../base/id.js";
 import { BuiltInTarget, Call } from "../core/call.js";
-import { Find } from "../core/compute.js";
+import { Arithmetic, Bound, Find } from "../core/compute.js";
 import { Choose } from "../core/control.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { EntryStep, type Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
+import { domainUInt32 } from "../names/standard.js";
 import { is, type mut } from "../platform/core.js";
-import { type List, popRow } from "../platform/list.js";
-import { kindAbsence, kindBoolean, kindEntry } from "../types/domains.js";
-import { builtFound, builtHas, builtLook } from "../types/operations.js";
+import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { opAdd } from "../syntax/operators.js";
+import { kindAbsence, kindBoolean, kindEntry, kindUInt32 } from "../types/domains.js";
+import { builtFound, builtHas, builtInsert, builtLook } from "../types/operations.js";
+import { NumericOperation } from "../types/operators.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { ResourceCall, TypedExpression } from "../typing/expressions.js";
-import { found, wanted } from "./arrays.js";
+import { found, lengthOf, unsigned, wanted } from "./arrays.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
 import { extended, through } from "./places.js";
 import { read } from "./transfers.js";
 import { widen } from "./unions.js";
-import { constant, install, resultOfExpression, stored } from "./values.js";
+import { constant, install, operand, resultOfExpression, stored } from "./values.js";
 
 // Whether there is an entry with this key.
 function has(frame: mut<Frame>, row: TypedExpression, values: mut<List<Taken | null>>): SlotId | null {
@@ -76,9 +79,30 @@ export function present(frame: mut<Frame>, origin: Origin, entry: SlotId): SlotI
     return result;
 }
 
+// A new element can have each position up to the count. Nothing has been taken when this fails, so the value ends with the statement.
+function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: List<Taken | null>): void {
+    const count = rowCount(values);
+    const list = rowAt(values, count - 3);
+    const position = rowAt(values, count - 2);
+    if (position === null || !is<Id<Slot>>(list)) return;
+    const site = new Origin(row.node, roleWritten);
+    const place = through(frame, list);
+    const length = lengthOf(frame, row.node, place, call.type);
+    const one = unsigned(frame, 1);
+    const left = operand(frame, length);
+    const right = operand(frame, one);
+    const whole = frame.targets.primitive(kindUInt32);
+    const end = frame.temporary(whole);
+    frame.emit(site, new Arithmetic(end, NumericOperation.select(opAdd, domainUInt32, false), left, right, false));
+    const index = operand(frame, position);
+    const limit = operand(frame, end);
+    frame.emit(site, new Bound(index, limit, row.node, true));
+}
+
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
     if (call.operation.same(builtHas)) return has(frame, row, values);
     if (call.operation.same(builtLook)) return look(frame, row, call.type, values);
+    if (call.operation.same(builtInsert)) admit(frame, row, call, values);
     const run = argumentsOf(frame, call.count, values);
     if (run === null) return null;
     const scope = frame.scope();

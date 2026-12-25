@@ -1,17 +1,22 @@
-import { Filled, meetsShape } from "../signatures/shape-bounds.js";
+import { GivenConstructor, takesAll } from "../signatures/constructor-bounds.js";
+import { meetsShape } from "../signatures/shape-bounds.js";
 import { IdList } from "../base/id-list.js";
 import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
+import { requiredCount } from "../names/arguments.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
-import { permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
+import { appendRow, createList, type List } from "../platform/list.js";
+import { Filled, permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
 import { type CallableHeader, ClassHeader } from "../signatures/publication.js";
-import { Application, type Specialization } from "../signatures/specialize.js";
+import { Application, Specialization } from "../signatures/specialize.js";
+import type { Contract } from "../signatures/contracts.js";
+import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import { kindVoid } from "../types/domains.js";
+import { kindInterface, kindVoid } from "../types/domains.js";
 import { sized } from "../types/requirements.js";
 import { ClassType, ConstructorType, noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
@@ -37,6 +42,12 @@ export class Argument implements ImplicitlyCopyable {
         this.index = index;
     }
 
+    // A type constructor with the right number of arguments, if it accepts all that the parameter permits.
+    private fitting(context: mut<Context>, actual: TypeId, site: NodeId, reports: mut<Reports>): TypeId | null {
+        const given = new GivenConstructor(actual, new Variable(this.declaration, this.index, false));
+        return takesAll(context.bindings, context.headers, given, site, reports) ? actual : null;
+    }
+
     check(context: mut<Context>, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, this.index);
         const types = context.headers.types();
@@ -55,6 +66,7 @@ export class Argument implements ImplicitlyCopyable {
             reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, found));
             return null;
         }
+        if (arity !== 0) return this.fitting(context, actual, site, reports);
         if (!sameTypeId(domain, types.staticDomain(actual))) {
             reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
             return null;
@@ -86,20 +98,23 @@ export class WrittenArguments implements ImplicitlyCopyable {
         this.first = first;
     }
 
-    // Whether the declaration has a parameter for each argument. A call can leave out the last ones.
+    // Whether the declaration has a parameter for each argument. A call can leave out the last ones, and a class those with a default.
     admitted(context: Context, reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
         const expected = typeParameterCount(syntax, context.bindings.definition(this.declaration));
         const count = syntax.childCount(this.supplied) - this.first;
-        if (count === expected || (this.first === 0 && count < expected)) return true;
+        const least: uint32 = this.first === 0 ? 0 : requiredCount(syntax, context.bindings.definition(this.declaration));
+        if (count <= expected && count >= least) return true;
         const declared = syntax.span(context.bindings.nameNode(this.declaration));
-        reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, expected, count));
+        reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, count < least ? least : expected, count));
         return false;
     }
 
     private argument(context: mut<Context>, index: uint32, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, index);
-        const actual = writtenType(context, site, binder, domain, reports);
+        const constructor = context.headers.types().bounds.binderArity(this.declaration, index) === 0 ? null
+            : context.headers.constructorNamed(context.bindings, site);
+        const actual = constructor ?? writtenType(context, site, binder, domain, reports);
         if (actual === null) return null;
         return new Argument(this.declaration, index).check(context, actual, site, binder, reports);
     }
@@ -119,7 +134,9 @@ export class WrittenArguments implements ImplicitlyCopyable {
                 actuals.append(type);
             }
         }
-        return move(actuals);
+        if (this.first === 0) return move(actuals);
+        const site = context.bindings.syntax().span(this.supplied);
+        return context.headers.complete(this.declaration, actuals, reports, site) ? move(actuals) : null;
     }
 }
 
@@ -159,6 +176,17 @@ export function classNamed(context: Context, value: ValueBinding): NamedClass | 
     return new NamedClass(owner, header.type, false);
 }
 
+// An interface with type arguments in the bound of a type parameter.
+export class BoundPattern implements ImplicitlyCopyable {
+    readonly slot: uint32;
+    readonly pattern: TypeId;
+
+    constructor(slot: uint32, pattern: TypeId) {
+        this.slot = slot;
+        this.pattern = pattern;
+    }
+}
+
 // The name belongs to the declaration. The arguments and receiver belong to this use.
 export class Callee implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
@@ -182,7 +210,12 @@ export class Callee implements ImplicitlyCopyable {
         const id = this.declaration;
         const supplied = this.supplied;
         const count = typeParameterCount(context.bindings.syntax(), context.bindings.definition(id));
-        if (supplied === null && count === 0 && (this.owner === null || !context.headers.types().open(this.header.signature))) {
+        const owner = this.owner;
+        const types = context.headers.types();
+        // The contract of an external operation depends on the arguments of its class, also if its signature does not name them.
+        const applied = owner !== null && (types.open(this.header.signature)
+            || (this.header.external !== null && types.argumentCount(owner) !== 0));
+        if (supplied === null && count === 0 && !applied) {
             return new Selected(id, this.owner, noArguments, this.header, this.bound);
         }
         let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(id, supplied, 0).read(context, reports);
@@ -191,7 +224,7 @@ export class Callee implements ImplicitlyCopyable {
         for (let slot = written; slot < count; slot += 1) actuals.append(context.headers.editTypes().asked(id, slot));
         const projected = this.apply(context, node, actuals, null, reports);
         if (projected === null || written === count) return projected;
-        return new PartialCall(this, projected, written, receiver);
+        return new PartialCall(this, projected, written, receiver, false);
     }
 
     private bounds(context: mut<Context>, projection: Specialization, inferred: IdList<Node> | null,
@@ -208,9 +241,10 @@ export class Callee implements ImplicitlyCopyable {
                 : supplied === null ? null : syntax.child(supplied, i);
             if (node === null) throw new Error("Missing origin of a type argument");
             const site = syntax.span(node);
-            const missing = context.headers.missing(scope, enclosing, i, site, reports);
+            const filled = Filled.at(context.headers.types(), scope, enclosing, i);
+            const missing = context.headers.missing(filled, site, reports);
             if (reports.stopped()) return false;
-            if (!meetsShape(context.bindings, context.headers, new Filled(scope, enclosing, i), site, reports)) {
+            if (!meetsShape(context.bindings, context.headers, filled, site, reports)) {
                 if (reports.stopped()) return false;
                 const parameters = typeParameters(syntax, context.bindings.definition(scope.owner));
                 if (parameters === null) throw new Error("Missing type parameters");
@@ -225,11 +259,39 @@ export class Callee implements ImplicitlyCopyable {
         return true;
     }
 
+    private specialized(context: mut<Context>, actuals: TypeList, site: Span, reports: mut<Reports>): Specialization | null {
+        return new Application(this.declaration, this.bound === null ? this.owner : null).bind(context.headers, actuals, site, reports);
+    }
+
+    // The interfaces with type arguments among the bounds of this function, for the type arguments of a call.
+    bounded(context: mut<Context>, actuals: TypeList, site: Span, reports: mut<Reports>): List<BoundPattern> {
+        let found = createList<BoundPattern>();
+        const projection = this.specialized(context, actuals, site, reports);
+        if (projection === null) return move(found);
+        const head = this.bound;
+        const scope = head === null ? projection : new Specialization(context.headers.bound(head).environment, projection.callable);
+        for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
+            const parameter = context.headers.editTypes().parameter(this.declaration, slot);
+            for (let i: uint32 = 0; i < context.headers.claimCount(parameter); i += 1) {
+                const claim: Contract = context.headers.claim(parameter, i);
+                let items = new IdList<TypeRow>();
+                for (let at: uint32 = 0; at < claim.environment.count; at += 1) {
+                    const written = context.headers.types().substitutionArgument(claim.environment, at);
+                    const item = scope.project(context.headers, written, site, reports);
+                    if (item === null) return move(found);
+                    items.append(item);
+                }
+                const type = context.headers.editTypes().nominal(claim.environment.owner, items, kindInterface);
+                if (context.headers.types().open(type)) appendRow(found, new BoundPattern(slot, type));
+            }
+        }
+        return move(found);
+    }
+
     apply(context: mut<Context>, node: NodeId, actuals: TypeList, inferred: IdList<Node> | null,
         reports: mut<Reports>): Selected | null {
         const site = context.bindings.syntax().span(node);
-        const application = new Application(this.declaration, this.bound === null ? this.owner : null);
-        const projection = application.bind(context.headers, actuals, site, reports);
+        const projection = this.specialized(context, actuals, site, reports);
         if (projection === null || !this.bounds(context, projection, inferred, reports)) return null;
         const signature = projection.signature(context.bindings, context.headers, this.header, site, reports);
         if (signature === null) return null;
@@ -243,13 +305,26 @@ export class PartialCall implements ImplicitlyCopyable {
     readonly pattern: Selected;
     readonly written: uint32;
     readonly receiver: ExpressionId | null;
+    // Whether the claims of types can say type arguments.
+    readonly claims: boolean;
 
-    constructor(callee: Callee, pattern: Selected, written: uint32, receiver: ExpressionId | null) {
+    constructor(callee: Callee, pattern: Selected, written: uint32, receiver: ExpressionId | null, claims: boolean) {
+        this.claims = claims;
         this.callee = callee;
         this.pattern = pattern;
         this.written = written;
         this.receiver = receiver;
     }
+
+    // The interfaces with open arguments among the bounds.
+    bounds(context: mut<Context>, node: NodeId, reports: mut<Reports>): List<BoundPattern> {
+        let actuals = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.pattern.actuals.count; i += 1) actuals.append(context.headers.types().argument(this.pattern.actuals, i));
+        const site = context.bindings.syntax().span(node);
+        return this.callee.bounded(context, actuals, site, reports);
+    }
+
+    withClaims(): PartialCall { return new PartialCall(this.callee, this.pattern, this.written, this.receiver, true); }
 
     input(context: Context, position: uint32): TypeId {
         return context.headers.types().parameterType(this.pattern.header.signature, position);

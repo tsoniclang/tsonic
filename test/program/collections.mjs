@@ -95,8 +95,9 @@ export function checkCollections(check, accepted) {
     });
 
     test("a projected coalescing choice retains the selected member only", () => {
-        const prefix = "class P{a:int32;b:int32;constructor(){this.a=1;this.b=2;}}" +
-            "function take(n:int32,m:mut<int32>):void{} export function f(x:owned<P|null>,y:owned<P>):void{";
+        const prefix = "class N{v:int32;constructor(){this.v=1;}}" +
+            "class P{a:N;b:N;constructor(){this.a=new N();this.b=new N();}}" +
+            "function take(n:N,m:mut<N>):void{} export function f(x:owned<P|null>,y:owned<P>):void{";
         const both = "take((x??y).a,y.a);}";
         assert.deepEqual(codes(prefix + both), ["ACCESS03"]);
         assert.deepEqual(codes(prefix + "if(x===null)" + both), ["ACCESS03"]);
@@ -105,8 +106,8 @@ export function checkCollections(check, accepted) {
     });
 
     test("a read loan of the original union can come from either arm", () => {
-        const prefix = "function use(a:int32|null,b:mut<int32|null>):void{}" +
-            "export function f():void{let x:int32|null=1;let y:int32|null=2;let z:int32|null=3;";
+        const prefix = "class N{v:int32;constructor(){this.v=1;}}function use(a:N|null,b:mut<N|null>):void{}" +
+            "export function f():void{let x:N|null=new N();let y:N|null=new N();let z:N|null=new N();";
         for (const place of ["x", "y"]) {
             assert.deepEqual(codes(prefix + "use(x??y," + place + ");}"), ["ACCESS03"]);
         }

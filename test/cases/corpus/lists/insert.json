@@ -1,0 +1,186 @@
+{
+  "rules": [
+    {
+      "rule": "`a.insert(i, value)` gives the value the position `i`, which can be the count. The later elements move up.",
+      "cases": [
+        {
+          "name": "every-position",
+          "source": [
+            "export function run(i: uint32): string { let a: string[] = [\"a\", \"b\", \"c\"]; a.insert(i, \"x\"); return a.join(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": "xabc" }, { "call": "run", "with": [1], "gives": "axbc" }, { "call": "run", "with": [2], "gives": "abxc" }, { "call": "run", "with": [3], "gives": "abcx" }, { "call": "run", "with": [4], "throws": "The index is out of range" }]
+        },
+        {
+          "name": "into-an-empty-list",
+          "source": [
+            "export function run(): uint32 { let a: uint8[] = []; a.insert(0, 7); a.insert(0, 5); a.insert(1, 6); return a.count * 1000 + uint32(a[0]) * 100 + uint32(a[1]) * 10 + uint32(a[2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3567 }]
+        },
+        {
+          "name": "the-inputs-can-read-the-list",
+          "source": [
+            "export function run(): int32 { let a: int32[] = [1, 2]; a.insert(a.count - 1, a[0] + 6); return a[0] * 100 + a[1] * 10 + a[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 172 }]
+        },
+        {
+          "name": "an-owner",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { let l: A[] = []; const b = new A(2); l.add(new A(1)); l.insert(0, move(b)); return l[0].n * 10 + l[1].n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 21 }]
+        },
+        {
+          "name": "a-union-and-null",
+          "source": [
+            "export function run(): int32 { let l: (int32 | null)[] = [1]; l.insert(0, null); l.insert(1, 5); return (l[0] ?? 9) * 100 + (l[1] ?? 9) * 10 + (l[2] ?? 9); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 951 }]
+        },
+        {
+          "name": "in-a-field-and-behind-an-input",
+          "source": [
+            "class Box { items: int32[]; constructor() { this.items = [3]; } first(this: mut<Box>, n: int32): void { this.items.insert(0, n); } }",
+            "function put(l: mut<int32[]>, n: int32): void { l.insert(1, n); }",
+            "export function run(): int32 { let b = new Box(); b.first(1); put(b.items, 2); return b.items[0] * 100 + b.items[1] * 10 + b.items[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "a-failure-is-caught-and-nothing-has-moved",
+          "source": [
+            "export function run(): string { let a: string[] = [\"a\"]; try { a.insert(2, \"x\"); } catch { a.add(\"y\"); } return a.join(\"\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "ay" }]
+        },
+        {
+          "name": "the-value-is-released-if-it-fails",
+          "source": [
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "export function run(i: uint32): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let failed: int32 = 0; try { let l: R[] = [new R(log, 1)]; l.insert(i, new R(log, 2)); } catch { failed = 100; } return log.value.load() + failed; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 12 }, { "call": "run", "with": [1], "gives": 21 }, { "call": "run", "with": [2], "gives": 121 }]
+        },
+        {
+          "name": "a-list-of-any-type",
+          "source": [
+            "function front<T extends Copyable>(l: mut<T[]>, x: T): void { l.insert(0, copy(x)); }",
+            "export function run(): string { let l: string[] = [\"b\"]; front(l, \"a\"); let m: int32[] = [2]; front(m, 1); return `${l[0]}${l[1]}${m[0]}${m[1]}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "ab12" }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "function f(): int32 { let a: int32[] = [1, 3]; a.insert(1, 2); return a[1]; }",
+            "const n: int32 = f();",
+            "export function run(): int32 { return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "It has the rules of a method that changes the list and takes the value.",
+      "cases": [
+        {
+          "name": "a-list-that-cannot-change",
+          "source": [
+            "export function run(a: int32[]): void { a.insert(0, 1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "a", "start": 40, "end": 41, "related": [] }]
+        },
+        {
+          "name": "an-input-that-changes-the-list",
+          "source": [
+            "export function run(): void { let a: int32[] = [1]; a.insert(0, a.pop() ?? 0); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "a", "start": 64, "end": 65, "related": [{ "at": "a", "start": 52, "end": 53 }] }]
+        },
+        {
+          "name": "a-value-that-is-not-given",
+          "source": [
+            "class A {}",
+            "export function run(): void { let l: A[] = []; const a = new A(); l.insert(0, a); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY04", "at": "a", "start": 89, "end": 90, "related": [{ "at": "a", "start": 64, "end": 65 }] }]
+        },
+        {
+          "name": "one-input",
+          "source": [
+            "export function run(): void { let l: int32[] = []; l.insert(0); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "l.insert(0)", "start": 51, "end": 62, "related": [{ "at": "l.insert", "start": 51, "end": 59 }] }]
+        },
+        {
+          "name": "another-type",
+          "source": [
+            "export function run(): void { let l: int32[] = []; l.insert(0, \"a\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 63, "end": 66, "related": [] }]
+        },
+        {
+          "name": "a-negative-position",
+          "source": [
+            "export function run(): void { let l: int32[] = []; l.insert(-1, 1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "-1", "start": 60, "end": 62, "related": [] }]
+        },
+        {
+          "name": "a-fixed-array",
+          "source": [
+            "export function run(): void { let l = [1, 2]; l.insert(0, 1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "insert", "start": 48, "end": 54, "related": [] }]
+        },
+        {
+          "name": "a-loan-of-an-element",
+          "source": [
+            "function see(s: string): void {}",
+            "export function run(): void { let l: string[] = [\"a\"]; const f: borrow<string> = l[0]; l.insert(0, \"b\"); see(f); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "f", "start": 142, "end": 143, "related": [{ "at": "const f: borrow<string> = l[0];", "start": 88, "end": 119 }] }]
+        },
+        {
+          "name": "a-loan-that-ends-too-early",
+          "source": [
+            "class View { s: borrow<string, s>; constructor(s: string) { this.s = s; } }",
+            "export function run(): void { let l: View[] = []; { const t: string = `a${1}`; l.insert(0, new View(t)); } const n = l.count; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "l", "start": 193, "end": 194, "related": [{ "at": "let l: View[] = [];", "start": 106, "end": 125 }] }]
+        }
+      ]
+    }
+  ]
+}

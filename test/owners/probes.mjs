@@ -75,7 +75,7 @@ export async function probes() {
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
         "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location",
-        "ConstantAnswer", "ownerOf", "Scalar",
+        "ConstantAnswer", "Scalar",
     ]);
     for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");

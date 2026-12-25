@@ -50,17 +50,15 @@ export async function check(api, {spec, files}, options = {}) {
     }
     for (const {path,bytes,external} of files) add(host, path, bytes, external);
     let target = null;
-    if (!options.standalone) {
-        function map(name, path) {
-            mappings.push(api.mapModule(instance, name, api.moduleKey(host, path)));
-        }
-        function unit(path, bytes, external) {
-            if (path === options.target) target = roots.length;
-            add(instance, path, bytes, external);
-        }
-        if (options.extend) await options.extend(unit, map);
-        if (options.target && target === null) throw Error("Missing target root " + options.target);
+    function map(name, path) {
+        mappings.push(api.mapModule(instance, name, api.moduleKey(host, path)));
     }
+    function unit(path, bytes, external) {
+        if (path === options.target) target = roots.length;
+        add(instance, path, bytes, external);
+    }
+    if (options.extend) await options.extend(unit, map);
+    if (options.target && target === null) throw Error("Missing target root " + options.target);
     const limits = api.projectLimits(4096, 67108864, 4000000, 10000, 512, 500000000, 100000, 10000000, 256, 33554432);
     const result = api.checkSource(api.library(roots, inputs, mappings, limits, false));
     const hostRoot = spec.roots.indexOf("index.ts");

@@ -1,13 +1,15 @@
 import { Child, Siblings } from "./children.js";
 import { bindingNameRole } from "./leaves.js";
 import { arrowParameterRole } from "./declaration-roles.js";
-import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operation-roles.js";
+import { UnaryOperator, unaryGroupedExpression, BinaryOperator, binaryPower } from "./operation-roles.js";
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
+import { Spread } from "./expression.js";
 import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenTemplate } from "./terminals.js";
+    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenSpread,
+    tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -18,7 +20,7 @@ import { TextLiteral } from "./production.js";
 import { patternLiteral } from "./pattern.js";
 import type { Scanner, TemplatePiece } from "./scan.js";
 import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openField, openIndex,
-    openRecord, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority } from "./precedence.js";
+    openRecord, openSpread, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority, signedPower } from "./precedence.js";
 import { arrowInputs, callAngles, construction, InputsAt, operand } from "./operands.js";
 import { fieldName } from "./records.js";
 import type { ReadExpression } from "./destructuring.js";
@@ -72,9 +74,15 @@ function listEnd(form: Operation): Terminal | null {
     return is<CallHead>(form) || matches(form, openConstruct) ? tokenRParen : null;
 }
 
+// Whether this ends the value of a field or `...list`.
+function endsPart(top: Operation, token: Terminal): boolean {
+    if (matches(top, openSpread)) return token.same(tokenComma) || token.same(tokenRParen) || token.same(tokenRBracket) || token.same(tokenRBrace);
+    return matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
+}
+
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
     if (priority(top) === 0) return false;
-    if (infix !== null && priority(top) < priority(infix)) return false;
+    if (infix !== null && (priority(top) < priority(infix) || (infix.same(binaryPower) && is<BinaryOperator>(top) && top.same(binaryPower)))) return false;
     return !token.same(tokenQuestion) || (!matches(top, openConditional) && !is<ArrowHead>(top));
 }
 
@@ -191,6 +199,13 @@ class ExpressionParser {
             appendRow<Pending>(this.frames.rows, new Operator(openArray, first, start, false));
             return this.next();
         }
+        if (this.scanner.kind().same(tokenSpread) && open !== null && listEnd(open) !== null) {
+            if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+            const first = this.events.count();
+            const start = this.scanner.start();
+            appendRow<Pending>(this.frames.rows, new Operator(openSpread, first, start, false));
+            return this.next();
+        }
         if (this.scanner.kind().same(tokenLBrace)) return this.record();
         if (this.scanner.kind().same(tokenTemplate)) return this.template();
         if (this.scanner.kind().same(tokenSlash) || this.scanner.kind().same(tokenSlashAssign)) return this.pattern();
@@ -219,10 +234,17 @@ class ExpressionParser {
         return this.next() && this.field();
     }
 
-    // The scanner stands at a field.
+    // The scanner stands at a field, or at `...` with a value whose fields go here.
     private field(this: mut<ExpressionParser>): boolean {
         const first = this.events.count();
         const start = this.scanner.start();
+        if (this.scanner.kind().same(tokenSpread)) {
+            const depth = this.depth();
+            if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+            appendRow<Pending>(this.frames.rows, new Operator(openSpread, first, start, false));
+            this.needOperand = true;
+            return this.next();
+        }
         const complete = fieldName(this.scanner, this.events, this.reports);
         if (complete === null) return false;
         if (!complete) appendRow<Pending>(this.frames.rows, new Operator(openField, first, start, false));
@@ -347,8 +369,10 @@ class ExpressionParser {
             const frame = this.open();
             if (frame !== null) {
                 const top = frame.form;
-                if (infix !== null && mixedCoalescing(top, infix)) return unsupported(this.scanner, this.reports, "Expression");
+                if (infix !== null && (mixedCoalescing(top, infix) || signedPower(top, infix))) return unsupported(this.scanner, this.reports, "Expression");
                 if (listEnd(top) !== null && token.same(tokenComma)) {
+                    const spread = !matches(top, openArray) && is<Spread>(this.events.at(end - 1).data);
+                    if (spread) return failure(this.scanner, this.reports, "RParen", "Arguments");
                     if (!this.next()) return false;
                     blockEnd = false;
                     this.needOperand = true;
@@ -359,8 +383,7 @@ class ExpressionParser {
                     blockEnd = false;
                     continue;
                 }
-                const field = matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
-                if (field || (blockEnd ? priority(top) > 0 : reduces(top, infix, token))) {
+                if (endsPart(top, token) || (blockEnd ? priority(top) > 0 : reduces(top, infix, token))) {
                     popRow(this.frames.rows);
                     const finish = this.events.lastEnd();
                     const data = expression(top, new Children(this.events, frame.first));

@@ -3,7 +3,7 @@
 An `async` function returns a `Task`. `await` waits for its result.
 
 ```ts run finished(example) = 22
-async function half(n: owned<int32>): Task<int32> {
+async function half(n: int32): Task<int32> {
     return n / 2;
 }
 
@@ -15,7 +15,7 @@ export async function example(): Task<int32> {
 
 `Task<T>` is not a JavaScript promise.
 
-- A call runs the function up to the first `await`. The rest runs later.
+- A call runs the function up to the first `await`. The rest runs when the task there has ended. Whether other tasks run before it depends on the target, so do not rely on their order.
 - A task has one owner, and its result is taken once. `await` uses the task up.
 - An error in the function appears at the `await`.
 - A task that is dropped is stopped. Its variables are cleaned up and its `finally` blocks run.
@@ -23,7 +23,7 @@ export async function example(): Task<int32> {
 To wait for a task that has a name, move it.
 
 ```ts run finished(example) = 3
-async function get(n: owned<int32>): Task<int32> { return n; }
+async function get(n: int32): Task<int32> { return n; }
 
 export async function example(): Task<int32> {
     const first = get(1);
@@ -37,7 +37,7 @@ export async function example(): Task<int32> {
 The `main` of a program can return a `Task<void>`.
 
 ```ts compiles
-async function twice(n: owned<int32>): Task<int32> { return n * 2; }
+async function twice(n: int32): Task<int32> { return n * 2; }
 
 export async function main(): Task<void> {
     const result = await twice(21);
@@ -45,8 +45,9 @@ export async function main(): Task<void> {
 }
 ```
 
-- The program calls `main` once and ends when its task has ended.
-- An error that `main` throws ends the program, before an `await` and after it.
+- The program calls `main` once and waits until its task has ended. Then no task of the program is left.
+- Whether a library keeps the program alive after that, for example with an open server, depends on the platform. On Node it does, and on other platforms the program ends. Wait in `main` for what has to go on.
+- An error that `main` throws ends the program, before an `await` and after it. The program writes `Error: ` with the text to the error output, and its exit code is 1.
 - No other result is possible, for example `Task<int32>`.
 
 `numbers.add(await move(first))` is refused with `SUSPEND03`, because the call has the list for changing before the wait begins. Put the result into a `const` first: `const result = await move(first); numbers.add(result);`.
@@ -92,12 +93,12 @@ export async function example(pixel: Pixel): Task<int32> {
 }
 ```
 
-Or let the function own the value, with `owned<Pixel>`. A `string` is borrowed like an object, so a text that is used after an `await` needs `owned<string>`.
+Or let the function own the value, with `owned<Pixel>`. A parameter whose type is [copied implicitly](copying.md#implicit-copies), such as a number or a text, needs nothing: the function has its own copy.
 
 ```ts run finished(example) = "Hello, Ada"
 async function wait(): Task<void> {}
 
-async function greet(name: owned<string>): Task<string> {
+async function greet(name: string): Task<string> {
     await wait();
     return `Hello, ${name}`;
 }
@@ -107,20 +108,35 @@ export async function example(): Task<string> {
 }
 ```
 
-A loop over a list borrows the list, so its body cannot use `await`. Count with an index.
+A loop can wait if the function owns the source: a local value, an input that is `owned<T>`, or the result of a call. The items stay borrowed from round to round, also after an `await`.
 
 ```ts run finished(example) = 3
-async function send(name: owned<string>): Task<uint32> { return name.byteCount; }
+async function send(name: string): Task<uint32> { return name.byteCount; }
 
 export async function example(): Task<uint32> {
     const names: string[] = ["a", "bc"];
     let sum: uint32 = 0;
-    for (let i: uint32 = 0; i < names.count; i += 1) {
-        const sent = await send(names[i]);
+    for (const name of names) {
+        const sent = await send(name);
         sum += sent;
     }
     return sum;
 }
+```
+
+If the caller has lent the source, the loop cannot wait. Take the source as `owned<T>`.
+
+```ts fails SUSPEND03
+async function send(name: string): Task<uint32> { return name.byteCount; }
+
+export async function all(names: string[]): Task<void> {
+    for (const name of names) await send(name);
+}
+```
+
+```errors
+for (const name of names) await send(name);
+                          ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Only a loop over a value that this function owns can wait. Take the source as owned<T>.
 ```
 
 If the values are objects that the other function has to own, [take them out](lists.md#taking-the-values-out) with `pop`.
@@ -224,7 +240,7 @@ export async function example(): Task<int32> {
 - Each round of the loop waits. So nothing borrowed can be used after it, as after an `await`.
 - After a `break`, a `return` or a `throw` in the loop, the sequence is closed and its cleanup runs.
 - `yield*` in such a function takes a `Sequence` or an `AsyncSequence`.
-- `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. For a list with an `await` in the body, [count with an index](#borrows-end-before-await).
+- `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. `for` over a list that the function owns [can wait too](#borrows-end-before-await).
 
 ## Restrictions
 

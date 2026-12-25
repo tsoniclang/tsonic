@@ -214,6 +214,20 @@ export class Frame {
 
     loop(): LoopId | null { return rowAt(this.blocks, rowCount(this.blocks) - 1).loop; }
 
+    // The loop around this number of loops.
+    loopBehind(passed: uint32): LoopId | null {
+        let current = this.loop();
+        let left = passed;
+        for (let i = rowCount(this.blocks); i > 0 && left !== 0; i -= 1) {
+            const outer = rowAt(this.blocks, i - 1).loop;
+            if (outer === null || current === null) return null;
+            if (outer.same(current)) continue;
+            current = outer;
+            left -= 1;
+        }
+        return left === 0 ? current : null;
+    }
+
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
         if (this.locals.count() + this.outer !== id.position) throw new Error("Unexpected order of local declarations");
         const inner = this.scope();
@@ -229,6 +243,9 @@ export class Frame {
         const inputs = this.builder.inputCount();
         return this.locals.at(local.position < inputs ? local.position : local.position - this.outer);
     }
+
+    // From here on the name means this slot, and not the input.
+    replace(this: mut<Frame>, input: LocalId, slot: SlotId): void { this.locals.replace(input.position, slot); }
 
     // The names of the pattern belong to the scope that is open now. Everything else ends with the pattern.
     beginPattern(this: mut<Frame>): void {

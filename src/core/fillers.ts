@@ -73,15 +73,34 @@ export class Fillers {
     }
 
     // The only operation that fills the slot. Null for an input, a capture and a slot that was lent for change: others fill it too.
-    only(slot: SlotId): Operation | null {
+    source(slot: SlotId): Id<OperationRow> | null {
         const source = this.sources.at(slot.position);
-        return source === 0 || source === several ? null : this.rows.operations.at(new Id<OperationRow>(source - 1)).operation;
+        return source === 0 || source === several ? null : new Id<OperationRow>(source - 1);
+    }
+
+    only(slot: SlotId): Operation | null {
+        const source = this.source(slot);
+        return source === null ? null : this.rows.operations.at(source).operation;
     }
 
     // The loan in the temporary, if only this `Borrow` fills it.
     loan(slot: SlotId): Borrow | null {
         const operation = isTemporary(this.rows.slots.at(slot)) ? this.only(slot) : null;
         return is<Borrow>(operation) ? operation : null;
+    }
+
+    // The only loan that ever comes into the slot, also if a temporary has brought it there. Null if there is none, or if it is
+    // not known.
+    lent(slot: SlotId): Borrow | null {
+        let at = slot;
+        for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
+            const operation = this.only(at);
+            if (is<Borrow>(operation)) return operation;
+            const value = is<Write>(operation) ? operation.value : null;
+            if (!is<Id<Slot>>(value) || !isTemporary(this.rows.slots.at(value))) return null;
+            at = value;
+        }
+        return null;
     }
 
     // Whether the temporary only gets a loan for change that a `Borrow` makes. This loan waits for the operation that uses it.

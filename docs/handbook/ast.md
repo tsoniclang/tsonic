@@ -128,7 +128,7 @@ return kind(ast<int32>());
 
 ## Classes
 
-A class shows its public fields. `construction` says how it can be built again from them: `inputs` has the inputs of the constructor in their order, and `missing` has the public fields for which there is no input. An input belongs to the field with the same name and type. What the constructor does with it is not looked at. `construction` is `null` if the constructor is private, if an input has no such field, or if an input is `mut`.
+A class shows its public fields. `construction` says how it can be built again from them: `inputs` has the inputs of the constructor in their order, and `missing` has the public fields for which there is no input. `rest` says that an input takes [any number of arguments](functions.md#any-number-of-arguments), so a text for `code` writes `...` before its value. An input belongs to the field with the same name and type. What the constructor does with it is not looked at. `construction` is `null` if the constructor is private, if an input has no such field, or if an input is `mut`.
 
 `hidden` says that there are private fields. It does not say how many or what they are called. `drop` and `finish` say that the class has a [cleanup](cleanup.md) method or one that [has to be called](finish.md).
 

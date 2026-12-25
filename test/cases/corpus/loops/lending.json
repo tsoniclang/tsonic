@@ -132,7 +132,7 @@
       ]
     },
     {
-      "rule": "Nothing lent lives across a wait",
+      "rule": "Nothing lent lives across a wait, except in a loop over a value that the function owns",
       "cases": [
         {
           "name": "waiting-inside",
@@ -141,9 +141,7 @@
             "export async function run(items: owned<int32[]>): Task<void> { for (const item of items) await pause(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "await pause()", "start": 127, "end": 140, "related": [{ "at": "items", "start": 120, "end": 125 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "waiting-with-an-index",
@@ -158,9 +156,7 @@
           "name": "waiting-and-leaving",
           "source": "export async function run(items: owned<int32[]>, task: owned<Task<void>>): Task<void> { for (const item of items) { await move(task); break; } }",
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "await move(task)", "start": 116, "end": 132, "related": [{ "at": "items", "start": 107, "end": 112 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "waiting-after-the-loop",
@@ -173,20 +169,16 @@
           "source": [
             "class Name { text: string; constructor(text: string) { this.text = text; } }",
             "async function pause(): Task<void> {}",
-            "export async function run(names: owned<Name[]>): Task<uint32> { let count: uint32 = 0; for (const name of names) { await pause(); if (name.text === \"a\") count = 1; } return count; }"
+            "export async function run(names: owned<Name[]>): Task<uint32> { let count: uint32 = 0; for (const name of names.slice(1)) { await pause(); if (name.text === \"a\") count = 1; } return count; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "await pause()", "start": 230, "end": 243, "related": [{ "at": "names", "start": 221, "end": 226 }] }
-          ]
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 239, "end": 252, "related": [{ "at": "names.slice(1)", "start": 221, "end": 235 }] }]
         },
         {
           "name": "a-yield-inside",
           "source": "export function* run(items: owned<int32[]>): Sequence<int32> { for (const item of items) yield item; }",
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "yield item;", "start": 89, "end": 100, "related": [{ "at": "items", "start": 82, "end": 87 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "a-yield-with-an-index",

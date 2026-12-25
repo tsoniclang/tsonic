@@ -1,19 +1,22 @@
 import { shiftLimit } from "./bounds.js";
+import { issueBODY03 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, type mut } from "../platform/core.js";
 import { type BinaryOperator, binaryAdd, binarySubtract, binaryMultiply, binaryDivide, binaryRemainder,
-    binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual,
+    binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryShiftRightUnsigned, binaryPower, binaryLess, binaryLessEqual,
     binaryGreater, binaryGreaterEqual, type UnaryOperator, unaryPlus, unaryMinus, unaryComplement } from "../syntax/operation-roles.js";
 import { comparison, integerOnly, type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement,
     opDivide, opGreater, opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPositive, opRemainder,
-    opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
+    opPower, opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "../syntax/operators.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Kind, kindNever, kindUInt32, numeric } from "../types/domains.js";
 import { arithmeticFails } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
 import { OpenOperation, type SelectedOperation } from "../types/open-numbers.js";
-import { NumericOperation, policy, type Relation, relationGreater, relationGreaterEqual, relationLess,
+import { NumericOperation, type Relation, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "../types/operators.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Context, Expectation } from "./context.js";
@@ -21,17 +24,21 @@ import type { TypedRows } from "./body.js";
 import type { ExpressionId, TypedExpression } from "./expressions.js";
 import { operandMismatch, term } from "./findings.js";
 
+const mixedPower = "The exponent is a uint32 for an integer and a float for a float. Name only one of the two kinds in the bound.";
+
 export function binaryOperator(operator: BinaryOperator): NumericOperator | null {
     if (operator.same(binaryAdd)) return opAdd;
     if (operator.same(binarySubtract)) return opSubtract;
     if (operator.same(binaryMultiply)) return opMultiply;
     if (operator.same(binaryDivide)) return opDivide;
     if (operator.same(binaryRemainder)) return opRemainder;
+    if (operator.same(binaryPower)) return opPower;
     if (operator.same(binaryBitAnd)) return opBitAnd;
     if (operator.same(binaryBitOr)) return opBitOr;
     if (operator.same(binaryBitXor)) return opBitXor;
     if (operator.same(binaryShiftLeft)) return opShiftLeft;
     if (operator.same(binaryShiftRight)) return opShiftRight;
+    if (operator.same(binaryShiftRightUnsigned)) return opShiftRightUnsigned;
     if (operator.same(binaryLess)) return opLess;
     if (operator.same(binaryLessEqual)) return opLessEqual;
     if (operator.same(binaryGreater)) return opGreater;
@@ -52,6 +59,14 @@ export function orderedRelation(operator: NumericOperator): Relation | null {
     if (operator.same(opGreater)) return relationGreater;
     if (operator.same(opGreaterEqual)) return relationGreaterEqual;
     return null;
+}
+
+// What stands behind the operator: a count for a shift and for the power of an integer, otherwise a value of the same type.
+export function secondType(types: Types, operator: NumericOperator, first: TypeId): TypeId {
+    if (shift(operator)) return types.existingPrimitive(kindUInt32);
+    if (!operator.same(opPower)) return first;
+    const set = types.numbers(first);
+    return set !== null && set.first(false) !== null ? first : types.existingPrimitive(kindUInt32);
 }
 
 export class ArithmeticRequest implements ImplicitlyCopyable {
@@ -90,7 +105,7 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
     const operator = request.operator;
     let type = left.type;
     if (first.same(kindNever)) {
-        if (right !== null && !shift(operator)) type = right.type;
+        if (right !== null && !shift(operator) && !operator.same(opPower)) type = right.type;
         const expected = request.expected;
         if (types.numbers(type) === null && expected !== null && !comparison(operator)) type = expected;
     }
@@ -102,8 +117,14 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
         reports.report(operandMismatch(context, syntax.child(request.node, 0), actual, expected, null));
         return null;
     }
+    // The exponent of an integer is a count and that of a float is a float, so the bound has to be one or the other.
+    if (operator.same(opPower) && set.first(false) !== null && set.first(true) !== null) {
+        const site = syntax.span(syntax.child(request.node, 0));
+        reports.report(Finding.advised(new Advice(issueBODY03.diagnostic, "Integer", term(context, type), mixedPower), site, null));
+        return null;
+    }
     if (right !== null && !types.kind(right.type).same(kindNever)) {
-        const required = shift(operator) ? types.existingPrimitive(kindUInt32) : type;
+        const required = secondType(types, operator, type);
         if (!right.type.same(required)) {
             const firstSite = syntax.child(request.node, 0);
             reports.report(operandMismatch(context, syntax.child(request.node, 1), right.type, term(context, required), firstSite));
@@ -112,5 +133,5 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
     }
     const domain = numeric(types.kind(type));
     if (domain === null) return new OpenOperation(operator, type, request.checked);
-    return new NumericOperation(operator, domain, policy(operator, domain, request.checked));
+    return NumericOperation.select(operator, domain, request.checked);
 }

@@ -14,6 +14,8 @@ State: built for JavaScript.
 
 There is no standard library of our own beside these. **Reasons:** Tsonic is a language of its own and does not have to be compatible with JavaScript. The basic types belong to the language, because every program needs them and a wrapper in a library would have to be written for each platform. For files, processes and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
 
+For all other libraries, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
+
 ## 2. `node:` and `js:`
 
 | Name | For JavaScript | For .NET, Mojo and Rust, later |
@@ -23,9 +25,8 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 
 - **Each of them is an ordinary library**, also for JavaScript. It is installed, it has the `name` `node:` or `js:` in its `tsonic.json`, and it is found by step 2 of part 13, section 6. The compiler and the targets do not know them. Anybody can publish a library with one of these names, and a project installs that one instead.
 - **Reason for a library on JavaScript too**: if `node:fs` were Node itself on JavaScript and a library elsewhere, a program could use what the other platforms do not have, and nobody would notice before the first build for them.
-- **All libraries with one name offer the same**: the same modules, exports, types and rules. The list is the form of the library for JavaScript. One set of tests runs with each of them, and for `node:` also with Node itself. A function that one platform cannot have is in none of them.
-- **Without the library**, `node:fs` on JavaScript is not covered by an installed package, so it goes to the target, and there it is Node's own module with everything that Node has. That is right for a program that is made for JavaScript only. A program for several platforms installs the library.
-- The library for JavaScript reaches Node through `"fs"`, `"path"` and so on. These names are not covered by `node:`.
+- **All libraries with one name offer the same**: the same modules, exports, types, rules and results. A result is that of JavaScript or Node, also where the platform has an operation of its own with another one: `Math.round(2.5)` is 3 and `Math.round(-2.5)` is -2 on every target, although `Math.Round` of .NET gives 2 for the first. **Reason:** who imports `js:` or `node:` asks for these functions. This holds for what the functions give and not for the language around them: values, memory, tasks, threads and errors are those of the target. When a program ends is no result of a function ([part 15](15-iteration-and-async.md#a-main-that-waits)). The list is the form of the library for JavaScript. One set of tests runs with each of them, and for `node:` also with Node itself. A function that one platform cannot have is in none of them.
+- **`node:fs` is never Node's own module.** If no installed library covers it, that is LINK07 on every target, with the library to install. On JavaScript, the target reads `"fs"` as the module of Node. The library uses these names, and so can every program that is made for JavaScript only. What Node has only with the prefix, such as `node:sqlite`, `node:test` and `node:sea`, is reached through a native file, or through the library if it has the module.
 - Each library is for one platform and has a repository of its own (part 13, P6).
 
 **What Node's own types allow** (`@types/node` 25.9.1). `node:path` fits completely. The common functions of the other four fit with the general forms of part 14, section 7: several signatures, a fixed list of values, options as a class, values that a module exports.
@@ -34,7 +35,7 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 
 | Name | Contents |
 | --- | --- |
-| `Math` | the functions for `float64`, with a fixed number of inputs. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
+| `Math` | the functions for `float64`. `min`, `max` and `hypot` take any number of values. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
 | `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone, or a date alone, which means UTC. A date that does not exist gives `null`. |
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |

@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "rule": ">>> fills with zeros in the width of the type",
+      "cases": [
+        {"name":"int32","library":true,"source":"export function run(): int32 { const m: int32 = -1; return m >>> 28; }","accepted":["run"],"calls":[{"call":"run","gives":15}]},
+        {"name":"count-0","library":true,"source":"export function run(): int32 { const m: int32 = -5; return m >>> 0; }","accepted":["run"],"calls":[{"call":"run","gives":-5}]},
+        {"name":"int8","library":true,"source":"export function run(): int8 { let m: int8 = -128; m >>>= 7; return m; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"int16","library":true,"source":"export function run(): int16 { const m: int16 = -2; return m >>> 1; }","accepted":["run"],"calls":[{"call":"run","gives":32767}]},
+        {"name":"unsigned","library":true,"source":"export function run(): uint8 { const m: uint8 = 200; return m >>> 3; }","accepted":["run"],"calls":[{"call":"run","gives":25}]},
+        {"name":"type-parameter","library":true,"source":["function s<T extends int32 | uint8>(x: T): T { return x >>> 7; }","export function run(): int32 { return s<int32>(-1) + int32(s<uint8>(255)); }"],"accepted":["run"],"calls":[{"call":"run","gives":33554432}]},
+        {"name":"strength","library":true,"source":"export function run(): int32 { const m: int32 = -1; return m >>> 30 + 1; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"count","library":true,"source":"export function run(): int32 { const m: int32 = 1; return m >>> 32; }","refused":[{"code":"NUM04","at":"32","start":64,"end":66,"related":[{"at":"m","start":58,"end":59}]}]},
+        {"name":"float","library":true,"source":"export function run(): int32 { const m: float64 = 1; const n = m >>> 1; return 1; }","refused":[{"code":"BODY03","at":"m","start":63,"end":64}]},
+        {"name":"closing-brackets","library":true,"source":"export function run(): int32 { const m: Map<string, Map<string, Map<string, int32>>> = new Map<string, Map<string, Map<string, int32>>>(); return int32(m.count); }","accepted":["run"],"calls":[{"call":"run","gives":0}]}
+      ]
+    }
+  ]
+}

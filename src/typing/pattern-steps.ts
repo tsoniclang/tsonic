@@ -25,6 +25,7 @@ import { holds, leaves } from "./releases.js";
 import { checkExpression } from "./spine.js";
 import { type Action, Declaration, Evaluation, installed, type TypedStatement } from "./statements.js";
 import { Grant, lasting } from "./transfers.js";
+import { spreads } from "./spread.js";
 
 export function partsAt(context: Context, pattern: NodeId): Parts {
     const data = context.bindings.syntax().production(pattern);
@@ -145,7 +146,7 @@ export class Steps {
         const list = ungroup(syntax, source);
         const literal = syntax.production(list);
         const data = partsAt(context, pattern);
-        if (!is<ArrayLiteral>(literal) || data.named) return false;
+        if (!is<ArrayLiteral>(literal) || data.named || spreads(syntax, list, literal)) return false;
         for (let position: uint32 = 0; position < data.items.count; position += 1) {
             const item = syntax.production(itemAt(context, pattern, position));
             if (is<RestPart>(item) || (is<Part>(item) && item.other !== null)) return false;

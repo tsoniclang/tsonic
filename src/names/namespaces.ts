@@ -91,6 +91,12 @@ export class BehindModule {
         return found === null || is<MissingMember>(found) ? null : found.type;
     }
 
+    // What stands before a further point: `n.Math` in `n.Math.PI`. Nothing is reported.
+    passed(space: NamespaceValue, name: string): ValueBinding | null {
+        const found = space.typeOnly ? null : this.links.member(this.syntax, this.heads, space.module, name);
+        return found === null || is<MissingMember>(found) ? null : found.value;
+    }
+
     // `Grid<n.size>`: a constant behind a module.
     constant(site: NodeId, written: PointedName): ConstantValue | null {
         const space = namespaceNamed(this.syntax, this.links, this.heads, site, written.space);

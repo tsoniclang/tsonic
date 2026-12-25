@@ -48,6 +48,6 @@ export function filled(builder: mut<Builder>, type: uint32): uint32 {
 export function moduleConstant(builder: mut<Builder>, name: string, type: uint32, value: uint32): uint32 {
     const position = builder.rows.moduleConstants.count();
     const named = definition(builder, name);
-    builder.rows.moduleConstants.append(new ModuleConstant(named, typeAt(type), new Id<Constant>(value)));
+    builder.rows.moduleConstants.append(new ModuleConstant(named, null, typeAt(type), new Id<Constant>(value)));
     return position;
 }

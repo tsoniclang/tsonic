@@ -3,7 +3,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { issueSWITCH01, issueSWITCH02, issueSWITCH04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { declaredText } from "../signatures/declared-text.js";
 import type { Span } from "../source/span.js";
@@ -17,13 +17,19 @@ import { includes, partition } from "../types/patterns.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, ShortCircuit, Tested } from "./expressions.js";
+import { closeScope } from "./exits.js";
+import { invalidOperand } from "./findings.js";
+import { type ExpressionId, Faulty, Read, ShortCircuit, Tested, type TypedExpression } from "./expressions.js";
 import { type Exits, exits } from "./narrowing.js";
 import { Request } from "./operands.js";
+import { constantNames, Steps } from "./pattern-steps.js";
 import { absenceTest, Pattern } from "./patterns.js";
 import { hasMember } from "./shared-fields.js";
 import { checkExpression } from "./spine.js";
 import { Branch, Evaluation, type Sequence, type StatementId, type TypedStatement } from "./statements.js";
+import { CaseValues, comparable, held, onlyValues, ValueCase } from "./value-cases.js";
+
+const notANumber = "Nothing is equal to NaN.";
 
 // A case that has taken members.
 class Taken {
@@ -54,42 +60,67 @@ export class Cases {
     private readonly value: NodeId;
     private readonly subject: ExpressionId;
     private readonly site: Span;
-    // Whether control gets to the `switch`, and whether a member is left for the next case.
-    private readonly entered: boolean;
+    // The declaration of a local without a name that has the value, if the operand is no place.
+    private readonly keeping: Steps | null;
+    // Whether control gets to the next case, and whether a member is left for it. An operand with a known value ends the first.
+    private reached: boolean;
     private left: boolean;
     private rest: Exits;
     private end: Exits;
     private taken: List<Taken>;
     // For a type parameter and the position of a numeric type in its bound, the case that has taken it.
     private numbers: PairIndex;
+    private values: CaseValues;
+    // Whether the operand was refused for the values. One finding says it for all of them.
+    private unfit: boolean;
     private chosen: List<Chosen>;
     private valid: boolean;
 
-    private constructor(context: Context, value: NodeId, subject: ExpressionId, site: Span) {
+    private constructor(context: Context, value: NodeId, subject: ExpressionId, keeping: owned<Steps | null>) {
         this.value = value;
         this.subject = subject;
-        this.site = site;
-        this.entered = context.exits.active;
+        this.site = context.bindings.syntax().span(value);
+        this.keeping = move(keeping);
+        this.reached = context.exits.active;
         this.left = true;
         this.rest = exits(context.flow.facts.mark());
         this.end = exits(context.flow.facts.mark());
         this.taken = createList<Taken>();
         this.numbers = new PairIndex();
+        this.values = new CaseValues();
+        this.unfit = false;
         this.chosen = createList<Chosen>();
         this.valid = true;
     }
 
     static open(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Switch, reports: mut<Reports>): Cases | null {
         const value = data.value.of(node);
+        let steps = new Steps(rows, constantNames);
         const subject = checkExpression(context, rows, new Request(value, null, false, false), reports);
         if (subject === null) return null;
         const site = context.bindings.syntax().span(value);
         if (is<Faulty>(rows.expressions.at(subject).meaning)) return null;
-        if (rows.places.stable(subject) === null) {
+        if (rows.places.stable(subject) !== null) return new Cases(context, value, subject, null);
+        if (!onlyValues(context, node, data)) {
             reports.report(Finding.plain(issueSWITCH04, site, null));
             return null;
         }
-        return new Cases(context, value, subject, site);
+        context.exits.openScope();
+        const kept = held(context, rows, steps, subject, reports);
+        if (kept === null) {
+            closeScope(context, site, reports);
+            return null;
+        }
+        return new Cases(context, value, kept, move(steps));
+    }
+
+    // The operand with what the cases before this one have left.
+    private operand(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
+        if (this.keeping === null) return checkExpression(context, rows, new Request(this.value, null, false, false), reports);
+        const row: TypedExpression = rows.expressions.at(this.subject);
+        const meaning = row.meaning;
+        if (!is<Read>(meaning)) throw new Error("Expected the local of the operand");
+        return rows.expression(row.node, row.type, new Read(meaning.local));
     }
 
     // The case that took what this type has, or a member with these fields. Null if the value never had it.
@@ -172,7 +203,7 @@ export class Cases {
             this.dead(context, label, taker, reports);
             return null;
         }
-        const subject = checkExpression(context, rows, new Request(this.value, null, false, false), reports);
+        const subject = this.operand(context, rows, reports);
         if (subject === null) return null;
         const id = pattern === null ? absenceTest(context, rows, label, subject, reports)
             : pattern.test(context, rows, label, subject, reports);
@@ -196,10 +227,44 @@ export class Cases {
         return id;
     }
 
+    // A case with a value takes no member.
+    private equal(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, label: NodeId, reports: mut<Reports>): ExpressionId | null {
+        if (!this.left) {
+            const count = rowCount(this.taken);
+            const taker = count === 0 ? null : rowAt(this.taken, count - 1).site;
+            this.dead(context, label, taker, reports);
+            return null;
+        }
+        const subject = this.operand(context, rows, reports);
+        if (subject === null || this.unfit) return null;
+        const row: TypedExpression = rows.expressions.at(subject);
+        if (!is<Faulty>(row.meaning) && !comparable(context, row.type)) {
+            this.unfit = true;
+            this.valid = false;
+            invalidOperand(context, row, "Scalar", null, reports);
+            return null;
+        }
+        const found = ValueCase.check(context, rows, label, subject, reports);
+        if (found === null) {
+            this.valid = false;
+            return null;
+        }
+        if (found.never()) {
+            reports.report(Finding.hinted(issueSWITCH02, found.site, null, notANumber));
+            this.valid = false;
+            return null;
+        }
+        const earlier = this.values.earlier(found);
+        if (earlier === null) return found.test;
+        this.dead(context, label, earlier, reports);
+        return null;
+    }
+
     // Goes from the labels of a body into it. The result is its test, or null if it takes everything that is left.
     enter(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Clause, reports: mut<Reports>): ExpressionId | null {
         const mark = this.end.mark;
         let into = exits(mark);
+        let arrives = false;
         let whole: ExpressionId | null = null;
         for (let position: uint32 = 0; position < data.labels.count && !reports.stopped(); position += 1) {
             const label = context.bindings.syntax().child(node, data.labels.first + position);
@@ -209,23 +274,33 @@ export class Cases {
                 const last = count === 0 ? null : rowAt(this.taken, count - 1).site;
                 if (!this.left) this.dead(context, label, last, reports);
                 else context.flow.collect(into, context.headers.editTypes(), this.site, reports);
+                arrives = arrives || this.reached;
                 this.left = false;
                 continue;
             }
-            const test = this.test(context, rows, label, reports);
+            const asks = is<CaseLabel | CaseTest>(role);
+            const test = asks ? this.test(context, rows, label, reports) : this.equal(context, rows, label, reports);
             if (test === null) continue;
-            const fork = context.flow.split(rows, test, context.headers.editTypes(), this.site, reports);
-            if (fork.enter(context.flow.facts, true)) context.flow.collect(into, context.headers.editTypes(), this.site, reports);
             const meaning = rows.expressions.at(test).meaning;
-            const left = fork.enter(context.flow.facts, false);
-            this.left = left && !(is<Tested>(meaning) && this.covered(context.headers.types(), meaning.split.remaining));
+            if (is<Tested>(meaning)) {
+                const fork = context.flow.split(rows, test, context.headers.editTypes(), this.site, reports);
+                if (fork.enter(context.flow.facts, true)) context.flow.collect(into, context.headers.editTypes(), this.site, reports);
+                arrives = arrives || this.reached;
+                const left = fork.enter(context.flow.facts, false);
+                this.left = left && !this.covered(context.headers.types(), meaning.split.remaining);
+            } else {
+                const known = rows.known.test(rows.expressions, test);
+                context.flow.collect(into, context.headers.editTypes(), this.site, reports);
+                arrives = arrives || (this.reached && (known === null || known));
+                if (known !== null && known) this.reached = false;
+            }
             const boolean = context.headers.types().existingPrimitive(kindBoolean);
             whole = whole === null ? test : rows.expression(label, boolean, new ShortCircuit(true, whole, test));
         }
         let rest = exits(mark);
         if (this.left) context.flow.collect(rest, context.headers.editTypes(), this.site, reports);
         this.rest = move(rest);
-        context.exits.active = into.resume(context.flow.facts) && this.entered;
+        context.exits.active = into.resume(context.flow.facts) && arrives;
         return this.left ? whole : null;
     }
 
@@ -249,7 +324,7 @@ export class Cases {
 
     // One finding for each member that no case takes.
     private missing(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
-        const id = checkExpression(context, rows, new Request(this.value, null, false, false), reports);
+        const id = this.operand(context, rows, reports);
         this.valid = false;
         if (id === null) return;
         const types = context.headers.types();
@@ -268,8 +343,22 @@ export class Cases {
         }
     }
 
-    // The cases become a chain of branches. The last one needs no test if nothing is left after it.
+    // The local of the operand ends after the cases.
     close(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Branch | Sequence | null {
+        const result = this.chain(context, rows, reports);
+        if (this.keeping === null) return result;
+        closeScope(context, this.site, reports);
+        if (result === null) return null;
+        let children = new IdList<TypedStatement>();
+        for (let position: uint32 = 0; position < this.keeping.statements.count(); position += 1) {
+            children.append(this.keeping.statements.at(position));
+        }
+        children.append(rows.statement(this.value, result));
+        return rows.sequence(children);
+    }
+
+    // The cases become a chain of branches. The last one needs no test if nothing is left after it.
+    private chain(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Branch | Sequence | null {
         if (this.left && this.valid && !reports.stopped()) this.missing(context, rows, reports);
         context.exits.active = this.end.resume(context.flow.facts);
         if (!this.valid || reports.stopped()) return null;

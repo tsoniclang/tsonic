@@ -1,0 +1,387 @@
+{
+  "rules": [
+    {
+      "rule": "`export *` passes on all exports of a module, with their types and values.",
+      "cases": [
+        {
+          "name": "types-values-and-functions",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C, limit, size, low, Shape } from \"./b.ts\"; export function run(): int32 { const s: Shape = { n: 1 }; return new C(3).n * 1000 + limit * 100 + size(\"ab\") * 10 + size(4) + low + s.n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } } export const limit = 5; export type Shape = { n: int32 }; export function size(text: string): int32 { return 2; } export function size(n: int32): int32 { return n; } export const { low, high } = { low: 1, high: 2 };"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3526}]
+        },
+        {
+          "name": "a-star-behind-a-star",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export * from \"./d.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "a-list-and-another-name",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { D } from \"./b.ts\"; export function run(): int32 { return new D(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export { C as D } from \"./d.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "behind-the-name-of-a-module",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import * as b from \"./b.ts\"; export function run(): int32 { return new b.C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "the-root-has-only-stars",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./b.ts\";\nexport * from \"./c.ts\""},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export function run(): int32 { return 1; } function own(): void {}"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export function other(): int32 { return 1; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run","other"],
+          "calls": [{"call":"run","gives":1}]
+        },
+        {
+          "name": "a-name-that-is-not-exported",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { own } from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"function own(): void {}"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK03","module":["app","a.ts"],"at":"own","start":9,"end":12,"related":[]}]
+        },
+        {
+          "name": "the-file-itself-gets-no-name",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND04","module":["app","a.ts"],"at":"C","start":66,"end":67,"related":[]}]
+        },
+        {
+          "name": "a-name-that-the-file-has-for-itself",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; class C { constructor() {} }"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "two-libraries",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"lib\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"lib","module":"x.ts","logical":"x.ts","path":"lib/src/x.ts","text":"export * from \"deep\";"},
+            {"instance":"deep","module":"y.ts","logical":"y.ts","path":"deep/src/y.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "maps": [["app","lib",["lib","x.ts"]],["lib","deep",["deep","y.ts"]]],
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        }
+      ]
+    },
+    {
+      "rule": "`export type *` passes on types only, along the whole way.",
+      "cases": [
+        {
+          "name": "a-class-as-a-type",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; import { make } from \"./c.ts\"; export function run(): int32 { const c: C = make(); return c.n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export type * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } } export function make(): C { return new C(4); }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "a-new-object-at-the-beginning",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export type * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK06","module":["app","a.ts"],"at":"C","start":70,"end":71,"related":[{"module":["app","a.ts"],"at":"C","start":9,"end":10}]}]
+        },
+        {
+          "name": "a-new-object-in-the-middle",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export type * from \"./d.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export * from \"./e.ts\";"},
+            {"instance":"app","module":"e.ts","logical":"e.ts","path":"src/e.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK06","module":["app","a.ts"],"at":"C","start":70,"end":71,"related":[{"module":["app","a.ts"],"at":"C","start":9,"end":10}]}]
+        },
+        {
+          "name": "a-function-is-left-out",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { f } from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export type * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export function f(): void {}"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK03","module":["app","a.ts"],"at":"f","start":9,"end":10,"related":[]}]
+        },
+        {
+          "name": "a-library-with-a-function-that-is-left-out",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export type * from \"./b.ts\"; export function run(): int32 { return 1; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export function f(): void {} export const n = 1;"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
+        }
+      ]
+    },
+    {
+      "rule": "A name that the file exports itself wins, with its type and its value.",
+      "cases": [
+        {
+          "name": "a-declaration",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C, D } from \"./b.ts\"; export function run(): int32 { return new C().k * 10 + new D().m; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export class C { k: int32; constructor() { this.k = 1; } }"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } } export class D { m: int32; constructor() { this.m = 2; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":12}]
+        },
+        {
+          "name": "a-list",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { f } from \"./b.ts\"; export function run(): int32 { return f(); }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export { f } from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export function f(): int32 { return 1; }"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export function f(): int32 { return 2; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":2}]
+        },
+        {
+          "name": "only-a-type",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export type C = int32;"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK06","module":["app","a.ts"],"at":"C","start":70,"end":71,"related":[{"module":["app","a.ts"],"at":"C","start":9,"end":10}]}]
+        },
+        {
+          "name": "also-for-those-behind-it",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { f } from \"./b.ts\"; export function run(): int32 { return f(); }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export * from \"./d.ts\"; export function f(): int32 { return 1; }"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export function f(): int32 { return 2; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
+        },
+        {
+          "name": "one-way-is-blocked-and-another-is-not",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { f } from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export * from \"./d.ts\"; export function f(): int32 { return 1; }"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export function f(): int32 { return 2; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","b.ts"],"at":"export * from \"./d.ts\";","start":24,"end":47,"reason":"Both modules export f. Say which one is meant, as in export { f } from.","related":[{"module":["app","b.ts"],"at":"export * from \"./c.ts\";","start":0,"end":23}]}]
+        }
+      ]
+    },
+    {
+      "rule": "Modules can pass on the names of each other in a circle.",
+      "cases": [
+        {
+          "name": "three-files",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./b.ts\"; export const x: int32 = 1; import { y, z } from \"./c.ts\"; export function run(): int32 { return x * 100 + y * 10 + z; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export const y: int32 = 2;"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export * from \"./a.ts\"; export const z: int32 = 3;"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":123}]
+        },
+        {
+          "name": "a-file-with-itself",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./a.ts\"; export function run(): int32 { return 1; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
+        },
+        {
+          "name": "two-files-that-both-have-the-name",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./b.ts\"; export function run(): int32 { return 1; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./a.ts\"; export function run(): int32 { return 2; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
+        },
+        {
+          "name": "a-name-that-no-file-declares",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./b.ts\"; export { x } from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./a.ts\";"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK04","module":["app","a.ts"],"at":"x","start":33,"end":34,"related":[{"module":["app","b.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]}]
+        }
+      ]
+    },
+    {
+      "rule": "The other module is one of Tsonic, and its path has to be right.",
+      "cases": [
+        {
+          "name": "a-described-module",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"files\";"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "maps": [["app","files",["sys","files"]]],
+          "libraries": [{"instance":"sys","module":"files","native":"Files","content":"1","items":[{"id":"files.size","name":"size","text":"export declare function size(path: string): int32;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{}]}}]}],
+          "refused": [{"code":"LINK11","module":["app","a.ts"],"at":"export * from \"files\";","start":0,"end":22,"related":[]}]
+        },
+        {
+          "name": "a-path-without-a-file",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { x } from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./no.ts\";"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK01","module":["app","b.ts"],"at":"\"./no.ts\"","start":14,"end":23,"related":[]}]
+        },
+        {
+          "name": "a-name-of-the-module",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * as b from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"SYN06","module":["app","a.ts"],"at":"as","start":9,"end":11,"reason":"A module is no value and has no name for others. Write export * from, or export { a, b } from.","related":[]}]
+        },
+        {
+          "name": "no-path",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export *;"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"SYN03","module":["app","a.ts"],"at":";","start":8,"end":9,"related":[]}]
+        },
+        {
+          "name": "an-import-of-all",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import * from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"SYN03","module":["app","a.ts"],"at":"from","start":9,"end":13,"related":[]}]
+        }
+      ]
+    },
+    {
+      "rule": "In a file for all targets a `*` is always followed.",
+      "cases": [
+        {
+          "name": "the-same-names",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export * from \"./q.ts\";"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export * from \"./q.ts\";"},
+            {"instance":"app","module":"q.ts","logical":"q.ts","path":"src/q.ts","text":"export function f(): int32 { return 1; }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "one-form-names-them",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export { f } from \"./q.ts\";"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export * from \"./q.ts\";"},
+            {"instance":"app","module":"q.ts","logical":"q.ts","path":"src/q.ts","text":"export function f(): int32 { return 1; }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "a-name-that-is-missing",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export const n: int32 = 1;"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export * from \"./q.ts\"; export const n: int32 = 1;"},
+            {"instance":"app","module":"q.ts","logical":"q.ts","path":"src/q.ts","text":"export function f(): int32 { return 1; }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "library": true,
+          "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"","start":26,"end":26,"related":[{"module":["app","q.ts"],"at":"f","start":16,"end":17}]}]
+        }
+      ]
+    }
+  ]
+}

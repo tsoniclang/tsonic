@@ -4,7 +4,7 @@ import { type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindP
     kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
-import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
+import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
@@ -87,7 +87,9 @@ const element = new Takes(1, shapeInside, null);
 const number = new Takes(1, shapeCount, null);
 const key = new Takes(1, shapeKey, null);
 const entry = new Takes(2, shapeKey, shapeInside);
+const inserting = new Takes(2, shapeCount, shapeInside);
 const texts = new Takes(1, shapeText, null);
+const twoTexts = new Takes(2, shapeText, shapeText);
 const swapping = new Takes(2, shapePattern, shapeText);
 const rewriting = new Takes(2, shapePattern, shapeRewriter);
 
@@ -114,28 +116,31 @@ export class Form implements ImplicitlyCopyable {
 // A member of a type of the language.
 export class Offer implements ImplicitlyCopyable {
     readonly form: Form;
-    // The same member for another type of one input. Both have as many inputs, and the same result.
+    // The same member for other types of the inputs. All have as many inputs, and the same result. One with a function comes first.
     readonly other: Form | null;
+    readonly last: Form | null;
     // A property is read without a call.
     readonly property: boolean;
     readonly result: Result;
 
-    constructor(form: Form, other: Form | null, property: boolean, result: Result) {
+    constructor(form: Form, other: Form | null, last: Form | null, property: boolean, result: Result) {
         this.form = form;
         this.other = other;
+        this.last = last;
         this.property = property;
         this.result = result;
     }
 }
 
-function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(new Form(operation, takes), null, false, result); }
-function property(operation: BuiltIn, result: Result): Offer { return new Offer(new Form(operation, none), null, true, result); }
+function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(new Form(operation, takes), null, null, false, result); }
+function property(operation: BuiltIn, result: Result): Offer { return new Offer(new Form(operation, none), null, null, true, result); }
 
 // The type of what is written decides which one it is.
-function either(form: Form, other: Form, result: Result): Offer { return new Offer(form, other, false, result); }
+function either(form: Form, other: Form, result: Result): Offer { return new Offer(form, other, null, false, result); }
 
 function ofList(name: string): Offer | null {
     if (name === "add") return method(builtAdd, element, nothing);
+    if (name === "insert") return method(builtInsert, inserting, nothing);
     if (name === "pop") return method(builtPop, none, new Result(shapeInside, true));
     if (name === "remove") return method(builtRemove, number, new Result(shapeInside, false));
     if (name === "clear") return method(builtClear, none, nothing);
@@ -190,7 +195,9 @@ function ofText(name: string): Offer | null {
         return either(new Form(builtSplit, texts), new Form(builtDivide, new Takes(1, shapePattern, null)), new Result(shapeTexts, false));
     }
     if (name === "replace") return either(new Form(builtSwap, swapping), new Form(builtRewrite, rewriting), text);
-    if (name === "replaceAll") return either(new Form(builtSwapAll, swapping), new Form(builtRewriteAll, rewriting), text);
+    if (name === "replaceAll") {
+        return new Offer(new Form(builtReplaceAll, twoTexts), new Form(builtRewriteAll, rewriting), new Form(builtSwapAll, swapping), false, text);
+    }
     if (name === "trim") return method(builtTrim, none, text);
     if (name === "upper") return method(builtUpper, none, text);
     if (name === "lower") return method(builtLower, none, text);

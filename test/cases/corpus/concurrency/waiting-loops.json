@@ -1,0 +1,495 @@
+{
+  "rules": [
+    {
+      "rule": "A loop over a value that the function owns can wait. The source, the item and its parts stay.",
+      "cases": [
+        {
+          "name": "a-list",
+          "source": [
+            "function* g(l: owned<int32[]>): Sequence<int32> { for (const n of l) { yield n; yield n + 1; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g([1, 5])) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1256 }]
+        },
+        {
+          "name": "an-array",
+          "source": [
+            "function* g(): Sequence<int32> { const l: int32[3] = [1, 2, 3]; for (const n of l) { yield 0; yield n; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g()) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10203 }]
+        },
+        {
+          "name": "a-text",
+          "source": [
+            "function* g(s: owned<string>): Sequence<int32> { for (const c of s) { yield 1; if (c === 98) yield 2; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g(\"abé\")) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1121 }]
+        },
+        {
+          "name": "a-map",
+          "source": [
+            "function* g(m: owned<Map<string, int32>>): Sequence<string> { for (const { key, value } of m) { yield key; yield `${key}${value}`; } }",
+            "export function run(): string { let all = \"\"; let m = new Map<string, int32>(); m.set(\"a\", 1); m.set(\"b\", 2); for (const s of g(move(m))) all = `${all}${s}`; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "aa1bb2" }]
+        },
+        {
+          "name": "a-set",
+          "source": [
+            "function* g(m: owned<Set<string>>): Sequence<string> { for (const key of m) { yield \"-\"; yield copy(key); } }",
+            "export function run(): string { let all = \"\"; let m = new Set<string>(); m.add(\"a\"); m.add(\"b\"); for (const s of g(move(m))) all = `${all}${s}`; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "-a-b" }]
+        },
+        {
+          "name": "the-result-of-a-call",
+          "source": [
+            "function made(): int32[] { return [3, 4]; }",
+            "function* g(): Sequence<int32> { for (const n of made()) { yield 1; yield n; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g()) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1314 }]
+        },
+        {
+          "name": "a-part-of-an-owner",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B { items: A[]; constructor() { this.items = [new A(1), new A(2)]; } }",
+            "function* g(b: owned<B>): Sequence<int32> { for (const a of b.items) { yield 0; yield a.n; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g(new B())) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 102 }]
+        },
+        {
+          "name": "an-owned-receiver",
+          "source": [
+            "class B { items: int32[]; constructor() { this.items = [1, 2]; } *all(this: owned<B>): Sequence<int32> { for (const n of this.items) { yield 3; yield n; } } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of new B().all()) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3132 }]
+        },
+        {
+          "name": "a-name-for-a-part-of-the-item",
+          "source": [
+            "type P = { name: string, sizes: int32[] };",
+            "function* g(l: owned<P[]>): Sequence<string> { for (const p of l) { const name = p.name; const sizes: borrow<int32[]> = p.sizes; yield \"-\"; yield `${name}${sizes[0]}`; } }",
+            "export function run(): string { let all = \"\"; for (const s of g([{ name: \"a\", sizes: [1] }, { name: \"b\", sizes: [2] }])) all = `${all}${s}`; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "-a1-b2" }]
+        },
+        {
+          "name": "a-loop-in-a-loop",
+          "source": [
+            "function* g(l: owned<int32[][]>): Sequence<int32> { for (const row of l) { yield 0; for (const n of row) { yield n; yield n + 1; } yield row[0]; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g([[1, 2], [5]])) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 122310565 }]
+        },
+        {
+          "name": "the-cursor-of-the-outer-loop",
+          "source": [
+            "function* g(m: owned<Map<string, string[]>>): Sequence<string> { for (const { key, value } of m) for (const s of value) { yield \"-\"; yield `${key}${s}`; } }",
+            "export function run(): string { let all = \"\"; let m = new Map<string, string[]>(); m.set(\"a\", [\"x\", \"y\"]); m.set(\"b\", [\"z\"]); for (const s of g(move(m))) all = `${all}${s}`; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "-ax-ay-bz" }]
+        },
+        {
+          "name": "the-index-of-the-outer-loop",
+          "source": [
+            "class L { rows: string[][]; constructor() { this.rows = [[\"a\"], [\"b\", \"c\"]]; } }",
+            "function* g(l: owned<L>): Sequence<string> { for (const row of l.rows) for (const s of row) { yield \"-\"; yield copy(s); } }",
+            "export function run(): string { let all = \"\"; for (const s of g(new L())) all = `${all}${s}`; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "-a-b-c" }]
+        },
+        {
+          "name": "a-constant-index",
+          "source": [
+            "function* g(l: owned<int32[][]>): Sequence<int32> { for (const n of l[1]) { yield 0; yield n; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g([[7], [1, 2]])) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 102 }]
+        },
+        {
+          "name": "break-and-continue",
+          "source": [
+            "function* g(l: owned<int32[]>): Sequence<int32> { for (const n of l) { if (n === 2) continue; yield n; if (n === 3) break; yield 0; } }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g([1, 2, 3, 4])) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 103 }]
+        },
+        {
+          "name": "the-source-after-the-loop",
+          "source": [
+            "function* g(l: owned<int32[]>): Sequence<int32> { for (const n of l) yield n; const m = move(l); yield m[0]; }",
+            "export function run(): int32 { let all: int32 = 0; for (const n of g([4, 5])) all = all * 10 + n; return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 454 }]
+        },
+        {
+          "name": "an-await-in-each-kind-of-loop",
+          "source": [
+            "async function wait(s: string): Task<uint32> { return s.byteCount; }",
+            "export async function run(l: owned<string[]>, m: owned<Map<string, string>>, s: owned<Set<string>>, t: owned<string>): Task<uint32> { let sum: uint32 = 0; for (const x of l) { const k = await wait(x); sum += k; sum += x.byteCount; } for (const { key, value } of m) { const k = await wait(key); sum += k; sum += value.byteCount; } for (const x of s) { const k = await wait(x); sum += k; sum += x.byteCount; } for (const c of t) { const k = await wait(\"\"); sum += k; if (c === 97) sum += 1; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-item-as-an-input-before-an-await",
+          "source": [
+            "async function wait(s: string): Task<uint32> { return s.byteCount; }",
+            "function two(a: string, b: uint32): uint32 { return a.byteCount + b; }",
+            "export async function run(l: owned<string[]>): Task<uint32> { let sum: uint32 = 0; for (const x of l) { const n = two(x, await wait(x)); sum += n; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-asynchronous-loop-inside",
+          "source": [
+            "async function wait(s: string): Task<uint32> { return s.byteCount; }",
+            "async function* rows(): AsyncSequence<int32> { yield 1; }",
+            "export async function run(l: owned<string[]>): Task<uint32> { let sum: uint32 = 0; for (const x of l) { for await (const n of rows()) sum += x.byteCount; sum += x.byteCount; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "The source is released once, after everything of the round, also if the body is closed or fails while it waits.",
+      "cases": [
+        {
+          "name": "closed-in-a-round",
+          "source": [
+            "function note(log: Shared<Atomic<int32>>, k: int32): void { log.value.store(log.value.load() * 10 + k); }",
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { note(this.log, this.k); } }",
+            "function* g(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { const l = [new R(log, 1), new R(log, 2)]; for (const r of l) { const own = new R(log, 5); try { yield 1; } finally { note(log, r.k + 6); } } }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); for (const n of g(copy(log))) { note(log, 3); break; } return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37521 }]
+        },
+        {
+          "name": "a-failure-in-a-round",
+          "source": [
+            "function note(log: Shared<Atomic<int32>>, k: int32): void { log.value.store(log.value.load() * 10 + k); }",
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { note(this.log, this.k); } }",
+            "function* g(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { const l = [new R(log, 1), new R(log, 2)]; for (const r of l) { const own = new R(log, 5); try { yield 1; throw new Error(\"x\"); } finally { note(log, r.k + 6); } } }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { for (const n of g(copy(log))) note(log, 3); } catch { note(log, 9); } return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 375219 }]
+        },
+        {
+          "name": "to-the-end",
+          "source": [
+            "function note(log: Shared<Atomic<int32>>, k: int32): void { log.value.store(log.value.load() * 10 + k); }",
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { note(this.log, this.k); } }",
+            "function* g(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { const l = [new R(log, 1), new R(log, 2)]; for (const r of l) { yield 1; note(log, r.k + 6); } }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); for (const n of g(copy(log))) note(log, 3); return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 373821 }]
+        },
+        {
+          "name": "a-source-without-a-name",
+          "source": [
+            "function note(log: Shared<Atomic<int32>>, k: int32): void { log.value.store(log.value.load() * 10 + k); }",
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { note(this.log, this.k); } }",
+            "function* g(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { for (const r of [new R(log, 1), new R(log, 2)]) { yield 1; note(log, r.k + 6); } note(log, 9); }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); for (const n of g(copy(log))) { note(log, 3); } return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "Nothing can change or take the source while the loop waits.",
+      "cases": [
+        {
+          "name": "it-is-changed",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<int32[]>): Task<void> { for (const n of l) { await pause(); l.add(1); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "l", "start": 133, "end": 134, "related": [{ "at": "l", "start": 113, "end": 114 }] }]
+        },
+        {
+          "name": "it-is-moved",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "function eat(l: owned<int32[]>): void {}",
+            "export async function run(l: owned<int32[]>): Task<void> { for (const n of l) { await pause(); eat(move(l)); break; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "l", "start": 183, "end": 184, "related": [{ "at": "l", "start": 154, "end": 155 }] }]
+        },
+        {
+          "name": "it-gets-another-value",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<void> { let l: int32[] = [1]; for (const n of l) { await pause(); l = [2]; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "l", "start": 138, "end": 139, "related": [{ "at": "l", "start": 118, "end": 119 }] }]
+        },
+        {
+          "name": "it-is-changed-through-an-arrow",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<void> { let l: int32[] = [1]; for (const n of l) { const f = (l: mut<int32[]>): void => { l = [2]; }; await pause(); f(l); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "l", "start": 191, "end": 192, "related": [{ "at": "l", "start": 118, "end": 119 }] }]
+        },
+        {
+          "name": "it-is-replaced-by-an-arrow-that-borrows-it",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<void> { let l: int32[] = [1]; for (const n of l) { const f = (): void => { l = [2]; }; f(); await pause(); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ARROW02", "at": "(): void => { l = [2]; }", "start": 133, "end": 157, "related": [{ "at": "(): void => { l = [2]; }", "start": 133, "end": 157 }] }]
+        },
+        {
+          "name": "it-is-moved-into-an-arrow",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<void> { const l: string[] = [\"a\"]; for (const n of l) { const f = move((): uint32 => l.count); await pause(); f(); break; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "(): uint32 => l.count", "start": 143, "end": 164, "related": [{ "at": "l", "start": 123, "end": 124 }] }]
+        },
+        {
+          "name": "another-loan-of-it-is-used-after",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(l: owned<A[]>): Task<int32> { const first: borrow<A> = l[0]; for (const a of l) await pause(); return first.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "first.n", "start": 226, "end": 233, "related": [{ "at": "const first: borrow<A> = l[0];", "start": 154, "end": 184 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "A loan that the function did not make in the loop, or whose place can become another one, ends at the wait.",
+      "cases": [
+        {
+          "name": "a-source-that-is-lent",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: string[]): Task<void> { for (const s of l) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 110, "end": 123, "related": [{ "at": "l", "start": 107, "end": 108 }], "reason": "Only a loop over a value that this function owns can wait. Take the source as owned<T>." }]
+        },
+        {
+          "name": "one-finding-for-a-loop",
+          "source": [
+            "async function wait(s: string): Task<uint32> { return s.byteCount; }",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(l: A[]): Task<int32> { let n: int32 = 0; const own: borrow<A[]> = l; for (const a of own) { const k = await wait(\"\"); n += a.n; } return n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await wait(\"\")", "start": 257, "end": 271, "related": [{ "at": "own", "start": 240, "end": 243 }] }]
+        },
+        {
+          "name": "one-finding-for-two-loops",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(m: A[][]): Task<int32> { let n: int32 = 0; for (const row of m) for (const a of row) { await pause(); n += a.n; } return n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{ "at": "m", "start": 185, "end": 186 }] }]
+        },
+        {
+          "name": "a-slice",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<string[]>): Task<void> { for (const s of l.slice(1)) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 126, "end": 139, "related": [{ "at": "l.slice(1)", "start": 114, "end": 124 }] }]
+        },
+        {
+          "name": "a-borrowed-receiver",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export class B { items: int32[]; constructor() { this.items = [1]; } async all(): Task<void> { for (const n of this.items) await pause(); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 161, "end": 174, "related": [{ "at": "this.items", "start": 149, "end": 159 }] }]
+        },
+        {
+          "name": "a-capture",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<int32[]>): Task<void> { const f = move(async (): Task<void> => { for (const n of l) await pause(); }); await f(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 157, "end": 170, "related": [{ "at": "l", "start": 154, "end": 155 }] }]
+        },
+        {
+          "name": "a-loan-that-a-call-gives",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class B { items: int32[]; constructor() { this.items = [1]; } all(): borrow<int32[]> { return this.items; } }",
+            "export async function run(b: owned<B>): Task<void> { for (const n of b.all()) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 226, "end": 239, "related": [{ "at": "b.all()", "start": 217, "end": 224 }] }]
+        },
+        {
+          "name": "a-name-for-a-loan-before",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<int32[][]>): Task<void> { const row: borrow<int32[]> = l[0]; for (const n of row) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 155, "end": 168, "related": [{ "at": "row", "start": 150, "end": 153 }] }]
+        },
+        {
+          "name": "an-index-that-can-change",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<int32[][]>, i: uint32): Task<void> { for (const n of l[i]) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 132, "end": 145, "related": [{ "at": "l[i]", "start": 126, "end": 130 }] }]
+        },
+        {
+          "name": "one-of-two-sources",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(a: owned<int32[]>, b: owned<int32[]>, c: owned<boolean>): Task<void> { for (const n of c ? a : b) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 162, "end": 175, "related": [{ "at": "c ? a : b", "start": 151, "end": 160 }] }]
+        },
+        {
+          "name": "a-shared-source",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<Shared<int32[]>>): Task<void> { for (const n of l.value) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 130, "end": 143, "related": [{ "at": "l.value", "start": 121, "end": 128 }] }]
+        },
+        {
+          "name": "a-locked-source",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(l: owned<Mutex<int32[]>>): Task<void> { using g = l.lock(); for (const n of g.value) await pause(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "n", "start": 135, "end": 136, "related": [{ "at": "using g = l.lock();", "start": 104, "end": 123 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "using g = l.lock();", "start": 104, "end": 123 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "g.value", "start": 140, "end": 147 }] }]
+        },
+        {
+          "name": "the-item-of-an-indexed-value-after",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements Indexed<A> { items: A[]; constructor() { this.items = [new A(1)]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<A, this> { return this.items[position]; } }",
+            "export async function run(b: owned<B>): Task<int32> { let n: int32 = 0; for (const a of b) { await pause(); n += a.n; } return n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "a.n", "start": 416, "end": 419, "related": [{ "at": "a", "start": 386, "end": 387 }] }]
+        },
+        {
+          "name": "the-item-of-an-indexed-value-before",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements Indexed<A> { items: A[]; constructor() { this.items = [new A(1)]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<A, this> { return this.items[position]; } }",
+            "export async function run(b: owned<B>): Task<int32> { let n: int32 = 0; for (const a of b) { n += a.n; await pause(); } return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-arrow-that-borrows-the-item",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(l: owned<A[]>): Task<int32> { let n: int32 = 0; for (const a of l) { const f = (): int32 => a.n; await pause(); n += f(); } return n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "f", "start": 241, "end": 242, "related": [{ "at": "const f = (): int32 => a.n;", "start": 193, "end": 220 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "A source at an index that is no constant can wait after it was taken out.",
+      "cases": [
+        {
+          "name": "a-source-at-an-index",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; for (const value of rows[index]) { await pause(); total += value; } return total; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 175, "end": 188, "related": [{ "at": "rows[index]", "start": 160, "end": 171 }], "reason": "The source is at an index that is no constant. Take it out before the loop, with remove or replace, and put it into a const." }]
+        },
+        {
+          "name": "a-source-that-was-removed",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; const row = rows.remove(index); for (const value of row) { await pause(); total += value; } return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-source-that-was-replaced",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; const row = replace(rows[index], []); for (const value of row) { await pause(); total += value; } return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

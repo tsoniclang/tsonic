@@ -92,6 +92,56 @@ export function example(value: Twice<Pair, int32>): void {}
                                      ^ KIND02 expected 1 found 2 The type constructor does not match the required kind or arity.
 ```
 
+## Functions for some types only
+
+A class can have a bound on its parameter. `Sorted<T extends Ordered>` does not fit `typefn<1>`, because `F` could be applied to a type without an order. Write the bound for each argument in brackets instead of the number:
+
+```ts run example() = 7
+interface Ordered { rank(): int32; }
+
+class Card implements Ordered {
+    readonly value: int32;
+    constructor(value: int32) { this.value = value; }
+    rank(): int32 { return this.value; }
+}
+
+class Sorted<T extends Ordered> {
+    readonly first: T;
+    constructor(first: owned<T>) { this.first = move(first); }
+}
+
+type OfCards<F extends typefn<[Ordered]>> = F<Card>;
+
+export function example(): int32 {
+    const cards: OfCards<Sorted> = new Sorted<Card>(new Card(7));
+    return cards.first.rank();
+}
+```
+
+- An entry is written like the bound of a type parameter: interfaces, record types and capabilities with `&`, or a union of numeric types, as in `typefn<[int32 | float64]>`. `_` is an argument without a bound: `typefn<[Ordered, _]>`.
+- An entry cannot name a type parameter or `this`.
+- `F<X>` needs an `X` that fulfils the entry. This is checked where `F<X>` is written.
+- A class or an alias fits if its own bounds ask for nothing more than the entries say. One without bounds always fits.
+
+```ts fails KIND02
+interface Ordered { rank(): int32; }
+
+class Sorted<T extends Ordered> {
+    readonly first: T;
+    constructor(first: owned<T>) { this.first = move(first); }
+}
+
+type OfNumbers<F extends typefn<[int32 | float64]>> = F<int32>;
+
+// ---
+export function example(value: OfNumbers<Sorted>): void {}
+```
+
+```errors
+export function example(value: OfNumbers<Sorted>): void {}
+                                         ^ KIND02 The type constructor does not match the required kind or arity. It does not take every type that can be given to it here. Its bound asks for more.
+```
+
 ## In functions
 
 A function can work with any container that a caller describes. The operations on the container are passed as functions, or as an object with an interface.
@@ -115,5 +165,5 @@ export function example(): int32 {
 
 - The arguments of `F` are ordinary types. `F` cannot itself take a type function.
 - All arguments of `F` are given at once.
-- `F` has to accept every type. A class with a bound, such as `Sorted<T extends Comparable>`, does not fit `typefn<1>`.
+- For `typefn<1>`, `F` has to accept every type. A class with a bound needs an [entry with it](#functions-for-some-types-only).
 - The compiler does not guess `F` from an argument of type `F<T>`, unless it is clear from another argument. Write it.

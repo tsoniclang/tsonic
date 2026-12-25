@@ -15,6 +15,7 @@ import type { Id } from "../base/id.js";
 import { outcome } from "../signatures/results.js";
 import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { kindUnion } from "../types/domains.js";
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { Scalar } from "../types/value.js";
 import {
     BodyCheck, hasLonger, leftOut, longerArm, parameterCount, resolveWritten, ResultMissing, type Signature, signature,
@@ -24,12 +25,14 @@ import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
 import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow, outerPath } from "./enclosing.js";
-import { CapturedPlace, Element, type ExpressionId, FieldAt, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
+import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
+import { FieldAt } from "./field-rows.js";
 import { faulty } from "./findings.js";
 import type { Local } from "./locals.js";
 import { rights } from "./places.js";
+import { Range } from "./requests.js";
 import type { Returned } from "./returned.js";
-import { BodyType, contradicted } from "./trials.js";
+import { BodyFit, BodyType, contradicted } from "./trials.js";
 
 // A place outside that the body uses. `site` is the first use that needs this access.
 class Use implements ImplicitlyCopyable {
@@ -126,8 +129,11 @@ class Uses {
         }
     }
 
+    // The operand of a request runs while the compiler runs, so the closure needs nothing for it.
     collect(this: mut<Uses>, rows: TypedRows): void {
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+        const running = new Range(rows, 0, rows.expressions.count());
+        for (let i: uint32 = 0; i < running.end; i += 1) {
+            i = running.next(i);
             const form = rows.expressions.at(rows.expressionAt(i)).meaning;
             if (is<Projection>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Element>(form)) this.bases.insert(form.base.position, 0, 0);
@@ -135,7 +141,8 @@ class Uses {
             else if (is<Payload>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Transfer>(form) && form.moving) this.taken.insert(form.operand.position, 0, 0);
         }
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+        for (let i: uint32 = 0; i < running.end; i += 1) {
+            i = running.next(i);
             if (this.bases.lookup(i, 0) === null) this.use(rows, rows.expressionAt(i));
         }
     }
@@ -231,11 +238,24 @@ function declaration(context: Context, rows: TypedRows, place: ExpressionId): No
     }
 }
 
-function found(body: TypedBody | null): BodyType | null {
-    if (body === null) return null;
+// Whether no loan is on the way to the place.
+function owned(rows: TypedRows, place: ExpressionId): boolean {
+    let current = place;
+    while (true) {
+        const part = rows.expressions.at(current).meaning;
+        if (is<Read>(part)) return rows.locals.at(part.local).content.owned();
+        const step = is<Projection>(part) ? part.rights : is<Element>(part) ? part.rights : null;
+        if (step !== null && !step.content.owned()) return false;
+        if (is<Projection>(part)) current = part.base;
+        else if (is<Element>(part)) current = part.base;
+        else return true;
+    }
+}
+
+function found(body: TypedBody): TypeId | null {
     const returned: borrow<Returned | null> = body.returned;
     if (returned === null) throw new Error("Missing result of an open body");
-    return new BodyType(returned.ends ? returned.type : null);
+    return returned.ends ? returned.type : null;
 }
 
 export class ArrowSite implements ImplicitlyCopyable {
@@ -255,19 +275,21 @@ export class ArrowSite implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const place = rebuilt(outer, inner, use.place);
         const value: TypedExpression = outer.expressions.at(place);
-        const allowed = this.moving ? rights(context, outer, value).movable : !use.access.owned();
+        const site = syntax.span(this.arrow);
+        const copied = this.moving && supportsCopy(context.headers.types(), value.type, implicitCopy, reports, site);
+        // The arrow changes its copy. Through a loan that would look like a change of what was lent.
+        const allowed = copied ? use.access.read() || owned(outer, place) : this.moving ? rights(context, outer, value).movable : !use.access.owned();
         if (!allowed) {
             const related = syntax.span(declaration(context, outer, place));
             reports.report(Finding.plain(issueARROW02, syntax.span(use.site), related));
             return null;
         }
-        const site = syntax.span(this.arrow);
         if (!this.moving) {
             if (use.access.mutable()) context.flow.exclusive(outer, place, site, reports);
             return new CapturedPlace(place, use.access, use.region, use.site);
         }
-        emptied(context, outer, place, site, reports);
-        const taken = outer.expression(value.node, value.type, new Transfer(place, true));
+        if (!copied) emptied(context, outer, place, site, reports);
+        const taken = outer.expression(value.node, value.type, new Transfer(place, !copied));
         return new CapturedPlace(taken, ownedPassing, use.region, use.site);
     }
 
@@ -301,7 +323,8 @@ export class ArrowSite implements ImplicitlyCopyable {
         const known = path === null ? null : context.trials.given(path);
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
-        const type = found(this.body(context, rows, wanted, true, reports));
+        const checked = this.body(context, rows, wanted, true, reports);
+        const type = checked === null ? null : new BodyType(found(checked), context.trials.needsClaim);
         if (type === null) {
             trial.report(context, rows, reports);
             return null;
@@ -314,14 +337,15 @@ export class ArrowSite implements ImplicitlyCopyable {
     // The result of the arrow, or its whole type if `whole`. The type is null if every way throws.
     given(context: mut<Context>, rows: mut<TypedRows>, wanted: BodyCheck, reports: mut<Reports>): BodyType | null {
         const body = this.opened(context, rows, wanted, reports);
-        const result = body === null ? null : body.type;
+        if (body === null) return null;
+        const result = body.type;
         if (result === null || reports.stopped()) return body;
         if (!wanted.whole) {
             const syntax = context.bindings.syntax();
-            return new BodyType(outcome(syntax, this.arrow, result, context.headers.editTypes()));
+            return new BodyType(outcome(syntax, this.arrow, result, context.headers.editTypes()), body.claims);
         }
         const type = this.typed(context, wanted.inputs, result, reports);
-        return type === null ? null : new BodyType(type);
+        return type === null ? null : new BodyType(type, body.claims);
     }
 
     private typed(context: mut<Context>, inputs: ParameterList, result: TypeId, reports: mut<Reports>): TypeId | null {
@@ -329,8 +353,8 @@ export class ArrowSite implements ImplicitlyCopyable {
     }
 
     // Whether the types in the body fit this signature. The outer body stays as it is.
-    tried(context: mut<Context>, rows: mut<TypedRows>, type: TypeId, reports: mut<Reports>): boolean {
-        if (!this.admit(context, reports)) return false;
+    tried(context: mut<Context>, rows: mut<TypedRows>, type: TypeId, reports: mut<Reports>): BodyFit {
+        if (!this.admit(context, reports)) return new BodyFit(false, false);
         const check = BodyCheck.signature(context, this.arrow, type);
         const output = check.output;
         if (!is<BodyResult>(output)) throw new Error("Expected the result of a signature");
@@ -343,11 +367,11 @@ export class ArrowSite implements ImplicitlyCopyable {
         const trial = new Attempt(context, rows, reports);
         const first = reports.findingCount();
         const body = this.body(context, rows, check, true, reports);
-        const fits = body !== null || !contradicted(first, reports);
+        const answer = new BodyFit(body !== null || !contradicted(first, reports), context.trials.needsClaim);
         trial.discard(context, rows, reports);
-        if (reports.stopped()) return false;
-        if (path !== null) context.trials.record(path, output.type, fits);
-        return fits;
+        if (reports.stopped()) return new BodyFit(false, false);
+        if (path !== null) context.trials.record(path, output.type, answer);
+        return answer;
     }
 
     // An arm of a union with the inputs of the arrow does not hide one with more, if the body does not fit it.
@@ -356,7 +380,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         if (!is<Id<TypeRow>>(first) || expected === null || !context.headers.types().kind(expected).same(kindUnion)) return first;
         const rest = leftOut(context, this.arrow, first);
         if (rest === null || rest !== 0 || !hasLonger(context, this.arrow, expected)) return first;
-        if (this.tried(context, rows, first, reports) || reports.stopped()) return first;
+        if (this.tried(context, rows, first, reports).fits || reports.stopped()) return first;
         return longerArm(context, this.arrow, expected, first, reports);
     }
 

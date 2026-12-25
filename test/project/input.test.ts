@@ -2,7 +2,7 @@ import {
     Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addModule, addRoot, admitLimits, budgetWork,
     createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
     declareItem, declareMember, declareType, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls,
-    stateContains, stateFact, stateNumber,
+    stateFact, stateNumber,
     stateRequires, stateText, stateThread, stateTruth, stateWrites,
 } from "../owners/client.mjs";
 import { type Limits, type ModuleText, limit, projectOf, root } from "../fixtures/project.ts";
@@ -229,6 +229,7 @@ test("each statement has a known name and value, and belongs to its subject", ()
         ...["input", "result"].map(subject => (project: SourceProject) => { for (const how of ["during", "later", "repeated", "foreign", "overlapping"]) stateCalls(project, "a", subject, 0, how); }),
         project => { stateCalls(project, "a", "input", 0, "never"); stateCalls(project, "a", "input", 1, "never"); stateCalls(project, "a", "input", 2, "during"); },
         project => { stateFact(project, "a", "result", 7, "accepts", "native"); },
+        ...["plain", "any"].map(value => (project: SourceProject) => { stateFact(project, "a", "type", 1, "takes", value); }),
         ...["nothing", "minimum"].map(word => (project: SourceProject) => { stateRequires(project, "a", "input", 0, word, null); }),
         project => { stateRequires(project, "a", "whole", 0, "text", "the file is open"); },
         ...["any", "program"].map(place => (project: SourceProject) => { stateThread(project, "a", place, 0); }),
@@ -245,6 +246,9 @@ test("each statement has a known name and value, and belongs to its subject", ()
         ["keeps", project => { stateFact(project, "a", "whole", 0, "keeps", "no"); }],
         ["accepts", project => { stateFact(project, "a", "input", 0, "accepts", "yes"); }],
         ["keeps", project => { stateFact(project, "a", "result", 0, "keeps", "no"); }],
+        ["takes", project => { stateFact(project, "a", "input", 0, "takes", "any"); }],
+        ["takes", project => { stateFact(project, "a", "type", 0, "takes", "none"); }],
+        ["keeps", project => { stateFact(project, "a", "type", 0, "keeps", "no"); }],
         ["requires", project => { stateRequires(project, "a", "result", 0, "nothing", null); }],
         ["calls", project => { stateCalls(project, "a", "whole", 0, "during"); }],
         ["calls", project => { stateCalls(project, "a", "input", 0, "sometimes"); }],
@@ -323,8 +327,6 @@ test("a member follows its class, and a class has facts of its own", () => {
     const another = (project: SourceProject) => { describeModule(project, "sys", "more", "More", "1"); };
     const use = (project: SourceProject) => { declareItem(project, "use", "use", "use", twice.trim()); };
     assert.equal(accept(library(member)).count(), 2);
-    assert.equal(accept(library(project => { stateContains(project, "S", "nothing", null, null); })).count(), 2);
-    assert.equal(accept(library(project => { stateContains(project, "S", "loan", "a", "read"); stateContains(project, "S", "loan", "b", "mut"); })).count(), 2);
     const bad: [string, string, (project: SourceProject) => void, ModuleKey?][] = [
         ["member", "S.m", project => { another(project); member(project); }, more],
         ["member", "S.m", project => { use(project); member(project); }],
@@ -333,14 +335,9 @@ test("a member follows its class, and a class has facts of its own", () => {
         ["category", "S", project => { stateFact(project, "S", "whole", 0, "category", "thing"); }],
         ["category", "S", project => { stateFact(project, "S", "whole", 0, "category", "value"); }],
         ["category", "S", project => { stateFact(project, "S", "input", 0, "category", "handle"); }],
+        ["category", "S", project => { stateFact(project, "S", "whole", 0, "category", "view"); }],
+        ["release", "S", project => { stateFact(project, "S", "whole", 0, "release", "later"); }],
         ["identity", "S", project => { stateFact(project, "S", "whole", 0, "identity", "maybe"); }],
-        ["contains", "S", project => { stateContains(project, "S", "nothing", null, null); stateContains(project, "S", "nothing", null, null); }],
-        ["contains", "S", project => { stateContains(project, "S", "nothing", null, null); stateContains(project, "S", "loan", "a", "read"); }],
-        ["contains", "S", project => { stateContains(project, "S", "loan", "a", "read"); stateContains(project, "S", "loan", "a", "read"); }],
-        ["contains", "S", project => { stateContains(project, "S", "nothing", "a", null); }],
-        ["contains", "S", project => { stateContains(project, "S", "loan", "a", "write"); }],
-        ["contains", "S", project => { stateContains(project, "S", "loan", null, "read"); }],
-        ["contains", "S", project => { stateContains(project, "S", "part", null, null); }],
         ["owner", "o", project => { omitItem(project, "o", "T", "m", 1, "no form"); }],
     ];
     for (const [field, id, state, key] of bad) wrongItem(library(state), field, id, key ?? files);

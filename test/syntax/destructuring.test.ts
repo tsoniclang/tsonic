@@ -45,8 +45,8 @@ test("a brace is a record where a value is expected and a block at the start of 
     accepts(["const p = { a: 1, b: \"x\" };", "const p = { a, b, };", "const p = { a: { b: 1 }, c };", "f({ a: 1 }, { b: 2 });",
         "const p = [{ a: 1 }, { a: 2 }];", "return { a: 1 };", "const p = b ? { a: 1 } : { a: 2 };", "const n = { a: 1 }.a;",
         "const p = { f: () => { return 1; }, g: 2 };", "const p = { class: 1 };", "{ a; }", "const f = () => ({ a: 1 });",
-        "const p = { a: b ? 1 : 2, c: x ?? y };", "const t = `${{ a: 1 }.a}`;"], inBody);
-    refuses([["const p = {};", "SYN03", "}"], ["const p = { ...x };", "SYN03", "..."], ["const p = { \"a\": 1 };", "SYN03", "\"a\""],
+        "const p = { a: b ? 1 : 2, c: x ?? y };", "const p = { ...x };", "const p = { ...x, a, ...f(y), };", "const t = `${{ a: 1 }.a}`;"], inBody);
+    refuses([["const p = {};", "SYN03", "}"], ["const p = { ... };", "SYN03", "}"], ["const p = { \"a\": 1 };", "SYN03", "\"a\""],
         ["const p = { a() {} };", "SYN03", "("], ["const p = { class };", "SYN05", "class"], ["const p = { a: 1 b: 2 };", "SYN03", "b"],
         ["const p = { a: };", "SYN03", "}"]], inBody);
 });
@@ -76,8 +76,8 @@ test("an assignment to parts is told from a list and from a group", () => {
 test("a switch has cases, bodies without braces, and default at the end", () => {
     accepts(["switch (x) {}", "switch (x) { case is<A>: case is<B>: return 1; case null: f(); g(); default: return 2; }",
         "switch (x) { case has<{ a: int32 }>: ; case undefined: { f(); } }", "switch (x.y) { default: f(); }",
-        "switch ({ a: 1 }.a) { case null: f({ a: 1 }); }"], inBody);
-    refuses([["switch;", "SYN03", ";"], ["switch (x) { case 1: f(); }", "SYN03", "1"], ["switch (x) { case is<A>: }", "SYN03", "}"],
+        "switch ({ a: 1 }.a) { case null: f({ a: 1 }); }", "switch (x) { case 1: f(); case -1: case \"a\": case limit: g(); }"], inBody);
+    refuses([["switch;", "SYN03", ";"], ["switch (x) { case: f(); }", "SYN03", ":"], ["switch (x) { case is<A>: }", "SYN03", "}"],
         ["switch (x) { default: f(); case null: g(); }", "SYN03", "case"], ["switch (x) { f(); }", "SYN03", "f"],
         ["switch (x) { case is: f(); }", "SYN03", ":"], ["switch (x) { case null f(); }", "SYN03", "f"]], inBody);
 });

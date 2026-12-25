@@ -9,9 +9,9 @@ import type { ParsedFile } from "../syntax/file.js";
 import { Identifier } from "../syntax/production.js";
 import { pointed } from "./declaration.js";
 
-function nameAt(file: ParsedFile, node: uint32): string {
+export function nameAt(file: ParsedFile, node: uint32): string {
     const data = file.rows.production(node);
-    if (!is<Identifier>(data)) throw new Error("Expected the name of a link");
+    if (!is<Identifier>(data)) throw new Error("Expected a name");
     return file.rows.words.key(data.name.position);
 }
 
@@ -57,7 +57,7 @@ export class Outline {
             const item = file.rows.child(0, index);
             const data = file.rows.production(item);
             if (!is<ModuleList>(data) || data.path === null) continue;
-            let needed: uint32 = 0;
+            let needed: uint32 = data.whole ? 1 : 0;
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
                 if (this.follows(file, data, file.rows.child(item, data.links.first + slot))) needed = 1;
             }

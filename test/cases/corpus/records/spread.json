@@ -1,0 +1,473 @@
+{
+  "rules": [
+    {
+      "rule": "`{ ...source, x: v }` is a record with the public fields of the source. A field that is written after it replaces the one of the source.",
+      "cases": [
+        {
+          "name": "one-field-is-replaced",
+          "source": [
+            "type P = { name: string, age: int32 };",
+            "function older(p: P): P { return { ...p, age: p.age + 1 }; }",
+            "export function run(): string { const p = older({ name: \"Mira\", age: 55 }); return `${p.name} ${p.age}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "Mira 56" }]
+        },
+        {
+          "name": "a-field-is-added",
+          "source": [
+            "export function run(): int32 { const p = { x: 1, y: 2 }; const q = { ...p, z: 3 }; const r = { w: 4, ...q }; return r.w * 1000 + r.x * 100 + r.y * 10 + r.z; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4123 }]
+        },
+        {
+          "name": "another-type-in-its-place",
+          "source": [
+            "export function run(): string { const p = { x: 1, y: 2 }; const q = { ...p, x: \"a\" }; return `${q.x}${q.y}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a2" }]
+        },
+        {
+          "name": "two-sources",
+          "source": [
+            "export function run(): int32 { const p = { x: 1 }; const c = { r: 2, g: 3 }; const b = { ...p, ...c }; return b.x * 100 + b.r * 10 + b.g; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "two-sources-with-a-name-that-is-replaced",
+          "source": [
+            "export function run(): int32 { const a = { id: 1, x: 2 }; const b = { id: 3, y: 4 }; const c = { ...a, ...b, id: 5 }; return c.id * 100 + c.x * 10 + c.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 524 }]
+        },
+        {
+          "name": "a-copy-is-a-new-record",
+          "source": [
+            "export function run(): int32 { const a = { x: 1 }; let b = { ...a }; b.x = 2; return a.x * 10 + b.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "all-fields-are-replaced",
+          "source": [
+            "export function run(): int32 { let n: int32 = 0; const next = (n: mut<int32>): { x: int32 } => { n += 1; return { x: 9 }; }; const a = { ...next(n), x: 5 }; return n * 10 + a.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 15 }]
+        },
+        {
+          "name": "the-public-fields-of-an-object",
+          "source": [
+            "class C { a: int32; private b: int32; c: int32; constructor() { this.a = 1; this.b = 2; this.c = this.b + 1; } }",
+            "export function run(): int32 { const o = new C(); const r: { a: int32, c: int32 } = { ...o }; const s = { ...new C(), a: 7 }; return r.a * 1000 + r.c * 100 + s.a * 10 + s.c; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1373 }]
+        },
+        {
+          "name": "a-field-of-a-place",
+          "source": [
+            "export function run(): int32 { const o = { p: { x: 1, y: 2 } }; const l = [{ x: 3, y: 4 }]; const a = { ...o.p, x: 5 }; const b = { ...l[0], y: 6 }; return a.x * 1000 + a.y * 100 + b.x * 10 + b.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5236 }]
+        },
+        {
+          "name": "a-loan-from-a-call",
+          "source": [
+            "function first(l: { x: int32, y: int32 }[]): borrow<{ x: int32, y: int32 }> { return l[0]; }",
+            "export function run(): int32 { const l: { x: int32, y: int32 }[] = [{ x: 3, y: 4 }]; const b = { ...first(l), y: 6 }; return b.x * 10 + b.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 36 }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "const a = { x: 1, y: 2 };",
+            "const b = { ...a, y: 3, z: 4 };",
+            "export function run(): int32 { return b.x * 100 + b.y * 10 + b.z; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 134 }]
+        },
+        {
+          "name": "a-source-in-parentheses-and-a-literal",
+          "source": [
+            "export function run(): int32 { const a = { ...({ x: 1, y: 2 }), ...{ z: 3 }, }; return a.x * 100 + a.y * 10 + a.z; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "as-the-result-of-an-arrow",
+          "source": [
+            "export function run(): int32 { const f = (p: { x: int32, y: int32 }): { x: int32, y: int32 } => ({ ...p, y: 5 }); const r = f({ x: 1, y: 2 }); return r.x * 10 + r.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 15 }]
+        }
+      ]
+    },
+    {
+      "rule": "A place that expects a record gets exactly its fields.",
+      "cases": [
+        {
+          "name": "a-field-that-takes-null",
+          "source": [
+            "type Q = { name: string, nick: string | null };",
+            "export function run(): string { const p = { name: \"a\", nick: \"b\" }; const q: Q = { ...p }; const r: Q = { ...q, nick: null }; return `${q.nick ?? \"-\"}${r.nick ?? \"-\"}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "b-" }]
+        },
+        {
+          "name": "the-type-of-a-written-field",
+          "source": [
+            "type S = { size: uint8, name: string };",
+            "export function run(): uint32 { const s: S = { size: 1, name: \"a\" }; const t: S = { ...s, size: 200 }; return uint32(t.size); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 200 }]
+        },
+        {
+          "name": "a-union-by-its-names",
+          "source": [
+            "type U = { a: int32 } | { a: int32, b: int32 } | string;",
+            "function f(u: U): int32 { if (is<{ a: int32, b: int32 }>(u)) return u.a * 10 + u.b; return 0; }",
+            "export function run(): int32 { const s = { a: 1 }; return f({ ...s, b: 2 }) * 100 + f({ ...s }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1200 }]
+        },
+        {
+          "name": "a-union-by-its-types",
+          "source": [
+            "type U = { a: int32, n: string } | { a: int32, n: boolean };",
+            "function f(u: U): int32 { return is<{ a: int32, n: string }>(u) ? 1 : 2; }",
+            "export function run(): int32 { const s = { a: 1 }; return f({ ...s, n: \"x\" }) * 10 + f({ ...s, n: true }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-type-that-may-be-null",
+          "source": [
+            "type P = { x: int32, y: int32 };",
+            "export function run(): int32 { const p = { x: 1, y: 2 }; const q: P | null = { ...p, x: 3 }; return q === null ? 0 : q.x * 10 + q.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 32 }]
+        },
+        {
+          "name": "a-field-too-much",
+          "source": [
+            "type P = { name: string, age: int32 };",
+            "export function run(): void { const a = { name: \"a\", age: 1, id: 2 }; const p: P = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RECORD01", "at": "a", "start": 127, "end": 128, "related": [] }]
+        },
+        {
+          "name": "a-field-that-is-missing",
+          "source": [
+            "type P = { name: string, age: int32 };",
+            "export function run(): void { const a = { name: \"a\" }; const p: P = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RECORD01", "at": "{ ...a }", "start": 107, "end": 115, "related": [] }]
+        },
+        {
+          "name": "another-type-of-a-field",
+          "source": [
+            "type P = { name: string, age: int32 };",
+            "export function run(): void { const a = { name: \"a\", age: \"b\" }; const p: P = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "a", "start": 122, "end": 123, "related": [] }]
+        },
+        {
+          "name": "no-member-has-these-names",
+          "source": [
+            "export function run(): void { const a = { x: 1 }; const p: { x: int32, y: int32 } | { z: int32 } = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RECORD02", "at": "{ ...a }", "start": 99, "end": 107, "related": [] }]
+        }
+      ]
+    },
+    {
+      "rule": "Nothing else can stand twice.",
+      "cases": [
+        {
+          "name": "a-field-before-the-source",
+          "source": [
+            "export function run(): void { const p = { x: 1 }; const q = { x: 2, ...p }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RECORD01", "at": "p", "start": 71, "end": 72, "related": [{ "at": "x", "start": 62, "end": 63 }] }]
+        },
+        {
+          "name": "a-name-in-two-sources",
+          "source": [
+            "export function run(): void { const p = { x: 1 }; const q = { x: 2 }; const r = { ...p, ...q }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RECORD01", "at": "q", "start": 91, "end": 92, "related": [{ "at": "p", "start": 85, "end": 86 }] }]
+        },
+        {
+          "name": "the-same-source-twice",
+          "source": [
+            "export function run(): void { const p = { x: 1 }; const r = { ...p, ...p }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "RECORD01", "at": "p", "start": 71, "end": 72, "related": [{ "at": "p", "start": 65, "end": 66 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "From a new value the fields move. From a place they are copied if this happens implicitly.",
+      "cases": [
+        {
+          "name": "moved-fields",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const p = { a: new A(1), b: new A(2) }; const q = { ...move(p), b: new A(3) }; return q.a.n * 10 + q.b.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 13 }]
+        },
+        {
+          "name": "a-replaced-field-of-a-lent-place",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function next(p: { a: A, n: int32 }): { a: A, n: int32 } { return { ...p, a: new A(p.a.n + 1) }; }",
+            "export function run(): int32 { const q = next({ a: new A(1), n: 5 }); return q.a.n * 10 + q.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 25 }]
+        },
+        {
+          "name": "the-replaced-fields-are-released-at-the-end-of-the-statement",
+          "source": [
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function mark(log: Shared<Atomic<int32>>, n: int32): int32 { log.value.store(log.value.load() * 10 + n); return n; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); { const p = { a: new R(log, 1), b: new R(log, 2), c: new R(log, 3) }; const q = { ...move(p), a: mark(log, 4), c: mark(log, 5) }; mark(log, 6); } return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 453162 }]
+        },
+        {
+          "name": "a-later-value-throws",
+          "source": [
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function fail(): int32 { throw new Error(\"no\"); }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { const p = { a: new R(log, 1), b: new R(log, 2), c: new R(log, 3) }; const q = { ...move(p), b: fail() }; } catch {} return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 321 }]
+        },
+        {
+          "name": "a-lent-field-with-an-owner",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(p: { a: A, n: int32 }): void { const q = { ...p, n: 2 }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY04", "at": "p", "start": 126, "end": 127, "related": [] }]
+        },
+        {
+          "name": "a-class-with-a-hook",
+          "source": [
+            "class R { log: Shared<Atomic<int32>>; k: int32; constructor(log: Shared<Atomic<int32>>, k: int32) { this.log = copy(log); this.k = k; } @drop end(this: mut<R>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "export function run(): void { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); const q = { ...new R(log, 1) }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN03", "at": "new R(log, 1)", "start": 337, "end": 350, "related": [{ "at": "end", "start": 142, "end": 145 }] }]
+        },
+        {
+          "name": "a-lent-object-with-a-hook",
+          "source": [
+            "class H { n: int32; constructor() { this.n = 1; } @drop end(this: mut<H>): void {} }",
+            "export function run(): int32 { const h = new H(); const q = { ...h, m: 2 }; return q.n * 10 + q.m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-source-after-its-move",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const p = { a: new A(1) }; const q = { ...move(p) }; return p.a.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOCAL01", "at": "p", "start": 151, "end": 152, "related": [{ "at": "p", "start": 97, "end": 98 }] }]
+        },
+        {
+          "name": "a-source-with-a-field-that-is-gone",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): void { let p = { a: new A(1), n: 2 }; const a = move(p.a); const q = { ...p, a: new A(3) }; p.a = move(a); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD01", "at": "{ ...p, a: new A(3) }", "start": 152, "end": 173, "related": [{ "at": "{ ...p, a: new A(3) }", "start": 152, "end": 173 }] }, { "code": "MOVE02", "at": "p", "start": 157, "end": 158, "related": [{ "at": "p", "start": 94, "end": 95 }] }]
+        },
+        {
+          "name": "a-copied-loan-that-ends-too-early",
+          "source": [
+            "class V implements ImplicitlyCopyable { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }",
+            "export function run(): int32 { const z: int32 = 0; let q = { v: new V(z), k: 1 }; { const a: int32[] = [1]; const p = { v: new V(a[0]) }; q = { ...p, k: 2 }; } return q.v.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q.v.n", "start": 268, "end": 273, "related": [{ "at": "let q = { v: new V(z), k: 1 };", "start": 152, "end": 182 }] }]
+        },
+        {
+          "name": "a-value-that-has-to-be-finished",
+          "source": [
+            "class F { n: int32; constructor() { this.n = 1; } @finish close(this: owned<F>): void {} }",
+            "export function run(): void { const p = { f: new F(), n: 1 }; const q = { ...move(p), f: 2 }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "move(p)", "start": 168, "end": 175, "related": [{ "at": "move(p)", "start": 168, "end": 175 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "The sources and the values are evaluated from left to right.",
+      "cases": [
+        {
+          "name": "a-source-that-a-later-value-changes",
+          "source": [
+            "function change(p: mut<{ x: int32, y: int32 }>): int32 { p.x = 8; return 5; }",
+            "export function run(): int32 { let p = { x: 1, y: 2 }; const q = { ...p, z: change(p) }; return q.x * 100 + q.y * 10 + q.z; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 125 }]
+        },
+        {
+          "name": "the-order-of-the-calls",
+          "source": [
+            "function next(l: mut<int32[]>, n: int32): int32 { l.add(n); return n; }",
+            "function more(l: mut<int32[]>, n: int32): { s: int32 } { l.add(n); return { s: n }; }",
+            "export function run(): int32 { let l: int32[] = []; const r = { a: next(l, 1), ...more(l, 2), b: next(l, 3) }; return l[0] * 100 + l[1] * 10 + l[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "a-source-that-never-arrives",
+          "source": [
+            "function fail(): never { throw new Error(\"no\"); }",
+            "export function run(): int32 { try { const r = { x: 1, ...fail(), y: 2 }; return r.x; } catch { return 7; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        }
+      ]
+    },
+    {
+      "rule": "The source has fields that are known.",
+      "cases": [
+        {
+          "name": "a-list",
+          "source": [
+            "export function run(a: int32[]): void { const q = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN01", "at": "a", "start": 55, "end": 56, "related": [] }]
+        },
+        {
+          "name": "a-union",
+          "source": [
+            "export function run(a: { x: int32 } | { y: int32 }): void { const q = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN01", "at": "a", "start": 75, "end": 76, "related": [] }]
+        },
+        {
+          "name": "a-value-that-may-be-null",
+          "source": [
+            "export function run(a: { x: int32 } | null): void { const q = { ...a, y: 1 }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN01", "at": "a", "start": 67, "end": 68, "related": [] }]
+        },
+        {
+          "name": "a-union-with-one-member-left",
+          "source": [
+            "export function run(): int32 { const f = (a: { x: int32 } | null): int32 => { if (a === null) return 0; const q = { ...a, y: 1 }; return q.x * 10 + q.y; }; return f({ x: 2 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 21 }]
+        },
+        {
+          "name": "a-type-parameter",
+          "source": [
+            "function f<T extends { x: int32 }>(a: T): void { const q = { ...a }; }",
+            "export function run(): void { f({ x: 1 }); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN01", "at": "a", "start": 64, "end": 65, "related": [] }]
+        },
+        {
+          "name": "an-interface",
+          "source": [
+            "interface I { f(): int32; }",
+            "export function run(a: I): void { const q = { ...a }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN01", "at": "a", "start": 77, "end": 78, "related": [] }]
+        },
+        {
+          "name": "a-number-in-an-expected-union",
+          "source": [
+            "export function run(): void { const q: { x: int32 } | null = { ...5 }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "PATTERN01", "at": "5", "start": 66, "end": 67, "related": [] }]
+        },
+        {
+          "name": "nothing-after-the-dots",
+          "source": [
+            "export function run(): void { const q = { ... }; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "}", "start": 46, "end": 47, "related": [] }]
+        }
+      ]
+    }
+  ]
+}

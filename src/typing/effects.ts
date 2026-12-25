@@ -35,6 +35,9 @@ function never(context: Context, call: DeclaredCall): boolean {
 // What a candidate does to an argument. A parameter for one arm cannot store another arm.
 function effect(context: Context, rows: TypedRows, call: DeclaredCall, position: uint32, id: ExpressionId): Influence {
     const header = call.target.header;
+    // The input for the remaining arguments changes none of them.
+    const rest = context.bindings.restSlot(call.target.declaration);
+    if (rest !== null && position >= rest) return influenceNone;
     const input = context.headers.types().input(header.signature, position);
     if (!input.access.mutable()) return influenceNone;
     const external = header.external;
@@ -106,7 +109,8 @@ export function bound(context: mut<Context>, rows: mut<TypedRows>, id: Expressio
     const choice = context.choices.find(row.node);
     if (choice === null) return;
     context.flow.facts.undo(mark);
-    for (let i: uint32 = 0; i < call.count; i += 1) {
+    const count = context.bindings.restSlot(call.target.declaration) === null ? call.count : call.count - 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
         const input = rows.argument(call.first, i);
         const change = context.choices.change(choice, i);
         apply(context, rows, input, change, reports);

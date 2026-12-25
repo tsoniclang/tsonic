@@ -7,14 +7,14 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Siblings } from "../syntax/children.js";
-import { ComputedFunction, Constructor, Contract, Routine, TypeAlias } from "../syntax/declaration.js";
-import { routineStaticMethod } from "../syntax/declaration-roles.js";
+import { ComputedFunction, Constructor, Contract, Parameter, Routine, TypeAlias } from "../syntax/declaration.js";
+import { restParameter } from "../syntax/declaration-roles.js";
 import { Arrow } from "../syntax/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { FunctionType, TypeApplication, TypeParameter } from "../syntax/type-syntax.js";
 import type { CoreDeclaration } from "./core.js";
-import { nameId, type DeclarationId } from "./declaration.js";
+import { beside, nameId, type DeclarationId } from "./declaration.js";
 import { DeclaredType, LocalValue, StaticInput, TypeBinder, type InputSource, type TypeTarget } from "./symbol.js";
 
 // The names in `<…>`. Those of a text stand for closed types, so such a function is not generic.
@@ -48,6 +48,14 @@ export function parameters(syntax: Syntax, node: NodeId): Siblings | null {
     if (is<ComputedFunction>(data)) return data.parameters;
     if (is<FunctionType>(data)) return data.parameters;
     return null;
+}
+
+// Whether the last input takes the remaining arguments of a call.
+export function takesRest(syntax: Syntax, node: NodeId): boolean {
+    const list = parameters(syntax, node);
+    if (list === null || list.count === 0) return false;
+    const last = syntax.production(syntax.child(node, list.first + list.count - 1));
+    return is<Parameter>(last) && last.role.same(restParameter);
 }
 
 function boundOf(syntax: Syntax, binder: NodeId): NodeId | null {
@@ -126,7 +134,7 @@ export class Inputs {
         const parent = syntax.containingDeclaration(owner.position);
         if (parent === null) return null;
         const member = syntax.production(syntax.definition(owner.position));
-        if (is<Routine>(member) && member.modifiers.role.same(routineStaticMethod)) return null;
+        if (beside(member)) return null;
         const outer = this.variables.lookup(parent, name.position);
         return outer === null ? null : rowAt(this.binders, outer);
     }

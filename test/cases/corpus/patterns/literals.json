@@ -49,7 +49,7 @@
           "name": "behind-two-signs",
           "source": "export function run(a: int32, b: int32): int32 { return a++ / b; }",
           "library": true,
-          "refused": [{"code": "SYN06", "at": "++", "start": 57, "end": 59, "related": []}]
+          "refused": [{"code": "SYN03", "at": "++", "start": 57, "end": 59, "related": []}]
         }
       ]
     },

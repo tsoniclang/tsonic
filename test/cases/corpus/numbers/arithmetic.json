@@ -103,7 +103,7 @@
         {
           "name": "adjacent-angles-compose-only-infix-4",
           "source": "function part(input:int8):int8{return input >>> 3;}export function main(): void {}",
-          "refused": [{ "code": "SYN06", "at": ">>>", "start": 44, "end": 47 }]
+          "accepted": []
         },
         {
           "name": "adjacent-angles-compose-only-infix-5",

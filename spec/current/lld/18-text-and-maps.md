@@ -18,6 +18,7 @@ State: built for JavaScript.
 | `a.compare(b)` | order by the numbers of the characters, the same on every platform |
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)`, `a.isEmpty` | |
 | `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it. A `Slice<string>` has `join` too. |
+| `a.replaceAll(b, c)` | `a` with `c` in the place of every `b`, from left to right, without looking at what was put in. Both are texts, and `$` has no meaning. An empty `b` fails, as for `split`. |
 | `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language. `trim` removes characters with the property White_Space, so also U+0085, but not U+FEFF. |
 | `for (const c of text)` | each character as its number, a `uint32` |
 | `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
@@ -41,7 +42,7 @@ State: built for JavaScript.
 
 A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
 
-**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again, in the notation that JavaScript has. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or has no `float32` of its own, brings its own code for it.
+**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again. Zero, and a number that is at least 10^-6 and below 10^21 in these digits, has no exponent: `0.000001`, `100000000000000000000`. Every other number has one digit before the point, and an exponent with its sign: `1.5e-7`, `1.5e+21`. A point stands only if digits follow it: `1`, `1e+21`. The sign of a number does not count here. **Reason:** a file that a program writes, and a constant that is worked out while compiling, must not depend on the target. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or has no `float32` of its own, brings its own code for it.
 
 **Building a long text.** `+=` in a loop can copy the text again and again on some platforms. A `string[]` with `join` adds up the sizes before it copies. There is no builder.
 
@@ -69,7 +70,7 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 - A program cannot make a position from a number of its own except with `at16`, which gives `null` inside a character or behind the end.
 - **Two positions, or a text and a position, in one operation must have equal texts.** Otherwise the operation fails. Equal means `===`. So `end` of `"é"` never works with `"abc"`, and two separate texts with the same contents give the same result on every platform. For the same object this is one comparison of references.
 - A position keeps its text alive. `p.code`, `p.next()` and `p.after(b)` use only the text of the position, need no check and are the way for a parser.
-- **Without the check.** The compiler can know that a position belongs to a text: from `start`, `end`, `find`, `at16` and a check that succeeded, on through copies, `next`, `previous`, `after` and joins of ways. A new value for the text or a call that may change it ends this. It is kept in the checked program, and only from there may a backend leave the check out or store the number alone. Between two inputs, or for two fields that others can change, it is not known, and the check stays.
+- **The check stays at each use,** also where a person can see that the position belongs to the text ([reason](24-native-targets.md#10-what-is-not-answered)).
 - The check compares references and lengths first and the contents last. A class that keeps text and position should read through the position.
 
 Without `Position` a function could not take or return a place.
@@ -113,7 +114,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | --- | --- |
 | JavaScript | `Map`, `Set` |
 | .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
-| Mojo | `Dict` if it keeps the order after removals, else the same |
+| Mojo | the same. `Dict` keeps the order, also after removals, but does not close the gaps (section 3). |
 
 **A loan for change that may be missing** does not exist. `mut<V | null>` is something else: through it a caller could store `null` in an entry, or a value where there is no entry. What would be needed is a loan inside an arm of a union, with work in types, origins, cleanup and every backend, and `if (m.has(k)) change(m[k]);` does the same with a second search.
 
@@ -190,7 +191,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 **`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one.
 
-**Open:** one search for `m.has(k)` and `m[k]`, if nothing between them changes the map or the key; it would only make a program faster. And the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
+**Open:** one search for `m.has(k)` and `m[k]`, if nothing between them changes the map or the key; it would only make a program faster.
 
 | Mistake | Report |
 | --- | --- |
@@ -214,6 +215,7 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | `builtContains`, `builtStartsWith`, `builtEndsWith` | T, T | `boolean` |
 | `builtTrim`, `builtUpper`, `builtLower` | T | T |
 | `builtSplit` | T, T | `string[]`. Fails with `faultSeparator` if the second one is empty. |
+| `builtReplaceAll` | T, T, T | T: the first one with the third in the place of every second. Fails with `faultSeparator` if the second one is empty. |
 | `builtJoin` | loan of a `string[]` or a `Slice<string>`, T | T |
 | `builtToBytes`, `builtFromBytes` | T; loan of a `Slice<uint8>` | `uint8[]`; T or `null` |
 | `builtFromCode`, `builtParse` | N; T | T or `null`; the number type or `null`. The type of the target is the number type. |

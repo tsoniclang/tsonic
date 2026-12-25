@@ -62,8 +62,8 @@ export function appendAst(text: mut<TextPieces>): void {
     appendText(text, "    private constructor(name: string, type: TypeReference) { this.name = name; this.type = type; } }\n");
     appendText(text, "@reference export class ConstructorAst { readonly inputs: InputAst[]; readonly missing: FieldAst[];\n");
     appendText(text, "    private constructor(inputs: owned<InputAst[]>, missing: owned<FieldAst[]>) { this.inputs = move(inputs); this.missing = move(missing); } }\n");
-    appendText(text, "@reference export class InputAst { readonly name: string; readonly type: TypeReference; readonly owned: boolean;\n");
-    appendText(text, "    private constructor(name: string, type: TypeReference, owned: boolean) { this.name = name; this.type = type; this.owned = owned; } }\n");
+    appendText(text, "@reference export class InputAst { readonly name: string; readonly type: TypeReference; readonly owned: boolean; readonly rest: boolean;\n");
+    appendText(text, "    private constructor(name: string, type: TypeReference, owned: boolean, rest: boolean) { this.name = name; this.type = type; this.owned = owned; this.rest = rest; } }\n");
     appendText(text, "@reference export class FunctionAst { readonly inputs: TypeReference[]; readonly result: ExpressionAst;\n");
     appendText(text, "    private constructor(inputs: owned<TypeReference[]>, result: owned<ExpressionAst>) { this.inputs = move(inputs); this.result = move(result); } }\n");
     appendText(text, "export type ExpressionAst = InputRead | FieldRead | WrittenValue | OperationAst | LaterExpression;\n");

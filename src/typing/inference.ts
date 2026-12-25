@@ -3,6 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { issueCALL06 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
+import { Advice } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { typeParameters } from "../names/inputs.js";
@@ -10,17 +11,21 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
+import { Answers, Question } from "./claims.js";
 import { BodyCheck, leftOut, parameterCount, waits, written } from "./arrows.js";
-import { Argument, type PartialCall } from "./callee.js";
+import { Argument, type BoundPattern, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { Equations, Slot, Slots, UnionEquation } from "./equations.js";
 import type { Selected } from "./targets.js";
 import { free, Remainder, remainder } from "./unions.js";
 
 const unnamed = "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>().";
+
+const several = "Several claims are possible. Write the type arguments in the call, as in make<int32>().";
 
 // A function at a parameter that is a union with an open arm. The arm is not known yet.
 class Site implements ImplicitlyCopyable {
@@ -79,14 +84,66 @@ export class Inference {
     private slots: Slots;
     private sites: List<Site>;
     private remainders: List<Remainder>;
+    // What the parameters want for the arguments, with what is known at the start of a round of claims.
+    private inputs: TypeList;
+    // The claims among which nothing decided in the last round.
+    private possible: IdList<Node>;
 
-    constructor(types: Types, call: PartialCall) {
+    constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
         this.call = call;
+        this.inputs = move(inputs);
+        this.possible = new IdList<Node>();
         this.slots = new Slots(call.callee.declaration);
         this.sites = createList<Site>();
         this.remainders = createList<Remainder>();
         const pattern = call.pattern.actuals;
         for (let i: uint32 = 0; i < pattern.count; i += 1) this.slots.append(new Slot(types.argument(pattern, i), null, false));
+    }
+
+    input(position: uint32): TypeId { return this.inputs.at(position); }
+
+    // Asks the claims of the types that stand at the inputs and of those that were found for a bounded parameter. Null after a
+    // finding, and otherwise whether there is a new type.
+    claim(this: mut<Inference>, context: mut<Context>, questions: owned<List<Question>>, bounds: List<BoundPattern>, node: NodeId,
+        reports: mut<Reports>): boolean | null {
+        const before = this.slots.filled;
+        for (let i: uint32 = 0; i < rowCount(bounds); i += 1) {
+            const bound = rowAt(bounds, i);
+            const slot = this.slots.at(bound.slot);
+            const site = bound.slot < this.call.written ? node : slot.site;
+            if (site === null) continue;
+            const span = context.bindings.syntax().span(site);
+            const pattern = this.known(context, bound.pattern, span, reports);
+            if (pattern !== null) appendRow(questions, new Question(pattern, slot.type, site));
+        }
+        let answers = new Answers();
+        for (let i: uint32 = 0; i < rowCount(questions); i += 1) answers.ask(context, this.slots, rowAt(questions, i), reports);
+        if (reports.stopped()) return null;
+        for (let i: uint32 = 0; i < rowCount(answers.found); i += 1) {
+            const answer = rowAt(answers.found, i);
+            const other = this.give(context, answer.pattern, answer.type, answer.site, reports);
+            if (reports.stopped()) return null;
+            if (other === null) continue;
+            const syntax = context.bindings.syntax();
+            reports.report(Finding.plain(issueCALL06, syntax.span(answer.site), syntax.span(other)));
+            return null;
+        }
+        this.possible = new IdList<Node>();
+        for (let i: uint32 = 0; i < answers.open.count(); i += 1) this.possible.append(answers.open.at(i));
+        this.settle(context, reports);
+        return reports.stopped() ? null : this.slots.filled !== before;
+    }
+
+    // Puts what is known into the types of the inputs.
+    refresh(this: mut<Inference>, context: mut<Context>, site: Span, reports: mut<Reports>): boolean {
+        let inputs = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
+            const type = this.known(context, this.inputs.at(i), site, reports);
+            if (type === null) return false;
+            inputs.append(type);
+        }
+        this.inputs = move(inputs);
+        return true;
     }
 
     // The parameter that a written number or array goes to. Null if there is none, or another member of a union takes it.
@@ -268,6 +325,14 @@ export class Inference {
         return this.slots.filled !== before;
     }
 
+    // The finding for a parameter without a type, with the claims that are possible.
+    private open(syntax: Syntax, node: NodeId, binder: NodeId): Finding {
+        if (this.possible.count() === 0) return Finding.hinted(issueCALL06, syntax.span(node), syntax.span(binder), unnamed);
+        let trail = createList<Span>();
+        for (let i: uint32 = 0; i < this.possible.count(); i += 1) appendRow(trail, syntax.span(this.possible.at(i)));
+        return Finding.compared(new Advice(issueCALL06, null, null, several), syntax.span(node), syntax.span(binder), move(trail));
+    }
+
     complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
         const declaration = this.call.callee.declaration;
         const list = typeParameters(context.bindings.syntax(), context.bindings.definition(declaration));
@@ -282,7 +347,7 @@ export class Inference {
             const binder = syntax.child(list, i);
             const site = slot.site;
             if (site === null) {
-                reports.report(Finding.hinted(issueCALL06, syntax.span(node), syntax.span(binder), unnamed));
+                reports.report(this.open(syntax, node, binder));
                 return null;
             }
             inferred.append(site);

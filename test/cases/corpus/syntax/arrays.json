@@ -133,7 +133,7 @@
           "name": "spread",
           "source": "export function run(a: int32[2]): void { const b = [...a]; }",
           "library": true,
-          "refused": [{ "code": "SYN03", "at": "...", "start": 52, "end": 55, "expected": "Expression", "actual": "Spread" }]
+          "accepted": ["run"]
         },
         {
           "name": "new-with-type-arguments-and-an-extent",

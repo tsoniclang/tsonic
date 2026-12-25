@@ -203,7 +203,7 @@
           "name": "replace-a-text",
           "source": "export function run(t: string): string { return t.replaceAll(\"a\", \"b\"); }",
           "library": true,
-          "refused": [{"code": "CALL03", "at": "\"a\"", "start": 61, "end": 64, "related": []}]
+          "accepted": ["run"]
         }
       ]
     }

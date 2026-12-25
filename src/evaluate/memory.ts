@@ -121,6 +121,20 @@ export class Memory {
         appendRow(this.cells, value);
     }
 
+    // The element gets the position, and those from there on move up.
+    insert(this: mut<Memory>, object: ObjectId, position: uint32, value: Cell): void {
+        this.push(object, value);
+        const list = this.listOf(object);
+        let places: mut<Uint32Vector> = editRow(this.lists, list);
+        const last = places.count() - 1;
+        const place = places.at(last);
+        for (let next = last; next > position; next -= 1) {
+            const moved = places.at(next - 1);
+            places.replace(next, moved);
+        }
+        places.replace(position, place);
+    }
+
     // Takes an element out. Those after it move down.
     remove(this: mut<Memory>, object: ObjectId, position: uint32): Cell {
         const list = this.listOf(object);

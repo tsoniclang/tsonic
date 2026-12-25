@@ -51,7 +51,7 @@ export class Ledger {
     readonly body: borrow<Body, body>;
     readonly evidence: borrow<Evidence, evidence>;
     readonly scopes: borrow<Scopes, scopes>;
-    private readonly suppliers: borrow<Suppliers, suppliers>;
+    readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, body | evidence>;
     supports: Supports;
     // The cells whose loans can depend on each root: one more than the first and the last pair of root and cell, and than the
@@ -75,7 +75,7 @@ export class Ledger {
     private begun: uint32 | null;
     private holders: IdList<Slot>;
     unlocked: IdList<Slot>;
-    // The slots that can hold a loan.
+    // The slots that can hold a loan, those of a loop first.
     private lenders: IdList<Slot>;
     // The operation that is being looked at. A scope that ends before it in the text is over.
     private now: uint32;
@@ -106,6 +106,7 @@ export class Ledger {
         this.now = 0;
         this.work = 0;
         this.begun = null;
+        let others = new IdList<Slot>();
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             const bare = this.storage.bare(new Id<Slot>(position));
@@ -113,8 +114,10 @@ export class Ledger {
             const source = !slot.content.owned() && isLoop(slot);
             this.guards.append(guard || source ? 1 : 0);
             if (guard) this.holders.append(new Id<Slot>(position));
-            if (!bare) this.lenders.append(new Id<Slot>(position));
+            if (source) this.lenders.append(new Id<Slot>(position));
+            else if (!bare) others.append(new Id<Slot>(position));
         }
+        for (let position: uint32 = 0; position < others.count(); position += 1) this.lenders.append(others.at(position));
     }
 
     rootOf(region: RegionId): SlotId { return new Id<Slot>(this.storage.regions.at(region).root); }
@@ -387,7 +390,7 @@ export class Ledger {
             const entry = this.supports.entryAt(support, position);
             if (!this.ends(entry, at.region, touch)) continue;
             // The finding about the loop says it.
-            if (this.follows(support)) return;
+            if (this.follows(held, cell, support)) return;
             const root = this.rootOf(cell);
             if (this.guards.at(root.position) !== 0) {
                 this.unlocked.append(root);
@@ -436,12 +439,14 @@ export class Ledger {
         return regions.overlaps(entry.region, region) || (touch.whole && this.passes(entry, region));
     }
 
-    // Whether the loan came from the source of a loop that the current operation does not allow.
-    private follows(this: mut<Ledger>, support: SupportId): boolean {
+    // Whether the loan in the cell came from the source of a loop that the current operation does not allow, or the source from it.
+    private follows(this: mut<Ledger>, held: Lending, cell: RegionId, support: SupportId): boolean {
         for (let position: uint32 = 0; position < this.unlocked.count(); position += 1) {
             const cells = this.storage.ofSlot(this.unlocked.at(position));
+            if (cells.count() !== 1) continue;
+            const source = this.supports.needs(held.get(cells.at(0)) ?? noSupport());
             const needs = this.supports.needs(support);
-            if (cells.count() === 1 && this.supports.cells.contains(needs, cells.at(0))) return true;
+            if (this.supports.cells.contains(source, cell) || this.supports.cells.contains(needs, cells.at(0))) return true;
         }
         return false;
     }
@@ -498,8 +503,7 @@ export class Ledger {
                     this.note(support, slot, crossings);
                     continue;
                 }
-                if (this.framed(held, slot)) continue;
-                if (this.follows(support)) continue;
+                if (this.framed(held, slot) || this.suppliers.lasts(slot) || this.follows(held, cell, support)) continue;
                 if (isLoop(this.body.rows.slots.at(slot))) {
                     this.unlocked.append(slot);
                     continue;

@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Fillers } from "../core/fillers.js";
 import { Place, type Step } from "../core/place.js";
@@ -82,18 +82,19 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
     return result;
 }
 
-// False if there is a finding or if the work is refused.
-function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): boolean {
-    if (!lends(course.body, course.evidence)) return true;
+// One for each copy that nothing needs. Null if there is a finding or if the work is refused.
+function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): Uint32Vector | null {
+    if (!lends(course.body, course.evidence)) return zeros(course.body.rows.operations.count());
     let rule = new Loans(course, owners.records.scopes, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions);
-    return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
+    if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) return null;
+    return rule.spares.found(course.body);
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
-function checkSuspensions(course: Course, owners: Ownership, reports: mut<Reports>): Survivors | null {
+function checkSuspensions(course: Course, owners: Ownership, suppliers: Suppliers, reports: mut<Reports>): Survivors | null {
     if (!waits(course.body)) return new Survivors(course.body);
-    let rule = new Suspension(course, owners.records, owners.fallible);
+    let rule = new Suspension(course, owners.records, owners.fallible, suppliers);
     let walk = new Forward<Slot, Mark>(course.body, owners.conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
@@ -116,12 +117,13 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) return null;
-    const survivors = checkSuspensions(course, rule, reports);
+    const spares = checkLoans(course, rule, suppliers, handover, reports);
+    if (spares === null || !owned) return null;
+    const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
-    return publish(rule.records, walk.outcomes, survivors, facts);
+    return publish(rule.records, walk.outcomes, survivors, spares, facts);
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {

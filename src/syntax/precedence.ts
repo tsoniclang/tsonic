@@ -2,14 +2,14 @@ import { UnaryOperator, unaryAwait, unaryGroupedExpression, unaryLogicalNot, una
     unaryMinus, BinaryOperator, binaryAdd, binarySubtract, binaryMultiply, binaryDivide, binaryRemainder,
     binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual,
     binaryGreater, binaryGreaterEqual, binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual,
-    binaryStrictNotEqual } from "./operation-roles.js";
+    binaryStrictNotEqual, binaryPower, binaryShiftRightUnsigned } from "./operation-roles.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 import type { Child, Siblings } from "./children.js";
 import type { FunctionModifier } from "./modifier.js";
 import { type Terminal, tokenAmp, tokenAnd, tokenBang, tokenCoalesce, tokenEqual, tokenGreater,
     tokenGreaterEqual, tokenLParen, tokenLess, tokenLessEqual, tokenMinus, tokenNotEqual, tokenOr,
     tokenPercent, tokenPipe, tokenPlus, tokenShiftLeft, tokenShiftRight, tokenSlash, tokenStar, tokenTilde,
-    tokenXor } from "./terminals.js";
+    tokenXor, tokenPower, tokenShiftRightUnsigned } from "./terminals.js";
 import { is, Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { keyword } from "./grammar.js";
 import type { Scanner } from "./scan.js";
@@ -41,6 +41,7 @@ export class ArrowHead implements ImplicitlyCopyable {
 
 export const openConstruct = new Delimiter("Construct");
 export const openArray = new Delimiter("ArrayLiteral");
+export const openSpread = new Delimiter("Spread");
 export const openRecord = new Delimiter("RecordLiteral");
 export const openField = new Delimiter("FieldValue");
 export const openTemplate = new Delimiter("Template");
@@ -58,11 +59,13 @@ export function binary(kind: Terminal): BinaryOperator | null {
     if (kind.same(tokenStar)) return binaryMultiply;
     if (kind.same(tokenSlash)) return binaryDivide;
     if (kind.same(tokenPercent)) return binaryRemainder;
+    if (kind.same(tokenPower)) return binaryPower;
     if (kind.same(tokenPipe)) return binaryBitOr;
     if (kind.same(tokenAmp)) return binaryBitAnd;
     if (kind.same(tokenXor)) return binaryBitXor;
     if (kind.same(tokenShiftLeft)) return binaryShiftLeft;
     if (kind.same(tokenShiftRight)) return binaryShiftRight;
+    if (kind.same(tokenShiftRightUnsigned)) return binaryShiftRightUnsigned;
     if (kind.same(tokenLess)) return binaryLess;
     if (kind.same(tokenLessEqual)) return binaryLessEqual;
     if (kind.same(tokenGreater)) return binaryGreater;
@@ -87,9 +90,10 @@ export function priority(form: Operation): uint32 {
     if (form.same(binaryBitAnd)) return 6;
     if (form.same(binaryStrictEqual) || form.same(binaryStrictNotEqual)) return 7;
     if (form.same(binaryLess) || form.same(binaryLessEqual) || form.same(binaryGreater) || form.same(binaryGreaterEqual)) return 8;
-    if (form.same(binaryShiftLeft) || form.same(binaryShiftRight)) return 9;
+    if (form.same(binaryShiftLeft) || form.same(binaryShiftRight) || form.same(binaryShiftRightUnsigned)) return 9;
     if (form.same(binaryAdd) || form.same(binarySubtract)) return 10;
     if (form.same(binaryMultiply) || form.same(binaryDivide) || form.same(binaryRemainder)) return 11;
+    if (form.same(binaryPower)) return 13;
     throw new Error("Expected expression operator");
 }
 
@@ -110,6 +114,11 @@ export function allowsArrow(open: Operation | null): boolean {
 
 function logical(form: BinaryOperator): boolean {
     return form.same(binaryLogicalOr) || form.same(binaryLogicalAnd);
+}
+
+// `-a ** b` does not say what is negative.
+export function signedPower(top: Operation, next: BinaryOperator): boolean {
+    return next.same(binaryPower) && is<UnaryOperator>(top) && !top.same(unaryGroupedExpression);
 }
 
 export function mixedCoalescing(top: Operation, next: BinaryOperator): boolean {

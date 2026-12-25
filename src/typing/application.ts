@@ -3,14 +3,16 @@ import { issueACCESS02, issueNUM03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
 import { hides, installed, misfit } from "./alternatives.js";
 import type { TypedRows } from "./body.js";
-import { Collection } from "./arrays.js";
-import { choose } from "./candidates.js";
+import { Collection, gathering } from "./arrays.js";
+import { SpreadList } from "./spread.js";
+import { choose, only } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
-import { CheckedCall, type DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { type Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
@@ -23,7 +25,7 @@ import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { takeQuotes } from "./quoting.js";
 import { ResourceUse } from "./resources.js";
-import { Explicit, type Grant } from "./transfers.js";
+import { copiesInput, Explicit, type Grant } from "./transfers.js";
 import { Wrapping } from "./unknowns.js";
 import type { Destination } from "./findings.js";
 
@@ -34,8 +36,10 @@ class Given implements ImplicitlyCopyable {
     readonly input: Destination;
     // Whether typing takes the call to change everything that a mutable input reaches. A contract says it more exactly.
     readonly exclusive: boolean;
+    readonly site: NodeId;
 
-    constructor(value: ExpressionId, grant: Grant, input: Destination, exclusive: boolean) {
+    constructor(value: ExpressionId, grant: Grant, input: Destination, exclusive: boolean, site: NodeId) {
+        this.site = site;
         this.exclusive = exclusive;
         this.value = value;
         this.grant = grant;
@@ -125,6 +129,10 @@ export class Apply implements ImplicitlyCopyable {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
+        if (is<SpreadList>(target)) {
+            const result = target.apply(context, rows, node, given, reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
         if (is<Collection>(target)) {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
@@ -149,9 +157,27 @@ export class Apply implements ImplicitlyCopyable {
             return null;
         }
         if (reports.stopped()) return null;
-        const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
+        const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports)
+            : only(context, rows, pending, target, reports);
         const call = candidate === null ? null : pending.settle(context, rows, candidate, reports);
         return call === null ? null : new Solving(this, move(pending), call);
+    }
+
+    // Puts the array of the remaining arguments in their place. The last argument comes first in `given`.
+    private gather(context: mut<Context>, rows: mut<TypedRows>, target: DeclaredCall | OpenCall, given: mut<IdList<TypedExpression>>,
+        reports: mut<Reports>): void {
+        const id = is<DeclaredCall>(target) ? target.target.declaration : target.declaration;
+        const rest = this.invocation.gathered(context.bindings, id);
+        if (rest === null) return;
+        const input = is<DeclaredCall>(target) ? target.input(context, rest) : target.input(context, rest);
+        let before = new IdList<TypedExpression>();
+        for (let i: uint32 = 0; i < rest; i += 1) before.append(given.pop());
+        const call = this.invocation.call;
+        const collection = gathering(context, call, input, given.count(), reports);
+        const array = collection === null ? null : collection.apply(context, rows, call, given, reports);
+        given.clear();
+        given.append(array === null ? faulty(context, rows, call) : array);
+        while (before.count() !== 0) given.append(before.pop());
     }
 
     // The last written input comes first in `given`.
@@ -160,7 +186,8 @@ export class Apply implements ImplicitlyCopyable {
         const invocation = this.invocation;
         const node = invocation.node;
         const site = context.bindings.syntax().span(invocation.call);
-        const count = invocation.count();
+        this.gather(context, rows, target, given, reports);
+        const count = given.count();
         const ordinary = target.target.header.external === null;
         let inputs = new IdList<TypedExpression>();
         let valid = target.acceptsReceiver(context, rows, reports);
@@ -168,10 +195,12 @@ export class Apply implements ImplicitlyCopyable {
         const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) context.flow.exclusive(rows, receiver, site, reports);
         for (let i: uint32 = 0; i < count; i += 1) {
-            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), ordinary);
-            const id = this.argument(context, rows, next, i, reports);
+            const argument = invocation.site(context.bindings, target.target.declaration, i);
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), ordinary, argument);
+            const id = this.argument(context, rows, next, reports);
             if (id === null) valid = false;
             else inputs.append(id);
+            if (id !== null && copiesInput(context, target.target.header.signature, i, site, reports)) rows.copy(id);
             if (reports.stopped()) break;
         }
         const quotes = invocation.quoted === 0 ? null : takeQuotes(context, rows, target.target, invocation, reports);
@@ -187,9 +216,12 @@ export class Apply implements ImplicitlyCopyable {
         reports: mut<Reports>): ExpressionId {
         const call = this.invocation.call;
         let valid = true;
-        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
-            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true);
-            const id = this.argument(context, rows, next, i, reports);
+        this.gather(context, rows, target, given, reports);
+        const count = given.count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const argument = this.invocation.site(context.bindings, target.declaration, i);
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true, argument);
+            const id = this.argument(context, rows, next, reports);
             if (id === null) valid = false;
             if (reports.stopped()) break;
         }
@@ -207,10 +239,12 @@ export class Apply implements ImplicitlyCopyable {
         let valid = true;
         if (rows.changes(target.callee)) context.flow.exclusive(rows, target.callee, site, reports);
         for (let i: uint32 = 0; i < invocation.count(); i += 1) {
-            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true);
-            const id = this.argument(context, rows, next, i, reports);
+            const argument = invocation.argument(context.bindings, i);
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true, argument);
+            const id = this.argument(context, rows, next, reports);
             if (id === null) valid = false;
             else inputs.append(id);
+            if (id !== null && copiesInput(context, target.type, i, site, reports)) rows.copy(id);
             if (reports.stopped()) break;
         }
         if (!valid) return faulty(context, rows, node);
@@ -221,8 +255,7 @@ export class Apply implements ImplicitlyCopyable {
     }
 
     // Null if the parameter does not take the argument.
-    private argument(context: mut<Context>, rows: mut<TypedRows>, given: Given,
-        position: uint32, reports: mut<Reports>): ExpressionId | null {
+    private argument(context: mut<Context>, rows: mut<TypedRows>, given: Given, reports: mut<Reports>): ExpressionId | null {
         const grant = given.grant;
         const place = grant.source(rows, given.value);
         const form = rows.expressions.at(place).meaning;
@@ -236,7 +269,7 @@ export class Apply implements ImplicitlyCopyable {
         const id = wrong === null ? installed(context, rows, grant, place, reports) : place;
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
-        const source = this.invocation.argument(context.bindings, position);
+        const source = given.site;
         if (grant.mode.mutable() && hides(rows, id)) {
             reports.report(Finding.plain(issueACCESS02, syntax.span(source), syntax.span(this.invocation.call)));
             return null;

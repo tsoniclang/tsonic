@@ -288,14 +288,13 @@ These parts of TypeScript do not exist in Tsonic.
 | `var` | `let` and `const` |
 | `a?.b` | Compare `a` with `null` first |
 | `==`, `!=` | `===` and `!==` |
-| Spread, as in `[...a]` and `{ ...a }` | Name the parts one by one |
 | Class inheritance (`extends`) | Interfaces and fields |
-| Optional, default and rest parameters | Overloads |
+| Optional and default parameters | Overloads |
 | `{ [name: string]: T }` | `Map<string, T>` |
 | Getters and setters | Methods |
 | `T extends A \| B` with any types | [Numeric types only](generics.md#numbers-of-several-types), and `T` is one of them, never the union |
 | Conditional and mapped types | Generics, overloads and `comptime` |
-| `for...in`, `do`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
+| `for...in` | `for`, `for...of` and `while` |
 | Default exports, dynamic `import()` | Named exports |
 
 [Everything Tsonic leaves out](restrictions.md) has the complete list.

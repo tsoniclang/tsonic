@@ -1,0 +1,99 @@
+{
+  "rules": [
+    {
+      "rule": "`a.replaceAll(b, c)` puts `c` in the place of every `b`, from left to right. `$` has no meaning.",
+      "cases": [
+        {
+          "name": "every-occurrence",
+          "source": [
+            "export function run(a: string, b: string, c: string): string { return a.replaceAll(b, c); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a-b-c","-","+"], "gives": "a+b+c" }, { "call": "run", "with": ["aaaa","aa","b"], "gives": "bb" }, { "call": "run", "with": ["aaa","aa","a"], "gives": "aa" }, { "call": "run", "with": ["abc","x","y"], "gives": "abc" }, { "call": "run", "with": ["","x","y"], "gives": "" }, { "call": "run", "with": ["xx","x",""], "gives": "" }, { "call": "run", "with": ["a.b",".","$&$1$$"], "gives": "a$&$1$$b" }, { "call": "run", "with": ["ab","ab","abab"], "gives": "abab" }, { "call": "run", "with": ["a😀b😀","😀","é"], "gives": "aébé" }, { "call": "run", "with": ["ab","","c"], "throws": "The separator is empty" }]
+        },
+        {
+          "name": "constants",
+          "source": [
+            "export function run(a: string): string { return a.replaceAll(\"-\", \"\") + a.replaceAll(\"-\", \"$&\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["1-2-3"], "gives": "1231$&2$&3" }]
+        },
+        {
+          "name": "a-pattern-beside-a-text",
+          "source": [
+            "export function run(a: string): string { return a.replaceAll(\"a\", \"b\").replaceAll(/b/, \"c\").replaceAll(/c/, (m) => \"d\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "const n: string = \"a b\".replaceAll(\" \", \"_\");",
+            "export function run(): string { return copy(n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a_b" }]
+        },
+        {
+          "name": "it-can-be-caught",
+          "source": [
+            "export function run(b: string): string { try { return \"ab\".replaceAll(b, \"x\"); } catch { return \"none\"; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a"], "gives": "xb" }, { "call": "run", "with": [""], "gives": "none" }]
+        }
+      ]
+    },
+    {
+      "rule": "After a text it takes a text.",
+      "cases": [
+        {
+          "name": "a-function-after-a-text",
+          "source": [
+            "export function run(a: string): string { return a.replaceAll(\"a\", (m) => \"b\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "(m) => \"b\"", "start": 66, "end": 76, "related": [] }]
+        },
+        {
+          "name": "a-number",
+          "source": [
+            "export function run(a: string): string { return a.replaceAll(5, \"b\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "5", "start": 61, "end": 62, "related": [] }]
+        },
+        {
+          "name": "a-number-as-the-new-text",
+          "source": [
+            "export function run(a: string): string { return a.replaceAll(\"a\", 5); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "5", "start": 66, "end": 67, "related": [] }]
+        },
+        {
+          "name": "one-input",
+          "source": [
+            "export function run(a: string): string { return a.replaceAll(\"a\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "a.replaceAll(\"a\")", "start": 48, "end": 65, "related": [{ "at": "a.replaceAll", "start": 48, "end": 60 }] }]
+        },
+        {
+          "name": "replace-takes-a-pattern",
+          "source": [
+            "export function run(a: string): string { return a.replace(\"a\", \"b\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 58, "end": 61, "related": [] }]
+        }
+      ]
+    }
+  ]
+}

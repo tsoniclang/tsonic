@@ -1,5 +1,7 @@
+import type { Id } from "../base/id.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild, Join, Quoted,
     type Widen } from "../core/build.js";
+import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
@@ -9,11 +11,11 @@ import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { quote } from "./describe.js";
 import { isUnion, zeroOf } from "./constants.js";
-import { armAt, give, includes, lentConstant, put, Spot, take } from "./location.js";
+import { armAt, give, includes, lentConstant, put, slotCell, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { join } from "./texts.js";
-import { Cell, CellPlace, FunctionValue, plainCell, ShownValue, placeOf } from "./value.js";
+import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, placeOf } from "./value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
     const fields = source.fieldsOf(operation.type);
@@ -118,6 +120,15 @@ function activeArm(machine: Machine, source: Source, cell: Cell): TypeId {
     const arm = cell.arm;
     if (arm === null) throw new Error("A union without an arm");
     return arm;
+}
+
+// The member that the value of a union is, if the narrower union does not have it.
+export function outside(machine: Machine, source: Source, code: Verified, operation: Widen): TypeId | null {
+    if (!isUnion(source.types(), operation.from)) return null;
+    const value = operation.value;
+    const cell = is<Id<Slot>>(value) ? slotCell(machine, code, value) : plainCell(new ConstantPlace(value));
+    const arm = activeArm(machine, source, cell);
+    return includes(source.types(), operation.to, arm) ? null : arm;
 }
 
 function widen(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Widen): void {

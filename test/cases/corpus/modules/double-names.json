@@ -1,0 +1,233 @@
+{
+  "rules": [
+    {
+      "rule": "Two `*` can give one name if both lead to the same declaration.",
+      "cases": [
+        {
+          "name": "two-ways-to-one-declaration",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export * from \"./e.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export { C } from \"./e.ts\";"},
+            {"instance":"app","module":"e.ts","logical":"e.ts","path":"src/e.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "one-declaration-with-a-new-name-twice",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { X } from \"./b.ts\"; export function run(): int32 { return new X(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export { C as X } from \"./e.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export { C as X } from \"./e.ts\";"},
+            {"instance":"app","module":"e.ts","logical":"e.ts","path":"src/e.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "one-way-gives-only-the-type",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export type * from \"./c.ts\"; export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "the-other-way-gives-only-the-type",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export { C } from \"./e.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export type { C } from \"./e.ts\";"},
+            {"instance":"app","module":"e.ts","logical":"e.ts","path":"src/e.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "functions-with-one-name-by-two-ways",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { f } from \"./b.ts\"; export function run(): int32 { return f(1) + f(\"a\"); }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export * from \"./d.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export function f(n: int32): int32 { return 1; } export function f(s: string): int32 { return 2; }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "the-same-star-twice",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\"; export function run(): int32 { return new C(3).n; }"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./c.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "two-declarations",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"import { C } from \"./b.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export class C { n: int32; constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","b.ts"],"at":"export * from \"./d.ts\";","start":24,"end":47,"reason":"Both modules export C. Say which one is meant, as in export { C } from.","related":[{"module":["app","b.ts"],"at":"export * from \"./c.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "two-declarations-that-nobody-uses",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export const n = 1;"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export const n = 1;"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","a.ts"],"at":"export * from \"./d.ts\";","start":24,"end":47,"reason":"Both modules export n. Say which one is meant, as in export { n } from.","related":[{"module":["app","a.ts"],"at":"export * from \"./c.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "two-declarations-with-one-new-name",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export { f as x } from \"./e.ts\";"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export { g as x } from \"./e.ts\";"},
+            {"instance":"app","module":"e.ts","logical":"e.ts","path":"src/e.ts","text":"export function f(): void {} export function g(): void {}"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","a.ts"],"at":"export * from \"./d.ts\";","start":24,"end":47,"reason":"Both modules export x. Say which one is meant, as in export { x } from.","related":[{"module":["app","a.ts"],"at":"export * from \"./c.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "a-type-and-a-value-of-two-modules",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export type T = int32;"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export const T = 1;"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","a.ts"],"at":"export * from \"./d.ts\";","start":24,"end":47,"reason":"Both modules export T. Say which one is meant, as in export { T } from.","related":[{"module":["app","a.ts"],"at":"export * from \"./c.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "three-declarations",
+          "modules": [
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export * from \"./b.ts\"; export * from \"./c.ts\"; export * from \"./d.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const n = 1;"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export const n = 1;"},
+            {"instance":"app","module":"d.ts","logical":"d.ts","path":"src/d.ts","text":"export const n = 1;"}
+          ],
+          "roots": [["app","a.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","a.ts"],"at":"export * from \"./c.ts\";","start":24,"end":47,"reason":"Both modules export n. Say which one is meant, as in export { n } from.","related":[{"module":["app","a.ts"],"at":"export * from \"./b.ts\";","start":0,"end":23}]},{"code":"BIND01","module":["app","a.ts"],"at":"export * from \"./d.ts\";","start":48,"end":71,"reason":"Both modules export n. Say which one is meant, as in export { n } from.","related":[{"module":["app","a.ts"],"at":"export * from \"./b.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "passed-on",
+          "modules": [
+            {"instance":"app","module":"root.ts","logical":"root.ts","path":"src/root.ts","text":"export * from \"./api.ts\";"},
+            {"instance":"app","module":"api.ts","logical":"api.ts","path":"src/api.ts","text":"export * from \"./a.ts\"; export * from \"./b.ts\";"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"}
+          ],
+          "roots": [["app","root.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","api.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","api.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "passed-on-with-the-files-in-another-order",
+          "modules": [
+            {"instance":"app","module":"root.ts","logical":"root.ts","path":"src/root.ts","text":"export * from \"./api.ts\";"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"api.ts","logical":"api.ts","path":"src/api.ts","text":"export * from \"./a.ts\"; export * from \"./b.ts\";"}
+          ],
+          "roots": [["app","root.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","api.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","api.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "passed-on-twice",
+          "modules": [
+            {"instance":"app","module":"top.ts","logical":"top.ts","path":"src/top.ts","text":"export * from \"./root.ts\";"},
+            {"instance":"app","module":"root.ts","logical":"root.ts","path":"src/root.ts","text":"export * from \"./api.ts\";"},
+            {"instance":"app","module":"api.ts","logical":"api.ts","path":"src/api.ts","text":"export * from \"./a.ts\"; export * from \"./b.ts\";"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"}
+          ],
+          "roots": [["app","top.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","api.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","api.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "passed-on-as-types",
+          "modules": [
+            {"instance":"app","module":"root.ts","logical":"root.ts","path":"src/root.ts","text":"export type * from \"./api.ts\";"},
+            {"instance":"app","module":"api.ts","logical":"api.ts","path":"src/api.ts","text":"export * from \"./a.ts\"; export * from \"./b.ts\";"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"}
+          ],
+          "roots": [["app","root.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","api.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","api.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "used-behind-it",
+          "modules": [
+            {"instance":"app","module":"use.ts","logical":"use.ts","path":"src/use.ts","text":"import { size } from \"./root.ts\"; export function run(): int32 { return size; }"},
+            {"instance":"app","module":"root.ts","logical":"root.ts","path":"src/root.ts","text":"export * from \"./api.ts\";"},
+            {"instance":"app","module":"api.ts","logical":"api.ts","path":"src/api.ts","text":"export * from \"./a.ts\"; export * from \"./b.ts\";"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"}
+          ],
+          "roots": [["app","use.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","api.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","api.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "one-more-beside-it",
+          "modules": [
+            {"instance":"app","module":"root.ts","logical":"root.ts","path":"src/root.ts","text":"export * from \"./c.ts\"; export * from \"./api.ts\";"},
+            {"instance":"app","module":"api.ts","logical":"api.ts","path":"src/api.ts","text":"export * from \"./a.ts\"; export * from \"./b.ts\";"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"},
+            {"instance":"app","module":"c.ts","logical":"c.ts","path":"src/c.ts","text":"export const size = 3;"}
+          ],
+          "roots": [["app","root.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","api.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","api.ts"],"at":"export * from \"./a.ts\";","start":0,"end":23}]},{"code":"BIND01","module":["app","root.ts"],"at":"export * from \"./api.ts\";","start":24,"end":49,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","root.ts"],"at":"export * from \"./c.ts\";","start":0,"end":23}]}]
+        },
+        {
+          "name": "in-a-circle",
+          "modules": [
+            {"instance":"app","module":"x.ts","logical":"x.ts","path":"src/x.ts","text":"export * from \"./y.ts\"; export * from \"./a.ts\";"},
+            {"instance":"app","module":"y.ts","logical":"y.ts","path":"src/y.ts","text":"export * from \"./x.ts\"; export * from \"./b.ts\";"},
+            {"instance":"app","module":"a.ts","logical":"a.ts","path":"src/a.ts","text":"export const size = 1;"},
+            {"instance":"app","module":"b.ts","logical":"b.ts","path":"src/b.ts","text":"export const size = 2;"}
+          ],
+          "roots": [["app","x.ts"]],
+          "library": true,
+          "refused": [{"code":"BIND01","module":["app","x.ts"],"at":"export * from \"./a.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","x.ts"],"at":"export * from \"./y.ts\";","start":0,"end":23}]},{"code":"BIND01","module":["app","y.ts"],"at":"export * from \"./b.ts\";","start":24,"end":47,"reason":"Both modules export size. Say which one is meant, as in export { size } from.","related":[{"module":["app","y.ts"],"at":"export * from \"./x.ts\";","start":0,"end":23}]}]
+        }
+      ]
+    }
+  ]
+}

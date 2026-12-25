@@ -5,11 +5,12 @@ import { typeParameterCount, headOf } from "../names/inputs.js";
 import { typeSource } from "../names/symbol.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement, supportsCopy } from "../types/relations.js";
 import { issueDROP01, issueFINISH01, issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
-import { kindVoid, type Kind } from "../types/domains.js";
+import { grows, kindVoid, type Kind } from "../types/domains.js";
 import { mutablePassing, ownedPassing, type PassingMode } from "../types/type-rows.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
+import { externalClass } from "../syntax/production.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -91,13 +92,16 @@ export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotat
     const syntax = bindings.syntax();
     for (let index: uint32 = 0; index < rowCount(claims); index += 1) {
         const claim = rowAt(claims, index);
+        const foreign = externalClass(syntax.production(syntax.definition(claim.owner)));
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
             const data = syntax.production(field);
             if (!is<Field>(data)) continue;
-            const type = annotations.get(field);
-            if (type === null) continue;
+            const stored = annotations.get(field);
+            if (stored === null) continue;
             const site = syntax.span(data.annotation.of(field));
+            // The platform copies the list of its own class, and needs a copy of each item for it.
+            const type = foreign && grows(types.kind(stored)) ? types.argument(stored, 0) : stored;
             const mode = annotations.loans.access(data.annotation.of(field));
             if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
                 if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;

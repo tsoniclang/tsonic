@@ -40,6 +40,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text-order | Compare two texts by the numbers of their characters | an order for people |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |
@@ -62,7 +63,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | names | texts with dense positions |
 | words | the hash of a pair of positions |
 | strings | comparison, length, slices and search in UTF-16 units |
-| unicode | the classes of characters in names, and building a text |
+| unicode | building a text |
 | wide | integers without a size limit |
 | ieee | the bits of a float |
 | input | the bytes and the size of a source that the caller supplies |
@@ -156,14 +157,15 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
 | names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
 | names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
-| names/members | Fields and slots, instance and static members, constructors and operator groups | receiver typing |
+| names/members | Fields and slots, instance and static members, [constants of a class](13-modules.md#constants-of-a-class), operator groups, and the families of constructors, methods, static functions and of members without a body, also without the private ones | receiver typing |
 | names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
 | names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
+| names/arguments | The bounds and the default of a type parameter, how many arguments a use writes, and how many it needs | forming a type |
 | names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
 | names/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
 | names/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
-| names/type-order | Iterative dependency order for aliases and constraints | rejecting a recursive function |
+| names/type-order | Iterative dependency order for aliases, constraints and default types, with their circles, and which names leave arguments out | rejecting a recursive function |
 | names/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
 
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. `ScopeId = Id<Scope>` identifies a lexical root and its parent. An occurrence indexes a table with its owner and scope.
@@ -263,7 +265,8 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/completed | Queries over completed headers, instance formation and completion of prepared body types | Building declaration records |
 | signatures/requests | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
-| signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
+| signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference, forming a default |
+| signatures/defaults | The default of each type parameter once, formed in its declaration, and which names it can use | which arguments a use has written, circles |
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
 | signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
@@ -292,13 +295,13 @@ completed -> applications, threads, annotations, publication
 
 Publication is below all of these files and imports none of them. Annotations keeps the two passes that prepare written positions and form their types. Named types check binder sorts and value requirements while resolving the application. Applications checks claims after collection. Reversing this order would require the complete set of claims to form the types from which the claims are collected.
 
-A declaration and a binder domain are different subjects of a header task. A task id indexes a single row. The current state owns the position of the next prerequisite or the terminal answer. Each request identifies the task, the input position, the source site and one prerequisite. An answer to a constant request supplies a static term of the required domain. An answer to a header dependency refers to the completed prerequisite. A failed answer propagates the original cause. The driver retains the active demand stack and gives a cycle its diagnostic. It cannot edit a task row. Completing a task validates the current request first. A stale answer, a mismatched prerequisite or an attempt to publish twice is an internal error.
+A declaration, its binder domains and its defaults are different subjects of a header task. A task id indexes a single row. The current state owns the position of the next prerequisite or the terminal answer. Each request identifies the task, the input position, the source site and one prerequisite. An answer to a constant request supplies a static term of the required domain. An answer to a header dependency refers to the completed prerequisite. A failed answer propagates the original cause. The driver retains the active demand stack and gives a cycle its diagnostic. It cannot edit a task row. Completing a task validates the current request first. A stale answer, a mismatched prerequisite or an attempt to publish twice is an internal error.
 
 Header construction owns the type store, open annotation work, declarations and the task queue. The capabilities pass checks the hook against the completed candidate signature before publication. A completed record refers to its declaration and its type facts by identity. A building header cannot be read as a completed record. The same table backs reads during construction and after publication. Closing construction checks that every required task has an answer and every trial has closed. The completed set gives access to the finished records and canonical types. A query never restarts construction.
 
 A published `Headers` borrows the sealed signature data and exposes queries over the annotation table, substitutions and delayed body requests. It exposes no way to start a declaration task. If no body request remains, discard the working tables at publication. Otherwise keep the prepared kinds, scratch list and requests for the body pass. A body supplies an ordered list of terms for a prepared range. Check each term against its static domain before assigning any of them. Resolve the range with the original reader. A retry forgets only the ranges completed since its mark.
 
-An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
+An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. A [default type](../GENERICS.md#default-types) is an annotation of its declaration. `signatures/defaults` forms it once. It adds a row to the applications, and `signatures/applications` checks it against the bound with the parameters before it as open types. `names/type-order` has two steps for a declaration: its constraints and the target of an alias, and its defaults. A use needs the second step only if it leaves an argument out, so a circle is found there, and the defaults on it are not formed. `types/substitution` completes a shorter list: it puts the arguments so far into each default that is left, from the left to the right. `signatures/named-types` asks it before a type gets a row, so no later stage knows whether an argument was written, and the site of a finding about such an argument is the application. What reads the written types before any type is formed (`signatures/numeric-bounds`, `signatures/loan-contents`, `signatures/origin-paths`) reads the written default instead, in the frame of the use that leaves the argument out. An application whose place asks for a type constructor is not completed. Typing asks the same operation for the arguments of `new`, a pattern and a claim. A bound [`typefn<[A, B]>`](../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor) declares one hidden parameter for each entry, with the bounds of the entry. It belongs to the declaration of `F` and has a position behind the parameters that are written, and no source can name it. All entries of `typefn<N>` are one hidden parameter without bounds. An entry names no type parameter, so its bounds are the same in every use, and no environment is needed to read them. The three questions about entries are then questions that exist. `F<X>` binds the hidden parameter to `X` and checks its bounds, as an application of a class does. A class fits if the hidden parameter itself fulfils the bounds of the parameter of the class. For numeric types this is the comparison of two sets that every bound uses ([part 5](05-generics.md#9-bounds-of-numeric-types)). A method takes every constructor that the method of its interface permits if the entries go the other way: each hidden parameter of the method fulfils the bounds of the entry in the interface. `signatures/kinds` reads the entries and gives them their bounds, and `signatures/contracts` adds the claims and the shape, as for every parameter. `signatures/constructor-bounds` asks the first two questions when all headers are there, and `signatures/interfaces` the third one. In a text of `code` the name `F` stands for a class already, so `F<X>` is checked as an application of this class. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
 
 ### Task protocol
 
@@ -378,7 +381,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
 | Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10, SIG11 and SIG12 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
-| Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
+| Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, a default in the wrong place, for a wrong bound or in a circle, forbidden wrappers, invalid self, recursive fields and equal overload domains |
 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
 | Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–03 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
 | Project boundary, IN01–08 and IN10 | Admission checks, and every double, unknown or contradicting row of a description |

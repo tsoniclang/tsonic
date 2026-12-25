@@ -16,7 +16,7 @@ export function apply(pixel: mut<Pixel>, palette: Palette): void {
 A path starts with `./` or `../` and names the file, with its ending `.ts`. `./pixel.js` and `./pixel` mean the same file. This handbook always writes `.ts`. A path to a folder is an error. Any other name, such as `"node:fs"`, belongs to a [library](packages.md). The library `acme` has all names that begin with `acme/` too, and `node:` all that begin with `node:`. If two libraries that the package uses cover the same name in this way, such as `acme` and `acme/db`, an import of it is `LINK02`. Remove one of them.
 
 - `import type` brings in a name that can only be used as a type.
-- `export { X } from` passes on a name from another module.
+- `export { X } from` passes on a name from another module, and `export * from` [all its names](#all-names-of-a-module).
 - Exports always have a name. There is no default export.
 
 `import * as` gives a name to a whole module. It works for files and for libraries, and the name stands before values and types.
@@ -31,6 +31,22 @@ export function load(file: string): temperature.Reading {
 ```
 
 The name of a module is no value. It cannot be passed on or put into a variable.
+
+## All names of a module
+
+`export * from` passes on everything that another file or a library in Tsonic exports. `export type * from` passes on only the types: a class is then a type, and `new` of it is `LINK06`.
+
+```ts sketch
+// index.ts
+export * from "./shapes.ts";
+export * from "./colours.ts";
+export { Point } from "./point.ts";
+```
+
+- A name that the file exports itself wins. Here `Point` is the one of `point.ts`, also if `shapes.ts` has another one.
+- If two of the modules have the same name for different declarations, the second `export *` is `BIND01`. Say with `export { X } from` which one is meant.
+- The file itself gets no names. It imports what it uses.
+- A module of the target, such as `"System.IO"`, is `LINK11`, because there is no list of all its names.
 
 ## Importing does nothing
 
@@ -153,6 +169,6 @@ Every module of a library can be imported from outside, except those under `inte
 
 ## Restrictions
 
-- There is no `export default`, `import a from`, `export *` or dynamic `import()`. An import has to name something: `import "./setup.ts"` is not possible, because importing does nothing.
+- There is no `export default`, `import a from`, `export * as a from` or dynamic `import()`. An import has to name something: `import "./setup.ts"` is not possible, because importing does nothing.
 - A name can be declared once in a module. Only functions can share a name, as [overloads](overloads.md).
 - `import type` cannot be used for a value that the program needs when it runs.

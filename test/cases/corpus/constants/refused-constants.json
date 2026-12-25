@@ -1,0 +1,86 @@
+{
+  "rules": [
+    { "rule": "a static argument that names a constant with a finding has none of its own", "cases": [
+      { "name": "request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = comptime(p(\"x\")); return q<m>(); }"],
+        "refused": [ { "code": "CALL03", "at": "\"x\"", "start": 168, "end": 171, "related": [ { "at": "n: uint32", "start": 11, "end": 20 } ] } ] },
+      { "name": "request-without-a-written-type", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m = comptime(p(\"x\")); return q<m>(); }"],
+        "refused": [ { "code": "CALL03", "at": "\"x\"", "start": 160, "end": 163, "related": [ { "at": "n: uint32", "start": 11, "end": 20 } ] } ] },
+      { "name": "another-type", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = \"x\"; return q<m>(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 113, "end": 116, "related": [ { "at": "uint32", "start": 104, "end": 110 } ] } ] },
+      { "name": "unknown-name", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = nothing; return q<m>(); }"],
+        "refused": [ { "code": "BIND04", "at": "nothing", "start": 113, "end": 120 } ] },
+      { "name": "through-another-constant", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const a: uint32 = \"x\"; const m: uint32 = a; return q<m>(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 113, "end": 116, "related": [ { "at": "uint32", "start": 104, "end": 110 } ] } ] },
+      { "name": "through-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const a: uint32 = \"x\"; const m: uint32 = comptime(p(a)); return q<m>(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 157, "end": 160, "related": [ { "at": "uint32", "start": 148, "end": 154 } ] } ] },
+      { "name": "in-an-arrow", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = \"x\"; const f = (): uint32 => q<m>(); return f(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 113, "end": 116, "related": [ { "at": "uint32", "start": 104, "end": 110 } ] } ] },
+      { "name": "in-an-arrow-in-an-arrow", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = \"x\"; const f = (): uint32 => { const g = (): uint32 => q<m>(); return g(); }; return f(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 113, "end": 116, "related": [ { "at": "uint32", "start": 104, "end": 110 } ] } ] },
+      { "name": "size-of-an-array", "library": true, "source": [
+        "export function run(): uint32 { const m: uint32 = \"x\"; const a: uint8[m] = [1]; return uint32(a[0]); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 50, "end": 53, "related": [ { "at": "uint32", "start": 41, "end": 47 } ] } ] },
+      { "name": "part-of-a-pattern", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const { a }: { a: uint32 } = { a: \"x\" }; return q<a>(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 129, "end": 132, "related": [] } ] },
+      { "name": "two-arguments", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 = comptime(p(\"x\")); return q<m>() + q<m>(); }"],
+        "refused": [ { "code": "CALL03", "at": "\"x\"", "start": 168, "end": 171, "related": [ { "at": "n: uint32", "start": 11, "end": 20 } ] } ] },
+      { "name": "boolean", "library": true, "source": [
+        "function b<B extends comptime<boolean>>(): boolean { return B; }",
+        "export function run(): uint32 { const m: boolean = 1; return b<m>() ? 1 : 0; }"],
+        "refused": [ { "code": "BODY02", "at": "1", "start": 116, "end": 117, "related": [ { "at": "boolean", "start": 106, "end": 113 } ] } ] }
+    ] },
+    { "rule": "a reason of its own stays", "cases": [
+      { "name": "type-of-the-constant", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: string = comptime(p(\"x\")); return q<m>(); }"],
+        "refused": [ { "code": "CALL03", "at": "\"x\"", "start": 168, "end": 171, "related": [ { "at": "n: uint32", "start": 11, "end": 20 } ] }, { "code": "KIND03", "at": "m", "start": 184, "end": 185, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] },
+      { "name": "union", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { const m: uint32 | null = comptime(p(\"x\")); return q<m>(); }"],
+        "refused": [ { "code": "CALL03", "at": "\"x\"", "start": 175, "end": 178, "related": [ { "at": "n: uint32", "start": 11, "end": 20 } ] }, { "code": "KIND03", "at": "m", "start": 191, "end": 192, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] },
+      { "name": "variable", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { let m: uint32 = \"x\"; return q<m>(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 111, "end": 114, "related": [ { "at": "uint32", "start": 102, "end": 108 } ] }, { "code": "KIND03", "at": "m", "start": 125, "end": 126, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+      { "name": "variable-of-a-pattern", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(): uint32 { let { a }: { a: uint32 } = { a: \"x\" }; return q<a>(); }"],
+        "refused": [ { "code": "BODY02", "at": "\"x\"", "start": 127, "end": 130, "related": [] }, { "code": "KIND03", "at": "a", "start": 143, "end": 144, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+      { "name": "running-value", "library": true, "source": [
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(k: uint32): uint32 { const m: uint32 = k; return q<m>(); }"],
+        "refused": [ { "code": "KIND03", "at": "m", "start": 134, "end": 135, "related": [ { "at": "N extends comptime<uint32>", "start": 11, "end": 37 } ] } ] },
+      { "name": "running-value-in-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function q<N extends comptime<uint32>>(): uint32 { return N; }",
+        "export function run(k: uint32): uint32 { const m: uint32 = comptime(p(k)); return q<m>(); }"],
+        "refused": [ { "code": "KIND03", "at": "m", "start": 191, "end": 192, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] }
+    ] }
+  ]
+}

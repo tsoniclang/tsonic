@@ -3,7 +3,9 @@ import { PairIndex } from "../base/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { writtenCount } from "../names/arguments.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { typeParameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { TypeBinder, typeSource } from "../names/symbol.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -103,14 +105,46 @@ export function insideOf(bindings: Bindings, node: NodeId): NodeId | null {
     return at === null || syntax.childCount(node) <= at + 1 ? null : syntax.child(node, at + 1);
 }
 
-// A type that stands in a class or an alias.
+// The type that stands for a parameter at a use.
+export class Given implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    // It is the default, whose names belong to the declaration. Its type parameters stand for the arguments of the same use.
+    readonly omitted: boolean;
+
+    constructor(node: NodeId, omitted: boolean) {
+        this.node = node;
+        this.omitted = omitted;
+    }
+}
+
+// Null if nothing stands for it, because the use or the default has a finding.
+export function givenAt(syntax: Syntax, layouts: OriginLayouts, use: NodeId, binder: NodeId, slot: uint32): Given | null {
+    if (slot < writtenCount(syntax, use)) return new Given(syntax.child(use, slot + 1), false);
+    const written = layouts.defaultNode(binder);
+    return written === null ? null : new Given(written, true);
+}
+
+// A use that leaves arguments out. Its own arguments stand in the frame `outer`, and zero is no frame.
+class Frame implements ImplicitlyCopyable {
+    readonly use: NodeId;
+    readonly outer: uint32;
+
+    constructor(use: NodeId, outer: uint32) {
+        this.use = use;
+        this.outer = outer;
+    }
+}
+
+// A type that stands in a class or an alias, or in a default that a use there takes.
 class Site implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly node: NodeId;
+    readonly frame: uint32;
 
-    constructor(owner: DeclarationId, node: NodeId) {
+    constructor(owner: DeclarationId, node: NodeId, frame: uint32) {
         this.owner = owner;
         this.node = node;
+        this.frame = frame;
     }
 }
 
@@ -130,6 +164,8 @@ class Discovery {
     private seen: PairIndex;
     private namings: List<Naming>;
     private firsts: Uint32Vector;
+    private frames: List<Frame>;
+    private framed: PairIndex;
     // The declarations with a new answer, for those that name them.
     private changed: IdList<Declaration>;
 
@@ -138,11 +174,28 @@ class Discovery {
         this.seen = new PairIndex();
         this.namings = createList<Naming>();
         this.firsts = zeros(declarations);
+        this.frames = createList<Frame>();
+        this.framed = new PairIndex();
         this.changed = new IdList<Declaration>();
     }
 
-    visit(this: mut<Discovery>, owner: DeclarationId, node: NodeId): void {
-        if (this.seen.insert(node.position, 0, 0) === null) appendRow(this.pending, new Site(owner, node));
+    // A node of a default is visited in each frame that reads it.
+    visit(this: mut<Discovery>, site: Site): void {
+        if (this.seen.insert(site.node.position, site.frame, 0) === null) appendRow(this.pending, site);
+    }
+
+    // Visits what stands for this parameter at a use in the owner.
+    private given(this: mut<Discovery>, syntax: Syntax, layouts: OriginLayouts, use: Site, binder: NodeId, slot: uint32): void {
+        const given = givenAt(syntax, layouts, use.node, binder, slot);
+        if (given === null) return;
+        if (!given.omitted) {
+            this.visit(new Site(use.owner, given.node, use.frame));
+            return;
+        }
+        const next = rowCount(this.frames);
+        const known = this.framed.insert(use.node.position, use.frame, next);
+        if (known === null) appendRow(this.frames, new Frame(use.node, use.frame));
+        this.visit(new Site(use.owner, given.node, (known ?? next) + 1));
     }
 
     private note(this: mut<Discovery>, owner: DeclarationId, grown: boolean): void {
@@ -159,7 +212,7 @@ class Discovery {
                 if (!reports.admitWork(chargeHeaders, 1, syntax.span(site.node))) return false;
                 parts.clear();
                 const meeting = meet(bindings, layouts, site.node, parts);
-                for (let position: uint32 = 0; position < parts.count(); position += 1) this.visit(site.owner, parts.at(position));
+                for (let position: uint32 = 0; position < parts.count(); position += 1) this.visit(new Site(site.owner, parts.at(position), site.frame));
                 if (meeting !== null) this.meeting(syntax, layouts, site, meeting);
             } else if (this.changed.count() !== 0) {
                 const owner = this.changed.pop();
@@ -179,6 +232,11 @@ class Discovery {
         if (is<CertainLoan>(meeting)) this.note(owner, layouts.contents.addLoan(owner, meeting.access));
         else if (is<ParameterUse>(meeting)) {
             const binder = meeting.binder;
+            if (site.frame !== 0 && !meeting.applied) {
+                const frame: Frame = rowAt(this.frames, site.frame - 1);
+                this.given(syntax, layouts, new Site(owner, frame.use, frame.outer), binder.declaration.site, binder.position);
+                return;
+            }
             const known = !meeting.applied && typeSource(binder).owner.same(owner);
             this.note(owner, known ? layouts.contents.addParameter(owner, binder.position) : layouts.contents.addApplied(owner));
         } else {
@@ -195,8 +253,9 @@ class Discovery {
         const loan = layouts.contents.loan(target);
         if (loan !== null) this.note(owner, layouts.contents.addLoan(owner, loan));
         if (layouts.contents.applied(target)) this.note(owner, layouts.contents.addApplied(owner));
-        for (let position: uint32 = 1; position < syntax.childCount(site.node); position += 1) {
-            if (layouts.contents.parameter(target, position - 1)) this.visit(owner, syntax.child(site.node, position));
+        const list = typeParameters(syntax, syntax.definition(target.position));
+        for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
+            if (layouts.contents.parameter(target, slot)) this.given(syntax, layouts, site, syntax.child(list, slot), slot);
         }
     }
 }
@@ -209,11 +268,11 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
         const id = bindings.declarationAt(position);
         const node = bindings.definition(id);
         const data = syntax.production(node);
-        if (is<TypeAlias>(data)) discovery.visit(id, data.target.of(node));
+        if (is<TypeAlias>(data)) discovery.visit(new Site(id, data.target.of(node), 0));
         if (!is<Field>(data)) continue;
         const owner = bindings.parent(id);
         if (owner === null || bindings.hasReferenceDecorator(owner)) continue;
-        discovery.visit(owner, data.annotation.of(node));
+        discovery.visit(new Site(owner, data.annotation.of(node), 0));
     }
     return discovery.finish(bindings, layouts, reports);
 }

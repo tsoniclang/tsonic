@@ -2,11 +2,10 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { type AssignmentOperator, ampAssign, minusAssign, percentAssign, pipeAssign, plusAssign, shiftLeftAssign,
-    shiftRightAssign, slashAssign, starAssign, xorAssign } from "../syntax/operation-roles.js";
-import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opMultiply, opRemainder,
-    opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
-import { kindUInt32 } from "../types/domains.js";
+import { type AssignmentOperator, ampAssign, minusAssign, percentAssign, pipeAssign, plusAssign, powerAssign, shiftLeftAssign,
+    shiftRightAssign, shiftRightUnsignedAssign, slashAssign, starAssign, xorAssign } from "../syntax/operation-roles.js";
+import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opMultiply, opPower, opRemainder,
+    opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "../syntax/operators.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { operatorSite, OperatorUse } from "./calls.js";
@@ -17,7 +16,7 @@ import { Destination } from "./findings.js";
 import { joins, sound } from "./joining.js";
 import { writtenNumber } from "./literals.js";
 import { Request } from "./operands.js";
-import { arithmetic, ArithmeticRequest, canFail, shiftInRange } from "./operators.js";
+import { arithmetic, ArithmeticRequest, canFail, secondType, shiftInRange } from "./operators.js";
 import { uncertain } from "./releases.js";
 import { fixedInput, operatorOverloads, type Overloads } from "./overloads.js";
 import { Peers } from "./peers.js";
@@ -36,6 +35,8 @@ export function compound(role: AssignmentOperator): NumericOperator {
     if (role.same(xorAssign)) return opBitXor;
     if (role.same(shiftLeftAssign)) return opShiftLeft;
     if (role.same(shiftRightAssign)) return opShiftRight;
+    if (role.same(shiftRightUnsignedAssign)) return opShiftRightUnsigned;
+    if (role.same(powerAssign)) return opPower;
     throw new Error("Expected a compound write");
 }
 
@@ -61,8 +62,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
             return peers.inspect(context.bindings.syntax(), this.source, reports) === null ? null : fixedInput(context, overloads, 1);
         }
         const types = context.headers.types();
-        if (shift(this.operator)) return types.existingPrimitive(kindUInt32);
-        return types.numbers(type) !== null ? type : null;
+        return shift(this.operator) || types.numbers(type) !== null ? secondType(types, this.operator, type) : null;
     }
 
     check(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Update | Extend | Combine | null {

@@ -1,24 +1,19 @@
-// Writes src/evaluate/letter-rows.ts from the Unicode data of the Node that runs it.
+// Writes src/evaluate/letter-rows.ts from the data of Unicode, and src/patterns/name-rows.ts from the pinned TypeScript.
 import { writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import ts from "typescript";
+import { rangesOf, unicode, version } from "./unicode.mjs";
 
-export const version = "17.0";
-
-const points = text => Array.from(text, character => character.codePointAt(0));
 const digits = (value, width) => value.toString(36).padStart(width, "0");
 
-function* letters() {
-    for (let code = 0; code < 0x110000; code += 1) if (code < 0xd800 || code > 0xdfff) yield code;
-}
-
 // Neighbours whose distance is 1 or 2 and that change by the same amount: first, count, distance, sign and amount.
-function ranges(changes) {
-    const rows = [];
-    for (let index = 0; index < changes.length;) {
-        const [first, amount] = changes[index], distance = changes[index + 1]?.[0] - first;
+function single(changes) {
+    const rows = [], changed = changes.filter(([, to]) => to.length === 1).map(([first, [to]]) => [first, to - first]);
+    for (let index = 0; index < changed.length;) {
+        const [first, amount] = changed[index], distance = changed[index + 1]?.[0] - first;
         let end = index + 1;
         if (distance === 1 || distance === 2) {
-            while (end < changes.length && changes[end][1] === amount && changes[end][0] - changes[end - 1][0] === distance) end += 1;
+            while (end < changed.length && changed[end][1] === amount && changed[end][0] - changed[end - 1][0] === distance) end += 1;
         }
         rows.push(digits(first, 4) + digits(end - index, 2) + (end === index + 1 ? 1 : distance) + (amount < 0 ? "-" : "+") + digits(Math.abs(amount), 4));
         index = end;
@@ -26,53 +21,45 @@ function ranges(changes) {
     return rows;
 }
 
-function mapping(change) {
-    const single = [], several = [];
-    for (const code of letters()) {
-        const text = String.fromCodePoint(code), changed = points(change(text));
-        if (changed.length > 1) several.push([code, ...changed, 0, 0].slice(0, 4).map(value => digits(value, 4)).join(""));
-        else if (changed[0] !== code) single.push([code, changed[0] - code]);
-    }
-    return { single: ranges(single), several };
-}
+const several = changes => changes.filter(([, to]) => to.length > 1).map(([first, to]) => [first, ...to, 0, 0].slice(0, 4).map(value => digits(value, 4)).join(""));
 
-// The characters with a property: first and count.
-function having(property) {
-    const pattern = new RegExp(`\\p{${property}}`, "u"), rows = [];
-    let first = 0, count = 0;
-    for (const code of letters()) {
-        const has = pattern.test(String.fromCodePoint(code));
-        if (has && count > 0) count += 1;
-        else if (has) [first, count] = [code, 1];
-        else if (count > 0) {
-            rows.push(digits(first, 4) + digits(count, 2));
-            count = 0;
-        }
+// First character and count. A count has two digits, so a long range has several rows.
+function counted(ranges) {
+    const rows = [], most = 36 ** 2 - 1;
+    for (const [first, last] of ranges) {
+        for (let start = first; start <= last; start += most) rows.push(digits(start, 4) + digits(Math.min(most, last - start + 1), 2));
     }
     return rows;
 }
 
-function table(comment, name, rows) {
-    const width = Math.floor(120 / rows[0].length), lines = [];
-    for (let index = 0; index < rows.length; index += width) lines.push(`    appendText(rows, "${rows.slice(index, index + width).join("")}");\n`);
-    return `// ${comment}\nexport function ${name}(): string {\n    let rows = createText();\n${lines.join("")}    return finishText(rows);\n}\n`;
-}
+const table = (comment, name, rows) => `// ${comment}\nexport const ${name}: string = "${rows.join("")}";\n`;
+
+const head = (what, unicode) => `// ${what} of Unicode ${unicode}, written by scripts/letters.mjs. Every row has the same width, and the numbers have the base 36.\n`;
 
 export function letterRows() {
-    if (process.versions.unicode !== version) throw new Error(`This Node has Unicode ${process.versions.unicode}, and the language ${version}`);
-    const upper = mapping(text => text.toUpperCase()), lower = mapping(text => text.toLowerCase());
+    const { upper, lower, cased, ignorable } = unicode();
     return [
-        `// The letters of Unicode ${version}, written by scripts/letters.mjs. Every row has the same width, and the numbers have the base 36.\n`
-            + "import { appendText, createText, finishText } from \"../platform/unicode.js\";\n",
-        table("First letter, count, distance, sign and amount of what becomes one upper case letter.", "upperRows", upper.single),
-        table("The same for lower case.", "lowerRows", lower.single),
-        table("A letter and up to three that it becomes in upper case.", "upperGroups", upper.several),
-        table("The same for lower case.", "lowerGroups", lower.several),
-        table("First character and count of those with the property Cased.", "casedRows", having("Cased")),
-        table("The same for Case_Ignorable.", "ignoredRows", having("Case_Ignorable")),
+        head("The letters", version),
+        table("First letter, count, distance, sign and amount of what becomes one upper case letter.", "upperRows", single(upper)),
+        table("The same for lower case.", "lowerRows", single(lower)),
+        table("A letter and up to three that it becomes in upper case.", "upperGroups", several(upper)),
+        table("The same for lower case.", "lowerGroups", several(lower)),
+        table("First character and count of those with the property Cased.", "casedRows", counted(cased)),
+        table("The same for Case_Ignorable.", "ignoredRows", counted(ignorable)),
+    ].join("\n");
+}
+
+// The characters behind ASCII that TypeScript accepts in a name.
+export function nameRows() {
+    const accepted = asks => counted(rangesOf(code => code > 0x7f && asks(code, ts.ScriptTarget.ESNext)));
+    return [
+        head("The characters of names", "15.1"),
+        table("First character and count of those that begin a name.", "nameStarts", accepted(ts.isIdentifierStart)),
+        table("The same for those that go on with it.", "nameParts", accepted(ts.isIdentifierPart)),
     ].join("\n");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await writeFile(new URL("../src/evaluate/letter-rows.ts", import.meta.url), letterRows());
+    await writeFile(new URL("../src/patterns/name-rows.ts", import.meta.url), nameRows());
 }

@@ -5,6 +5,7 @@ import { formOf } from "./forms.mjs";
 import { intended, reasonOf } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { readCases } from "./read.mjs";
+import { calledCases, runCalls } from "./runner.mjs";
 
 const cases = new Map((await readCases()).map(({ name, content }) => [name, content]));
 
@@ -45,6 +46,19 @@ test("a form is the reason only where it stands, and with the code that 0.2.0 gi
     assert.equal(unknown("BIND04", "repeat"), null);
     assert.equal(unknown("LOCAL01", "replace"), null);
     assert.equal(formOf(modules, { accepted: ["run"] }, { refused: [] }), null);
+});
+
+test("the cases that wait for a target are exactly those of its list", async () => {
+    const rows = (await calledCases()).slice(0, 3), names = rows.map(row => row.name);
+    const texts = ["MOJO_UNSUPPORTED This target does not have it yet: x", "MOJO_LINK no link", "MOJO_UNSUPPORTED This target does not have it yet: y"];
+    const run = pending => {
+        let next = 0;
+        return runCalls({ ...current, emit: () => ({ failed: texts[next++] }) }, rows, { pending, runAll: () => [] });
+    };
+    const failed = names[1] + " not emitted: MOJO_LINK no link";
+    assert.deepEqual(await run([names[0], names[2]]), { ran: 0, wrong: [failed] });
+    assert.deepEqual((await run([names[0], names[0], names[1]])).wrong, [failed, "a name is twice in the list of the cases that wait",
+        names[1] + " is in the list and does not wait", names[2] + " waits and is not in the list"]);
 });
 
 test("every case has the outcome that it says", async () => {

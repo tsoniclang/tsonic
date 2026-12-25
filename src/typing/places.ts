@@ -7,8 +7,9 @@ import { includes, partition } from "../types/patterns.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read,
-    StaticRead, type TypedExpression, ValueCall, type Meaning, ResourceCall } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Read, StaticRead,
+    type TypedExpression, ValueCall, type Meaning, ResourceCall } from "./expressions.js";
+import { Rights } from "./field-rows.js";
 
 const calledPlace = "A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name.";
 const fixedBorrow = "A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place.";

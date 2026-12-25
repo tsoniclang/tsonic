@@ -262,6 +262,12 @@ export class Types {
         return this.rows.add(new TypeRow(new Variable(declaration, position, false), true, false));
     }
 
+    // Null if no type has it.
+    parameterAt(declaration: DeclarationId, position: uint32): TypeId | null {
+        const known = this.variables.lookup(declaration.position, position);
+        return known === null ? null : new Id<TypeRow>(known);
+    }
+
     // What a call has to find for the parameter.
     asked(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
         const index = this.count();

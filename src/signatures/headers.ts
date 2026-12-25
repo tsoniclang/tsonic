@@ -3,25 +3,27 @@ import { is, move, Error, type origins, type borrow, type mut, type owned, type 
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, OpenFunction, type Header } from "./publication.js";
-import { definitionName, spelling, type DeclarationList, type DeclarationId } from "../names/declaration.js";
+import { definitionName, spelling, type DeclarationId } from "../names/declaration.js";
 import { ComputedFunction, Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
 import { StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
-import { issueKIND03 } from "../diagnostics/codes.js";
-import { kindVoid } from "../types/domains.js";
+import { issueKIND03, issueSIG01 } from "../diagnostics/codes.js";
+import { kindArray, kindList, kindSlice, kindVoid } from "../types/domains.js";
+import { parameters, takesRest } from "../names/inputs.js";
 import { type ThreadClaim } from "./threads.js";
 import { checkCallbacks } from "./callbacks.js";
-import { checkClass, checkValues, ruleOf } from "./categories.js";
+import { checkClass, checkContents, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
 import { endingTypes } from "./growth.js";
-import type { Application } from "./kinds.js";
+import type { Application, ConstructorUse } from "./kinds.js";
+import { checkConstructors } from "./constructor-bounds.js";
 import { checkShapes } from "./shape-bounds.js";
 import { declareNumbers } from "./numeric-bounds.js";
 import { declareLayouts, declareRecords } from "./origin-paths.js";
-import { typeOrder } from "../names/type-order.js";
+import { typeOrder, type TypeStep } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
 import { suspensionOf } from "../syntax/production.js";
@@ -32,15 +34,31 @@ import type { RulesId } from "../source/external.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
-import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
-    type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
-import { Witnesses } from "./interfaces.js";
+import { ConstantAnswer, defaultPart, domainPart, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
+    type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer } from "./inputs.js";
+import { checkSuppliers, Witnesses } from "./interfaces.js";
 import { CallableOrigins } from "./origins.js";
 import { provide } from "./provided.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "./results.js";
+import { expectDefaults, formDefaults } from "./defaults.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
+
+const wholeArray = "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
+
+// Whether the input for the remaining arguments has a type that a call can make of them.
+function checkRest(syntax: Syntax, definition: NodeId, types: Types, signature: TypeId, reports: mut<Reports>): void {
+    const last = types.parameterCount(signature) - 1;
+    const input = types.input(signature, last);
+    const kind = types.kind(input.type);
+    const access = input.access;
+    if (!access.mutable() && (kind.same(kindList) || kind.same(kindArray) || (kind.same(kindSlice) && !access.owned()))) return;
+    const list = parameters(syntax, definition);
+    if (list === null) throw new Error("Expected a function");
+    const parameter = syntax.child(definition, list.first + list.count - 1);
+    reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
+}
 
 export class HeaderTasks {
     private rows: Declarations;
@@ -69,7 +87,7 @@ export class HeaderTasks {
         return this.signatures;
     }
 
-    declare(this: mut<HeaderTasks>, bindings: Bindings, order: DeclarationList, reports: mut<Reports>): boolean {
+    declare(this: mut<HeaderTasks>, bindings: Bindings, order: List<TypeStep>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -83,13 +101,20 @@ export class HeaderTasks {
                 if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) return false;
             }
         }
+        expectDefaults(bindings, order, this.table);
         // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
         if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;
-        for (let position: uint32 = 0; position < order.count(); position += 1) {
-            const id = order.at(position);
+        for (let position: uint32 = 0; position < rowCount(order); position += 1) {
+            const step = rowAt(order, position);
+            const id = step.declaration;
+            if (step.defaults) {
+                if (!this.inputs.defaults(bindings, id, reports)) return false;
+                if (!this.inputs.waitsForDefaults(id) && !formDefaults(bindings, id, this.table, this.signatures, reports)) return false;
+                continue;
+            }
             if (!this.inputs.domains(bindings, id, reports)) return false;
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(bindings, id, this.table, reports)) return false;
             if (!is<TypeAlias>(syntax.production(bindings.definition(id)))) continue;
@@ -165,7 +190,9 @@ export class HeaderTasks {
                 this.rows.publish(id, new InterfaceHeader(type));
             } else {
                 const fields = bindings.fieldCount(id);
-                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id), ruleOf(bindings, id)));
+                const rule = ruleOf(bindings, id);
+                if (rule !== null && rule.finish) this.rows.hooks.insert(id.position, 1, id.position);
+                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id), rule));
                 return checkClass(bindings, id, this.table, type, reports);
             }
             return true;
@@ -191,6 +218,7 @@ export class HeaderTasks {
         const definition = bindings.definition(id);
         const data = syntax.production(definition);
         const before = reports.findingCount();
+        if (takesRest(syntax, definition)) checkRest(syntax, definition, this.table, type, reports);
         const receiver = is<Routine>(data) ? this.receiverOf(syntax, id, data) : null;
         let external: RulesId | null = null;
         if (is<Routine>(data) && receiver !== null && data.modifiers.role.same(routineMethod) && bindings.decorator(id) !== null) {
@@ -275,8 +303,9 @@ export class HeaderTasks {
 
     private resume(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
         const subject = this.inputs.subject(key);
-        const id = ownerOf(subject);
-        if (is<BinderDomain>(subject)) return this.signatures.declareKinds(bindings, id, this.table, reports);
+        const id = subject.declaration;
+        if (subject.part.same(domainPart)) return this.signatures.declareKinds(bindings, id, this.table, reports);
+        if (subject.part.same(defaultPart)) return formDefaults(bindings, id, this.table, this.signatures, reports);
         return this.form(bindings, id, reports) && this.collectContracts(bindings, id, reports);
     }
 
@@ -346,7 +375,8 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
             && this.membersReady(bindings, reports)
-            && checkValues(bindings, this.table, this.signatures.annotations, reports)
+            && checkContents(bindings, this.table, this.signatures.annotations, reports)
+            && checkSuppliers(bindings, this.members.conformance.evidence, this.rows, reports)
             && this.callbacks(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
@@ -361,13 +391,13 @@ export class HeaderTasks {
         return checkCallbacks(bindings, headers, reports);
     }
 
-    // The type arguments that are written for a parameter with a bound by shape.
+    // The type arguments that are written for a parameter with a bound by shape or for a type constructor.
     private shapes(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
-        let written = createList<Application>();
-        const applications: borrow<List<Application>> = this.signatures.work().kinds.applications;
+        let written = createList<Application | ConstructorUse>();
+        const applications: borrow<List<Application | ConstructorUse>> = this.signatures.work().kinds.applications;
         for (let index = first; index < rowCount(applications); index += 1) appendRow(written, rowAt(applications, index));
         let headers = this.view();
-        return checkShapes(bindings, headers, written, reports);
+        return checkShapes(bindings, headers, written, reports) && checkConstructors(bindings, headers, written, reports);
     }
 
     finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {

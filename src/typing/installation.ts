@@ -17,7 +17,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
 import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, asks, Combine, Expecting, Splitting, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
+    type StatementId, asks, Combine, Expecting, Splitting, Settling, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
 import type { Local as Variable } from "./locals.js";
 import { Grant } from "./transfers.js";
 
@@ -153,6 +153,13 @@ class Installation {
         this.exits.closeScope(this.facts, this.join);
     }
 
+    // The test of a loop.
+    private ends(this: mut<Installation>, test: ExpressionId | null, known: boolean | null): void {
+        if (test !== null) this.evaluate(test);
+        if (known === null || !known) this.exits.go(routeBreak, this.facts, this.join);
+        if (known !== null && !known) this.exits.active = false;
+    }
+
     private repeated(this: mut<Installation>, action: Loop, reports: mut<Reports>): void {
         const test = action.test;
         const known = test === null ? true : this.rows.known.test(this.rows.expressions, test);
@@ -162,11 +169,10 @@ class Installation {
         // Stores only add fields. A changed header has a possibly repeated first store.
         while (this.exits.active) {
             this.exits.openLoop(mark);
-            if (test !== null) this.evaluate(test);
-            if (known === null || !known) this.exits.go(routeBreak, this.facts, this.join);
-            if (known !== null && !known) this.exits.active = false;
+            if (!action.late) this.ends(test, known);
             if (this.exits.active) this.walk(action.body, reports);
             this.exits.step(this.facts, this.join);
+            if (action.late && this.exits.active) this.ends(test, known);
             if (this.exits.active && action.step !== null) this.walk(action.step, reports);
             const again = this.exits.active && start.collect(this.facts, this.join);
             this.exits.closeLoop(this.facts, again);
@@ -217,7 +223,7 @@ class Installation {
         this.exits.closeGuard(this.facts, this.join, none, 0);
     }
 
-    private simple(this: mut<Installation>, action: Local | Store | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
+    private simple(this: mut<Installation>, action: Local | Store | Settling | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
         | Relaying | Unpacking | UnpackingList | Expecting | Splitting, reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
@@ -243,6 +249,12 @@ class Installation {
             this.evaluate(action.target);
             this.evaluate(action.value);
             if (this.exits.active) this.store(action, reports);
+        } else if (is<Settling>(action)) {
+            this.evaluate(action.store.target);
+            const before = this.exits.active;
+            this.evaluate(action.store.value);
+            // Without the value it goes on.
+            this.exits.active = before;
         } else if (is<Combine>(action)) this.evaluate(action.call);
         else if (is<Extend>(action)) {
             this.evaluate(action.target);
@@ -273,8 +285,8 @@ class Installation {
             }
             this.exits.closeScope(this.facts, this.join);
             if (this.rows.holds(id)) this.exits.hold();
-        } else if (is<Break>(action)) this.exits.leave(routeBreak, this.facts, this.join);
-        else if (is<Continue>(action)) this.exits.leave(routeContinue, this.facts, this.join);
+        } else if (is<Break>(action)) this.exits.leave(routeBreak.past(action.loops), this.facts, this.join);
+        else if (is<Continue>(action)) this.exits.leave(routeContinue.past(action.loops), this.facts, this.join);
         else {
             const replaces = this.rows.renews(id) && !(is<Store>(action) && this.first(action));
             this.simple(action, reports);

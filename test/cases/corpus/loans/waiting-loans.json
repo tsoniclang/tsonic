@@ -95,15 +95,23 @@
           ]
         },
         {
-          "name": "a-number-passed-by-read-is-lent",
+          "name": "a-number-passed-by-read-is-copied",
           "source": [
             "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): void { this.a = x; } }",
             "export function run(): int32 { let p = new P(); p.set(p.b); return p.a; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "p.b", "start": 250, "end": 253, "related": [{ "at": "p", "start": 244, "end": 245 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "a-number-that-the-result-names-is-lent",
+          "source": [
+            "class P { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } get(this: mut<P>, x: int32): mut<int32> { this.a += x; return this.a; } set(this: mut<P>, x: int32): borrow<int32, x> { this.a = x; return x; } }",
+            "export function run(): int32 { let p = new P(); p.set(p.b); return p.a; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "p.b", "start": 272, "end": 275, "related": [{ "at": "p", "start": 266, "end": 267 }] }]
         },
         {
           "name": "library-operation-that-reads-through-a-loan",

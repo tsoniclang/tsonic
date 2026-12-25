@@ -29,7 +29,23 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 - `{ name }` reads, copies or lends `name` once, like an argument.
 - If a union is expected, the members with the same set of names are tried, each in an `Attempt`. Exactly one has to fit. If two fit, as `{ n: 1 }` for `{ n: int8 } | { n: int32 }`, it is an error, and `{ n: int32(1) }` solves it. An attempt that is dropped leaves nothing but its work. The values run once.
 - The values are evaluated in the order in which they are written. If one fails, the earlier ones are released in reverse order. A value that has to be finished cannot stand before one that can fail (FINISH02, as for arguments).
-- Refused: a name twice, `...x`, computed names, names in quotes, methods.
+- Refused: a name twice, computed names, names in quotes, methods.
+
+### Fields of another value
+
+    const older = { ...person, age: 56 };
+    const named = { ...move(row), name: "x" };
+    const both = { ...point, ...colour };
+
+- `...source` stands for the public fields of a record or of an object of a class. The names are known to the compiler, so the literal has a fixed type, and all rules above hold: a place that expects a record gets exactly its fields. A field too much is RECORD01 at the `...`, whose text proposes a pattern with `...others`.
+- **A field that is written after the `...` replaces the one of the source.** It can have another type. Nothing else can stand twice: a field that is written before a `...` which has it too, and a name in two sources, are RECORD01 at the second place. If a later written field replaces both, `{ ...a, ...b, id: 3 }` is right. **Reason:** the value written first could never be seen. TypeScript refuses the first of the two cases as well.
+- **Ownership** is that of [destructuring](#7-destructuring). From a new value the fields move. It must be possible to take it apart: a class with `@drop`, `@finish`, `@reference` or a loan as a field is PATTERN03. From a place that exists each field is copied if its type is copied implicitly, and is otherwise BODY04, with the name of the field and the proposals `...move(person)` and `copy(person.photo)`. A field that is replaced is not copied, so `{ ...person, photo: load() }` is right for a lent `person`. The place is lent for reading as a whole while its fields are copied, so none of its fields can be gone.
+- **Order.** The sources and values are evaluated from left to right. A copy of a field is made when its source has its turn. The replaced fields of a new value are temporaries of the statement: they are released once at its end, in the reverse order of their positions, also if a value after them throws.
+- A union, an interface value and a type parameter have no fixed fields and are PATTERN01.
+
+A field fits its place in the record as every other value does: an `int32` can stand where the record has `int32 | null`. The names of the literal say which member of a union is meant. With `...` they are known when the sources have types, so the sources are checked once before the members are tried.
+
+It is a pattern and a literal in one. The part of the literal is a `RecordSource`: the value, and for each field of its type the place that it gets in the record, or none. Lowering reads the fields of a loan with `Copy`, and takes a new value apart with `Unpack` into temporaries. The fields without a place stay temporaries of the statement. Then the ordinary record is built. Core has nothing new, and neither has a target.
 
 ## 3. Ownership
 
@@ -65,14 +81,36 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
         default:                  return "something else";
     }
 
-- A case is `is<T>`, `has<{…}>` or `null` (`undefined` is the same). There are no cases for numbers, texts or truth values. `is` and `has` in this place always mean the names of the language.
+- A case is `is<T>`, `has<{…}>` or `null` (`undefined` is the same), or a [number or a text](#cases-with-a-value). `is` and `has` in this place always mean the names of the language.
 - The operand is what `is` can narrow: a variable, a field, or an element with a known index. For another expression the message proposes a `const`.
 - The first case that fits is taken. Inside, `x` has only the members that are left for this case. Several cases in a row without statements have one body and the members of all of them. `case is<A>: ;` has a body, an empty one. The last case of a `switch` needs a body.
 - Every member has a case, or `default` stands at the end. A member without a case is an error that names it. A case that takes none of the members that are left, and a `default` for which none is left, are errors that name the case before it which took them. A `has` that takes all members that are left is right here.
 - With a type parameter as a member, `default` is needed unless the cases provably take it. A case that is empty only in one instance is no error. A parameter with [numeric types as its bound](../GENERICS.md#bounds-of-numeric-types) is covered if the cases take all of them. `default` is then an error, and so is a second case for the same type or one for a type that is not in the bound. An `x` of type `T` keeps this type in each case.
-- Each body is a scope and does not go on into the next one. `break` directly in a case, also inside an `if`, is an error, because it could be meant for the loop outside. `continue` belongs to the loop. A loop inside a case has its own `break`.
+- Each body is a scope and does not go on into the next one. `break` directly in a case, also inside an `if`, is SWITCH03. **Reason:** a `switch` is there above all to give a result, with a `return` in each case, and the language does not support the style in which a `switch` is a list of steps that ends with `break`. The text says that a case ends by itself and the word can be left out. If a loop is around the `switch` and the `break` was meant for it, a [label](02-functions.md#8-more-operators-and-loops) says so. `continue` belongs to the loop. A loop inside a case has its own `break`.
 - The choice is over when a body starts. A body can move `x` or write to it.
 - If every case returns or throws, the end of the `switch` is not reached.
+
+### Cases with a value
+
+    switch (code) {
+        case 200:
+        case 204:       return "done";
+        case notFound:  return "nothing";       // const notFound: int32 = 404;
+        default:        return "error";
+    }
+    switch (word) {
+        case null:      return 0;
+        case "one":     return 1;
+        case "two":     return 2;
+        default:        return -1;
+    }
+
+- **The case** is an expression for a number or a text whose value the compiler knows: a literal, a constant of a module, `"a".code`, `-1`, `limit + 1`. Another one, also `true` and `false`, is SWITCH05. It is checked as the right side of `x === …`, so it has the type of the operand. For a value that can be `null` the case `null` stands before, as the test for `null` does before a `===`. `case is<int32>` and a value can be in one `switch`: a value can be asked for when only one number type or `string` is left.
+- **The operand** can be any expression if all cases have values. It is evaluated once. If it is no place for which SWITCH04 is right, its value goes to a local without a name: a copy or a loan, as for a `const`. So `switch (next())` and `switch (cell.code)` are right.
+- **Complete.** A value takes no member. So the type of the operand is still left at the end, and `default` is needed: SWITCH01 as for every other member, also for a `uint8` with 256 cases. Such a check would need sets of numbers, for a `switch` that nobody writes.
+- **A value twice** is SWITCH02 at the second case, with the first one. Equal is `===`, so `0.0` and `-0.0` are equal. A case that is NaN is SWITCH02 too, because nothing is equal to it.
+- **No fall through**, as for all cases: a body ends at the next `case`. `break` in a case is SWITCH03, with the same text as in every `switch`. `break name` and `continue name` go to the loop.
+- `typing/value-cases` makes the test of a case, a `Comparison` with the constant. The rest is `typing/switches`, and the result is the same chain of branches. A target can print a chain of comparisons of one slot with constants as the `switch` of its platform. JavaScript and .NET do this from four cases on, so that a jump table or a search by the text is possible. That changes no result.
 
 ## 6. Bounds by shape
 
@@ -120,7 +158,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 
 **Assignments.** All parts are taken first, with their defaults. If that fails, nothing was assigned. Then each destination is evaluated and written, from left to right, so `[i, a[i]] = [1, 9]` writes `a[1]`. If a destination fails, the earlier ones keep their new value. There is no way back. The same destination twice is BIND01 if the compiler sees it. An assignment by pattern is a statement and has no value. Each part needs an owner of its own, as in `a = part`: it is new, or copied implicitly, otherwise it is BODY04. An element of a list in brackets that stands opposite a place is checked with the type of the place, as in `a = 1`, so `[n, s] = [5, null]` fits an `int64` and a `string | null`. The type of a place helps its element only if it can be established with the facts at this element, before any destination has been written. An earlier write of the same assignment is not tried, and the right side is not evaluated again. So after `let x: int64[] | null = null;` the element `5` in `[x, x[0]] = [[int64(3)], 5]` is an `int32`, which does not fit (BODY02), and `int64(5)` does.
 
-**`[a, b] = [b, a]`.** If a list in brackets stands directly opposite a pattern of positions, for an assignment or a new name, its elements are single values and no array. Element and position belong together, each with a type of its own: `const [n, s] = [1, "ok"]`. Both sides have the same number of positions, otherwise it is PATTERN01 with the two numbers. If the pattern has a rest or a default, or if the declaration has a type, the list is an ordinary value and is taken apart as one. "Single values" does not mean pair by pair. The whole right side is evaluated first, from left to right and in the scope from before the pattern, also in nested brackets. Each value is kept: a new one is owned, one that is copied for a name is copied at its turn, and any other place is lent. Only then the names get their values from left to right, with their defaults. So a name of the pattern can be used in a later default, but not on the right side: `const [a, b] = [1, a + 1]` is LOCAL01, as `const a = a + 1` is, also if there is an `a` outside. If a value fails, the earlier ones are released and no name exists. An element without a name is evaluated and released at its turn. Nothing is moved without `move`: for values that are not copied, the program writes `[a, b] = [move(b), move(a)]`. **Reason:** as an array literal, both would have one type, and the exchange would make an array.
+**`[a, b] = [b, a]`.** If a list in brackets stands directly opposite a pattern of positions, for an assignment or a new name, its elements are single values and no array. Element and position belong together, each with a type of its own: `const [n, s] = [1, "ok"]`. Both sides have the same number of positions, otherwise it is PATTERN01 with the two numbers. If the pattern has a rest or a default, if the list has a part with `...`, or if the declaration has a type, the list is an ordinary value and is taken apart as one. "Single values" does not mean pair by pair. The whole right side is evaluated first, from left to right and in the scope from before the pattern, also in nested brackets. Each value is kept: a new one is owned, one that is copied for a name is copied at its turn, and any other place is lent. Only then the names get their values from left to right, with their defaults. So a name of the pattern can be used in a later default, but not on the right side: `const [a, b] = [1, a + 1]` is LOCAL01, as `const a = a + 1` is, also if there is an `a` outside. If a value fails, the earlier ones are released and no name exists. An element without a name is evaluated and released at its turn. Nothing is moved without `move`: for values that are not copied, the program writes `[a, b] = [move(b), move(a)]`. **Reason:** as an array literal, both would have one type, and the exchange would make an array.
 
 **`split`.** `const [low, high] = data.split(at)` lends two parts of `data`. It is an operation of its own and has nothing to do with taking a value apart ([part 17](17-arrays.md#9-split)).
 
@@ -331,6 +369,7 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
+| signatures/constructor-bounds | whether a type constructor accepts what `typefn<[…]>` permits, and whether an argument of `F<X>` fulfils its entry | what a bound is, which is in `signatures/kinds` and `signatures/contracts` |
 | signatures/shape-bounds | whether the types that stand for type parameters have the shapes of their bounds | where a shape comes from, which is in `signatures/contracts` |
 | signatures/results | open results, the reasons for a written one, completing a header once | checking a body |
 
@@ -340,6 +379,8 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | --- | --- | --- |
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
+| typing/value-cases | the value of a case, SWITCH05, values that stand twice, the local for the operand | members of a union |
+| typing/record-parts | the fields that `...` gives to a literal, and which of them are replaced | the literal itself |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources | whether a pattern has a place or a new value, which types have such parts, and which can be taken apart | order |
 | typing/pattern-bindings | which part goes to which name or place, with defaults and rest | writing to a place |
@@ -357,6 +398,7 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
+| lowering/records | building a record from its fields, and reading the fields of a source | which fields a source gives |
 | lowering/patterns | the scope of a pattern, defaults, release of what is left | |
 | instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |
 | verify/parts | states, origins and duties before and after the two operations | the release lists |
@@ -392,7 +434,8 @@ Who else knows of these forms:
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |
-| SWITCH04 | the operand is no place that a test can say something about |
+| SWITCH04 | the operand is no place that a test can say something about, and a case is no value |
+| SWITCH05 | a case is no `is`, no `has`, no `null` and no known number or text |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
 | PATTERN02 | a default that is never used, a rest without a field, or a pattern of a module that gives no name |
 | PATTERN03 | the value cannot be taken apart: a class of the platform, a hook, `@reference`, a field with a loan, a type parameter, a rest of something that is lent, or a written type `mut<…>` for the whole |
@@ -403,7 +446,7 @@ Existing codes stay for what they already mean: BIND01 for a name twice, FIELD04
 
 ## 13. Not included
 
-Records as options of a library function; conditions on a case; patterns in a case; a `switch` that gives a value; shapes with methods; `{}`; optional and `readonly` fields; spread in a literal; results for functions that others see.
+Records as options of a library function; conditions on a case; patterns in a case; a `switch` that gives a value; shapes with methods; `{}`; optional and `readonly` fields; results for functions that others see.
 
 ## 14. Proof
 
@@ -414,6 +457,8 @@ The cases are in `test/cases/corpus`, in the groups `records`, `results`, `union
 - **`has` and common fields:** positions that differ between members, a class with a private field before the public one, a field of another type, both errors for `has`, the same tests with `is` and `=== null` accepted, one generic function whose guarded access has an instance with a record, one with a union of which only one member fits, and one with `int32`, a loan of a common field during a change of the whole and of a neighbour.
 - **Bounds:** each limit of Limit 3 refused, a union as the argument, a member that does not fit, a bound with another parameter.
 - **`switch`:** missing, dead and empty cases, groups, `has` as the last case, `break`, `continue`, `return` through a `finally`, a move in one case and a read after the `switch`, loops, async functions and generators.
+- **Values as cases:** each number type and texts, constants of another module, a negative number, a text with escapes, a value twice in two spellings, NaN, `null` before and after a value, an operand that counts its evaluations, an operand that a body changes, a missing `default`, a jump to a label, 1 000 cases.
+- **`...` in a record:** a lent and a moved source, a field with an owner that is replaced and one that is not, a replaced field with another type, two sources, an expected record and an expected union, a class with a private field and one with a hook, a value after the source that throws, with a trace of the releases.
 - **Patterns:** each row of the table in section 7 with a copied, a lent and an owned part; three owners and a failure at every step of taking, default, destination and release; a list that is too short after a default that runs and after one that throws, also nested; a class with a loan as a field, whose referent must not change its owner; an element that is `null` and one that is missing; exchange of numbers, of two types, of owners with `move`; `[i, a[i]] = [1, 9]`; an array of 100 000 elements with one name; a list of 100 000 elements with a rest in time that grows with the length.
 - **Results:** each rule and each reason of section 8, circles through functions, methods and constants, both orders of the source, private methods with the same name in other classes, a function that calls itself and gives nothing, `finally`, forms with a private function, a chain of 10 000 functions.
 - **Arrows:** `map` with a result of another type, two arrows in one round, an arrow that needs the result of another one, one before the default of a number, each reason for CALL06, overloads, eight arrows inside each other within a fixed number of checks.

@@ -61,11 +61,12 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 
     @reference class FieldAst { readonly name: string; readonly type: TypeReference; }
     @reference class ConstructorAst { readonly inputs: InputAst[]; readonly missing: FieldAst[]; }
-    @reference class InputAst { readonly name: string; readonly type: TypeReference; readonly owned: boolean; }
+    @reference class InputAst { readonly name: string; readonly type: TypeReference; readonly owned: boolean; readonly rest: boolean; }
 
 - `UnionType.members` does not contain `null`; `absent` says that it is one. `string | null` has one member. **Reason:** a text needs a type parameter for each other member, and `null` is a word of the language.
 - The type is the closed one, with equal members joined. `R<A> | R<B>` with one record behind both is a `RecordType`.
-- `construction` is there if the constructor is public, and each of its inputs has the name and the type of a public field, each field at most once, and is not `mut`. `inputs` has the order of the constructor. `missing` has the public fields that no input gives. A library that reads a value back has to refuse a class with something in `missing`, with something `hidden`, or say what happens to it. The constructor is a function of the user and can store another value than it gets.
+- `construction` is there if the constructor is public, and each of its inputs has the name and the type of a public field, each field at most once, and is not `mut`. If a class has [several constructors](../GENERICS.md#several-constructors), it is the one of them that gives the most fields, and null if two give equally many. So their order in the source has no meaning. `inputs` has the order of the constructor. `missing` has the public fields that no input gives. A library that reads a value back has to refuse a class with something in `missing`, with something `hidden`, or say what happens to it. The constructor is a function of the user and can store another value than it gets.
+- `rest` is true for an [input for the remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments). Its type is that of the array, so a text for `code` has to write `new Bag(...items)` for it and `new Bag(items)` for an ordinary list.
 - A flag says that something is there and never what it is called. No node has a name of a class, of an alias, of a private field or of a hook, and none has a position in a source.
 - The type arguments of a class are not shown. `Wrapper<Secret>` leads to `Secret` only if a public field has this type.
 

@@ -33,6 +33,20 @@ export function example(): int32 {
 
 `ImplicitlyCopyable` suits small values such as points, colours and ids. All fields must be implicitly copyable too.
 
+A plain parameter of such a type gets a copy as well, so the function does not see what the caller changes during the call:
+
+```ts run example() = 12
+function step(n: mut<int32>): int32 { n += 1; return n; }
+function both(before: int32, after: int32): int32 { return before * 10 + after; }
+
+export function example(): int32 {
+    let n: int32 = 1;
+    return both(n, step(n));  // 1 and 2
+}
+```
+
+The compiler leaves such a copy out where nobody could notice it.
+
 ## Copies by name
 
 `Copyable` allows `copy(x)`. It suits larger values, where a copy should be visible in the code.

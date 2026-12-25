@@ -285,7 +285,7 @@
           ],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [
-            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "H", "name": "H", "text": "export declare class H implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]] } }, { "id": "all", "name": "all", "text": "export declare function all(list: owned<H[]>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
+            { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "H", "name": "H", "text": "export declare class H implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }, { "id": "all", "name": "all", "text": "export declare function all(list: owned<H[]>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "accepted": true
         }

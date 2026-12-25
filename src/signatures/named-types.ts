@@ -2,6 +2,7 @@ import { definitionName } from "../names/declaration.js";
 import { TypeParameter, TypeApplication } from "../syntax/type-syntax.js";
 import { contractInterface } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate } from "../syntax/declaration.js";
+import { requiredCount, writtenCount } from "../names/arguments.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId, type TypeList } from "../types/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -63,7 +64,7 @@ export class NamedTypes {
             if (is<TypeBinder>(target)) {
                 arity = types.constructorArity(template);
                 if (arity === expected) return template;
-            } else if (!(is<Aggregate>(declaration) && declaration.role.same(contractInterface)) && this.kinds.unrestricted(typeSource(target).owner)
+            } else if (!(is<Aggregate>(declaration) && declaration.role.same(contractInterface)) && this.kinds.takesTypes(typeSource(target).owner)
                 && !types.kind(template).same(kindVoid)) {
                 arity = typeParameterCount(syntax, typeSource(target).site);
                 if (arity === expected) return types.constructorType(typeSource(target).owner, arity, template);
@@ -175,41 +176,44 @@ export class NamedTypes {
             reports.report(Finding.plain(issueKIND03, syntax.span(node), declared));
             return null;
         }
-        const supplied: uint32 = application ? syntax.childCount(node) - 1 : 0;
+        const supplied = writtenCount(syntax, node);
         const binder = is<TypeBinder>(target) ? this.annotations.get(source) : null;
         if (is<TypeBinder>(target) && binder === null) return null;
         const required = binder === null ? typeParameterCount(syntax, source) : types.constructorArity(binder);
+        const least = binder === null ? requiredCount(syntax, source) : required;
         if (required === 0 && application) {
             reports.report(Finding.difference(issueSIG04, syntax.span(head), declared, "TypeConstructor", "Type"));
             return null;
         }
-        if (!contract && directInput && required > 0 && !application) {
+        if (!contract && directInput && least > 0 && !application) {
             const template = this.annotations.get(typeSource(target).site);
             if (template === null) return null;
             if (is<TypeBinder>(target)) return template;
-            if (this.kinds.unrestricted(typeSource(target).owner) && !types.kind(template).same(kindVoid)) {
+            if (this.kinds.takesTypes(typeSource(target).owner) && !types.kind(template).same(kindVoid)) {
                 return types.constructorType(typeSource(target).owner, required, template);
             }
             if (!hasValue) reports.report(Finding.difference(issueKIND02, syntax.span(node), declared, required, 0));
             return null;
         }
-        if (required !== supplied) {
-            reports.report(Finding.difference(issueSIG03, syntax.span(node), declared, required, supplied));
+        if (supplied > required || supplied < least) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(node), declared, supplied < least ? least : required, supplied));
             return null;
         }
         const template = value ?? this.annotations.get(typeSource(target).site);
-        if (template === null || !application) return template;
+        if (template === null || required === 0) return template;
         return this.apply(types, node, target, template, reports);
     }
 
     private apply(this: mut<NamedTypes>, types: mut<Types>, node: NodeId, target: TypeBinding,
         template: TypeId, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
-        const supplied = syntax.childCount(node) - 1;
+        const supplied = writtenCount(syntax, node);
+        let open = false;
         this.items.clear();
         for (let position: uint32 = 0; position < supplied; position += 1) {
             const actual = this.annotations.get(syntax.child(node, position + 1));
             if (actual === null) return null;
+            if (types.kind(actual).same(kindWildcard)) open = true;
             this.items.append(actual);
         }
         if (is<TypeBinder>(target)) {
@@ -221,7 +225,14 @@ export class NamedTypes {
             return types.kind(template).open() ? types.application(template, this.items) : this.close(types, node, template, reports);
         }
         const site = syntax.span(node);
-        const bound = this.substitutions.bind(types, typeSource(target).owner, this.items, reports, site);
+        const source = typeSource(target);
+        const count = typeParameterCount(syntax, source.site);
+        if (open && supplied < count) {
+            reports.report(Finding.difference(issueSIG03, site, syntax.span(this.bindings.nameNode(source.owner)), count, supplied));
+            return null;
+        }
+        if (!this.substitutions.complete(types, source.owner, this.items, reports, site)) return null;
+        const bound = this.substitutions.bind(types, source.owner, this.items, reports, site);
         return bound === null ? null : this.substitutions.project(types, bound, template, reports, site);
     }
 

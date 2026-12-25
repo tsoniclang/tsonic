@@ -7,8 +7,13 @@ import { type TypeId, type TypeRow } from "./type-rows.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 
+// The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
+const openEntry: uint32 = 0xffff_ffff;
+
 export class TypeBounds {
     private kinds: PairIndex;
+    // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
+    private entries: PairIndex;
     private staticDomains: PairIndex;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
@@ -18,9 +23,13 @@ export class TypeBounds {
     private shapes: PairIndex;
     // The numeric types of a bound.
     private sets: PairIndex;
+    // The parameters with a default, and the types of those that are formed.
+    private defaulted: PairIndex;
+    private defaults: PairIndex;
 
     constructor() {
         this.kinds = new PairIndex();
+        this.entries = new PairIndex();
         this.staticDomains = new PairIndex();
         this.sends = null;
         this.shares = null;
@@ -28,6 +37,8 @@ export class TypeBounds {
         this.claims = createList<TransferCapability>();
         this.shapes = new PairIndex();
         this.sets = new PairIndex();
+        this.defaulted = new PairIndex();
+        this.defaults = new PairIndex();
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
@@ -36,6 +47,18 @@ export class TypeBounds {
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
         return this.kinds.lookup(owner.position, position) ?? 0;
+    }
+
+    declareEntries(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, first: uint32): void {
+        if (this.entries.insert(owner.position, position, first) !== null) throw new Error("Duplicate entries");
+    }
+
+    hasEntries(owner: DeclarationId, position: uint32): boolean { return this.entries.lookup(owner.position, position) !== null; }
+
+    // The position of the hidden parameter that stands for an argument of the type constructor.
+    entry(owner: DeclarationId, position: uint32, argument: uint32): uint32 {
+        const first = this.entries.lookup(owner.position, position);
+        return first === null ? openEntry : first + argument;
     }
 
     declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
@@ -76,6 +99,19 @@ export class TypeBounds {
     numbers(owner: DeclarationId, slot: uint32): NumberSet | null {
         const bits = this.sets.lookup(owner.position, slot);
         return bits === null ? null : new NumberSet(bits);
+    }
+
+    // A default is written. Its type comes later, and never if it has a finding.
+    expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.defaulted.insert(owner.position, slot, 0); }
+    hasDefault(owner: DeclarationId, slot: uint32): boolean { return this.defaulted.lookup(owner.position, slot) !== null; }
+
+    declareDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, type: TypeId): void {
+        if (this.defaults.insert(owner.position, slot, type.position) !== null) throw new Error("Duplicate default");
+    }
+
+    defaultType(owner: DeclarationId, slot: uint32): TypeId | null {
+        const index = this.defaults.lookup(owner.position, slot);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {

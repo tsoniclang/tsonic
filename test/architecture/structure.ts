@@ -43,7 +43,7 @@ export const frontend: Rules = {
         ["GuardPart", "verify/frames.ts"],
         ["BodyForm", "core/function.ts"],
         ["StepForm", "flow/regions.ts"],
-        ["Route", "flow/routes.ts"],
+        ["Exit", "flow/routes.ts"],
         ["Influence", "typing/dependencies.ts"],
         ["Stage", "typing/dependencies.ts"],
         ["BuiltIn", "types/operations.ts"],

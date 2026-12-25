@@ -10,12 +10,13 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required,
-    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required, Joining,
+    type Lesson, ListValue, type RecordPart, type RecordSource, RecordValue, ResourceCall, type SourceField, TypedExpression, ValueCall, View } from "./expressions.js";
+import { type SharedMember, SharedName } from "./field-rows.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Combine, Sequence, Store, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Combine, Sequence, Settling, Store, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
@@ -31,6 +32,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly captures: uint32;
     readonly requirements: uint32;
     readonly parts: uint32;
+    readonly fields: uint32;
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
@@ -49,6 +51,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.captures = captures;
         this.requirements = rowCount(rows.requirements);
         this.parts = rowCount(rows.parts);
+        this.fields = rowCount(rows.fields);
         this.members = rowCount(rows.members);
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
@@ -83,6 +86,8 @@ export class TypedRows {
     private written: PairIndex;
     // The function expressions whose call changes something that the function captured.
     private changing: PairIndex;
+    // The arguments that the called function gets as a copy.
+    private copied: PairIndex;
     arrows: List<TypedBody>;
     requirements: List<Requirement>;
     private captures: List<CapturedPlace>;
@@ -95,6 +100,7 @@ export class TypedRows {
     private actions: IdList<TypedStatement>;
     // Of all record literals.
     parts: List<RecordPart>;
+    fields: List<SourceField>;
     // Of all shared fields.
     members: List<SharedMember>;
     // Of all tests for a shape.
@@ -120,6 +126,7 @@ export class TypedRows {
         this.holding = new PairIndex();
         this.written = new PairIndex();
         this.changing = new PairIndex();
+        this.copied = new PairIndex();
         this.arrows = createList<TypedBody>();
         this.requirements = createList<Requirement>();
         this.captures = createList<CapturedPlace>();
@@ -130,6 +137,7 @@ export class TypedRows {
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
         this.parts = createList<RecordPart>();
+        this.fields = createList<SourceField>();
         this.members = createList<SharedMember>();
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
@@ -145,6 +153,7 @@ export class TypedRows {
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
         while (rowCount(this.parts) > mark.parts) popRow(this.parts);
+        while (rowCount(this.fields) > mark.fields) popRow(this.fields);
         while (rowCount(this.members) > mark.members) popRow(this.members);
         while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
         while (rowCount(this.ways) > mark.ways) popRow(this.ways);
@@ -158,6 +167,7 @@ export class TypedRows {
         discard(this.holding, mark.statements);
         discard(this.written, mark.expressions);
         discard(this.changing, mark.expressions);
+        discard(this.copied, mark.expressions);
         while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
         while (rowCount(this.captures) > mark.captures) popRow(this.captures);
         while (rowCount(this.requirements) > mark.requirements) popRow(this.requirements);
@@ -203,6 +213,7 @@ export class TypedRows {
     renews(id: StatementId): boolean {
         const action = this.statements.at(id).action;
         if (is<Store>(action)) return this.replaces(action.target);
+        if (is<Settling>(action)) return this.replaces(action.store.target);
         return is<Combine>(action) && this.replaces(action.target);
     }
 
@@ -229,6 +240,9 @@ export class TypedRows {
     writes(id: ExpressionId): boolean { return this.written.lookup(id.position, 0) !== null; }
     change(this: mut<TypedRows>, id: ExpressionId): void { this.changing.insert(id.position, 0, 0); }
     changes(id: ExpressionId): boolean { return this.changing.lookup(id.position, 0) !== null; }
+
+    copy(this: mut<TypedRows>, id: ExpressionId): void { this.copied.insert(id.position, 0, 0); }
+    copies(id: ExpressionId): boolean { return this.copied.lookup(id.position, 0) !== null; }
 
     expressionAt(position: uint32): ExpressionId { return new Id<TypedExpression>(position); }
 
@@ -284,6 +298,15 @@ export class TypedRows {
         return new RecordValue(first, rowCount(given));
     }
 
+    // The position of the first row.
+    sourceFields(this: mut<TypedRows>, given: List<SourceField>): uint32 {
+        const first = rowCount(this.fields);
+        for (let position: uint32 = 0; position < rowCount(given); position += 1) appendRow(this.fields, rowAt(given, position));
+        return first;
+    }
+
+    sourceField(source: RecordSource, position: uint32): SourceField { return rowAt(this.fields, source.first + position); }
+
     part(record: RecordValue, position: uint32): RecordPart { return rowAt(this.parts, record.first + position); }
 
     joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
@@ -296,6 +319,12 @@ export class TypedRows {
         const first = this.arguments.count();
         this.append(inputs);
         return new ArrayValue(element, first, inputs.count(), fill);
+    }
+
+    list(this: mut<TypedRows>, element: TypeId, parts: IdList<TypedExpression>): ListValue {
+        const first = this.arguments.count();
+        this.append(parts);
+        return new ListValue(element, first, parts.count());
     }
 
     argument(first: uint32, position: uint32): ExpressionId {

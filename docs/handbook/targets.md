@@ -37,7 +37,7 @@ A library that is made for several targets cannot have such a file, and no [nati
 
 ## What a target may refuse
 
-A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with the setting `"worker": true`. Such an error is about the target. The program is still correct Tsonic.
+A target has limits of its own, and reports them with a code that starts with `JS_`. For example, two exported functions of one module cannot have the same name for JavaScript. Such an error is about the target. The program is still correct Tsonic.
 
 | Code | Look at |
 | --- | --- |

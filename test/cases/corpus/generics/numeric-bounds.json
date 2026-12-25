@@ -211,9 +211,7 @@
             "export function run(): int32 { use<A>(); return 1; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND02", "at": "A", "start": 115, "end": 116, "related": [{ "at": "A", "start": 51, "end": 52 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "A", "start": 115, "end": 116, "related": [{ "at": "T extends int32 | int8", "start": 53, "end": 75 }] }]
         }
       ]
     },
@@ -259,9 +257,7 @@
             "export function run(): int32 { return use<Box>(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND02", "at": "Box", "start": 140, "end": 143, "related": [{ "at": "Box", "start": 5, "end": 8 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Box", "start": 140, "end": 143, "related": [{ "at": "X extends int32 | float64", "start": 9, "end": 34 }] }]
         },
         {
           "name": "without-a-bound",

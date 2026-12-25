@@ -1,5 +1,5 @@
 // The rules of functions and classes without a body, from `<name>.rules.json`, as calls of the frontend.
-import { nameItem, nameItems, stateCalls, stateContains, stateFact, stateRequires, stateThread, stateWrites } from "@index";
+import { nameItem, nameItems, stateCalls, stateFact, stateRequires, stateThread, stateWrites } from "@index";
 import type { SourceProject } from "@project/project";
 import { Findings, FileText } from "../output/finding";
 import { Fields } from "../settings/fields";
@@ -7,8 +7,8 @@ import { read } from "../settings/read";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong, placeOf } from "../settings/value";
 import { Constant, allow } from "./answer";
 
-const truths = ["fails", "ends", "reenters", "identity", "sendable", "shareable"];
-const categories = ["value", "owner", "handle", "view"];
+const truths = ["fails", "ends", "reenters", "identity"];
+const categories = ["value", "owner", "handle"];
 const effects = ["none", "contents", "replace"];
 const times = ["during", "later", "repeated", "foreign", "overlapping"];
 
@@ -94,17 +94,59 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
     }
     const category = word(row, "category", categories);
     if (category !== null) stateFact(project, id, "whole", 0, "category", category);
+    const release = word(row, "release", ["platform", "finish"]);
+    if (release !== null) stateFact(project, id, "whole", 0, "release", release);
+    crossing(project, row, id, "sendable");
+    crossing(project, row, id, "shareable");
     requires(project, row, new Part(id, "whole", 0));
     thread(project, row, id);
-    contains(project, row, id);
     let receiver = row.object("receiver");
     if (receiver !== null) {
         input(project, receiver, new Part(id, "receiver", 0));
         receiver.finish();
         row.absorb(receiver);
     }
+    types(project, row, id);
     each(project, row, id, "inputs");
     each(project, row, id, "result");
+}
+
+// Whether a value of the class can go to another thread, or be read there: true, false, or "if".
+function crossing(project: mut<SourceProject>, row: mut<Fields>, id: string, name: string): void {
+    const at = row.place(name);
+    const value = row.take(name);
+    if (value === null) return;
+    if (is<TruthValue>(value)) {
+        stateFact(project, id, "whole", 0, name, yes(value.value));
+        return;
+    }
+    if (is<TextValue>(value)) {
+        if (value.text === "if") {
+            stateFact(project, id, "whole", 0, name, "if");
+            return;
+        }
+    }
+    row.refuse(at, `The field ${name} is true, false or if.`);
+}
+
+// The rules of each type parameter.
+function types(project: mut<SourceProject>, row: mut<Fields>, id: string): void {
+    const list = row.list("types");
+    if (list === null) return;
+    let items = move(list);
+    let position = items.items.count;
+    while (position > 0) {
+        position -= 1;
+        const item = items.items.remove(position);
+        const at = placeOf(item);
+        if (is<ObjectValue>(item)) {
+            let fields = new Fields(move(item), "");
+            const takes = word(fields, "takes", ["plain", "any"]);
+            if (takes !== null) stateFact(project, id, "type", position, "takes", takes);
+            fields.finish();
+            row.absorb(fields);
+        } else row.refuse(at, "The rules of a type parameter are an object.");
+    }
 }
 
 // The rules of each input, or of each input of the functions that the result has.
@@ -237,30 +279,4 @@ function thread(project: mut<SourceProject>, row: mut<Fields>, id: string): void
         }
     }
     row.refuse(at, "The field thread is any, program or an object with the number of an input.");
-}
-
-function contains(project: mut<SourceProject>, row: mut<Fields>, id: string): void {
-    const list = row.list("contains");
-    if (list === null) return;
-    for (const item of list.items) {
-        if (!is<ListValue>(item)) {
-            row.refuse(placeOf(item), "A part of a class is a list of texts.");
-            continue;
-        }
-        if (!part(project, id, item)) row.refuse(item.at, "A part is [\"nothing\"], [\"parameter\", name] or [\"loan\", origin, \"read\" or \"mut\"].");
-    }
-}
-
-function part(project: mut<SourceProject>, id: string, list: ListValue): boolean {
-    let texts: string[] = [];
-    for (const item of list.items) {
-        if (!is<TextValue>(item)) return false;
-        texts.add(item.text);
-    }
-    if (texts.count === 1 && texts[0] === "nothing") stateContains(project, id, "nothing", null, null);
-    else if (texts.count === 2 && texts[0] === "parameter") stateContains(project, id, "parameter", texts[1], null);
-    else if (texts.count === 3 && texts[0] === "loan" && (texts[2] === "read" || texts[2] === "mut")) {
-        stateContains(project, id, "loan", texts[1], texts[2]);
-    } else return false;
-    return true;
 }

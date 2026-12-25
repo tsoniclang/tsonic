@@ -7,12 +7,12 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Constructor, Contract, externalOperation, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
-import { contractInterface, routineStaticMethod } from "../syntax/declaration-roles.js";
-import type { NodeId } from "../syntax/node.js";
+import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { contractInterface, routineRequirement } from "../syntax/declaration-roles.js";
+import type { NameId, NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
+import { beside, Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
 import { quotedClass } from "./ast-source.js";
@@ -63,9 +63,17 @@ export class Operators {
     }
 }
 
+function restricted(syntax: Syntax, id: DeclarationId): boolean {
+    const data = syntax.production(syntax.definition(id.position));
+    if (is<Field>(data)) return data.restricted;
+    return is<Constructor>(data) ? data.restricted : is<Routine>(data) && data.modifiers.restricted;
+}
+
+// An interface has one method for each name, and a hook has its name for itself.
 function overloadable(syntax: Syntax, position: uint32): boolean {
     const data = syntax.production(syntax.definition(position));
-    return (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
+    return is<Constructor>(data)
+        || (is<Routine>(data) && !data.modifiers.role.same(routineRequirement) && data.modifiers.decorator === null);
 }
 
 // Field positions are relative to the declaring class. Methods and
@@ -77,12 +85,15 @@ export class Members {
     private fields: PairIndex;
     private counts: Uint32Vector;
     private slots: PairIndex;
-    // The members without a body that share a name, by each of them.
+    // The constructors of a class, and the members that share a name, by each of them.
     private groups: PairIndex;
+    // The public ones of them, by the group.
+    private open: PairIndex;
     private families: List<Family>;
 
     constructor() {
         this.constructors = new PairIndex();
+        this.open = new PairIndex();
         this.instances = new PairIndex();
         this.statics = new PairIndex();
         this.fields = new PairIndex();
@@ -107,12 +118,26 @@ export class Members {
             const pair = store.extend(Family.single(prior), id);
             appendRow(this.families, pair);
             this.groups.insert(id.position, 0, next);
+            this.show(syntax, next, prior, store);
         } else {
             const longer = store.extend(rowAt(this.families, known), id);
             replaceRow(this.families, known, longer);
             this.groups.insert(id.position, 0, known);
         }
+        this.show(syntax, known ?? next, id, store);
         return null;
+    }
+
+    // Adds a member of the group to those that every user of the class sees.
+    private show(this: mut<Members>, syntax: Syntax, group: uint32, id: DeclarationId, store: mut<Families>): void {
+        if (restricted(syntax, id)) return;
+        const next = rowCount(this.families);
+        const known = this.open.insert(group, 0, next);
+        if (known === null) appendRow(this.families, Family.single(id));
+        else {
+            const longer = store.extend(rowAt(this.families, known), id);
+            replaceRow(this.families, known, longer);
+        }
     }
 
     declare(this: mut<Members>, syntax: Syntax, id: DeclarationId, row: Declaration, store: mut<Families>): DeclarationId | null {
@@ -131,8 +156,8 @@ export class Members {
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
         const key = nameId(syntax, row.name);
-        if (is<Routine>(data) && data.modifiers.role.same(routineStaticMethod)) {
-            if (is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
+        if (beside(data)) {
+            if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
             const prior = this.statics.insert(owner.position, key.position, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
@@ -160,10 +185,26 @@ export class Members {
         return member === null ? null : new Id<Declaration>(member);
     }
 
+    // The public members that share the name of this one. Null if all are private.
+    openFamily(syntax: Syntax, id: DeclarationId): Family | null {
+        const group = this.groups.lookup(id.position, 0);
+        if (group === null) return restricted(syntax, id) ? null : Family.single(id);
+        const open = this.open.lookup(group, 0);
+        return open === null ? null : rowAt(this.families, open);
+    }
+
     lookup(syntax: Syntax, owner: DeclarationId, site: NodeId, shared: boolean): DeclarationId | null {
         const file = syntax.fileOf(syntax.definition(owner.position));
-        const name = syntax.fileOf(site).position === file.position
-            ? nameId(syntax, site) : file.findName(spelling(syntax, site));
+        return this.found(owner, syntax.fileOf(site).position === file.position
+            ? nameId(syntax, site) : file.findName(spelling(syntax, site)), shared);
+    }
+
+    // The static function or the constant with the name.
+    shared(syntax: Syntax, owner: DeclarationId, label: string): DeclarationId | null {
+        return this.found(owner, syntax.fileOf(syntax.definition(owner.position)).findName(label), true);
+    }
+
+    private found(owner: DeclarationId, name: NameId | null, shared: boolean): DeclarationId | null {
         if (name === null) return null;
         const member = shared ? this.statics.lookup(owner.position, name.position)
             : this.instances.lookup(owner.position, name.position);

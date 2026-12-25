@@ -36,7 +36,7 @@
           "library": true,
           "maps": [["app", "files", ["sys", "files"]]],
           "accepted": ["f"],
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]], "sendable": true, "shareable": true } }] }]
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "sendable": true, "shareable": true } }] }]
         },
         {
           "name": "only-sendable",
@@ -46,7 +46,7 @@
           "library": true,
           "maps": [["app", "files", ["sys", "files"]]],
           "refused": [{ "code": "UNKNOWN01", "at": "s", "start": 94, "end": 95 }],
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]], "sendable": true } }] }]
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "sendable": true } }] }]
         },
         {
           "name": "nothing-stated",
@@ -56,7 +56,7 @@
           "library": true,
           "maps": [["app", "files", ["sys", "files"]]],
           "refused": [{ "code": "UNKNOWN01", "at": "s", "start": 94, "end": 95 }],
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]] } }] }]
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }] }]
         }
       ]
     }

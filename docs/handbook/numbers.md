@@ -66,13 +66,37 @@ export function divide(a: int32, b: int32): int32 { return a / b; }
 export function ratio(a: float64, b: float64): float64 { return a / b; }
 ```
 
+## Powers
+
+`**` raises to a power, and goes from right to left. An integer has a `uint32` as its exponent, and the result wraps as that of `*` does. A float has a float of the same type. A sign on the left needs parentheses.
+
+```ts run [cube(3), square(-4)] = [27, 16]
+export function cube(x: int32): int32 { return x ** 3; }
+export function square(x: int32): int32 { return (-x) ** 2; }
+```
+
+```ts fails NUM01
+export function root(): float64 {
+    const r = 2 ** 0.5;
+    return r;
+}
+```
+
+```errors
+const r = 2 ** 0.5;
+               ^ NUM01 expected uint32 found Float The numeric literal does not fit the required type. An integer has a uint32 as its exponent. For a float write 2.0 instead of 2.
+```
+
+The power of a float is that of the platform. Its last digits can differ between platforms, and a value that the compiler has to know cannot have one.
+
 ## Bits
 
-`&`, `|`, `^` and `~` work on integers of the same type. `<<` and `>>` take a `uint32` count, which must be smaller than the number of bits. `>>` keeps the sign of a signed number. There is no `>>>`. Convert to an unsigned type first.
+`&`, `|`, `^` and `~` work on integers of the same type. `<<` and `>>` take a `uint32` count, which must be smaller than the number of bits. `>>` keeps the sign of a signed number, and `>>>` fills with zeros. The result has the type of the left side.
 
-```ts run [low(0x1234), halve(-8)] = [0x34, -4]
+```ts run [low(0x1234), halve(-8), top(-1)] = [0x34, -4, 15]
 export function low(x: uint32): uint32 { return x & 0xff; }
 export function halve(x: int32): int32 { return x >> 1; }
+export function top(x: int32): int32 { return x >>> 28; }
 ```
 
 ```ts fails NUM04
@@ -131,6 +155,6 @@ return a === b;
 - There is no `number` and no `bigint` type.
 - Two number types never mix in one operation.
 - `+` does not join strings.
-- `**`, `>>>`, `++` and `--` do not exist.
+- `++` and `--` are statements and have no value.
 - An operation on `uint8` gives a `uint8`. Small types are not widened to `int32` first.
 - One function for several number types needs a [type parameter with these types as its bound](generics.md#numbers-of-several-types).

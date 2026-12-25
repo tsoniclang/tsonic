@@ -6,10 +6,10 @@ import { domainFloat64, domainInt32, type NumericDomain } from "../names/standar
 import { Error, is, type mut } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { Binary, Unary } from "../syntax/expression.js";
-import { floatLiteral, integerLiteral, Literal } from "../syntax/leaves.js";
+import { floatLiteral, integerLiteral, Literal, stepLiteral } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
-import { comparison, shift } from "../syntax/operators.js";
+import { comparison, opPower, shift } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
 import { binaryOperator, unaryOperator } from "./operators.js";
 
@@ -41,7 +41,7 @@ export class Peers {
         if (left === null || right === null) return null;
         const operator = binaryOperator(data.operator);
         if (operator === null || comparison(operator)) return null;
-        if (shift(operator)) return left;
+        if (shift(operator) || operator.same(opPower)) return left;
         return left.same(domainFloat64) ? left : right;
     }
 
@@ -55,7 +55,7 @@ export class Peers {
             let domain: NumericDomain | null = null;
             if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) return null;
             if (is<Literal>(data)) {
-                if (data.same(integerLiteral)) domain = domainInt32;
+                if (data.same(integerLiteral) || data.same(stepLiteral)) domain = domainInt32;
                 if (data.same(floatLiteral)) domain = domainFloat64;
             } else if (is<Unary>(data) && (data.operator.same(unaryGroupedExpression) || unaryOperator(data.operator) !== null)) {
                 const input = data.operand.of(node);

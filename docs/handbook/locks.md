@@ -28,7 +28,7 @@ A `const` holds the `Atomic` in this example and it can still be changed. This i
 
 `Mutex<T>` owns a value and lets one user at a time have it.
 
-```ts compiles worker
+```ts compiles
 class Account {
     balance: int64;
     constructor(balance: int64) { this.balance = balance; }
@@ -47,6 +47,8 @@ export function pay(account: Mutex<Account>, amount: int64): boolean {
 ```
 
 `lock()` waits until nobody else has the value. The result is a guard, and `guard.value` is the value. `using` ends the guard at the end of the block, also after a `return` or an error. The value cannot be reached in another way, so it is not possible to forget the lock.
+
+The value can have any type: a list, a map, a class or a function. `Shared<Mutex<T>>` is the way in which several owners change one value, also in a program with a single thread, for example a cache that two request handlers use.
 
 ```ts fails LOCK01
 export function example(total: Mutex<int32>): void {
@@ -83,4 +85,4 @@ return guard.value;
 
 - `Atomic<T>` works for integers and booleans. Floats are refused.
 - A `Mutex` cannot be moved while it is locked.
-- With the JavaScript target, a `Mutex` works in worker threads, in output made with the setting `"worker": true`. Its value must have a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these.
+- With the JavaScript target a program has one thread, and nobody ever waits for a lock. A `Mutex` that is [shared with a worker](embedding.md#workers) needs output made with the setting `"worker": true` and a value of a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these.

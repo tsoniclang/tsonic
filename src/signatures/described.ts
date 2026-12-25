@@ -11,6 +11,7 @@ import { compareScalars } from "../base/text-order.js";
 import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { parameters } from "../names/inputs.js";
+import { restParameter } from "../syntax/declaration-roles.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -180,7 +181,8 @@ export class TypeSearch {
         throw new Error("Missing loan paths of a closed type");
     }
 
-    // A public constructor whose inputs are public fields by name and type.
+    // The public constructor whose inputs are public fields by name and type. Of several it is the one that gives the most
+    // fields, and none if two give equally many.
     private construction(headers: mut<Headers>, type: TypeId, fields: List<DescribedField>, reports: mut<Reports>): Construction | null {
         const owner = headers.types().nominalOwner(type);
         const id = this.bindings.initializer(owner);
@@ -188,12 +190,31 @@ export class TypeSearch {
             if (this.bindings.fieldCount(owner) !== 0) return null;
             return new Construction(createList<DescribedInput>(), createList<DescribedField>());
         }
+        const family = this.bindings.openSiblings(id);
+        let best: Construction | null = null;
+        let tie = false;
+        for (let slot: uint32 = 0; family !== null && slot < family.count(); slot += 1) {
+            const next = this.fitting(headers, type, this.bindings.overload(family, slot), fields, reports);
+            if (reports.stopped()) return null;
+            if (next === null) continue;
+            const known: uint32 | null = best === null ? null : rowCount(best.inputs);
+            const count = rowCount(next.inputs);
+            if (known !== null && count <= known) tie = tie || count === known;
+            else {
+                best = move(next);
+                tie = false;
+            }
+        }
+        return tie ? null : move(best);
+    }
+
+    private fitting(headers: mut<Headers>, type: TypeId, id: DeclarationId, fields: List<DescribedField>, reports: mut<Reports>): Construction | null {
         const syntax = this.bindings.syntax();
         const node = this.bindings.definition(id);
         const form = syntax.production(node);
         const header = headers.at(id);
         const list = parameters(syntax, node);
-        if (!is<Constructor>(form) || form.restricted || !is<CallableHeader>(header) || list === null) return null;
+        if (!is<Constructor>(form) || !is<CallableHeader>(header) || list === null) return null;
         const signature = headers.received(type, header.signature, this.asked.site, reports);
         if (signature === null) return null;
         let used = new PairIndex();
@@ -211,7 +232,7 @@ export class TypeSearch {
                 if (field.name === name && field.type.same(input.type)) found = slot;
             }
             if (found === null || used.insert(found, 0, 0) !== null) return null;
-            appendRow(inputs, new DescribedInput(name, input.type, input.access.owned()));
+            appendRow(inputs, new DescribedInput(name, input.type, input.access.owned(), data.role.same(restParameter)));
         }
         let missing = createList<DescribedField>();
         for (let slot: uint32 = 0; slot < rowCount(fields); slot += 1) {

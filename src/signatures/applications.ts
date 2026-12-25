@@ -1,6 +1,6 @@
 import { type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import { ClaimSearch, type Contracts } from "./contracts.js";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { typeParameters } from "../names/inputs.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { IdList } from "../base/id-list.js";
@@ -13,14 +13,13 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { appendRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { NumberSet } from "../types/open-numbers.js";
 import { inputPosition } from "../types/requirements.js";
 import type { SignatureFormation } from "./annotations.js";
-import type { Annotations } from "./type-syntax.js";
+import { Application, type ConstructorUse } from "./kinds.js";
 
 function permitsThread(bounds: ThreadBounds, bound: Variable, claim: ThreadClaim,
     claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
@@ -37,6 +36,26 @@ export class ThreadInput implements ImplicitlyCopyable {
     constructor(type: TypeId, site: Span) {
         this.type = type;
         this.site = site;
+    }
+}
+
+// A type that stands for a parameter. `scope` has the types for all parameters of the declaration, and `enclosing` those for the class
+// around it. Both are null if the bounds of the parameter name none.
+export class Filled implements ImplicitlyCopyable {
+    readonly parameter: Variable;
+    readonly actual: TypeId;
+    readonly scope: Environment | null;
+    readonly enclosing: Environment | null;
+
+    constructor(parameter: Variable, actual: TypeId, scope: Environment | null, enclosing: Environment | null) {
+        this.parameter = parameter;
+        this.actual = actual;
+        this.scope = scope;
+        this.enclosing = enclosing;
+    }
+
+    static at(types: Types, scope: Environment, enclosing: Environment | null, slot: uint32): Filled {
+        return new Filled(new Variable(scope.owner, slot, false), types.argument(scope.actuals, slot), scope, enclosing);
     }
 }
 
@@ -61,15 +80,18 @@ export function permitsTransfer(types: Types, transfer: TransferCapability | nul
     return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
-// The arguments of an application with all its types. Null if one has a finding.
-function supplied(syntax: Syntax, annotations: Annotations, target: NodeId, count: uint32): TypeList | null {
+// The arguments of an application with the defaults behind them. Null if one has a finding. The parameters before a default are open.
+export function actualsOf(syntax: Syntax, application: Application, types: mut<Types>, formation: mut<SignatureFormation>,
+    reports: mut<Reports>): TypeList | null {
+    const owner = application.owner;
     let actuals = new IdList<TypeRow>();
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const actual = annotations.get(syntax.child(target, slot + 1));
+    for (let slot: uint32 = 0; slot < application.first(); slot += 1) actuals.append(types.parameter(owner, slot));
+    for (let slot = application.first(); slot < application.last(syntax); slot += 1) {
+        const actual = formation.annotations.get(application.site(syntax, slot));
         if (actual === null) return null;
         actuals.append(actual);
     }
-    return move(actuals);
+    return formation.substitutions.complete(types, owner, actuals, reports, syntax.span(application.target)) ? move(actuals) : null;
 }
 
 export class Applications {
@@ -90,23 +112,24 @@ export class Applications {
         const claims: borrow<Contracts> = this.claims;
         const total = rowCount(formation.work().kinds.applications);
         for (let index = first; index < total; index += 1) {
-            const application = rowAt(formation.work().kinds.applications, index);
+            const application: Application | ConstructorUse = rowAt(formation.work().kinds.applications, index);
+            if (!is<Application>(application)) continue;
             const target = application.target;
             const owner = application.owner;
             const parameters = typeParameters(syntax, syntax.definition(owner.position));
             if (parameters === null) throw new Error("Missing constrained binder");
-            const count = syntax.childCount(parameters);
+            const count = application.last(syntax);
             if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-            const actuals = supplied(syntax, formation.annotations, target, count);
+            const actuals = actualsOf(syntax, application, types, formation, reports);
             if (actuals === null) continue;
             let context: Environment | null = null;
-            for (let slot: uint32 = 0; slot < count; slot += 1) {
+            for (let slot = application.first(); slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
                 const group = claims.groupIndex(types.parameter(owner, slot));
                 const numbers = types.bounds.numbers(owner, slot);
                 if (transfer === null && group === null && !types.bounds.threadConstrained(owner, slot)) continue;
                 const binder = syntax.child(parameters, slot);
-                const site = syntax.span(syntax.child(target, slot + 1));
+                const site = syntax.span(application.site(syntax, slot));
                 const actual = actuals.at(slot);
                 if (types.kind(actual).same(kindWildcard)) continue;
                 if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);

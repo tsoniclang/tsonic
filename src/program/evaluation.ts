@@ -20,10 +20,12 @@ export class Evaluation implements Source {
     private readonly rows: borrow<ProgramRows, rows>;
     private readonly table: borrow<Types, types>;
     private readonly root: InstanceId;
+    private readonly inside: boolean;
 
     private readonly answers: borrow<PairIndex, ready>;
 
-    constructor(rows: ProgramRows, types: Types, root: InstanceId, ready: PairIndex) {
+    constructor(rows: ProgramRows, types: Types, root: InstanceId, inside: boolean, ready: PairIndex) {
+        this.inside = inside;
         this.answers = ready;
         this.rows = rows;
         this.table = types;
@@ -31,6 +33,7 @@ export class Evaluation implements Source {
     }
 
     request(): borrow<Verified> { return this.rows.instances.at(this.root).code; }
+    operand(): boolean { return this.inside; }
     ready(id: InstanceId): boolean { return id.position < this.rows.instances.count(); }
     instance(id: InstanceId): borrow<Instance, this> { return this.rows.instances.at(id); }
     closure(id: ClosureId): borrow<Closure, this> { return this.rows.closures.at(id); }

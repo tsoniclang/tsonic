@@ -73,7 +73,7 @@ npm test
 The samples of the handbook are tests too. With the JavaScript target built beside this repository:
 
 ```sh
-TSONIC_JS=../tsonic-js/dist/command/start.mjs node scripts/handbook.mjs
+TSONIC_JS=../tsonic-js/dist/start.mjs node scripts/handbook.mjs
 ```
 
 ## License

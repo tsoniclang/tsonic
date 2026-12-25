@@ -41,6 +41,8 @@ class ParameterRole implements ImplicitlyCopyable {
 export type { ParameterRole };
 
 export const ordinaryParameter = new ParameterRole("Parameter");
+// `...values: Slice<T>`
+export const restParameter = new ParameterRole("RestParameter");
 export const receiverParameterRole = new ParameterRole("ReceiverParameter");
 export const arrowParameterRole = new ParameterRole("ArrowParameter");
 export const catchParameterRole = new ParameterRole("CatchParameter");
@@ -88,5 +90,8 @@ export const sequenceTypeParameters = new SequenceRole("TypeParameters");
 // `{ name: T }`. In `origins` it gives fields their origins.
 export const sequenceRecord = new SequenceRole("RecordType");
 export const sequenceRecordField = new SequenceRole("RecordField");
+// `[A, B]` in `typefn<[A, B]>`. An entry has its bounds, and none for `_`.
+export const sequenceEntries = new SequenceRole("ConstructorEntries");
+export const sequenceEntry = new SequenceRole("ConstructorEntry");
 export const sequenceImplements = new SequenceRole("Implements");
 export const sequenceConstructorTarget = new SequenceRole("ConstructorTarget");

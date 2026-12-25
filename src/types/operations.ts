@@ -132,12 +132,20 @@ export const builtLock = new BuiltIn("lock", familyResource, reading, fallible);
 
 export const builtCount = new BuiltIn("count", familyList, reading, harmless);
 export const builtAdd = new BuiltIn("add", familyList, changing, adding);
+// The position was checked before. Then the later elements move up.
+export const builtInsert = new BuiltIn("insert", familyList, changing, adding);
+// All elements of the last input go behind the last one. The number in between says how many more will follow.
+export const builtAppend = new BuiltIn("append", familyList, filling, adding);
+export const builtAppendOwned = new BuiltIn("append owned", familyList, changing, adding);
 export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, false, new ElementUse(false, true, false, true, false), false));
 export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, false, new ElementUse(false, true, false, false, false), false));
 export const builtExchange = new BuiltIn("exchange", familyList, changing, new Effect(1, false, false, new ElementUse(false, false, false, false, true), false));
 export const builtClear = new BuiltIn("clear", familyList, changing, clearing);
 export const builtReserve = new BuiltIn("reserve", familyList, changing, harmless);
 export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, false, new ElementUse(true, false, true, false, false), false));
+// Whether the last input holds the new elements, and is none itself.
+export function appends(operation: BuiltIn): boolean { return operation.same(builtAppend) || operation.same(builtAppendOwned); }
+
 // A second input is the start, a third one the end. With one input it is the whole.
 export const builtPart = new BuiltIn("part", familyList, readingValue, lending);
 export const builtPartToChange = new BuiltIn("part to change", familyList, changing, lending);
@@ -171,6 +179,8 @@ export const builtContains = new BuiltIn("contains", familyText, reading, harmle
 export const builtStartsWith = new BuiltIn("starts with", familyText, reading, harmless);
 export const builtEndsWith = new BuiltIn("ends with", familyText, reading, harmless);
 export const builtSplit = new BuiltIn("split", familyText, reading, fallible);
+// Another text in place of each occurrence, from left to right.
+export const builtReplaceAll = new BuiltIn("replace all", familyText, reading, fallible);
 export const builtTrim = new BuiltIn("trim", familyText, reading, harmless);
 export const builtUpper = new BuiltIn("upper", familyText, reading, harmless);
 export const builtLower = new BuiltIn("lower", familyText, reading, harmless);

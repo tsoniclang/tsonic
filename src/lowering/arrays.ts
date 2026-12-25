@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { ArrayBuild, ArrayFill } from "../core/build.js";
 import { BuiltInTarget, Call } from "../core/call.js";
-import { builtCount, builtUnits } from "../types/operations.js";
+import { builtAdd, builtAppend, builtAppendOwned, builtCount, builtUnits } from "../types/operations.js";
 import { Bound, Compare, Convert, Find } from "../core/compute.js";
 import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
@@ -13,13 +13,13 @@ import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import type { NodeId } from "../syntax/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { List } from "../platform/list.js";
-import { kindAbsence, kindBoolean, kindString, kindUInt32, lengthVaries, kindEntry, hasEntries } from "../types/domains.js";
+import { type List, popRow } from "../platform/list.js";
+import { kindAbsence, kindBoolean, kindSlice, kindString, kindUInt32, lengthVaries, kindEntry, hasEntries } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
-import { readPassing, type TypeId } from "../types/type-rows.js";
+import { mutablePassing, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import type { ArrayValue, Element, ExpressionId, IndexFrom, TypedExpression } from "../typing/expressions.js";
+import { type ArrayValue, type Element, type ExpressionId, type IndexFrom, ListSource, ListValue, type TypedExpression } from "../typing/expressions.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
 import { unpin } from "./pins.js";
@@ -83,6 +83,56 @@ export function buildArray(frame: mut<Frame>, row: TypedExpression, array: Array
     if (array.fill) frame.emit(site, new ArrayFill(result, row.type));
     else frame.emit(site, new ArrayBuild(result, row.type, inputs));
     return result;
+}
+
+// The number of single elements before the first source.
+export function leading(rows: TypedRows, list: ListValue): uint32 {
+    let count: uint32 = 0;
+    while (count < list.count && !is<ListSource>(rows.expressions.at(rows.argument(list.first, count)).meaning)) count += 1;
+    return count;
+}
+
+function following(rows: TypedRows, list: ListValue, position: uint32): uint32 {
+    let count: uint32 = 0;
+    for (let next = position + 1; next < list.count; next += 1) {
+        if (!is<ListSource>(rows.expressions.at(rows.argument(list.first, next)).meaning)) count += 1;
+    }
+    return count;
+}
+
+export function beginList(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, list: ListValue,
+    values: mut<List<Taken | null>>): SlotId | null {
+    const inputs = argumentsOf(frame, leading(rows, list), values);
+    if (inputs === null) return null;
+    const result = frame.temporary(row.type);
+    frame.emit(new Origin(row.node, roleWritten), new ArrayBuild(result, row.type, inputs));
+    return result;
+}
+
+// The list lies below the value. Null if one of them never arrives.
+export function fillList(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, position: uint32,
+    values: mut<List<Taken | null>>): Taken | null {
+    const value = popRow(values);
+    const target = popRow(values);
+    const list = row.meaning;
+    if (value === null || !is<Id<Slot>>(target) || !is<ListValue>(list)) return null;
+    const part = rows.expressions.at(rows.argument(list.first, position));
+    const place = frame.builder.place(target);
+    const held = read(frame, part.node, place, mutablePassing);
+    let inputs = new IdList<Taken>();
+    inputs.append(frame.builder.rows.taken.add(held));
+    const source = part.meaning;
+    let operation = builtAdd;
+    if (is<ListSource>(source)) {
+        const lent = frame.targets.kind(rows.expressions.at(source.list).type).same(kindSlice);
+        operation = lent ? builtAppend : builtAppendOwned;
+        const room = unsigned(frame, following(rows, list, position));
+        inputs.append(frame.builder.rows.taken.add(room));
+    }
+    inputs.append(frame.builder.rows.taken.add(value));
+    const taken = frame.builder.rows.pool.run(inputs);
+    frame.emit(new Origin(part.node, roleWritten), new Call(null, new BuiltInTarget(operation, row.type, null), taken));
+    return target;
 }
 
 // Evaluate and check the index before evaluating the next step or the value of a store.

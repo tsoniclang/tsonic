@@ -1,0 +1,313 @@
+{
+  "rules": [
+    {
+      "rule": "The remaining arguments are the elements of an array for the last input. `...` gives an array that exists.",
+      "cases": [
+        {
+          "name": "zero-one-and-more",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { return sum() * 100 + sum(1) * 10 + sum(1, 2, 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 16 }]
+        },
+        {
+          "name": "an-array-with-dots",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { const l: int32[] = [1, 2]; const a: int32[3] = [3, 4, 5]; return sum(...l) * 100 + sum(...a); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 312 }]
+        },
+        {
+          "name": "a-literal-with-dots",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { return sum(...[1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "after-another-input",
+          "source": [
+            "function join(first: string, ...others: Slice<string>): string { let text = first; for (const o of others) text += o; return text; }",
+            "export function run(): string { return join(\"a\") + join(\"b\", \"c\", \"d\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "abcd" }]
+        },
+        {
+          "name": "fixed-array",
+          "source": [
+            "function two(...v: int32[2]): int32 { return v[0] * 10 + v[1]; }",
+            "export function run(): int32 { return two(1, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "size-from-the-call",
+          "source": [
+            "function size<N extends comptime<uint32>>(...v: int32[N]): uint32 { return N; }",
+            "export function run(): uint32 { return size(4, 5, 6) * 10 + size(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 30 }]
+        },
+        {
+          "name": "list",
+          "source": [
+            "function count(...v: string[]): uint32 { return v.count; }",
+            "export function run(): uint32 { return count(\"a\", \"b\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "taken",
+          "source": [
+            "function keep(...v: owned<string[]>): string[] { return move(v); }",
+            "export function run(): string { const l = keep(\"a\", \"b\"); return l[1] + l[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "ba" }]
+        },
+        {
+          "name": "taken-with-dots",
+          "source": [
+            "function keep(...v: owned<string[]>): uint32 { return v.count; }",
+            "export function run(): uint32 { const l: string[] = [\"a\"]; return keep(...move(l)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "type-from-the-arguments",
+          "source": [
+            "function last<T extends Copyable>(...v: Slice<T>): T { return copy(v[v.count - 1]); }",
+            "export function run(): string { return last(\"a\", \"b\") + `${last(1, 2)}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "b2" }]
+        },
+        {
+          "name": "whole-numbers-before-a-fraction",
+          "source": [
+            "function last<T extends Copyable>(...v: Slice<T>): T { return copy(v[v.count - 1]); }",
+            "export function run(): float64 { return last(1, 2.5, 3); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "2.5", "start": 134, "end": 137, "related": [{ "at": "...v: Slice<T>", "start": 34, "end": 48 }] }]
+        },
+        {
+          "name": "arrows",
+          "source": [
+            "function all(...f: Slice<(n: int32) => int32>): int32 { let n = 1; for (const g of f) n = g(n); return n; }",
+            "export function run(): int32 { return all(n => n + 1, n => n * 5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        },
+        {
+          "name": "arrays-in-it",
+          "source": [
+            "function cells(...rows: Slice<int32[2]>): int32 { let n = 0; for (const r of rows) n = n * 100 + r[0] * 10 + r[1]; return n; }",
+            "export function run(): int32 { return cells([1, 2], [3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1234 }]
+        },
+        {
+          "name": "arrays-in-it-with-an-open-type",
+          "source": [
+            "function cells<T extends Copyable>(...rows: Slice<T[2]>): T { return copy(rows[1][0]); }",
+            "export function run(): string { return cells([\"a\", \"b\"], [\"c\", \"d\"]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "c" }]
+        },
+        {
+          "name": "unions-and-null",
+          "source": [
+            "function some(...v: Slice<int32 | null>): int32 { let n = 0; for (const x of v) n = n * 10 + (x ?? 9); return n; }",
+            "export function run(): int32 { return some(1, null, 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 193 }]
+        },
+        {
+          "name": "method-static-and-constructor",
+          "source": [
+            "class Bag { items: int32[]; constructor(...items: owned<int32[]>) { this.items = move(items); } add(...more: Slice<int32>): uint32 { return this.items.count + more.count; } static of(...v: Slice<int32>): uint32 { return v.count; } }",
+            "export function run(): uint32 { const l: int32[] = [1]; return new Bag(1, 2).add(1) * 100 + new Bag().add(...l) * 10 + Bag.of(1, 2, 3, 4); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 314 }]
+        },
+        {
+          "name": "interface",
+          "source": [
+            "interface Sum { sum(...v: Slice<int32>): int32; }",
+            "class A implements Sum { constructor() {} sum(...v: Slice<int32>): int32 { return v[0]; } }",
+            "function f<S extends Sum>(s: S): int32 { return s.sum(7, 8); }",
+            "export function run(): int32 { const s: Sum = new A(); return f(new A()) * 10 + s.sum(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 75 }]
+        },
+        {
+          "name": "as-a-value",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { const f: (values: Slice<int32>) => int32 = sum; return f([1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-claim-of-an-argument",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class One implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function ask<T>(s: Source<T>, ...others: Slice<T>): uint32 { return others.count; }",
+            "export function run(): uint32 { return ask(new One(), 1, 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "ast-input-before-it",
+          "source": [
+            "function f(check: ast<(n: int32) => boolean>, ...v: Slice<int32>): int32 { return v[1]; }",
+            "export function run(): int32 { return f(n => n > 1, 4, 5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "in-a-loop-with-a-choice",
+          "source": [
+            "function g(n: int32, ...v: Slice<int32>): int32 { return n; }",
+            "function g(n: int32 | null, m: string): int32 { return 0; }",
+            "export function run(): int32 { let total = 0; let x: int32 | null = 3; for (let i = 0; i < 3; i += 1) { if (x === null) break; total += g(x) + g(x, 1, 2); x = i === 1 ? null : 4; } return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 14 }]
+        },
+        {
+          "name": "result-from-the-body",
+          "source": [
+            "function f(...v: Slice<int32>) { return v[0]; }",
+            "export function run(): int32 { return f(6, 7); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "const n: int32 = sum(1, 2);",
+            "export function run(): int32 { return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "The arguments are evaluated in their order, and the array ends with the call.",
+      "cases": [
+        {
+          "name": "order-and-releases",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Part { n: int32; constructor(log: mut<Log>, n: int32) { log.n = log.n * 10 + n; this.n = n; } }",
+            "function f(a: int32, ...p: Slice<Part>): int32 { return a * 100 + p[0].n * 10 + p[1].n; }",
+            "export function run(): int32 { let log = new Log(); const n = f(3, new Part(log, 1), new Part(log, 2)); return n * 100 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 31212 }]
+        },
+        {
+          "name": "released-after-the-call",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function f(...m: Slice<Mark>): int32 { return m[0].n; }",
+            "export function run(): int32 { let a = new Log(); let b = new Log(); const n = f(new Mark(a, 1), new Mark(b, 2)); return n * 100 + a.n * 10 + b.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 112 }]
+        },
+        {
+          "name": "part-of-the-array-cannot-leave",
+          "source": [
+            "function head(...v: Slice<string>): borrow<string, v> { return v[0]; }",
+            "export function run(): string { const h: borrow<string> = head(\"a\", \"b\"); return h; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN01", "at": "head(\"a\", \"b\")", "start": 129, "end": 143, "related": [] }]
+        },
+        {
+          "name": "part-of-an-array-with-dots",
+          "source": [
+            "function head(...v: Slice<string>): borrow<string, v> { return v[0]; }",
+            "export function run(): string { const l: string[] = [\"a\"]; const h: borrow<string> = head(...l); return `${h}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        },
+        {
+          "name": "a-value-that-has-to-move",
+          "source": [
+            "class C { constructor() {} }",
+            "function f(...v: Slice<C>): void {}",
+            "export function run(): void { const c = new C(); f(c); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY04", "at": "c", "start": 116, "end": 117, "related": [{ "at": "c", "start": 101, "end": 102 }] }]
+        },
+        {
+          "name": "moved",
+          "source": [
+            "class C { constructor() {} }",
+            "function f(...v: Slice<C>): uint32 { return v.count; }",
+            "export function run(): uint32 { const c = new C(); return f(move(c), new C()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

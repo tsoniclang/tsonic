@@ -19,7 +19,7 @@ import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
 import { Branch, Break, Combine, Continue, Declaration, Evaluation, Expecting, type Handler, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, Store, Throw, Extend, Splitting, Unpacking, UnpackingList, Update, Yielding } from "../typing/statements.js";
+    Settling, type StatementId, Store, Throw, Extend, Splitting, Unpacking, UnpackingList, Update, Yielding } from "../typing/statements.js";
 import { expect, unpack } from "./patterns.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
@@ -31,7 +31,7 @@ import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./fra
 import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
 import { split } from "./splits.js";
-import { give, start } from "./suspension.js";
+import { give, own, start } from "./suspension.js";
 import { widen } from "./unions.js";
 import { install } from "./values.js";
 
@@ -115,13 +115,14 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     if (frame.stopped()) return;
     const loop = frame.builder.loop();
     frame.begin(scope, loop);
-    if (action.test !== null) guard(frame, rows, action.test, loop);
+    if (action.test !== null && !action.late) guard(frame, rows, action.test, loop);
     if (frame.stopped()) return;
     statement(frame, rows, action.body);
     if (frame.stopped()) return;
     const body = frame.end();
     frame.begin(scope, loop);
     if (action.step !== null) statement(frame, rows, action.step);
+    if (action.test !== null && action.late) guard(frame, rows, action.test, loop);
     if (frame.stopped()) return;
     const step = frame.end();
     frame.emit(origin, new Repeat(loop, body, step));
@@ -251,7 +252,7 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         if (frame.stopped()) return;
         const block = frame.end();
         frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
-    } else if (is<Declaration | Store | Update | Extend | Combine>(action)) assign(frame, rows, row.node, action);
+    } else if (is<Declaration | Store | Settling | Update | Extend | Combine>(action)) assign(frame, rows, row.node, action);
     else if (is<Evaluation>(action)) {
         frame.beginExpression();
         discard(frame, rows, action.expression);
@@ -274,8 +275,8 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         frame.endExpression(new Origin(row.node, roleWritten));
     }
     else if (is<Protect>(action)) guarded(frame, rows, row.node, action);
-    else if (is<Break>(action)) jump(frame, row.node, true);
-    else if (is<Continue>(action)) jump(frame, row.node, false);
+    else if (is<Break>(action)) jump(frame, row.node, true, action.loops);
+    else if (is<Continue>(action)) jump(frame, row.node, false, action.loops);
     else throw new Error("Unknown typed statement");
 }
 
@@ -306,6 +307,7 @@ function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, cons
     if (!frame.admit(root.node)) return null;
     begin(frame, root.node);
     start(frame, body.generator);
+    own(frame, body.rows.locals);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
     const end = new Leave(new ReturnExit(frame.object));

@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Location } from "../diagnostics/location.js";
-import { move, Error, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { SourceCursor } from "../source/cursor.js";
 import type { Lines } from "../source/position.js";
 import type { UnitSource } from "../source/project.js";
@@ -10,7 +10,7 @@ import type { FileTree } from "./file-tree.js";
 import type { NameId, Node, NodeId } from "./node.js";
 
 export class ParsedFile {
-    readonly rows: FileTree;
+    rows: FileTree;
     private readonly cursor: SourceCursor;
 
     constructor(rows: owned<FileTree>, cursor: owned<SourceCursor>) {
@@ -28,6 +28,15 @@ export class ParsedFile {
 
     pathText(position: uint32): string {
         return this.rows.text(this.rows.paths.at(position));
+    }
+
+    // The number of a word that stands in another file and that this one passes on.
+    admit(this: mut<ParsedFile>, word: string): uint32 {
+        const known = this.rows.words.lookup(word);
+        if (known !== null) return known;
+        const next = this.rows.words.count();
+        this.rows.words.intern(word);
+        return next;
     }
 
     unit(): borrow<UnitSource> { return this.rows.source; }

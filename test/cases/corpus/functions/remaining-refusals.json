@@ -1,0 +1,247 @@
+{
+  "rules": [
+    {
+      "rule": "`...` gives the whole input, and only to a function that has it.",
+      "cases": [
+        {
+          "name": "dots-after-a-value",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { const l: int32[] = [1]; return sum(1, ...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 183, "end": 187, "related": [{ "at": "sum", "start": 9, "end": 12 }] }]
+        },
+        {
+          "name": "dots-for-an-ordinary-input",
+          "source": [
+            "function f(v: Slice<int32>): void {}",
+            "export function run(): void { const l: int32[] = [1]; f(...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 93, "end": 97, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "dots-for-a-value",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { const f: (v: Slice<int32>) => int32 = sum; const l: int32[] = [1]; return f(...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 221, "end": 225, "related": [{ "at": "f", "start": 219, "end": 220 }] }]
+        },
+        {
+          "name": "dots-for-the-language",
+          "source": [
+            "export function run(): void { const l: string[] = [\"a\"]; const e = new Error(...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 77, "end": 81, "related": [{ "at": "Error", "start": 71, "end": 76 }] }]
+        },
+        {
+          "name": "dots-for-a-member",
+          "source": [
+            "export function run(): void { const l: string[] = [\"a\"]; l.add(...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 63, "end": 67, "related": [{ "at": "l.add", "start": 57, "end": 62 }] }]
+        },
+        {
+          "name": "dots-for-a-name-of-the-language",
+          "source": [
+            "export function run(): float64 { const l: float64[] = [2]; return float64(...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 74, "end": 78, "related": [{ "at": "float64", "start": 66, "end": 73 }] }]
+        },
+        {
+          "name": "dots-too-early",
+          "source": [
+            "function f(a: int32, ...v: Slice<int32>): void {}",
+            "export function run(): void { const l: int32[] = [1]; f(...l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "f(...l)", "start": 104, "end": 111, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "too-few",
+          "source": [
+            "function f(a: int32, ...v: Slice<int32>): void {}",
+            "export function run(): void { f(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "f()", "start": 80, "end": 83, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "an-array-without-dots",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { return sum([1, 2]); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "[1, 2]", "start": 156, "end": 162, "related": [{ "at": "...values: Slice<int32>", "start": 13, "end": 36 }] }]
+        },
+        {
+          "name": "a-list-without-dots",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { const l: int32[] = [1]; return sum(l); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "l", "start": 180, "end": 181, "related": [{ "at": "...values: Slice<int32>", "start": 13, "end": 36 }] }]
+        },
+        {
+          "name": "wrong-type",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { return sum(1, \"a\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 159, "end": 162, "related": [{ "at": "...values: Slice<int32>", "start": 13, "end": 36 }] }]
+        },
+        {
+          "name": "wrong-number",
+          "source": [
+            "function two(...v: int32[2]): void {}",
+            "export function run(): void { two(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "two(1)", "start": 68, "end": 74, "related": [] }]
+        },
+        {
+          "name": "two-types",
+          "source": [
+            "function f<T>(...v: Slice<T>): void {}",
+            "export function run(): void { f(\"a\", true); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "true", "start": 76, "end": 80, "related": [{ "at": "...v: Slice<T>", "start": 14, "end": 28 }] }]
+        },
+        {
+          "name": "no-type",
+          "source": [
+            "function f<T>(...v: Slice<T>): void {}",
+            "export function run(): void { f(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "f()", "start": 69, "end": 72, "related": [{ "at": "T", "start": 11, "end": 12 }] }]
+        },
+        {
+          "name": "size-against-another",
+          "source": [
+            "function f<N extends comptime<uint32>>(a: int32[N], ...v: int32[N]): void {}",
+            "export function run(): void { f([1, 2], 3); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "f([1, 2], 3)", "start": 107, "end": 119, "related": [{ "at": "...v: int32[N]", "start": 52, "end": 66 }] }]
+        },
+        {
+          "name": "a-fixed-array-is-no-list",
+          "source": [
+            "function f(...v: int32[]): void {}",
+            "export function run(): void { const a: int32[2] = [1, 2]; f(...a); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "a", "start": 98, "end": 99, "related": [{ "at": "...v: int32[]", "start": 11, "end": 24 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "The input is the last one of a function, a method or a constructor, and its type is a slice, a list or an array.",
+      "cases": [
+        {
+          "name": "type-of-a-value",
+          "source": [
+            "function f(...v: int32): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG01", "at": "int32", "start": 17, "end": 22, "related": [] }]
+        },
+        {
+          "name": "type-for-change",
+          "source": [
+            "function f(...v: mut<int32[]>): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG01", "at": "mut<int32[]>", "start": 17, "end": 29, "related": [] }]
+        },
+        {
+          "name": "not-last",
+          "source": [
+            "function f(...v: Slice<int32>, a: int32): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 29, "end": 30, "related": [] }]
+        },
+        {
+          "name": "comma",
+          "source": [
+            "function f(...v: Slice<int32>,): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 29, "end": 30, "related": [] }]
+        },
+        {
+          "name": "arrow",
+          "source": [
+            "export function run(): void { const f = (...v: Slice<int32>) => 1; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "...", "start": 41, "end": 44, "related": [] }]
+        },
+        {
+          "name": "function-type",
+          "source": [
+            "type F = (...v: Slice<int32>) => int32;"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "...", "start": 10, "end": 13, "related": [] }]
+        },
+        {
+          "name": "operator",
+          "source": [
+            "class A { constructor() {} static [Operator.add](...v: Slice<A>): A { return new A(); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "...", "start": 49, "end": 52, "related": [] }]
+        },
+        {
+          "name": "comma-after-dots",
+          "source": [
+            "function sum(...values: Slice<int32>): int32 { let total = 0; for (const v of values) total += v; return total; }",
+            "export function run(): int32 { const l: int32[] = [1]; return sum(...l, 1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 184, "end": 185, "related": [] }]
+        },
+        {
+          "name": "implementation-without-it",
+          "source": [
+            "interface Sum { sum(...v: Slice<int32>): int32; }",
+            "class A implements Sum { constructor() {} sum(v: Slice<int32>): int32 { return v[0]; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "sum", "start": 92, "end": 95, "related": [{ "at": "sum", "start": 16, "end": 19 }] }]
+        },
+        {
+          "name": "implementation-with-it",
+          "source": [
+            "interface Sum { sum(v: Slice<int32>): int32; }",
+            "class A implements Sum { constructor() {} sum(...v: Slice<int32>): int32 { return v[0]; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "sum", "start": 89, "end": 92, "related": [{ "at": "sum", "start": 16, "end": 19 }] }]
+        },
+        {
+          "name": "twice",
+          "source": [
+            "function f(v: Slice<int32>): void {}",
+            "function f(...v: Slice<int32>): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 46, "end": 47, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        }
+      ]
+    }
+  ]
+}

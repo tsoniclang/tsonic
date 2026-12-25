@@ -7,6 +7,8 @@ import { ConstantValue, LocalValue } from "../names/symbol.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { isStaticLiteral, staticLiteral } from "../signatures/static.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import { localConst } from "../syntax/operation-roles.js";
+import { Local } from "../syntax/statement.js";
 import { kindBoolean, kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -16,10 +18,22 @@ import { type ExpressionId, StaticRead } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 import type { Context } from "./context.js";
 
+// Whether a value of the type can be a static argument.
+function scalar(types: Types, type: TypeId): boolean { return types.kind(type).numeric() || types.kind(type).same(kindBoolean); }
+
 // Whether a constant of the type can get a value that decides something in the bodies that read it.
 export function decisive(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     return kind.numeric() || kind.same(kindBoolean) || kind.same(kindUnion);
+}
+
+// The declaration has a finding, so the uses of its name have none. The written type alone can still rule out a static argument.
+export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: NodeId): void {
+    rows.locals.refuse(node);
+    const data = context.bindings.syntax().production(node);
+    if (!is<Local>(data) || !data.role.same(localConst)) return;
+    const type = data.annotation === null ? null : context.headers.typeAt(data.annotation.of(node));
+    if (type === null || scalar(context.headers.types(), type)) context.flow.refused.insert(node.position, 0, 0);
 }
 
 // The answer that the driver has for this declaration or request.
@@ -42,8 +56,7 @@ export function remember(context: mut<Context>, rows: mut<TypedRows>, local: Loc
 }
 
 function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: NodeId, id: ExpressionId): TypeId | null {
-    const kind = context.headers.types().kind(type);
-    if (!kind.numeric() && !kind.same(kindBoolean)) return null;
+    if (!scalar(context.headers.types(), type)) return null;
     const known = rows.known.constant(rows.expressions, id);
     const meaning = rows.expressions.at(id).meaning;
     const term = is<StaticRead>(meaning) ? meaning.term : is<Scalar>(known) ? context.headers.editTypes().constant(known)
@@ -90,6 +103,7 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
         if (term !== null) return term;
         // Nobody asked for the value any more, so it says nothing.
         if (context.headers.unanswered(source.site)) return null;
+        if (context.flow.refused.lookup(source.site.position, 0) !== null) return null;
     }
     reports.report(Finding.plain(issueKIND03, syntax.span(site), binder === null ? null : syntax.span(binder)));
     return null;

@@ -284,6 +284,11 @@
         {
           "name": "exclusive-test-call-branches-share-2",
           "source": "function f(x:mut<int32>,y:int32):int32{if(decide(x,x))return x;else return y;}function decide(left:mut<int32>,right:int32):boolean{left=right;return true;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "exclusive-test-call-branches-share-2-lent",
+          "source": "function f(x:mut<int32>,y:int32):int32{if(decide(x,x)===1)return x;else return y;}function decide(left:mut<int32>,right:int32):borrow<int32,right>{left=right;return right;}export function main(): void {}",
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 51, "end": 52, "related": [{ "at": "x", "start": 49, "end": 50 }] }]
         },
         {

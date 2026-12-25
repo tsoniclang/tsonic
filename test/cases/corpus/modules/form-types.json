@@ -46,6 +46,36 @@
           "accepted": true
         },
         {
+          "name": "same-default",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<T, U = T> = T | U | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<K, V = K> = K | V | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-default",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<T = int32> = T | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<T = string> = T | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 12, "end": 13, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 12, "end": 13 }] }]
+        },
+        {
+          "name": "default-on-one-side",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<T = int32> = T | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<T> = T | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 12, "end": 13, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 12, "end": 13 }] }]
+        },
+        {
           "name": "alias-with-parameter",
           "library": true,
           "modules": [
@@ -382,6 +412,71 @@
           ],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "at": "n", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 13, "end": 14 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the entries of a parameter for a type constructor are the same",
+      "cases": [
+        {
+          "name": "the-same-entries",
+          "library": true,
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[Copyable & O, _]>>(): void { }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O & Copyable, _]>>(): void { }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-entries",
+          "library": true,
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O & Copyable]>>(): void { }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O]>>(): void { }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"f","start":86,"end":87,"related":[{"module":["app","p.ts"],"at":"f","start":86,"end":87}]}]
+        },
+        {
+          "name": "another-interface-in-an-entry",
+          "library": true,
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[Q]>>(): void { }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O]>>(): void { }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"f","start":86,"end":87,"related":[{"module":["app","p.ts"],"at":"f","start":86,"end":87}]}]
+        },
+        {
+          "name": "entries-and-a-number",
+          "library": true,
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<1>>(): void { }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[O]>>(): void { }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"f","start":86,"end":87,"related":[{"module":["app","p.ts"],"at":"f","start":86,"end":87}]}]
+        },
+        {
+          "name": "other-numbers-in-an-entry",
+          "library": true,
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[int32 | uint32]>>(): void { }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[int32 | float64]>>(): void { }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"f","start":86,"end":87,"related":[{"module":["app","p.ts"],"at":"f","start":86,"end":87}]}]
+        },
+        {
+          "name": "other-fields-in-an-entry",
+          "library": true,
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[{ x: string }]>>(): void { }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export interface O { r(): int32; } export interface Q { q(): int32; } export function f<F extends typefn<[{ x: int32 }]>>(): void { }"}
+          ],
+          "roots": [["app","p.t.ts"]],
+          "refused": [{"code":"LINK08","module":["app","p.t.ts"],"at":"f","start":86,"end":87,"related":[{"module":["app","p.ts"],"at":"f","start":86,"end":87}]}]
         }
       ]
     }

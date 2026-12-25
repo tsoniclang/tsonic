@@ -130,6 +130,21 @@ export class Store implements ImplicitlyCopyable {
     }
 }
 
+// Writes only if the value of the place is as asked. The place is evaluated once.
+export class Settling implements ImplicitlyCopyable {
+    // For `??=` whether there is a value, otherwise the value itself.
+    readonly test: ExpressionId;
+    // The answer that leads to the write.
+    readonly when: boolean;
+    readonly store: Store;
+
+    constructor(test: ExpressionId, when: boolean, store: Store) {
+        this.test = test;
+        this.when = when;
+        this.store = store;
+    }
+}
+
 export class Update implements ImplicitlyCopyable {
     readonly target: ExpressionId;
     readonly operation: SelectedOperation;
@@ -189,8 +204,11 @@ export class Loop implements ImplicitlyCopyable {
     readonly test: ExpressionId | null;
     readonly body: StatementId;
     readonly step: StatementId | null;
+    // The test comes behind the body.
+    readonly late: boolean;
 
-    constructor(initializer: StatementId | null, test: ExpressionId | null, body: StatementId, step: StatementId | null) {
+    constructor(initializer: StatementId | null, test: ExpressionId | null, body: StatementId, step: StatementId | null, late: boolean) {
+        this.late = late;
         this.initializer = initializer;
         this.test = test;
         this.body = body;
@@ -253,11 +271,17 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class Break implements ImplicitlyCopyable {
-    constructor() {}
+    // The number of loops that it passes.
+    readonly loops: uint32;
+
+    constructor(loops: uint32) { this.loops = loops; }
 }
 
 export class Continue implements ImplicitlyCopyable {
-    constructor() {}
+    // The number of loops that it passes.
+    readonly loops: uint32;
+
+    constructor(loops: uint32) { this.loops = loops; }
 }
 
 export class Throw implements ImplicitlyCopyable {
@@ -301,13 +325,14 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
+export type Action = Sequence | Declaration | Store | Settling | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
     | Break | Continue | Throw | Yielding | Relaying | Protect | Unpacking | UnpackingList | Expecting | Splitting;
 
 // The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
 export function installed(action: Action): ExpressionId | null {
     if (is<Declaration>(action)) return action.initializer;
     if (is<Store>(action)) return action.value;
+    if (is<Settling>(action)) return action.store.value;
     if (is<Update>(action)) return action.value;
     if (is<Extend>(action)) return action.value;
     if (is<Yielding>(action)) return action.value;

@@ -83,9 +83,7 @@
         {
           "name": "strongest-resolved-transfer-constraint-wins-7",
           "source": "type Narrow<T extends Copyable>=T;type Apply<F extends typefn<1>>=F<boolean>;type Bad=Apply<Narrow>;export function main(): void {}",
-          "refused": [
-            { "code": "KIND02", "at": "Narrow", "start": 92, "end": 98, "related": [{ "at": "F extends typefn<1>", "start": 45, "end": 64 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Narrow", "start": 92, "end": 98, "related": [{ "at": "T extends Copyable", "start": 12, "end": 30 }] }]
         }
       ]
     },

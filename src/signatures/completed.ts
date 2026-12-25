@@ -6,11 +6,15 @@ import type { NumericBits } from "../platform/bits.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { typeParameterCount } from "../names/inputs.js";
+import { DeclaredType } from "../names/symbol.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
+import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
+import { GroupedType } from "../syntax/type-syntax.js";
 import { kindNominal } from "../types/domains.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
@@ -20,13 +24,14 @@ import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, ty
 
 import { AstTypes } from "./ast-types.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Header, InterfaceHeader, type Declarations, type Place } from "./publication.js";
-import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
+import { type Contract, Contracts, ClaimSearch, type Offered } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "./results.js";
 import { Storage } from "./storage.js";
-import { permitsThreads, type ThreadInput } from "./applications.js";
+import { actualsOf, type Filled, permitsThreads, type ThreadInput } from "./applications.js";
+import type { Application } from "./kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
 
 export class Members {
@@ -111,6 +116,28 @@ export class Headers {
     bind(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>,
         site: Span): Environment | null {
         return this.formation.substitutions.bind(this.table, declaration, argumentsList, reports, site);
+    }
+
+    // Puts the default types behind the arguments that a use writes. False if one of them has a finding.
+    complete(this: mut<Headers>, declaration: DeclarationId, actuals: mut<TypeList>, reports: mut<Reports>, site: Span): boolean {
+        return this.formation.substitutions.complete(this.table, declaration, actuals, reports, site);
+    }
+
+    actuals(this: mut<Headers>, syntax: Syntax, application: Application, reports: mut<Reports>): TypeList | null {
+        return actualsOf(syntax, application, this.table, this.formation, reports);
+    }
+
+    // The type constructor that a name stands for. Null for everything else.
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+        const syntax = bindings.syntax();
+        let name = written;
+        while (is<GroupedType>(syntax.production(name))) name = syntax.child(name, 0);
+        const target = is<Identifier>(syntax.production(name)) ? bindings.sourceType(name) : null;
+        if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) return null;
+        const count = typeParameterCount(syntax, target.site);
+        const template = this.typeAt(target.site);
+        if (count === 0 || template === null || !this.formation.work().kinds.takesTypes(target.owner)) return null;
+        return this.table.constructorType(target.owner, count, template);
     }
 
     answers(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>, site: Span): Environment | null {
@@ -209,19 +236,19 @@ export class Headers {
 
     bound(head: NodeId): Contract { return this.members.contracts.atHead(head); }
 
-    missing(this: mut<Headers>, scope: Environment, enclosing: Environment | null, slot: uint32,
-        site: Span, reports: mut<Reports>): NodeId | null {
-        const variable = this.table.parameter(scope.owner, slot);
+    // The first interface in the bounds of the parameter that the type does not implement.
+    missing(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+        const variable = this.table.parameter(filled.parameter.declaration, filled.parameter.position);
         const claims: borrow<Contracts> = this.members.contracts;
         const index = claims.groupIndex(variable);
         if (index === null) return null;
-        const actual = this.table.argument(scope.actuals, slot);
+        const actual = filled.actual;
         const receiver = this.claimant(actual);
         const group = claims.group(index);
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const bound = claims.inGroup(group, i);
             let search = new ClaimSearch(this.table, this.formation.substitutions, claims, reports, site);
-            if (search.find(receiver, actual, bound, enclosing, scope) === null) return bound.head;
+            if (search.find(receiver, actual, bound, filled.enclosing, filled.scope) === null) return bound.head;
         }
         return null;
     }
@@ -241,6 +268,13 @@ export class Headers {
         for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
         return search.matching(receiver, type, owner, inputs, false);
+    }
+
+    // The interface with the arguments that a type which is no interface has for it.
+    offered(this: mut<Headers>, type: TypeId, owner: DeclarationId, site: Span, reports: mut<Reports>): Offered {
+        const receiver = this.claimant(type);
+        let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
+        return search.offered(receiver, type, owner);
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
@@ -283,6 +317,12 @@ export class Headers {
         if (!is<CallableHeader>(header) || header.external !== null || bindings.syntax().outlined(bindings.definition(id))) return false;
         const owner = bindings.parent(id);
         return owner === null || !is<InterfaceHeader>(this.at(owner));
+    }
+
+    // Whether an instance of it can run: it has a body, or it calls something without one.
+    runs(bindings: Bindings, id: DeclarationId): boolean {
+        const header = this.at(id);
+        return (is<CallableHeader>(header) && header.external !== null) || this.hasBody(bindings, id);
     }
 
     // The contract of a function without a body.

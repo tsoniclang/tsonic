@@ -1,0 +1,53 @@
+{
+  "rules": [
+    {
+      "rule": "an integer has a count as its exponent and wraps",
+      "cases": [
+        {"name":"small","library":true,"source":"export function run(): int32 { return 3 ** 4; }","accepted":["run"],"calls":[{"call":"run","gives":81}]},
+        {"name":"exponent-0-and-1","library":true,"source":"export function run(): int32 { const n: int32 = -7; return n ** 0 * 100 + n ** 1; }","accepted":["run"],"calls":[{"call":"run","gives":93}]},
+        {"name":"negative-base","library":true,"source":"export function run(): int32 { return (-3) ** 3; }","accepted":["run"],"calls":[{"call":"run","gives":-27}]},
+        {"name":"wraps","library":true,"source":"export function run(): int32 { return 3 ** 30; }","accepted":["run"],"calls":[{"call":"run","gives":-1010140999}]},
+        {"name":"large-exponent","library":true,"source":"export function run(): int32 { const e: uint32 = 4294967295; const n: int32 = -1; return n ** e; }","accepted":["run"],"calls":[{"call":"run","gives":-1}]},
+        {"name":"uint8","library":true,"source":"export function run(): uint8 { let n: uint8 = 7; n **= 3; return n; }","accepted":["run"],"calls":[{"call":"run","gives":87}]},
+        {"name":"variables","library":true,"source":["function p(n: int32, e: uint32): int32 { return n ** e; }","export function run(): int32 { return p(2, 10) + p(-2, 31) + p(0, 0); }"],"accepted":["run"],"calls":[{"call":"run","gives":-2147482623}]},
+        {"name":"negative-exponent","library":true,"source":"export function run(): int32 { return 2 ** -1; }","refused":[{"code":"NUM01","at":"-1","start":43,"end":45}]},
+        {"name":"other-type","library":true,"source":"export function run(): int32 { const n: int32 = 2; return n ** n; }","refused":[{"code":"BODY03","at":"n","start":63,"end":64,"related":[{"at":"n","start":58,"end":59}]}]}
+      ]
+    },
+    {
+      "rule": "checked fails if the result does not fit",
+      "cases": [
+        {"name":"fits","library":true,"source":"export function run(): int32 { return checked((-2) ** 31); }","accepted":["run"],"calls":[{"call":"run","gives":-2147483648}]},
+        {"name":"last-square-is-not-formed","library":true,"source":"export function run(): int32 { return checked(2 ** 30); }","accepted":["run"],"calls":[{"call":"run","gives":1073741824}]},
+        {"name":"zero","library":true,"source":"export function run(): int32 { const e: uint32 = 4000000000; const n: int32 = 0; return checked(n ** e); }","accepted":["run"],"calls":[{"call":"run","gives":0}]}
+      ]
+    },
+    {
+      "rule": "a float has a float",
+      "cases": [
+        {"name":"types","library":true,"source":"export function run(): int32 { const x: float64 = 3; const y: float32 = 2; const a: float64 = 2 ** 0.5; const b = 2 ** x; const c = x ** 2; const d: float32 = y ** 2; return 1; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"integer-root","library":true,"source":"export function run(): float64 { const r = 2 ** 0.5; return r; }","refused":[{"code":"NUM01","at":"0.5","start":48,"end":51,"related":[{"at":"2","start":43,"end":44}],"reason":"An integer has a uint32 as its exponent. For a float write 2.0 instead of 2."}]},
+        {"name":"integer-exponent","library":true,"source":"export function run(): float64 { const n: int32 = 2; const x: float64 = 2; return x ** n; }","refused":[{"code":"BODY03","at":"n","start":87,"end":88,"related":[{"at":"x","start":82,"end":83}]}]},
+        {"name":"required-constant","library":true,"source":["const y: float64 = 2 ** 10;","export function run(): int32 { return 1; }"],"refused":[{"code":"CONST03","at":"y","start":6,"end":7,"related":[{"at":"2 ** 10","start":19,"end":26}]}]}
+      ]
+    },
+    {
+      "rule": "it binds to the right and more strongly than the others",
+      "cases": [
+        {"name":"right","library":true,"source":"export function run(): int32 { return 2 ** 3 ** 2; }","accepted":["run"],"calls":[{"call":"run","gives":512}]},
+        {"name":"times","library":true,"source":"export function run(): int32 { return 2 * 3 ** 2 * 2; }","accepted":["run"],"calls":[{"call":"run","gives":36}]},
+        {"name":"sign-of-the-whole","library":true,"source":"export function run(): int32 { return -(2 ** 2) + (-2) ** 2 * 10; }","accepted":["run"],"calls":[{"call":"run","gives":36}]},
+        {"name":"sign","library":true,"source":"export function run(): int32 { return -2 ** 2; }","refused":[{"code":"SYN06","at":"**","start":41,"end":43,"reason":"Say what the sign belongs to: (-a) ** b, or -(a ** b)."}]},
+        {"name":"not","library":true,"source":"export function run(): int32 { const n = 2; return ~n ** 2; }","refused":[{"code":"SYN06","at":"**","start":54,"end":56,"reason":"Say what the sign belongs to: (-a) ** b, or -(a ** b)."}]}
+      ]
+    },
+    {
+      "rule": "a type parameter is an integer or a float",
+      "cases": [
+        {"name":"integer","library":true,"source":["function p<T extends int32 | uint8>(x: T): T { return x ** 2; }","export function run(): int32 { return p<int32>(300) + int32(p<uint8>(20)); }"],"accepted":["run"],"calls":[{"call":"run","gives":90144}]},
+        {"name":"float","library":true,"source":["function p<T extends float32 | float64>(x: T): T { return x ** 2; }","export function run(): int32 { const a = p<float64>(3); return 1; }"],"accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"both","library":true,"source":["function p<T extends int32 | float64>(x: T): T { return x ** 2; }","export function run(): int32 { return 1; }"],"refused":[{"code":"BODY03","at":"x","start":56,"end":57,"reason":"The exponent is a uint32 for an integer and a float for a float. Name only one of the two kinds in the bound."}]}
+      ]
+    }
+  ]
+}

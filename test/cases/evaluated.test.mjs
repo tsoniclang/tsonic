@@ -83,14 +83,23 @@ const left = [
         "generics/numeric-failures:a-conversion-out-of-range",
         "generics/literal-arguments:an-element-that-throws",
         "lists/parts:a-default-before-a-missing-position",
+        "lists/insert:the-value-is-released-if-it-fails",
+        "lists/spread:a-part-that-fails-releases-the-others",
+        "lists/spread:released-once",
         "lists/parts:a-later-value-fails",
         "lists/parts:a-new-array-that-is-long-enough",
         "lists/parts:the-release-of-what-is-left",
         "lists/release:each-operation-that-removes",
         "lists/release:the-last-one-comes-first",
+        "records/spread:a-later-value-throws",
+        "records/spread:the-replaced-fields-are-released-at-the-end-of-the-statement",
+        "loops/do:releases",
         "loops/indexed:the-order-of-the-calls",
+        "loops/labels:locals",
+        "loops/labels:sequence",
         "loops/parts:the-order-of-release-of-new-items",
         "maps/release:the-order",
+        "ownership/filled-places:releases",
         "ownership/lent-values",
         "records/inputs:the-order-of-release",
         "records/parts:a-default-that-fails-releases-everything",
@@ -107,12 +116,15 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["A generator runs only at run time.", [
+        "classes/several-methods:sequence",
         "loops/parts:a-generator-and-a-rest",
         "loops/parts:a-generator-gives-new-values",
         "records/inputs:a-generator",
         "loans/kept-inputs:sequence-independent",
+        "concurrency/waiting-loops",
     ]],
     ["A task runs only at run time.", [
+        "unions/value-cases:in-an-async-function",
         "failure/open-releases",
         "failure/replaced-values:the-first-value-of-a-local",
         "failure/replaced-values:the-old-value-has-its-error-caught",
@@ -134,6 +146,7 @@ const left = [
     ]],
     ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
     ["`code` makes a function only for the program.", [
+        "generics/constructor-bounds:in-a-text",
         "ast/json",
         "ast/xml",
         "ast/sql",
@@ -165,7 +178,9 @@ const left = [
         "code/reached:skip-in-a-builder",
         "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
+    ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars"]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
+    ["The power of a float comes from the platform.", ["numbers/power:types", "numbers/power:float"]],
 ];
 
 // The findings of a program with the case and a constant for each of its calls.
@@ -199,7 +214,8 @@ test("every call of a case has the same result in the compiler, or a reason why 
         count += content.calls.length;
         for (const { code, at } of findings) {
             // The result of an `async` function is a task and no number.
-            const late = ((code === "CONST03" || code === "CODE03") && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
+            // A root that only passes a function on has no name for it.
+            const late = code === "BIND04" || ((code === "CONST03" || code === "CODE03") && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
             if (late && reason !== undefined) {
                 used.add(reason);
                 count -= 1;

@@ -2,6 +2,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
+import { stepping } from "./assignment.js";
 import { failure, keyword, reserved } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { type Terminal, tokenBooleanType, tokenDot, tokenEnd, tokenFloat, tokenInteger, tokenLBrace, tokenLParen, tokenOther,
@@ -47,7 +48,7 @@ export class Skim {
         else if (kind.same(tokenWord)) this.word(scanner);
         else {
             this.begins = !kind.same(tokenInteger) && !kind.same(tokenFloat) && !kind.same(tokenString)
-                && !kind.same(tokenBooleanType) && !kind.same(tokenRBracket) && !kind.same(tokenOther);
+                && !kind.same(tokenBooleanType) && !kind.same(tokenRBracket) && stepping(kind) === null && !kind.same(tokenOther);
         }
         this.pointed = kind.same(tokenDot);
     }

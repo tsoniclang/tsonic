@@ -8,7 +8,8 @@ import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from
 import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { Invocation, LiteralInput } from "./calls.js";
+import type { Invocation } from "./calls.js";
+import type { LiteralInput } from "./literals.js";
 import type { Context, Expectation } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
 import type { SelectField } from "./members.js";
@@ -266,6 +267,13 @@ export class Contest implements ImplicitlyCopyable {
     }
 }
 
+// The sources of a record literal, which are typed for their names before a member of the union is chosen.
+export class Sources implements ImplicitlyCopyable {
+    readonly literal: Contest;
+
+    constructor(literal: Contest) { this.literal = literal; }
+}
+
 // The values of a record literal. Without a type they say which one it is.
 export class Gathered implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -279,4 +287,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

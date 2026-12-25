@@ -42,6 +42,8 @@ npx tsonic-js build
 node out/js/start.mjs
 ```
 
+Each module of the output has a source map beside it. `start.mjs` switches the maps on, so an error of a program shows the file and the line of the `.ts` source. The text of the source is not in the map.
+
 The compiler begins with the file in `main` and reads every file that this one imports. No list of files is needed.
 
 Some libraries, such as `@tsonic/globals-js`, contain functions in JavaScript. The output imports these from `node_modules`, so the packages in `dependencies` have to be installed where the program runs.
@@ -80,6 +82,8 @@ console.log(library[name](40, 2));   // 42
 ```
 
 [Calling Tsonic from JavaScript](embedding.md) says how each kind of value is passed.
+
+The output does not switch on the source maps of a program in JavaScript that loads it. To see the lines of the `.ts` files in errors, start Node with `--enable-source-maps`, or call `setSourceMapsSupport(true, { nodeModules: true })` of `node:module` before the import.
 
 ## A library
 
@@ -123,7 +127,7 @@ All settings are in `tsonic.json`. The same package gives the same output for ev
 | Setting of `js` | Meaning |
 | --- | --- |
 | `exports` | The functions for JavaScript, for each file. The path is that of the [file for all targets](targets.md#a-file-for-one-target). |
-| `worker` | `true` makes output that can start threads and use a `Mutex` |
+| `worker` | `true` makes output for a [Node worker](embedding.md#workers), which can share a `Shared`, an `Atomic` and a `Mutex` with other workers. A program with one thread does not need it. |
 
 The build replaces a folder of output only if the command wrote it. It does not touch another folder with this name.
 

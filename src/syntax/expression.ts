@@ -90,6 +90,13 @@ export class ArrayLiteral implements ImplicitlyCopyable {
     constructor(elements: Siblings) { this.elements = elements; }
 }
 
+// `...list`
+export class Spread implements ImplicitlyCopyable {
+    readonly operand: Child;
+
+    constructor(operand: Child) { this.operand = operand; }
+}
+
 // `{ name: value }`
 export class RecordLiteral implements ImplicitlyCopyable {
     readonly fields: Siblings;
@@ -129,5 +136,5 @@ export class Arrow implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | RecordLiteral
+export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | Spread | RecordLiteral
     | FieldValue | Template | Arrow;

@@ -550,7 +550,6 @@ export function omittedKind(project: mut<SourceProject>, id: string, position: u
 export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void;
 export function nameItem(project: mut<SourceProject>, name: string, id: string): void;
 export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
-export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void;
 export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
 export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, how: string): void;
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
@@ -587,6 +586,8 @@ export class PatternMistake {
 }
 export function readPattern(text: string): PatternMistake | null;
 export function lowerText(text: string): string;
+export function identifierPart(scalar: uint32): boolean;
+export function identifierStart(scalar: uint32): boolean;
 export function upperText(text: string): string;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;

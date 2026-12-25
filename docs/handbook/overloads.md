@@ -14,7 +14,7 @@ export function three(): int32 { return width(10, 4); }
 
 In TypeScript, overloads are several signatures for one body, which has to find out what it was given. Here they are separate functions, and the compiler picks one at each call.
 
-Methods, static functions and [operators](operators.md) can be overloaded in the same way.
+Methods, static functions, [constructors](classes.md#several-constructors) and [operators](operators.md) can be overloaded in the same way.
 
 ## How one is picked
 
@@ -23,6 +23,8 @@ Methods, static functions and [operators](operators.md) can be overloaded in the
 3. Of the rest, a parameter with exactly the type of the argument is better than a union or an interface that also accepts it.
 4. For an arrow function, a parameter with the same number of inputs is better than one with more.
 5. One function has to be at least as good as every other for each argument, and better for one of them. Otherwise the call is an error.
+
+A function with an [input for any number of arguments](functions.md#any-number-of-arguments) is looked at only if no other one fits.
 
 ```ts run [exact(), other()] = ["int32", "maybe"]
 function name(n: int32): string { return "int32"; }

@@ -1,0 +1,143 @@
+{
+  "rules": [
+    { "rule": "a request behind a test reads the value of the initializer", "cases": [
+      { "name": "not-null", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; if (x !== null) { return comptime(p(x)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "after-a-return", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; if (x === null) { return 1; } return comptime(p(x)); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "text-of-three", "library": true, "source": [
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "export function run(): uint32 { const x: uint32 | string | null = \"abc\"; if (is<string>(x)) { return comptime(size(x)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "two-members-of-three", "library": true, "source": [
+        "function size(n: string | uint32): uint32 { return is<string>(n) ? n.byteCount : n; }",
+        "export function run(): uint32 { const x: uint32 | string | null = \"abc\"; if (x !== null) { return comptime(size(x)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "in-an-operator", "library": true, "source": [
+        "export function run(): uint32 { const x: uint32 | null = 3; if (x !== null) { return comptime(x + 1); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 4 } ] },
+      { "name": "null-itself", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const x: uint32 | null = null; if (x === null) { return comptime(un(x)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 7 } ] },
+      { "name": "value-of-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = comptime(p(3)); if (x !== null) { return comptime(p(x)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "copy-of-another-constant", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const y: uint32 | null = x; if (y !== null) { return comptime(p(y)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "field-of-an-object", "library": true, "source": [
+        "class R { readonly n: uint32 | null; constructor(n: uint32 | null) { this.n = n; } }",
+        "function make(): R { return new R(3); }",
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: R = comptime(make()); if (x.n !== null) { return comptime(p(x.n)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "class-of-a-union", "library": true, "source": [
+        "class A { readonly n: uint32; constructor(n: uint32) { this.n = n; } }",
+        "class B { readonly s: string; constructor(s: string) { this.s = s; } }",
+        "function make(): A | B { return new A(4); }",
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: A | B = comptime(make()); if (is<A>(x)) { return comptime(p(x.n)); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 4 } ] },
+      { "name": "in-a-generic-function", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function any<T>(value: T): uint32 { const x: uint32 | null = 3; if (x !== null) { return comptime(p(x)); } return 1; }",
+        "export function run(): uint32 { return any<string>(\"a\"); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] }
+    ] },
+    { "rule": "a test in the request belongs to the request", "cases": [
+      { "name": "choice-for-null", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = null; return comptime(x === null ? 1 : p(x)); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 1 } ] },
+      { "name": "choice-for-a-number", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; return comptime(x === null ? 1 : p(x)); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] },
+      { "name": "the-value-for-null", "library": true, "source": [
+        "export function run(): uint32 { const x: uint32 | null = null; return comptime(x ?? 5); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 5 } ] },
+      { "name": "test-of-the-narrowed-value", "library": true, "source": [
+        "export function run(): uint32 { const x: uint32 | string | boolean = true; if (is<uint32 | boolean>(x)) { return comptime(is<uint32>(x) ? 1 : 2); } return 1; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "read-that-does-not-run", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = null; if (x !== null) { return comptime(true ? 1 : p(x)); } return 2; }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "in-an-arrow", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: uint32 | null = 3; const f = (): uint32 => comptime(x === null ? 1 : p(x)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 3 } ] }
+    ] },
+    { "rule": "a value that the tests rule out is refused at the name", "cases": [
+      { "name": "null", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const y: uint32 | null = null; if (y !== null) { return comptime(p(y)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "y", "start": 143, "end": 144, "related": [ { "at": "comptime(p(y))", "start": 132, "end": 146 } ], "reason": "The tested value is null here." } ] },
+      { "name": "null-of-three", "library": true, "source": [
+        "function size(n: string | uint32): uint32 { return is<string>(n) ? n.byteCount : n; }",
+        "export function run(): uint32 { const y: uint32 | string | null = null; if (y !== null) { return comptime(size(y)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "y", "start": 197, "end": 198, "related": [ { "at": "comptime(size(y))", "start": 183, "end": 200 } ], "reason": "The tested value is null here." } ] },
+      { "name": "null-in-an-operator", "library": true, "source": [
+        "export function run(): uint32 { const y: uint32 | null = null; if (y !== null) { return comptime(y + 1); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "y", "start": 97, "end": 98, "related": [ { "at": "comptime(y + 1)", "start": 88, "end": 103 } ], "reason": "The tested value is null here." } ] },
+      { "name": "text", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const y: uint32 | string = \"a\"; if (is<uint32>(y)) { return comptime(p(y)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "y", "start": 147, "end": 148, "related": [ { "at": "comptime(p(y))", "start": 136, "end": 150 } ], "reason": "The tested value is of the type string here." } ] },
+      { "name": "number-that-is-not-null", "library": true, "source": [
+        "function un(x: uint32 | null): uint32 { return x ?? 7; }",
+        "export function run(): uint32 { const y: uint32 | null = 3; if (y === null) { return comptime(un(y)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "y", "start": 154, "end": 155, "related": [ { "at": "comptime(un(y))", "start": 142, "end": 157 } ], "reason": "The tested value is of the type uint32 here." } ] },
+      { "name": "in-a-test-of-the-request", "library": true, "source": [
+        "export function run(): uint32 { const y: uint32 | string | boolean = \"a\"; if (is<uint32 | boolean>(y)) { return comptime(is<uint32>(y) ? 1 : 2); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "y", "start": 132, "end": 133, "related": [ { "at": "comptime(is<uint32>(y) ? 1 : 2)", "start": 112, "end": 143 } ], "reason": "The tested value is of the type string here." } ] },
+      { "name": "field-that-is-null", "library": true, "source": [
+        "class R { readonly n: uint32 | null; constructor(n: uint32 | null) { this.n = n; } }",
+        "function make(): R { return new R(null); }",
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: R = comptime(make()); if (x.n !== null) { return comptime(p(x.n)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "x.n", "start": 273, "end": 276, "related": [ { "at": "comptime(p(x.n))", "start": 262, "end": 278 } ], "reason": "The tested value is null here." } ] },
+      { "name": "another-class", "library": true, "source": [
+        "class A { readonly n: uint32; constructor(n: uint32) { this.n = n; } }",
+        "class B { readonly s: string; constructor(s: string) { this.s = s; } }",
+        "function make(): A | B { return new B(\"z\"); }",
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const x: A | B = comptime(make()); if (is<A>(x)) { return comptime(p(x.n)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "x.n", "start": 333, "end": 336, "related": [ { "at": "comptime(p(x.n))", "start": 322, "end": 338 } ], "reason": "The tested value is of the type B here." } ] }
+    ] },
+    { "rule": "the tests supply no value", "cases": [
+      { "name": "running-value", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(k: uint32): uint32 { const x: uint32 | null = k; if (x !== null) { return comptime(p(x)); } return 1; }"],
+        "refused": [ { "code": "CONST03", "at": "comptime(p(x))", "start": 138, "end": 152, "related": [ { "at": "k", "start": 110, "end": 111 } ], "reason": "It uses a value that is known only when the program runs." } ] },
+      { "name": "place-that-is-not-reached", "library": true, "source": [
+        "function p(n: uint32): uint32 { return 1 / n; }",
+        "export function run(): uint32 { if (false) { return comptime(p(0)); } return 1; }"],
+        "refused": [ { "code": "CONST04", "at": "comptime(p(0))", "start": 100, "end": 114, "related": [ { "at": "p(0)", "start": 109, "end": 113 }, { "at": "1 / n", "start": 39, "end": 44 } ] } ] }
+    ] }
+  ]
+}

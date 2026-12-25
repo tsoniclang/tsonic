@@ -21,7 +21,8 @@ import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { conversion } from "./conversions.js";
-import { Element, type ExpressionId, Faulty, IndexFrom, Rights, type TypedExpression } from "./expressions.js";
+import { Element, type ExpressionId, Faulty, IndexFrom, type TypedExpression } from "./expressions.js";
+import { Rights } from "./field-rows.js";
 import { Destination, term } from "./findings.js";
 import { rights } from "./places.js";
 import { resolve } from "./static.js";
@@ -157,6 +158,15 @@ export function placed(context: Context, node: NodeId, array: TypeId, count: uin
 // `[a, b]` with a known type of the elements, where the place asks for nothing.
 export function measured(context: mut<Context>, element: TypeId, count: uint32): Collection {
     return new Collection(Destination.value(element, null), arrayOf(context, element, count), false, null);
+}
+
+// The array of the remaining arguments of a call.
+export function gathering(context: mut<Context>, call: NodeId, input: Destination, count: uint32, reports: mut<Reports>): Collection | null {
+    const types = context.headers.types();
+    const place = input.element(types);
+    if (types.kind(input.type).same(kindSlice)) return new Collection(place, arrayOf(context, place.type, count), false, null);
+    if (types.kind(input.type).same(kindArray) && !counted(context, call, types.extent(input.type), count, reports)) return null;
+    return new Collection(place, input.type, false, null);
 }
 
 export function factory(context: mut<Context>, node: NodeId, callee: NodeId, list: NodeId | null,

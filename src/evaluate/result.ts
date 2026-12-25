@@ -208,5 +208,5 @@ export function constantOf<R extends ConstantRows>(memory: Memory, rows: mut<R>,
     const constant = storing.finish(rows, memory, account);
     if (constant !== null) return constant;
     const shortage = account.shortage();
-    return shortage === null ? new Prohibited(null, false) : new Refused(shortage, null);
+    return shortage === null ? new Prohibited(null, false, null) : new Refused(shortage, null);
 }

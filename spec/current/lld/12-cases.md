@@ -15,6 +15,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/judge.mjs` | one case with one compiler: agrees, differs | |
+| `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
@@ -23,15 +24,29 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
-| `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
+| `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the text of a number that [part 18](18-text-and-maps.md) fixes | a backend |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
-`released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
+`released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler. That of `current.mjs` also has `emit(project, calls)`, which writes the output and does not run it.
 
 `compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. It can also return `outcome`, a function that makes the result, or a promise of it, from what a call has given. A backend needs it for tasks. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
+
+### All cases with a target
+
+`runner.mjs` has what the test of every target does with the cases:
+
+| Function | What it does |
+| --- | --- |
+| `calledCases()` | the cases with calls. Two with one name are an error. |
+| `runCalls(compiler, cases, { runAll, pending })` | For each case: the findings, then the output for its calls. Then it runs all calls and compares the results. It returns `{ ran, wrong }`: how many cases ran, and one text for each difference. `pending` has the names of the cases that wait for something that the target does not have yet, and is empty without it. |
+| `everyOutput(api, cases, { emit, single, check })` | Each accepted case as a library in which every function is exported. `emit(program, positions)` writes the output for these entries. If `single(output)` says that one of them cannot be called from outside, each entry is written by itself. `check(output)` returns a text if something is wrong. It returns `{ emitted, wrong }`. |
+
+A case waits if its text of `failed` begins with a code `<TARGET>_UNSUPPORTED` ([part 24](24-native-targets.md#13-a-refusal-of-a-target)). The names have to be exactly those of `pending`: one that waits and is not there, one that is there and does not wait, and a name that is there twice are differences. So the list only gets shorter, and a finished target has none.
+
+`runAll(rows)` gets `{ name, calls, output }` for all cases at once and returns the results of the calls of each. Without it the calls run one case after the other with the functions of `emitted.mjs`, which is right for a target whose output Node can load. A target whose toolchain is slow puts all outputs in one program instead. The literals of that program and the way back to values belong to the target, because it calls exported functions as its own platform does.
 
 ### Groups
 
@@ -134,7 +149,7 @@ The calls need a backend. The frontend alone has none, so its cases with calls a
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace` or `ast`, needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace` or `ast`, needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 

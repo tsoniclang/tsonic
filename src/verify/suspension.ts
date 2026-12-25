@@ -26,6 +26,7 @@ import { Journal, Misuse } from "./journal.js";
 import { everything, type Recording } from "./recording.js";
 import type { Records } from "./records.js";
 import type { Rule } from "./rule.js";
+import type { Suppliers } from "./suppliers.js";
 import { declaration } from "./threads.js";
 import type { Departing } from "./waiting.js";
 
@@ -172,6 +173,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private readonly body: borrow<Body, course>;
     private readonly records: borrow<Records, records>;
     private readonly fallible: borrow<Fallible, fallible>;
+    private readonly suppliers: borrow<Suppliers, suppliers>;
     private chains: Chains;
     survivors: Survivors;
     journal: Journal;
@@ -186,11 +188,12 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private seen: PairIndex;
     private recording: Recording;
 
-    constructor(course: Course, records: Records, fallible: Fallible) {
+    constructor(course: Course, records: Records, fallible: Fallible, suppliers: Suppliers) {
         const count = course.body.rows.slots.count();
         this.body = course.body;
         this.records = records;
         this.fallible = fallible;
+        this.suppliers = suppliers;
         this.chains = new Chains();
         this.survivors = new Survivors(course.body);
         this.journal = new Journal();
@@ -285,10 +288,25 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         let next: Crossing | null = last;
         while (next !== null) {
             if (this.seen.insert(slot.position, chain.position, 0) !== null) return;
-            this.survivors.add(next.cut, slot);
+            this.survive(next.cut, slot);
             this.chains.work += 1;
             chain = next.earlier;
             next = this.chains.crossing(chain);
+        }
+    }
+
+    // With a loan that stays, everything that it is made of is needed too.
+    private survive(this: mut<Suspension>, cut: OperationId, slot: SlotId): void {
+        let pending = new IdList<Slot>();
+        pending.append(slot);
+        while (pending.count() !== 0) {
+            const next = pending.pop();
+            if (this.survivors.has(cut, next)) continue;
+            this.survivors.add(cut, next);
+            if (this.body.rows.slots.at(next).content.owned() || !this.suppliers.lasts(next)) continue;
+            const parts = this.suppliers.parts(next);
+            this.chains.work += parts.count();
+            for (let position: uint32 = 0; position < parts.count(); position += 1) pending.append(parts.at(position));
         }
     }
 
@@ -312,7 +330,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             }
             this.held.replace(kept, slot);
             kept += 1;
-            if (this.needed.at(slot.position) !== 0) this.survivors.add(operation, slot);
+            if (this.needed.at(slot.position) !== 0) this.survive(operation, slot);
             facts.set(slot, this.chains.add(chain, operation));
         }
         this.held.truncate(kept);

@@ -5,12 +5,14 @@ import { Identifier } from "../syntax/production.js";
 import { TypeAlias, ModuleConstant } from "../syntax/declaration.js";
 import { evaluated } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
+import { defaultOf } from "../names/arguments.js";
 import { parameters, typeParameters } from "../names/inputs.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { type ConstantValue, type Family, type TypeBinder, typeSource } from "../names/symbol.js";
 import { Id } from "../base/id.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../names/scopes.js";
+import { ConstructorPlaces } from "../names/type-order.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -23,23 +25,27 @@ import type { TypeId } from "../types/type-rows.js";
 
 export type HeaderId = Id<HeaderTask>;
 
-export class BinderDomain implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
+// What a task forms of a declaration.
+export class HeaderPart implements ImplicitlyCopyable {
+    readonly index: uint32;
 
-    constructor(declaration: DeclarationId) { this.declaration = declaration; }
+    constructor(index: uint32) { this.index = index; }
+    same(other: HeaderPart): boolean { return this.index === other.index; }
 }
 
-export class DeclarationHeader implements ImplicitlyCopyable {
+// The types of its static parameters, the defaults of its type parameters, and everything else.
+export const domainPart = new HeaderPart(0);
+export const defaultPart = new HeaderPart(1);
+export const headerPart = new HeaderPart(2);
+
+export class Subject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
+    readonly part: HeaderPart;
 
-    constructor(declaration: DeclarationId) { this.declaration = declaration; }
-}
-
-export type Subject = BinderDomain | DeclarationHeader;
-
-export function ownerOf(subject: Subject): DeclarationId {
-    if (is<BinderDomain>(subject)) return subject.declaration;
-    return subject.declaration;
+    constructor(declaration: DeclarationId, part: HeaderPart) {
+        this.declaration = declaration;
+        this.part = part;
+    }
 }
 
 export class NeedConstant implements ImplicitlyCopyable {
@@ -145,16 +151,14 @@ export class HeaderInputs {
     private arguments: List<NeedConstant>;
     private sites: PairIndex;
     private consumers: PairIndex;
-    private declarations: PairIndex;
-    private binders: PairIndex;
+    private subjects: PairIndex;
 
     constructor() {
         this.tasks = createList<HeaderTask>();
         this.arguments = createList<NeedConstant>();
         this.sites = new PairIndex();
         this.consumers = new PairIndex();
-        this.declarations = new PairIndex();
-        this.binders = new PairIndex();
+        this.subjects = new PairIndex();
     }
 
     count(): uint32 { return rowCount(this.tasks); }
@@ -177,13 +181,12 @@ export class HeaderInputs {
     state(id: HeaderId): HeaderState { return rowAt(this.tasks, id.position).state; }
     subject(id: HeaderId): Subject { return rowAt(this.tasks, id.position).subject; }
 
-    private lookup(subject: Subject): HeaderId | null {
-        const owner = ownerOf(subject).position;
-        const index = is<BinderDomain>(subject) ? this.binders.lookup(owner, 0) : this.declarations.lookup(owner, 0);
+    private lookup(id: DeclarationId, part: HeaderPart): HeaderId | null {
+        const index = this.subjects.lookup(id.position, part.index);
         return index === null ? null : new Id<HeaderTask>(index);
     }
 
-    forDeclaration(id: DeclarationId): HeaderId | null { return this.lookup(new DeclarationHeader(id)); }
+    forDeclaration(id: DeclarationId): HeaderId | null { return this.lookup(id, headerPart); }
 
     pending(id: DeclarationId): boolean {
         const key = this.forDeclaration(id);
@@ -231,8 +234,7 @@ export class HeaderInputs {
 
     private add(this: mut<HeaderInputs>, subject: Subject, input: Prerequisite): void {
         const next = this.count();
-        const owner = ownerOf(subject).position;
-        const prior = is<BinderDomain>(subject) ? this.binders.insert(owner, 0, next) : this.declarations.insert(owner, 0, next);
+        const prior = this.subjects.insert(subject.declaration.position, subject.part.index, next);
         if (prior === null) appendRow(this.tasks, new HeaderTask(new Id<HeaderTask>(next), subject, input));
         appendRow(editRow(this.tasks, prior ?? next).inputs, input);
     }
@@ -268,23 +270,33 @@ export class HeaderInputs {
     private collect(this: mut<HeaderInputs>, bindings: Bindings, subject: Subject, first: uint32,
         end: uint32, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const id = ownerOf(subject);
+        const id = subject.declaration;
+        const header = subject.part.same(headerPart);
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
         const consumer = is<ModuleConstant>(kind) ? id : null;
         const block = bodyOf(syntax, definition);
         const body = block === null ? end : block.position;
+        let places = new ConstructorPlaces();
+        let separate: NodeId | null = null;
         for (let position = first; position < end; position += 1) {
             const site = new Id<Node>(position);
             const form = syntax.production(site);
+            if (separate !== null && separate.same(site)) {
+                position = syntax.subtreeEnd(site) - 1;
+                continue;
+            }
             const runs = position >= body || (is<ModuleConstant>(kind) && evaluated(syntax, definition, kind, position));
-            if (is<DeclarationHeader>(subject) && is<TypeParameter>(form) && bindings.staticBound(site) !== null) {
+            if (header && is<TypeParameter>(form)) {
+                separate = defaultOf(syntax, site);
+                if (bindings.staticBound(site) === null) continue;
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
             if (runs && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
+            const partial = places.leavesOut(bindings, site);
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (is<ConstantValue>(source)) {
@@ -296,9 +308,11 @@ export class HeaderInputs {
             }
             const target = bindings.sourceType(site);
             if (target === null || is<TypeBinder>(target)) continue;
-            const dependency = is<TypeAlias>(syntax.production(typeSource(target).site)) ? this.forDeclaration(typeSource(target).owner)
-                : this.lookup(new BinderDomain(typeSource(target).owner));
+            const owner = typeSource(target).owner;
+            const dependency = this.lookup(owner, is<TypeAlias>(syntax.production(typeSource(target).site)) ? headerPart : domainPart);
             if (dependency !== null) this.add(subject, new NeedHeader(site, dependency));
+            const defaults = partial ? this.lookup(owner, defaultPart) : null;
+            if (defaults !== null) this.add(subject, new NeedHeader(site, defaults));
         }
         return true;
     }
@@ -311,17 +325,34 @@ export class HeaderInputs {
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const bound = bindings.staticBound(syntax.child(list, slot));
             if (bound === null || syntax.childCount(bound) !== 2) continue;
-            if (!this.collect(bindings, new BinderDomain(id), syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
+            if (!this.collect(bindings, new Subject(id, domainPart), syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
         }
         return true;
     }
 
-    waitsForDomain(id: DeclarationId): boolean { return this.lookup(new BinderDomain(id)) !== null; }
+    waitsForDomain(id: DeclarationId): boolean { return this.lookup(id, domainPart) !== null; }
+
+    defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const list = typeParameters(syntax, bindings.definition(id));
+        if (!bindings.hasInputCandidates() || list === null) return true;
+        const subject = new Subject(id, defaultPart);
+        const domain = this.lookup(id, domainPart);
+        if (domain !== null) this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const written = defaultOf(syntax, syntax.child(list, slot));
+            if (written !== null && !this.collect(bindings, subject, written.position, syntax.subtreeEnd(written), reports)) return false;
+        }
+        return true;
+    }
+
+    waitsForDefaults(id: DeclarationId): boolean { return this.lookup(id, defaultPart) !== null; }
 
     declaration(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         if (!bindings.hasInputCandidates()) return true;
-        const domain = this.lookup(new BinderDomain(id));
-        if (domain !== null) this.add(new DeclarationHeader(id), new NeedHeader(bindings.nameNode(id), domain));
-        return this.collect(bindings, new DeclarationHeader(id), bindings.definition(id).position, bindings.extent(id), reports);
+        const domain = this.lookup(id, domainPart);
+        const subject = new Subject(id, headerPart);
+        if (domain !== null) this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+        return this.collect(bindings, subject, bindings.definition(id).position, bindings.extent(id), reports);
     }
 }

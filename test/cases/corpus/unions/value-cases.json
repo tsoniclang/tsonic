@@ -1,0 +1,360 @@
+{
+  "rules": [
+    {
+      "rule": "A case can have a value that the compiler knows. The operand is any expression and is evaluated once.",
+      "cases": [
+        {
+          "name": "numbers",
+          "source": [
+            "const notFound: int32 = 404;",
+            "export function run(code: int32): string { switch (code) { case 200: case 204: return \"done\"; case notFound: return \"nothing\"; case -1: return \"minus\"; case notFound + 1: return \"after\"; default: return \"error\"; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [200], "gives": "done" }, { "call": "run", "with": [204], "gives": "done" }, { "call": "run", "with": [404], "gives": "nothing" }, { "call": "run", "with": [-1], "gives": "minus" }, { "call": "run", "with": [405], "gives": "after" }, { "call": "run", "with": [0], "gives": "error" }]
+        },
+        {
+          "name": "texts-after-null",
+          "source": [
+            "function pick(n: int32): string | null { if (n === 0) return null; if (n === 1) return \"one\"; if (n === 2) return \"two\"; return \"\"; }",
+            "export function run(n: int32): int32 { const word = pick(n); switch (word) { case null: return 0; case \"one\": return 1; case \"two\": return 2; default: return -1; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [1], "gives": 1 }, { "call": "run", "with": [2], "gives": 2 }, { "call": "run", "with": [3], "gives": -1 }]
+        },
+        {
+          "name": "null-and-a-value-in-one-group",
+          "source": [
+            "function pick(n: int32): int32 | null { return n === 0 ? null : n; }",
+            "export function run(n: int32): int32 { const x = pick(n); switch (x) { case null: case 1: return 7; case 2: return x + 1; default: return x; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 7 }, { "call": "run", "with": [1], "gives": 7 }, { "call": "run", "with": [2], "gives": 3 }, { "call": "run", "with": [9], "gives": 9 }]
+        },
+        {
+          "name": "types-and-values",
+          "source": [
+            "function pick(n: int32): int32 | string { return n === 0 ? \"a\" : n; }",
+            "export function run(n: int32): int32 { const x = pick(n); switch (x) { case is<string>: return 0; case 5: return 50; case is<int32>: return x; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [5], "gives": 50 }, { "call": "run", "with": [6], "gives": 6 }]
+        },
+        {
+          "name": "a-call-is-evaluated-once",
+          "source": [
+            "class Counter { n: int32; constructor() { this.n = 0; } next(this: mut<Counter>): int32 { this.n += 1; return this.n; } }",
+            "export function run(): int32 { let c = new Counter(); let r = 0; switch (c.next()) { case 3: r = 30; case 2: r = 20; case 1: r = 10; default: r = 90; } return r + c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "a-new-text",
+          "source": [
+            "export function run(a: string): int32 { switch (a + \"b\") { case \"ab\": return 1; case \"bb\": return 2; default: return 0; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a"], "gives": 1 }, { "call": "run", "with": ["b"], "gives": 2 }, { "call": "run", "with": ["c"], "gives": 0 }]
+        },
+        {
+          "name": "a-lent-element-with-an-unknown-index",
+          "source": [
+            "export function run(i: uint32): int32 { const list: string[] = [\"a\", \"b\", \"c\"]; switch (list[i]) { case \"a\": return 1; case \"b\": return 2; default: return 3; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }, { "call": "run", "with": [2], "gives": 3 }]
+        },
+        {
+          "name": "a-field",
+          "source": [
+            "class Cell { code: int32; constructor(code: int32) { this.code = code; } }",
+            "export function run(n: int32): int32 { let cell = new Cell(n); switch (cell.code) { case 1: cell.code = 2; case 2: cell.code = 3; default: ; } return cell.code; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1], "gives": 2 }, { "call": "run", "with": [2], "gives": 3 }, { "call": "run", "with": [5], "gives": 5 }]
+        },
+        {
+          "name": "a-number-of-any-type",
+          "source": [
+            "function name<T extends int32 | float64>(x: T): int32 { switch (x) { case 0: return 1; case -1: return 2; default: return 3; } }",
+            "export function run(): int32 { return name<int32>(0) * 100 + name<float64>(-1.0) * 10 + name<int32>(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        },
+        {
+          "name": "wide-numbers-and-characters",
+          "source": [
+            "export function run(a: uint64, b: string): int32 { let r = 0; switch (a) { case 18446744073709551615: r = 1; default: r = 2; } for (const c of b) { switch (c) { case \"x\".code: r += 10; case \"y\".code: r += 20; default: ; } } return r; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1,"xyz"], "gives": 32 }]
+        },
+        {
+          "name": "fractions",
+          "source": [
+            "export function run(x: float64): int32 { switch (x) { case 0.5: return 1; case 0: return 2; case -2.25: return 3; default: return 4; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0.5], "gives": 1 }, { "call": "run", "with": [0], "gives": 2 }, { "call": "run", "with": [-2.25], "gives": 3 }, { "call": "run", "with": [1], "gives": 4 }]
+        },
+        {
+          "name": "a-constant-that-stands-later",
+          "source": [
+            "export function run(x: int32): int32 { switch (x) { case later: return 1; case 6: return 2; default: return 0; } }",
+            "const later: int32 = other + 1;",
+            "const other: int32 = 4;"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5], "gives": 1 }, { "call": "run", "with": [6], "gives": 2 }, { "call": "run", "with": [4], "gives": 0 }]
+        },
+        {
+          "name": "the-list-of-the-operand-can-change",
+          "source": [
+            "export function run(i: uint32): uint32 { let list: string[] = [\"a\", \"b\"]; switch (list[i]) { case \"a\": list.add(\"c\"); default: ; } return list.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 3 }, { "call": "run", "with": [1], "gives": 2 }]
+        },
+        {
+          "name": "a-moved-operand",
+          "source": [
+            "export function run(): int32 { const s: string = `a${1}`; switch (move(s)) { case \"a1\": return 1; default: return 0; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-known-operand",
+          "source": [
+            "export function run(): int32 { const x: int32 = 2; switch (x) { case 1: return 1; case 2: return 2; default: return 3; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "in-an-async-function",
+          "source": [
+            "async function pause(n: int32): Task<string> { return n === 1 ? \"a\" : \"b\"; }",
+            "export async function run(n: int32): Task<int32> { switch (await pause(n)) { case \"a\": return 1; case \"b\": await pause(0); return 2; default: return 0; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1], "gives": 1 }, { "call": "run", "with": [2], "gives": 2 }]
+        },
+        {
+          "name": "in-a-loop-with-labels",
+          "source": [
+            "export function run(): int32 { let sum = 0; rows: for (let i = 0; i < 10; i += 1) { switch (i) { case 2: continue rows; case 5: break rows; default: sum += i; } } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "the-operand-is-released-after-the-cases",
+          "source": [
+            "class Log { text: string; constructor() { this.text = \"\"; } }",
+            "function name(log: mut<Log>): string { log.text = `${log.text}n`; return copy(log.text); }",
+            "export function run(): string { let log = new Log(); switch (name(log)) { case \"n\": log.text = `${log.text}1`; default: log.text = `${log.text}0`; } return log.text; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "n1" }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "function f(n: int32): int32 { switch (n + 1) { case 1: return 10; default: return 20; } }",
+            "const a: int32 = f(0);",
+            "export function run(): int32 { return a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        }
+      ]
+    },
+    {
+      "rule": "A case that is no known number and no known text is refused, and so is one that can never be reached.",
+      "cases": [
+        {
+          "name": "a-static-input",
+          "source": [
+            "function f<N extends comptime<int32>>(x: int32): int32 { switch (x) { case N: return 1; case 7: return 2; default: return 3; } }",
+            "export function run(): int32 { return f<4>(4) * 10 + f<4>(7); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH05", "at": "N", "start": 75, "end": 76, "related": [] }]
+        },
+        {
+          "name": "a-constant-that-stands-later-twice",
+          "source": [
+            "export function run(x: int32): int32 { switch (x) { case later: return 1; case 5: return 2; default: return 0; } }",
+            "const later: int32 = other + 1;",
+            "const other: int32 = 4;"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "5", "start": 79, "end": 80, "related": [{ "at": "later", "start": 57, "end": 62 }] }]
+        },
+        {
+          "name": "an-object",
+          "source": [
+            "class A {}",
+            "export function run(): int32 { const a = new A(); switch (a) { case 1: return 1; case 5: return 2; default: return 0; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 69, "end": 70, "related": [] }]
+        },
+        {
+          "name": "a-variable",
+          "source": [
+            "export function run(a: int32, b: int32): int32 { switch (a) { case b: return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH05", "at": "b", "start": 67, "end": 68, "related": [] }]
+        },
+        {
+          "name": "a-call",
+          "source": [
+            "function f(): int32 { return 1; }",
+            "export function run(a: int32): int32 { switch (a) { case f(): return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH05", "at": "f()", "start": 91, "end": 94, "related": [] }]
+        },
+        {
+          "name": "true-and-false",
+          "source": [
+            "export function run(a: boolean): int32 { switch (a) { case true: return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH05", "at": "true", "start": 59, "end": 63, "related": [] }]
+        },
+        {
+          "name": "the-same-value-again",
+          "source": [
+            "const two: int32 = 2;",
+            "export function run(a: int32): int32 { switch (a) { case 2: return 1; case two: return 3; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "two", "start": 97, "end": 100, "related": [{ "at": "2", "start": 79, "end": 80 }] }]
+        },
+        {
+          "name": "the-same-text-in-one-group",
+          "source": [
+            "export function run(a: string): int32 { switch (a) { case \"a\": case \"a\": return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "\"a\"", "start": 68, "end": 71, "related": [{ "at": "\"a\"", "start": 58, "end": 61 }] }]
+        },
+        {
+          "name": "zero-and-minus-zero",
+          "source": [
+            "export function run(a: float64): int32 { switch (a) { case 0.0: return 1; case -0.0: return 3; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "-0.0", "start": 79, "end": 83, "related": [{ "at": "0.0", "start": 59, "end": 62 }] }]
+        },
+        {
+          "name": "not-a-number",
+          "source": [
+            "const none: float64 = 0.0 / 0.0;",
+            "export function run(a: float64): int32 { switch (a) { case none: return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "none", "start": 92, "end": 96, "related": [], "reason": "Nothing is equal to NaN." }]
+        },
+        {
+          "name": "the-same-value-of-any-type",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): int32 { switch (x) { case 1: return 1; case 1: return 2; default: return 3; } }",
+            "export function run(): int32 { return f<int32>(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "1", "start": 89, "end": 90, "related": [{ "at": "1", "start": 71, "end": 72 }] }]
+        },
+        {
+          "name": "without-default",
+          "source": [
+            "export function run(a: int32): int32 { switch (a) { case 1: return 1; case 2: return 2; } return 0; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH01", "at": "a", "start": 47, "end": 48, "related": [] }]
+        },
+        {
+          "name": "after-the-type",
+          "source": [
+            "export function run(a: int32): int32 { switch (a) { case is<int32>: return 1; case 2: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH02", "at": "2", "start": 83, "end": 84, "related": [{ "at": "is<int32>", "start": 57, "end": 66 }] }]
+        },
+        {
+          "name": "null-is-possible",
+          "source": [
+            "export function run(a: string | null): int32 { switch (a) { case \"a\": return 1; case \"b\": return 3; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 55, "end": 56, "related": [] }]
+        },
+        {
+          "name": "another-type",
+          "source": [
+            "export function run(a: int32): int32 { switch (a) { case \"a\": return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "\"a\"", "start": 57, "end": 60, "related": [{ "at": "a", "start": 47, "end": 48 }] }]
+        },
+        {
+          "name": "a-number-that-does-not-fit",
+          "source": [
+            "export function run(a: uint8): int32 { switch (a) { case 256: return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "NUM01", "at": "256", "start": 57, "end": 60, "related": [] }]
+        },
+        {
+          "name": "a-type-of-a-call",
+          "source": [
+            "function f(): int32 | null { return 1; }",
+            "export function run(): int32 { switch (f()) { case null: return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH04", "at": "f()", "start": 80, "end": 83, "related": [] }, { "code": "BODY01", "at": "}", "start": 129, "end": 130, "related": [{ "at": "int32", "start": 64, "end": 69 }] }]
+        },
+        {
+          "name": "a-break",
+          "source": [
+            "export function run(a: int32): int32 { switch (a + 1) { case 1: break; default: return 2; } return 1; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SWITCH03", "at": "break;", "start": 64, "end": 70, "related": [] }]
+        },
+        {
+          "name": "missing-value",
+          "source": [
+            "export function run(a: int32): int32 { switch (a) { case : return 1; default: return 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ":", "start": 57, "end": 58, "related": [] }]
+        }
+      ]
+    }
+  ]
+}

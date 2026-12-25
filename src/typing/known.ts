@@ -9,10 +9,10 @@ import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { OpenNumber } from "../types/open-numbers.js";
-import { orderOf, type NumericOperation, relationEqual, relationNotEqual } from "../types/operators.js";
+import { orderOf, type NumericOperation, platformPower, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import { MadeBody, ModuleRead, Required, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
-    Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, RecordValue, Element, IndexFrom, Present, Read, ShortCircuit, type Shown, type Undecided,
+    Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, ListSource, ListValue, RecordSource, RecordValue, Element, IndexFrom, Present, Read, ShortCircuit, type Shown, type Undecided,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
 
@@ -40,13 +40,14 @@ function compared(test: Comparison, left: Scalar | string, right: Scalar | strin
 
 // A failed calculation supplies no proof. Its runtime operation still executes in source order.
 function calculate(operation: NumericOperation, left: Scalar, right: Scalar | null): Scalar | null {
+    if (platformPower(operation.operator, operation.domain)) return null;
     let arithmetic = new Arithmetic();
     const second = right === null ? null : right.bits;
     const result = arithmetic.calculate(operation.operator, operation.domain, operation.policy, left.bits, second);
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: OpenNumber | OpenCalculation | PatternText | StaticRead | QuotedRead | ArrayValue | RecordValue | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
+function unknown(_operation: OpenNumber | OpenCalculation | PatternText | StaticRead | QuotedRead | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
     | ErrorValue | Shown | Undecided | Faulty): null { return null; }
 
 // What decides a value: running code, the source alone, or also the answer of a request.

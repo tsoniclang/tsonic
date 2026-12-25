@@ -39,7 +39,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Tuples | An [object without a class](records.md) |
 | Optional fields | A field with a type that has `null` |
 | Getters and setters | Methods, or a function that [returns a place](places.md) |
-| Optional, default and rest parameters | [Overloads](overloads.md) |
+| Optional and default parameters | [Overloads](overloads.md) |
 | Union of literal types, such as `"left" \| "right"` | A union of small classes, tested with [`switch`](unions.md#all-cases) |
 | Enums | A union of classes, or named constants |
 | Conditional and mapped types | Generics, overloads, [type functions](hkt.md) and [`comptime`](comptime.md) |
@@ -52,21 +52,16 @@ These depend on the object model of JavaScript, where anything can change while 
 
 | Feature | For now |
 | --- | --- |
-| `do` | `while` |
-| Labels | A function with `return` |
-| `switch` over numbers and texts | `if` |
-| Spread, as in `[...a]`, `{ ...a }` and `f(...a)` | Name the parts one by one. [Patterns](variables.md#several-names-from-one-value) have `...others`. |
+| `f(a, ...b)` where `b` is only a part of the remaining arguments | One list, as in `f(...[a, ...b])` |
 | Computed names and methods in an object literal | Written names, and fields that hold a function |
-| `++` and `--` | `i += 1` |
-| An assignment as a value, the comma operator, `void` | Statements of their own |
-| Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
-| `export default` and `import a from` | Exports with a name. The default export of an npm package [has a name](packages.md#the-default-export) too. |
-| `export *` | `export { a, b } from` |
+| An assignment as a value, as in `x = n++`, the comma operator, `void` | Statements of their own |
+| `export default` and `import a from` | Exports with a name |
+| `export * as a from` | `export * from`, or `export { a, b } from` |
 | `import "./setup.ts"`, an import that only runs a module | A function that is called |
-| Static fields | Constants of the module |
+| Static fields that change | A field of an object that the functions get. [Constants](classes.md#constants) can be static. |
 | Arrow functions with type parameters | Functions and methods |
 | A function passed by its name with fewer inputs than its place asks for | An arrow function that calls it |
-| Defaults of type parameters | Write the type |
+| Defaults for the type parameters of a function | A call finds the types. Classes, interfaces and aliases [can have defaults](generics.md#default-types). |
 | Tagged templates, decorators of your own | Functions |
 | Defining `===`, `<` and other operators | `+ - * / %` can be [defined](operators.md) |
 
@@ -77,5 +72,5 @@ These are the rules that need getting used to. Each one is explained in its chap
 - A value that is not copied implicitly must be moved or copied by name. See [Copying and identity](copying.md).
 - Two parts of a program cannot change the same place at the same time. See [Owning, reading and changing](ownership.md).
 - A borrow cannot outlive the thing it borrows. See [Origins](origins.md).
-- A borrow cannot be held across `await` or `yield`. See [Async functions](async.md).
+- A borrow cannot be held across `await` or `yield`, except in a loop over a value that the function owns. See [Async functions](async.md).
 - An object cannot refer to itself. Use positions in a list, or [`Shared` and `Weak`](shared.md).

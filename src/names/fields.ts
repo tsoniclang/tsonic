@@ -4,7 +4,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { sequenceRecord } from "../syntax/declaration-roles.js";
-import { RecordLiteral } from "../syntax/expression.js";
+import { RecordLiteral, Spread } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { Part, PartName, Parts } from "../syntax/parts.js";
 import type { Production } from "../syntax/production.js";
@@ -29,7 +29,8 @@ export function distinctFields(syntax: Syntax, site: NodeId, reports: mut<Report
     for (let index: uint32 = 0; index < syntax.childCount(site); index += 1) {
         const field = syntax.child(site, index);
         const data = syntax.production(field);
-        if (is<Parts>(syntax.production(site)) && !is<Part>(data)) continue;
+        // `...source` has no name here.
+        if (is<Spread>(data) || (is<Parts>(syntax.production(site)) && !is<Part>(data))) continue;
         const name = syntax.child(field, 0);
         const prior = seen.insert(nameId(syntax, name).position, 0, index);
         if (prior === null) continue;

@@ -117,15 +117,15 @@ What is compared:
 
 | Export | Has to be the same |
 | --- | --- |
-| function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, result with its origins. Names of inputs can differ. |
-| class | the declaration itself, see below; type parameters, also whether an argument can be `void`; public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it, and the names of the inputs of a public constructor; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
-| interface | type parameters and requirements |
-| alias | type parameters and the type |
-| constant | the type and the value |
+| function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, whether the last one takes the [remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments), result with its origins. Names of inputs can differ. |
+| class | the declaration itself, see below; type parameters, also whether an argument can be `void`, and their [defaults](../GENERICS.md#default-types); public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it: its public constructors like the functions of one name, in any order, and the names of their inputs; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
+| interface | type parameters with their defaults, and requirements |
+| alias | type parameters with their defaults, and the type |
+| constant | the type and the value. The same for a public constant of a class that is exported |
 | something passed on from another module | the declaration |
 
 - **A class that `p.ts` declares is declared by `p.t.ts` itself**, with the same declared name. Another export name is no difference, and neither is a second one. If the file of the target passes on a class of another module or declares it under another name, that is LINK08 at its export, related to the class in `p.ts`. Interfaces, aliases, functions and constants can come from another module. If `p.ts` passes the class on itself, the last row counts.
-- **The order of the public fields and the names of the inputs of a constructor** are in the AST of a class ([part 22](22-ast.md#2-the-classes)), so a text that a library writes from it depends on them. The order counts without the private fields between them. A difference is LINK08 at the first public field of the file of the target that is not in its place, or at the first input with another name, related to the one that `p.ts` has there. The inputs of functions and methods can have other names, because nothing shows them.
+- **The order of the public fields and the names of the inputs of each public constructor** are in the AST of a class ([part 22](22-ast.md#2-the-classes)), so a text that a library writes from it depends on them. The order counts without the private fields between them. A difference is LINK08 at the first public field of the file of the target that is not in its place, or at the first input with another name, related to the one that `p.ts` has there. The inputs of functions and methods can have other names, because nothing shows them.
 - **Reason for both:** the place and the name of a class decide its place among the members of a union, and the order of the fields and the names of the inputs decide what a program writes and reads. All of them have one result on every target.
 - **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these. So `hidden` in the AST of a class is what the file in force says.
 - What is said here about a class holds also for one that is not exported and stands for one of `p.ts` (F3).
@@ -159,13 +159,73 @@ There is no fifth case, and no list of replacements in a configuration file.
 
 | Rule | |
 | --- | --- |
-| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. `.ts` is the form in our own code. |
+| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
 | N2 | A path stays inside its package. |
 | N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
-| N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. There is no `import a from`. If a library exports something without a name, as the default export of an npm package, its target gives it a name ([part 14](14-descriptions.md), section 7). |
+| N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. There is no `import a from`. If a library exports something without a name, as a module of JavaScript with a default export, its target gives it a name ([part 14](14-descriptions.md), section 7). |
+| N5a | `export * from "./a.ts"` passes on all names, see [below](#passing-on-all-names). |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on, also not with `export { n }` (BODY05). A local name `n` hides it in expressions, but not in the place of a type. `import type * as n` gives only types. It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
+
+### Passing on all names
+
+    export * from "./shapes.ts";
+    export * from "./colours.ts";
+    export type * from "acme/types";
+    export { Point } from "./own-point.ts";     // wins over a `Point` of the others
+
+- Every name that the other module exports is an export of this one, with its type and its value. With `export type *` only the types, and this holds along the whole way: if `b` has `export type * from "./a.ts"` and `c` has `export * from "./b.ts"`, a class of `a` is only a type in `c`, and `new C()` is LINK06 there. A function or a constant is left out by it without a finding. What the other module itself has from a `*` belongs to it. A `*` gives no name to the file in which it stands, as `export { a } from` does not.
+- **A name that the file exports itself wins** over one from a `*`, with its type and its value together. This is what JavaScript and TypeScript do, and it is the way to replace one name.
+- **Two `*` with the same name** are BIND01 at the second statement, with the first one as the related place and the name in the text, unless both lead to the same declaration. Only the file with these two statements has the finding. One that passes the name on with a single `*` has none, and neither has a use of the name. The declaration decides, and not the file or the name on the way: if `b` and `c` both have `export { C as X } from "./a.ts"`, a `*` for each gives one `X`, and if they give two declarations of `a` the name `X`, that is BIND01. JavaScript leaves such a name out without a word.
+- If two ways lead to one declaration and one of them gives only the type, the name has what both give together.
+- Modules can pass on each other's names in a circle. A name goes from one file to another at most once as a type only, and once with everything.
+- The other module is one of Tsonic: a path, or an installed Tsonic package. For a module that a target describes it is LINK11 at the statement, because a target is asked only for names that a program uses, and `"System.IO"` has no list that would be complete. `export { File } from "System.IO"` stays.
+- `export * as n from` stays refused, because a module is no value (N6). If a `*` has a finding, a name that is missing in its file or in one that passes this on has none.
+- In a file for all targets the names count as exports of the module (F2, section 4), so a `*` is always followed.
+
+**How it is made.** A `*` becomes edges of `names/links`, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
+
+1. `ModuleList` gets the mark `whole` for exports. It has a path and no `Link`.
+2. When discovery has all files and before their names get their final numbers, `names/stars` collects the candidates. It starts with the names that each file exports itself, by a declaration or in a list. A name goes from a file to those that have a `*` for it, and from there on, until nothing new comes. It ends at a file that exports the name itself, and it remembers whether one of the statements was an `export type *`. So each file has each pair of a name and its source at most twice, and a circle ends by itself. The result is a row `Passed { word, source, site, typeOnly }` for a file: `source` is the file that exports the name itself, and `site` the statement of this file that gives it on the shortest way, the first one if there are several. So the way behind a statement always gets shorter, and of two sources behind one statement a file on this way has them behind two. The word is added to the words of the file, if it does not have it. Several rows for one name stay, because here nobody knows what a name means. `names/closure` keeps the rows.
+3. `names/links` reads these rows as edges beside those of the written links, and resolves each of them as it resolves `export { name } from`. The edges of one name that come from a `*` then have to lead to one declaration. Their sides, type and value, are put together. BIND01 and LINK11 stand at the statement, and BIND01 once for a statement and a name. Two edges with the same statement give none, because the file behind it has the finding. Where another finding names the place of the export, it is the name in `source`.
+
+The work is one unit for each name that goes from one file to another. A file without a `*` costs nothing.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| names/stars | the candidates that a `*` passes on, with the restriction to types, and LINK11 | what a name means, and whether two of them are the same. Both are in `names/links` |
+
+**Proof:** types, values and functions with several declarations; a `*` behind a `*`; an `export type *` at the beginning, in the middle and at the end of a way, and `new` behind it; two ways to the same declaration, also if one gives only the type, and in the other order; one declaration renamed twice to the same name, and two declarations renamed to one; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
+
+### Constants of a class
+
+    export class Math {
+        static readonly PI: float64 = 3.141592653589793;
+        static readonly TAU = Math.PI * 2;
+        private static readonly steps: uint32 = 64;
+    }
+    const area = Math.PI * r * r;
+
+- **It is a constant of the module that has its name inside the class.** What holds for a `const` of a module holds for it: which types it can have, that the compiler works out the value, that the type can be left out, that the order of the declarations does not matter, CONST01 and CONST02 for a circle, and that nobody can write to it. There is no second rule for any of this.
+- **Form.** `static readonly name: T = value;` or without `: T`. `private` or `public` can stand before it, and the two words have this order, as in TypeScript. The value is always there. A static field without `readonly` or without a value stays refused (SYN03): the language has no variables of a module, and a class is no way around this. An interface has none, and a decorator cannot stand before one.
+- **Access** is `Math.PI`, also inside of the class, as for a static function. The name alone is BIND04, `value.PI` and `this.PI` are FIELD04. A `private` one is FIELD02 outside of the class.
+- **Names.** Constants and static functions share the names of a class: a second one is BIND01. A field or a method can have the same name, because it is reached through a value.
+- **Behind a module** it is `n.Math.PI`, if `n` is `import * as n`.
+- **Where a constant of a module can stand,** it can too: in `comptime`, as the case of a `switch`, and as a static argument. In the place of a type it is written with the same point: `uint8[Packet.size]`. There a name has one point, so a class behind an `import * as` is imported by its name. A local value with the name of the class does not hide it there, as it does not hide a type.
+- **A class with type parameters** has one constant for all its types, `Box.limit`, as it has one static function. The type parameters of the class are not visible in the constant (BIND02). **Reason:** a value for each `T` would have to be worked out for each instance, and a constant of a module has no such thing.
+- **Export.** It is seen with the class and has no export of its own. If the class is exported, a public one counts as an exported constant in a file for all targets (F1 to F5).
+- **A class without a body** (`declare class`) has none. TypeScript does not permit a value there. A property of a class of a platform is a method that reads it ([part 14](14-descriptions.md), section 7), and a value that a library knows can stand in a class of its own.
+- **The AST of a class** ([part 22](22-ast.md)) does not show it, as it does not show static functions.
+
+**How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. So typing, evaluation, `core` and the backends see a constant of a module and get nothing new. In `Program.constants()` it has its module, its class and the name `PI`. For a constant that stands in the module itself the class is null. So a target can give it a name that people recognise, such as `Math_PI`, and two constants of one module with the same name stay apart.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| `syntax/members` | the form, and what is refused in it | what a value can be |
+| names/class-constants | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
+
+**Proof:** a number, a text, an array, an object of the class itself; without a written type; from another constant of the class, of another class and of the module, before and after it; both circles; `private` from inside, from outside and from another class of the module; a static function, a field and a method with the same name; a local that hides the class; in `comptime`, as a size, as a static argument, as a case; through `import`, `import * as`, `export { } from` and a library; a class with type parameters, and a constant that names one; two classes with the same name for a constant; a write, `mut` and `move`; a file for all targets with another value; each refused form.
 
 ## 6. Finding a library name
 
@@ -193,7 +253,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
 - **Two owners.** For each package its own direct libraries count. If two of them cover the same name, for example `acme` and `acme/db`, or `node:` and `node:fs`, that is LINK02 before the check, whether or not each of them has the module. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
-- The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if it is installed there. Without one, `node:fs` reaches the target js, which knows it as Node's own module.
+- The rule is the same for all targets. The answer can differ, because the installed libraries differ. **One name has one meaning:** a target says which names are its own, and none of them belongs to a library of ours. For every other name the import is LINK07 with what has to be installed. So `node:fs` is the library that covers `node:` on every target, JavaScript included, and `"fs"` is Node's own module, on JavaScript only.
 
 **The language.** Its names can be used in every file of every package on every target, without an import. [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) has the list.
 
@@ -202,7 +262,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 
-An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
+An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`".
 
 **One name, several libraries.** Everyone can publish a library with any name, also with one that another library has. The project decides by installing one of them. So a library for .NET and one for Mojo can both be `acme`, and somebody else can replace either. The code that imports `acme` does not change.
 
@@ -251,7 +311,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 
 ## 8. Building
 
-Two compiles. Tsonic checks the program and translates it. The compiler of the platform makes the program from the output, the native files and the libraries. Tsonic does not start the second one.
+Two compiles. Tsonic checks the program and translates it. The compiler of the platform makes the program from the output, the native files and the libraries. Tsonic does not start the second one, and it does nothing for what comes after it: that is the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design.
 
 | Target | Before: install libraries | 1. `tsonic-<target> build` writes | 2. The tool of the platform |
 | --- | --- | --- | --- |
@@ -328,7 +388,7 @@ The files stand in the folder `command`, beside `src` and not in it. [Part 21](2
 
 What stays in a backend: its settings, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
-**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
+**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
 **tsonic/launcher.** The package `tsonic` on npm:
 
@@ -360,9 +420,9 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **Choices:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-The settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+The settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; a program imports the library of its platform directly and reaches a package through a native file; what either does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
-A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
+A target accepts every form of name that is natural on its platform (N4), except those of [section 6](#6-finding-a-library-name) that a library of ours covers.
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 

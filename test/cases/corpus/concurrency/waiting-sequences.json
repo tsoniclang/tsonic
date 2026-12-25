@@ -152,9 +152,17 @@
             "async function f(q: boolean): Task<int32> { let r = new R(1); while (q) { await pau(); r = new R(2); } return r.n; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "q", "start": 232, "end": 233, "related": [{ "at": "q: boolean", "start": 180, "end": 190 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-1-lent",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "async function f(q: boolean[]): Task<int32> { let r = new R(1); while (q[0]) { await pau(); r = new R(2); } return r.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "q[0]", "start": 234, "end": 238, "related": [{ "at": "q: boolean[]", "start": 180, "end": 192 }] }]
         },
         {
           "name": "stores-around-suspension-2",

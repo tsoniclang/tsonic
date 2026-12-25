@@ -12,17 +12,18 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } from "../platform/list.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
+import { CallableHeader } from "../signatures/publication.js";
 import { inferred, type ReturnSource } from "../signatures/results.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { kindVoid } from "../types/domains.js";
 import type { NodeId } from "../syntax/node.js";
-import { Id } from "../base/id.js";
 import { Scalar } from "../types/value.js";
-import { Return, type TypedStatement } from "../typing/statements.js";
+import { Return, Sequence } from "../typing/statements.js";
 import { initializer, question } from "../typing/fragment.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
 import { Context, Unit } from "../typing/context.js";
+import { forwarded } from "../typing/forwarding.js";
 import { type Returned, Unresolved } from "../typing/returned.js";
 import { declaredOwner } from "../typing/targets.js";
 import { Trials } from "../typing/trials.js";
@@ -80,11 +81,13 @@ export class Source {
         return move(result);
     }
 
-    // What an initializer or a question is known to be without running it.
+    // What a question is known to be without running it.
     scalar(): Scalar | null {
         const rows: borrow<TypedRows> = this.body.rows;
-        const action = rows.statements.at(new Id<TypedStatement>(0)).action;
-        if (!is<Return>(action) || action.value === null) throw new Error("Expected the result of an initializer");
+        const group = rows.statements.at(this.body.root).action;
+        if (!is<Sequence>(group)) throw new Error("Expected the body of a question");
+        const action = rows.statements.at(rows.child(group, group.count - 1)).action;
+        if (!is<Return>(action) || action.value === null) throw new Error("Expected the result of a question");
         const value = rows.known.value(rows.expressions, action.value);
         return is<Scalar>(value) ? value : null;
     }
@@ -162,16 +165,22 @@ export function ask(bindings: Bindings, headers: mut<Headers>, owner: Declaratio
     return body === null || reports.stopped() ? null : new Source(owner, move(body));
 }
 
+// What the body of the declaration says, or the call that stands for one.
+function bodyOf(context: mut<Context>, reports: mut<Reports>): TypedBody | Unresolved | null {
+    const header = context.headers.at(context.declaration);
+    return is<CallableHeader>(header) && header.external !== null ? forwarded(context, reports) : checkBody(context, reports);
+}
+
 // The body of a function. If its result is not written, the body decides it, also if the header has it already.
 export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId,
     reports: mut<Reports>): Source | Unresolved | null {
     const result = headers.bodyResult(id);
-    if (result === null ? !headers.openResult(id) : !headers.hasBody(bindings, id)) throw new Error("Expected a function with a body");
+    if (result === null ? !headers.openResult(id) : !headers.runs(bindings, id)) throw new Error("Expected a function with a body");
     const bodies = new ArrowBodies();
     let trials = new Trials();
     const traces = new Traces(headers, reports);
     let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, inferred(bindings.syntax(), bindings.definition(id)) ? null : result));
-    const body = checkBody(context, reports);
+    const body = bodyOf(context, reports);
     if (is<Unresolved>(body)) {
         traces.drop(headers, reports);
         return body;

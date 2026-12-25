@@ -4,8 +4,9 @@ import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { Error, type ImplicitlyCopyable, is, type mut } from "../platform/core.js";
+import { settles } from "../syntax/assignment.js";
 import type { NodeId } from "../syntax/node.js";
-import { localLet, localUsing, simpleAssignment } from "../syntax/operation-roles.js";
+import { type AssignmentOperator, localLet, localUsing, simpleAssignment } from "../syntax/operation-roles.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../syntax/statement.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -71,25 +72,30 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
 }
 
 // A place that a statement writes, before it has the new value.
-class Destined implements ImplicitlyCopyable {
+export class Destined implements ImplicitlyCopyable {
     private readonly target: NodeId;
     readonly id: ExpressionId;
+    // The value there, with what the tests before say about it.
+    readonly read: ExpressionId;
     // The first value of a field in a constructor.
     private readonly initial: boolean;
     readonly allowed: boolean;
 
-    private constructor(target: NodeId, id: ExpressionId, initial: boolean, allowed: boolean) {
+    private constructor(target: NodeId, id: ExpressionId, read: ExpressionId, initial: boolean, allowed: boolean) {
+        this.read = read;
         this.target = target;
         this.id = id;
         this.initial = initial;
         this.allowed = allowed;
     }
 
-    static open(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, simple: boolean, reports: mut<Reports>): Destined | null {
-        const checked = checkExpression(context, rows, new Request(target, null, false, false), reports);
-        if (checked === null) return null;
-        const view = rows.expressions.at(checked).meaning;
-        const id = is<View>(view) && simple ? view.base : checked;
+    static open(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, role: AssignmentOperator, reports: mut<Reports>): Destined | null {
+        const read = checkExpression(context, rows, new Request(target, null, false, false), reports);
+        if (read === null) return null;
+        const view = rows.expressions.at(read).meaning;
+        const simple = role.same(simpleAssignment);
+        // A new value can be of any type of the place, whatever the tests before say.
+        const id = is<View>(view) && (simple || settles(role)) ? view.base : read;
         const left: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(left.meaning)) return null;
         const access = rights(context, rows, left);
@@ -97,7 +103,7 @@ class Destined implements ImplicitlyCopyable {
         const direct = is<Projection>(place) && is<Building>(rows.expressions.at(place.base).meaning);
         const initial = direct && simple && (!access.writable || !access.content.owned());
         const allowed = initial || writable(context, rows, left, reports);
-        return reports.stopped() ? null : new Destined(target, id, initial, allowed);
+        return reports.stopped() ? null : new Destined(target, id, read, initial, allowed);
     }
 
     // `written` is where the value stands in the source.
@@ -125,7 +131,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     reports: mut<Reports>): Store | Update | Extend | Combine | null {
     const target = data.target.of(node);
     const simple = data.operator.same(simpleAssignment);
-    const place = Destined.open(context, rows, target, simple, reports);
+    const place = Destined.open(context, rows, target, data.operator, reports);
     if (place === null) return null;
     if (!simple) {
         const write = new CompoundWrite(node, target, data.value.of(node), place.id, compound(data.operator)).check(context, rows, reports);
@@ -139,7 +145,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
 
 // Writes a value that is there already.
 export function store(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, source: ExpressionId, reports: mut<Reports>): Store | null {
-    const place = Destined.open(context, rows, target, true, reports);
+    const place = Destined.open(context, rows, target, simpleAssignment, reports);
     const written = rows.expressions.at(source).node;
     return place === null ? null : place.take(context, rows, source, written, reports);
 }

@@ -6,7 +6,7 @@ import { Table } from "../base/table.js";
 import type { ChangedElement, Constant } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
-import { type ClassLayout, type Cleanup, type CleanupPart, type Field, type InterfaceLayout, laidOut, type RecordLayout } from "../core/layout.js";
+import { type ClassLayout, type Cleanup, type CleanupPart, type Field, type InterfaceLayout, laidOut, type RecordLayout, type Requirement } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
@@ -36,6 +36,7 @@ export class ProgramRows {
     classes: Arena<ClassLayout>;
     records: Arena<RecordLayout>;
     interfaces: Arena<InterfaceLayout>;
+    requirements: Arena<Requirement>;
     cleanups: Arena<Cleanup>;
     fields: Arena<Field>;
     parts: Arena<CleanupPart>;
@@ -66,6 +67,7 @@ export class ProgramRows {
         this.classes = new Arena<ClassLayout>();
         this.records = new Arena<RecordLayout>();
         this.interfaces = new Arena<InterfaceLayout>();
+        this.requirements = new Arena<Requirement>();
         this.cleanups = new Arena<Cleanup>();
         this.fields = new Arena<Field>();
         this.parts = new Arena<CleanupPart>();

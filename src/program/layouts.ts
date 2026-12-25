@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, hidden, InterfaceLayout, laidOut, PayloadPart, RecordLayout, resource } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, hidden, InterfaceLayout, laidOut, PayloadPart, RecordLayout, Requirement, resource } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import type { Run } from "../core/run.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
@@ -13,6 +13,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../platform/li
 import type { Headers } from "../signatures/completed.js";
 import { releaseFails, releaseOpen, Releases } from "../signatures/releases.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
+import { categoryOwner } from "../source/facts.js";
 import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
@@ -21,6 +22,7 @@ import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGu
 import type { Types } from "../types/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
+import { requirements } from "./deliveries.js";
 import type { ProgramRows } from "./program.js";
 
 // Release, loan reads and completion follow owned storage in the same containment graph.
@@ -177,6 +179,12 @@ export class Layouts {
         return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), info.frozen);
     }
 
+    // The platform releases a value of the class.
+    private foreign(headers: Headers, type: TypeId): boolean {
+        const header = headers.at(headers.types().nominalOwner(type));
+        return is<ClassHeader>(header) && header.rule !== null && header.rule.category.same(categoryOwner);
+    }
+
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
@@ -293,6 +301,11 @@ export class Layouts {
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
+        // Nobody knows which loans the platform reads there.
+        if (this.foreign(headers, type)) {
+            this.releases.mark(type);
+            this.reads.mark(type);
+        }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
             if (headers.resolveComponent(type, id, site, reports) === null) return false;
@@ -348,7 +361,11 @@ export class Layouts {
             const owner = types.nominalOwner(type);
             const name = this.bindings.nameNode(owner);
             const text = spelling(this.bindings.syntax(), name);
-            rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.external(owner)));
+            const members = requirements(this.bindings, owner);
+            let functions = new IdList<Requirement>();
+            for (let slot: uint32 = 0; slot < members.count(); slot += 1) functions.append(rows.requirements.add(new Requirement(this.external(members.at(slot)))));
+            const run = rows.pool.run(functions);
+            rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.external(owner), run));
         }
         if (kind.same(kindRecord)) {
             this.publishRecord(headers, type, rows);

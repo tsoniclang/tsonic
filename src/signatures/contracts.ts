@@ -1,7 +1,8 @@
-import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { TypeApplication, TypeSequence, UnionType } from "../syntax/type-syntax.js";
-import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
+import { is, move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { TypeSequence, UnionType } from "../syntax/type-syntax.js";
+import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
+import { boundAt, boundCount, entriesOf, requiredCount, writtenCount } from "../names/arguments.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
@@ -12,7 +13,7 @@ import { issueBIND01, issueKIND01, issueSIG03, issueSIG04 } from "../diagnostics
 import { kindInterface, kindNominal, kindRecord, kindVariable } from "../types/domains.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
-import { type DeclarationId } from "../names/declaration.js";
+import { beside, type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -91,7 +92,7 @@ function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation,
     const declaration = types.variable(receiver).declaration;
     const parent = bindings.parent(declaration);
     const declaring = bindings.syntax().production(bindings.definition(declaration));
-    if (parent === null || (is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))) return null;
+    if (parent === null || beside(declaring)) return null;
     return formation.annotations.get(bindings.definition(parent));
 }
 
@@ -192,10 +193,11 @@ export class Contracts {
         const declared = syntax.span(bindings.nameNode(typeSource(role).owner));
         const site = syntax.span(claim);
         const arity = typeParameterCount(syntax, typeSource(role).site);
-        const count: uint32 = is<TypeApplication>(syntax.production(claim)) ? syntax.childCount(claim) - 1 : 0;
+        const count = writtenCount(syntax, claim);
+        const least = requiredCount(syntax, typeSource(role).site);
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
-        if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
+        if (count > arity || count < least) return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));
         const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
@@ -235,16 +237,17 @@ export class Contracts {
     }
 
     // The shape of a type parameter: the fields of all record types in its bound.
-    private shape(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>, binder: NodeId, reports: mut<Reports>): boolean {
+    private shape(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const variable = formation.annotations.get(binder);
-        if (variable === null) throw new Error("Missing parameter declaration");
+        const variable = written.receiver;
+        const binder = written.site;
         const self = selfOf(bindings, types, formation, variable);
         const numbers = types.numbers(variable) !== null;
         let fields = new RecordFields();
         let first: NodeId | null = null;
-        for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
-            const bound = syntax.child(binder, slot);
+        for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
+            const bound = boundAt(syntax, binder, slot);
             if (!writtenAsType(bindings, bound)) continue;
             const type = formation.boundType(bindings, types, bound, self, reports);
             if (reports.stopped()) return false;
@@ -268,6 +271,19 @@ export class Contracts {
         return true;
     }
 
+    // The shape and the claims of a type parameter, or of an entry of `typefn<[A, B]>`.
+    private bounded(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const binder = written.site;
+        if (!this.shape(bindings, types, formation, written, reports)) return false;
+        for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
+            const claim = new WrittenClaim(written.receiver, boundAt(syntax, binder, slot));
+            if (!this.record(bindings, types, formation, claim, reports)) return false;
+        }
+        return true;
+    }
+
     collect(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -278,9 +294,14 @@ export class Contracts {
                 const binder = syntax.child(parameters, position);
                 const variable = formation.annotations.get(binder);
                 if (variable === null) throw new Error("Missing parameter declaration");
-                if (!this.shape(bindings, types, formation, binder, reports)) return false;
-                for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
-                    if (!this.record(bindings, types, formation, new WrittenClaim(variable, syntax.child(binder, slot)), reports)) return false;
+                if (!this.bounded(bindings, types, formation, new WrittenClaim(variable, binder), reports)) return false;
+                const list = entriesOf(syntax, binder);
+                const owner = types.variable(variable).declaration;
+                if (list === null || !types.bounds.hasEntries(owner, position)) continue;
+                for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+                    const entry = types.bounds.entry(owner, position, slot);
+                    const hidden = types.parameter(owner, entry);
+                    if (!this.bounded(bindings, types, formation, new WrittenClaim(hidden, syntax.child(list, slot)), reports)) return false;
                 }
             }
         }
@@ -309,6 +330,23 @@ class Asked {
     }
 }
 
+// An interface with the arguments that a type has for it, each once, and the claims that say so.
+export class Offered {
+    types: TypeList;
+    sites: IdList<Node>;
+
+    constructor() {
+        this.types = new IdList<TypeRow>();
+        this.sites = new IdList<Node>();
+    }
+
+    add(this: mut<Offered>, type: TypeId, site: NodeId): void {
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) if (this.types.at(i).same(type)) return;
+        this.types.append(type);
+        this.sites.append(site);
+    }
+}
+
 // One conformance question, charged at the site that asked it.
 export class ClaimSearch {
     private types: mut<Types, types>;
@@ -327,7 +365,7 @@ export class ClaimSearch {
     }
 
     find(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, required: Contract,
-        enclosing: Environment | null, context: Environment): NodeId | null {
+        enclosing: Environment | null, context: Environment | null): NodeId | null {
         let types: mut<Types> = this.types;
         let substitutions: mut<Substitutions> = this.substitutions;
         let reports: mut<Reports> = this.reports;
@@ -340,7 +378,7 @@ export class ClaimSearch {
             const term = types.substitutionArgument(expected, slot);
             const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
             if (outer === null) return null;
-            const argument = substitutions.project(types, context, outer, reports, site);
+            const argument = context === null ? outer : substitutions.project(types, context, outer, reports, site);
             if (argument === null) return null;
             wanted.append(argument);
         }
@@ -375,6 +413,42 @@ export class ClaimSearch {
             if (this.reports.stopped()) return null;
         }
         return null;
+    }
+
+    // What the type says about an interface.
+    offered(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId): Offered {
+        let found = new Offered();
+        const group = this.claims.groupIndex(receiver);
+        if (group === null) {
+            const claim = this.claims.providedFor(this.types, actual);
+            if (claim === null || !claim.contract.environment.owner.same(owner)) return move(found);
+            const context = this.context(actual, claim.source);
+            if (context !== null) this.offer(found, actual, claim.contract, context);
+            return move(found);
+        }
+        const count = this.claims.group(group).count();
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (!this.reports.admitWork(chargeConformance, 1, this.site)) return move(found);
+            const claim = this.claims.inGroup(this.claims.group(group), index);
+            if (claim.environment.owner.same(owner)) this.offer(found, actual, claim, null);
+        }
+        return move(found);
+    }
+
+    private offer(this: mut<ClaimSearch>, found: mut<Offered>, actual: TypeId, claim: Contract, context: Environment | null): void {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        let items = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < claim.environment.count; slot += 1) {
+            const written = types.substitutionArgument(claim.environment, slot);
+            const type = types.kind(actual).same(kindNominal) ? substitutions.member(types, actual, written, reports, site)
+                : context === null ? written : substitutions.project(types, context, written, reports, site);
+            if (type === null) return;
+            items.append(type);
+        }
+        found.add(types.nominal(claim.environment.owner, items, kindInterface), claim.site);
     }
 
     // The arguments of a type of the language for the type parameters of the function that stands for it.

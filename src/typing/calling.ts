@@ -14,13 +14,14 @@ import type { NodeId } from "../syntax/node.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Kind, kindNever, kindVoid } from "../types/domains.js";
 import { builtLock } from "../types/operations.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { madeForm } from "./computed.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
@@ -42,10 +43,11 @@ import { inRecord, instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
 import { argumentAt, hasPayload, ResourceMember, ResourceUse } from "./resources.js";
-import { writtenNumber } from "./literals.js";
+import { LiteralInput, writtenNumber } from "./literals.js";
 import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
 import { quoting } from "./quoting.js";
+import { elementNode, sourceElement, spreadAt, spreadIn, SpreadList, spreads } from "./spread.js";
 import { Stack } from "./stack.js";
 
 const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
@@ -148,9 +150,9 @@ export class Calls {
             const selected = invocation.named(context, binding, name, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
-            const id = member(context, binding.owner, name, null, reports);
-            if (id === null) doubt(context, rows);
-            const selected = id === null ? null : invocation.chosen(context, id, null, null, reports);
+            const family = member(context, binding.owner, name, null, reports);
+            if (family === null) doubt(context, rows);
+            const selected = family === null ? null : invocation.chosen(context, family, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else {
             this.stack.base = root;
@@ -165,7 +167,8 @@ export class Calls {
         const callee = invocation.callee(context.bindings.syntax());
         const made = making ? madeForm(context, invocation, callee, reports) : null;
         const syntax = context.bindings.syntax();
-        if (making ? made === null : !invocation.arity(syntax, callee, 1, reports)) {
+        const spread = made !== null && invocation.refusesSpread(syntax, null, reports);
+        if (spread || (making ? made === null : !invocation.arity(syntax, callee, 1, reports))) {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
@@ -239,24 +242,26 @@ export class Calls {
         const node = request.node;
         const count = data.elements.count;
         const array = wanted(context.headers.types(), request.expected);
+        const several = spreads(syntax, node, data);
         if (array !== null) {
-            this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
+            const list = several ? spreadIn(context, node, array, reports) : null;
+            if (several) this.elements(context, rows, listed, list, null);
+            else this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
             return;
         }
         const lent = lentElement(context.headers.types(), request.expected);
         if (lent !== null) {
-            const target = measured(context, lent, count);
-            this.elements(context, rows, listed, target, null);
+            this.formed(context, rows, listed, lent, null);
             return;
         }
         let domain: NumericDomain | null = null;
         for (let i: uint32 = 0; i < count; i += 1) {
             const element = syntax.child(node, data.elements.first + i);
-            const number = this.stack.peers.inspect(syntax, element, reports);
+            const number = spreadAt(syntax, element) ? null : this.stack.peers.inspect(syntax, element, reports);
             if (reports.stopped()) return;
             if (number === null) {
                 this.stack.push(new FirstElement(listed, i));
-                this.stack.push(request.child(element, null));
+                this.stack.push(request.child(elementNode(syntax, element), null));
                 return;
             }
             if (domain === null || number.same(domainFloat64)) domain = number;
@@ -276,8 +281,26 @@ export class Calls {
         const value: TypedExpression = rows.expressions.at(id);
         const nothing = context.headers.types().kind(value.type).same(kindVoid);
         if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
-        const collection = nothing || is<Faulty>(value.meaning) ? null : measured(context, value.type, first.array.data.elements.count);
-        this.elements(context, rows, first.array, collection, new Known(id, first.position));
+        const node = first.array.request.node;
+        const data = first.array.data;
+        const syntax = context.bindings.syntax();
+        const source = spreadAt(syntax, syntax.child(node, data.elements.first + first.position));
+        const element = nothing || is<Faulty>(value.meaning) ? null : source ? sourceElement(context, value, reports) : value.type;
+        const known = new Known(id, first.position);
+        if (element === null) this.elements(context, rows, first.array, null, known);
+        else this.formed(context, rows, first.array, element, known);
+    }
+
+    // The elements have this type, and the place asks for nothing more.
+    private formed(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed, element: TypeId, known: Known | null): void {
+        const data = listed.data;
+        const several = spreads(context.bindings.syntax(), listed.request.node, data);
+        const list = several ? SpreadList.of(context, element) : null;
+        if (list !== null) this.elements(context, rows, listed, list, known);
+        else {
+            const target = measured(context, element, data.elements.count);
+            this.elements(context, rows, listed, target, known);
+        }
     }
 
     // Types the elements that do not wait. Their values stay on the stack, in the order of the source.
@@ -289,7 +312,8 @@ export class Calls {
             const value: TypedExpression = rows.expressions.at(id);
             const nothing = !is<Faulty>(value.meaning) && context.headers.types().kind(value.type).same(kindVoid);
             if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
-            const given = nothing ? faulty(context, rows, value.node) : id;
+            const missing = nothing || (array.source(last) && sourceElement(context, value, reports) === null);
+            const given = missing ? faulty(context, rows, value.node) : id;
             array.give(context, rows, last, given);
             this.stack.results.append(given);
         }
@@ -316,7 +340,7 @@ export class Calls {
         this.stack.push(new Settle());
         for (let i: uint32 = 0; i < found.solution.arrayCount(); i += 1) {
             const position = found.solution.placeOf(i);
-            const place = found.call.input(context, position).type;
+            const place = apply.invocation.place(context, found.call, position).type;
             this.stack.push(new Request(apply.invocation.argument(context.bindings, position), place, apply.invocation.checked, false));
         }
         appendRow(this.solving, move(found));
@@ -330,7 +354,7 @@ export class Calls {
     }
 
     private elements(this: mut<Calls>, context: Context, rows: mut<TypedRows>, listed: Listed,
-        target: Collection | null, known: Known | null): void {
+        target: Collection | SpreadList | null, known: Known | null): void {
         const request = listed.request;
         const data = listed.data;
         const node = request.node;
@@ -341,11 +365,15 @@ export class Calls {
         const invocation = new Invocation(node, node, data.elements, request.checked, null);
         const prior = this.stack.checks;
         this.stack.push(new Apply(invocation, target, prior));
+        const lent = is<SpreadList>(target) ? target.lent : null;
+        const inside = is<SpreadList>(target) ? target.input.type : target.input.type;
         for (let i = data.elements.count; i > 0; i -= 1) {
             if (known !== null && known.position === i - 1) this.stack.push(new Ready(known.id));
             else {
-                const element = invocation.argument(context.bindings, i - 1);
-                this.stack.push(request.child(element, target.input.type));
+                const syntax = context.bindings.syntax();
+                const written = syntax.child(node, data.elements.first + i - 1);
+                const type = lent !== null && spreadAt(syntax, written) ? lent : inside;
+                this.stack.push(request.child(elementNode(syntax, written), type));
             }
         }
     }
@@ -395,15 +423,15 @@ export class Calls {
             this.stored(context, rows, task, common, reports);
             return;
         }
-        const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
-        if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
+        const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
+        if (inside || (family !== null && is<FieldHeader>(context.headers.at(family.first)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
             this.stored(context, rows, task, place, reports);
             return;
         }
-        if (id === null) doubt(context, rows);
-        const target = id === null ? null : task.invocation.chosen(context, id, supplied, null, reports);
+        if (family === null) doubt(context, rows);
+        const target = family === null ? null : task.invocation.chosen(context, family, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }
 
@@ -439,8 +467,10 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, call.node));
             return;
         }
-        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
-        if (wrong) {
+        const builtIn = target !== null && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
+        const spread = builtIn && invocation.refusesSpread(context.bindings.syntax(), null, reports);
+        const wrong = spread || (builtIn && invocation.acknowledged());
+        if (wrong && !spread) {
             const syntax = context.bindings.syntax();
             reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
         }
@@ -457,14 +487,13 @@ export class Calls {
                 const waits = waiting(context, target, invocation, position);
                 if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, invocation.checked, false), null));
                 if (waits !== null) continue;
-                const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
+                const pattern = is<PartialCall>(target) ? invocation.place(context, target, position).type : null;
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.stack.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
-                    : is<DeclaredCall>(target) ? target.input(context, position)
-                    : is<OpenCall>(target) ? target.input(context, position) : target.input(context, position);
+                    : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
             else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked,false));

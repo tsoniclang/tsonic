@@ -7,7 +7,8 @@ import type { NameId } from "./node.js";
 import { Arrow, type Expression } from "./expression.js";
 import { type Statement } from "./statement.js";
 import { type TypeSyntax } from "./type-syntax.js";
-import { type Declaration, Routine } from "./declaration.js";
+import { Contract, type Declaration, Routine } from "./declaration.js";
+import { contractExternalClass } from "./declaration-roles.js";
 import type { FunctionModifier } from "./modifier.js";
 
 export class Identifier implements ImplicitlyCopyable {
@@ -40,6 +41,9 @@ export class Module implements ImplicitlyCopyable {
 
 export type Production = Module | Identifier | TextLiteral | PatternText | ModulePath | Literal | Modifier | LoopExit | CaseLabel
     | Primitive | StaticAtom | Expression | Statement | Destructured | TypeSyntax | Declaration;
+
+// A class whose operations have no body. The platform makes its values.
+export function externalClass(data: Production): boolean { return is<Contract>(data) && data.role.same(contractExternalClass); }
 
 // What stands before a function, a method or an arrow. Null for an ordinary one and for anything else.
 export function suspensionOf(data: Production): FunctionModifier | null {

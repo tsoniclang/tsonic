@@ -1,5 +1,6 @@
 import { PairIndex } from "../base/pair-index.js";
 import { Id } from "../base/id.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { releaseQuiet } from "../signatures/releases.js";
@@ -7,11 +8,12 @@ import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
+import { fail } from "./exits.js";
 import type { Local } from "./locals.js";
-import { ArrayValue, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
+import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
     Present, Required, ResourceCall, Shown, Transfer, type TypedExpression, ValueCall, View } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
-import { Declaration, Sequence, Unpacking, UnpackingList, type Action } from "./statements.js";
+import { Declaration, Evaluation, installed, Sequence, Unpacking, UnpackingList, type Action, type StatementId, type TypedStatement } from "./statements.js";
 
 // Whether the release of a value of this type can fail. Verify knows the cleanup methods and is more exact.
 export function uncertain(context: mut<Context>, type: TypeId): boolean {
@@ -38,7 +40,7 @@ function makes(context: Context, rows: TypedRows, value: TypedExpression): boole
     if (is<DirectCall | ValueCall>(form)) return rights(context, rows, value).content.owned();
     if (is<ResourceCall>(form)) return !form.operation.effect.lends;
     if (is<Transfer>(form)) return form.moving;
-    return is<ArrayValue | RecordValue | ArrowValue | DefaultObject | Awaiting>(form);
+    return is<ArrayValue | ListValue | RecordValue | ArrowValue | DefaultObject | Awaiting>(form);
 }
 
 function takes(rows: TypedRows, first: uint32, position: uint32, taken: mut<PairIndex>): void {
@@ -63,11 +65,16 @@ function consume(types: Types, rows: TypedRows, meaning: Meaning, taken: mut<Pai
         }
     } else if (is<ArrayValue>(meaning) && !meaning.fill) {
         for (let position: uint32 = 0; position < meaning.count; position += 1) takes(rows, meaning.first, position, taken);
-    } else if (is<RecordValue>(meaning)) {
+    } else if (is<ListValue>(meaning)) {
+        for (let position: uint32 = 0; position < meaning.count; position += 1) takes(rows, meaning.first, position, taken);
+    } else if (is<ListSource>(meaning)) taken.insert(meaning.list.position, 0, 0);
+    else if (is<RecordValue>(meaning)) {
         for (let position: uint32 = 0; position < meaning.count; position += 1) {
             const part = rows.part(meaning, position);
             taken.insert(part.value.position, 0, 0);
         }
+    } else if (is<RecordSource>(meaning)) {
+        if (!meaning.lent) taken.insert(meaning.value.position, 0, 0);
     } else if (is<Awaiting>(meaning)) taken.insert(meaning.task.position, 0, 0);
 }
 
@@ -95,6 +102,7 @@ export function leaves(context: mut<Context>, rows: TypedRows, first: uint32, ro
             end = form.first;
             continue;
         }
+        if (is<RecordSource>(form) && form.leaves) return true;
         if (taken.lookup(end, 0) !== null) pass(form, taken);
         else if (makes(context, rows, value) && releases(context, rows, id)) return true;
         consume(context.headers.types(), rows, form, taken);
@@ -130,4 +138,34 @@ export function holds(context: mut<Context>, rows: TypedRows, action: Action): b
     if (!local.content.owned()) return false;
     const initializer = action.initializer;
     return initializer !== null && !local.mutable ? releases(context, rows, initializer) : uncertain(context, local.type);
+}
+
+// What the statement releases at its end, and what it leaves to its scope.
+export function release(context: mut<Context>, rows: mut<TypedRows>, id: StatementId, first: uint32, reports: mut<Reports>): void {
+    const row: TypedStatement = rows.statements.at(id);
+    const action = row.action;
+    const root = installed(action);
+    if (is<Sequence>(action) && holds(context, rows, action)) {
+        rows.hold(id);
+        context.exits.hold();
+    }
+    if (root === null) return;
+    const taken = is<Evaluation>(action) ? null : root;
+    const temporary = leaves(context, rows, first, taken);
+    if (temporary) rows.leak(id);
+    if (temporary || rows.renews(id)) {
+        const site = context.bindings.syntax().span(row.node);
+        fail(context, site, reports);
+    }
+    if (!holds(context, rows, action)) return;
+    rows.hold(id);
+    context.exits.hold();
+}
+
+// The value of this expression goes on, but its temporaries end here.
+export function ended(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, first: uint32, reports: mut<Reports>): void {
+    if (!leaves(context, rows, first, id)) return;
+    rows.fail(id);
+    const site = context.bindings.syntax().span(rows.expressions.at(id).node);
+    fail(context, site, reports);
 }

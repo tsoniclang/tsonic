@@ -6,21 +6,49 @@ import { type Facts, sameFact } from "./facts.js";
 import { type Merge, Paths } from "./paths.js";
 
 // How control leaves a statement.
-class Route implements ImplicitlyCopyable {
+class Exit implements ImplicitlyCopyable {
     private readonly label: string;
 
     constructor(label: string) { this.label = label; }
-    same(other: Route): boolean { return this.label === other.label; }
+    same(other: Exit): boolean { return this.label === other.label; }
+}
+
+const exitNext = new Exit("next");
+const exitBreak = new Exit("break");
+const exitContinue = new Exit("continue");
+const exitReturn = new Exit("return");
+const exitError = new Exit("error");
+const exitClosed = new Exit("closed");
+
+class Route implements ImplicitlyCopyable {
+    private readonly exit: Exit;
+    // How many loops it passes before the one that takes it.
+    private readonly loops: uint32;
+
+    constructor(exit: Exit, loops: uint32) {
+        this.exit = exit;
+        this.loops = loops;
+    }
+
+    same(other: Route): boolean { return this.exit.same(other.exit) && this.loops === other.loops; }
+
+    // Whether it ends or repeats a loop.
+    jumps(): boolean { return this.exit.same(exitBreak) || this.exit.same(exitContinue); }
+
+    // The same way behind the next loop. Null if that is the loop.
+    beyond(): Route | null { return this.loops === 0 ? null : new Route(this.exit, this.loops - 1); }
+
+    past(loops: uint32): Route { return new Route(this.exit, loops); }
 }
 
 export type { Route };
 
-const routeNext = new Route("next");
-export const routeBreak = new Route("break");
-export const routeContinue = new Route("continue");
-export const routeReturn = new Route("return");
-export const routeError = new Route("error");
-export const routeClosed = new Route("closed");
+const routeNext = new Route(exitNext, 0);
+export const routeBreak = new Route(exitBreak, 0);
+export const routeContinue = new Route(exitContinue, 0);
+export const routeReturn = new Route(exitReturn, 0);
+export const routeError = new Route(exitError, 0);
+export const routeClosed = new Route(exitClosed, 0);
 
 export interface Passage<K, V> {
     // The work for one more path.
@@ -201,6 +229,7 @@ export class Routes<K, V> {
     private send<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, end: uint32, facts: Facts<K, V>,
         rule: mut<R>): void {
         const quiet = route.same(routeError) || route.same(routeClosed);
+        let way = route;
         for (let at = end; at > this.floor; at -= 1) {
             if (this.holding(at - 1)) {
                 if (!quiet) this.send<R>(routeError, at - 1, facts, rule);
@@ -209,9 +238,13 @@ export class Routes<K, V> {
             let frame: mut<Frame<K, V>> = editRow(this.frames, at - 1);
             if (is<ScopeRoutes>(frame)) continue;
             if (is<LoopRoutes<K, V>>(frame)) {
-                const breaking = route.same(routeBreak);
-                if (!breaking && !route.same(routeContinue)) continue;
-                if (breaking) gather<K, V, R>(frame.breaks, facts, rule);
+                if (!way.jumps()) continue;
+                const further = way.beyond();
+                if (further !== null) {
+                    way = further;
+                    continue;
+                }
+                if (way.same(routeBreak)) gather<K, V, R>(frame.breaks, facts, rule);
                 else gather<K, V, R>(frame.continues, facts, rule);
                 return;
             }
@@ -220,7 +253,7 @@ export class Routes<K, V> {
                 return;
             }
             if (frame.waits) {
-                frame.collect<R>(route, facts, rule);
+                frame.collect<R>(way, facts, rule);
                 return;
             }
         }

@@ -4,10 +4,10 @@ import { Id } from "../base/id.js";
 import { Slot } from "../core/slot.js";
 import type { Block } from "../core/block.js";
 import type { Taken } from "../core/place.js";
-import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
-import { lengthVaries, hasEntries } from "../types/domains.js";
-import { type PassingMode, type TypeId } from "../types/type-rows.js";
+import { kindAbsence, lengthVaries, hasEntries } from "../types/domains.js";
+import { type PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
 import { Snapshot } from "./arrays.js";
@@ -18,6 +18,7 @@ import { deliver, explicit, viewed } from "./transfers.js";
 import { Fork } from "./conditions.js";
 import type { Frame } from "./frame.js";
 import { widen } from "./unions.js";
+import { stored } from "./values.js";
 
 export class Visit implements ImplicitlyCopyable {
     readonly id: ExpressionId;
@@ -26,6 +27,17 @@ export class Visit implements ImplicitlyCopyable {
     constructor(id: ExpressionId, mode: PassingMode | null) {
         this.id = id;
         this.mode = mode;
+    }
+}
+
+// The next part of a list goes into it. Without a position the list begins with the elements that are there.
+export class Fill implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly position: uint32 | null;
+
+    constructor(id: ExpressionId, position: uint32 | null) {
+        this.id = id;
+        this.position = position;
     }
 }
 
@@ -116,6 +128,26 @@ export class ConvertInput implements ImplicitlyCopyable {
     }
 }
 
+// The input is a copy. The call gets a loan of it.
+export class CopiedInput implements ImplicitlyCopyable {
+    readonly input: ExpressionId;
+    readonly to: TypeId;
+
+    constructor(input: ExpressionId, to: TypeId) {
+        this.input = input;
+        this.to = to;
+    }
+
+    finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
+        const source = rows.expressions.at(this.input);
+        const converted = widen(frame, source, source.type, this.to, value);
+        if (converted === null || is<Id<Slot>>(converted) || !frame.targets.kind(source.type).same(kindAbsence)) {
+            return deliver(frame, source.node, converted, readPassing);
+        }
+        return stored(frame, source.node, source.type, converted);
+    }
+}
+
 export class IndexInput implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly element: Element;
@@ -171,4 +203,4 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
     }
 }
 
-export type Task = IndexInput | Snapshot | ConvertInput | Visit | Finish | Arm | Project | Selection | Computed;
+export type Task = IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Fill | Finish | Arm | Project | Selection | Computed;

@@ -1,0 +1,128 @@
+{
+  "rules": [
+    {
+      "rule": "A function without such an input comes first. Between two with it only the written arguments are compared.",
+      "cases": [
+        {
+          "name": "other-first",
+          "source": [
+            "function f(a: int32 | null): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(5) * 10 + f(5, 6); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "other-with-a-claim-first",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class One implements Source<int32> { constructor() {} next(): int32 { return 1; } }",
+            "function outer<T>(s: Source<T>, f: () => int32): int32 { return f(); }",
+            "function inner<T>(s: Source<T>): int32 { return 1; }",
+            "function inner(...s: Slice<One>): int32 { return 2; }",
+            "export function run(): int32 { return outer(new One(), () => inner(new One())); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "form-of-the-array",
+          "source": [
+            "function f(...v: int32[2]): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(1, 2); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "f(1, 2)", "start": 138, "end": 145, "related": [{ "at": "f", "start": 57, "end": 58 }] }]
+        },
+        {
+          "name": "size-decides",
+          "source": [
+            "function f(...v: int32[2]): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(1, 2, 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "nothing-written",
+          "source": [
+            "function f(...v: Slice<int32>): int32 { return 1; }",
+            "function f(...v: Slice<string>): int32 { return 2; }",
+            "export function run(): int32 { return f(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "f()", "start": 143, "end": 146, "related": [{ "at": "f", "start": 61, "end": 62 }] }]
+        },
+        {
+          "name": "elements-decide",
+          "source": [
+            "function f(...v: Slice<int32>): int32 { return 1; }",
+            "function f(...v: Slice<string>): int32 { return 2; }",
+            "export function run(): int32 { return f(1) * 10 + f(\"a\", \"b\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "an-array-with-dots-decides",
+          "source": [
+            "function f(...v: int32[2]): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { const a: int32[2] = [1, 2]; const l: int32[] = [1]; return f(...a) * 10 + f(...l); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "dots-skip-the-others",
+          "source": [
+            "function f(v: Slice<int32>, n: int32): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { const l: int32[] = [1]; return f(...l); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "finding-of-the-first-family",
+          "source": [
+            "function f(a: int32): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(\"a\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 134, "end": 137, "related": [{ "at": "a: int32", "start": 11, "end": 19 }] }]
+        },
+        {
+          "name": "finding-of-the-second-family",
+          "source": [
+            "function f(a: int32): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(1, \"a\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 137, "end": 140, "related": [{ "at": "...v: Slice<int32>", "start": 53, "end": 71 }] }]
+        },
+        {
+          "name": "more-before-is-no-reason",
+          "source": [
+            "function f(a: int32, ...v: Slice<int32>): int32 { return 1; }",
+            "function f(...v: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return f(1, 2); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "f(1, 2)", "start": 152, "end": 159, "related": [{ "at": "f", "start": 71, "end": 72 }] }]
+        }
+      ]
+    }
+  ]
+}

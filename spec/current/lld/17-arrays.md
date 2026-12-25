@@ -68,6 +68,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | `a.count` | the number of elements, a `uint32`. A slice has it too. |
 | `a.add(value)` | `add(this: mut<T[]>, value: owned<T>): void` |
 | `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
+| `a.insert(i, value)` | `insert(this: mut<T[]>, index: uint32, value: owned<T>): void`. The element gets the position `i`, and the later ones move up. `i` can be the count, and a greater one fails like `a[i]`. Then the value is released, and nothing has moved. |
 | `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
 | `a.clear()` | `clear(this: mut<T[]>): void`. The block stays, so that the list can be filled again without a new one. |
 | `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Room for `n` elements in all, in one allocation. |
@@ -87,7 +88,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | --- | --- | --- | --- |
 | JavaScript | an array | an array | the array with start and count |
 | .NET | a value with 3 elements in place | an `int[]` and a count, in place at the owner | `Span<int>`, `ReadOnlySpan<int>` |
-| Mojo | `InlineArray` | `List` | `Span` |
+| Mojo | `Array` | `List` | `Span` |
 | Rust | `[i32; 3]` | `Vec<i32>` | `&[i32]`, `&mut [i32]` |
 
 - The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
@@ -145,6 +146,9 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 | `builtCount` | loan of a list or a slice | `uint32` | the number of elements |
 | `builtAdd` | loan for change, value | | puts the value behind the last element |
 | `builtPop` | loan for change | element or `null` | takes the last element out |
+| `builtInsert` | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. It cannot fail: in front of it lowering writes `Call count`, an `Arithmetic` that adds one, and a `Bound` for the position. All inputs have their values then, and the operation has taken none, so the exits of the `Bound` release the value like every other temporary. |
+| `builtAppend` | loan for change, `uint32`, loan for reading of a `Slice<T>` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The number says how many places will be needed after that, so that one block is enough. |
+| `builtAppendOwned` | loan for change, `uint32`, `T[]` or `T[N]` to take | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
 | `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |
 | `builtExchange` | loan for change of an array, a list or a slice; `uint32`; `uint32` | | the two elements change places. Fails with Bounds. |
 | `builtReplaceValue` | loan for change of any place, value | what was there | no operation of a list: it replaces the whole of what its first input refers to. `BuiltIn.replaces()` says so, and it is the only one. A target needs no storage for this loan. It reads the place, writes the whole place and gives back what it has read. |
@@ -210,3 +214,47 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 | verify/splits | the loans of the two halves, and the part of the source in which they lie | loans in general, and what overlaps, which is in `flow/regions` |
 
 **Proof:** for an array, a list and a slice: both halves changed in turn while both live, the source refused meanwhile, 0 and the count as the position, one that is too large, and a half that is split again. Also a source without elements, an index that throws, one that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.
+
+## 10. An input for the remaining arguments
+
+```ts
+function sum(...values: Slice<int32>): int32 {
+    let total = 0;
+    for (const value of values) total += value;
+    return total;
+}
+
+sum(1, 2, 3);        // sum([1, 2, 3])
+sum();               // sum([])
+sum(...list);        // the array itself, without a copy
+```
+
+- It is the last input of a function, a method or a constructor. No comma follows it, and it has no `?` and no value of its own (SYN03). All inputs before it are given. Its type is `Slice<T>`, `T[]` or `T[N]` to read, or `owned<T[]>` or `owned<T[N]>` to take (SIG01 for another one, `mut` included). Prefer `Slice<T>`: it and `T[N]` need no list, and `T[]` makes one for each call.
+- The call means the call with an array literal of these arguments at this place. What holds for the literal holds here: moves, order, the release of the first ones if a later one fails, the duty to finish, and cost. Each argument is compared with the type of the elements, like any other argument with its input. So one that does not fit is CALL03 at it, and `T` comes from all of them as in `pair<T>(a: T, b: T)`. The array ends with the call, so a loan of it cannot leave the call (LOAN01). Without arguments it is `[]`: `N` is 0, and `T` comes from another argument or is CALL06.
+- `...list` in a call gives an array that exists. It is the last argument of the call (SYN03) and the only one for this input. `sum(1, ...list)` is CALL03 at `...list`, and so is `...list` for a function without such an input. It is an ordinary argument with the access, the copy, the move and the findings of one. A fixed array does not become a list by it. A function that is a value, a member of the language and `new Error` have no such input, so `...` is CALL03 there too.
+- `sum([1, 2, 3])` has one argument, an array. This is CALL03 for `Slice<int32>`. The finding proposes `...` if the array would fit then.
+- As a value the function takes an array: `const f: (values: Slice<int32>) => int32 = sum;`. A function type has no such input.
+- A method that implements another one has such an input exactly if the interface has it (IMPL02).
+- Two functions that differ only in this are the same declaration twice (BIND01). In a call the functions without it are asked first ([part 5](05-generics.md#the-order-of-the-choices)). Between two with it only the arguments that are written are compared, one by one. The form of the array does not count, although the call means one with a literal. So `f(1, 2)` is CALL04 between `int32[2]` and `Slice<int32>`, and `f()` is CALL04 between `Slice<int32>` and `Slice<string>`. The array of `...list` is compared like every other argument: of these two a list fits only `Slice<int32>`, and for a value of the type `int32[2]` this type is better.
+- An arrow, a function type and an operator have no such input (SYN03). A requirement of an interface and a declaration without a body can have one: a `declare function` and the methods, static functions and constructors of a `declare class`. The library gets one argument for it in the core program, the array. How that is a call of the platform, with one array or with each element, belongs to the link of the target.
+
+**The frontend.** The parser gives the input the role `RestParameter`, and `...list` is a `Spread` around the argument, which stands only in the arguments of a call. `Invocation.place` in `typing/calls` says what the parameter wants for each argument: from the first remaining one on, an element of the array. So the inference, the grades and the trials of arrows treat every argument in the same way, and an array literal among them waits like any other. With `T[N]` the number of the remaining arguments is an equation for `N`. When all arguments have values, `typing/application` makes the array from them as for a literal and puts it in their place. Its node is the call, and a finding about the whole array is there. Only the declaration has the mark, and typing, conformance and descriptions read it there. Types, headers and core have none: core gets the `ArrayBuild` and the call.
+
+## 11. Elements of another list
+
+    const all = [first, ...names, last];
+    const both = [...move(left), ...move(right)];
+    const copy = [...numbers];
+
+- `...source` stands for the elements of an array `T[N]`, a list or a slice, in their order. It can stand at every position of a literal and more than once. Another source, such as a map, a text or a sequence, is LOOP03, whose text proposes a loop with `add`.
+- **The literal is always a list** `T[]`, whatever the sources are. Where the place asks for a `T[N]` it is BODY02, and CALL06 if a call has to find this `N`. Where it asks for a `Slice<T>`, it is a part of a list that ends with the statement. **Reason:** the length of a fixed array is written or can be counted in the literal, and here it depends on another declaration.
+- **Type.** The type of the elements comes from the place, and otherwise from the elements and the sources together, by the rules of a literal without `...`. Each source has exactly this type of elements: `[...bytes]` is no `int32[]` for a `uint8[]`.
+- **Ownership** is that of [destructuring](20-records-and-patterns.md#7-destructuring). From a new value, such as `move(a)` or the result of a call, the elements move. From a place that exists they are copied if their type is copied implicitly: numbers, texts, records of these. Otherwise it is BODY04, and the text proposes `...move(a)`.
+- **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
+- `[...a]` is the way to copy a list, so there is no `clone`.
+
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The second input of an append is the number of single elements that still come. So a literal that begins with its only source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+
+The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
+
+**Proof:** each kind of source, empty ones, the same source twice, a source that a later element changes, an element that throws after a moved source with a trace of the releases, elements that must not be copied, a literal in a call with an open `T`, a union as the element, 1 000 000 elements, and the number of blocks on each target. For `insert`: position 0, in the middle, at the count and one above it, an owner, an element with a loan.

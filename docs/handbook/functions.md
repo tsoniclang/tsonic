@@ -93,7 +93,7 @@ A parameter can only be read, unless its type says otherwise.
 
 This is the main idea of the language and has [its own chapter](ownership.md).
 
-Every call gives every argument. There are no optional, default or rest parameters. Two functions with the same name can do this job; see [Overloads](overloads.md).
+Every call gives every argument. There are no optional parameters and no defaults. Two functions with the same name can do this job; see [Overloads](overloads.md).
 
 ```ts run [area(3), area(3, 4)] = [9, 9]
 function rectangle(width: int32, height: int32): int32 { return width * height; }
@@ -101,6 +101,34 @@ function rectangle(side: int32): int32 { return rectangle(side, side); }
 
 export function area(side: int32): int32 { return rectangle(side); }
 ```
+
+## Any number of arguments
+
+The last parameter can have `...` before its name. It is an array, and a call writes its elements one by one:
+
+```ts run [none(), some(), all()] = [0, 6, 9]
+function sum(...values: Slice<int32>): int32 {
+    let total = 0;
+    for (const value of values) total += value;
+    return total;
+}
+
+export function none(): int32 { return sum(); }
+export function some(): int32 { return sum(1, 2, 3); }
+
+export function all(): int32 {
+    const list: int32[] = [4, 5];
+    return sum(...list);
+}
+```
+
+`...` in the call gives an array that exists. Nothing is copied. It is then the only argument for this parameter.
+
+- The type is `Slice<T>`, `T[]` or `T[N]`, or `owned<T[]>` or `owned<T[N]>` if the function keeps the values. Prefer `Slice<T>`. A `T[]` makes a list for each call.
+- With `T[N]` the call has to have `N` such arguments, or `N` is a [type parameter](static.md) and the call says it.
+- Functions, methods, static functions and constructors can have it, also [without a body](external.md), and so can the methods of an interface. An arrow function cannot.
+- The array ends with the call, so the function cannot return a part of it to its caller, except of an array that was given with `...`.
+- A function that is stored as a value takes the array itself: `const f: (values: Slice<int32>) => int32 = sum;`.
 
 ## The order of evaluation
 

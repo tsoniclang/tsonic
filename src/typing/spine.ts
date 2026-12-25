@@ -1,6 +1,9 @@
 import { Id } from "../base/id.js";
 import { ungroup } from "../names/resolution.js";
 import { chargeExpression } from "../diagnostics/dimensions.js";
+import { issueNUM01 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -10,16 +13,17 @@ import { ArrayLiteral, RecordLiteral, Arrow, Binary, Call, Conditional, Construc
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import type { NodeId } from "../syntax/node.js";
-import { bits, comparison, shift } from "../syntax/operators.js";
+import { bits, comparison, opPower, shift } from "../syntax/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Subscript } from "./arrays.js";
 import { noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce, Fallback } from "./coalesce.js";
-import { CheckedCall, LiteralInput, operatorSite, OperatorUse } from "./calls.js";
+import { CheckedCall, operatorSite, OperatorUse } from "./calls.js";
 import type { Context, Expectation } from "./context.js";
 import { canFail } from "./errors.js";
 import { fail, go } from "./exits.js";
@@ -29,22 +33,24 @@ import { guardName } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { required } from "./computed.js";
-import { faulty } from "./findings.js";
+import { faulty, term } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Replacing, Require, Settle, Then, Through, Weave,
-    Selector } from "./tasks.js";
-import { SelectField, entryName } from "./members.js";
+    Selector, Sources } from "./tasks.js";
+import { SelectField, entryName, missingShared } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { woven } from "./joining.js";
-import { writtenNumber } from "./literals.js";
+import { LiteralInput, writtenNumber } from "./literals.js";
 import { waitingArrow } from "./waiting.js";
 import { Operands, Request } from "./operands.js";
-import { binaryOperator } from "./operators.js";
+import { binaryOperator, secondType } from "./operators.js";
 import { decisive, recall } from "./static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
+
+const rootOfInteger = "An integer has a uint32 as its exponent. For a float write 2.0 instead of 2.";
 
 class Spine {
     private calls: Calls;
@@ -70,6 +76,10 @@ class Spine {
             this.calls.stack.push(request.child(left, request.expected));
             return;
         }
+        if (operator !== null && operator.same(opPower)) {
+            this.power(context, request, data, reports);
+            return;
+        }
         const shifted = operator !== null && shift(operator);
         const logical = data.operator.same(binaryLogicalAnd) || data.operator.same(binaryLogicalOr);
         const first = this.calls.stack.peers.inspect(syntax, left, reports);
@@ -89,6 +99,42 @@ class Spine {
         const later = shifted ? types.existingPrimitive(kindUInt32) : whole || (reverse ? first : second) !== null ? expected : null;
         this.calls.stack.push(new Pair(request, data, reverse, later));
         this.calls.stack.push(request.child(reverse ? right : left, whole || (reverse ? second : first) !== null ? expected : null));
+    }
+
+    // The left side decides what the exponent is. A bare number there takes the type of a float on the right.
+    private power(this: mut<Spine>, context: Context, request: Request, data: Binary, reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const left = data.left.of(request.node);
+        const right = data.right.of(request.node);
+        const bare = this.calls.stack.peers.inspect(syntax, left, reports);
+        const exponent = reports.stopped() ? null : this.calls.stack.peers.inspect(syntax, right, reports);
+        if (reports.stopped()) return;
+        const reverse = request.expected === null && bare !== null && exponent === null;
+        this.calls.stack.push(new Pair(request, data, reverse, null));
+        const count = context.headers.types().existingPrimitive(kindUInt32);
+        this.calls.stack.push(request.child(reverse ? right : left, reverse ? count : request.expected));
+    }
+
+    // What the other side of `**` is, after one side is there.
+    private exponent(context: Context, task: Pair, first: TypeId): Expectation {
+        const types = context.headers.types();
+        const set = types.numbers(first);
+        if (set === null) return null;
+        if (task.rightFirst) return set.first(false) === null ? null : first;
+        return secondType(types, opPower, first);
+    }
+
+    // `2 ** 0.5` begins with an integer. Whether it was refused.
+    private wholeRoot(context: Context, task: Pair, first: TypeId, reports: mut<Reports>): boolean {
+        const syntax = context.bindings.syntax();
+        const base = writtenNumber(syntax, task.data.left.of(task.request.node));
+        const exponent = writtenNumber(syntax, task.data.right.of(task.request.node));
+        if (base === null || exponent === null || base.floating || !exponent.floating) return false;
+        const wanted = secondType(context.headers.types(), opPower, first);
+        if (wanted.same(first)) return false;
+        const detail = new Advice(issueNUM01.diagnostic, term(context, wanted), "Float", rootOfInteger);
+        reports.report(Finding.advised(detail, syntax.span(exponent.token), syntax.span(base.token)));
+        return true;
     }
 
     // The test and the first arm are there. The other arm is still a request.
@@ -132,7 +178,13 @@ class Spine {
             return;
         }
         let expected = task.second;
-        if (declared !== null) {
+        if (operator !== null && operator.same(opPower)) {
+            if (this.wholeRoot(context, task, type, reports)) {
+                this.calls.stack.results.append(faulty(context, rows, request.node));
+                return;
+            }
+            expected = this.exponent(context, task, type);
+        } else if (declared !== null) {
             expected = this.calls.stack.peers.at(other) === null ? null : fixedInput(context, declared, task.rightFirst ? 0 : 1);
         } else if ((operator === null || !shift(operator)) && context.headers.types().numbers(type) !== null
             && this.calls.stack.peers.at(other) !== null) expected = type;
@@ -188,6 +240,10 @@ class Spine {
         } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
             this.calls.stack.base = ungroup(syntax, receiver);
+            if (missingShared(context, this.calls.stack.base, data.name.of(node), reports)) {
+                this.calls.stack.results.append(faulty(context, rows, node));
+                return;
+            }
             this.calls.stack.push(new SelectField(node, data.name.of(node)));
             this.calls.stack.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {
@@ -326,6 +382,7 @@ class Spine {
             else if (is<FirstElement>(task)) this.calls.alike(context, rows, task, reports);
             else if (is<Elements>(task)) this.calls.gather(context, rows, task, reports);
             else if (is<Apply>(task) && task.open()) this.calls.solve(context, rows, task, reports);
+            else if (is<Sources>(task)) this.records.learn(context, rows, this.calls.stack, task.literal, reports);
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
             else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);

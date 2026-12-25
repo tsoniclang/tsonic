@@ -246,17 +246,22 @@
         {
           "name": "choice-indexing-protects-possible-bases-3",
           "source": "function edit(v:mut<int32[2]>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<int32[2]>,y:mut<int32[2]>):void{take((flag?x:y)[0],x[0]);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "x[0]", "start": 180, "end": 184, "related": [{ "at": "x", "start": 172, "end": 173 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "choice-indexing-protects-possible-bases-3-lent",
+          "source": "function edit(v:mut<int32[2]>):uint32{return 0;}function take(first:int32,next:mut<int32>):borrow<int32,first>{return first;}function run(flag:boolean,x:mut<int32[2]>,y:mut<int32[2]>):void{take((flag?x:y)[0],x[0]);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "x[0]", "start": 208, "end": 212, "related": [{ "at": "x", "start": 200, "end": 201 }] }]
         },
         {
           "name": "choice-indexing-protects-possible-bases-4",
           "source": "function edit(v:mut<int32[2]>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<int32[2]>,y:mut<int32[2]>):void{take((flag?x:y)[edit(x)],y[0]);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "x", "start": 182, "end": 183, "related": [{ "at": "x", "start": 172, "end": 173 }] },
-            { "code": "ACCESS03", "at": "y[0]", "start": 186, "end": 190, "related": [{ "at": "y", "start": 174, "end": 175 }] }
-          ]
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 182, "end": 183, "related": [{ "at": "x", "start": 172, "end": 173 }] }]
+        },
+        {
+          "name": "choice-indexing-protects-possible-bases-4-lent",
+          "source": "function edit(v:mut<int32[2]>):uint32{return 0;}function take(first:int32,next:mut<int32>):borrow<int32,first>{return first;}function run(flag:boolean,x:mut<int32[2]>,y:mut<int32[2]>):void{take((flag?x:y)[edit(x)],y[0]);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 210, "end": 211, "related": [{ "at": "x", "start": 200, "end": 201 }] }, { "code": "ACCESS03", "at": "y[0]", "start": 214, "end": 218, "related": [{ "at": "y", "start": 202, "end": 203 }] }]
         }
       ]
     },

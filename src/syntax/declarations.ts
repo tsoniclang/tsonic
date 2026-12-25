@@ -66,7 +66,7 @@ class Parser {
         const name = events.nextChild(0);
         if (!this.typeHead(events, reports)) return false;
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(0) : null;
-        if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
+        if (types !== null && !typeParameters(this.scanner, events, true, reports)) return false;
         if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, reports, "Assign", "TypeAlias");
         if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias", 0)) return false;
         const terminated = this.scanner.kind().same(tokenSemicolon);
@@ -126,7 +126,7 @@ class Parser {
         const name = events.nextChild(0);
         if (!this.typeHead(events, reports)) return false;
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(0) : null;
-        if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
+        if (types !== null && !typeParameters(this.scanner, events, true, reports)) return false;
         const claims = !contract && keyword(this.scanner, "implements") ? events.nextChild(0) : null;
         if (claims !== null && !this.implementations(events, reports)) return false;
         const head = new ContractHeader(decorator, name, types, claims);
@@ -169,7 +169,7 @@ class Parser {
         }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
-        if (exported && this.scanner.kind().same(tokenLBrace)) {
+        if (exported && (this.scanner.kind().same(tokenLBrace) || this.scanner.kind().same(tokenStar))) {
             return readModuleList(this.scanner, builder, start, types ? moduleTypeExport : moduleExportList, reports);
         }
         if (types) {
