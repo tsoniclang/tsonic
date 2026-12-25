@@ -196,6 +196,45 @@
           "calls": [{"call": "run", "gives": 64}]
         }
       ]
+    },
+    {
+      "rule": "Equality compares offsets in equal texts. Comparing positions in different texts fails even when the offsets agree.",
+      "cases": [
+        {
+          "name": "same-text-at-another-position",
+          "library": true,
+          "source": [
+            "function compare(): boolean {",
+            "    const first = \"abc\".start;",
+            "    const second = \"abc\".find(\"b\");",
+            "    if (second === null) return false;",
+            "    return first === \"abc\".start && first !== second && !(second !== second);",
+            "}",
+            "const result = compare();",
+            "export function run(): boolean { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": true}
+          ]
+        },
+        {
+          "name": "same-offset-in-different-texts",
+          "library": true,
+          "source": [
+            "function compare(): string {",
+            "    try { return \"abc\".start === \"abd\".start ? \"equal\" : \"different\"; }",
+            "    catch (e) { return e.message; }",
+            "}",
+            "const result = compare();",
+            "export function run(): string { return result; }"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "The position belongs to another text"}
+          ]
+        }
+      ]
     }
   ]
 }

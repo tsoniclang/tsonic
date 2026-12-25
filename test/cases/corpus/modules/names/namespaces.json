@@ -332,6 +332,48 @@
           "refused": [{"code": "SYN11", "module": ["app", "tools"], "at": "\\d", "start": 41, "end": 43}]
         }
       ]
+    },
+    {
+      "rule": "A qualified module constant can supply a static argument. A missing name and a class value hidden by a type-only import have different findings.",
+      "cases": [
+        {
+          "name": "qualified-static-argument",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import * as tools from \"./tools\";\nfunction size<N extends comptime<uint32>>(): uint32 { return N; }\nexport function run(): uint32 { return size<tools.count>(); }"},
+            {"instance": "app", "module": "tools", "logical": "tools.ts", "path": "src/tools.ts", "text": "export const count: uint32 = 4;"}
+          ],
+          "roots": [["app", "entry"]],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 4}
+          ]
+        },
+        {
+          "name": "absent-static-argument",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import * as tools from \"./tools\";\nfunction size<N extends comptime<uint32>>(): uint32 { return N; }\nexport function run(): uint32 { return size<tools.missing>(); }"},
+            {"instance": "app", "module": "tools", "logical": "tools.ts", "path": "src/tools.ts", "text": "export const count: uint32 = 4;"}
+          ],
+          "roots": [["app", "entry"]],
+          "refused": [
+            {"code": "LINK03", "at": "tools.missing", "start": 144, "end": 157, "module": ["app", "entry"]}
+          ]
+        },
+        {
+          "name": "class-value-behind-a-type-only-namespace",
+          "library": true,
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import type * as tools from \"./tools\";\nexport function run(): int32 { return tools.Limits.max; }"},
+            {"instance": "app", "module": "tools", "logical": "tools.ts", "path": "src/tools.ts", "text": "export class Limits { static readonly max: int32 = 8; }"}
+          ],
+          "roots": [["app", "entry"]],
+          "refused": [
+            {"code": "LINK06", "at": "Limits", "start": 83, "end": 89, "module": ["app", "entry"], "related": [{"at": "tools", "start": 17, "end": 22, "module": ["app", "entry"]}]}
+          ]
+        }
+      ]
     }
   ]
 }

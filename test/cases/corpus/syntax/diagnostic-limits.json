@@ -417,6 +417,74 @@
           "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}]
         }
       ]
+    },
+    {
+      "rule": "A lexical error can interrupt an operand, a constructor, an arrow with a typed parameter or a generator method.",
+      "cases": [
+        {
+          "name": "after-a-method-star",
+          "library": true,
+          "source": "class Stream { * /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 17, "end": 19}
+          ]
+        },
+        {
+          "name": "after-an-operand",
+          "library": true,
+          "source": "const result = input /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 21, "end": 23}
+          ]
+        },
+        {
+          "name": "constructor-argument-separator",
+          "library": true,
+          "source": "const result = new Map<string, /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 31, "end": 33}
+          ]
+        },
+        {
+          "name": "after-constructor-arguments",
+          "library": true,
+          "source": "const result = new List<int32> /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 31, "end": 33}
+          ]
+        },
+        {
+          "name": "after-a-typed-arrow-input",
+          "library": true,
+          "source": "const read = (n: int32, /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 24, "end": 26}
+          ]
+        },
+        {
+          "name": "after-a-typed-arrow-head",
+          "library": true,
+          "source": "const read = (n: int32) /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 24, "end": 26}
+          ]
+        },
+        {
+          "name": "before-an-arrow-body",
+          "library": true,
+          "source": "const read = (n: int32) => /*",
+          "cuts": ["diagnostics"],
+          "refused": [
+            {"code": "SYN01", "at": "/*", "start": 27, "end": 29}
+          ]
+        }
+      ]
     }
   ]
 }
