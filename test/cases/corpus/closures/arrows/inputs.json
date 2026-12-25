@@ -81,7 +81,7 @@
             "export function run(): void { use(v => { new Box(copy(v)); return move(v); }); }"
           ],
           "library": true,
-          "refused": [{"code": "ORIGIN02", "at": "v => { new Box(copy(v)); return move(v); }", "start": 310, "end": 352,
+          "refused": [{"code": "ORIGIN02", "at": "v => { new Box(copy(v)); return move(v);…", "start": 310, "end": 352,
             "related": [{"at": "v", "start": 310, "end": 311}]}]
         },
         {
