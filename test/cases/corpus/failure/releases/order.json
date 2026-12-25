@@ -231,6 +231,113 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Cleanup visits each owner in order and resumes a suspended release after a nested failure",
+      "cases": [
+        {
+          "name": "a-failing-finalizer-runs-a-second-chain",
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "class Mark {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void {",
+            "        note(this.n);",
+            "        if (this.n === 1) { const pending = fail(); }",
+            "    }",
+            "}",
+            "@reference class Link {",
+            "    next: Link | null; mark: Mark;",
+            "    constructor(n: int32, next: owned<Link | null>) { this.next = move(next); this.mark = new Mark(n); }",
+            "}",
+            "async function fail(): Task<void> {",
+            "    try { await later(); }",
+            "    finally {",
+            "        { const inner = new Link(4, new Link(5, null)); }",
+            "        note(6);",
+            "        throw new Error(\"nested\");",
+            "    }",
+            "}",
+            "export function run(): int32[] {",
+            "    try { const outer = new Link(1, new Link(2, new Link(3, null))); }",
+            "    catch (e) { if (e.message === \"nested\") note(7); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 4, 5, 6, 2, 3, 7] }]
+        },
+        {
+          "name": "a-whole-subtree-before-the-other-child",
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Mark {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void { note(this.n); }",
+            "}",
+            "@reference class Tree {",
+            "    left: Tree | null; right: Tree | null; mark: Mark;",
+            "    constructor(n: int32, left: owned<Tree | null>, right: owned<Tree | null>) {",
+            "        this.left = move(left); this.right = move(right); this.mark = new Mark(n);",
+            "    }",
+            "}",
+            "function pair(n: int32): Tree {",
+            "    return new Tree(n, new Tree(n * 2, null, null), new Tree(n * 2 + 1, null, null));",
+            "}",
+            "export function run(): int32[] {",
+            "    { const root = new Tree(1, pair(2), pair(3)); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 3, 7, 6, 2, 5, 4] }]
+        },
+        {
+          "name": "every-link-ends-once-from-the-outside",
+          "source": [
+            "class Mark {",
+            "    n: int32;",
+            "    expected: Shared<Atomic<int32>>;",
+            "    constructor(n: int32, count: owned<Shared<Atomic<int32>>>) { this.n = n; this.expected = move(count); }",
+            "    @drop end(this: mut<Mark>): void {",
+            "        const want = this.expected.value.load();",
+            "        this.expected.value.store(want === this.n ? want - 1 : -1);",
+            "    }",
+            "}",
+            "@reference class Link {",
+            "    next: Link | null; mark: Mark;",
+            "    constructor(n: int32, expected: owned<Shared<Atomic<int32>>>, next: owned<Link | null>) {",
+            "        this.next = move(next); this.mark = new Mark(n, move(expected));",
+            "    }",
+            "}",
+            "function chain(n: int32, expected: Shared<Atomic<int32>>): void {",
+            "    let last: Link | null = null;",
+            "    for (let i: int32 = 1; i <= n; i += 1) last = new Link(i, copy(expected), move(last));",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    const expected = new Shared<Atomic<int32>>(new Atomic<int32>(n));",
+            "    chain(n, expected);",
+            "    return expected.value.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 0 },
+            { "call": "run", "with": [1], "gives": 0 },
+            { "call": "run", "with": [7], "gives": 0 },
+            { "call": "run", "with": [50000], "gives": 0 }
+          ]
+        }
+      ]
     }
   ]
 }
