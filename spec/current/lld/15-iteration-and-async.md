@@ -247,7 +247,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 - `from` takes a value of exactly one type. A `string | null` or another union is UNKNOWN01: the program tests it first. So every call has one conversion that the backend knows, and no test of a member is hidden in it. An `Unknown`, an array, a list, a function, an error, a value of a type parameter and an object of a class of the program are UNKNOWN01 too.
 - Of the classes of a library only a handle goes in, not a class with the category `value`: the table names handles only.
 - A number that is written without a type has the type that it has alone: `Unknown.from(3)` is an `int32`, `Unknown.from(2.5)` a `float64`.
-- `asNumber` needs exactly one type argument (SIG03), and it is a number type (RESOURCE01), as in `Atomic<T>`. A type parameter is refused as there.
+- `asNumber` needs exactly one argument between the angle brackets (SIG03). Ask for a written type as in any call with a type parameter. A value there gives KIND03. The type has to be a number type (RESOURCE01), as in `Atomic<T>`. A type parameter is refused as there.
 - `Unknown` has the low rank of every name of the language. `new Unknown()` is CALL05, any other member FIELD04.
 
 **What a backend does.** Every operation is a `Call` with a `BuiltInTarget` of the family `unknown`. None can fail. The `Unknown` in front of the member is lent for reading.
