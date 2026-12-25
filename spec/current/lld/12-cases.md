@@ -27,6 +27,10 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/generated/chains.mjs` | long chains of owners and generated trees with their expected results | |
 | `test/cases/generated/constants.mjs` | choices of constants read after another call and across a wait, with their expected values | |
 | `test/cases/generated/run.mjs` | check generated sources, schedule batches and compare their outcomes | emission and platform settings |
+| `test/cases/generated/bodies.mjs`, `pairs.mjs` | model comparisons for bodies, twins and results, with reduction of failing bodies | |
+| `test/cases/generated/conditions.mjs`, `given-away.mjs`, `known-arms.mjs` | choices of paths and per-object accounting | |
+| `test/cases/generated/number-bounds.mjs`, `numeric.mjs` | numerical operations against written types and exact values | |
+| `test/cases/generated/unions.mjs`, `inputs.mjs`, `written.mjs` | union conversions, snapshots of inputs and generic instances compared to written types | |
 | `test/cases/generated/forms/bodies.mjs` | statements for four forms of a function | |
 | `test/cases/generated/forms/programs.mjs` | four compilations for each seed and the comparison between them | |
 | `test/cases/generated/forms/values.mjs` | types, values and the release trace for the four forms | |
@@ -82,13 +86,29 @@ The 104 cases that depend on closing a suspended task use this import. Their exp
 
 **A native call.** A single-source case with `"boundary": true` also gets `boundary.ts` in its package. Import from `"./boundary"`. The one module in `test/cases/boundary.mjs` owns the declarations, including overloaded names, and their facts. A target links the used operations by id to its native test module. It uses the usual calls, conversions, handling of errors and releases. No link may depend on a case name or its expected answer.
 
+A rule about the description itself has to give its own modules, declarations, statements or omissions. It can use the same operations by the same ids, beginning with `boundary#`. An id identifies one operation regardless of the local spelling. A constructor has the id of its class followed by `.constructor`. The names of members are those of the declared class. The adapter supplies the following ordinary operations. The client observes their results or their effects.
+
+| Operation | Contract |
+| --- | --- |
+| `size`, `mode`, `stop` | Count the characters of an ASCII input. A read mode gives 1 and a write mode 2. The last operation throws the error “stop”. |
+| `same`, `first` | Return the input, or the first of two inputs. Preserve the caller's loans. |
+| `invoke`, `twice`, `each`, `map` | Call an owned function once, a mutable one twice in succession, each of a list once, or map a slice in order. |
+| `consumer`, `nested`, `forward`, `laterCall` | Return a function that calls its last argument. The nested form calls the outer argument before it returns the inner function. The delayed form calls the original argument only when its result is called. |
+| `Stats`, `point`, `Port` | A handle measures its ASCII path and the zone supplied to its method. A point has its supplied coordinate. A port gives its address plus the offset. Its default address is zero. |
+| `Left`, `Right`, `add`, `Cell` | The two operands hold 2 and 3. Addition uses their contents. A cell stores an input and gives it back. |
+| `Deque`, `It`, `Conn` | A queue starts empty, appends to its end, removes the last element and reports its size. An empty iterator gives absence. A connection records each use and ends once. |
+| `readUnknown`, `writeUnknown` | Read and replace one value under the supplied key. The value keeps its kind. |
+
+Owned callbacks are released exactly once, also on failure. A target must pass opaque values through untouched and leave lookup of their fields and methods to the program. Test links are separate from the links of installed libraries.
+
 | Operation | Effect observed by the caller |
 | --- | --- |
 | `reset` on a mutable loan of the transaction | Increment its integer field without replacing the receiver. Its finish method records the changed field. |
 | `abs` on an integer or a boolean | Absolute value or the unchanged truth value. Only the integer overload requires exclusion of its minimum. |
 | `apply` | Call the borrowed function once before returning its integer. Its owner still releases it. |
 | `keep` and `callKept` | Take ownership without a call. A later call takes the saved function, invokes it and releases it, including on failure. No saved value may leak into another test. |
-| `failClose`, `record` and `drain` | Count a close before raising an error. Recording adds a number. Reading the sum resets it to zero. |
+| `failClose`, `record` and `drain` | Count a close before raising an error. Recording appends an integer to a log local to one program. Reading the sum empties the log. |
+| `notes` | Take the same log in order as a list of integers. A second read returns an empty list. The returned list belongs to the caller. |
 | `B` | Construct with a nonminimum integer. Its method returns the stored value. |
 
 Use these operations whenever a test needs the same contract. Check both the value and the observable order, including the lifetime of a capture after the function that supplied it has returned. The interpreter cannot evaluate an external call. Every such example still runs on each target.
@@ -98,6 +118,10 @@ Use these operations whenever a test needs the same contract. Check both the val
 Small exported functions, their calls, and refusals belong to the corpus. A whole program has files, arguments, an exit code, exact output and, where specified, an error line. The runner of `test/cases/programs` compares these observations. The inputs in `test/programs/<name>` are the source files (the suffix `.tsonic.ts` becomes `.ts` in a package) and `expected.txt`, with `error.txt` when an error is expected. The printing declaration in `test/programs/console.tsonic.ts` is shared by these programs. The target receives only the sources and arguments. It supplies a native operation for the declared `print(text: string)` that writes the text followed by one newline. Extra observations of a heap or an instrumented build are checked separately by that target. A trace records the order and number of releases. The target can check other properties of the same source, such as mappings and the representation of a value. The common comparison has one answer for every target. It cannot depend on a platform stack, a file name of the output or an order the language leaves open.
 
 The runner of `test/cases/generated` uses the same checking, emission and execution for each named batch. The models and generators of [section 5](#programs-that-are-made) stay in `test/escapes`. Record each seed and size, the numbers of programs, calls and refusals and the name and inputs of a difference. Keep explicit refusals, minimum numbers of accepted cases, reductions of failing examples and comparisons with the independent model as well as between twins. An absent result or an extra result fails. A large finite domain can be visited by a loop in the program. The expected values still come from the independent calculation.
+
+A generated program can have one expected answer for each input, a predicate on its results, or other members of a group against which its results are compared. Use a predicate for a count that encodes all objects made and ended in a particular run. It must account for every object, including one ended twice. In the sets that intentionally include invalid programs the frontend judges the refusals independently. Count the refusals separately. A limit, a missing program without a diagnostic or an emitter failure is never such a refusal. A refused first member of a pair removes that pair from execution. If it is accepted, both members must give the result of the model for every input. Include a serial number where a generator reuses names.
+
+In the corpus, use `record` and `notes` to observe the order of side effects at a boundary, including releases and failed operations. Check the log after the operation and before the next observation. Use Tsonic callers to create inputs containing loans, to consume sequences, to leave a task before it completes, and to read from the actual caller’s storage. Make a wait with `turn` where the observation requires a suspended task. An adapter can also check the delivery, cancellation and worker protocols of its own platform. The language comparison uses none of those protocols.
 
 The choices of constants cover both arms of a conditional, a missing value, a switch, an optional projection and a block result. Use the result after another call, in a loop, across a wait and through a function returning a loan, wherever the source form can carry that loan. Include numbers, text, records, lists, slices, unions, absence and functions. Derive the expected answers from the choices of the generator.
 
@@ -120,6 +144,8 @@ Each target fixes a reproducible ordinary sample and provides the larger run for
 The following checks are independent. An accepted source by itself proves that the compiler accepts it. Emitting an entry does not prove its result.
 
 1. **Rules.** For each rule with an accepted case, `cases.test.mjs` requires a nonempty list of calls on an accepted case of that rule, a complete application that names the rule, or the reason described below. A complete application refers to a rule by the path and name of one of its accepted cases. The reader resolves that name to exactly one rule. A missing case or application is an error. A call or application must exercise the stated rule and have an independent expectation. Rules with refusals alone continue to require the specified findings.
+
+   The map `applicationRules` in `test/cases/programs/run.mjs` associates an application with the names of the accepted cases it exercises. Only an application in the set that all targets run can occur in the map. The comparison is by path and case name, independent of position or wording of a rule.
 2. **Forms.** The same shared test for every backend compares the forms in the checked programs reached from the called entries with the compiler's closed sets of operations, statements, exits, conversions and types. Follow the bodies and the types used by those entries, including indirect calls and concrete instances. An unused declaration, an uncalled entry or an emitted file alone cannot give a mark. Derive the sets from the compiler's definitions. Adding an alternative must make the test fail until there is a program that exercises it. Do not keep a second list of alternatives in the test.
 3. **Target code.** Each backend accounts for the executable lines and branches of its emitter and runtime as specified in its test design. A missing observation requires a program, removal of unused code, or an exact reason why only a compiler defect can reach that point. The check is per omission. There is no percentage threshold.
 
