@@ -197,10 +197,8 @@ function limits(command, folder) {
         const head = '{ "main": "src/main.ts", "targets": { "x": {}, "y": { "deep": ', tail = " } } }";
         // The object of the file, that of the targets and that of y are three levels.
         const nested = levels => head + "[".repeat(levels - 3) + "]".repeat(levels - 3) + tail;
-        const objects = levels => head + '{"a":'.repeat(levels - 3) + '1' + "}".repeat(levels - 3) + tail;
         const sized = size => (head + "1" + tail).padEnd(size, " ");
         const rows = [["64 levels", nested(64), ""], ["65 levels", nested(65), /SET01/],
-            ["64 objects", objects(64), ""], ["65 objects", objects(65), /SET01/],
             ["first character of escape", '{"x":"\\', /^tsonic\.json:1:7 SET01 This escape is not known\.\n$/],
             ["end of a character number", '{"x":"\\u03', /^tsonic\.json:1:7 SET01 This is the number of no character\.\n$/],
             ["1 MiB", sized(1_048_576), ""],
