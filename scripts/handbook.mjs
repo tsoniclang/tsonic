@@ -1,8 +1,9 @@
 // TSONIC_JS=.../dist/start.mjs node scripts/handbook.mjs [--write] [PAGE_OR_FOLDER]
 // A project belongs to one page. The source of each file is the complete code block.
 // --write replaces the diagnostic blocks once the expected codes have been checked.
+import ts from "typescript";
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -115,12 +116,39 @@ if ("throws" in outcome) await assert.rejects(invoke, { message: outcome.throws 
 else assert.deepStrictEqual(await invoke(), await new Function("return (" + outcome.gives + ")")());
 `;
 
+// Use the same local source packages as the library tests. A dependency is
+// visible only to a sample that imports a module it supplies.
+function libraries(place, sources) {
+    const dependencies = {};
+    const imports = [...sources.values()].flatMap(text => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
+    for (const [prefix, key, folder, name] of [
+        ["node:", "TSONIC_NODE_JS", "node-js", "@tsonic/node-js"],
+        ["js:", "TSONIC_GLOBALS_JS", "globals-js", "@tsonic/globals-js"],
+        ["@tsonic/json", "TSONIC_JSON", "libs/json", "@tsonic/json"],
+    ]) {
+        if (!imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix)) continue;
+        const source = resolve(process.env[key] ?? join(root, "..", folder));
+        const manifest = join(source, "package.json");
+        if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
+        const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+        if (pkg.name !== name || !pkg.version) throw new Error(`Expected ${name} with a version in ${manifest}`);
+        const destination = join(place, "node_modules", name);
+        mkdirSync(dirname(destination), { recursive: true });
+        symlinkSync(source, destination, "dir");
+        dependencies[name] = pkg.version;
+    }
+    if (Object.keys(dependencies).length) {
+        writeFileSync(join(place, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
+    }
+}
+
 async function check({ place, sources, outcome, part }) {
     if (!outcome) throw new Error("No outcome for the project");
     for (const [file, code] of sources) {
         mkdirSync(dirname(join(place, file)), { recursive: true });
         writeFileSync(join(place, file), code);
     }
+    libraries(place, sources);
     const js = {};
     if (outcome.call) {
         const names = [...sources.get(outcome.file).matchAll(/^export\s+(?:async\s+)?function\*?\s*(\w+)/gm)].map(match => match[1]);
