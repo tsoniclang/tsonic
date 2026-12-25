@@ -67,7 +67,7 @@ test("the differences of 0.2.0 are those of cases that exist", () => {
 });
 
 test("an entry explains only the outcome of 0.2.0 that it lists", async () => {
-    const name = "constants/later-instances:in-an-arrow-that-another-function-calls", entry = intended.get(name);
+    const name = "constants/applications/deferred:in-an-arrow-that-another-function-calls", entry = intended.get(name);
     const stopped = async text => (await judge({ check() { throw new Error(text); } }, cases.get(name))).failed;
     assert.equal(reasonOf(entry, await stopped("Expired activation")), entry.reason);
     assert.deepEqual([reasonOf(entry, await stopped("Unrelated error")), reasonOf(entry, undefined)], [null, null]);

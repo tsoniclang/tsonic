@@ -57,8 +57,8 @@ test("every case and every sample of the handbook is a project, and names choose
     assert.ok(chosen(names, ["handbook/example"]).length === 1 && chosen(names, ["cases/numbers"]).length > 100);
     assert.throws(() => chosen(names, ["handbook/exampl"]), /No such project/);
     assert.equal(entryFor("cases/syntax/source-surfaces:unknown-escapes-have-exact-source-1")?.includes("escape"), true);
-    assert.equal(entryFor("cases/constants/later-instances:in-an-arrow-that-another-function-calls")?.error, "Expired activation");
-    for (const name of [...chosen(names, ["handbook"]), "cases/failure/order:owners-end-between-error-handler"]) {
+    assert.equal(entryFor("cases/constants/applications/deferred:in-an-arrow-that-another-function-calls")?.error, "Expired activation");
+    for (const name of [...chosen(names, ["handbook"]), "cases/failure/releases/order:owners-end-between-error-handler"]) {
         const { modules, roots, files, runs } = await projects.get(name)();
         assert.ok(modules.length > 0 && roots.length > 0, name);
         for (const { arguments: words } of runs) assert.ok(files[words[0]] !== undefined || words[0].startsWith("out/"), name);

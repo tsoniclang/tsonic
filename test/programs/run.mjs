@@ -10,8 +10,8 @@ assert.deepEqual(readdirSync(root, { withFileTypes: true }).filter(entry => entr
 
 // Each entry names an accepted case of the rule exercised by the application.
 export const applicationRules = new Map([
-    ["primes", ["modules/entries:private-helper-before-main"]],
-    ["lent", ["modules/entries:async-main"]],
+    ["primes", ["modules/projects/entries:private-helper-before-main"]],
+    ["lent", ["modules/projects/entries:async-main"]],
 ]);
 
 // The adapter gets only source files and arguments. An exception while building is a test failure.

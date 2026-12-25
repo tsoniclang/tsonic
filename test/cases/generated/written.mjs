@@ -205,13 +205,13 @@ export function* pairs(text) {
 }
 
 // It runs until somebody stops it.
-const endless = "generics/templates:generic-function-that-loops";
+const endless = "generics/instances/templates:generic-function-that-loops";
 // Another function of the same name takes the call, or an instance has an array of another length.
 const otherwise = new Set([
     "arrays/build:only-length-decided-at-specialization-8",
-    "functions/slot-overloads:typed-named-constants-choose-their-1",
-    "functions/slot-overloads:ordinary-string-overload-selected-independently-1",
-    "functions/slot-overloads:ordinary-string-overload-selected-independently-2",
+    "functions/overloads/slot-overloads:typed-named-constants-choose-their-1",
+    "functions/overloads/slot-overloads:ordinary-string-overload-selected-independently-1",
+    "functions/overloads/slot-overloads:ordinary-string-overload-selected-independently-2",
 ]);
 
 // A sibling that was refused must have diagnostics. A missing program or a limit is not a refusal.

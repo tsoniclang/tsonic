@@ -72,7 +72,7 @@ test("only the precise release of a known function loses the failure edge", asyn
         ["input", ["f", true]], ["replaced", ["f", true]],
     ]);
     for (const { name, content } of await readCases()) {
-        if (!name.startsWith("closures/function-ends:")) continue;
+        if (!name.startsWith("closures/calls/function-ends:")) continue;
         const key = name.split(":")[1];
         const { program } = api.checkSource(build(api, projectOf(content)));
         const ends = [...api.endings(program)];
