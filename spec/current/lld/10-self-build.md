@@ -34,7 +34,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
-| `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/SUBJECT/CHAPTER` has packages that stand in for those of npm. | |
+| `scripts/handbook.mjs` | compiles and runs the code of the handbook. | |
 | `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
@@ -92,7 +92,7 @@ In a call, `await` takes the result of a Tsonic task, including in a list such a
 
 For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js` and `json` blocks with the same project have paths relative to the package folder. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
 
-`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Packages for a page, including command examples, can be supplied under its relative path without the extension in `test/handbook`. The page shows or names every file needed to repeat the example. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Every page shows its own files, including those of packages it supplies for a command example. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
 
 ### Coverage
 
