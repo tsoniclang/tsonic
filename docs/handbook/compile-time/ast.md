@@ -1,205 +1,142 @@
-# Reading types and expressions in the compiler
+---
+title: "Reading types with ast"
+description: "A library that writes JSON, builds a query or checks a form needs the names and types of your fields. `ast` gives them to code that runs in the compiler."
+spec: ["lld/22-ast.md", "lld/07-evaluation.md", "GENERICS.md"]
+---
 
-`ast<T>()` gives the structure of the type `T` as an object: its kind, its fields, its elements. Code that runs [in the compiler](comptime.md) can read this object and work something out from it.
+## Get the name of a basic type
 
-```ts run example() = "age, name"
-function names(type: TypeAst): string {
-    if (!is<RecordType>(type)) throw new Error("a row has to be a record");
-    let all: string[] = [];
-    for (const field of type.fields) all.add(field.name);
-    return all.join(", ");
+An abstract syntax tree, or AST, describes the structure of a type or an expression. Use `ast<T>()` to inspect a type without constructing a value of it. The result has type `TypeAst`. This is a union of descriptions. Check which description you have before reading its fields. Throw an error for a kind your code cannot handle.
+
+```ts {file="name.ts" call='unit()' gives='"uint16"'}
+function basic(type: TypeAst): string {
+    if (is<BasicType>(type)) return type.name;
+    throw new Error("Expected a basic measurement type");
 }
 
-type User = { name: string, age: int32 };
-
-export function example(): string {
-    return comptime(names(ast<User>()));    // the output contains only the text
+export function unit(): string {
+    return comptime(basic(ast<uint16>()));
 }
 ```
 
-"AST" is short for abstract syntax tree, the form in which a compiler keeps a program. The object exists only while the program is compiled. A running program cannot ask for the fields of a type, and nothing in the output describes your types.
+A `BasicType` names a number type, `boolean`, `string` or `null`. The `comptime` expression leaves an ordinary string for the running program.
 
-## The kinds of types
+## Read one level at a time
 
-`ast<T>()` returns a `TypeAst`. That is a union, so `is` or `switch` finds the kind.
+An `ArrayType` describes a fixed array by its length and element type. The element is a `TypeReference`, a reference to another type description. Call `ast` with the reference to inspect the next level.
 
-| Class | For | Fields |
-| --- | --- | --- |
-| `BasicType` | `boolean`, numbers, `string`, `null` | `name`, such as `"int32"` |
-| `ListType` | `T[]` | `element` |
-| `ArrayType` | `T[N]` | `element`, `length` |
-| `MapType` | `Map<K, V>` | `key`, `value` |
-| `UnionType` | `A \| B` | `members` without `null`, and `absent`, which is `true` if the union has `null` |
-| `RecordType` | `{ … }` | `fields`, in the order of the letters |
-| `ClassType` | a class | `fields` in the order of the class, `construction`, `hidden`, `drop`, `finish` |
+```ts {file="array.ts" call='row()' gives='"4 uint8"'}
+function describe(type: TypeAst): string {
+    if (!is<ArrayType>(type)) throw new Error("Expected a fixed array");
+    const item = ast(type.element);
+    if (!is<BasicType>(item)) throw new Error("Expected a basic element");
+    return `${type.length} ${item.name}`;
+}
 
-A field has a `name` and a `type`.
+export function row(): string {
+    return comptime(describe(ast<uint8[4]>()));
+}
+```
 
-These names need no import. A class of your own with the same name comes first.
+A `ListType` also has an `element` but no fixed length. A `MapType` has references to both its `key` and its `value`.
 
-## Going down
-
-The type of a field, an element or a member is a `TypeReference`. `ast(reference)` gives its structure. So a function goes down one level at a time.
-
-```ts run example() = "address_city, address_street, name"
-type Address = { city: string, street: string };
-type User = { name: string, address: Address };
-
-function columns(type: TypeAst, before: string): string[] {
-    if (!is<RecordType>(type)) throw new Error("a row has to be a record");
-    let all: string[] = [];
-    for (const field of type.fields) {
-        const inner = ast(field.type);
-        if (is<RecordType>(inner)) {
-            for (const name of columns(inner, before + field.name + "_")) all.add(name);
-        } else {
-            all.add(before + field.name);
-        }
+```ts {file="map.ts" call='indexKind()' gives='"string to a list"'}
+function describe(type: TypeAst): string {
+    if (!is<MapType>(type)) throw new Error("Expected a map");
+    const key = ast(type.key);
+    const value = ast(type.value);
+    if (is<BasicType>(key) && is<ListType>(value)) {
+        return key.name + " to a list";
     }
-    return move(all);
+    throw new Error("Expected basic keys and lists");
 }
 
-export function example(): string {
-    return comptime(columns(ast<User>(), "").join(", "));
+export function indexKind(): string {
+    return comptime(describe(ast<Map<string, int32[]>>()));
 }
 ```
 
-A type can contain itself through a list, such as `children: Menu[]` in a class `Menu`. A function that goes down by itself has to stop there. `a.same(b)` says whether two references lead to one type.
+## Separate absence from other alternatives
 
-## Always have an answer for other kinds
+A `UnionType` keeps `null` in the flag `absent`. Its list `members` contains the other types, each once. Their order is independent of how the union was written.
 
-A later version of the language can have a kind of type that does not exist today. The compiler therefore asks for a way that is taken when no kind fits. Throw an error there. The error is found when the program is compiled, at the place that asked.
-
-```ts fails CONST04
-function kind(type: TypeAst): string {
-    if (is<BasicType>(type)) return type.name;
-    if (is<ListType>(type)) return "a list";
-    throw new Error("this kind of type has no name here");
+```ts {file="union.ts" call='choices()' gives='"int32, string, absent"'}
+function describe(type: TypeAst): string {
+    if (!is<UnionType>(type)) throw new Error("Expected a union");
+    let names: string[] = [];
+    for (const member of type.members) {
+        const part = ast(member);
+        if (!is<BasicType>(part)) throw new Error("Expected a basic type");
+        names.add(part.name);
+    }
+    if (type.absent) names.add("absent");
+    return names.join(", ");
 }
 
-export function example(): string {
-    return comptime(kind(ast<{ a: int32 }>()));
+export function choices(): string {
+    return comptime(describe(ast<string | int32 | null>()));
+}
+```
+
+The order goes from basic types to arrays, lists, maps, records, classes and unions. Within one kind the compiler compares the parts in a fixed order. Adding a member can change every later position. Never use that position as an identifier in a file or on a network.
+
+## Keep the description in the compiler
+
+A helper with `TypeAst` in its signature runs in the compiler. A function that returns ordinary text still needs a compile-time context for a call to that helper.
+
+```ts {file="runtime.ts" refused="AST01 AST01"}
+function basic(type: TypeAst): string {
+    if (is<BasicType>(type)) return type.name;
+    throw new Error("Expected a basic type");
+}
+
+export function name(): string {
+    return basic(ast<int32>());
 }
 ```
 
 ```errors
-return comptime(kind(ast<{ a: int32 }>()));
-       ^ CONST04 found Throw A required compile-time evaluation failed. this kind of type has no name here
-```
-
-A function that returns a guess instead gives wrong results for a type that it does not know.
-
-## In a generic function
-
-`T` can be a type parameter. Each type that the function is used with has a result of its own.
-
-```ts run example() = "a string"
-function kind(type: TypeAst): string {
-    if (is<BasicType>(type)) return "a " + type.name;
-    throw new Error("only basic types");
-}
-
-function describe<T>(value: T): string {
-    return comptime(kind(ast<T>()));
-}
-
-export function example(): string { return describe("bird"); }
-```
-
-`comptime` is needed in `describe`, because `describe` runs with the program and `kind` does not. Without it the compiler reports AST01.
-
-```ts fails AST01 AST01
-function kind(type: TypeAst): string {
-    if (is<BasicType>(type)) return type.name;
-    throw new Error("only basic types");
-}
-
-export function example(): string {
-    return kind(ast<int32>());
-}
-```
-
-```errors
-return kind(ast<int32>());
+return basic(ast<int32>());
        ^ AST01 This can stand only where the compiler runs code. It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function.
-return kind(ast<int32>());
-            ^ AST01 This can stand only where the compiler runs code. It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function.
+return basic(ast<int32>());
+             ^ AST01 This can stand only where the compiler runs code. It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function.
 ```
 
-## Classes
+The first message marks the call to the helper and the second marks the request for the type. Wrap the calculation in [comptime](comptime.md) as in the first example. A module constant or the argument of [code](code.md) also provides a place for this calculation. An AST itself cannot leave that place, even inside a record.
 
-A class shows its public fields. `construction` says how it can be built again from them: `inputs` has the inputs of the constructor in their order, and `missing` has the public fields for which there is no input. `rest` says that an input takes [any number of arguments](../basics/functions.md#any-number-of-arguments), so a text for `code` writes `...` before its value. An input belongs to the field with the same name and type. What the constructor does with it is not looked at. Only public constructors for which every input matches a field and none is `mut` are considered. Of these the one with the most matching fields wins. With no match or a tie, `construction` is `null`.
+## Check the types a description reaches
 
-`hidden` says that there are private fields. It does not say how many or what they are called. `drop` and `finish` say that the class has a [cleanup](../failure/cleanup.md) method or one that [has to be called](../failure/finish.md).
+The compiler follows public fields, elements, keys, values and union members. An unsupported type on that path is an error even when the helper inspects only the outer kind.
 
-## Expressions
-
-A parameter with the type `ast<F>` receives the structure of an arrow function instead of the function. The caller writes an ordinary arrow function, and it is checked like one.
-
-```ts run example() = "age greaterOrEqual 18"
-type User = { name: string, age: int32 };
-
-function text(e: ExpressionAst): string {
-    if (is<FieldRead>(e)) return e.name;
-    if (is<WrittenValue>(e)) return e.text;
-    if (is<OperationAst>(e) && e.inputs.count === 2) {
-        return `${text(e.inputs[0])} ${e.name} ${text(e.inputs[1])}`;
-    }
-    throw new Error("this expression is not supported");
+```ts {file="unsupported.ts" refused="AST02"}
+function fields(type: TypeAst): uint32 {
+    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    return type.fields.count;
 }
 
-function where<Row>(test: ast<(row: Row) => boolean>): string {
-    return comptime(text(test.result));
-}
-
-export function example(): string {
-    return where<User>(u => u.age >= 18);
-}
-```
-
-The arrow function never runs, and it is not in the output. `where` has no parameter when the program runs.
-
-| Class | For | Fields |
-| --- | --- | --- |
-| `FunctionAst` | the arrow function | `inputs`, `result` |
-| `InputRead` | a parameter | `position`, `type` |
-| `FieldRead` | `x.name` | `object`, `name`, `type` |
-| `WrittenValue` | a number, a text, `true`, `false`, `null` | `text`, `type` |
-| `OperationAst` | an operation | `name`, `inputs`, `type` |
-
-The operations are
-
-- `equal`, `different`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`,
-- `and`, `or`, `not`,
-- `add`, `subtract`, `multiply`, `divide`, `remainder`, `negate`, and `convert` for `int64(x)` and the like,
-- `coalesce` for `??`,
-- `join` for `+` with texts, `contains`, `startsWith`, `endsWith`.
-
-An arrow function with anything else is refused where it is written, with AST04.
-
-It cannot use a variable of the function around it either, because the value is known only when the program runs. Give the value its own parameter.
-
-```ts fails AST04
-type User = { name: string, age: int32 };
-
-function where<Row>(test: ast<(row: Row) => boolean>): uint32 {
-    return comptime(test.inputs.count);
-}
-
-export function example(limit: int32): uint32 {
-    return where<User>(u => u.age >= limit);
+export function count(): uint32 {
+    return comptime(fields(ast<{ tags: Set<string> }>()));
 }
 ```
 
 ```errors
-return where<User>(u => u.age >= limit);
-                                 ^ AST04 The code for an ast parameter cannot have this. The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function.
+return comptime(fields(ast<{ tags: Set<string> }>()));
+                           ^ AST02 "Set<string>" An AST cannot show this type. This type of the language is not shown. The way to it: field tags.
 ```
 
-## Restrictions
+Use a description of the data you want to examine. A list of strings is supported here.
 
-- The structure can be read only in code that the compiler runs: in `comptime`, in the value of a module constant, in the argument of [`code`](code.md), and in functions that have it as a parameter or a result. Everything else is AST01.
-- These types have no structure to read, and are AST02: functions, interfaces, classes with `@reference`, classes of a target, everything that holds a [borrow](../ownership/views.md), `Task`, sequences, `Shared`, `Weak`, `Mutex`, `Atomic`, `Set`, `Error`, `Unknown`, `Position`, `Index`, `void`, `never` and the types of regular expressions.
-- Names of classes and aliases, private fields, type arguments and positions in a source are not shown.
-- The order of fields and of the members of a union is the same for every target. A position in it is not a stable number for a file or a network, because a new member moves the others.
-- An argument for `ast<F>` is an arrow function with one expression, written at the call. A function with such a parameter cannot be used as a value or implement a member of an interface.
+```ts {file="supported.ts" call='count()' gives='1'}
+function fields(type: TypeAst): uint32 {
+    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    return type.fields.count;
+}
+
+export function count(): uint32 {
+    return comptime(fields(ast<{ tags: string[] }>()));
+}
+```
+
+Along with the types above, `RecordType` and `ClassType` show [fields](fields.md). Descriptions exclude identity and platform classes, interfaces, functions, loans, tasks, sequences, synchronization objects, `Unknown`, sets, errors, regular expressions, matches, positions, index types, `void` and `never`. A loan can prevent description even when it occurs in a private field.
+
+An unused type argument does not by itself prevent a description. It can still decide the order of two members of a union. If that comparison needs an unsupported kind of type, the compiler reports `AST02`. The [project limit](../command-line/limits.md) on instances also bounds the number of distinct types a single request can visit. Exceeding it gives `AST06`.

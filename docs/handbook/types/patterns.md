@@ -1,74 +1,131 @@
-# Type patterns
+---
+title: "Type patterns and public fields"
+description: "Use `is` to test the type of a value. Use `has` when several possible types have fields you want to read."
+spec: ["lld/20-records-and-patterns.md", "lld/04-unions.md", "VALUES.md"]
+---
 
-`is<P>(value)` takes a pattern. `_` in it stands for any type argument.
+## Match an exact type
 
-```ts run [example(0), example(1), example(2)] = ["int32", "other box", "nothing"]
-class Box<T> {
-    readonly item: T;
+An `is` test compares the active member of the union with the type between angle brackets. A record with extra fields is a different member.
+
+```ts {file="single.ts" call='single()' gives='false'}
+type Ticket = { code: string } | { code: string, seat: int32 };
+
+function openSeating(ticket: Ticket): boolean {
+    return is<{ code: string }>(ticket);
+}
+
+export function single(): boolean {
+    return openSeating({ code: "M", seat: 9 });
+}
+```
+
+## Ask for at least these fields
+
+A `has` test asks for public fields of the exact types written. A `readonly` field counts. A private field, a method and a static constant do not.
+
+```ts {file="weight.ts" call='weight()' gives='3'}
+type Load = { kg: int32, name: string } | { kg: int32 } | string;
+
+function weigh(load: Load): int32 {
+    if (has<{ kg: int32 }>(load)) return load.kg;
+    return 0;
+}
+
+export function weight(): int32 {
+    return weigh({ kg: 3, name: "rice" });
+}
+```
+
+The compiler determines which members fit. It never searches an arbitrary object at run time. Even inside a class a private field stays outside the set of public fields.
+
+## Read a field all members have
+
+If all remaining types have the field, read it directly. A `has` test with only one possible answer is an error, whether it always succeeds or always fails.
+
+```ts {file="always.ts" refused="SHAPE01"}
+type Order = { id: int32 } | { id: int32, paid: boolean };
+
+function number(order: Order): int32 {
+    if (has<{ id: int32 }>(order)) return order.id;
+    return 0;
+}
+```
+
+```errors
+if (has<{ id: int32 }>(order)) return order.id;
+        ^ SHAPE01 "Always" The answer of this has is known: no member of the value has these fields, or every member has them.
+```
+
+```ts {file="direct.ts" call='orderNumber()' gives='73'}
+type Order = { id: int32 } | { id: int32, paid: boolean };
+
+function number(order: Order): int32 {
+    return order.id;
+}
+
+export function orderNumber(): int32 {
+    return number({ id: 73, paid: true });
+}
+```
+
+An `is` or `=== null` test can have a known answer. The expression still runs once. In a [generic function](../generics/fields.md) the answer may depend on the type argument.
+
+## Match a family of types
+
+Write `_` in place of a complete type argument you do not need to distinguish. Here both kinds of parcel have arrived. They still carry different contents.
+
+```ts {file="parcel.ts" call='arrived()' gives='true'}
+class Parcel<T> {
+    item: T;
     constructor(item: owned<T>) { this.item = move(item); }
 }
 
-function name(value: Box<int32> | Box<string> | Box<boolean> | null): string {
-    if (is<Box<int32>>(value)) return "int32";
-    if (is<Box<_>>(value)) return "other box";
-    return "nothing";
+function delivered(value: Parcel<string> | Parcel<int32> | null): boolean {
+    return is<Parcel<_>>(value);
 }
 
-export function example(n: int32): string {
-    if (n === 0) return name(new Box<int32>(1));
-    if (n === 1) return name(new Box<string>("x"));
-    return name(null);
+export function arrived(): boolean {
+    return delivered(new Parcel<int32>(8));
 }
 ```
 
-After `is<Box<_>>` the value can still be a `Box<string>` or a `Box<boolean>`. It has to be tested again before its item can be used.
+The wildcard belongs inside a type application. It never supplies a type for a new variable. For example, `Parcel<int32 | string>` is one exact application and does not match `Parcel<int32>`.
 
-A pattern can go deeper, and can list alternatives.
+A wildcard matches any argument. An argument written as `int32 | string` instead asks for exactly that union inside the application. A box containing only integers has a different type.
 
-```ts run [a(), b(), c()] = [2, 1, 3]
-class Pair<A, B> {
-    readonly first: origins<A, first>;
-    readonly second: origins<B, second>;
-    constructor(first: owned<A>, second: owned<B>) { this.first = move(first); this.second = move(second); }
+## Combine patterns
+
+A union at the top of a pattern matches any of the alternatives. Nested applications can use wildcards too.
+
+```ts {file="box.ts" call='boxed()' gives='true'}
+class Box<T> {}
+type Shipment = Box<Box<string>> | Box<int32> | string | null;
+
+function packed(value: Shipment): boolean {
+    return is<Box<Box<_>> | Box<int32>>(value);
 }
 
-// ---
-type Entry = Pair<int32, string> | Pair<int32, boolean> | Pair<string, boolean> | null;
-
-function group(entry: Entry): int32 {
-    if (is<Pair<int32, string> | null>(entry)) return 1;
-    if (is<Pair<int32, _>>(entry)) return 2;
-    return 3;
+export function boxed(): boolean {
+    return packed(new Box<Box<string>>());
 }
-
-export function a(): int32 { return group(new Pair<int32, boolean>(1, true)); }
-export function b(): int32 { return group(null); }
-export function c(): int32 { return group(new Pair<string, boolean>("x", true)); }
 ```
 
-## The test is on the type
+## Match the types supplied by a caller
 
-A pattern looks at the declared types and never at the data. `Box<int32 | string>` and `Box<int32>` are different types, even if both hold an `int32`. An empty list of one type is not a list of another.
+The caller can supply a union as one argument. The test matches every member of that union. In the second call, `int32` already belongs to `T`, so 42 takes the first branch.
 
-The question is answered with the member the value was stored as.
-
-## In generic functions
-
-A pattern can use a type parameter. The members that belong to it are then known only when the function is used, but the code is checked once for all uses.
-
-```ts run [first(true), second(42)] = [0, 42]
-function project<T>(value: T | int32): int32 {
-    if (is<T>(value)) return 0;
-    return value;             // only int32 is left
+```ts {file="match.ts" call='labels()' gives='"code, other"'}
+function label<T>(id: T | int32): string {
+    if (is<T>(id)) return "other";
+    return "code";
 }
 
-export function first(x: boolean): int32 { return project<boolean>(x); }
-export function second(n: int32): int32 { return project<string>(n); }
+export function labels(): string {
+    const text = label<string | boolean>(42);
+    const shared = label<string | int32>(42);
+    return text + ", " + shared;
+}
 ```
 
-## Restrictions
-
-- `_` replaces a whole type argument. It has no name, and the type it matched cannot be used further.
-- `_` alone is not a pattern: `is<_>(x)` would always be true.
-- A pattern does not follow interfaces. To ask an object of an unknown class what it can do, put a method in the interface.
-- While the program runs, a pattern cannot turn a type into a value. In the compiler, [`ast<T>()`](../compile-time/ast.md) gives the structure of a type.
+Both `is` and `has` evaluate the operand once. To use the result of the test later, check a [place that stays the same](unions.md#check-the-value-you-will-use).

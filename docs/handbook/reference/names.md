@@ -1,0 +1,167 @@
+---
+title: "Names of the language"
+description: "These names are available without an import. Look up a name here, then follow its link to the rules and examples."
+spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md", "lld/22-ast.md", "lld/23-code.md"]
+---
+
+## Find the declaration a name selects
+
+Local declarations come first, then declarations and imports of the file, then the names of the language. A function that you call `checked` behaves like the function you wrote.
+
+```ts {file="stamp.ts" call='receipt()' gives='"Checked order 21"'}
+function checked(order: int32): string { return `Checked order ${order}`; }
+
+export function receipt(): string { return checked(21); }
+```
+
+To give a language name a second spelling, [export it under that name](../modules/reexports.md) and import it. The new name still selects the original operation. These files go side by side.
+
+```ts {file="units.ts" project="units"}
+export { uint16 as Count };
+```
+
+```ts {file="basket.ts" project="units" call='total()' gives='42'}
+import { Count } from "./units.ts";
+
+export function total(): Count {
+    const packs: uint8 = 6;
+    return Count(packs) * 7;
+}
+```
+
+The words `boolean`, `string`, `null`, `undefined`, `void` and `never` are part of the [type syntax](types.md). Brackets for arrays and lists also have their meaning directly from the syntax.
+
+## Choose a number or operation
+
+| Names | Example | Meaning |
+| --- | --- | --- |
+| `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
+| `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
+| `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
+| `checked` | `checked(count + 1)` | [Report overflow](operators.md#check-integer-overflow) |
+| `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
+| `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
+
+A numeric name in a type position selects the type. In a call it converts one number. In `int32.parse(text)` it selects a parser that can also report absence.
+
+```ts {file="packs.ts" call='[packs("23"),packs("none")]' gives='[46,null]'}
+export function packs(text: string): int32 | null {
+    const pairs = int32.parse(text);
+    if (pairs === null) return null;
+    return checked(pairs * 2);
+}
+```
+
+## Pass and keep values
+
+| Name | Example | Meaning |
+| --- | --- | --- |
+| `mut` | `count: mut<int32>` | [Change a place](../ownership/ownership.md) |
+| `owned` | `jobs: owned<string[]>` | [Take ownership](../ownership/ownership.md) |
+| `borrow` | `borrow<string, jobs>` | [Return read access](../ownership/returns.md) |
+| `origins` | `origins<View, jobs>` | [Name a source](../ownership/origins.md) of stored borrows |
+| `move` | `move(jobs)` | [Transfer an owner](../ownership/values.md) |
+| `copy` | `copy(point)` | Request a [copy](../ownership/copying.md) |
+| `replace` | `replace(jobs, [])` | [Exchange a value](../ownership/replace.md) and receive the old one |
+| `is` | `is<int32>(id)` | [Test a type](../types/patterns.md) |
+| `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) |
+
+## Declare a permission or a responsibility
+
+| Name | Where it goes | Meaning |
+| --- | --- | --- |
+| `Movable` | `T extends Movable` | [Transfer](../generics/capabilities.md) the owner |
+| `Copyable` | `class Point implements Copyable` | Allow `copy` when the [fields permit it](../ownership/copying.md) |
+| `ImplicitlyCopyable` | `T extends ImplicitlyCopyable` | Allow a copy [without an explicit request](../generics/capabilities.md) |
+| `Sendable` | `T extends Sendable` | [Transfer to another thread](../concurrency/threads.md) |
+| `Shareable` | `T extends Shareable` | Allow [concurrent read access](../concurrency/threads.md) |
+| `@reference` | Before a class | Give each instance [identity](../ownership/reference.md) |
+| `@drop` | Before one method | Run [automatic cleanup](../errors/cleanup.md) |
+| `@finish` | Before each permitted endpoint | Require [explicit completion](../errors/finish.md) |
+
+Write a decorator as a bare name after `@`. An alias of the same declaration still counts as the same decorator. Writing it twice on one declaration is an error.
+
+```ts {file="duplicate.ts" refused="BIND01"}
+@reference
+@reference
+class Door {}
+```
+
+```errors
+@reference
+^ BIND01 This name is already declared in the same scope, or one assignment writes this place twice.
+```
+
+One annotation gives the class identity. Two constructions produce different objects.
+
+```ts {file="doors.ts" call='same()' gives='false'}
+@reference
+class Door {}
+
+export function same(): boolean {
+    const entrance = new Door();
+    const exit = new Door();
+    return entrance === exit;
+}
+```
+
+## Read text and patterns
+
+| Name | Example | Meaning |
+| --- | --- | --- |
+| `Position` | `text.start` | A [place in one text](../basics/characters.md) |
+| `RegExp` | `/AB[0-9]+/` | A [pattern](../basics/regular-expressions.md) |
+| `Match` | `pattern.find(text)` | A [match](../basics/regular-expressions.md#take-the-first-match) when the search succeeds |
+
+```ts {file="ticket.ts" call='ticket("Paid AB47 today")' gives='"AB47"'}
+export function ticket(line: string): string {
+    const ticket: RegExp = /AB[0-9]+/;
+    const found: Match | null = ticket.find(line);
+    if (found === null) return "";
+    const start: Position = found.start;
+    return line.slice(start, found.end);
+}
+```
+
+## Store and visit several values
+
+| Name | Example | Use |
+| --- | --- | --- |
+| `Index` | `Index.from<4>(position)` | [Check a position](../collections/indexes.md) against a fixed size |
+| `Slice` | `Slice<uint8>` | [Read part](../collections/slices.md) of an array or list |
+| `Indexed` | `T extends Indexed<string>` | [Visit items by position](../collections/indexed.md) |
+| `Map` | `new Map<string, int32>()` | [Find a value by key](../collections/maps.md) |
+| `Set` | `new Set<string>()` | [Keep distinct keys](../collections/sets.md) |
+
+## Run work and share data
+
+| Name | Example | Meaning |
+| --- | --- | --- |
+| `Task` | `Task<string>` | [Work with one result](../concurrency/async.md) |
+| `Sequence` | `Sequence<string>` | [Items produced on request](../concurrency/sequences.md) |
+| `AsyncSequence` | `AsyncSequence<string>` | [Items that can take time](../concurrency/async-sequences.md) |
+| `Shared` | `new Shared<string>("open")` | [Another owner](../concurrency/shared.md) can keep the same value alive |
+| `Weak` | `owner.weak()` | [Look up a value](../concurrency/weak.md) without keeping it alive |
+| `Atomic` | `new Atomic<boolean>(false)` | [Read or write one cell](../concurrency/atomic.md) in a single step |
+| `Mutex` | `new Mutex<int32>(0)` | [Hold a lock](../concurrency/locks.md) during a sequence of operations |
+| `Error` | `new Error("No stock")` | [Report a failure](../errors/throwing.md) |
+| `Unknown` | `Unknown.from("tea")` | A [library value](../modules/unknown.md) of unspecified type |
+| `unsafe` | `unsafe(() => read(n))` | Accept responsibility for a [condition on an external call](../modules/unsafe.md) |
+
+## Read types and expressions during compilation
+
+| Name | What to look for |
+| --- | --- |
+| `typefn` | A [type constructor bound](../generics/type-constructors.md) such as `typefn<1>` |
+| `comptime` | [Evaluate an expression](../compile-time/comptime.md) or require a [static argument](../generics/values.md) |
+| `ast` | [Describe a type](../compile-time/ast.md) with `ast<T>()` or receive an expression through `ast<F>` |
+| `code` | [Generate a function](../compile-time/code.md) from one arrow in text |
+| `TypeAst`, `TypeReference` | A [description](../compile-time/ast.md) and a reference for requesting another one |
+| `BasicType` | The name of a basic type such as `uint8` |
+| `ArrayType`, `ListType`, `MapType` | [Element or key and value types](../compile-time/ast.md#read-one-level-at-a-time) |
+| `UnionType` | [Members and absence](../compile-time/ast.md#separate-absence-from-other-alternatives) |
+| `ClassType`, `RecordType`, `FieldAst` | A [class or record and its public fields](../compile-time/fields.md) |
+| `ConstructorAst`, `InputAst` | A [constructor](../compile-time/fields.md#check-how-to-construct-a-class) and its inputs |
+| `FunctionAst`, `ExpressionAst` | An [arrow](../compile-time/expressions.md) and the expression it returns |
+| `InputRead`, `FieldRead` | The position of an input or the object and name of a field |
+| `WrittenValue`, `OperationAst` | A [literal or operation](../compile-time/expressions.md#inspect-a-written-value) |

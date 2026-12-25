@@ -1,0 +1,128 @@
+---
+title: "Declaring an outside function"
+description: "Describe what a function takes, what it returns and what it can do. Give the implementation to the target in a separate file."
+spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
+---
+
+## Write the signature
+
+If an [npm package already has usable TypeScript declarations](packages.md), import it directly. You need none of the files below. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
+
+This project uses a JavaScript function to remove space from the start and end of a label. Put the three files named `label` together in `src`.
+
+```ts {file="label.ts" project="trim"}
+export declare function trimLabel(label: string): string;
+```
+
+```js {file="src/label.mjs" project="trim"}
+export function trimLabel(label) {
+    return label.trim();
+}
+```
+
+## State what the implementation does
+
+A signature alone tells the compiler nothing about failures or [threads](../concurrency/threads.md). The rules below say that this operation works on any thread and requires no extra check by its caller. It calls no Tsonic code and cannot fail for a string.
+
+```json {file="src/label.rules.json" project="trim"}
+{
+    "trimLabel": {
+        "thread": "any",
+        "requires": "nothing",
+        "reenters": false,
+        "fails": false
+    }
+}
+```
+
+The compiler checks that the contract fits the declaration and that each caller obeys it. The author of the [native file](native-files.md) is responsible for making the promises true.
+
+## Test it from the program
+
+The application imports the Tsonic module. The JavaScript target connects the declaration to the JavaScript export with the same name. The example checks the returned text.
+
+```ts {file="main.ts" project="trim"}
+import { trimLabel } from "./label.ts";
+
+export function main(): void {
+    const name = trimLabel("  Rice  ");
+    if (name !== "Rice") throw new Error("Extra space in label");
+}
+```
+
+```json {file="tsonic.json" project="trim"}
+{ "main": "src/main.ts", "targets": ["js"] }
+```
+
+```sh {project="trim"}
+npx tsonic-js check
+npx tsonic-js build
+node out/js/start.mjs
+```
+
+The program finishes without printing anything. A source library alone can be checked before it has an executable. Test it in a program as well so the target checks the native file.
+
+## Read the rules for a function
+
+Each function needs a thread and a condition. The other facts have conservative defaults. For instance, omit `fails` when the operation may throw. An outside error enters the program as an [`Error`](../errors/throwing.md).
+
+| Field | Meaning |
+| --- | --- |
+| `thread` | `"program"` for the program thread, `"any"` for any thread, or an object naming the input that determines the thread |
+| `requires` | `"nothing"` for an ordinary call, or a condition for an [unsafe call](unsafe.md) |
+| `fails` | The call can throw unless this is false |
+| `ends` | False for a call that never returns to its caller |
+| `reenters` | The implementation can call back into the program before returning unless this is false |
+| `inputs` | One object for each parameter, in order |
+| `receiver` | The same information for the object of a method |
+| `result` | Callback rules for the inputs of a returned function |
+
+If a name has several [overloads](../functions/overloads.md), each needs its own rule. Put the input types in parentheses after its name. The different declarations below use one implementation. Their callers can pass either a number or a string.
+
+```ts {file="tag.ts" project="tags"}
+export declare function tag(value: string): string;
+export declare function tag(value: int32): string;
+```
+
+```json {file="src/tag.rules.json" project="tags"}
+{
+    "tag(string)": { "thread": "any", "requires": "nothing" },
+    "tag(int32)": { "thread": "any", "requires": "nothing" }
+}
+```
+
+```js {file="src/tag.mjs" project="tags"}
+export function tag(value) { return "#" + value; }
+```
+
+```ts {file="main.ts" project="tags"}
+import { tag } from "./tag.ts";
+
+export function main(): void {
+    if (tag(4) !== "#4") throw new Error("Number label");
+    if (tag("rice") !== "#rice") throw new Error("Text label");
+}
+```
+
+```json {file="tsonic.json" project="tags"}
+{ "main": "src/main.ts", "targets": ["js"] }
+```
+
+```sh {project="tags"}
+npx tsonic-js build
+node out/js/start.mjs
+```
+
+## Describe what crosses the boundary
+
+| Field of an input | Meaning |
+| --- | --- |
+| `escapes` | For a [borrow](../ownership/ownership.md), `"no"` or `"result"`. The latter also needs a matching origin in the result type. |
+| `writes` | Two actions on a `mut` argument, first on success, then on error. Each is `"none"`, `"contents"` or `"replace"`. |
+| `keeps` | Whether the implementation can retain a copied or owned input after return |
+| `requires` | `"minimum"` excludes the smallest value of a signed integer type |
+| `values` | Allowed constant texts, numbers or booleans |
+| `calls` | When a callback can run and whether it can run repeatedly or overlap itself |
+| `accepts` | How errors thrown by the callback are handled |
+
+A missing fact about a write means the entire value could change. A missing fact about keeping an owned value means the call may keep it. If the compiler lacks a required fact, such as where a borrow goes, it refuses the declaration. Use [a native file](native-files.md) to see a callback contract in action.

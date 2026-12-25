@@ -1,0 +1,132 @@
+---
+title: "Capabilities as bounds"
+description: "A capability describes an operation or permission the compiler can check for a type. Use it as a bound when the body needs that permission."
+spec: ["OWNERSHIP.md", "GENERICS.md", "lld/05-generics.md", "lld/09-concurrency.md"]
+---
+
+## Ask to copy a value
+
+`Copyable` allows an explicit copy. The class opts in and the compiler checks that its contents support copying too.
+
+```ts {file="backup.ts" call='saved()' gives='6'}
+class Rate implements Copyable {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+}
+
+function backup<T extends Copyable>(value: T): T {
+    return copy(value);
+}
+
+export function saved(): int32 {
+    let current = new Rate(6);
+    const old = backup(current);
+    current.cents = 10;
+    return old.cents;
+}
+```
+
+An unrestricted type parameter might be a list. A list cannot supply this capability.
+
+```ts {file="list.ts" refused="BOUND01"}
+function backup<T extends Copyable>(value: T): T {
+    return copy(value);
+}
+
+export function count(): uint32 {
+    const names: string[] = ["A"];
+    const saved = backup(names);
+    return saved.count;
+}
+```
+
+```errors
+const saved = backup(names);
+                     ^ BOUND01 The supplied type does not meet its declared bound.
+```
+
+To keep both lists, [build a new list](../ownership/copying.md#build-a-fresh-list) from the elements.
+
+## Allow an implicit copy
+
+`ImplicitlyCopyable` also permits a copy in a value position without writing `copy`. This includes returning a field as an owned result.
+
+```ts {file="pick.ts" call='price()' gives='80'}
+function first<T extends ImplicitlyCopyable>(items: T[]): T {
+    return items[0];
+}
+
+export function price(): int32 {
+    const prices: int32[] = [80, 95];
+    return first(prices);
+}
+```
+
+A type that only supports `Copyable` still requires the explicit operation.
+
+## Preserve a value that might need finishing
+
+A type without a bound can have a [required finish operation](../errors/finish.md). Even a call that happens to use a number cannot make it valid to discard any `T`.
+
+```ts {file="discard.ts" refused="FINISH02"}
+function discard<T>(item: owned<T>): void {}
+
+export function tidy(): void {
+    discard(4);
+}
+```
+
+```errors
+function discard<T>(item: owned<T>): void {}
+                                           ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.
+```
+
+Hand the value back, store it for the caller or give it to another owner. For a slot that must discard old contents a copy bound rules out types with a finish obligation.
+
+```ts {file="slot.ts" call='last()' gives='12'}
+class Slot<T extends Copyable> {
+    value: T;
+    constructor(value: owned<T>) { this.value = move(value); }
+    set(this: mut<this>, next: owned<T>): void {
+        this.value = move(next);
+    }
+}
+
+export function last(): int32 {
+    let slot = new Slot<int32>(9);
+    slot.set(12);
+    return slot.value;
+}
+```
+
+## Transfer without copying
+
+`Movable` permits the transfer of an owner. It cannot grant ownership of borrowed data. An implicit copy also permits an explicit copy, and every copyable type is movable. A list here needs only the last permission.
+
+```ts {file="relay.ts" call='seats()' gives='3'}
+function relay<T extends Movable>(item: owned<T>): origins<T, item> {
+    return move(item);
+}
+
+export function seats(): uint32 {
+    const row: string[] = ["Ana", "Bo", "Kai"];
+    const next = relay(move(row));
+    return next.count;
+}
+```
+
+## Pass a value to another thread
+
+`Sendable` concerns moving to another thread. `Shareable` concerns access from more than one thread.
+
+```ts {file="send.ts" call='size()' gives='3'}
+function pass<T extends Sendable>(value: owned<T>): T {
+    return move(value);
+}
+
+export function size(): int32 {
+    return pass(3);
+}
+```
+
+The bound checks the type. This call runs on the current thread. The compiler derives the [thread permissions](../concurrency/threads.md) and checks actual stored fields. An interface cannot assert those permissions for its implementers.

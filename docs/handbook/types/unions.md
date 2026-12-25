@@ -1,269 +1,187 @@
-# Unions and narrowing
+---
+title: "Unions and narrowing"
+description: "A union lists the types a value can have. Test the value to find out which operations are available at a particular point."
+spec: ["VALUES.md", "lld/04-unions.md", "lld/20-records-and-patterns.md"]
+---
 
-A union type lists the types a value can have.
+## Accept either of two types
 
-```ts run [example(true), example(false)] = [12.56, 6]
-class Circle {
-    readonly radius: float64;
-    constructor(radius: float64) { this.radius = radius; }
+Write `|` between alternatives. A ticket number might be printed as digits or supplied as a text code. Here `is<int32>` leaves only `string` after the first return.
+
+```ts {file="ticket.ts" call='tickets()' gives='"No. 31, AB"'}
+function printTicket(ticket: int32 | string): string {
+    if (is<int32>(ticket)) return `No. ${ticket}`;
+    return ticket;
 }
 
-class Rectangle {
-    readonly width: float64;
-    readonly height: float64;
-    constructor(width: float64, height: float64) { this.width = width; this.height = height; }
-}
-
-type Shape = Circle | Rectangle;
-
-function area(shape: Shape): float64 {
-    if (is<Circle>(shape)) return 3.14 * shape.radius * shape.radius;
-    return shape.width * shape.height;
-}
-
-export function example(round: boolean): float64 {
-    if (round) return area(new Circle(2.0));
-    return area(new Rectangle(2.0, 3.0));
+export function tickets(): string {
+    return printTicket(31) + ", " + printTicket("AB");
 }
 ```
 
-`is<T>(value)` asks which member it is. The compiler remembers the answer: in the first `return` the shape is a `Circle`, and in the second only `Rectangle` is left.
+A union is closed. Repeating an alternative adds nothing. With `type Ticket = int32 | string`, the spelling `Ticket | string` has the same two alternatives. An alias and its expansion count as one.
 
-## What can be in a union
+## Write one alternative per line
 
-Any types: classes, numbers, strings, functions, `null`. Members do not need a common field such as `kind`. The value itself knows which member it is, so two number types can be told apart even if they hold the same number.
+The first alternative can start with a vertical bar too. Parentheses group a type. A branch of type `never` contributes no possible value, so this stock count can hold an integer or be missing.
 
-```ts run [kind(true), kind(false)] = [1, 2]
-function test(value: int32 | float64): int32 {
-    return is<int32>(value) ? 1 : 2;
+```ts {file="optional.ts" call='available()' gives='0'}
+type Stock =
+    | (int32)
+    | never
+    | undefined;
+
+function count(stock: Stock): int32 { return stock ?? 0; }
+
+export function available(): int32 { return count(null); }
+```
+
+## Handle a missing value
+
+Add `null` to admit absence. The spelling `undefined` denotes the same case. A check on the left of `&&` lets the right side use the present value.
+
+```ts {file="stock.ts" call='stock()' gives='"empty, 4"'}
+function available(count: int32 | null): string {
+    if (count !== null && count > 0) return `${count}`;
+    return "empty";
 }
 
-export function kind(whole: boolean): int32 {
-    if (whole) return test(int32(3));
-    return test(float64(3));
+export function stock(): string {
+    return available(undefined) + ", " + available(4);
 }
 ```
 
-A union is flat. `(A | B) | A` is `A | B`. `undefined` and `null` are the same member.
+Use `??` for a fallback. A zero price is present and skips the right side.
 
-## All cases
-
-A union is closed: the compiler knows all its members. When every member but one has been tested, the value has the type of the last one. If a member is added later, the code after the last test no longer fits, and the compiler reports it.
-
-```ts fails FIELD04
-class Circle {
-    readonly radius: float64;
-    constructor(radius: float64) { this.radius = radius; }
+```ts {file="discount.ts" call='price()' gives='0'}
+function amount(cents: int32 | null): int32 {
+    return cents ?? 100;
 }
 
-class Rectangle {
-    readonly width: float64;
-    constructor(width: float64) { this.width = width; }
-}
-
-class Point {}
-
-// ---
-type Shape = Circle | Rectangle | Point;
-
-export function width(shape: Shape): float64 {
-    if (is<Circle>(shape)) return 2.0 * shape.radius;
-    return shape.width;       // a Point has no width
+export function price(): int32 {
+    return amount(0);
 }
 ```
 
-```errors
-return shape.width;       // a Point has no width
-             ^ FIELD04 "width" found Rectangle | Point There is no member with this name. Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one.
-```
+## Keep the original numeric type
 
-This is the way to write what other languages do with an enumeration. A case without data is a class without fields.
+The number 3 can occur in more than one alternative. A conversion specifies the intended type even when the two values print alike.
 
-```ts run example() = "b"
-class Low {}
-class Middle {}
-class High {}
-type Level = Low | Middle | High;
-
-function letter(level: Level): string {
-    if (is<Low>(level)) return "c";
-    if (is<Middle>(level)) return "b";
-    return "a";
+```ts {file="units.ts" call='units()' gives='"pieces, kg"'}
+function unit(amount: int32 | float64): string {
+    return is<int32>(amount) ? "pieces" : "kg";
 }
 
-export function example(): string { return letter(new Middle()); }
-```
-
-A `switch` asks for the members one after the other. Each case ends by itself, without `break`, and several cases can share a body. A member without a case is an error, so nothing is forgotten when a union grows.
-
-```ts run [example(1), example(2), example(3)] = ["low", "other", "none"]
-class Low {}
-class Middle {}
-class High {}
-type Level = Low | Middle | High;
-
-function letter(level: Level | null): string {
-    switch (level) {
-        case is<Low>: return "low";
-        case is<Middle>:
-        case is<High>: return "other";
-        case null: return "none";
-    }
-}
-
-export function example(n: int32): string {
-    if (n === 1) return letter(new Low());
-    return letter(n === 2 ? new High() : null);
+export function units(): string {
+    return unit(int32(3)) + ", " + unit(float64(3));
 }
 ```
 
-A `default` at the end takes what is left. To test for a type, for fields or for `null`, use a variable, a field or an element with a known index, such as `values[0]`. With a variable index, give the element a name first.
+## Pass a smaller union
 
-```ts fails SWITCH04
-function read(values: (int32 | null)[2], i: uint32): void {
-    switch (values[i]) {
-        case null: return;
-        case is<int32>: return;
-    }
+A function that handles a wider set accepts a value whose alternatives all fit. A test can establish this before the call.
+
+```ts {file="receipt.ts" call='receipt()' gives='"paid"'}
+type Status = string | int32;
+
+function text(value: Status | null): string {
+    if (value === null) return "open";
+    if (is<int32>(value)) return `${value}`;
+    return value;
+}
+
+function printStatus(value: Status): string {
+    return text(value);
+}
+
+export function receipt(): string {
+    return printStatus("paid");
 }
 ```
 
-```errors
-switch (values[i]) {
-        ^ SWITCH04 A case that tests a type, fields or null needs a variable, a field or an element with a known index behind switch. Store the value in a const first.
-```
+Putting a union inside a container gives a different type. A list of `string | int32` may hold both at once. A value of type `string[] | int32[]` is one kind of list throughout.
 
-When only a number or a text is left, a case can have a [value](../basics/control.md#if).
+## Check the value you will use
 
-```ts run [port("a"), port("local"), port(null)] = [0, 80, 443]
-export function port(name: string | null): int32 {
-    switch (name) {
-        case null: return 443;
-        case "local": return 80;
-        default: return 0;
-    }
+A variable, a field and an element at a known index can keep the result of a test. Two calls can return different values. Store the result once.
+
+```ts {file="reading.ts" call='reading()' gives='21'}
+function read(): int32 | null {
+    return 20;
+}
+
+export function reading(): int32 {
+    const value = read();
+    if (value === null) return 0;
+    return value + 1;
 }
 ```
 
-## Fields in common
+A write can replace the alternative. The compiler forgets a test when a call can change the tested place. Unrelated fields keep their own facts.
 
-A field that all members have with the same type can be read without a test.
-
-```ts run [example(true), example(false)] = [3, 9]
-class Cat { age: int32; constructor(age: int32) { this.age = age; } }
-class Dog { name: string; age: int32; constructor(age: int32) { this.name = "dog"; this.age = age; } }
-
-function age(pet: Cat | Dog): int32 { return pet.age; }
-
-export function example(cat: boolean): int32 { return cat ? age(new Cat(3)) : age(new Dog(9)); }
-```
-
-To change such a field, test for the member first.
-
-`has<{…}>(value)` asks for the members that have certain public fields, with exactly these types. It works for classes and for records.
-
-```ts run [example(true), example(false)] = [4, 0]
-class Tree { height: float64; constructor() { this.height = 2.0; } }
-
-function age(value: { name: string, age: int32 } | Tree): int32 {
-    if (has<{ age: int32 }>(value)) return value.age;
-    return 0;
+```ts {file="reset.ts" refused="FIELD04"}
+type Box = { kg: int32 };
+function clear(value: mut<Box | null>): void {
+    value = null;
 }
 
-export function example(person: boolean): int32 {
-    return person ? age({ name: "Ann", age: 4 }) : age(new Tree());
-}
-```
-
-In a `switch` it is written `case has<{ age: int32 }>:`. The compiler finds the members that fit. The program compares only which member the value is. A case can take every member left, but it must take at least one. Outside a `switch` the test is an error if every member fits or none does.
-
-A method cannot be called on a union, even if all members have one with this name. Describe it with an [interface](interfaces.md).
-
-```ts fails FIELD04
-class Cat { sound(): string { return "meow"; } }
-class Dog { sound(): string { return "woof"; } }
-
-export function sound(pet: Cat | Dog): string {
-    return pet.sound();
+function weight(value: mut<Box | null>): int32 {
+    if (value === null) return 0;
+    clear(value);
+    return value.kg;
 }
 ```
 
 ```errors
-return pet.sound();
-           ^ FIELD04 "sound" found Cat | Dog There is no member with this name. Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one.
+return value.kg;
+             ^ FIELD04 "kg" found { kg: int32 } | null There is no member with this name. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
 
-## How long a test holds
+Test the value again after the call. At a point where paths meet, every alternative that can still arrive must be handled.
 
-The result of a test belongs to a place: a variable, a field or an element with a known index. It holds until something may have changed that place.
-
-```ts run example(3) = 4
-class Reading {
-    value: int32 | null;
-    constructor(value: int32 | null) { this.value = value; }
+```ts {file="recheck.ts" call='weight()' gives='0'}
+type Box = { kg: int32 };
+function clear(value: mut<Box | null>): void {
+    value = null;
 }
 
-function next(reading: Reading): int32 {
-    if (reading.value === null) return 0;
-    return reading.value + 1;
-}
-
-export function example(n: int32): int32 { return next(new Reading(n)); }
-```
-
-To test the value of a call and use the result again, store it in a variable first.
-
-## Changing the inside
-
-A union that can be written to can be changed in place after a test. The member itself is changed, not a copy.
-
-```ts run example() = 8
-function add(value: mut<int32>, n: int32): void { value += n; }
-
-export function example(): int32 {
-    let total: int32 | null = 5;
-    if (total !== null) add(total, 3);
-    return total ?? 0;        // 8
+export function weight(): int32 {
+    let box: Box | null = { kg: 3 };
+    clear(box);
+    return box === null ? 0 : box.kg;
 }
 ```
 
-A `mut` parameter of a union type needs a place of exactly that type. A place that only holds an `int32` cannot be passed as `mut<int32 | null>`, because the function could store `null`.
+When you move a selected value you consume the whole union. To handle more than two alternatives in one place, use a [switch](../functions/switch.md).
 
-```ts fails ACCESS02
-function clear(value: mut<int32 | null>): void { value = null; }
+## Track a parcel through three states
 
-export function example(): void {
-    let count = 5;
-    clear(count);
-}
-```
+An order starts with a reference number. On dispatch it gets a tracking code. On delivery it gets a signature. Only a delivered parcel has a signature, so no other state needs an empty one.
 
-```errors
-clear(count);
-      ^ ACCESS02 A mutable argument must match the storage type exactly.
-```
+```ts {file="parcel.ts" call="journey()" gives='"booked / van 9 / signed by Ali"'}
+type Booked = { id: int32 };
+type OnRoad = { id: int32, van: int32 };
+type Delivered = { id: int32, signature: string };
+type Parcel = Booked | OnRoad | Delivered;
 
-## Moving out
-
-If the union is owned, a tested member can be moved out of it. The whole union is then used up.
-
-```ts run example() = 7
-class Letter {
-    page: int32;
-    constructor(page: int32) { this.page = page; }
+function status(parcel: Parcel): string {
+    if (is<Booked>(parcel)) return "booked";
+    if (is<OnRoad>(parcel)) return `van ${parcel.van}`;
+    return "signed by " + parcel.signature;
 }
 
-function open(letter: owned<Letter>): int32 { return letter.page; }
+function dispatch(parcel: Booked, van: int32): OnRoad {
+    return { id: parcel.id, van };
+}
 
-export function example(): int32 {
-    const post: Letter | null = new Letter(7);
-    if (post === null) return 0;
-    return open(move(post));
+function accept(parcel: OnRoad, signature: string): Delivered {
+    return { id: parcel.id, signature };
+}
+
+export function journey(): string {
+    const first: Booked = { id: 103 };
+    const next = dispatch(first, 9);
+    const last = accept(next, "Ali");
+    return status(first) + " / " + status(next) + " / " + status(last);
 }
 ```
-
-## Restrictions
-
-- The members are types. A union of values, such as `"left" | "right"` or `1 | 2`, does not exist.
-- A function cannot return a type as its result, as `x is T` does in TypeScript. Test where you need the answer.
-- A [type pattern](patterns.md) can match one or more declared members. `is<Shape>(x)` for an interface asks if the union was declared with that interface as a member. It does not look into the object.

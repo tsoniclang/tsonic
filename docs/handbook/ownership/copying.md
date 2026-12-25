@@ -1,146 +1,183 @@
-# Copying and identity
+---
+title: "Copies and copy permissions"
+description: "A type determines whether assignment can copy its value. A class can opt into automatic copies or require the caller to write `copy`."
+spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/17-arrays.md"]
+---
 
-## What assignment does
+## Change a copy independently
 
-`const b = a` needs a value for `b`. There are three ways to get one.
+The fields of a record determine whether it allows an implicit copy. A number, a boolean and a string all qualify.
 
-| Written | Meaning | `a` afterwards |
-| --- | --- | --- |
-| `const b = a` | An implicit copy, if the type allows it | unchanged |
-| `const b = copy(a)` | A copy that you asked for, if the type allows it | unchanged |
-| `const b = move(a)` | The value itself | empty |
-
-The result is always two independent values, or one value with a new owner. It is never two names for one object that can be changed through both.
-
-Numbers, booleans and strings are copied implicitly. For a class, you decide.
-
-## Implicit copies
-
-```ts run example() = 1
-class Point implements ImplicitlyCopyable {
-    x: int32;
-    y: int32;
-    constructor(x: int32, y: int32) { this.x = x; this.y = y; }
-}
-
-export function example(): int32 {
-    const a = new Point(1, 2);
-    let b = a;
-    b.x = 10;
-    return a.x;               // 1
+```ts {file="label.ts" call='labels()' gives='"A1 A2"'}
+export function labels(): string {
+    const first = { row: "A", number: 1 };
+    let second = first;
+    second.number++;
+    return `${first.row}${first.number} ${second.row}${second.number}`;
 }
 ```
 
-`ImplicitlyCopyable` suits small values such as points, colours and ids. All fields must be implicitly copyable too.
+The same rule applies to a union when every alternative allows implicit copying. A class needs a declaration even when its fields are all numbers.
 
-A plain parameter of such a type gets a copy too unless it is [an origin of the result](ownership.md#inside-one-statement), so the function does not see what the caller changes during the call:
+## Allow automatic copies of a class
 
-```ts run example() = 12
-function step(n: mut<int32>): int32 { n += 1; return n; }
-function both(before: int32, after: int32): int32 { return before * 10 + after; }
+Declare `implements ImplicitlyCopyable` for a value such as a coordinate. Every field has to permit the same operation.
 
-export function example(): int32 {
-    let n: int32 = 1;
-    return both(n, step(n));  // 1 and 2
+```ts {file="cell.ts" call='columns()' gives='"4 5"'}
+class Cell implements ImplicitlyCopyable {
+    column: int32;
+    constructor(column: int32) { this.column = column; }
+}
+
+export function columns(): string {
+    const start = new Cell(4);
+    let cursor = start;
+    cursor.column++;
+    return `${start.column} ${cursor.column}`;
 }
 ```
 
-The compiler leaves such a copy out where nobody could notice it.
+The copy includes each field in declaration order. It does not run the constructor. A compiler can avoid a physical copy when the result is indistinguishable.
 
-## Copies by name
+## Require a request for each copy
 
-`Copyable` allows `copy(x)`. It suits larger values, where a copy should be visible in the code.
+With `Copyable`, the caller can write `copy` to obtain a second value. A plain assignment that needs its own owner is refused.
 
-```ts run example() = 1
-class Style implements Copyable {
-    size: int32;
-    weight: int32;
-    constructor(size: int32, weight: int32) { this.size = size; this.weight = weight; }
+```ts {file="backup.ts" refused="BODY04"}
+class Settings implements Copyable {
+    width: int32;
+    constructor(width: int32) { this.width = width; }
 }
 
-class Theme implements Copyable {
-    title: Style;
-    text: Style;
-    constructor() { this.title = new Style(1, 700); this.text = new Style(2, 400); }
-}
-
-export function example(): int32 {
-    let theme = new Theme();
-    const old = copy(theme);
-    theme.title.size = 9;
-    return old.title.size;    // 1
-}
-```
-
-A copy is made by copying every field. The constructor does not run, and you cannot write your own copy function for this. If you need another kind of copy, write a method with a name.
-
-## Only moves
-
-A class that says nothing can only be moved. This is the right choice for things that exist once: a file, a connection, a large buffer.
-
-```ts fails BODY04
-class Buffer {
-    size: int32;
-    constructor(size: int32) { this.size = size; }
-}
-
-export function example(): void {
-    const a = new Buffer(1024);
-    const b = a;
+export function restore(): int32 {
+    const saved = new Settings(80);
+    let current = saved;
+    return current.width;
 }
 ```
 
 ```errors
-const b = a;
-          ^ BODY04 expected ImplicitlyCopyable found Buffer This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+let current = saved;
+              ^ BODY04 expected ImplicitlyCopyable found Settings This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.
 ```
 
-A class with a method for [cleanup](../failure/cleanup.md), or one that [must be finished](../failure/finish.md), cannot be `Copyable`. Two copies would be cleaned up twice.
+Write the copy where you create the independent owner. Reading an input still needs no copy.
 
-## Reading needs no copy
-
-A plain parameter of a type without implicit copying reads the caller’s value. Even a large buffer can be lent this way.
-
-```ts run example() = 1024
-class Buffer {
-    size: int32;
-    constructor(size: int32) { this.size = size; }
+```ts {file="settings.ts" call='restore()' gives='80'}
+class Settings implements Copyable {
+    width: int32;
+    constructor(width: int32) { this.width = width; }
 }
 
-function sizeOf(buffer: Buffer): int32 { return buffer.size; }
-
-export function example(): int32 {
-    const buffer = new Buffer(1024);
-    return sizeOf(buffer);
+export function restore(): int32 {
+    const saved = new Settings(80);
+    let current = copy(saved);
+    current.width = 120;
+    return saved.width;
 }
 ```
 
-A copy happens where a new owner is needed: in an assignment, in a field, for an `owned<T>` parameter, and for the result of a function.
+A class with its own cleanup or required completion cannot request this operation. A stored exclusive borrow cannot be duplicated. A copy of a [read view](views.md) still depends on the original source.
 
-## Identity
+## Copy a view through a local name
 
-Values have no identity: two points with the same fields cannot be told apart. `@reference` marks a class whose objects are individuals.
+A display stores a borrow of the current reading. Copying it through a short-lived local copies the borrow. The new display needs the reading to stay alive, even after the local has gone away.
 
-```ts run [first(), second()] = [true, false]
-@reference
-class Camera {
-    online: boolean;
-    constructor() { this.online = false; }
+```ts {file="display.ts" call='reading()' gives='18'}
+class Display implements Copyable {
+    value: borrow<int32>;
+    constructor(current: int32) { this.value = current; }
 }
 
-function same(a: Camera, b: Camera): boolean { return a === b; }
-
-export function first(): boolean { const c = new Camera(); return same(c, c); }
-export function second(): boolean { const c = new Camera(); const d = new Camera(); return same(c, d); }
+export function reading(): int32 {
+    const current = 18;
+    const first = new Display(current);
+    let second: Display;
+    {
+        const alias: borrow<Display> = first;
+        second = copy(alias);
+    }
+    return second.value;
+}
 ```
 
-- `===` asks whether two such objects are the same one.
-- An object with identity is never copied, only moved. It stays the same object when it moves.
-- It still has one owner. `@reference` does not make it shared. To have several owners, put it into a [`Shared`](../concurrency/shared.md).
+## Build a fresh list
 
-## Restrictions
+A list cannot be copied with `copy`. A record or class containing one cannot use fieldwise copying either.
 
-- A class says `implements Copyable` itself. Having copyable fields is not enough.
-- Mutable [borrows](views.md) cannot be copied, so a class that holds one is not copyable.
-- An array cannot be copied. Neither can a class that has one as a field. Move it, or copy the elements one by one.
-- `===` does not work on objects without `@reference`.
+```ts {file="list.ts" refused="CAP04"}
+export function length(): uint32 {
+    const names: string[] = ["Min"];
+    const more = copy(names);
+    return more.count;
+}
+```
+
+```errors
+const more = copy(names);
+                  ^ CAP04 The value does not support the requested copy.
+```
+
+When elements permit automatic copying, a spread makes the work of building a new list visible.
+
+```ts {file="spread.ts" call='length()' gives='"1 and 2"'}
+export function length(): string {
+    const names: string[] = ["Min"];
+    let more = [...names];
+    more.add("Ali");
+    return `${names.count} and ${more.count}`;
+}
+```
+
+## Observe a copy at a call
+
+A read argument that permits implicit copying gets its value when its turn comes. The second input here changes the original while the first keeps the earlier number.
+
+```ts {file="before.ts" call='price()' gives='"5 then 8"'}
+function record(before: int32, actual: mut<int32>): string {
+    actual += 3;
+    return `${before} then ${actual}`;
+}
+
+export function price(): string {
+    let amount = 5;
+    return record(amount, amount);
+}
+```
+
+An input named as the [origin of a result](origins.md) is lent instead. The signature used for the call decides this even through an interface or a function value. A method always borrows its read receiver. For a type parameter, its [bounds](../generics/capabilities.md) determine the available copies.
+
+## Read an input before changing its source
+
+A concrete `int32` input gets a copy. In a generic function the bound must promise that copy, even if every call in the program happens to supply a number.
+
+```ts {file="open.ts" refused="ACCESS03"}
+function store<T>(previous: T, target: mut<T>): void {}
+
+function save<T>(value: mut<T>): void {
+    store(value, value);
+}
+```
+
+```errors
+store(value, value);
+             ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away.
+```
+
+Give `T` a bound that allows the first argument to be copied. The same operation then works for every allowed type.
+
+```ts {file="snapshot.ts" call='save()' gives='9'}
+function store<T extends ImplicitlyCopyable>(previous: T, target: mut<T>): void {
+    target = previous;
+}
+
+function keep<T extends ImplicitlyCopyable>(value: mut<T>): void {
+    store(value, value);
+}
+
+export function save(): int32 {
+    let value = 9;
+    keep(value);
+    return value;
+}
+```

@@ -189,9 +189,9 @@ A language fault has a fixed text, the same on every target:
 | an index is outside | `The index is out of range` |
 | `m[k]` finds no entry | `The key is not in the map` |
 | division by zero, or its remainder | `Division by zero` |
-| a conversion that does not fit | `The value does not fit the type` |
+| a float that does not fit the destination integer type, including NaN | `The value does not fit the type` |
 | a shift by the width of the type or more | `The shift count is out of range` |
-| `checked` arithmetic that does not fit | `The result does not fit the type` |
+| `checked` arithmetic or a `checked` conversion between integer types whose result does not fit | `The result does not fit the type` |
 | a lock that its owner takes again | `The lock is already held` |
 
 The text stays the same through `catch`, a new `throw`, `finally` and an

@@ -1,19 +1,60 @@
-# Threads
+---
+title: "Threads and data races"
+description: "Check which values a worker can take over and which it can read at the same time as another worker."
+spec: ["lld/09-concurrency.md", "RESOURCES.md", "lld/14-descriptions.md"]
+---
 
-The language has no way to start a thread. This is done by the platform. The language decides what may go from one thread to another.
+## Know where threads come from
 
-Two properties of a type matter.
+A Tsonic program on JavaScript starts on one thread. The language has no operation that starts another one. Libraries and hosts such as [Node with workers](../modules/embedding.md) can run code on several threads. That is when `Sendable`, `Shareable`, `Atomic` and `Mutex` matter.
 
-| Property | Meaning |
-| --- | --- |
-| `Sendable` | A value can be given to another thread, which then owns it and cleans it up. |
-| `Shareable` | Several threads can read the same value at the same time. |
+## Separate the input from the work
 
-The compiler checks the fields and the methods needed on the other thread. A class cannot claim these properties.
+A thread runs a sequence of instructions. Two threads can run at the same time. A data race happens when they access the same storage without coordinating and at least one writes.
 
-```ts fails CAP01
+One way to avoid a race is to hand the worker its own input. The [bound](../generics/capabilities.md) `Sendable` asks the compiler whether a type can pass from one thread to another. Here the caller gives away the job. The job contains only two integers.
+
+```ts {file="job.ts" call="area()" gives="600"}
+class Job {
+    width: int32;
+    height: int32;
+    constructor(width: int32, height: int32) {
+        this.width = width;
+        this.height = height;
+    }
+}
+
+function handOff<T extends Sendable>(input: owned<T>): T {
+    return move(input);
+}
+
+export function area(): int32 {
+    const job = handOff(new Job(20, 30));
+    return job.width * job.height;
+}
+```
+
+`handOff` checks the requirement. The example runs on one thread.
+
+## Let several threads read
+
+`Shareable` asks a different question. Can several threads read the same value concurrently? A shared read does not transfer ownership. Use both bounds when both promises matter.
+
+```ts {file="label.ts" call="title()" gives='"Dispatch"'}
+function heading<T extends Shareable>(text: T): borrow<T> {
+    return text;
+}
+
+export function title(): string {
+    const name = "Dispatch";
+    return heading(name);
+}
+```
+
+Only the compiler can grant these properties. A class cannot opt in with `implements`.
+
+```ts {file="job.ts" refused="CAP01"}
 export class Job implements Sendable {}
-export function example(): void { const job = new Job(); }
 ```
 
 ```errors
@@ -21,44 +62,82 @@ export class Job implements Sendable {}
                             ^ CAP01 This capability cannot be used or claimed here.
 ```
 
-They are used as bounds. An operation that sends something to a thread is written like `post` here.
+Check what an object holds and what its methods can do. Here the caller supplies an unknown function. There is no guarantee that it can run on a different thread.
 
-```ts run example() = true
-class Job {
-    readonly number: int32;
-    constructor(number: int32) { this.number = number; }
+```ts {file="printer.ts" refused="SEND01"}
+function requireTransfer<T extends Sendable>(item: T): void {}
+
+class Printer {
+    report(write: () => void): void { write(); }
 }
 
-function post<T extends Sendable>(value: T): boolean { return true; }
-
-export function example(): boolean {
-    return post(new Job(1));
+export function prepare(printer: Printer): void {
+    requireTransfer<Printer>(printer);
 }
 ```
 
-## What has them
+```errors
+requireTransfer<Printer>(printer);
+                ^ SEND01 The value or its cleanup cannot cross this transfer boundary.
+```
 
-| Type | Can be sent | Can be shared |
-| --- | --- | --- |
-| Numbers, booleans, strings | yes | yes |
-| A class | if its fields can be sent and its methods and cleanup can run on another thread | if its fields can be shared and its read methods can run on another thread |
-| `Shared<T>`, `Weak<T>` | if `T` can be sent and shared | the same |
-| `Atomic<T>` | yes | yes |
-| `Mutex<T>` | if `T` can be sent | if `T` can be sent |
-| A lock that is held | no | no |
-| A [view](../ownership/views.md) | no | no |
-| A function, a value of an interface, `Unknown` | no | no |
-| A task, a sequence | no | no |
-| An external type | if its description says so | the same |
+A class with a cleanup method must also be safe to release on the receiving thread. A call tied to one thread still matters when wrapped in a `try`. Catching its error cannot change where the call ran.
 
-Even a class without fields can fail this check. For example, a cleanup method that calls a function tied to the thread of the program rules out `Sendable`.
+## Choose how to protect a value
 
-`Shared<T>` needs both. The thread that lets go last cleans the object up, and until then both threads read it.
+| Value | Transfer or concurrent access |
+| --- | --- |
+| Numbers, booleans and strings | Both |
+| Class or record | Check its stored values and the operations available to the recipient |
+| [`Shared<T>`](shared.md) or [`Weak<T>`](weak.md) | Both require `T` to be sendable and shareable |
+| [`Atomic<T>`](atomic.md) | Both, for supported numbers and booleans |
+| [`Mutex<T>`](locks.md) | Both if `T` can be sent, since only one user gets in |
+| A held lock or a borrow from the caller | Cannot be sent away |
+| Task, sequence or async sequence | Stays on the thread that started it |
+| Function, interface value or `Unknown` | Neither guarantee |
+| Value from an outside library | Depends on the library's contract |
 
-## No data races
+A worker cannot take over a running [task](async.md). Send it the data and start the task there. A task can keep a value that cannot be sent while it waits because it resumes on its own thread.
 
-A race needs two threads that use one place at the same time, of which at least one writes. To write, you need `mut` access, which nobody else can have at the same time. Data that is shared between threads can only be read, or it is inside an `Atomic` or a `Mutex`. So a program that compiles has no data races, except through [unsafe](../libraries/external.md) external code.
+## Finish borrowed work before returning
 
-## Threads in Node
+An operation that lets a worker borrow a value must wait for the worker to finish before the borrow ends. Reading the value requires a shareable type. Exclusive access requires a transferable type and leaves the caller no simultaneous access. These are requirements on the library that coordinates the work.
 
-A Node worker has its own memory. Most values cannot be used by two workers at all. With the JavaScript target, an `Atomic`, a `Mutex` with a value of a fixed size and the count of a `Shared` are kept in shared memory if another worker can get them, and can be posted to a worker. [Calling Tsonic from JavaScript](../libraries/embedding.md) says how.
+A callback that owns another callback also owns its captures. The thread checks apply to both, including any native operations in their bodies. Sending work away without waiting requires data the worker can keep independently.
+
+## Prepare a batch for workers
+
+A batch that can be sent away must own its inputs. Keep formatting decisions on the sending side when they need a callback. This example builds the strings first, then checks the resulting list and hands it to an ordinary local function. No callback travels with it.
+
+```ts {file="batch.ts" call="prepare()" gives='"Crate 4, Crate 8"'}
+function label(id: int32): string {
+    return `Crate ${id}`;
+}
+
+function labels(format: (id: int32) => string): string[] {
+    let rows: string[] = [];
+    rows.add(format(4));
+    rows.add(format(8));
+    return move(rows);
+}
+
+function dispatch<T extends Sendable>(value: owned<T>): T {
+    return move(value);
+}
+
+function display(lines: string[]): string {
+    let text = "";
+    for (const line of lines) {
+        if (text !== "") text += ", ";
+        text += line;
+    }
+    return text;
+}
+
+export function prepare(): string {
+    const batch = dispatch(labels(label));
+    return display(batch);
+}
+```
+
+The list crosses `dispatch` by ownership. The formatter stays with `labels`.

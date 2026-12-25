@@ -1,126 +1,185 @@
-# Parts of arrays and lists
+---
+title: "Slices"
+description: "A slice gives access to part of an array or list without copying its elements. Use a slice when a function needs the values and does not need to change how many there are."
+spec: ["lld/17-arrays.md", "OWNERSHIP.md"]
+---
 
-`Slice<T>` is a part of an [array](arrays.md) or a [list](lists.md). A function that takes one works with both, and nothing is copied.
+## Take part of a list
 
-```ts run example() = 65
-function sum(data: Slice<int32>): int32 {
-    let total = 0;
-    for (const item of data) total += item;
-    return total;
-}
+Pass the index of the first element to include and the first index to leave out. The indexes in the slice start at zero. The `count` is the number of items in that part.
 
-export function example(): int32 {
-    const row: int32[3] = [1, 2, 3];
-    const list: int32[] = [10, 20, 30];
-    return sum(row) + sum(list) - sum(list.slice(0, 1)) + sum(row.slice(2)) + sum([6]);
-}
-```
-
-`a.slice(start, end)` is the part from `start` up to `end`, without the element at `end`. `a.slice(start)` goes to the last element. The numbers are checked when the part is made. A wrong one throws.
-
-`data.count` is the number of elements. `data[0]` is the first element of the part.
-
-## Changing the elements
-
-The place that takes the part says whether its elements can change. An input `mut<Slice<T>>` can change them, but not how many there are.
-
-```ts run example() = 17
-function fill(data: mut<Slice<int32>>, value: int32): void {
-    for (let i: uint32 = 0; i < data.count; i += 1) data[i] = value;
-}
-
-export function example(): int32 {
-    let row: int32[] = [3, 0, 0];
-    fill(row.slice(1), 7);
-    return row[0] + row[1] + row[2];
+```ts {file="days.ts" call="middle()" gives='"2 days from Tue"'}
+export function middle(): string {
+    const days: string[] = ["Mon", "Tue", "Wed", "Thu"];
+    const part = days.slice(1, 3);
+    return `${part.count} days from ${part[0]}`;
 }
 ```
 
-`data.exchange(i, j)` lets two elements of such a part change places.
+Omit the second index to continue to the end. The last position can equal the count, so a slice can be empty. The program checks each boundary when the slice is made. The compiler refuses a boundary it knows is too large. At run time a boundary beyond the count raises the same [error](../errors/throwing.md) as an invalid index.
 
-A variable has a part for reading, unless its type says something else: `let part: mut<Slice<int32>> = row.slice(1);`.
+```ts {file="tail.ts" call="[tail(1), tail(3)]" gives="[2, 0]"}
+export function tail(start: uint32): uint32 {
+    const days = ["Mon", "Tue", "Wed"];
+    return days.slice(start).count;
+}
+```
 
-## A part is lent
+The end cannot precede the start.
 
-The elements stay in the array or the list. So `Slice<T>` stands only where something is lent: as a parameter, or inside of `borrow<…>` and `mut<…>`. It cannot be stored by itself.
+```ts {file="range.ts" call="part(2, 1)" throws="The end is before the start"}
+export function part(from: uint32, to: uint32): uint32 {
+    const days = ["Mon", "Tue", "Wed"];
+    return days.slice(from, to).count;
+}
+```
 
-```ts fails SIG11
-class Reader {
-    data: Slice<int32>;
-    constructor(data: Slice<int32>) { this.data = data; }
+## Read arrays and lists with the same function
+
+An input of type `Slice<int32>` reads a run of integers. A whole [array](arrays.md) or [list](lists.md) fits that input directly. The element type has to match exactly. A type alias can give the slice a shorter name.
+
+```ts {file="readings.ts" call="total()" gives="20"}
+type Readings = Slice<int32>;
+
+function sum(data: Readings): int32 {
+    let result = 0;
+    for (const item of data) result += item;
+    return result;
+}
+
+export function total(): int32 {
+    const morning = [1, 2, 3];
+    const evening: int32[] = [4, 5];
+    return sum(morning) + sum(evening) + sum(evening.slice(1));
+}
+```
+
+## Change part of the original
+
+A TypeScript array's `slice` method copies elements. A Tsonic slice [borrows](../ownership/ownership.md) the originals. The type receiving the slice decides whether they can change. With no annotation a local takes a slice for reading.
+
+Write `mut<Slice<int32>>` to allow changes. Here the function can set the readings to zero. It cannot grow the list or give the caller a different slice.
+
+```ts {file="reset.ts" call="reset()" gives='"4, 0, 0"'}
+function clear(data: mut<Slice<int32>>): void {
+    for (let i: uint32 = 0; i < data.count; i += 1) {
+        data[i] = 0;
+    }
+}
+
+export function reset(): string {
+    let days: int32[] = [4, 8, 3];
+    clear(days.slice(1, days.count));
+    return `${days[0]}, ${days[1]}, ${days[2]}`;
+}
+```
+
+A `const` source cannot supply a slice for change. Declare the source with `let` as in the example above.
+
+```ts {file="reset.ts" refused="ACCESS01"}
+function mark(data: mut<Slice<int32>>): void {
+    data[0] = 1;
+}
+
+export function reset(): void {
+    const days = [4, 8, 3];
+    mark(days.slice(1));
 }
 ```
 
 ```errors
-data: Slice<int32>;
-      ^ SIG11 This type has no size, so it can only be lent.
+mark(days.slice(1));
+     ^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
-While a part is used, its list cannot grow or shrink.
+## End the borrow before changing the list
 
-```ts fails LOAN02
-export function example(row: mut<int32[]>): int32 {
-    const part = row.slice(1);
-    row.add(3);
-    return part[0];
+While a slice for reading is still in use, the list cannot change, grow, shrink or move. A slice for change excludes other access to the source, even to read its count. Use [split](split.md) if two parts must be changed together.
+
+```ts {file="queue.ts" refused="LOAN02"}
+export function first(): string {
+    let names: string[] = ["Ina", "Sam"];
+    const opening = names.slice(0, 1);
+    names.add("Avi");
+    return opening[0];
 }
 ```
 
 ```errors
-return part[0];
+return opening[0];
        ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-A function returns a part with its [origin](../ownership/origins.md).
+Read the name before the list changes. The last read of `opening` ends the borrow.
 
-```ts run example() = 2
-function rest(data: Slice<int32>): borrow<Slice<int32>, data> { return data.slice(1); }
-
-export function example(): int32 {
-    const row: int32[] = [1, 2, 3];
-    return rest(row)[0];
+```ts {file="queue.ts" call="first()" gives='"Ina"'}
+export function first(): string {
+    let names: string[] = ["Ina", "Sam"];
+    const opening = names.slice(0, 1);
+    const name = opening[0];
+    names.add("Avi");
+    return name;
 }
 ```
 
-Two parts from two calls of `slice` cannot both be changed at the same time, even if they have no element in common.
+## Return a slice of an input
 
-## `split`
+A slice has no storage of its own. The type `borrow<Slice<string>, lines>` tells the caller that the result still uses the input called `lines`. The original array must outlive this [returned borrow](../ownership/returns.md).
 
-`split` makes two parts at once: the elements before a position, and those from the position on. Both can be used at the same time.
+```ts {file="heading.ts" call="table()" gives='"Tea, Coffee"'}
+function entries(lines: Slice<string>): borrow<Slice<string>, lines> {
+    if (lines.count === 0) return lines;
+    return lines.slice(1);
+}
 
-```ts run example() = 60
-export function example(): int32 {
-    let row: int32[] = [1, 2, 3, 4];
-    let [low, high]: mut<Slice<int32>> = row.split(2);
-    low[0] = 10;
-    high[0] = 20;
-    low[1] = high[0] + low[0];
-    return row[0] + row[1] + row[2];
+export function table(): string {
+    const lines = ["Drink", "Tea", "Coffee"];
+    return entries(lines).join(", ");
 }
 ```
 
-The type after the names is that of each part. As for one part, `let` and `mut<…>` together say that elements are changed. Without the type both parts read.
+A plain `Slice<T>` can be a reading input. Elsewhere use it directly inside `borrow` or `mut`. It cannot be owned, copied into a field by itself, stored in a union or used as a generic argument. A slice cannot be kept across [await](../concurrency/borrows.md) or [yield](../concurrency/sequences.md).
 
-The two parts need names in the same statement. One of them can be left out: `const [, rest] = row.split(1);`.
-
-The position can be 0 or the count. Then one part is empty. A position beyond the count throws an error. While a part that can change is used, the list itself cannot be read or changed.
-
-A part can be split again. In a loop, each round splits a new part:
-
-```ts run example() = 22
-function fill(part: mut<Slice<int32>>, value: int32): void {
-    for (let i: uint32 = 0; i < part.count; i += 1) part[i] = value;
+```ts {file="heading.ts" refused="SIG11"}
+function entries(lines: Slice<string>): Slice<string> {
+    return lines.slice(1);
 }
+```
 
-export function example(): int32 {
-    let row: int32[] = [0, 0, 0, 0, 0];
-    for (let start: uint32 = 0; start + 2 < row.count; start += 2) {
-        let [block, rest]: mut<Slice<int32>> = row.slice(start).split(2);
-        fill(block, 5);
-        rest[0] = 2;
+```errors
+function entries(lines: Slice<string>): Slice<string> {
+                                        ^ SIG11 This type has no size, so it can only be lent.
+```
+
+## Reverse one part of a route
+
+A driver visits the first and last stops in order, but visits the stops in between in reverse. This function exchanges pairs of stops from the outside in. It checks for an empty slice before subtracting from its unsigned count.
+
+```ts {file="route.ts" call="trip()" gives='"Home, Park, Library, Pier, School"'}
+function reverse(part: mut<Slice<string>>): void {
+    if (part.count === 0) return;
+
+    let first: uint32 = 0;
+    let last = part.count - 1;
+    while (first < last) {
+        part.exchange(first, last);
+        first += 1;
+        last -= 1;
     }
-    return row[0] + row[1] + row[2] + row[3] + row[4];
+}
+
+export function trip(): string {
+    let stops: string[] = [
+        "Home",
+        "Pier",
+        "Library",
+        "Park",
+        "School"
+    ];
+
+    const end = stops.count - 1;
+    reverse(stops.slice(1, end));
+
+    return stops.join(", ");
 }
 ```
-
-`split` of a text gives a list of texts and is described in [text](../basics/text.md).

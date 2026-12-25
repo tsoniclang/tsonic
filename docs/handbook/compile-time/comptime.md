@@ -1,181 +1,162 @@
-# Running code in the compiler
+---
+title: "Running a calculation in the compiler"
+description: "Use `comptime` to require a value during compilation. The compiler checks the calculation and includes its result in the program."
+spec: ["GENERICS.md", "lld/07-evaluation.md", "lld/08-failure.md"]
+---
 
-`comptime(expression)` evaluates an expression while the program is compiled. The output contains only the result.
+## Calculate part of a result
 
-```ts run example() = 144
-function square(n: uint32): uint32 { return n * n; }
+A baker packs twelve rolls in each tray. The tray capacity is independent of today's orders. Only the multiplication by `trays` needs the caller.
 
-export function example(): uint32 {
-    return comptime(square(12));    // the output contains 144
+```ts {file="trays.ts" call='rolls(5)' gives='60'}
+function capacity(rows: int32, columns: int32): int32 {
+    return rows * columns;
+}
+
+export function rolls(trays: int32): int32 {
+    const perTray = comptime(capacity(3, 4));
+    return trays * perTray;
 }
 ```
 
-The function is an ordinary one. It can have loops, variables and calls, and it can also be used when the program runs.
+An ordinary call may have the same result. The difference is that a `comptime` request must succeed before the program can run.
 
-```ts run example(5) = 32
-function powers(): uint32[8] {
-    let table = new uint32[8]();
-    let value: uint32 = 1;
-    for (let i: uint32 = 0; i < 8; i += 1) {
-        table[i] = value;
-        value *= 2;
+## Keep run-time inputs outside
+
+A parameter supplied by the running program is unavailable to the compiler. This remains true when some callers supply a literal.
+
+```ts {file="input.ts" refused="CONST03"}
+function capacity(rows: int32, columns: int32): int32 {
+    return rows * columns;
+}
+
+export function rolls(trays: int32): int32 {
+    return comptime(capacity(3, 4) * trays);
+}
+```
+
+```errors
+return comptime(capacity(3, 4) * trays);
+       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant.
+```
+
+Keep `trays` outside the request as in the first example. An input that must be fixed for each type belongs in a [static parameter](static.md).
+
+## Catch a failure in the calculation
+
+The same operators, order of evaluation, checks and cleanup apply. A reached error that leaves the request becomes a compiler diagnostic.
+
+```ts {file="failure.ts" refused="CONST04"}
+function checkedSize(n: int32): int32 {
+    if (n <= 0) throw new Error("Use at least one seat");
+    return n;
+}
+
+export function seats(): int32 {
+    return comptime(checkedSize(0));
+}
+```
+
+```errors
+return comptime(checkedSize(0));
+       ^ CONST04 found Throw A required compile-time evaluation failed. Use at least one seat
+```
+
+The helper can recover from an expected failure using normal control flow.
+
+```ts {file="recovery.ts" call='seats()' gives='1'}
+function checkedSize(n: int32): int32 {
+    if (n <= 0) throw new Error("Use at least one seat");
+    return n;
+}
+
+function capacity(n: int32): int32 {
+    try {
+        return checkedSize(n);
+    } catch (error) {
+        return 1;
     }
-    return move(table);
 }
 
-const table: uint32[8] = powers();
-
-export function example(i: uint32): uint32 {
-    return table[i];
+export function seats(): int32 {
+    return comptime(capacity(0));
 }
 ```
 
-The value of a module constant is always worked out by the compiler, so `comptime` is not needed there.
+## Put the decision inside the request
 
-## Where it helps
+A request in an unreachable branch still has to succeed. An outer condition governs execution of the resulting program.
 
-- Tables that would otherwise be written by hand or by a script.
-- Sizes of [fixed arrays](../collections/arrays.md) and other [values in types](static.md).
-- Work with the [structure of a type](ast.md), such as the names of its fields, and [functions made from it](code.md).
-- Checks. If a thrown error escapes, compilation stops. The message tells you which check failed.
+```ts {file="branch.ts" refused="CONST04"}
+function fail(): int32 { throw new Error("No capacity"); }
 
-```ts fails CONST04
-function channels(count: uint32): uint32 {
-    if (count > 8) throw new Error("at most 8 channels");
-    return count;
-}
-
-// ---
-const inputs: uint32 = channels(12);
-
-export function example(): uint32 { return inputs; }
-```
-
-```errors
-const inputs: uint32 = channels(12);
-      ^ CONST04 found Throw A required compile-time evaluation failed. at most 8 channels
-```
-
-The first line names the constant or the `comptime` expression. When a particular application of a generic function fails, it names the call that selected it. The related places lead to the failing operation. Messages longer than 120 characters are shortened with `…`.
-
-## The same rules
-
-The compiler follows the same rules as the running program. An `int32` wraps, a `float32` is rounded to 32 bits, and objects are cleaned up in the same order. There is no separate language for compile time.
-
-## What it cannot do
-
-Code that runs in the compiler has no outside world.
-
-```ts fails CONST03
-function read(n: int32): int32 { return n; }
-
-export function example(n: int32): int32 {
-    return comptime(read(n));    // n is known only when the program runs
+export function seats(): int32 {
+    if (false) return comptime(fail());
+    return 1;
 }
 ```
 
 ```errors
-return comptime(read(n));    // n is known only when the program runs
-       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. It uses a value that is known only when the program runs.
+if (false) return comptime(fail());
+                  ^ CONST04 found Throw A required compile-time evaluation failed. No capacity
 ```
 
-- It cannot use parameters of the function around it, or variables that can change. It can use a `const` whose value the compiler knows.
-- It cannot call external functions: no files, no clock, no network.
-- It cannot use `await` or `yield`.
-- The result must be plain data: numbers, booleans, strings, `null`, arrays, lists, and classes made of these. A closure, a borrow, a `@reference` object or a value with `@drop` cannot be a result.
+A choice inside the request runs only its selected side. Both expressions must still pass type checking.
 
-The work is limited. A loop without an end is reported as an error instead of stopping the compiler.
+```ts {file="choice.ts" call='seats()' gives='1'}
+function fail(): int32 { throw new Error("No capacity"); }
 
-## Constants of a function
-
-A request can read a `const` of the function around it. If the type of the constant is a union, the compiler knows which member the value is.
-
-```ts run example() = 9
-function square(n: uint32): uint32 { return n * n; }
-
-export function example(): uint32 {
-    const side: uint32 | null = 3;
-    if (side === null) return 0;
-    return comptime(square(side));
+export function seats(): int32 {
+    return comptime(false ? fail() : 1);
 }
 ```
 
-A request always runs, also in a place that the program never reaches. A test around it only says which member is allowed. Put the test into the request if the value can be another one.
+## Decide what can leave the compiler
 
-```ts fails CONST03
-function square(n: uint32): uint32 { return n * n; }
+Numbers, strings, booleans, absence, regular expressions and records, arrays, lists and value classes made from eligible data can become results. A closed union can carry such a value too. A value class with cleanup or a required finish cannot supply a constant. Objects with identity and values that borrow must also stay out of the result.
 
-// ---
-export function example(): uint32 {
-    const side: uint32 | null = null;
-    if (side === null) return 0;
-    return comptime(square(side));
+```ts {file="map.ts" refused="CONST03"}
+export function count(): uint32 {
+    const table = comptime(new Map<string, int32>());
+    return table.count;
 }
 ```
 
 ```errors
-return comptime(square(side));
-                       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. The tested value is null here.
+const table = comptime(new Map<string, int32>());
+              ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant.
 ```
 
-```ts run example() = 0
-function square(n: uint32): uint32 { return n * n; }
+An evaluated function can build temporary data and return an eligible answer. A calculation may change its own temporary data. It cannot depend on the clock, randomness, files or the network. Foreign and unsafe calls are unavailable. The same applies to synchronization, suspension and work on another thread. A result cannot carry a function, map or guard back into the program. Exceeding a [project limit](../command-line/limits.md) stops compilation.
 
-export function example(): uint32 {
-    const side: uint32 | null = null;
-    return comptime(side === null ? 0 : square(side));
+## Prepare a table of delivery charges
+
+Compute the full table before the program starts. The caller still chooses a row at run time. The helper owns the growing list, changes it locally and returns it when complete.
+
+```ts {file="table.ts" call='quote(3)' gives='175'}
+function charge(boxes: int32): int32 {
+    if (boxes === 0) return 0;
+    return 100 + boxes * 25;
+}
+
+function build(last: int32): int32[] {
+    let amounts: int32[] = [];
+    for (let boxes = 0; boxes <= last; boxes++) {
+        const cents = charge(boxes);
+        amounts.add(cents);
+    }
+    return move(amounts);
+}
+
+function lookup(table: int32[], boxes: uint32): int32 {
+    if (boxes >= table.count) {
+        throw new Error("Ask for a large order quote");
+    }
+    return table[boxes];
+}
+
+export function quote(boxes: uint32): int32 {
+    const amounts = comptime(build(8));
+    return lookup(amounts, boxes);
 }
 ```
-
-A constant that is used as a static argument has one more limit. The compiler works out its value by itself, without the tests around it, because it needs the value before it checks the body. Here it does not know that `side` is a number, so `area` has no value for `width<area>`:
-
-```ts fails KIND03
-function width<N extends comptime<uint32>>(): uint32 { return N; }
-function square(n: uint32): uint32 { return n * n; }
-
-// ---
-export function example(): uint32 {
-    const side: uint32 | null = 3;
-    if (side === null) return 0;
-    const area: uint32 = comptime(square(side));
-    return width<area>();
-}
-```
-
-```errors
-return width<area>();
-             ^ KIND03 Supply a compile-time value of the required type.
-```
-
-With the test in the request it has one:
-
-```ts run example() = 9
-function width<N extends comptime<uint32>>(): uint32 { return N; }
-function square(n: uint32): uint32 { return n * n; }
-
-export function example(): uint32 {
-    const side: uint32 | null = 3;
-    const area: uint32 = comptime(side === null ? 0 : square(side));
-    return width<area>();
-}
-```
-
-An arrow function does not capture what only a request in it reads. The compiler has already run the request.
-
-## Knowing and running
-
-The compiler also follows simple constants by itself, without `comptime`: literals, constants made from them, and arithmetic on these. That is why a wrong constant index is found at once.
-
-```ts fails INDEX01
-export function example(row: int32[4]): int32 {
-    const last: uint32 = 2 + 2;
-    return row[last];
-}
-```
-
-```errors
-return row[last];
-           ^ INDEX01 expected 4 found 4 The index is outside the collection bounds.
-```
-
-It does not call functions for this purpose unless you ask with `comptime`.

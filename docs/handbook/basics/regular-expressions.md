@@ -1,110 +1,133 @@
-# Regular expressions
+---
+title: "Regular expressions"
+description: "A regular expression is a pattern for finding text. Start with a yes or no test, then ask for the matching text and the parts you need."
+spec: ["lld/19-regular-expressions.md", "lld/18-text-and-maps.md"]
+---
 
-A pattern between slashes is a value of the type `RegExp`. The compiler checks it. No import is needed.
+## Check the shape of a ticket
 
-```ts run [example("2026-12-23"), example("today")] = ["2026", ""]
-const date = /(?<year>\d{4})-(\d{2})-(\d{2})/;
+Write the pattern between slashes. This ticket has two capital letters, a dash and three digits. The marks `^` and `$` require the match to reach both ends of the text. Without them a ticket inside a longer sentence could pass.
 
-export function example(text: string): string {
-    const found = date.find(text);
+```ts {file="ticket.ts" call='[valid("AB-123"), valid("AB-4"), valid("old AB-123")]' gives="[true, false, false]"}
+export function valid(ticket: string): boolean {
+    const pattern: RegExp = /^[A-Z]{2}-\d{3}$/;
+    return pattern.test(ticket);
+}
+```
+
+Brackets give a set of allowed characters. A dash inside the brackets can give a range. The number in braces tells how often to repeat what comes immediately before. The shorthand `\d` means an ASCII digit, from 0 to 9.
+
+## Take the first match
+
+A plus means one or more. Use `find` for the first occurrence of a pattern. It gives a `Match`, or [null](absence.md) when there is no occurrence.
+
+```ts {file="weight.ts" call='[weight("bag 12 kg"), weight("unknown")]' gives='["12", "unknown"]'}
+export function weight(label: string): string {
+    const match = /\d+/.find(label);
+    if (match === null) return "unknown";
+    return match.text;
+}
+```
+
+A match also holds the [positions](characters.md) where it starts and ends. Keeping a match alive keeps the original text in memory.
+
+## Give part of a match a name
+
+Parentheses capture part of a match. Read a group by its number, counting opening parentheses from one, or by a name after `?<`. Group zero gives the whole match.
+
+```ts {file="date.ts" call='month("paid 2026-12")' gives='"12 of 2026"'}
+export function month(line: string): string {
+    const match = /(?<year>\d{4})-(\d{2})/.find(line);
+    if (match === null) return "";
+    const year = match.group("year") ?? "";
+    const month = match.group(2) ?? "";
+    return month + " of " + year;
+}
+```
+
+A question mark after a group makes it optional. A star allows zero or more occurrences. A group left out of the match gives `null`. A group that took part but matched no characters gives the empty string.
+
+```ts {file="extension.ts" call='[extension("desk"), extension("desk:"), extension("desk:23")]' gives='["none", "", "23"]'}
+export function extension(label: string): string {
+    const found = /^desk(?::(\d*))?$/.find(label);
+    if (found === null) return "bad label";
+    return found.group(1) ?? "none";
+}
+```
+
+The outer `(?:…)` groups the colon and digits without giving them a number. Asking for a group that does not exist is a mistake in the program. A missing match would give `null`. Here the pattern matches and has one group. Asking for the second group [raises an error](../errors/throwing.md) when the program runs, even for a literal pattern.
+
+```ts {file="ticket.ts" call='prefix("AB-123")' throws="The pattern has no such group"}
+export function prefix(text: string): string {
+    const found = /([A-Z]+)-\d+/.find(text);
     if (found === null) return "";
-    return found.group("year") ?? "";
+    return found.group(2) ?? "";
 }
 ```
 
-What a pattern matches is the same as in the 2024 edition of ECMAScript with the flag `u`, on every platform. Character properties such as `\p{L}` and case-insensitive matching follow Unicode 17.0. Node 26.13.1 uses that version.
+## Find a group by its positions
 
-## Searching
+A lookbehind checks what comes before a match. Here it checks for a currency followed by a space. The match covers the digits alone. The named group lies before its start. `groupStart` and `groupEnd` can give positions outside the match, or `null` for a group that took no part.
 
-| Call | Result |
-| --- | --- |
-| `r.test(text)` | whether there is a match |
-| `r.find(text)`, `r.find(text, from)` | the first `Match`, from the beginning or from a position, or `null` |
-| `r.findAll(text)` | all matches one after the other, for a loop |
-
-A `RegExp` never changes. It has no `lastIndex`, so the same call always gives the same result.
-
-```ts run example() = "one+two"
-export function example(): string {
-    let result = "";
-    for (const word of /\w+/.findAll("one, two")) {
-        if (result !== "") result += "+";
-        result += word.text;
-    }
-    return result;
+```ts {file="amount.ts" call='amount("paid EUR 15")' gives='"15 EUR"'}
+export function amount(line: string): string {
+    const found = /(?<=(?<currency>[A-Z]{3}) )\d+/.find(line);
+    if (found === null) return "";
+    const start = found.groupStart("currency");
+    const end = found.groupEnd(1);
+    if (start === null || end === null) return "";
+    return found.text + " " + line.slice(start, end);
 }
 ```
 
-## A match
+## Change how a pattern reads text
 
-| Member | Meaning |
-| --- | --- |
-| `m.text` | the text that matched |
-| `m.start`, `m.end` | its positions |
-| `m.group(1)`, `m.group("year")` | the text of a group, or `null` if the group took no part |
-| `m.groupStart(1)`, `m.groupEnd(1)` | the positions of a group, or `null` |
+Write flags after the last slash, at most once each. The flag `i` ignores case, `m` lets the two anchors match line boundaries and `s` lets a dot include a line break. A dot normally covers one character other than a line break.
 
-Group 0 is the whole match. A number or a name that the pattern does not have is an [error](../failure/errors-in-programs.md) when the program runs.
-
-## Replacing and splitting
-
-`replace` changes the first match and `replaceAll` every match. The new text is used as it is: `$` has no meaning in it. A function gets each match and gives the new text.
-
-```ts run [spaces(), louder(), parts()] = ["a b c", "ONE two", 3]
-export function spaces(): string {
-    return "a  b   c".replaceAll(/\s+/, " ");
-}
-
-export function louder(): string {
-    return "one two".replace(/\w+/, (m) => m.text.upper());
-}
-
-export function parts(): uint32 {
-    return "a, b,c".split(/,\s*/).count;
+```ts {file="heading.ts" call='heading("notes\nTitle: Tea\nPrice: 5")' gives="true"}
+export function heading(page: string): boolean {
+    return /^title:.*price:/ims.test(page);
 }
 ```
 
-## Patterns that are made while the program runs
+A pattern has no changing search index. In JavaScript the flag `g` can advance an index on each call. In Tsonic a second search with the same inputs gives the same answer.
 
-`new RegExp(pattern, flags)` makes a pattern from two texts. A wrong pattern is an error that the program can catch.
-
-```ts run [example("a+"), example("(")] = [true, false]
-export function example(pattern: string): boolean {
-    try {
-        return new RegExp(pattern, "i").test("AAA");
-    } catch {
-        return false;
-    }
-}
-```
-
-## Mistakes
-
-A mistake in a literal is found by the compiler, with its place.
-
-```ts fails REG01
-export function example(text: string): boolean {
-    return /(a|b/.test(text);
+```ts {file="heading.ts" refused="REG02"}
+export function hasTitle(page: string): boolean {
+    return /title/g.test(page);
 }
 ```
 
 ```errors
-return /(a|b/.test(text);
-        ^ REG01 "(" This is no pattern. This group has no end
+return /title/g.test(page);
+              ^ REG02 "g" Use only the flags i, m and s, each once. The flag u is always on. There is no flag g. Use findAll or replaceAll
 ```
 
-## Differences from JavaScript
+Use [findAll or replaceAll](replacement.md) for repetition. Use a starting position and check the match starts there for a sticky search, the role of `y` in JavaScript. Group positions are always available, so `d` is refused too.
 
-| JavaScript | Tsonic |
-| --- | --- |
-| `r.exec(text)`, `text.match(r)` | `r.find(text)` |
-| the flag `g`, `text.matchAll(r)` | `findAll`, `replaceAll` |
-| the flag `y` | `r.find(text, from)`, and compare `m.start` with the position |
-| the flag `u` | always on |
-| the flags `d` and `v` | Positions are always there. The set operations of `v` are not possible. |
-| `$1` and `$&` in the new text | a function |
-| escapes that are only allowed without `u`, such as `\-` outside of `[…]` | the character without the backslash |
+## Build a pattern from text
 
-The flags `i`, `m` and `s` are the same as in JavaScript. A newer JavaScript engine may also accept flags inside a group, such as `(?i:a)`, or the same group name in different alternatives. Tsonic refuses both.
+Use `new RegExp` to read a pattern while the program runs. The second argument gives the flags. A bad pattern or flag raises an error at that point. In a string, double each backslash that belongs to the pattern.
 
-Some patterns need very long for some texts, as in JavaScript. Take this into account if patterns or texts come from other people.
+```ts {file="search.ts" call='[matches("A12"), matches("B1")]' gives="[true, false]"}
+export function matches(label: string): boolean {
+    const entry = new RegExp("^a\\d+$", "i");
+    return entry.test(label);
+}
+```
+
+A literal gets checked when the program compiles. A search still needs to run with the program. A [compile-time calculation](../compile-time/comptime.md) cannot run a match.
+
+## Move a JavaScript pattern to Tsonic
+
+Tsonic uses the Unicode rules of ECMAScript 2024. Whole characters are automatic. Leave out `u`. The set operations of `v` and properties of strings such as `\p{RGI_Emoji}` are unavailable. Character properties such as `\p{Letter}` follow Unicode 17.0.
+
+```ts {file="word.ts" call='[word("冬"), word("café"), word("4")]' gives="[true, true, false]"}
+export function word(text: string): boolean {
+    return /^\p{Letter}+$/.test(text);
+}
+```
+
+A slash in a literal must be escaped or inside brackets. Use a literal dash outside a set. Escaped dashes outside sets, octal escapes, isolated surrogate halves, flags inside part of a pattern and repeated group names are refused. Repetition bounds must be in increasing order or equal. A pattern may nest groups 256 deep and have at most 32,767 groups.
+
+Some patterns can take a long time on particular inputs. Set limits on what a caller can supply before accepting patterns or long texts from outside the program.

@@ -1,209 +1,144 @@
-# Variables
+---
+title: "Variables and constants"
+description: "Give a value a name with const. Use let when the program needs to change it."
+spec: ["LANGUAGE.md", "OWNERSHIP.md"]
+---
 
-`const` declares a variable that keeps its value. `let` declares one that can change.
+## Name a value
 
-```ts run example() = 6
-export function example(): int32 {
-    const step = 2;
-    let total = 0;
-    while (total < 5) total += step;
-    return total;             // 6
+A ticket costs 450 cents. The line that begins with `const` declares a variable called `price`. The `=` gives it its first value. Each time the program reads `price` it gets that number.
+
+```ts {file="tickets.ts" call="admission(3)" gives="1350"}
+export function admission(tickets: int32): int32 {
+    const price = 450;
+    return tickets * price;
 }
 ```
 
-## Types
+The function receives the number of tickets and returns their price in cents. `int32` means a [whole number](numbers.md) with 32 bits. The compiler infers that same type for `price` from `450`. This is called type inference.
 
-The type is taken from the value. Write it when you want another one.
+## Write the type when it matters
 
-```ts run example() = 300
-export function example(): uint32 {
-    const width: uint32 = 100;    // without the type it would be int32
-    let sum: uint32 = 0;
-    sum += width * 3;
-    return sum;
+A colon after a name introduces its type. Here the total must fit in an unsigned integer, a type that cannot hold negative values.
+
+```ts {file="stock.ts" call="available()" gives="37"}
+export function available(): uint32 {
+    const shelf: uint32 = 30;
+    const display: uint32 = 7;
+    return shelf + display;
 }
 ```
 
-The type of a variable never changes. A variable that can be empty has to say so.
+The type applies on every assignment. A variable that starts as a number cannot later hold a string.
 
-```ts fails BODY02
-export function example(): void {
-    let last = 5;
-    last = null;
-}
-```
-
-```errors
-last = null;
-       ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
-```
-
-```ts run example() = null
-export function example(): int32 | null {
-    let last: int32 | null = 5;
-    last = null;
-    return last;
-}
-```
-
-## Giving the value later
-
-A `let` with a type can be declared without a value. The compiler checks that every path has given it one before it is read.
-
-```ts run [sign(-3), sign(8)] = [-1, 1]
-export function sign(n: int32): int32 {
-    let result: int32;
-    if (n < 0) result = -1;
-    else result = 1;
-    return result;
-}
-```
-
-```ts fails LOCAL01
-export function sign(n: int32): int32 {
-    let result: int32;
-    if (n < 0) result = -1;
-    return result;
+```ts {file="count.ts" refused="BODY02"}
+export function remaining(): int32 {
+    let count = 10;
+    count = "sold out";
+    return count;
 }
 ```
 
 ```errors
-return result;
-       ^ LOCAL01 This binding may be uninitialized or already consumed.
+count = "sold out";
+        ^ BODY02 expected int32 found string The value does not have the type that this place asks for.
 ```
 
-There is no default value. Reading a variable too early is an error of the compiler and never gives `undefined`.
+Keep a number for the count and [choose a separate message](../functions/conditions.md) when the count reaches zero. If the number might be missing, use a [type that includes null](absence.md).
 
-## Scope
+## Change a value
 
-A variable exists from its declaration to the end of its block. An inner block can declare the same name again. The outer variable is not touched.
+A `const` cannot receive a second value.
 
-```ts run example() = 1
-export function example(): int32 {
-    const n = 1;
-    if (n === 1) {
-        const n = 2;
-        const twice = n * 2;
+```ts {file="seats.ts" refused="LOCAL02"}
+export function seatsLeft(): int32 {
+    const seats = 12;
+    seats = seats - 1;
+    return seats;
+}
+```
+
+```errors
+seats = seats - 1;
+^ LOCAL02 This name cannot be assigned. A variable that changes needs let.
+```
+
+Declare `seats` with `let` instead. Each assignment reads the old number before it stores the replacement. The short form `-=` subtracts from the current value.
+
+```ts {file="seats.ts" call="seatsLeft()" gives="9"}
+export function seatsLeft(): int32 {
+    let seats = 12;
+    seats = seats - 1;
+    seats -= 2;
+    return seats;
+}
+```
+
+You can also [give a variable its first value later](scope.md). Tsonic requires `let` or `const` for local variables. There is no `var`.
+
+## Protect a whole value
+
+In TypeScript, a property of a `const` object can often change. In Tsonic, `const` also protects the parts of the value. Here `order` is a [record](../types/records.md), a value with named fields.
+
+```ts {file="order.ts" refused="FIELD06"}
+export function addCup(): int32 {
+    const order = { cups: 2, cost: 300 };
+    order.cups += 1;
+    return order.cups;
+}
+```
+
+```errors
+order.cups += 1;
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
+```
+
+Use `let` if the order itself changes.
+
+```ts {file="order.ts" call="addCup()" gives="900"}
+export function addCup(): int32 {
+    let order = { cups: 2, cost: 300 };
+    order.cups += 1;
+    return order.cups * order.cost;
+}
+```
+
+A constant value can still [move to a new owner](../ownership/ownership.md). Moving ends the old variable's use of the value. Assignment of a number instead copies it, so changing the new variable leaves the first one alone.
+
+## Reconcile a ticket desk
+
+Keep the opening count and the ticket price unchanged. Use a running count for seats and a second one for money. Each sale has to fit before either counter changes. The final line uses a [template](strings.md) to put the numbers into a string.
+
+```ts {file="desk.ts" call="closeDesk()" gives='"9 sold, 3 left, 4050 cents"'}
+export function closeDesk(): string {
+    const opening = 12;
+    const price = 450;
+    let seats = opening;
+    let cash = 0;
+
+    const firstOrder = 4;
+    if (firstOrder <= seats) {
+        seats -= firstOrder;
+        cash += price * firstOrder;
     }
-    return n;                 // 1
+
+    const secondOrder = 5;
+    if (secondOrder <= seats) {
+        seats -= secondOrder;
+        cash += price * secondOrder;
+    }
+
+    const returned = 2;
+    seats += returned;
+    cash -= price * returned;
+
+    const lastOrder = 2;
+    if (lastOrder <= seats) {
+        seats -= lastOrder;
+        cash += price * lastOrder;
+    }
+
+    const sold = opening - seats;
+    return `${sold} sold, ${seats} left, ${cash} cents`;
 }
 ```
-
-A value that needs [cleanup](../failure/cleanup.md) is cleaned up when its variable goes out of scope.
-
-## `const` covers the whole value
-
-In TypeScript a `const` object can still be changed through its fields. In Tsonic it cannot.
-
-```ts fails ACCESS01
-class Point {
-    x: int32;
-    constructor(x: int32) { this.x = x; }
-
-    shift(this: mut<Point>): void { this.x += 1; }
-}
-
-export function example(): void {
-    const point = new Point(1);
-    point.shift();
-}
-```
-
-```errors
-point.shift();
-^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
-```
-
-The value of a `const` can still be [moved](../ownership/ownership.md#taking) to a new owner, because that ends the variable.
-
-## Names for places
-
-A variable can also stand for a place that belongs to something else. Its type is `borrow<T>` for reading or `mut<T>` for changing.
-
-```ts run example() = 11
-class Point {
-    x: int32;
-    y: int32;
-    constructor(x: int32, y: int32) { this.x = x; this.y = y; }
-}
-
-export function example(): int32 {
-    let point = new Point(1, 2);
-    let x: mut<int32> = point.x;
-    x += 10;
-    return point.x;           // 11
-}
-```
-
-Here `x` is another name for the field `point.x`, not a copy. See [Owning, reading and changing](../ownership/ownership.md).
-
-## Several names from one value
-
-A pattern on the left gives names to the parts of a value. Braces take fields of a record or a class by their names. Brackets take elements of an array, a list or a slice by their positions.
-
-```ts run example() = 37
-class Size {
-    width: int32;
-    height: int32;
-    label: string | null;
-    constructor(width: int32, height: int32) { this.width = width; this.height = height; this.label = null; }
-}
-
-export function example(): int32 {
-    const { width, height: rows, label = "none" } = new Size(4, 7);
-    const [first, , ...others] = [1, 2, 3, 4];
-    if (label !== "none" || others.count !== 2) return 0;
-    return (first + 2) * 10 + rows;    // 37
-}
-```
-
-- `height: rows` gives the field `height` the name `rows`. A pattern can stand there too: `{ size: { width } }`.
-- `= "none"` is the value if the field is `null`, or if a list has no element at this position. It is evaluated only then. If the part is always there, a default is an error.
-- `...others` is a new list with the remaining elements, or a record with the remaining public fields. It owns them, so the right side must be a new value or one that you move.
-- `const [n, name] = [1, "one"];` makes no array, so the values can have different types. All of them are evaluated before `n` has its value.
-- A gap in brackets skips a position. A fixed array must have that position. A list needs only the positions that you read without a default. So `const [n, , ] = xs;` works for a list of one element.
-
-The parts of a place that belongs to something else stay there. With `const` each name gets a copy if the type is copied implicitly, and otherwise a loan for reading. With `let` each part must allow an implicit copy. A new value is taken apart, and each name owns its part. To take a variable apart, move it: `const { name } = move(user);`.
-
-```ts fails PATTERN03
-class User {
-    name: string;
-    age: int32;
-    constructor(name: string, age: int32) { this.name = name; this.age = age; }
-}
-
-export function example(user: User): void {
-    const { name, ...others } = user;
-}
-```
-
-```errors
-const { name, ...others } = user;
-              ^ PATTERN03 This value cannot be taken apart, because its parts belong together or to something else.
-```
-
-A union has to be narrowed first, and a class with `@drop`, `@finish`, `@reference` or a field that borrows is never taken apart. Its fields can be read by a pattern while it stays in one piece.
-
-### Values for variables that exist
-
-An assignment can have a pattern on the left too. A pattern with braces stands in parentheses, because a statement that begins with `{` is a block.
-
-```ts run example() = 2134
-export function example(): int32 {
-    let a = 1;
-    let b = 2;
-    [a, b] = [b, a];                      // 2 and 1
-    let row: int32[] = [0, 0];
-    ({ x: row[0], y: row[1] } = { x: 3, y: 4 });
-    return a * 1000 + b * 100 + row[0] * 10 + row[1];
-}
-```
-
-All parts are there before the first variable gets one. Then the places on the left are evaluated and written from left to right. A part that is not copied implicitly has to be moved: `[a, b] = [move(b), move(a)]`.
-
-## Restrictions
-
-- `var` does not exist.
-- One declaration declares one variable, or the parts of one value.
-- Assignment is a statement. `a = b = 0` and `if (x = next())` are errors.
-- A module has only constants. See [Modules and programs](modules.md).

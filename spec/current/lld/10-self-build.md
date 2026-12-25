@@ -34,7 +34,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
-| `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/SUBJECT/CHAPTER` has packages that stand in for those of npm. | |
+| `scripts/handbook.mjs` | compiles and runs the code of the handbook. | |
 | `test/comparisons/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 The path of a compiler file follows the [module map](README.md#compiler-modules). A move preserves the order of roots, including those not reached from the host interface. The build uses the full path below `src` as the module name. Imports of the compiler by the command and a target use the same path after `@`, without the extension.
@@ -68,19 +68,32 @@ The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `co
 
 A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).
 
-## Handbook chapters
+## 5. Handbook
 
-`docs/handbook/README.md` orders all chapters and is the source of navigation for the web site. The handbook runner and project comparisons read every chapter below the subject folders. Each sample keeps its chapter path. The package inputs for the libraries chapter are `test/handbook/libraries/packages/express/index.js` and `test/handbook/libraries/packages/express/package.json`. The same folder limits apply to handbook chapters and tests.
+The handbook describes the entire language, including the forms it shares with TypeScript. `docs/handbook/README.md` alone lists the groups and pages and orders them for the web site. The handbook runner reads the pages below the subject folders. Each sample keeps its page path. The same folder limits apply to handbook pages and tests.
 
-| Subject | Files |
+A page teaches one feature. It starts with the simplest use, describes the complete rule and shows how it works with other features. A mistake and its correction show what the diagnostic means. Where TypeScript differs, the page explains the difference. YAML front matter gives the `title`, a `description` of one or two sentences and `spec`, a list of paths relative to `spec/current`. The first heading in the body is a section. Aim for 60 to 200 lines and four to ten examples. Split a longer subject. Reference pages can be longer.
+
+### Examples
+
+A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. Markdown removes a backslash before ASCII punctuation, so write `\\"` in the source to show `\"`, while `\n` and `\t` stay as written. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The checker uses these forms:
+
+| Example | Check |
 | --- | --- |
-| `start` | `docs/handbook/start/from-typescript.md`, `docs/handbook/start/install.md`, `docs/handbook/start/restrictions.md` |
-| `basics` | `docs/handbook/basics/modules.md`, `docs/handbook/basics/variables.md`, `docs/handbook/basics/numbers.md`, `docs/handbook/basics/text.md`, `docs/handbook/basics/regular-expressions.md`, `docs/handbook/basics/absence.md`, `docs/handbook/basics/functions.md`, `docs/handbook/basics/control.md`, `docs/handbook/basics/classes.md` |
-| `types` | `docs/handbook/types/records.md`, `docs/handbook/types/unions.md`, `docs/handbook/types/patterns.md`, `docs/handbook/types/interfaces.md`, `docs/handbook/types/generics.md`, `docs/handbook/types/type-constructors.md`, `docs/handbook/types/overloads.md`, `docs/handbook/types/operators.md` |
-| `compile-time` | `docs/handbook/compile-time/comptime.md`, `docs/handbook/compile-time/static.md`, `docs/handbook/compile-time/ast.md`, `docs/handbook/compile-time/code.md` |
-| `collections` | `docs/handbook/collections/arrays.md`, `docs/handbook/collections/lists.md`, `docs/handbook/collections/slices.md`, `docs/handbook/collections/maps.md` |
-| `ownership` | `docs/handbook/ownership/ownership.md`, `docs/handbook/ownership/copying.md`, `docs/handbook/ownership/places.md`, `docs/handbook/ownership/origins.md`, `docs/handbook/ownership/views.md`, `docs/handbook/ownership/partial.md`, `docs/handbook/ownership/closures.md` |
-| `failure` | `docs/handbook/failure/errors-in-programs.md`, `docs/handbook/failure/cleanup.md`, `docs/handbook/failure/finish.md` |
-| `concurrency` | `docs/handbook/concurrency/async.md`, `docs/handbook/concurrency/sequences.md`, `docs/handbook/concurrency/threads.md`, `docs/handbook/concurrency/locks.md`, `docs/handbook/concurrency/shared.md` |
-| `libraries` | `docs/handbook/libraries/packages.md`, `docs/handbook/libraries/external.md`, `docs/handbook/libraries/embedding.md` |
-| `reference` | `docs/handbook/reference/types.md`, `docs/handbook/reference/library.md`, `docs/handbook/reference/errors.md`, `docs/handbook/reference/targets.md` |
+| `{file="total.ts" call="total()" gives="42"}` | Build the package, call the exported function and compare the result with the value of the given JavaScript expression, including its type. |
+| `{file="total.ts" call="total()" throws="No prices"}` | Build and run the call. It must throw with exactly this message. |
+| `{file="total.ts" result="compiles"}` | The compiler accepts the package. |
+| `{file="total.ts" refused="LOCAL01"}` | The compiler refuses it with the listed codes in order, separated by spaces. The following `errors` block shows the source lines and actual messages. |
+| `{file="main.ts" prints="Tea\nCoffee\n"}` | Select this file as the application entry, build, then run with Node in the package folder. Require exit status zero and exactly this standard output, including the final line feed. Each `\n` represents one line feed. |
+| `{file="main.ts" entry="main" refused="ENTRY02"}` | Select this file as the application entry for a refusal or a `result="compiles"` check. Without an explicit entry these checks use a library. |
+| `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
+
+In a call, `await` takes the result of a Tsonic task, including in a list such as `[await page(3), await page(5)]`.
+
+For a command example, the outcome is a `sh` block with the same `{project="shop"}`. The commands run in order in that package and must succeed. The example gives its own settings. Files in `js` and `json` blocks with the same project have paths relative to the package folder. They can supply native files and rules for any example, but only command projects supply their own `tsonic.json` and `package.json`. TypeScript files stay relative to `src`.
+
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Every page shows its own files, including those of packages it supplies for a command example. For each example, the checker links only the imported libraries from `TSONIC_NODE_JS`, `TSONIC_GLOBALS_JS` or `TSONIC_JSON` (by default the sibling folders `node-js`, `globals-js` and `libs/json`) into the example’s own package and reports a missing library by name. No downloaded code is needed.
+
+### Coverage
+
+Every name of the closed list in [Language](../LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.

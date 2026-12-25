@@ -66,13 +66,14 @@ test("the words of a command become a project, and a missing file is no project"
     assert.equal(projectOfCommand(words, { "a.ts": "1" }), null);
 });
 
-test("every case and every sample of the handbook is a project, and names choose groups and files", async () => {
-    const projects = new Map([...await cases(), ...await samples()]), names = [...projects.keys()];
-    assert.ok(chosen(names, ["handbook/example"]).length === 1 && chosen(names, ["cases/numbers"]).length > 100);
-    assert.throws(() => chosen(names, ["handbook/exampl"]), /No such project/);
+test("every case and the example program are projects, and names choose groups and files", async () => {
+    const projects = new Map([...await cases(), ...samples()]), names = [...projects.keys()];
+    assert.deepEqual(chosen(names, ["examples"]), ["examples/main"]);
+    assert.ok(chosen(names, ["cases/numbers"]).length > 100);
+    assert.throws(() => chosen(names, ["examples/mai"]), /No such project/);
     assert.equal(entryFor("cases/syntax/source-surfaces:unknown-escapes-have-exact-source-1")?.includes("escape"), true);
     assert.equal(entryFor("cases/constants/applications/deferred:in-an-arrow-that-another-function-calls")?.error, "Expired activation");
-    for (const name of [...chosen(names, ["handbook"]), "cases/failure/releases/order:owners-end-between-error-handler"]) {
+    for (const name of [...chosen(names, ["examples"]), "cases/failure/releases/order:owners-end-between-error-handler"]) {
         const { modules, roots, files, runs } = await projects.get(name)();
         assert.ok(modules.length > 0 && roots.length > 0, name);
         for (const { arguments: words } of runs) assert.ok(files[words[0]] !== undefined || words[0].startsWith("out/"), name);

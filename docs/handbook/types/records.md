@@ -1,174 +1,224 @@
-# Objects without a class
+---
+title: "Records"
+description: "A record keeps related values together. Each field has a name and a type, and every record of the same type has exactly the same fields."
+spec: ["lld/20-records-and-patterns.md", "LANGUAGE.md", "OWNERSHIP.md"]
+---
 
-An object literal makes a value with exactly the fields that are written. Its type is a **record**: the names of the fields and their types.
+## Make a record and read a field
 
-```ts run example() = "Mira is 55"
-export function example(): string {
-    const person = { name: "Mira", age: 55 };     // { name: string, age: int32 }
-    return `${person.name} is ${person.age}`;
+Put the fields between braces. Separate a name from its value with `:` and use a dot to read it. A shop can keep the quantity and the price per item together on one line of a receipt.
+
+```ts {file="receipt.ts" call="total()" gives="375"}
+export function total(): int32 {
+    const line = { item: "pear", units: 3, cents: 125 };
+    return line.units * line.cents;
 }
 ```
 
-## Record types
+Here `item` is a `string` and the two numbers are `int32`. Without an expected type the compiler gives each field the type its value would have on its own. A price of `1.25` would give that field the type `float64`.
 
-`type` gives a record type a name. It makes no new type: two record types are the same if they have the same fields with the same types, in any order and in any module.
+Use at least one field. Write each name once, as an identifier. For example, write `item` in place of `"item"` or `[key]`, and `line.item` in place of `line["item"]`.
 
-```ts run example() = 7
-type Point = { x: int32, y: int32 };
+## Give the fields a type
 
-function sum(point: Point): int32 { return point.x + point.y; }
+Use `type` to name a record you need in several places. The name is an alias. Two aliases can name the same record, even in different files. The order of the fields makes no difference.
 
-export function example(): int32 {
-    const x: int32 = 3;
-    return sum({ y: 4, x });      // `x` is short for `x: x`
+```ts {file="subtotal.ts" call="subtotal()" gives="250"}
+type Price = { cents: int32, units: int32 };
+type Order = { units: int32, cents: int32 };
+
+function cost(line: Price): int32 {
+    return line.units * line.cents;
+}
+
+export function subtotal(): int32 {
+    const units = 2;
+    const order: Order = { units, cents: 125 };
+    return cost(order);
 }
 ```
 
-A field more, a field less, or another type of a field makes another type. A literal has to have exactly the fields that are expected.
+The short form `{ units }` means `{ units: units }`. It reads the variable once. The usual rules for copying and moving apply.
 
-```ts fails RECORD01
-type Point = { x: int32, y: int32 };
+An alias can take types as inputs, as in [`type Pair<A, B> = { first: A, second: B }`](aliases.md).
 
-export function example(): Point {
-    return { x: 1 };
+## Add up a list of records
+
+A record can contain another record. Here the price belongs to a product and each line adds a quantity. The type `Line[]` tells the compiler to make a list.
+
+```ts {file="basket.ts" call="basket()" gives="450"}
+type Product = { name: string, cents: int32 };
+type Line = { product: Product, units: int32 };
+
+export function basket(): int32 {
+    const lines: Line[] = [
+        { product: { name: "pear", cents: 125 }, units: 2 },
+        { product: { name: "melon", cents: 200 }, units: 1 }
+    ];
+    let total = 0;
+    for (const line of lines) {
+        total += line.product.cents * line.units;
+    }
+    return total;
 }
 ```
 
-```errors
-return { x: 1 };
-       ^ RECORD01 "y" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
-```
+## Say when a value is missing
 
-Without an expected type each value has the type that it has alone: `55` is an `int32`. `{ size: uint8(5) }` says something else.
+A field whose type allows `null` still needs a value. Leaving it out gives an error.
 
-## A record is a value
+```ts {file="missing.ts" refused="RECORD01"}
+type Delivery = { street: string, gate: string | null };
 
-A record has one owner, like an object of a class. It is copied by assignment if all its fields are, and has to be moved or copied by name otherwise. It changes only through `let` or `mut`.
-
-```ts run example() = 1
-export function example(): int32 {
-    const a = { x: 1, y: 2 };
-    let b = a;
-    b.x = 10;
-    return a.x;
-}
-```
-
-A record has no methods, implements no [interface](interfaces.md) and cannot be compared with `===`. Use a class if values need any of these, or if two types with the same fields must not be mixed up.
-
-## The fields of another value
-
-`...` before a record or an object of a class puts its public fields into the literal. A field that is written after it replaces the one with the same name. The result is a new record.
-
-```ts run example() = "Mira is 56, Mira is 55"
-type Person = { name: string, age: int32 };
-
-function older(person: Person): Person {
-    return { ...person, age: person.age + 1 };
-}
-
-export function example(): string {
-    const mira = { name: "Mira", age: 55 };
-    const next = older(mira);
-    return `${next.name} is ${next.age}, ${mira.name} is ${mira.age}`;
-}
-```
-
-- The literal has exactly the fields that are expected, as every other literal. Without an expected type fields can be added: `{ ...person, floor: 5 }`.
-- The fields are copied if they are copied by themselves. Otherwise the value is given away as a whole, as in `{ ...move(person), age: 56 }`, or the field gets a value of its own after the `...`. A field that is replaced needs no copy.
-- Of a class only the public fields are taken. The result is a record and no object of the class.
-- A field written before a `...` that also gives it is RECORD01. If two sources give the same name, write the replacement after both of them, as in `{ ...a, ...b, id: 5 }`. Otherwise this too is RECORD01.
-
-```ts fails RECORD01
-type Point = { x: int32, y: int32 };
-
-export function example(): Point {
-    const place = { x: 1, y: 2, name: "door" };
-    return { ...place, x: 5 };
+export function address(): Delivery {
+    return { street: "Market Road" };
 }
 ```
 
 ```errors
-return { ...place, x: 5 };
-            ^ RECORD01 "name" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
+return { street: "Market Road" };
+       ^ RECORD01 "gate" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
 ```
 
-To leave a field out, take it away with a pattern first: `const { name, ...point } = move(place);`.
+Write `null` when there is no gate number. An expected type also lets you start with an empty list and choose the type of a number. Here `2` fits in a `uint8`.
 
-## Names for the fields
+```ts {file="delivery.ts" call="label()" gives='"Market Road, front door (2 bags)"'}
+type Delivery = {
+    street: string,
+    gate: string | null,
+    bags: uint8,
+    notes: string[]
+};
 
-A pattern takes fields out of a record by their names. `...others` collects the rest in a new record.
-
-```ts run example() = 60
-export function example(): int32 {
-    const { name, ...others } = { name: "Mira", age: 55, floor: 5 };
-    if (name !== "Mira") return 0;
-    return others.age + others.floor;
-}
-```
-
-The rules are in [Several names from one value](../basics/variables.md#several-names-from-one-value).
-
-## Asking for fields
-
-`is<T>` asks which members of a union match the [type pattern](patterns.md). `has<{ … }>` asks for every member that has at least these public fields with these types, whether it is a record or a class.
-
-```ts run [example(0), example(1), example(2)] = [9, 30, 0]
-class Cat {
-    age: int32;
-    lives: int32;
-    constructor(age: int32, lives: int32) { this.age = age; this.lives = lives; }
-}
-
-function ageOf(value: Cat | { name: string, age: int32 } | string): int32 {
-    if (has<{ age: int32 }>(value)) return value.age;
-    return 0;
-}
-
-export function example(n: int32): int32 {
-    if (n === 0) return ageOf(new Cat(9, 7));
-    if (n === 1) return ageOf({ name: "Mira", age: 30 });
-    return ageOf("nobody");
+export function label(): string {
+    const stop: Delivery = {
+        street: "Market Road", gate: null, bags: 2, notes: []
+    };
+    const entrance = stop.gate ?? "front door";
+    return `${stop.street}, ${entrance} (${stop.bags} bags)`;
 }
 ```
 
-The compiler knows which members fit. While the program runs, nothing looks for fields. A question whose answer is already known is an error, because the name or the type in it is wrong, or the question is not needed.
+Without a type for `stop`, neither `null` nor `[]` tells the compiler what the field can hold. Replace `gate?: string` with `gate: string | null`. For a `readonly` field use a [class](members.md). For an index signature like `[street: string]: int32`, use `Map<string, int32>`.
 
-```ts fails SHAPE01
-export function example(value: { x: int32 } | string): boolean {
-    return has<{ y: int32 }>(value);
+## Pass exactly the fields a function expects
+
+In TypeScript a variable with extra fields can often stand in for a smaller object. In Tsonic an extra field changes the type, even when the function never reads it.
+
+```ts {file="extra.ts" refused="CALL03"}
+function cost(line: { units: int32, cents: int32 }): int32 {
+    return line.units * line.cents;
+}
+
+export function total(): int32 {
+    const line = { item: "pear", units: 3, cents: 125 };
+    return cost(line);
 }
 ```
 
 ```errors
-return has<{ y: int32 }>(value);
-           ^ SHAPE01 "Never" The answer of this has is known: no member of the value has these fields, or every member has them.
+return cost(line);
+            ^ CALL03 expected { cents: int32, units: int32 } found { cents: int32, item: string, units: int32 } The argument does not match its parameter.
 ```
 
-## Fields as a bound
+Give `cost` the smaller record with `return cost({ units: line.units, cents: line.cents })`. Field types must match too, all the way down through nested records.
 
-A type parameter can ask for fields. Records and classes fit if they have them.
+If the function should accept any value with those fields, use a [field bound](../generics/fields.md).
 
-```ts run example() = "Mira, Tom"
-class Cat {
-    name: string;
-    constructor(name: owned<string>) { this.name = move(name); }
+## Change a copy and compare the fields
+
+A record is copied on assignment if all its fields are copied that way. Use `let` for a record you want to change, or `mut` for an input you want to change in the caller.
+
+```ts {file="discount.ts" call="samePrice()" gives="false"}
+function discount(line: mut<{ cents: int32 }>): void {
+    line.cents -= 25;
 }
 
-function label<T extends { name: string }>(value: T): string {
-    return copy(value.name);
-}
-
-export function example(): string {
-    const cat = new Cat("Tom");
-    return `${label({ name: "Mira", age: 55 })}, ${label(cat)}`;
+export function samePrice(): boolean {
+    const regular = { cents: 125 };
+    let sale = regular;
+    discount(sale);
+    return regular.cents === sale.cents;
 }
 ```
 
-The function can read these fields. It cannot change them or move them out.
+The sale price is 100 cents. The regular price stays at 125. You cannot use `===` on whole records, so compare the fields that matter to your decision.
 
-## Restrictions
+A list and a record containing one both have to move to change owners. To keep the original, [build a new list](spread.md#decide-who-owns-the-fields) from elements that allow an implicit copy. When you [move just one field](../ownership/partial.md), fill its place again on every path.
 
-- There is no empty record, and no optional or `readonly` field. A field that may have no value has a type with `null`.
-- Computed names and names in quotes are not possible in a literal.
-- A record type cannot contain itself, not even through a list. Use a class for that.
+A field can hold a [class that stores a borrow](../ownership/views.md). A direct borrow or a `Slice` cannot itself be a record field. The fields also determine whether the record can cross a thread boundary or needs to be finished.
+
+## Evaluate the fields in order
+
+Values run from left to right, as in [a call with several inputs](../functions/assignment.md). The [order of release](../errors/release-order.md) depends on whether a later field throws or the record is complete.
+
+## Call a function in a field
+
+A field can hold a [function](../functions/callbacks.md). If `packing` holds a field `charge` of type `(cents: int32) => int32`, call it with `packing.charge(375)`. The expression that produces the record runs once.
+
+A record has no methods of its own and cannot implement an interface. Use a [class](classes.md) for those features.
+
+## Refer back to a record
+
+A record alias cannot name itself, even inside a list. Here the compiler finds `Section` again while working out what `Section` means.
+
+```ts {file="cycle.ts" refused="BIND03"}
+type Section = { name: string, children: Section[] };
+```
+
+```errors
+type Section = { name: string, children: Section[] };
+                                         ^ BIND03 Expanding this type alias leads back to its own definition.
+```
+
+Give the children a class of their own. The class has a name that can stand in the record before the compiler knows the types of all the class fields. The list keeps the children outside their parent.
+
+```ts {file="catalogue.ts" call="sections()" gives="1"}
+type Section = { name: string, children: Category[] };
+
+class Category {
+    section: Section;
+    constructor(name: string) {
+        this.section = { name, children: [] };
+    }
+}
+
+export function sections(): uint32 {
+    let shop = new Category("Food");
+    shop.section.children.add(new Category("Fruit"));
+    return shop.section.children.count;
+}
+```
+
+## Print an order confirmation
+
+The shop keeps each item and its quantity in a line. An order has a customer and a list of lines. The total function reads the list so that the confirmation can still use the customer's name.
+
+```ts {file="order.ts" call="confirmation()" gives='"Mira, 2 lines, 650 cents"'}
+type Item = { name: string, cents: int32 };
+type Line = { item: Item, quantity: int32 };
+type Order = { customer: string, lines: Line[] };
+
+function amount(order: Order): int32 {
+    let sum = 0;
+    for (const line of order.lines) {
+        sum += line.item.cents * line.quantity;
+    }
+    return sum;
+}
+
+export function confirmation(): string {
+    const tea: Item = { name: "tea", cents: 250 };
+    const milk: Item = { name: "milk", cents: 150 };
+    const order: Order = {
+        customer: "Mira",
+        lines: [
+            { item: tea, quantity: 2 },
+            { item: milk, quantity: 1 }
+        ]
+    };
+    const cents = amount(order);
+    const count = order.lines.count;
+    return `${order.customer}, ${count} lines, ${cents} cents`;
+}
+```

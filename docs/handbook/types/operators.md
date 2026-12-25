@@ -1,101 +1,141 @@
-# Operators
+---
+title: "Operators of a class"
+description: "A class can define what addition, subtraction, multiplication, division and remainder mean for its values. Each operation is a public static function with two inputs."
+spec: ["GENERICS.md", "VALUES.md", "lld/05-generics.md"]
+---
 
-## Built in
+## Add two amounts
 
-| Operators | On | Result |
-| --- | --- | --- |
-| `+` `-` `*` `/` `%` | Two numbers of the same type | That type |
-| `+` | Two strings | `string` |
-| `**` | An integer and a `uint32` exponent, or two floats of the same type | The type of the left side |
-| `-x` `+x` | A number | The same type |
-| `&` `\|` `^` `~` | Integers of the same type | That type |
-| `<<` `>>` `>>>` | An integer and a `uint32` count | The type of the left side |
-| `<` `<=` `>` `>=` | Two numbers of the same type, or two positions in the same text | `boolean` |
-| `===` `!==` | Two values of the same simple type, a value and `null`, or two `@reference` objects | `boolean` |
-| `!` `&&` `\|\|` | Booleans | `boolean` |
-| `??` | A value that may be missing, and a fallback | The present value or the fallback. If the fallback can be `null`, so can the result. |
-| `? :` | A condition and two values | The type of the values |
+Write `static [operators.add]` inside the class. Both operands are read in source order. Return a fresh value to leave the operands unchanged.
 
-`a += b` is `a = a + b`, but the place `a` is worked out only once, before `b`. From then on `b` can read it, but not change it: `x += x`, `row[0] += row[1]` and `p.x += p.sum()` are fine, and `n += list.pop() ?? 0` is too, but `x += change(x)` is refused with `ACCESS03`. Put the right side into a `const` first. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `**=`, `<<=`, `>>=` and `>>>=`.
+```ts {file="bill.ts" call='total()' gives='375'}
+class Price {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
 
-[Numbers](../basics/numbers.md) describes overflow and division. The operators for numbers also work on two values of a type parameter if its bound names [numeric types that all have the operator](generics.md#numbers-of-several-types).
-
-## Your own
-
-A class can define `+`, `-`, `*`, `/` and `%`. The operator is a static function with a special name.
-
-```ts run example() = 7
-class Vector implements ImplicitlyCopyable {
-    readonly x: int32;
-    readonly y: int32;
-    constructor(x: int32, y: int32) { this.x = x; this.y = y; }
-
-    static [operators.add](a: Vector, b: Vector): Vector {
-        return new Vector(a.x + b.x, a.y + b.y);
-    }
-
-    static [operators.multiply](a: Vector, by: int32): Vector {
-        return new Vector(a.x * by, a.y * by);
+    static [operators.add](left: Price, right: Price): Price {
+        return new Price(left.cents + right.cents);
     }
 }
 
-export function example(): int32 {
-    const v = new Vector(1, 2) + new Vector(2, 0) * 3;
-    return v.x;               // 7
+export function total(): int32 {
+    const goods = new Price(325);
+    const bag = new Price(50);
+    return (goods + bag).cents;
 }
 ```
 
-The names are `operators.add`, `operators.subtract`, `operators.multiply`, `operators.divide` and `operators.remainder`. The usual precedence applies.
+The five names are `operators.add` for `+`, `operators.subtract` for `-`, `operators.multiply` for `*`, `operators.divide` for `/` and `operators.remainder` for `%`. You cannot define a new spelling, change precedence or redefine equality.
 
-At least one side has to be of the class that defines the operator. `Vector * int32` above does not define `int32 * Vector`; that is a second function with the parameters in the other order.
+## Give each side its own type
 
-```ts fails CALL03
-class Vector implements ImplicitlyCopyable {
-    readonly x: int32;
-    constructor(x: int32) { this.x = x; }
-    static [operators.multiply](a: Vector, by: int32): Vector { return new Vector(a.x * by); }
+At least one operand must be an instance of the enclosing class. A price times an integer can mean the cost of that many items.
+
+```ts {file="quantity.ts" call='cost()' gives='450'}
+class Price {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+    static [operators.multiply](price: Price, units: int32): Price {
+        return new Price(price.cents * units);
+    }
 }
 
-// ---
-export function example(v: Vector): Vector {
-    return 3 * v;
+export function cost(): int32 {
+    let line = new Price(150);
+    line *= 3;
+    return line.cents;
+}
+```
+
+A compound assignment stores the result back in the original place. If the operation returns a different type, use a new variable.
+
+## Compute the loose change
+
+A voucher covers a whole number of cents. Subtract a purchase first. The remainder after using as many vouchers as possible is the cash left over.
+
+```ts {file="vouchers.ts" call='change()' gives='25'}
+class Amount {
+    private readonly cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+    static [operators.subtract](a: Amount, b: Amount): Amount {
+        return new Amount(a.cents - b.cents);
+    }
+    static [operators.remainder](a: Amount, voucher: int32): int32 {
+        return a.cents % voucher;
+    }
+}
+
+export function change(): int32 {
+    const balance = new Amount(500) - new Amount(175);
+    return balance % 100;
+}
+```
+
+Each operator takes two ordinary read inputs. Subtraction here produces another amount. The remainder gives a count of cents.
+
+## Specify operand order
+
+The compiler looks on both classes for matching declarations and considers each declaration once. It never exchanges the arguments to make a call fit.
+
+```ts {file="reversed.ts" refused="CALL03"}
+class Price {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+    static [operators.multiply](price: Price, units: int32): Price {
+        return new Price(price.cents * units);
+    }
+}
+
+export function cost(): int32 {
+    return (3 * new Price(150)).cents;
 }
 ```
 
 ```errors
-return 3 * v;
-       ^ CALL03 expected Vector found Integer The argument does not match its parameter.
+return (3 * new Price(150)).cents;
+        ^ CALL03 expected Price found Integer The argument does not match its parameter.
 ```
 
-An operator reads its two sides. It does not take or change them, so an operand can be used again.
+Write `new Price(150) * 3` or provide the second order explicitly.
 
-`v += w` works if `v + w` gives a `Vector`.
-
-## Sizes in operators
-
-An operator can have type parameters. With [values as type parameters](../compile-time/static.md), a product of matrices accepts only sizes that fit.
-
-```ts fails CALL06
-class Matrix<Rows extends comptime<uint32>, Cols extends comptime<uint32>> {
-    static [operators.multiply]<
-        A extends comptime<uint32>, B extends comptime<uint32>, C extends comptime<uint32>
-    >(left: Matrix<A, B>, right: Matrix<B, C>): Matrix<A, C> {
-        return new Matrix<A, C>();
+```ts {file="both.ts" call='cost()' gives='450'}
+class Price {
+    cents: int32;
+    constructor(cents: int32) { this.cents = cents; }
+    static [operators.multiply](price: Price, units: int32): Price {
+        return new Price(price.cents * units);
+    }
+    static [operators.multiply](units: int32, price: Price): Price {
+        return price * units;
     }
 }
 
-export function example(a: Matrix<2, 3>, b: Matrix<4, 5>): void {
-    const c = a * b;
+export function cost(): int32 {
+    return (3 * new Price(150)).cents;
 }
 ```
 
-```errors
-const c = a * b;
-              ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other.
+Two equally good declarations give an [ambiguous call](../functions/selection.md). You cannot supply an operator for two ordinary numbers through an unrelated class.
+
+## Compute a different result type
+
+An operator can declare its own type parameters. This one divides two lengths in the same unit to give a count. The class parameter `Unit` belongs to an instance. The static operator introduces `U` for itself.
+
+```ts {file="ratio.ts" call='pieces()' gives='4'}
+class Metres {}
+class Length<Unit> {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+    static [operators.divide]<U>(a: Length<U>, b: Length<U>): int32 {
+        return a.value / b.value;
+    }
+}
+
+export function pieces(): int32 {
+    const roll = new Length<Metres>(20);
+    const cut = new Length<Metres>(5);
+    return roll / cut;
+}
 ```
 
-## Restrictions
-
-- Only the five arithmetic operators can be defined. `===`, `<`, `[]` and the others cannot.
-- An operator has exactly two parameters, both to be read.
-- Operators on built-in types cannot be changed.
+If one argument used `Length<Seconds>` the two choices for `U` would conflict. The [generic inference rules](../generics/inference.md) apply to these functions too.

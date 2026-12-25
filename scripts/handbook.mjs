@@ -1,140 +1,289 @@
-// Compiles and runs the code in docs/handbook. A fence is one of
-//   ```ts run example() = 42    compiled and called; the result is compared
-//   ```ts compiles              compiled
-//   ```ts fails LOCAL01         refused with these codes; an `errors` fence follows
-//   ```js file NAME             written to a folder of the chapter
-//   ```sh run                   run in that folder, in the order of the chapter
-//   ```ts sketch                shown only
-// test/handbook/SUBJECT/CHAPTER has packages that stand in for those of npm. No downloaded code runs.
-// Lines above "// ---" belong to the sample. The website does not show them.
-//
-//   TSONIC_JS=PROGRAM node scripts/handbook.mjs [--write] [FOLDER]
-//
-// PROGRAM is the file start.mjs of a built tsonic-js. Each sample is a package of its own.
-// --write puts the errors of the compiler into the text. FOLDER is docs/handbook
-// unless another one is given.
+// TSONIC_JS=.../dist/start.mjs node scripts/handbook.mjs [--write] [PAGE_OR_FOLDER]
+// A project belongs to one page. The source of each file is the complete code block.
+// --write replaces the diagnostic blocks once the expected codes have been checked.
+import ts from "typescript";
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const folder = process.argv.slice(2).find(argument => !argument.startsWith("--"));
-const book = folder === undefined ? join(root, "docs/handbook") : resolve(folder);
-if (process.env.TSONIC_JS === undefined) throw new Error("TSONIC_JS has to name the file start.mjs of a built tsonic-js.");
-const command = resolve(process.env.TSONIC_JS);
+const book = join(root, "docs/handbook");
+const input = resolve(process.argv.slice(2).find(argument => !argument.startsWith("--")) ?? book);
 const write = process.argv.includes("--write");
+if (!process.env.TSONIC_JS) throw new Error("Set TSONIC_JS to the start.mjs of a built tsonic-js.");
+const command = resolve(process.env.TSONIC_JS);
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/handbook-"));
 const failures = [];
+const pages = statSync(input).isDirectory()
+    ? readdirSync(input, { recursive: true }).filter(name => name.endsWith(".md")).sort().map(name => join(input, name))
+    : [input];
+if (!pages.length) throw new Error("No handbook pages in " + input);
 
 function run(args, cwd) {
-    return new Promise(done => execFile(process.execPath, args, { cwd, timeout: 60000 }, (error, output, errors) => done({ ok: error === null, text: output + errors })));
+    return new Promise(done => execFile(process.execPath, args, { cwd, timeout: 60000 },
+        (error, output, errors) => done({ status: error === null ? 0 : error.code, output, text: output + errors })));
 }
 
-// Splits a chapter into fences and the text between them.
+// Keep the prose and the spelling of each opening fence for --write.
 function partsOf(text) {
-    return text.split(/^(```[^\n]+\n[^]*?^```\n)/m).map(part => {
-        const fence = /^```([^\n]+)\n([^]*)^```\n$/m.exec(part);
-        return fence === null ? { text: part } : { info: fence[1], code: fence[2] };
+    return text.split(/^(```[^\n]+\n[^]*?^```(?:\n|$))/m).map(part => {
+        const fence = /^```([^\n]+)\n([^]*)^```(?:\n|$)/m.exec(part);
+        return fence === null ? { text: part } : { text: part, info: fence[1], code: fence[2] };
     });
 }
 
-const textOf = part => part.info === undefined ? part.text : "```" + part.info + "\n" + part.code + "```\n";
+function attributes(info) {
+    const result = {};
+    const match = /^(ts|js|json|sh)\s+\{(.*)\}$/.exec(info);
+    if (!match) throw new Error("Expected attributes in braces");
+    const kind = match[1];
+    let rest = match[2].trim().replace(/\\([!-/:-@[-\x60{-~])/g, "$1");
+    while (rest) {
+        const attr = /^(file|project|call|gives|throws|refused|result|entry|prints)=(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
+        if (!attr || Object.hasOwn(result, attr[1])) throw new Error("Invalid or repeated attribute at " + rest);
+        result[attr[1]] = attr[2] ?? attr[3];
+        rest = rest.slice(attr[0].length);
+    }
+    if (result.project !== undefined && !result.project.trim()) throw new Error("Empty project name");
+    if (kind !== "ts" && (!result.project || Object.keys(result).some(key => key !== "file" && key !== "project"))) {
+        throw new Error("A command project needs a name and a path for each file");
+    }
+    if (kind === "sh") {
+        if ("file" in result) throw new Error("Give commands in a sh block with only project");
+        return result;
+    }
+    if (!result.file || !/^(?:[\w.-]+\/)*[\w.-]+$/.test(result.file) || result.file.split("/").some(name => name === "." || name === "..")) {
+        throw new Error("Expected a relative file name");
+    }
+    if (kind === "js" && !/\.(?:[cm]?js|d\.[cm]?ts)$/.test(result.file)) throw new Error("Expected a JavaScript file or its declarations");
+    if (kind === "json" && !result.file.endsWith(".json")) throw new Error("Expected a JSON file name");
+    if (kind !== "ts") return result;
+    if (!result.file.endsWith(".ts")) throw new Error("Expected a TypeScript file name relative to src");
+    if ("entry" in result && (result.entry !== "main" || !("refused" in result || "result" in result))) {
+        throw new Error('Use entry="main" with refused or result="compiles"');
+    }
+    if (result.result !== undefined && result.result !== "compiles") throw new Error('Expected result="compiles"');
+    const outcomes = ["prints", "gives", "throws", "refused", "result"].filter(key => key in result);
+    if (outcomes.length > 1 || (!result.project && !outcomes.length)) throw new Error("Give one expected outcome");
+    if (("call" in result) !== ("gives" in result || "throws" in result) || result.call?.trim() === "" || result.gives?.trim() === "") {
+        throw new Error("Use call with either gives or throws");
+    }
+    if ("refused" in result && !/^[A-Z_]+\d*(?: [A-Z_]+\d*)*$/.test(result.refused)) throw new Error("Expected diagnostic codes");
+    return result;
+}
 
-// Shows the line of each error with a mark below the place.
-function described(source, output) {
-    const lines = source.split("\n"), codes = [], shown = [];
+function addFile(project, part, outcome) {
+    const type = part.info.split(" ")[0];
+    if (type === "sh") {
+        if (!part.code.trim()) throw new Error("Expected at least one command");
+        project.commands.push(...part.code.trimEnd().split("\n"));
+        return;
+    }
+    const file = type === "ts" ? "src/" + outcome.file : outcome.file;
+    if (project.sources.has(file)) throw new Error("Repeated file " + file);
+    project.sources.set(file, part.code);
+    if (!outcome.call && !outcome.refused && !outcome.result && !("prints" in outcome)) return;
+    if (project.outcome) throw new Error("A project needs just one outcome");
+    project.outcome = { ...outcome, file };
+    project.part = part;
+}
+
+// Map compiler locations to the source lines, including errors in another file of the project.
+function described(sources, output) {
+    const codes = [], shown = [];
     for (const line of output.split("\n")) {
-        const found = /^src\/main\.ts:(\d+):(\d+) (\w+) (.*)$/.exec(line);
-        if (found === null) continue;
-        const [, row, column, code, message] = found;
-        const text = lines[row - 1], start = text.length - text.trimStart().length;
+        const found = /^(src\/.+\.ts):(\d+):(\d+) (\w+) (.*)$/.exec(line);
+        if (!found) continue;
+        const [, path, row, column, code, message] = found;
+        const text = sources.get(path)?.split("\n")[row - 1];
+        if (text === undefined) throw new Error("Unknown diagnostic source " + line);
+        const start = text.length - text.trimStart().length;
         codes.push(code);
+        if (sources.size > 1) shown.push(path.slice(4) + ":" + row);
         shown.push(text.trim(), " ".repeat(Math.max(0, column - 1 - start)) + "^ " + code + " " + message);
     }
     return { codes: codes.join(" "), text: shown.join("\n") + "\n" };
 }
 
-const caller = `import { readFileSync } from "node:fs";
-const library = { finished: start => new Promise((done, fail) => start().take(({ ok, value }) => ok ? done(value) : fail(value))) };
-for (const { module, name } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).entries) library[name] = (await import(process.cwd() + "/out/js/" + module))[name];
-export const result = await new Function(...Object.keys(library), "return EXPRESSION")(...Object.values(library));
-export const wanted = await new Function("return WANTED")();
-`;
-
-async function check(sample) {
-    const { chapter, info, code, place } = sample;
-    const [, mode, rest] = /^ts (\w+) ?(.*)$/.exec(info);
-    const fail = why => failures.push(`${chapter}: ${info}\n${why}\n${code}`);
-    mkdirSync(join(place, "src"), { recursive: true });
-    writeFileSync(join(place, "src/main.ts"), code);
-    const names = [...code.matchAll(/^export (?:async )?function\*? ?(\w+)/gm)].map(match => match[1]);
-    const own = names.length === 0 ? {} : { exports: { "src/main.ts": names } };
-    writeFileSync(join(place, "tsonic.json"), JSON.stringify({ targets: { js: own } }));
-    const made = await run([command, mode === "run" ? "build" : "check"], place);
-    if (mode === "fails") {
-        const said = described(code, made.text);
-        if (made.ok || said.codes !== rest) fail(made.text);
-        sample.errors = said.text;
-        return;
+// The JavaScript target returns a Tsonic Task. Consume it only at the await
+// in the call, including when several calls occur in one expression.
+function awaited(text) {
+    if (!text.includes("await")) return text;
+    const source = ts.createSourceFile("call.mjs", "(" + text + ")", ts.ScriptTarget.Latest);
+    function render(node) {
+        const start = node.getStart(source);
+        if (ts.isAwaitExpression(node)) return "(await this(" + render(node.expression) + "))";
+        let at = start, code = "";
+        ts.forEachChild(node, child => {
+            code += source.text.slice(at, child.getStart(source)) + render(child);
+            at = child.end;
+        });
+        return code + source.text.slice(at, node.end);
     }
-    if (!made.ok) return fail(made.text);
-    if (mode === "compiles") return;
-    const cut = rest.lastIndexOf(" = "), expression = rest.slice(0, cut), wanted = rest.slice(cut + 3);
-    writeFileSync(join(place, "call.mjs"), caller.replace("EXPRESSION", () => expression.replaceAll("\\", "\\\\").replaceAll('"', '\\"'))
-        .replace("WANTED", () => wanted.replaceAll("\\", "\\\\").replaceAll('"', '\\"')) + `import { isDeepStrictEqual, inspect } from "node:util";\nif (!isDeepStrictEqual(result, wanted)) { console.error("is", inspect(result)); process.exitCode = 1; }\n`);
-    const ran = await run(["call.mjs"], place);
-    if (!ran.ok) fail(ran.text);
+    return render(source.statements[0].expression);
 }
 
-const chapters = readdirSync(book, { recursive: true }).filter(name => name.endsWith(".md")).sort().map(name => ({ name, parts: partsOf(readFileSync(join(book, name), "utf8")) }));
-const samples = [];
+// Run each built example in its own process. Keep an exception from loading the
+// library or parsing an expression separate from an exception thrown by the call.
+const caller = `import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const library = {};
+const take = task => new Promise((done, fail) => task.take(({ ok, value }) => ok ? done(value) : fail(value)));
+for (const { module, name } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).entries) {
+    library[name] = (await import("./out/js/" + module))[name];
+}
+const outcome = JSON.parse(process.argv[2]);
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+const call = new AsyncFunction(...Object.keys(library), "return (" + outcome.call + ")");
+const invoke = () => call.apply(take, Object.values(library));
+if ("throws" in outcome) await assert.rejects(invoke, { message: outcome.throws });
+else assert.deepStrictEqual(await invoke(), await new Function("return (" + outcome.gives + ")")());
+`;
+
+// Use the same local source packages as the library tests. A dependency is
+// visible only to a sample that imports a module it supplies.
+function libraries(place, sources) {
+    const dependencies = {};
+    const imports = [...sources].filter(([name]) => name.endsWith(".ts"))
+        .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
+    for (const [prefix, key, folder, name] of [
+        ["node:", "TSONIC_NODE_JS", "node-js", "@tsonic/node-js"],
+        ["js:", "TSONIC_GLOBALS_JS", "globals-js", "@tsonic/globals-js"],
+        ["@tsonic/json", "TSONIC_JSON", "libs/json", "@tsonic/json"],
+    ]) {
+        if (!imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix)) continue;
+        const source = resolve(process.env[key] ?? join(root, "..", folder));
+        const manifest = join(source, "package.json");
+        if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
+        const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+        if (pkg.name !== name || !pkg.version) throw new Error(`Expected ${name} with a version in ${manifest}`);
+        const destination = join(place, "node_modules", name);
+        mkdirSync(dirname(destination), { recursive: true });
+        symlinkSync(source, destination, "dir");
+        dependencies[name] = pkg.version;
+    }
+    if (Object.keys(dependencies).length) {
+        writeFileSync(join(place, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
+    }
+}
+
+async function runLine(line, place) {
+    const [program, ...words] = line.trim().split(/\s+/);
+    const start = program === "npx" && words.shift() === "tsonic-js";
+    if (!start && program !== "node") throw new Error("Expected node or npx tsonic-js in " + line);
+    const ran = await run(start ? [command, ...words] : words, place);
+    commands += 1;
+    if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
+}
+
+async function check({ place, sources, outcome, part, commands }) {
+    if (!outcome && !commands.length) throw new Error("No outcome for the project");
+    if (outcome && commands.length) throw new Error("A project needs just one outcome");
+    if (!commands.length && (sources.has("package.json") || sources.has("tsonic.json"))) {
+        throw new Error("Check package settings with a sh block");
+    }
+    mkdirSync(place, { recursive: true });
+    for (const [file, code] of sources) {
+        mkdirSync(dirname(join(place, file)), { recursive: true });
+        writeFileSync(join(place, file), code);
+    }
+    if (commands.length) {
+        for (const line of commands) await runLine(line, place);
+        return;
+    }
+    libraries(place, sources);
+    const js = {};
+    if (outcome.call) {
+        const names = [...sources.get(outcome.file).matchAll(/^export\s+(?:async\s+)?function\*?\s*(\w+)/gm)].map(match => match[1]);
+        if (!names.length) throw new Error("The file with the call must export a function");
+        js.exports = { [outcome.file]: [...new Set(names)] };
+    }
+    const settings = { targets: { js } };
+    const program = "prints" in outcome;
+    if (program || outcome.entry) settings.main = outcome.file;
+    writeFileSync(join(place, "tsonic.json"), JSON.stringify(settings));
+    const made = await run([command, (outcome.call || program) ? "build" : "check"], place);
+    if (outcome.refused) {
+        const said = described(sources, made.text);
+        if (made.status !== 1 || said.codes !== outcome.refused) throw new Error("Expected " + outcome.refused + "\n" + made.text);
+        part.errors = said.text;
+        return;
+    }
+    if (made.status !== 0) throw new Error(made.text);
+    if (program) {
+        const ran = await run(["out/js/start.mjs"], place);
+        if (ran.status !== 0) throw new Error("Program failed\n" + ran.text);
+        if (ran.output !== outcome.prints.replaceAll("\\n", "\n")) {
+            throw new Error("Unexpected output " + JSON.stringify(ran.output));
+        }
+        return;
+    }
+    if (!outcome.call) return;
+    writeFileSync(join(place, "call.mjs"), caller);
+    const ran = await run(["call.mjs", JSON.stringify({ ...outcome, call: awaited(outcome.call) })], place);
+    if (ran.status !== 0) throw new Error(ran.text);
+}
+
 let commands = 0;
-for (const { name, parts } of chapters) {
-    const project = join(work, name.slice(0, -3));
-    mkdirSync(project, { recursive: true });
-    const packages = join(root, "test/handbook", name.slice(0, -3));
-    if (existsSync(packages)) cpSync(packages, join(project, "node_modules"), { recursive: true });
+const samples = [], chapters = [];
+for (const path of pages) {
+    const name = relative(book, path), text = readFileSync(path, "utf8"), parts = partsOf(text);
+    const project = join(work, String(chapters.length)), groups = new Map();
+    chapters.push({ path, name, text, parts });
+    mkdirSync(project);
     for (const part of parts) {
         const { info, code } = part;
-        if (info === undefined || info === "ts sketch") continue;
-        const file = /^\w+ file (\S+)$/.exec(info);
-        if (file !== null) {
-            mkdirSync(dirname(join(project, file[1])), { recursive: true });
-            writeFileSync(join(project, file[1]), code);
-        } else if (info === "sh run") {
-            for (const line of code.trimEnd().split("\n")) {
-                const [program, ...words] = line.split(" ");
-                const ran = await run(program === "npx" ? [command, ...words.slice(1)] : words, project);
-                commands += 1;
-                if (!ran.ok) failures.push(`${name}: ${line}\n${ran.text}`);
-            }
-        } else if (/^ts (run|compiles|fails)\b/.test(info)) {
-            part.chapter = name;
-            part.place = join(project, "sample" + samples.length);
-            samples.push(part);
-        } else if (/^ts\b/.test(info)) failures.push(`${name}: unknown kind of sample: ${info}`);
+        if (info === undefined) {
+            if (/^```ts\b/m.test(part.text)) failures.push(name + ": unclosed TypeScript fence");
+            continue;
+        }
+        if (info.includes("`")) {
+            failures.push(name + ": a backtick in the opening fence makes the example ordinary prose");
+            continue;
+        }
+        if (info === "ts sketch") continue;
+        if (/^ts\b|^(?:js|json|sh)\s/.test(info)) {
+            try {
+                if (/^\/\/ ---$/m.test(code)) throw new Error("An example cannot hide declarations");
+                const outcome = attributes(info);
+                const key = outcome.project ?? part;
+                if (!groups.has(key)) {
+                    const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
+                    groups.set(key, sample);
+                    samples.push(sample);
+                }
+                addFile(groups.get(key), part, outcome);
+            } catch (error) { failures.push(`${name}: ${info}\n${error.message}`); }
+        }
     }
 }
 
 let next = 0;
-await Promise.all(Array.from({ length: Math.min(8, availableParallelism()) }, async () => { while (next < samples.length) await check(samples[next++]); }));
+await Promise.all(Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
+    while (next < samples.length) {
+        const sample = samples[next++];
+        try { await check(sample); }
+        catch (error) { failures.push(`${sample.name}: ${sample.part?.info ?? sample.info}\n${error.message}`); }
+    }
+}));
 
-for (const { name, parts } of chapters) {
+for (const { path, name, text, parts } of chapters) {
     const output = [];
     for (let i = 0; i < parts.length; i += 1) {
-        output.push(textOf(parts[i]));
-        const { errors } = parts[i];
-        if (errors === undefined) continue;
-        output.push("\n" + textOf({ info: "errors", code: errors }));
-        if (parts[i + 1].text === "\n" && parts[i + 2]?.info === "errors") i += 2;
+        const part = parts[i];
+        if (part.info === "errors") failures.push(name + ": unexpected diagnostic block");
+        output.push(part.text);
+        if (part.errors === undefined) continue;
+        output.push("\n```errors\n" + part.errors + "```\n");
+        if (parts[i + 1]?.text === "\n" && parts[i + 2]?.info === "errors") i += 2;
     }
-    const text = output.join(""), old = readFileSync(join(book, name), "utf8");
-    if (text === old) continue;
-    if (write) writeFileSync(join(book, name), text);
-    else failures.push(`${name}: the errors in the text are not those of the compiler. Run with --write.`);
+    const updated = output.join("");
+    if (updated === text) continue;
+    if (write) writeFileSync(path, updated);
+    else failures.push(`${name}: the errors in the text differ from the compiler. Run with --write.`);
 }
 
 for (const failure of failures) console.error("FAILED " + failure + "\n");

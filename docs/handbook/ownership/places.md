@@ -1,220 +1,216 @@
-# Returning a place
+---
+title: "One change at a time"
+description: "Several readers can share a place. A writer needs exclusive access to the part it changes until the last use of that access."
+spec: ["OWNERSHIP.md", "lld/02-functions.md", "lld/03-ownership.md", "lld/04-unions.md"]
+---
 
-A place is somewhere a value is stored: a variable, a field, or an element of an array. A function can return a place instead of a value.
+## Change two fields
 
-```ts run example() = 5
-class Levels {
-    left: int32;
-    right: int32;
-    constructor(left: int32, right: int32) { this.left = left; this.right = right; }
+A function can take two writable inputs when the compiler can see they occupy different places. Different fields in the same record qualify.
+
+```ts {file="transfer.ts" call='balances()' gives='"7 and 5"'}
+function transfer(from: mut<int32>, to: mut<int32>, amount: int32): void {
+    from -= amount;
+    to += amount;
 }
 
-function quieter(levels: mut<Levels>): mut<int32> {
-    return levels.left < levels.right ? levels.left : levels.right;
-}
-
-export function example(): int32 {
-    let levels = new Levels(3, 8);
-    let channel: mut<int32> = quieter(levels);
-    channel += 2;
-    return levels.left;       // 5
-}
-```
-
-`quieter` decides which field is meant. The caller changes that field, and does not need to know which one it is.
-
-| Result type | The caller gets |
-| --- | --- |
-| `T` | a value of its own |
-| `borrow<T>` | a place to read |
-| `mut<T>` | a place to read and change |
-
-## Reading without a copy
-
-A method can give access to a large field without copying it.
-
-```ts run example() = 7
-class Address {
-    readonly number: int32;
-    constructor(number: int32) { this.number = number; }
-}
-
-class Person {
-    private address: Address;
-    constructor(address: owned<Address>) { this.address = move(address); }
-
-    home(): borrow<Address> { return this.address; }
-}
-
-export function example(): int32 {
-    const person = new Person(new Address(7));
-    return person.home().number;
+export function balances(): string {
+    let funds = { cash: 10, bank: 2 };
+    transfer(funds.cash, funds.bank, 3);
+    return `${funds.cash} and ${funds.bank}`;
 }
 ```
 
-## The rest is locked
+A field overlaps the whole record. If a call already takes the record for change, a second writable input cannot take the field.
 
-While you use a returned place, its [origin](origins.md) stays borrowed. Here either field of the object could be the one returned. The borrow ends at its last use, which can be before the end of the block.
-
-```ts fails LOAN02
-class Levels {
-    left: int32;
-    right: int32;
-    constructor(left: int32, right: int32) { this.left = left; this.right = right; }
+```ts {file="overlap.ts" refused="ACCESS03"}
+type Funds = { cash: int32, bank: int32 };
+function spend(funds: mut<Funds>, amount: mut<int32>): void {
+    funds.cash -= amount;
+    amount = 0;
 }
 
-function quieter(levels: mut<Levels>): mut<int32> {
-    return levels.left < levels.right ? levels.left : levels.right;
-}
-
-// ---
-export function example(): int32 {
-    let levels = new Levels(3, 8);
-    let channel: mut<int32> = quieter(levels);
-    levels.left = 0;
-    channel += 2;
-    return levels.left;
+export function pay(): void {
+    let funds = { cash: 10, bank: 2 };
+    spend(funds, funds.bank);
 }
 ```
 
 ```errors
-channel += 2;
-^ LOAN02 This access conflicts with a loan that is still live.
+spend(funds, funds.bank);
+             ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away.
 ```
 
-If the two lines are exchanged, the program is correct: `channel` is no longer used when `levels.left` is written.
+Pass just the two fields, as in `transfer`.
 
-## Setting the place
+## Separate array positions
 
-The result of a call cannot stand on the left of `=`. The place needs a name first.
+Two different known positions of one fixed array also qualify. For positions supplied at run time, use the collection's `exchange` operation.
 
-```ts fails FIELD06
-class Grid {
-    cells: int32[];
-    constructor() { this.cells = [0, 0]; }
-    cell(this: mut<Grid>, i: uint32): mut<int32, this> { return this.cells[i]; }
+```ts {file="indices.ts" call='seats()' gives='"9 2"'}
+function exchange(a: mut<int32>, b: mut<int32>): void {
+    const old = a;
+    a = b;
+    b = old;
 }
 
-// ---
-export function example(grid: mut<Grid>): void {
-    grid.cell(1) = 5;
+export function seats(): string {
+    let row = [2, 9];
+    exchange(row[0], row[1]);
+    return `${row[0]} ${row[1]}`;
+}
+```
+
+```ts {file="dynamic.ts" call='seats(0,1)' gives='9'}
+export function seats(a: uint32, b: uint32): int32 {
+    let row = [2, 9];
+    row.exchange(a, b);
+    return row[0];
+}
+```
+
+An index known to fit the array can still equal another index. Two different variable names alone prove nothing.
+
+## Lend part of a writable input again
+
+A borrow made through another borrow is a reborrow. The helper has access to the whole counter. While `total` has exclusive access to `sold`, the helper can still change `returned`.
+
+```ts {file="reborrow.ts" call='sales()' gives='13'}
+type Counter = { sold: int32, returned: int32 };
+
+function update(counter: mut<Counter>): void {
+    let total: mut<int32> = counter.sold;
+    counter.returned += 1;
+    total += 3;
+    counter.sold -= counter.returned;
+}
+
+export function sales(): int32 {
+    let counter = { sold: 11, returned: 0 };
+    update(counter);
+    return counter.sold;
+}
+```
+
+The last change through `total` ends the restriction on `counter.sold`. A cleanup method that still needs the borrow would keep it live longer.
+
+## Read while preparing a call
+
+A later argument can read a place reserved for change. The read here copies a number before the call starts. It no longer needs the original place.
+
+```ts {file="double.ts" call='points()' gives='16'}
+function add(value: mut<int32>, extra: int32): void {
+    value += extra;
+}
+
+export function points(): int32 {
+    let score = 8;
+    add(score, score);
+    return score;
+}
+```
+
+This also permits a call to use its receiver's current size. A change during argument evaluation would disturb the waiting operation.
+
+```ts {file="twice.ts" refused="ACCESS03"}
+export function repeat(): void {
+    let values: int32[] = [5];
+    values.add(values.pop() ?? 0);
 }
 ```
 
 ```errors
-grid.cell(1) = 5;
-^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only. A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name.
+values.add(values.pop() ?? 0);
+           ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
 ```
 
-```ts run example() = 5
-class Grid {
-    cells: int32[];
-    constructor() { this.cells = [0, 0]; }
-    cell(this: mut<Grid>, i: uint32): mut<int32, this> { return this.cells[i]; }
-}
+Complete the first change before the second one begins.
 
-// ---
-export function example(): int32 {
-    let grid = new Grid();
-    let cell: mut<int32> = grid.cell(1);
-    cell = 5;
-    return grid.cells[1];
+```ts {file="once.ts" call='repeat()' gives='5'}
+export function repeat(): int32 {
+    let values: int32[] = [5];
+    const last = values.pop() ?? 0;
+    values.add(last);
+    return values[0];
 }
 ```
 
-The name stays at this place. `cell = 5` changes the number there, and nothing makes `cell` stand for another place. For a variable with `borrow<T>` an assignment is refused. [Going down a tree](../collections/lists.md#going-down-a-tree) shows what to do instead.
+The delay applies to a place such as a variable or a list element. If an earlier call supplies a writable borrow as its result, that borrow has already begun.
 
-## A place that may be missing
+## Keep the storage type exact
 
-A loan for reading can be `null`. The type is `borrow<T | null>`.
+An input declared `mut<int32 | null>` could store `null`. A plain integer variable has no room for that alternative.
 
-```ts run example() = [7, 0]
-class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
+```ts {file="storage.ts" refused="ACCESS02"}
+function clear(value: mut<int32 | null>): void { value = null; }
 
-class People {
-    private byName: Map<string, Address>;
-    constructor() { this.byName = new Map<string, Address>(); }
-
-    add(this: mut<People>, name: string, address: owned<Address>): void { this.byName.set(name, move(address)); }
-    find(name: string): borrow<Address | null> { return this.byName.get(name); }
-    home(): borrow<Address | null> {
-        if (this.byName.has("home")) return this.byName["home"];
-        return null;
-    }
+export function reset(): void {
+    let n: int32 = 3;
+    clear(n);
 }
-
-function numberOf(people: People, name: string): int32 {
-    const address = people.find(name);
-    return address === null ? 0 : address.number;
-}
-
-export function example(): int32[] {
-    let people = new People();
-    people.add("Mira", new Address(7));
-    return [numberOf(people, "Mira"), numberOf(people, "Tom")];
-}
-```
-
-Only `null` itself is lent in this way. Another value that is made in the function is gone when it ends. `people` cannot change while the result is used, also if it is `null`.
-
-`borrow<T> | null` is refused, because a loan is no part of another type.
-
-```ts fails SIG08
-class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
-
-export function first(all: Address[]): borrow<Address, all> | null { return all[0]; }
 ```
 
 ```errors
-export function first(all: Address[]): borrow<Address, all> | null { return all[0]; }
-                                       ^ SIG08 This access convention is invalid in this position. A loan is no part of another type. If it can be missing, write borrow<V | null>.
+clear(n);
+      ^ ACCESS02 A mutable argument must match the storage type exactly.
 ```
 
-A place that can be changed is always there. Give the test and the place in two methods, such as `has(name)` and `of(name): mut<Address, this>`.
+Declare the variable with the union type. Once a test has selected the integer inside it, an operation may change that integer. A call that needs the whole union still receives the whole place.
 
-For a list, a method can give the position as `uint32 | null`. If the value is small, a copy of it can be `null`.
+```ts {file="payload.ts" call='number()' gives='4'}
+function bump(value: mut<int32>): void { value++; }
+function clear(value: mut<int32 | null>): void { value = null; }
 
-## A place needs an owner that stays
-
-A function cannot return a place in one of its own variables. The variable is gone when the function ends.
-
-```ts fails ORIGIN02
-function broken(n: mut<int32>): mut<int32> {
-    let local = 5;
-    return local;
+function update(value: mut<int32 | null>): int32 {
+    if (value === null) return 0;
+    bump(value);
+    const before = value;
+    clear(value);
+    return before;
 }
 
-export function example(): void { let n = 1; broken(n); }
+export function number(): int32 {
+    let value: int32 | null = 3;
+    return update(value);
+}
+```
+
+A borrow returned from a call can extend the restriction until its last use. See [returning a borrow](returns.md).
+
+## Keep a selected alternative in place
+
+Changing a union to `null` would remove the integer that `amount` borrows.
+
+```ts {file="remove.ts" refused="LOAN02"}
+function read(count: mut<int32 | null>): int32 {
+    if (count === null) return 0;
+    let amount: mut<int32> = count;
+    count = null;
+    return amount;
+}
 ```
 
 ```errors
-return local;
-       ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+return amount;
+       ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-The place has to come from a parameter. If there are several, the type says which. See [Origins](origins.md).
+Save the number first. Once the borrow ends the whole slot is available again.
 
-## Storing the value
-
-To keep the value and not the place, copy it.
-
-```ts run example() = 3
-class Levels {
-    left: int32;
-    constructor(left: int32) { this.left = left; }
-    level(this: mut<Levels>): mut<int32> { return this.left; }
+```ts {file="save.ts" call='take()' gives='6'}
+function read(count: mut<int32 | null>): int32 {
+    if (count === null) return 0;
+    let amount: mut<int32> = count;
+    amount++;
+    const saved: int32 = amount;
+    count = null;
+    return saved;
 }
 
-export function example(): int32 {
-    let levels = new Levels(3);
-    const before = copy(levels.level());
-    levels.left = 9;
-    return before;            // 3
+export function take(): int32 {
+    let count: int32 | null = 5;
+    return read(count);
 }
 ```
 
-## Restrictions
-
-- `borrow<T>` and `mut<T>` are not types of their own. They cannot be a type argument, as in `Box<mut<int32>>`. A class with a borrow in a field can be used instead; see [Storing a borrow](views.md).
-- A place in a union exists only after a [test](../types/unions.md#changing-the-inside).
-- There are no pointers and no address arithmetic.
+A write through `amount` changes the integer in the caller's slot immediately. A later error cannot undo the change.

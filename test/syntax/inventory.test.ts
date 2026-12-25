@@ -44,3 +44,59 @@ test("the reader refuses every form that the specification leaves out", () => {
     assert.ok(lines.length > 40);
     assert.deepEqual(lines.filter(line => kindsOf(line) !== null), []);
 });
+
+const read = (file: string) => readFileSync(join(import.meta.dirname, "../..", file), "utf8");
+const index = read("docs/handbook/README.md");
+const chapters = new Set([...index.matchAll(/^- \[[^\]]+\]\(([^)]+\.md)\)$/gm)].map(match => match[1]));
+type Entries = [string, string][];
+const coverage: { forms: Entries, refused: Entries, names: Entries, diagnostics: Entries } =
+    JSON.parse(read("test/handbook/coverage.json"));
+
+function checkPages(entries: Entries, expected: string[], check: (text: string, key: string) => boolean): void {
+    assert.deepEqual(entries.map(([key]) => key), expected);
+    const pages = new Map<string, string>();
+    for (const [key, path] of entries) {
+        assert.ok(chapters.has(path), key + " needs a chapter in the handbook contents");
+        const text = pages.get(path) ?? read("docs/handbook/" + path);
+        pages.set(path, text);
+        assert.ok(check(text, key), key + " in " + path);
+    }
+}
+
+test("each syntax inventory line has a chapter with a checked example", () => {
+    const lines = blocks(section("Every form")).flatMap(text => text.split("\n")).map(line => line.trim());
+    const forms = lines.filter(line => line && line !== "}" && !line.startsWith("//"));
+    checkPages(coverage.forms, forms, text => /^```ts \{/m.test(text));
+});
+
+test("the handbook lists every refused form with its code and alternative", () => {
+    const forms = blocks(section("Forms that are not here")).flatMap(text => text.trimEnd().split("\n"));
+    checkPages(coverage.refused, forms, (text, form) => {
+        const fence = form.includes("`") ? "``" : "`";
+        const row = "| " + fence + form.replaceAll("|", "\\|") + fence + " | ";
+        return text.split("\n").some(line => line.startsWith(row)
+            && /^`[A-Z]+\d+` \| .+ \| \[.+\]\(.+\.md\) \|$/.test(line.slice(row.length)));
+    });
+});
+
+test("every name of the language appears in a checked example", () => {
+    const rows = section("Names of the language").split("\n").filter(line => /^\| (?!Kind|---)/.test(line));
+    const names = rows.flatMap(row => {
+        const [ordinary, members] = (row.split(" | ")[1] ?? "").split(" with the members ");
+        const words = (text: string) => [...text.matchAll(/`(\w+)`/g)].map(match => match[1] ?? "");
+        const listed = words(ordinary ?? "");
+        return [...listed, ...words(members ?? "").map(name => listed.at(-1) + "." + name)];
+    });
+    checkPages(coverage.names, names, (text, name) => {
+        const word = new RegExp("\\b" + name.replace(".", "\\.") + "\\b");
+        return [...text.matchAll(/^```ts \{.*\}\n([^]*?)^```/gm)].some(match => word.test(match[1] ?? ""));
+    });
+});
+
+test("the coverage list points each compiler code to an explanation", () => {
+    const codes = [...read("src/diagnostics/codes.ts").matchAll(/^export const issue([A-Z]+\d+) = /gm)];
+    const inputs = [...read("src/diagnostics/input.ts").matchAll(/new InputIssue\("([A-Z]+\d+)",/g)];
+    const all = new Set([...codes, ...inputs].map(match => match[1] ?? ""));
+    checkPages(coverage.diagnostics, [...all].sort(), (text, code) =>
+        text.split("\n").some(line => line.startsWith("| `" + code + "` | ") && line.slice(0, -1).split(" | ")[1]?.trim()));
+});

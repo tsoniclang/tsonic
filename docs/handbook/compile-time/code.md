@@ -1,126 +1,160 @@
-# Functions from a text
+---
+title: "Functions from text"
+description: "A library that writes a CSV file needs different field reads for each kind of row. With `code` it can build a function from text and have the compiler check it."
+spec: ["lld/23-code.md", "lld/22-ast.md", "lld/07-evaluation.md"]
+---
 
-`code<F>({ text, types })` makes a function of the type `F` from a text. The text is worked out while the program is compiled, usually from the [structure of a type](ast.md). The compiler reads it, checks it like every other function, and puts the function into the output.
+## Start with one arrow
 
-```ts run example() = "age=36;name=Ada;"
-type User = { name: string, age: int32 };
+Most programs never need `code`. Try a [generic function](../generics/functions.md) when the same operations work on several types, or [pass a function](../functions/callbacks.md) when the caller can provide the operation.
 
-function printer(type: TypeAst): { text: string, types: TypeReference[] } {
-    if (!is<RecordType>(type)) throw new Error("only records can be printed");
-    let parts: string[] = [];
-    for (const field of type.fields) parts.add(field.name + "=${x." + field.name + "};");
-    return { text: "x => `" + parts.join("") + "`", types: [] };
-}
+The type between angle brackets says what the generated function takes and returns. Supply a record with the source text and a list of type references. An empty list works when the text needs no extra type names.
 
-function print<T>(value: T): string {
-    const write = code<(x: T) => string>(printer(ast<T>()));
-    return write(value);
-}
-
-export function example(): string {
-    return print<User>({ name: "Ada", age: 36 });
+```ts {file="double.ts" call='cost(12)' gives='24'}
+export function cost(cents: int32): int32 {
+    const twice = code<(n: int32) => int32>({
+        text: "n => n * 2",
+        types: []
+    });
+    return twice(cents);
 }
 ```
 
-For `User` the text is
+Here a hand-written arrow would suffice. The reason to generate text is to change the operations according to the [structure of a type](generation.md). The argument of `code` runs in the compiler. The function it produces can be called with data that arrives later.
 
-```ts sketch
-x => `age=${x.age};name=${x.name};`
-```
+## Use names from the module
 
-The running program contains this function, and `print` calls it. Nothing of `printer` is left: no text, no list of fields, no search. The made function costs what the same function costs if you write it.
+The generated arrow can call a helper in the same file. A block can contain declarations, conditions and returns.
 
-Use it for a library that needs different code for each type, such as reading and writing a format. For a value, [`comptime`](comptime.md) is enough. For a function that does the same for each type, a [generic function](../types/generics.md) is.
-
-## What the text contains
-
-The text is one arrow function, with an expression or a block. It can use
-
-- its own parameters and variables,
-- the type parameters of the function around it, such as `T`,
-- everything that the file with the `code` can use: its functions, its classes and its imports, also private ones,
-- the names of the language.
-
-The names of a file or of the language always mean the same as in the file. The text cannot see the parameters and variables of the function around it. Give them to the made function as inputs.
-
-## Types without a name
-
-A field can have a type that the file has no name for. Put its reference into `types`, and give it a name in front of the arrow function. The names stand for the types in their order.
-
-```ts run example() = "2 7"
-type Pair = { first: int32[], second: { n: int32 } };
-
-function count(items: int32[]): uint32 { return items.count; }
-
-function both(type: TypeAst): { text: string, types: TypeReference[] } {
-    if (!is<RecordType>(type) || type.fields.count !== 2) throw new Error("a pair has two fields");
-    return { text: "<A, B>(x) => { const a: borrow<A> = x.first; const b: borrow<B> = x.second; return `${count(a)} ${b.n}`; }",
-        types: [type.fields[0].type, type.fields[1].type] };
+```ts {file="fee.ts" call='fee(50)' gives='75'}
+function minimum(cents: int32): int32 {
+    return cents < 75 ? 75 : cents;
 }
 
-export function example(): string {
-    const write = code<(x: Pair) => string>(both(ast<Pair>()));
-    return write({ first: [4, 5], second: { n: 7 } });
+export function fee(amount: int32): int32 {
+    const quote = code<(n: int32) => int32>({
+        text: "n => { const rate = minimum(n); return rate; }",
+        types: []
+    });
+    return quote(amount);
 }
 ```
 
-With names in front, the parameters stand in parentheses. The names must not be ones that the file or the function already has.
+The text can use its parameters, its locals, types supplied by the surrounding generic function, file declarations and imports. A private member of a class stays private. For a namespace import or a name supplied by the target, the source files must already request the member. A request that appears only in the generated text can give `CODE06`.
 
-## Functions that need each other
+## Pass a changing value as an input
 
-The text can call the function that contains the `code`, with another type. The compiler then works out that text too, and goes on until no new one is needed. So a function for a record handles its fields by calling itself.
+The generated arrow cannot capture an ordinary local, a parameter of its surrounding function or the surrounding `this`. Here the text has no variable named `fee`.
 
-```ts run example() = "{name=Ada;tags=[x,y,];}"
-function printer(type: TypeAst): { text: string, types: TypeReference[] } {
-    if (is<BasicType>(type) && type.name === "string") return { text: "x => x", types: [] };
-    if (is<ListType>(type)) {
-        return { text: `<E>(x) => { let all = "["; for (const e of x) all += print<E>(e) + ","; return all + "]"; }`, types: [type.element] };
-    }
-    if (is<RecordType>(type)) {
-        let parts: string[] = [];
-        for (const field of type.fields) parts.add(`"${field.name}=" + print(x.${field.name}) + ";"`);
-        return { text: `x => "{" + ${parts.join(" + ")} + "}"`, types: [] };
-    }
-    throw new Error("this type cannot be printed");
-}
-
-function print<T>(value: T): string {
-    const write = code<(x: T) => string>(printer(ast<T>()));
-    return write(value);
-}
-
-export function example(): string {
-    return print<{ name: string, tags: string[] }>({ name: "Ada", tags: ["x", "y"] });
+```ts {file="capture.ts" refused="BIND04"}
+export function quote(fee: int32): int32 {
+    const add = code<(n: int32) => int32>({
+        text: "n => n + fee",
+        types: []
+    });
+    return add(100);
 }
 ```
 
-A text that always needs a further type, such as a list of the type before, never comes to an end. The compiler stops at a [limit](../reference/errors.md#limits).
+```errors
+const add = code<(n: int32) => int32>({
+            ^ BIND04 "fee" No value with this name is visible here.
+```
 
-## Errors
+Include the fee in the function type and supply it when calling the generated function.
 
-If the function that works out the text throws, the program is not compiled. For a generic function the message appears at the call that selected this application. The related places lead from `code` to the throw. Otherwise the message appears at `code` itself. That is how a library can explain why it cannot handle a type.
-
-An error in the text is shown at the `code` too. Below it stand the position in the text, the line of the text, and the calls that led there:
-
-```ts sketch
-function half(): (x: int32) => int32 {
-    return code<(x: int32) => int32>({ text: "x => x / two", types: [] });
+```ts {file="extra.ts" call='quote(25)' gives='125'}
+export function quote(fee: int32): int32 {
+    const add = code<(n: int32, extra: int32) => int32>({
+        text: "(n, extra) => n + extra",
+        types: []
+    });
+    return add(100, fee);
 }
 ```
 
-```text
-src/main.ts:2:12 BIND04 "two" No value with this name is visible here.
-  in the text of this `code`, at 9:
-  | x => x / two
-  |          ^^^
+## Match the requested function type
+
+Leaving out the function type gives `CODE01`. The text has to supply one plain arrow of that signature. A second arrow, a bound, a default, `async`, `await`, `yield` or another statement after the arrow is refused. Spaces and comments may follow.
+
+```ts {file="second.ts" refused="CODE02"}
+export function price(): int32 {
+    const read = code<() => int32>({
+        text: "() => { const amount = () => 5; return amount(); }",
+        types: []
+    });
+    return read();
+}
 ```
 
-A limit that is reached in the text is shown in the same way.
+```errors
+const read = code<() => int32>({
+             ^ CODE02 The text of this `code` is not one plain arrow. There is no other arrow in the text of `code`. Write a function in the module and call it.
+```
 
-## Restrictions
+Move a helper to the file as in `minimum`. If the text is valid but its inputs differ from the requested type, the compiler reports the signature mismatch.
 
-- The text contains no `comptime`, `ast` or `code`, no second arrow function, no `async`, no `await` and no `yield`.
-- `code` cannot be used in the value of a module constant, in a `comptime` or in the argument of another `code`. Nor can a function that the compiler runs come to a `code`, even if it does not call the made function (CODE03).
-- `F` is written, and has no type parameters of its own.
-- The text can use a member of an imported package only if the source of the program uses that member somewhere (CODE06). The compiler does not ask packages for more after it has begun to check.
-- If a made function fails while the program runs, the trace of the error shows it under the name `code`, with its place in the output. A text has no file, so there is no line in it to name.
+```ts {file="arity.ts" refused="CODE07"}
+export function price(): int32 {
+    const read = code<(n: int32) => int32>({
+        text: "(a, b) => a + b",
+        types: []
+    });
+    return read(5);
+}
+```
+
+```errors
+const read = code<(n: int32) => int32>({
+             ^ CODE07 The arrow in the text does not fit the function type of this `code`. The arrow has another number of inputs than the function type of `code`.
+```
+
+## Keep the two stages separate
+
+A module initializer or a [comptime request](comptime.md) cannot depend on a generated function. The text is still being prepared when that work runs.
+
+```ts {file="early.ts" refused="CODE03"}
+const price = code<() => int32>({ text: "() => 50", types: [] });
+```
+
+```errors
+const price = code<() => int32>({ text: "() => 50", types: [] });
+              ^ CODE03 What runs in the compiler comes to a `code`, which has no function yet. This is computed while the compiler runs, and no function is made then. Write `code` in a function.
+```
+
+Nor can the text ask for another `code`, `comptime` or `ast` operation. Do that calculation when building the text.
+
+```ts {file="inside.ts" refused="CODE04"}
+export function quote(): int32 {
+    const read = code<() => int32>({
+        text: "() => comptime(50)",
+        types: []
+    });
+    return read();
+}
+```
+
+```errors
+const read = code<() => int32>({
+             ^ CODE04 This cannot stand in the text of a `code`. A text of `code` cannot name this.
+```
+
+## Build the text before the call
+
+A helper can produce the description required by `code`. The limit is fixed when the compiler constructs the function. The quantity is an ordinary input to the resulting program.
+
+```ts {file="limit.ts" call='[limit(2),limit(8)]' gives='[2,5]'}
+type Source = { text: string, types: TypeReference[] };
+
+function cap(limit: int32): Source {
+    const body = `n => n > ${limit} ? ${limit} : n`;
+    return { text: body, types: [] };
+}
+
+export function limit(quantity: int32): int32 {
+    const apply = code<(n: int32) => int32>(cap(5));
+    return apply(quantity);
+}
+```
+
+An error in generated text is reported at the request that produced it. A failure while calling a valid generated function follows the same rules as a [hand-written function](../errors/throwing.md).

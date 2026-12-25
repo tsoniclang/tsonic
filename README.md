@@ -23,7 +23,7 @@ export function example(): int32 {
 
 The compiler is the npm package [`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript). It writes JavaScript modules for Node.
 
-Programs can [import installed npm packages](docs/handbook/libraries/packages.md) directly. The compiler reads their types. Using a declaration that has no form in Tsonic gives `LINK10` with the reason. A small native file can wrap it. There is no guarantee about a particular package or what it does when loaded or called. The prefix `node:` always selects a Tsonic library, normally `@tsonic/node-js`.
+Programs can [import installed npm packages](docs/handbook/modules/packages.md) directly. The compiler reads their types. Using a declaration that has no form in Tsonic gives `LINK10` with the reason. A small native file can wrap it. There is no guarantee about a particular package or what it does when loaded or called. The prefix `node:` always selects a Tsonic library, normally `@tsonic/node-js`.
 
 ```sh
 npm install --save-dev @tsonic/javascript
@@ -31,7 +31,7 @@ npx tsonic-js new
 npx tsonic-js build
 ```
 
-The chapter [Installing and running](docs/handbook/start/install.md) continues from here.
+The chapter [Install Tsonic and run a program](docs/handbook/start/install.md) continues from here.
 
 ## This repository
 

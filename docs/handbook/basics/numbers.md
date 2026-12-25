@@ -1,38 +1,64 @@
-# Numbers
+---
+title: "Number types and literals"
+description: "Choose a whole number for a count or an exact amount in cents. Choose a floating-point type for measurements with fractional parts."
+spec: ["VALUES.md", "LANGUAGE.md"]
+---
 
-## The types
+## Write an amount
 
-| Type | Smallest | Largest |
-| --- | --- | --- |
-| `int8` | -128 | 127 |
-| `int16` | -32,768 | 32,767 |
-| `int32` | -2,147,483,648 | 2,147,483,647 |
-| `int64` | -2<sup>63</sup> | 2<sup>63</sup> - 1 |
-| `uint8` | 0 | 255 |
-| `uint16` | 0 | 65,535 |
-| `uint32` | 0 | 4,294,967,295 |
-| `uint64` | 0 | 2<sup>64</sup> - 1 |
+A literal is a value written directly in the source. An integer literal such as `125` normally has type `int32`. The underscore in `12_500` separates digits for the reader.
 
-`float32` and `float64` are the usual IEEE formats. A `float32` calculation is rounded to `float32` after every operation.
-
-## Writing a number
-
-A literal takes the type that is expected where it appears. If nothing is expected, a whole number is an `int32` and a number with a point or an exponent is a `float64`.
-
-```ts compiles
-export function example(): void {
-    const a = 10;             // int32
-    const b = 10.0;           // float64
-    const c: uint8 = 10;      // uint8
-    const d: uint32 = 0xff_ff;
-    const e: uint8 = 0b1010;
+```ts {file="postage.ts" call="parcels()" gives="100"}
+export function parcels(): int32 {
+    const budget = 12_500;
+    const postage = 125;
+    return budget / postage;
 }
 ```
 
-A literal that does not fit is an error.
+A decimal point or an exponent gives a [floating-point](#measure-a-fraction) literal. The default is `float64`. TypeScript uses `number` for these different jobs. Tsonic names the size and the kind of each number.
 
-```ts fails NUM01
-export function example(): uint8 {
+Without a type on either side of a calculation, two integer literals use `int32`. A decimal point or an exponent on either side selects `float64`.
+
+```ts {file="portions.ts" call="portions()" gives='"2 trays, 2.5 trays by weight"'}
+export function portions(): string {
+    const full = 5 / 2;
+    const measured = 5 / 2.0;
+    return `${full} trays, ${measured} trays by weight`;
+}
+```
+
+An expected result type can reach both sides of a built-in calculation on literals. For [bit operations](bits.md) it reaches both operands, including a choice between values. For a shift or integer power it reaches the left operand. The count or exponent uses `uint32`.
+
+```ts {file="flags.ts" call="[flags(true, 2), flags(false, 2)]" gives="[130, 2]"}
+export function flags(urgent: boolean, others: uint8): uint8 {
+    return ((urgent ? 1 : 0) << 7) | others;
+}
+```
+
+## Choose a range
+
+A bit is one binary digit. With eight bits there are 256 possible values. An unsigned type uses them all for zero and positive numbers. A signed type also holds negative numbers.
+
+| Signed type | Smallest | Largest | Unsigned type | Largest |
+| --- | ---: | ---: | --- | ---: |
+| `int8` | −128 | 127 | `uint8` | 255 |
+| `int16` | −32,768 | 32,767 | `uint16` | 65,535 |
+| `int32` | −2,147,483,648 | 2,147,483,647 | `uint32` | 4,294,967,295 |
+| `int64` | −9,223,372,036,854,775,808 | 9,223,372,036,854,775,807 | `uint64` | 18,446,744,073,709,551,615 |
+
+Unsigned types start at zero. The ranges stay the same on every target. A destination gives a literal its type, including the minus sign of a negative value. Parentheses around a literal do not give it a default type.
+
+```ts {file="limits.ts" call="coldest()" gives="-128"}
+export function coldest(): int8 {
+    return -(128);
+}
+```
+
+A literal must fit. The compiler does not increase the width of a variable to make room.
+
+```ts {file="sensors.ts" refused="NUM01"}
+export function sensors(): uint8 {
     return 256;
 }
 ```
@@ -42,119 +68,136 @@ return 256;
        ^ NUM01 expected uint8 found Integer The numeric literal does not fit the required type.
 ```
 
-## Overflow
+Without an explicit type, `const big = 3_000_000_000` also gives NUM01 because the default type is `int32`.
 
-Integer `+`, `-` and `*` wrap around at the size of the type.
+Use a wider type when each value must include 256. For a large identifier, write the type on the variable itself. The digits are read exactly. Here the last digit matters even though a JavaScript number would round it away.
 
-```ts run [up(127), down(0)] = [-128, 255]
-export function up(x: int8): int8 { return x + 1; }
-export function down(x: uint8): uint8 { return x - 1; }
+```ts {file="invoice.ts" call="invoice()" gives="9007199254740993n"}
+export function invoice(): uint64 {
+    const id: uint64 = 9_007_199_254_740_993;
+    return id;
+}
 ```
 
-`checked(...)` throws instead. It applies to the arithmetic written inside the parentheses. It does not reach into functions that are called there.
+The `n` in the displayed result is JavaScript's notation for a large integer. Do not add it to the Tsonic literal.
 
-```ts run [up(126), (() => { try { up(127) } catch { return "threw" } })()] = [127, "threw"]
-export function up(x: int8): int8 { return checked(x + 1); }
+## Use other bases
+
+Use `0b` for binary, `0o` for octal and `0x` for hexadecimal. An underscore belongs between digits. Write the leading zero and the letter together.
+
+```ts {file="labels.ts" call="equalCodes()" gives="true"}
+export function equalCodes(): boolean {
+    const binary: uint8 = 0b1111_0000;
+    const octal: uint8 = 0o360;
+    const hex: uint8 = 0xf0;
+    return binary === octal && octal === hex;
+}
 ```
 
-## Division
+## Measure a fraction
 
-Integer division drops the fraction, rounding toward zero. Dividing an integer by zero throws. Dividing a floating point number by zero gives infinity or NaN.
+The exponent counts powers of ten. `1.25e3` means 1,250. A typed result can ask for `float32` instead of the default `float64`. Neither type can represent every decimal fraction exactly.
 
-```ts run [divide(7, 2), divide(-7, 2), ratio(1, 0)] = [3, -3, Infinity]
-export function divide(a: int32, b: int32): int32 { return a / b; }
-export function ratio(a: float64, b: float64): float64 { return a / b; }
+```ts {file="lengths.ts" call="metres()" gives="1.25"}
+export function metres(): float64 {
+    const millimetres = 1.25e3;
+    return millimetres / 1000;
+}
 ```
 
-## Powers
+A `float32` has 24 binary digits of precision, including its leading digit. A `float64` has 53. Each operation rounds to the nearest value the type can hold. An exact tie goes to the value whose last binary digit is zero.
 
-`**` raises to a power, and goes from right to left. An integer has a `uint32` as its exponent, and the result wraps as that of `*` does. A float has a float of the same type. A sign on the left needs parentheses.
-
-```ts run [cube(3), square(-4)] = [27, 16]
-export function cube(x: int32): int32 { return x ** 3; }
-export function square(x: int32): int32 { return (-x) ** 2; }
+```ts {file="readings.ts" call="lostStep()" gives="true"}
+export function lostStep(): boolean {
+    const samples: float32 = 16_777_216;
+    return samples + 1 === samples;
+}
 ```
 
-```ts fails NUM01
-export function root(): float64 {
-    const r = 2 ** 0.5;
-    return r;
+## Read a very small measurement
+
+The smallest nonzero magnitudes are called subnormal values. They have fewer significant digits. Smaller magnitudes may round to zero. Here `1e-45` stays positive in `float32`, but `1e-46` rounds to zero.
+
+```ts {file="signal.ts" call="weakSignals()" gives="true"}
+export function weakSignals(): boolean {
+    const faint: float32 = 1e-45;
+    const lost: float32 = 1e-46;
+    return faint > 0 && lost === 0;
+}
+```
+
+At the other end, a literal that would round to infinity is an error. Choose a wider type or a different unit.
+
+```ts {file="signal.ts" refused="NUM01"}
+export function large(): float32 {
+    return 1e40;
 }
 ```
 
 ```errors
-const r = 2 ** 0.5;
-               ^ NUM01 expected uint32 found Float The numeric literal does not fit the required type. An integer has a uint32 as its exponent. For a float write 2.0 instead of 2.
+return 1e40;
+       ^ NUM01 expected float32 found Float The numeric literal does not fit the required type.
 ```
 
-The power of a float is that of the platform. Its last digits can differ between platforms, and a value that the compiler has to know cannot have one.
-
-## Bits
-
-`&`, `|`, `^` and `~` work on integers of the same type. `<<` and `>>` take a `uint32` count, which must be smaller than the number of bits. `>>` keeps the sign of a signed number, and `>>>` fills with zeros. The result has the type of the left side.
-
-```ts run [low(0x1234), halve(-8), top(-1)] = [0x34, -4, 15]
-export function low(x: uint32): uint32 { return x & 0xff; }
-export function halve(x: int32): int32 { return x >> 1; }
-export function top(x: int32): int32 { return x >>> 28; }
+```ts {file="signal.ts" call="large()" gives="1e40"}
+export function large(): float64 {
+    return 1e40;
+}
 ```
 
-```ts fails NUM04
-export function example(x: int32): int32 {
-    return x << 32;
+## Give an existing number another type
+
+An integer literal can take its type from an argument or result. A variable already has a type. Use a [conversion](conversions.md) to turn an existing number into another kind.
+
+```ts {file="crates.ts" refused="NUM01"}
+export function crates(): int32 {
+    return 4.0;
 }
 ```
 
 ```errors
-return x << 32;
-            ^ NUM04 expected 31 found 32 The shift count is outside the operand width.
+return 4.0;
+       ^ NUM01 expected int32 found Float The numeric literal does not fit the required type.
 ```
 
-## Converting
+An exponent in `1e3` makes the literal floating-point too, so a destination of `int32` gives NUM01.
 
-Call the type. There are no automatic conversions, even to a larger type.
+A point makes `4.0` a floating literal even though it denotes a whole number. Use `4` for an integer, or convert a measurement whose fractional part you want to discard.
 
-```ts fails BODY02
-export function widen(x: uint32): uint64 {
-    return x;
+```ts {file="crates.ts" call="crates(4.75)" gives="4"}
+export function crates(measured: float64): int32 {
+    return int32(measured);
 }
 ```
 
-```errors
-return x;
-       ^ BODY02 expected uint64 found uint32 The value does not have the type that this place asks for.
-```
+## Read an electricity meter
 
-```ts run [widen(7), cut(300), whole(-2.9)] = [7n, 44, -2]
-export function widen(x: uint32): uint64 { return uint64(x); }
-export function cut(x: int32): uint8 { return uint8(x); }
-export function whole(x: float64): int32 { return int32(x); }
-```
+A meter labels each reading with a large serial number. The energy counter is a whole number of watt-hours. Use a floating-point number for the difference in kilowatt-hours. Keep the serial number as an integer so the printed label stays exact.
 
-Converting to a smaller integer keeps the low bits. Use `checked(uint8(x))` to throw when the number does not fit. Converting a float to an integer drops the fraction, and throws if the result does not fit or the float is NaN or infinite.
+```ts {file="meter.ts" call="report()" gives='"9007199254740993 used 2.75 kWh"'}
+type Reading = {
+    meter: uint64,
+    wattHours: uint32
+};
 
-Converting a large integer to a float rounds once, directly to the type you asked for.
+function usage(first: Reading, last: Reading): float64 {
+    if (first.meter !== last.meter) {
+        throw new Error("Different meters");
+    }
+    if (last.wattHours < first.wattHours) {
+        throw new Error("Counter went backwards");
+    }
 
-## Comparing
+    const difference = last.wattHours - first.wattHours;
+    return float64(difference) / 1_000.0;
+}
 
-Both sides must have the same type. NaN is not equal to itself, and `0.0` equals `-0.0`.
+export function report(): string {
+    const number: uint64 = 9_007_199_254_740_993;
+    const morning: Reading = { meter: number, wattHours: 12_250 };
+    const evening: Reading = { meter: number, wattHours: 15_000 };
 
-```ts fails BODY03
-export function same(a: int32, b: float64): boolean {
-    return a === b;
+    const used = usage(morning, evening);
+    return `${number} used ${used} kWh`;
 }
 ```
-
-```errors
-return a === b;
-             ^ BODY03 expected int32 found float64 An operand has an incompatible type for this operation.
-```
-
-## Restrictions
-
-- There is no `number` and no `bigint` type.
-- Arithmetic takes two numbers of the same type, except that shift counts and the exponents of integer powers are `uint32`.
-- `+` [joins two strings](text.md#joining). It never turns a number into a string.
-- `++` and `--` are statements and have no value.
-- An operation on `uint8` gives a `uint8`. Small types are not widened to `int32` first.
-- One function for several number types needs a [type parameter with these types as its bound](../types/generics.md#numbers-of-several-types).

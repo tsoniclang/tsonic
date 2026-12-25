@@ -1,241 +1,170 @@
-# Closures
+---
+title: "What an arrow holds"
+description: "An arrow can refer to names declared outside its body. Each outside place it needs is a capture. A plain arrow borrows its captures."
+spec: ["lld/06-closures.md", "OWNERSHIP.md"]
+---
 
-An arrow function can use the variables around it. It is then an object that holds what it uses, and the rules of ownership apply to it.
+## Read from the surrounding function
 
-```ts run example() = 12
-function twice(change: (n: int32) => int32, start: int32): int32 {
-    return change(change(start));
-}
+This arrow uses the local `rate` as well as the input `units`. The arrow together with access to its captured data is a closure.
 
-export function example(): int32 {
-    const step = 5;
-    return twice(n => n + step, 2);
-}
-```
-
-## What it holds
-
-The compiler looks at the places the function uses. If it only changes `p.n`, you can still change `p.m`. An element with a known index can also be a separate place.
-
-- A place that is only read is borrowed for reading.
-- A place that is changed is borrowed for changing.
-
-Nothing is copied.
-
-```ts run example() = 6
-function each(limit: int32, visit: mut<(n: int32) => void>): void {
-    for (let i = 1; i <= limit; i += 1) visit(i);
-}
-
-export function example(): int32 {
-    let sum = 0;
-    let add = (n: int32): void => { sum += n; };
-    each(3, add);
-    return sum;
+```ts {file="rate.ts" call='bill()' gives='60'}
+export function bill(): int32 {
+    let rate = 20;
+    const cost = (units: int32) => units * rate;
+    return cost(3);
 }
 ```
 
-`visit` has the type `mut<…>` because calling it changes something. A parameter of a plain function type accepts only functions that change nothing.
+The borrow begins when the arrow is made. Changing the rate before calling the arrow would conflict with its read.
 
-```ts fails ARROW02
-function each(limit: int32, visit: (n: int32) => void): void {
-    for (let i = 1; i <= limit; i += 1) visit(i);
-}
-
-// ---
-export function example(): int32 {
-    let sum = 0;
-    each(3, (n: int32): void => { sum += n; });
-    return sum;
+```ts {file="conflict.ts" refused="LOAN02"}
+export function bill(): int32 {
+    let rate = 20;
+    const cost = (units: int32) => units * rate;
+    rate = 25;
+    return cost(3);
 }
 ```
 
 ```errors
-each(3, (n: int32): void => { sum += n; });
-        ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
+return cost(3);
+       ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-While `add` is in use, `sum` belongs to it. Other code cannot read or change `sum` until the last call of `add`.
+Call the arrow before the change, or [give the arrow a copy](move-closures.md).
 
-## Taking the variables along
+## Borrow just the field you use
 
-A function that is returned or stored cannot borrow from variables that end. `move(() => …)` gives the variables to the closure.
+A read of one field leaves a different field available for change. An operation that also uses the whole record would borrow the whole record.
 
-```ts run example() = 42
-function counter(start: int32): () => int32 {
-    return move(() => start + 1);
-}
-
-export function example(): int32 {
-    const next = counter(41);
-    return next();
+```ts {file="part.ts" call='bill()' gives='80'}
+export function bill(): int32 {
+    let sale = { units: 3, rate: 20 };
+    const cost = (units: int32) => units * sale.rate;
+    sale.units++;
+    return cost(sale.units);
 }
 ```
 
-With two inputs the signature leaves a choice. The caller cannot tell which input the returned function might borrow.
+## Change a capture
 
-```ts fails ORIGIN01
-export function makeRule(rate: int32, low: int32): (n: int32) => int32 {
-    return move((n: int32): int32 => n * rate + low);
+A function that changes a capture needs exclusive access to that capture and to the function itself. Store it in a local `let`. Once the final call ends the outer function can use the total.
+
+```ts {file="sum.ts" call='sum()' gives='15'}
+export function sum(): int32 {
+    let total = 0;
+    let add = (amount: int32): void => { total += amount; };
+    add(7);
+    add(8);
+    return total;
 }
 ```
 
-```errors
-export function makeRule(rate: int32, low: int32): (n: int32) => int32 {
-                                                   ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from. If it keeps the value, take the input as owned<T>.
-```
+A `const` local cannot provide the access needed by a changing closure. Nor can that closure be returned, placed in a field or given to a read parameter.
 
-Here the function keeps both numbers. Take both by value.
-
-```ts run example() = 17
-function makeRule(rate: owned<int32>, low: owned<int32>): (n: int32) => int32 {
-    return move((n: int32): int32 => n * rate + low);
-}
-
-export function example(): int32 {
-    const rule = makeRule(3, 2);
-    return rule(5);
-}
-```
-
-```ts fails ORIGIN02
-export function counter(start: owned<int32>): () => int32 {
-    return () => start + 1;
+```ts {file="readonly.ts" refused="ARROW02"}
+export function sum(): int32 {
+    let total = 0;
+    const add = (amount: int32): void => { total += amount; };
+    add(7);
+    return total;
 }
 ```
 
 ```errors
-return () => start + 1;
-       ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+const add = (amount: int32): void => { total += amount; };
+            ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
 ```
 
-A captured place of an implicitly copyable type is copied, and you can go on using it. Other places are moved. Moving a field leaves a [hole](partial.md). To keep the value, make a copy first and let the function use the copy.
+## Select which function to call
 
-```ts run example() = 15
-export function example(): int32 {
-    let n: int32 = 1;
-    const before = move(() => n);
-    n = 5;
-    return before() * 10 + n;
-}
-```
+A conditional call checks each choice separately. The fixed price can stay in a `const`. Only the function that changes the running price needs `let`.
 
-```ts fails LOCAL01
-export function example(): uint32 {
-    const rows: int32[] = [1, 2];
-    const count = move(() => rows.count);
-    return rows.count + count();
+```ts {file="choice.ts" call='[quote(false),quote(true)]' gives='[10,11]'}
+export function quote(raise: boolean): int32 {
+    const fixed = () => 10;
+    let rate = 10;
+    let increase = () => { rate++; return rate; };
+    return (raise ? increase : fixed)();
 }
 ```
 
-```errors
-return rows.count + count();
-       ^ LOCAL01 This binding may be uninitialized or already consumed.
-```
+## Pass a changing callback
 
-The closure owns these values and cleans them up when it ends.
+The receiving function needs a `mut` parameter. This lets it invoke the callback without taking ownership of it.
 
-## Returning a function that borrows
-
-If the result depends on a parameter, that is part of the function's type. With one parameter it is filled in.
-
-```ts run example() = 8
-class Pixel {
-    red: int32;
-    constructor(red: int32) { this.red = red; }
+```ts {file="visit.ts" call='sum()' gives='10'}
+function visit(items: int32[], take: mut<(n: int32) => void>): void {
+    for (const item of items) take(item);
 }
 
-function reader(pixel: Pixel): () => int32 {
-    return () => pixel.red;
-}
-
-export function example(): int32 {
-    const pixel = new Pixel(8);
-    const read = reader(pixel);
-    return read();
+export function sum(): int32 {
+    let total = 0;
+    let add = (n: int32): void => { total += n; };
+    visit([3, 7], add);
+    return total;
 }
 ```
 
-`pixel` cannot be changed while `read` is in use. A text is lent in the same way, because the result depends on it. If the function should not depend on it, use `move(() => …)`, which copies the text.
+## Test a captured value inside the body
 
-```ts run example() = "Hello, Mira"
-function greeter(greeting: string): (name: string) => string {
-    return move((name: string): string => `${greeting}, ${name}`);
-}
+A test outside an arrow may have stopped being true by the time a caller invokes it. Even a `const` for the function cannot carry the earlier test into the arrow body.
 
-export function example(): string {
-    const greet = greeter("Hello");
-    return greet("Mira");
-}
-```
-
-If it can depend on several parameters, write `origins<() => int32, a | b>`. See [Origins](origins.md).
-
-## Calling again
-
-A function value can be called any number of times. If it moves a value out of a capture it owns, it has to put a value back on every way out, even after an error. Otherwise the next call would find nothing there.
-
-```ts fails ARROW02
-class Letter {
-    page: int32;
-    constructor(page: int32) { this.page = page; }
-}
-
-function send(letter: owned<Letter>): void {}
-
-export function example(): void {
-    const letter = new Letter(1);
-    const post = move((): void => { send(move(letter)); });
+```ts {file="outside.ts" refused="FIELD04"}
+function discount(coupon: { cents: int32 } | null): int32 {
+    if (coupon === null) return 100;
+    const read = (): int32 => coupon.cents;
+    return 100 - read();
 }
 ```
 
 ```errors
-const post = move((): void => { send(move(letter)); });
-             ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
+const read = (): int32 => coupon.cents;
+                                 ^ FIELD04 "cents" found { cents: int32 } | null There is no member with this name. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
 
-## Storing a function
+Test the value inside the arrow to use the narrower type.
 
-A method can store a function that it is given. The function then lives as long as the object, so it cannot hold a borrow. The caller gives one that owns what it needs, or that needs nothing. The same is true of a value with an interface as its type.
-
-```ts run example() = 5
-class Events {
-    private all: (() => int32)[];
-    constructor() { this.all = []; }
-    on(this: mut<this>, listener: owned<() => int32>): void { this.all.add(move(listener)); }
-    first(): int32 { return this.all[0](); }
+```ts {file="coupon.ts" call='price()' gives='75'}
+function discount(coupon: { cents: int32 } | null): int32 {
+    const read = (): int32 => coupon === null ? 0 : coupon.cents;
+    return 100 - read();
 }
 
-export function example(): int32 {
-    const amount: int32 = 5;
-    let events = new Events();
-    events.on(move((): int32 => amount));    // the function has its own copy of `amount`
-    return events.first();
+export function price(): int32 {
+    return discount({ cents: 25 });
 }
 ```
 
-```ts fails ORIGIN02
-class Events {
-    private all: (() => int32)[];
-    constructor() { this.all = []; }
-    on(this: mut<this>, listener: owned<() => int32>): void { this.all.add(move(listener)); }
+## Count late deliveries
+
+The loop below knows how to visit a shipment. The callback keeps the counts for one report. It borrows the deadline for reading and the two totals for changing, then releases all three when the report no longer needs the callback.
+
+```ts {file="late.ts" call="report()" gives='"2 late, 1 on time"'}
+type Delivery = { route: string, minutes: int32 };
+
+function each(
+    jobs: Delivery[],
+    visit: mut<(job: Delivery) => void>
+): void {
+    for (const job of jobs) visit(job);
 }
 
-// ---
-export function example(amount: int32): void {
-    let events = new Events();
-    events.on(() => amount);
+export function report(): string {
+    const deadline = 30;
+    let late = 0;
+    let prompt = 0;
+    const jobs: Delivery[] = [
+        { route: "Bay", minutes: 33 },
+        { route: "Mill", minutes: 24 },
+        { route: "Park", minutes: 42 }
+    ];
+    let tally = (job: Delivery): void => {
+        if (job.minutes > deadline) late++;
+        else prompt++;
+    };
+    each(jobs, tally);
+    return `${late} late, ${prompt} on time`;
 }
 ```
-
-```errors
-events.on(() => amount);
-          ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
-```
-
-## Restrictions
-
-- There are no closures that can be called only once.
-- `===` does not compare functions.
-- A closure cannot take ownership of a value that must be finished, because it could drop the value. It can borrow the value while its owner keeps it alive.
-- `this` in an arrow function is the `this` around it, as in JavaScript.

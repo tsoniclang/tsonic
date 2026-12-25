@@ -1,89 +1,123 @@
-# Shared and Weak
+---
+title: "Sharing ownership"
+description: "Keep one object alive while several parts of a program need it. Copy a handle to add an owner and move it to pass ownership on."
+spec: ["RESOURCES.md", "lld/09-concurrency.md"]
+---
 
-A value has one owner. If several parts of a program need to keep the same object alive, and none of them is the obvious owner, use `Shared<T>`.
+## Give two owners one value
 
-```ts run example() = 7
-class Font {
-    readonly size: int32;
-    constructor(size: int32) { this.size = size; }
-}
+A `Shared<T>` is a handle that keeps a value of type `T` alive. It takes ownership of its input. The `value` field lends the stored value for reading.
 
-class Label {
-    readonly font: Shared<Font>;
-    constructor(font: owned<Shared<Font>>) { this.font = move(font); }
-}
-
-export function example(): int32 {
-    const font = new Shared<Font>(new Font(7));
-    const title = new Label(copy(font));
-    const text = new Label(move(font));
-    return title.font.value.size;
-}
-```
-
-- `new Shared<T>(value)` takes the value.
-- `copy(shared)` makes another owner of the same object. The object is not copied.
-- `shared.value` is the object, for reading.
-
-The object is cleaned up when the last owner ends. A copy of a handle is always written with `copy`, so you can see where the owners are.
-
-## Shared means read only
-
-Through a `Shared`, the object cannot be changed. Otherwise a change could surprise the other owners.
-
-```ts fails ACCESS01
-class Font {
+```ts {file="style.ts" call="headings()" gives='"News 18, Weather 18"'}
+class Style {
     size: int32;
     constructor(size: int32) { this.size = size; }
 }
 
-function enlarge(font: mut<Font>): void { font.size += 1; }
+export function headings(): string {
+    const news = new Shared<Style>(new Style(18));
+    const weather = copy(news);
+    return `News ${news.value.size}, Weather ${weather.value.size}`;
+}
+```
 
-// ---
-export function example(): void {
-    let font = new Shared<Font>(new Font(7));
-    enlarge(font.value);
+`copy(news)` makes a second handle for the same style. It leaves the first handle in place. Each handle is an owner. The value gets [cleaned up](../errors/cleanup.md) once when the last owner goes away.
+
+## Give someone your handle
+
+Use [`move`](../ownership/ownership.md) to hand over a handle you no longer need. A function taking a `Shared` for reading only borrows the handle. An `owned` input can keep it.
+
+```ts {file="banner.ts" call="banner()" gives='"Summer offers"'}
+class Banner {
+    words: Shared<string>;
+    constructor(words: owned<Shared<string>>) {
+        this.words = move(words);
+    }
+}
+
+export function banner(): string {
+    const title = new Shared<string>("Summer offers");
+    const top = new Banner(move(title));
+    return top.words.value;
+}
+```
+
+The data must stand on its own. A borrow from the caller could expire while other owners still exist. A value that [must be finished](../errors/finish.md) would require a decision that the last handle cannot make for you.
+
+## Keep the shared value read-only
+
+Even a variable declared with `let` gives read access through `value`. The following helper needs permission to change the style. It cannot receive that permission through the handle.
+
+```ts {file="style.ts" refused="ACCESS01"}
+class Style {
+    size: int32;
+    constructor(size: int32) { this.size = size; }
+}
+
+function enlarge(style: mut<Style>): void { style.size += 2; }
+
+export function edit(): void {
+    let text = new Shared<Style>(new Style(18));
+    enlarge(text.value);
 }
 ```
 
 ```errors
-enlarge(font.value);
+enlarge(text.value);
         ^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
-If the owners have to change something, put it into an [`Atomic` or a `Mutex`](locks.md). Often it is simpler to have one owner and to pass `mut<T>` to those who change it.
+Change an ordinary value before sharing it. If the owners need continuing access to a changing value, use an [atomic cell](atomic.md) or a [mutex](locks.md).
 
-## Weak
-
-A `Weak<T>` refers to an object without keeping it alive.
-
-```ts run [example(false), example(true)] = [7, -1]
-function read(source: Weak<Atomic<int32>>): int32 {
-    const live = source.upgrade();
-    if (live === null) return -1;
-    return live.value.load();
+```ts {file="style.ts" call="size()" gives="20"}
+class Style {
+    size: int32;
+    constructor(size: int32) { this.size = size; }
 }
 
-function release(owner: owned<Shared<Atomic<int32>>>): void {}
-
-export function example(finished: boolean): int32 {
-    const owner = new Shared<Atomic<int32>>(new Atomic<int32>(7));
-    const watcher = owner.weak();
-    if (finished) release(move(owner));
-    return read(watcher);     // 7, or -1 after the last owner is gone
+export function size(): int32 {
+    let text = new Style(18);
+    text.size += 2;
+    const heading = new Shared<Style>(move(text));
+    return heading.value.size;
 }
 ```
 
-`shared.weak()` makes one. `weak.upgrade()` gives a `Shared<T>` if the object still exists, and `null` if not. While you hold the result, the object stays.
+## Give two counters one stock of tickets
 
-## Cycles
+Here each counter owns a handle to the same mutex. `copy` makes the extra handle. No ticket count is copied. Each sale checks the count and changes it under one lock.
 
-Two objects that own each other through `Shared` are never cleaned up. There is no collector that finds them. Let one direction be `Weak`: a parent owns its children, and a child has a `Weak` to its parent.
+```ts {file="tickets.ts" call="left()" gives="2"}
+type Stock = Shared<Mutex<int32>>;
 
-For trees and graphs there is a simpler way. Keep all nodes in one list and let them refer to each other by position. The list owns everything, and positions are plain numbers.
+class Counter {
+    stock: Stock;
 
-## Restrictions
+    constructor(stock: owned<Stock>) {
+        this.stock = move(stock);
+    }
 
-- The value must be able to stand alone. A [view](../ownership/views.md) and a value that [must be finished](../failure/finish.md) cannot be shared.
-- The value cannot be taken out again.
-- `Shared<Cat>` is not a `Shared<Animal>`. Make a `Shared<Animal>` from the start.
+    sell(count: int32): boolean {
+        using current = this.stock.value.lock();
+        if (count <= 0 || count > current.value) return false;
+        current.value -= count;
+        return true;
+    }
+
+    remaining(): int32 {
+        using current = this.stock.value.lock();
+        return current.value;
+    }
+}
+
+export function left(): int32 {
+    const stock = new Shared<Mutex<int32>>(new Mutex<int32>(12));
+    const window = new Counter(copy(stock));
+    const phone = new Counter(move(stock));
+    window.sell(7);
+    phone.sell(3);
+    return window.remaining();
+}
+```
+
+The window sees the sale made by phone. For a display that should stop when both counters close, use a [weak handle](weak.md).

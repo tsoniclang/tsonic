@@ -1,0 +1,178 @@
+---
+title: "Modules of the libraries"
+description: "Find a module by the job it does. These tables link to the names, arguments and return types in each package."
+spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-async.md"]
+---
+
+## Choose a Node module
+
+[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for the `node:` modules. The package follows Node's behavior. It gives the operations Tsonic types.
+
+| Module | Use |
+| --- | --- |
+| [`node:assert`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeassert) | Check values and failures |
+| [`node:assert/strict`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeassertstrict) | Check values with strict comparisons |
+| [`node:buffer`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodebuffer) | Convert binary data and text |
+| [`node:child_process`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodechild_process) | Run another program |
+| [`node:console`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeconsole) | Write messages and time operations |
+| [`node:crypto`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodecrypto) | Hash, sign or encrypt data |
+| [`node:dgram`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodedgram) | Send and receive UDP packets |
+| [`node:dns`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodedns) | Look up addresses and DNS records |
+| [`node:dns/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodednspromises) | Wait for DNS queries |
+| [`node:events`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeevents) | Send events to listeners |
+| [`node:fs`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodefs) | Work with files and folders |
+| [`node:fs/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodefspromises) | Wait for file operations |
+| [`node:http`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodehttp) | Serve or request web pages |
+| [`node:http2`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodehttp2) | Exchange HTTP/2 requests |
+| [`node:https`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodehttps) | Use HTTP over TLS |
+| [`node:net`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodenet) | Connect TCP or local sockets |
+| [`node:os`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeos) | Read system information |
+| [`node:path`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodepath) | Assemble and split file paths |
+| [`node:path/posix`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodepathposix) | Use POSIX file names |
+| [`node:path/win32`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodepathwin32) | Use Windows file names |
+| [`node:perf_hooks`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeperf_hooks) | Measure elapsed work |
+| [`node:process`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeprocess) | Read arguments, environment and streams |
+| [`node:querystring`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodequerystring) | Read and write query parameters |
+| [`node:readline`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodereadline) | Read input one line at a time |
+| [`node:readline/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodereadlinepromises) | Wait for a line of input |
+| [`node:stream`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestream) | Process a flow of data |
+| [`node:stream/consumers`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestreamconsumers) | Collect a stream as bytes or text |
+| [`node:stream/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestreampromises) | Wait for a stream or pipeline |
+| [`node:string_decoder`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestring_decoder) | Decode text across byte boundaries |
+| [`node:timers`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodetimers) | Schedule callbacks |
+| [`node:timers/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodetimerspromises) | Wait for a delay |
+| [`node:tls`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodetls) | Open encrypted connections |
+| [`node:tty`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodetty) | Work with a terminal |
+| [`node:url`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeurl) | Parse URLs and convert file paths |
+| [`node:util`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeutil) | Format values and inspect objects |
+| [`node:worker_threads`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeworker_threads) | Run Node workers and exchange messages |
+| [`node:zlib`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodezlib) | Compress and decompress bytes |
+
+## Choose a JavaScript module
+
+Install `@tsonic/globals-js@0.1.0` for the `js:` modules. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
+
+| Module | Use |
+| --- | --- |
+| [`js:abort`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#abortts) | Signal cancellation |
+| [`js:base64`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#base64ts) | Convert binary strings to and from Base64 |
+| [`js:clone`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#clonets) | Copy structured data |
+| [`js:console`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#consolets) | Print, count and group messages |
+| [`js:crypto`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/web.md#cryptots) | Work with web cryptography |
+| [`js:date`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#datets) | Read and format dates |
+| [`js:events`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#eventsts) | Send events to an event target |
+| [`js:fetch`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/web.md#fetchts) | Send requests and read replies |
+| [`js:globals`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md) | Import common JavaScript names together |
+| [`js:intl`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/intl.md#intlts) | Format and compare values for a locale |
+| [`js:math`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#mathts) | Calculate, round and compare numbers |
+| [`js:number`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#numberts) | Read and check numbers |
+| [`js:performance`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#performancets) | Mark and measure times |
+| [`js:streams`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/web.md#streamsts) | Read, write and transform web streams |
+| [`js:text`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#textts) | Encode and decode strings |
+| [`js:timers`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#timersts) | Schedule callbacks |
+| [`js:uri`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#urits) | Encode and decode URI text |
+| [`js:url`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#urlts) | Parse and edit web addresses |
+| [`js:websocket`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#websocketts) | Exchange messages over a WebSocket |
+
+## Call a function to read a property
+
+Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. Where a missing variable in Node gives `undefined`, the Tsonic library returns `null`.
+
+```ts {file="link.ts" prints="https://example.org/shop\n"}
+import { env, environment, stdout } from "node:process";
+import { URL } from "js:globals";
+
+export function main(): void {
+    environment().unset("SHOP");
+    const path = env("SHOP") ?? "/shop";
+    const url = new URL(path, "https://example.org");
+    stdout().write(url.href() + "\n");
+}
+```
+
+## Set options on a class
+
+Create the options object, then change the fields you need. The following program removes only its own new folder. A call that gives a promise in Node gives a [task](../concurrency/async.md) here.
+
+```ts {file="folder.ts" prints="Removed\n"}
+import { RmOptions } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { stdout } from "node:process";
+
+export async function main(): Task<void> {
+    const folder = await mkdtemp("job-");
+    let options = new RmOptions();
+    options.recursive = true;
+    await rm(folder, options);
+    stdout().write("Removed\n");
+}
+```
+
+## Check the import name
+
+A [missing module](../modules/packages.md) gives `LINK07`. A module that exists can still lack a requested name. The compiler reports that at the import. For example, the operation below belongs to `node:os`.
+
+```ts {file="computer.ts" refused="LINK03"}
+import { availableParallelism } from "node:path";
+
+export function workers(): boolean {
+    return availableParallelism() > 1;
+}
+```
+
+```errors
+import { availableParallelism } from "node:path";
+         ^ LINK03 "availableParallelism" The selected module does not export this name.
+```
+
+Calling `availableParallelism` from `node:os` suggests how many tasks could run in parallel. Consider that number and the work available when choosing a worker count.
+
+```ts {file="computer.ts" call="hasWorker()" gives="true"}
+import { availableParallelism } from "node:os";
+
+export function hasWorker(): boolean {
+    return availableParallelism() >= 1;
+}
+```
+
+## Compare two file contents
+
+A hash represents data by a fixed-size string. Two different hashes tell you the contents differ. This example spots an extra line break.
+
+```ts {file="changed.ts" call="changed()" gives="true"}
+import { hash } from "node:crypto";
+
+export function changed(): boolean {
+    return hash("sha256", "Order 17") !== hash("sha256", "Order 17\n");
+}
+```
+
+## Compress a group of bytes
+
+`gzipSync` and `gunzipSync` give lists of bytes. The decoded list has the original contents, even when the input includes zero bytes.
+
+```ts {file="pack.ts" call="lastByte()" gives="255"}
+import { gzipSync, gunzipSync } from "node:zlib";
+
+export function lastByte(): uint8 {
+    const bytes: uint8[] = [1, 0, 255];
+    const packed = gzipSync(bytes);
+    const restored = gunzipSync(packed);
+    return restored[2];
+}
+```
+
+## Run a second program
+
+`execFile` takes the executable and a list of arguments. Here a child Node process adds two amounts and writes the result. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
+
+```ts {file="child.ts" prints="250\n"}
+import { execFile } from "node:child_process";
+import { execPath, stdout } from "node:process";
+
+export async function main(): Task<void> {
+    const child = await execFile(execPath(), ["-p", "150 + 100"]);
+    if ((child.exitCode ?? -1) !== 0) throw new Error(child.stderr);
+    stdout().write(child.stdout);
+}
+```
