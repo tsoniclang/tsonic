@@ -7,6 +7,25 @@
           "name": "c01-apply-actual-unary-constructor",
           "source": "type Answer=Twice<Box,int32>;type Named=Twice<WithText,int32>;type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "cen-c01-apply-unary-constructor-twice-observable",
+          "library": true,
+          "source": [
+            "type Twice<F extends typefn<1>, T> = F<F<T>>;",
+            "class Box<T>{tag:int32;constructor(tag:int32){this.tag=tag;}}",
+            "class Pair<A,B>{tag:int32;constructor(tag:int32){this.tag=tag;}}",
+            "type WithText<T> = Pair<string,T>;",
+            "type Answer = Twice<Box,int32>;",
+            "type Named = Twice<WithText,int32>;",
+            "export function run(n:int32):int32{",
+            "    let ans:Answer = new Box<Box<int32>>(n);",
+            "    let pair:Named = new Pair<string,Pair<string,int32>>(n + 1);",
+            "    return ans.tag * 10 + pair.tag;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [7], "gives": 78}]
         }
       ]
     },
@@ -17,6 +36,29 @@
           "name": "partial-aliases-keep-identity-rebuild",
           "source": "type Lift<H extends typefn<1>,T>=Twice<H,T>;type Twice<F extends typefn<1>, T> = F<F<T>>;type Link<T>=(slot:mut<T>)=>T;type Identity<T>=T;type Id<T> = T;type A=Lift<Link,uint32>;type B=Lift<Id,boolean>;type C=Lift<Identity,boolean>;type Ignore<U>=string; type D=Lift<Ignore,boolean>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "a-nested-callable-replaces-its-mutable-input",
+          "library": true,
+          "source": [
+            "type Lift<H extends typefn<1>, T> = Twice<H, T>;",
+            "type Twice<F extends typefn<1>, T> = F<F<T>>;",
+            "type Link<T> = (slot: mut<T>) => T;",
+            "type Nested = Lift<Link, uint32>;",
+            "function add(slot: mut<uint32>): uint32 { slot += 1; return slot; }",
+            "function double(slot: mut<uint32>): uint32 { slot *= 2; return slot; }",
+            "function swap(slot: mut<Link<uint32>>): Link<uint32> { slot = double; return add; }",
+            "export function run(): uint32 {",
+            "    const replace: Nested = swap;",
+            "    let f: Link<uint32> = add;",
+            "    let n: uint32 = 3;",
+            "    const g = replace(f);",
+            "    const a = f(n);",
+            "    return a * 10 + g(n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 67}]
         }
       ]
     },
@@ -133,6 +175,24 @@
           "name": "constructor-arity-explicit-positive-core-19",
           "source": "type Twice<F extends typefn<0x1>, T> = F<F<T>>;type Id<T> = T;type Ok=Twice<Id,boolean>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "constructor-arity-explicit-positive-hex-observable",
+          "library": true,
+          "source": [
+            "type Twice<F extends typefn<0x1>, T> = F<F<T>>;",
+            "type Id<T> = T;",
+            "type Ok = Twice<Id, boolean>;",
+            "type Ok2 = Twice<Id, int32>;",
+            "export function run(flag: boolean, n: int32): int32 {",
+            "    let b: Ok = flag;",
+            "    let x: Ok2 = n;",
+            "    if (b) return x + 10;",
+            "    return x + 20;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true, 3], "gives": 13}, {"call": "run", "with": [false, 3], "gives": 23}]
         }
       ]
     },
@@ -158,6 +218,38 @@
           "name": "method-requirements-distinguish-constructor-arities-4",
           "source": "class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Apply<F extends typefn<2>,T,U>=F<U,T>;type Out=Apply<Pair,int32,boolean>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "method-requirements-arity-binder-output",
+          "library": true,
+          "source": [
+            "interface Mapper {",
+            "  map<F extends typefn<1>, T>(v: F<T>): int32;",
+            "}",
+            "class Box<T> {",
+            "  constructor() {}",
+            "}",
+            "class A implements Mapper {",
+            "  base: int32;",
+            "  constructor(base: int32) { this.base = base; }",
+            "  map<G extends typefn<1>, U>(x: G<U>): int32 {",
+            "    if (is<Box<U>>(x)) { return this.base; }",
+            "    return this.base + 100;",
+            "  }",
+            "}",
+            "function invoke<M extends Mapper, T>(m: M, x: Box<T>): int32 { return m.map<Box, T>(x); }",
+            "export function run(n: int32): int32 {",
+            "  let a = new A(n);",
+            "  if (n > 0) {",
+            "    let v = new Box<int32>();",
+            "    return invoke(a, v) + 10;",
+            "  }",
+            "  let w = new Box<boolean>();",
+            "  return invoke(a, w) + 20;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 13}, {"call": "run", "with": [-2], "gives": 18}]
         }
       ]
     },
@@ -252,6 +344,7 @@
     },
     {
       "rule": "kind, projection and normalization work share the original stopping account",
+      "noRuntime": "The account shared by kind checking, projection and normalization exists only during compilation.",
       "cases": [
         {
           "name": "kind-projection-normalization-work-share",
@@ -282,6 +375,7 @@
     },
     {
       "rule": "concrete storage work discovered after construction must close even at a limit",
+      "noRuntime": "The checker must finish the storage work or stop without publishing the instance.",
       "cases": [
         {
           "name": "concrete-storage-work-discovered-after",

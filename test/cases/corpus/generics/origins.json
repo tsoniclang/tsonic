@@ -18,6 +18,27 @@
             "        }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "specialize-the-method-operator-and-function",
+          "library": true,
+          "source": [
+            "class Box<T extends ImplicitlyCopyable> {",
+            "    value: T;",
+            "    constructor(value: T) { this.value = value; }",
+            "    run<U>(x: U, op: (arg: U) => U): origins<U, x> { return op(x); }",
+            "    static [operators.add]<A extends ImplicitlyCopyable>(b: Box<A>, op: (arg: A) => A): A { return op(b.value); }",
+            "}",
+            "function next(x: int8): int8 { return x + 1; }",
+            "export function run(): int32 {",
+            "    const box = new Box<int8>(4);",
+            "    const m = box.run(int8(2), next);",
+            "    const a = box + next;",
+            "    return 100 * int32(m) + 10 * int32(a) + int32(next(7));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 358}]
         }
       ]
     },
@@ -33,6 +54,16 @@
           "name": "two-eligible-roots-require-named-2",
           "source": "function choose<T>(x:T,y:T):origins<T,x>{while(true){}}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "return-the-explicit-provider",
+          "library": true,
+          "source": [
+            "function choose<T extends Copyable>(x: T, y: T): origins<T, x> { return copy(x); }",
+            "export function run(a: int32, b: int32): int32 { return choose(a, b); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3, 5], "gives": 3}, {"call": "run", "with": [9, 2], "gives": 9}]
         }
       ]
     },
@@ -48,6 +79,27 @@
           "name": "two-union-arms-keep-distinct-2",
           "source": "function accept<T>(fn:((x:T,y:T)=>borrow<T,y>)|((x:T,y:T)=>borrow<T,x>)):void{}function first(x:int8,y:int8):borrow<int8,x>{return x;}function run():void{accept(first);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "call-both-providers-in-either-order",
+          "library": true,
+          "source": [
+            "type Left<T> = (x: T, y: T) => borrow<T, x>;",
+            "type Right<T> = (x: T, y: T) => borrow<T, y>;",
+            "function a<T extends ImplicitlyCopyable>(fn: Left<T> | Right<T>, x: T, y: T): T {",
+            "    if (is<Left<T>>(fn)) return fn(x, y);",
+            "    return fn(x, y);",
+            "}",
+            "function b<T extends ImplicitlyCopyable>(fn: Right<T> | Left<T>, x: T, y: T): T {",
+            "    if (is<Right<T>>(fn)) return fn(x, y);",
+            "    return fn(x, y);",
+            "}",
+            "function first(x: int32, y: int32): borrow<int32, x> { return x; }",
+            "function last(x: int32, y: int32): borrow<int32, y> { return y; }",
+            "export function run(): int32 { return 10 * a(first, 3, 7) + b(last, 3, 7); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 37}]
         }
       ]
     },

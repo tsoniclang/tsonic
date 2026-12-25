@@ -69,6 +69,7 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "generics/cleanup-methods:release-only-a-completed-initializer",
         "failure/failed-releases:replace-and-release-the-function-supplied-by-the-caller",
         "failure/failed-releases:close-the-captured-owner-before-the-lent-value",
         "ownership/reinstall:self-move-and-replacement-release-in-order",
@@ -145,6 +146,7 @@ const left = [
         "concurrency/suspension:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "generics/endless-types:finite-recursive-type-fixed-argument-observable",
         "unions/copy-on-membership",
         "concurrency/weak-after-release",
         "closures/callback-storage-substitutions:pass-a-shared-owner-through-both-callbacks",

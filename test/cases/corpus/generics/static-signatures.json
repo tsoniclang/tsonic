@@ -42,6 +42,22 @@
           "name": "module-value-hides-alias-only-2",
           "source": "type size=Dim<size>;const size:uint32=4;class Dim<T>{}export function main(): void {}",
           "refused": [{ "code": "BIND03", "at": "size", "start": 14, "end": 18, "related": [{ "at": "size", "start": 5, "end": 9 }] }]
+        },
+        {
+          "name": "use-the-same-spelling-for-a-type-and-a-count",
+          "library": true,
+          "source": [
+            "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable { count(): uint32 { return N; } }",
+            "type size = Dim<size>;",
+            "const size: uint32 = 4;",
+            "export function run(): uint32 {",
+            "    const d: size = new Dim<size>();",
+            "    const four: Dim<4> = d;",
+            "    return four.count();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     },
@@ -97,6 +113,25 @@
           "refused": [
             { "code": "BODY02", "at": "this.dim", "start": 177, "end": 185, "related": [{ "at": "Dim<4>", "start": 163, "end": 169 }] }
           ]
+        },
+        {
+          "name": "observe-the-count-after-storing-and-reading-the-field",
+          "library": true,
+          "source": [
+            "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable { count(): uint32 { return N; } }",
+            "const size: uint32 = 4;",
+            "class Field {",
+            "    dim: Dim<size>;",
+            "    constructor(dim: Dim<size>) { this.dim = dim; }",
+            "    read(): Dim<4> { return this.dim; }",
+            "}",
+            "export function run(): uint32 {",
+            "    const field = new Field(new Dim<size>());",
+            "    return field.read().count();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     },
@@ -137,6 +172,20 @@
           "refused": [
             { "code": "BOUND01", "at": "new Four()", "start": 202, "end": 212, "related": [{ "at": "Sized", "start": 137, "end": 142 }] }
           ]
+        },
+        {
+          "name": "compare-the-named-claim-and-the-literal",
+          "library": true,
+          "source": [
+            "const extent: uint32 = 4;",
+            "interface Sized<N extends comptime<uint32>> { size(): uint32; }",
+            "class Four implements Sized<extent> { size(): uint32 { return extent; } }",
+            "class Other implements Sized<4> { size(): uint32 { return 2 + 2; } }",
+            "function read<T extends Sized<4>>(item: T): uint32 { return item.size(); }",
+            "export function run(): uint32 { return 10 * read(new Four()) + read(new Other()); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 44}]
         }
       ]
     },

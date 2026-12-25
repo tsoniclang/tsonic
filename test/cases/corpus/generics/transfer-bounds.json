@@ -84,6 +84,17 @@
           "name": "strongest-resolved-transfer-constraint-wins-7",
           "source": "type Narrow<T extends Copyable>=T;type Apply<F extends typefn<1>>=F<boolean>;type Bad=Apply<Narrow>;export function main(): void {}",
           "refused": [{ "code": "KIND02", "at": "Narrow", "start": 92, "end": 98, "related": [{ "at": "T extends Copyable", "start": 12, "end": 30 }] }]
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-observable",
+          "library": true,
+          "source": [
+            "function first<T extends ImplicitlyCopyable & Copyable & Movable>(item: T): T { return item; }",
+            "function second<T extends Movable & Copyable & ImplicitlyCopyable>(item: T): T { return item; }",
+            "export function run(n: int32): int32 { return first(n) * 10 + second(n + 1); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [7], "gives": 78}]
         }
       ]
     },
@@ -309,6 +320,30 @@
           "refused": [
             { "code": "BOUND01", "at": "T", "start": 20, "end": 21, "related": [{ "at": "T extends Copyable", "start": 138, "end": 156 }] }
           ]
+        },
+        {
+          "name": "check-all-applications-explicit-discarded-permutations-observable",
+          "library": true,
+          "source": [
+            "class Pixel implements ImplicitlyCopyable { v: int32; constructor(v: int32) { this.v = v; } }",
+            "class Image implements Copyable { v: int32; constructor(v: int32) { this.v = v; } }",
+            "",
+            "class Box<T extends Copyable> implements Copyable {",
+            "    field: T;",
+            "    constructor(value: T) { this.field = copy(value); }",
+            "}",
+            "type Token<T extends ImplicitlyCopyable> = boolean;",
+            "type Good = Token<Pixel | int64>;",
+            "type Good2 = Box<Image>;",
+            "type Forward<T extends ImplicitlyCopyable> = Box<T>;",
+            "function make(img: Image): int32 { const p: Forward<Pixel> = new Box<Pixel>(new Pixel(img.v + 3)); return p.field.v; }",
+            "export function run(n: int32): int32 {",
+            "    let b: Good2 = new Box<Image>(new Image(n));",
+            "    const use: Good = true; return use ? make(new Image(n)) + b.field.v : 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 11}, {"call": "run", "with": [7], "gives": 17}]
         }
       ]
     },
@@ -383,11 +418,24 @@
           "name": "generic-requirements-cannot-gain-new-5",
           "source": "interface Reader{use<T extends Copyable>(value:T):origins<T,value>;}class Read implements Reader{use<U extends ImplicitlyCopyable>(value:U):origins<U,value>{return copy(value);}}export function main(): void {}",
           "refused": [{ "code": "IMPL02", "at": "use", "start": 97, "end": 100, "related": [{ "at": "use", "start": 17, "end": 20 }] }]
+        },
+        {
+          "name": "copy-through-the-declared-bound",
+          "library": true,
+          "source": [
+            "interface Reader { use<T extends Copyable>(value: T): T; }",
+            "class Read implements Reader { use<U extends Copyable>(value: U): U { return copy(value); } }",
+            "function apply<X extends Reader>(r: X, n: int32): int32 { return r.use(n); }",
+            "export function run(n: int32): int32 { return apply(new Read(), n); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 3}, {"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
     {
       "rule": "no cut through constrained applications can publish a partially validated owner",
+      "noRuntime": "Only the checker reports exhaustion during validation of the constrained owner.",
       "cases": [
         {
           "name": "no-cut-through-constrained-applications",

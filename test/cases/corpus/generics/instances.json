@@ -67,6 +67,37 @@
           "name": "equal-callable-signatures-do-not",
           "source": "class R<T>{first():void{this.second();}second():void{this.first();}}function start(a:R<boolean>,b:R<int32>):void{b.first();a.first();b.first();}type Domain=R<int32>|R<boolean>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "distinct-generic-callable-keys-recursion-observable",
+          "library": true,
+          "source": [
+            "class R<T> {",
+            "    constructor() {}",
+            "    first(n: int32): int32 {",
+            "        if (n <= 0) return is<R<int32>>(this) ? 10 : 11;",
+            "        return this.second(n - 1);",
+            "    }",
+            "    second(n: int32): int32 {",
+            "        if (n <= 0) return is<R<int32>>(this) ? 20 : 21;",
+            "        return this.first(n - 1);",
+            "    }",
+            "}",
+            "function start(a: R<boolean>, b: R<int32>, bn: int32, an: int32): int32 {",
+            "    let x = b.first(bn);",
+            "    let y = a.first(an);",
+            "    let z = b.first(1);",
+            "    return x * 10000 + y * 100 + z;",
+            "}",
+            "",
+            "export function run(bn: int32, an: int32): int32 {",
+            "    let a: R<boolean> = new R<boolean>();",
+            "    let b: R<int32> = new R<int32>();",
+            "    return start(a, b, bn, an);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1, 2], "gives": 201120}, {"call": "run", "with": [2, 1], "gives": 102120}]
         }
       ]
     },
@@ -77,11 +108,29 @@
           "name": "static-call-not-demand-on",
           "source": "class Q<T>{static show():int32{return 1;}}class V<U>{f(x:U):int32{return (Q).show();}}function run(v:V<boolean>):void{v.f(true);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "static-call-no-generic-receiver-demand-observable",
+          "library": true,
+          "source": [
+            "class Q<T> { static show(n: int32): int32 { return n + 7; } }",
+            "class V<U> {",
+            "    constructor() {}",
+            "    f(x: U, n: int32): int32 { return (Q).show(n); }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let v: V<boolean> = new V<boolean>();",
+            "    return v.f(true, n);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 10}, {"call": "run", "with": [9], "gives": 16}]
         }
       ]
     },
     {
       "rule": "instance and work ceilings deny the first unpaid concrete request, never an existing recursive reference",
+      "noRuntime": "Only instance construction counts the first request for a concrete body and its recursive references.",
       "cases": [
         {
           "name": "instance-work-ceilings-deny-first-1",

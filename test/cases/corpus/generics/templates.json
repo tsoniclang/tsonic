@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "an uncalled generic function has a checked body, symbolic slots and no concrete entry",
+      "noRuntime": "Checking the open body without creating an instance requires leaving the generic function uncalled.",
       "cases": [
         {
           "name": "uncalled-generic-function-has-checked",
@@ -45,6 +46,28 @@
             { "code": "BIND01", "at": "f", "start": 80, "end": 81, "related": [{ "at": "f", "start": 9, "end": 10 }] },
             { "code": "BODY01", "at": "}", "start": 91, "end": 92, "related": [{ "at": "R", "start": 88, "end": 89 }] }
           ]
+        },
+        {
+          "name": "generic-overload-domains-positions-aliases-run",
+          "library": true,
+          "source": [
+            "type Both<A,B> = (left:A) => (right:B) => A | B;",
+            "function f<T,U>(callback: Both<T,U>, flag: boolean): int32 { if (flag) { return 1; } return 2; }",
+            "function f<T,U>(callback: Both<U,T>, flag: boolean): int32 { if (flag) { return 3; } return 4; }",
+            "function f<T,U,V>(callback: Both<T,U>, flag: boolean): int32 { if (flag) { return 5; } return 6; }",
+            "function innerForString(right: string): boolean | string { return right; }",
+            "function innerForBool(right: boolean): boolean | string { return right; }",
+            "function leftBool(left: boolean): (right: string) => boolean | string { return innerForString; }",
+            "function leftString(left: string): (right: boolean) => boolean | string { return innerForBool; }",
+            "export function run(flag: boolean): int32 {",
+            "  const first: int32 = f<boolean, string>(leftBool, flag);",
+            "  const second: int32 = f<boolean, string>(leftString, flag);",
+            "  const third: int32 = f<boolean, string, int32>(leftBool, flag);",
+            "  return first * 100 + second * 10 + third;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 135}, {"call": "run", "with": [false], "gives": 246}]
         }
       ]
     },
@@ -101,6 +124,22 @@
           "source": "function f<T>(item:T):void {}function f<U>(item:(x:U)=>U):void {}export function main(): void {}",
           "cuts": ["work"],
           "accepted": true
+        },
+        {
+          "name": "generic-overloads-different-inputs-run",
+          "library": true,
+          "source": [
+            "function f<T>(item: T, flag: boolean): int32 { if (flag) { return 1; } return 2; }",
+            "function f<U>(item: (x: U) => U, flag: boolean): int32 { if (flag) { return 3; } return 4; }",
+            "function inc(x: boolean): boolean { if (x) { return false; } return true; }",
+            "export function run(flag: boolean): int32 {",
+            "  const direct: int32 = f<boolean>(flag, flag);",
+            "  const callback: int32 = f<boolean>(inc, flag);",
+            "  return direct * 10 + callback;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 13}, {"call": "run", "with": [false], "gives": 24}]
         }
       ]
     },

@@ -72,6 +72,36 @@
           "name": "original-pattern-changes-next-read-2",
           "source": "class Pair<A,B>{} function f<T>(x:Pair<T,boolean>):void{if(is<Pair<_,boolean>>(x))return;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "original-pattern-next-read-output",
+          "library": true,
+          "source": [
+            "class Pair<A,B> { constructor() {} }",
+            "function label(value: Pair<int32,string>|Pair<int32,boolean>|Pair<int64,boolean>): int32 {",
+            "  if (is<Pair<int32,string>>(value)) { return 1; }",
+            "  if (is<Pair<int32,_>>(value)) { return 2; }",
+            "  return 3;",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  if (n > 1) {",
+            "    let v = new Pair<int32,boolean>();",
+            "    return label(v) * 10 + n;",
+            "  }",
+            "  if (n > 0) {",
+            "    let v = new Pair<int32,string>();",
+            "    return label(v) * 10 + n;",
+            "  }",
+            "  let v = new Pair<int64,boolean>();",
+            "  return label(v) * 10 + n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [1], "gives": 11},
+            {"call": "run", "with": [2], "gives": 22},
+            {"call": "run", "with": [-5], "gives": 25}
+          ]
         }
       ]
     },
@@ -108,6 +138,30 @@
           "name": "recognition-follows-resolved-operation-through-5",
           "source": "class Pair<A,B>{} type Bad=Pair<_,string>;export function main(): void {}",
           "refused": [{ "code": "BIND02", "at": "_", "start": 32, "end": 33 }]
+        },
+        {
+          "name": "recognition-resolved-operation-shadow-output",
+          "library": true,
+          "source": [
+            "class Pair<A,B> { constructor() {} }",
+            "type _ = string;",
+            "function check(value: Pair<string,string>|Pair<boolean,string>): boolean {",
+            "  return (is)<Pair<_,_>>(value);",
+            "}",
+            "function ordinary(value: _): string { return value; }",
+            "export function run(flag: boolean): int32 {",
+            "  if (flag) {",
+            "    let v = new Pair<string,string>();",
+            "    if (check(v) && ordinary(\"yes\") === \"yes\") { return 7; }",
+            "    return 6;",
+            "  }",
+            "  let w = new Pair<boolean,string>();",
+            "  if (check(w)) { return 8; }",
+            "  return 9;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 8}]
         }
       ]
     },
@@ -163,6 +217,30 @@
           "name": "wildcard-occupies-one-argument-resolved-10",
           "source": "class Pair<A,B>{} function bad():void{is<Pair<_>>(true);}export function main(): void {}",
           "refused": [{ "code": "SIG03", "at": "Pair<_>", "start": 41, "end": 48, "related": [{ "at": "Pair", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "wildcard-nominal-typefn-application-output",
+          "library": true,
+          "source": [
+            "class Map<F extends typefn<1>> { constructor() {} }",
+            "class Wrap<T> { constructor() {} }",
+            "class Other<T> { constructor() {} }",
+            "function label(value: Map<Wrap>|Other<int32>): boolean {",
+            "  return is<Map<_>>(value);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  if (n > 0) {",
+            "    let m = new Map<Wrap>();",
+            "    if (label(m)) { return n + 1; }",
+            "    return n + 2;",
+            "  }",
+            "  let o = new Other<int32>();",
+            "  if (label(o)) { return n + 3; }",
+            "  return n + 4;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 6}, {"call": "run", "with": [-2], "gives": 2}]
         }
       ]
     },
@@ -173,11 +251,70 @@
           "name": "shared-nested-patterns-traverse-unique",
           "source": "class Pair<A,B>{} type Chain0<T>=Pair<T,T>;type Chain1<T>=Pair<Chain0<T>,Chain0<T>>;type Chain2<T>=Pair<Chain1<T>,Chain1<T>>;type Chain3<T>=Pair<Chain2<T>,Chain2<T>>;type Chain4<T>=Pair<Chain3<T>,Chain3<T>>;type Chain5<T>=Pair<Chain4<T>,Chain4<T>>;type Chain6<T>=Pair<Chain5<T>,Chain5<T>>;type Chain7<T>=Pair<Chain6<T>,Chain6<T>>;type Chain8<T>=Pair<Chain7<T>,Chain7<T>>;type Chain9<T>=Pair<Chain8<T>,Chain8<T>>;type Chain10<T>=Pair<Chain9<T>,Chain9<T>>;type Chain11<T>=Pair<Chain10<T>,Chain10<T>>;type Chain12<T>=Pair<Chain11<T>,Chain11<T>>;type Chain13<T>=Pair<Chain12<T>,Chain12<T>>;type Chain14<T>=Pair<Chain13<T>,Chain13<T>>;type Chain15<T>=Pair<Chain14<T>,Chain14<T>>;type Chain16<T>=Pair<Chain15<T>,Chain15<T>>;type Chain17<T>=Pair<Chain16<T>,Chain16<T>>;type Chain18<T>=Pair<Chain17<T>,Chain17<T>>;type Chain19<T>=Pair<Chain18<T>,Chain18<T>>;type Chain20<T>=Pair<Chain19<T>,Chain19<T>>;type Chain21<T>=Pair<Chain20<T>,Chain20<T>>;type Chain22<T>=Pair<Chain21<T>,Chain21<T>>;type Chain23<T>=Pair<Chain22<T>,Chain22<T>>;type Chain24<T>=Pair<Chain23<T>,Chain23<T>>;type Chain25<T>=Pair<Chain24<T>,Chain24<T>>;type Chain26<T>=Pair<Chain25<T>,Chain25<T>>;type Chain27<T>=Pair<Chain26<T>,Chain26<T>>;type Chain28<T>=Pair<Chain27<T>,Chain27<T>>;type Chain29<T>=Pair<Chain28<T>,Chain28<T>>;type Chain30<T>=Pair<Chain29<T>,Chain29<T>>;type Chain31<T>=Pair<Chain30<T>,Chain30<T>>;type Chain32<T>=Pair<Chain31<T>,Chain31<T>>;type Chain33<T>=Pair<Chain32<T>,Chain32<T>>;type Chain34<T>=Pair<Chain33<T>,Chain33<T>>;type Chain35<T>=Pair<Chain34<T>,Chain34<T>>;function valid(x:Chain35<int32>):boolean{return is<Chain35<_>>(x);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "shared-nested-patterns-unique-pairs-output",
+          "library": true,
+          "source": [
+            "class Pair<A,B> { constructor() {} }",
+            "type Chain0<T> = Pair<T,T>;",
+            "type Chain1<T> = Pair<Chain0<T>,Chain0<T>>;",
+            "type Chain2<T> = Pair<Chain1<T>,Chain1<T>>;",
+            "type Chain3<T> = Pair<Chain2<T>,Chain2<T>>;",
+            "type Chain4<T> = Pair<Chain3<T>,Chain3<T>>;",
+            "type Chain5<T> = Pair<Chain4<T>,Chain4<T>>;",
+            "type Chain6<T> = Pair<Chain5<T>,Chain5<T>>;",
+            "type Chain7<T> = Pair<Chain6<T>,Chain6<T>>;",
+            "type Chain8<T> = Pair<Chain7<T>,Chain7<T>>;",
+            "type Chain9<T> = Pair<Chain8<T>,Chain8<T>>;",
+            "type Chain10<T> = Pair<Chain9<T>,Chain9<T>>;",
+            "type Chain11<T> = Pair<Chain10<T>,Chain10<T>>;",
+            "type Chain12<T> = Pair<Chain11<T>,Chain11<T>>;",
+            "type Chain13<T> = Pair<Chain12<T>,Chain12<T>>;",
+            "type Chain14<T> = Pair<Chain13<T>,Chain13<T>>;",
+            "type Chain15<T> = Pair<Chain14<T>,Chain14<T>>;",
+            "type Chain16<T> = Pair<Chain15<T>,Chain15<T>>;",
+            "type Chain17<T> = Pair<Chain16<T>,Chain16<T>>;",
+            "type Chain18<T> = Pair<Chain17<T>,Chain17<T>>;",
+            "type Chain19<T> = Pair<Chain18<T>,Chain18<T>>;",
+            "type Chain20<T> = Pair<Chain19<T>,Chain19<T>>;",
+            "type Chain21<T> = Pair<Chain20<T>,Chain20<T>>;",
+            "type Chain22<T> = Pair<Chain21<T>,Chain21<T>>;",
+            "type Chain23<T> = Pair<Chain22<T>,Chain22<T>>;",
+            "type Chain24<T> = Pair<Chain23<T>,Chain23<T>>;",
+            "type Chain25<T> = Pair<Chain24<T>,Chain24<T>>;",
+            "type Chain26<T> = Pair<Chain25<T>,Chain25<T>>;",
+            "type Chain27<T> = Pair<Chain26<T>,Chain26<T>>;",
+            "type Chain28<T> = Pair<Chain27<T>,Chain27<T>>;",
+            "type Chain29<T> = Pair<Chain28<T>,Chain28<T>>;",
+            "type Chain30<T> = Pair<Chain29<T>,Chain29<T>>;",
+            "type Chain31<T> = Pair<Chain30<T>,Chain30<T>>;",
+            "type Chain32<T> = Pair<Chain31<T>,Chain31<T>>;",
+            "type Chain33<T> = Pair<Chain32<T>,Chain32<T>>;",
+            "type Chain34<T> = Pair<Chain33<T>,Chain33<T>>;",
+            "type Chain35<T> = Pair<Chain34<T>,Chain34<T>>;",
+            "function label(value: Chain35<int32>|Chain34<int32>): boolean {",
+            "  return is<Chain35<_>>(value);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  if (n > 0) {",
+            "    let x = new Pair<Chain34<int32>, Chain34<int32>>();",
+            "    if (label(x)) { return n + 10; }",
+            "    return n + 20;",
+            "  }",
+            "  let y = new Pair<Chain33<int32>, Chain33<int32>>();",
+            "  if (label(y)) { return n + 30; }",
+            "  return n + 40;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 15}, {"call": "run", "with": [-2], "gives": 38}]
         }
       ]
     },
     {
       "rule": "all work prefixes through a wildcard alias and overlapping patterns withhold the program",
+      "noRuntime": "An interrupted wildcard or overlap check produces no executable program.",
       "cases": [
         {
           "name": "all-work-prefixes-through-wildcard",

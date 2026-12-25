@@ -364,6 +364,37 @@
           "refused": [
             { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "f", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }
           ]
+        },
+        {
+          "name": "module-form-sets-ignore-duplicate-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f<T extends int32 | float64>(x: T): T { return x; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f<T extends float64 | int32 | float64>(x: T): T { return x; }",
+              "form": true
+            },
+            {
+              "instance": "app",
+              "module": "u.ts",
+              "logical": "u.ts",
+              "path": "src/u.ts",
+              "text": "import { f } from \"./p\"; export function run(x: int32): int32 { return f(x); }"
+            }
+          ],
+          "roots": [["app", "u.ts"]],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 2}, {"call": "run", "with": [9], "gives": 9}]
         }
       ]
     }

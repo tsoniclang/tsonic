@@ -49,6 +49,24 @@
           ],
           "library": true,
           "accepted": ["g"]
+        },
+        {
+          "name": "remove-the-established-array-from-the-union",
+          "library": true,
+          "source": [
+            "function read<T, U extends ImplicitlyCopyable>(x: T, y: T | U[]): U {",
+            "    if (is<U[]>(y)) return y[0];",
+            "    throw new Error(\"other array\");",
+            "}",
+            "function apply(x: int32[], y: int32[] | string[]): string { return read(x, y); }",
+            "export function run(flag: boolean): string {",
+            "    const x: int32[] = [5];",
+            "    if (flag) return apply(x, [\"text\"]);",
+            "    return apply(x, x);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": "text"}, {"call": "run", "with": [false], "throws": "other array"}]
         }
       ]
     },
@@ -163,6 +181,19 @@
           "refused": [
             { "code": "CALL06", "at": "f([1, 255])", "start": 97, "end": 108, "related": [{ "at": "T", "start": 11, "end": 12 }] }
           ]
+        },
+        {
+          "name": "negative-and-wide-literals-select-the-generic-arm",
+          "library": true,
+          "source": [
+            "function read<T extends ImplicitlyCopyable>(x: T | uint8): T {",
+            "    if (is<T>(x)) return x;",
+            "    throw new Error(\"byte\");",
+            "}",
+            "export function run(flag: boolean): int32 { if (flag) return read(-1); return read(256); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": -1}, {"call": "run", "with": [false], "gives": 256}]
         }
       ]
     },

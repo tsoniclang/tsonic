@@ -243,6 +243,25 @@
           ],
           "library": true,
           "accepted": []
+        },
+        {
+          "name": "copy-send-and-call-with-a-numeric-bound",
+          "library": true,
+          "source": [
+            "class Packet<T extends Sendable & Shareable> {",
+            "    item: T;",
+            "    constructor(value: owned<T>) { this.item = move(value); }",
+            "}",
+            "function pack<T extends int32 | float64>(x: T): Packet<T> { return new Packet<T>(copy(x)); }",
+            "function capture<T extends int32 | float64>(x: T): () => T { return () => x; }",
+            "export function run(n: int32): int32 {",
+            "    const packet = pack(n);",
+            "    const f = capture(n + 1);",
+            "    return packet.item * 10 + f();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [9], "gives": 100}]
         }
       ]
     },

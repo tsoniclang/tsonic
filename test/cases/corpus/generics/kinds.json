@@ -36,6 +36,34 @@
           "name": "unrestricted-constructor-must-admit-arbitrary-6",
           "source": "type Apply<F extends typefn<1>,T>=F<T>;interface Drawable{draw():int32;}class Pixel implements ImplicitlyCopyable,Drawable{draw():int32{return 0;}}class Restricted<T extends Drawable>{}class Pair<A,B extends Drawable>{}type Fixed<T>=Pair<T,Pixel>;type Result=Apply<Fixed,boolean>;type Expected=Pair<boolean,Pixel>;export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "unrestricted-constructor-arbitrary-input-observable",
+          "library": true,
+          "source": [
+            "type Apply<F extends typefn<1>, T> = F<T>;",
+            "interface Drawable { draw(): int32; }",
+            "class Pixel implements ImplicitlyCopyable, Drawable {",
+            "    v: int32;",
+            "    constructor(v: int32) { this.v = v; }",
+            "    draw(): int32 { return this.v; }",
+            "}",
+            "",
+            "class Pair<A, B extends Drawable> {",
+            "    base: int32;",
+            "    constructor(base: int32) { this.base = base; }",
+            "    total(a: A, b: B): int32 { return this.base + b.draw(); }",
+            "}",
+            "type Fixed<T> = Pair<T, Pixel>;",
+            "type Result = Apply<Fixed, boolean>;",
+            "",
+            "export function run(n: int32): int32 {",
+            "    let r: Result = new Pair<boolean, Pixel>(n);",
+            "    return r.total(true, new Pixel(n + 2));",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 4}, {"call": "run", "with": [4], "gives": 10}]
         }
       ]
     },
