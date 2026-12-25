@@ -391,6 +391,32 @@
           "refused": [{"code": "SYN01", "at": "/*", "start": 28, "end": 30}]
         }
       ]
+    },
+    {
+      "rule": "Looking ahead for an arrow or an array constructor leaves the lexical finding to the ordinary scan. A comma in a grouped expression has its own error.",
+      "cases": [
+        {
+          "name": "in-a-parenthesized-head",
+          "library": true,
+          "source": "const value = (x, /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN03", "at": ",", "start": 16, "end": 17, "expected": "RParen"}, {"code": "SYN01", "at": "/*", "start": 18, "end": 20}]
+        },
+        {
+          "name": "after-an-empty-async-call",
+          "library": true,
+          "source": "const value = async() /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 22, "end": 24}]
+        },
+        {
+          "name": "after-the-name-of-a-constructed-type",
+          "library": true,
+          "source": "const value = new Item /*",
+          "cuts": ["diagnostics"],
+          "refused": [{"code": "SYN01", "at": "/*", "start": 23, "end": 25}]
+        }
+      ]
     }
   ]
 }

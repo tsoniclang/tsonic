@@ -110,6 +110,70 @@
           "calls": [{"call": "run", "gives": 8}]
         }
       ]
+    },
+    {
+      "rule": "A contextual name inside a failed list stays part of that declaration. Recovery still checks the next type alias.",
+      "cases": [
+        {
+          "name": "input-called-type",
+          "library": true,
+          "source": "function read(a int32, type: int32): void {}\ntype Missing uint32;",
+          "refused": [{"code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 58, "end": 64, "expected": "Assign"}]
+        },
+        {
+          "name": "input-called-async",
+          "library": true,
+          "source": "function read(a int32, async: int32): void {}\ntype Missing uint32;",
+          "refused": [{"code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 59, "end": 65, "expected": "Assign"}]
+        },
+        {
+          "name": "input-after-a-record",
+          "library": true,
+          "source": "function read(a: { n int32 }, type: string): void {}\ntype Missing uint32;",
+          "refused": [{"code": "SYN03", "at": "int32", "start": 21, "end": 26, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 66, "end": 72, "expected": "Assign"}]
+        },
+        {
+          "name": "argument-called-type",
+          "library": true,
+          "source": "type Lookup = Map<, type>;\ntype Missing uint32;",
+          "refused": [{"code": "SYN03", "at": ",", "start": 18, "end": 19, "expected": "Type"}, {"code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign"}]
+        },
+        {
+          "name": "parameter-called-async",
+          "library": true,
+          "source": "type Pair<T U, async> = T;\ntype Missing uint32;",
+          "refused": [{"code": "SYN03", "at": "U", "start": 12, "end": 13, "expected": "Greater"}, {"code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign"}]
+        },
+        {
+          "name": "field-called-type",
+          "library": true,
+          "source": "type Point = { a int32, type: int32 };\ntype Missing uint32;",
+          "refused": [{"code": "SYN03", "at": "int32", "start": 17, "end": 22, "expected": "Colon"}, {"code": "SYN03", "at": "uint32", "start": 52, "end": 58, "expected": "Assign"}]
+        }
+      ]
+    },
+    {
+      "rule": "Comparison advice needs a left operand. A function name cannot be followed by a comparison.",
+      "cases": [
+        {
+          "name": "equal-after-a-name",
+          "library": true,
+          "source": "function read==(): void {}",
+          "refused": [{"code": "SYN06", "at": "==", "start": 13, "end": 15, "production": "BindingName", "reason": null}]
+        },
+        {
+          "name": "unequal-before-parameters",
+          "library": true,
+          "source": "function read != (): void {}",
+          "refused": [{"code": "SYN06", "at": "!=", "start": 14, "end": 16, "production": "Parameters", "reason": null}]
+        },
+        {
+          "name": "unequal-after-an-operand",
+          "library": true,
+          "source": "function read(n: int32): boolean { return n != 2; }",
+          "refused": [{"code": "SYN06", "at": "!=", "start": 44, "end": 46, "production": "Return", "reason": "Write !==. Both sides have the same type."}]
+        }
+      ]
     }
   ]
 }
