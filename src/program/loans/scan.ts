@@ -19,10 +19,10 @@ import { Borrow, Copy, Move, Pin, type Unpin, Write } from "../../core/operation
 import type { Facts } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import { grows, kindAbsence } from "../../types/domains/domains.js";
+import { grows, kindAbsence, kindCallable } from "../../types/domains/domains.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { builtLock } from "../../types/builtins/operations.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
 import { LoanPlaces } from "./place.js";
@@ -89,13 +89,13 @@ class LoanBody {
 }
 
 // An interface that the program also receives from outside has two possible implementations at a call.
-function mixed(at: LoanBody, call: Call, outside: Outside | null): boolean {
-    if (outside === null || !is<SlotTarget>(call.target)) return false;
+function mixed(at: LoanBody, call: Call, outside: Outside): boolean {
+    if (!is<SlotTarget>(call.target)) return false;
     const type = at.type(at.taken(call, 0));
     return at.nodes.view(type) !== null && outside.gives(type);
 }
 
-function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outside | null): void {
+function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outside): void {
     const both = mixed(at, call, outside);
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
         const loan = at.loan(at.taken(call, position));
@@ -173,7 +173,7 @@ function scanCompare(table: mut<LoanTable>, at: LoanBody, value: Operand): void 
     table.compared.replace(start.node, 1);
 }
 
-function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation, outside: Outside | null): void {
+function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation, outside: Outside): void {
     if (is<Borrow>(operation)) {
         const start = at.places.start(operation.place);
         table.lend(start, at.nodes.slot(at.number, operation.result), at.number, operation.place);
@@ -263,7 +263,14 @@ class LoanProgram {
         table.unify(this.nodes.functionResult(this.program, type), result);
     }
 
-    constants(this: mut<LoanProgram>, table: mut<LoanTable>): void {
+    // Outside code can supply a function value or call one, even inside another value.
+    functions(this: mut<LoanProgram>, table: mut<LoanTable>, outside: Outside): void {
+        for (let position: uint32 = 0; position < this.program.types.count(); position += 1) {
+            const type = new Id<TypeRow>(position);
+            if (outside.crosses(type) && this.program.types.kind(type).same(kindCallable) && !this.program.types.open(type)) {
+                this.share(table, type, null);
+            }
+        }
         for (let position: uint32 = 0; position < this.program.rows.constants.count(); position += 1) {
             const constant = this.program.rows.constants.at(new Id<Constant>(position));
             if (!is<CallableConstant>(constant)) continue;
@@ -332,10 +339,10 @@ class LoanProgram {
     }
 }
 
-// Reads every operation of a program that makes, passes on or uses a loan. The entries of a library are not in it.
+// Reads every operation of a program that makes, passes on or uses a loan. An entry has no call operation for its outside caller.
 export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes): LoanTable {
     let table = new LoanTable(known.count());
-    const outside = program.rows.deliveries.count() === 0 ? null : new Outside(program, bodies, new TypeContents(program));
+    const outside = new Outside(program, bodies, new TypeContents(program));
     let others = new LoanProgram(program, bodies, known);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const at = new LoanBody(program, bodies, known, number);
@@ -352,7 +359,7 @@ export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes):
         scanReleases(table, at);
     }
     for (let position: uint32 = 0; position < program.rows.closures.count(); position += 1) others.captures(table, new Id<ClosureKey>(position));
-    others.constants(table);
+    others.functions(table, outside);
     others.interfaces(table);
     others.releases(table);
     return move(table);

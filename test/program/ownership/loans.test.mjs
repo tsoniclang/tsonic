@@ -545,3 +545,21 @@ export function run(s: Sink, p: mut<Point>): void { send(s, p); send(new Left(),
     assert.ok(flow.origins("use.p").includes("outside"));
     assert.ok(flow.origins("use.p").includes("Left.put"));
 });
+
+test("a function in an incoming or outgoing value has the outside loan convention", () => {
+    const take = flowOf(point + `
+export function run(f: (p: mut<Point>) => mut<Point>): void {}`);
+    const give = flowOf(point + `
+function named(p: mut<Point>): mut<Point> { return p; }
+export function run(): (p: mut<Point>) => mut<Point> { return named; }`);
+    const nested = flowOf(point + `
+export function run(call: (f: (p: mut<Point>) => mut<Point>) => void): void {}`);
+    for (const flow of [take, give, nested]) {
+        for (const side of ["input", "result"]) {
+            const node = side + " (mut<Point>) => mut<Point>";
+            assert.ok(flow.into(node).includes("same outside"));
+            assert.ok(flow.into("outside").includes("same " + node));
+        }
+    }
+    assert.ok(give.origins("named.p").includes("outside"));
+});

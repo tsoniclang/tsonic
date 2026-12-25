@@ -16,8 +16,7 @@ import type { Entry } from "../rows/boundary.js";
 import type { Program } from "../rows/program.js";
 import type { TypeContents } from "../types/type-contents.js";
 
-// Of which types code outside of the program can give a value to it. The nodes are the types that the program gives away, and then those
-// that it gets.
+// Which types pass between the program and outside code. The first half goes out and the second comes in.
 export class Outside {
     private graph: Graph;
     private marks: Uint32Vector;
@@ -45,6 +44,9 @@ export class Outside {
 
     // Whether the program can get a value of the type that it did not make.
     gives(type: TypeId): boolean { return this.marks.at(this.types + type.position) !== 0; }
+
+    // A caller on either side may use a value of this type.
+    crosses(type: TypeId): boolean { return this.marks.at(type.position) !== 0 || this.gives(type); }
 
     // The function takes its inputs on this side and gives its result on the other one.
     private begin(this: mut<Outside>, program: Program, signature: CallSignature, side: uint32): void {
