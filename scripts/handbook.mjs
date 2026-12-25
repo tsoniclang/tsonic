@@ -24,7 +24,7 @@ if (!pages.length) throw new Error("No handbook pages in " + input);
 
 function run(args, cwd) {
     return new Promise(done => execFile(process.execPath, args, { cwd, timeout: 60000 },
-        (error, output, errors) => done({ status: error === null ? 0 : error.code, text: output + errors })));
+        (error, output, errors) => done({ status: error === null ? 0 : error.code, output, text: output + errors })));
 }
 
 // Keep the prose and the spelling of each opening fence for --write.
@@ -37,21 +37,34 @@ function partsOf(text) {
 
 function attributes(info) {
     const result = {};
-    const match = /^ts\s+\{(.*)\}$/.exec(info);
+    const match = /^(ts|js|json|sh)\s+\{(.*)\}$/.exec(info);
     if (!match) throw new Error("Expected attributes in braces");
-    let rest = match[1].trim();
+    const kind = match[1];
+    let rest = match[2].trim();
     while (rest) {
-        const attr = /^(file|project|call|gives|throws|refused|result)=(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
+        const attr = /^(file|project|call|gives|throws|refused|result|entry|prints)=(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
         if (!attr || Object.hasOwn(result, attr[1])) throw new Error("Invalid or repeated attribute at " + rest);
         result[attr[1]] = attr[2] ?? attr[3];
         rest = rest.slice(attr[0].length);
     }
-    if (!/^(?:[\w.-]+\/)*[\w.-]+\.ts$/.test(result.file) || result.file.split("/").some(name => name === "." || name === "..")) {
-        throw new Error("Expected a TypeScript file name relative to src");
-    }
     if (result.project !== undefined && !result.project.trim()) throw new Error("Empty project name");
+    if (kind !== "ts" && (!result.project || Object.keys(result).some(key => key !== "file" && key !== "project"))) {
+        throw new Error("A command project needs a name and a path for each file");
+    }
+    if (kind === "sh") {
+        if ("file" in result) throw new Error("Give commands in a sh block with only project");
+        return result;
+    }
+    if (!result.file || !/^(?:[\w.-]+\/)*[\w.-]+$/.test(result.file) || result.file.split("/").some(name => name === "." || name === "..")) {
+        throw new Error("Expected a relative file name");
+    }
+    if (kind !== "ts") return result;
+    if (!result.file.endsWith(".ts")) throw new Error("Expected a TypeScript file name relative to src");
+    if ("entry" in result && (result.entry !== "main" || !("refused" in result || "result" in result))) {
+        throw new Error('Use entry="main" with refused or result="compiles"');
+    }
     if (result.result !== undefined && result.result !== "compiles") throw new Error('Expected result="compiles"');
-    const outcomes = ["gives", "throws", "refused", "result"].filter(key => key in result);
+    const outcomes = ["prints", "gives", "throws", "refused", "result"].filter(key => key in result);
     if (outcomes.length > 1 || (!result.project && !outcomes.length)) throw new Error("Give one expected outcome");
     if (("call" in result) !== ("gives" in result || "throws" in result) || result.call?.trim() === "" || result.gives?.trim() === "") {
         throw new Error("Use call with either gives or throws");
@@ -75,10 +88,16 @@ function example(part) {
 }
 
 function addFile(project, part, outcome) {
-    const file = "src/" + outcome.file;
+    const type = part.info.split(" ")[0];
+    if (type === "sh") {
+        if (!part.code.trim()) throw new Error("Expected at least one command");
+        project.commands.push(...part.code.trimEnd().split("\n"));
+        return;
+    }
+    const file = type === "ts" ? "src/" + outcome.file : outcome.file;
     if (project.sources.has(file)) throw new Error("Repeated file " + file);
     project.sources.set(file, part.code);
-    if (!outcome.call && !outcome.refused && !outcome.result) return;
+    if (!outcome.call && !outcome.refused && !outcome.result && !("prints" in outcome)) return;
     if (project.outcome) throw new Error("A project needs just one outcome");
     project.outcome = { ...outcome, file };
     project.part = part;
@@ -142,11 +161,29 @@ function libraries(place, sources) {
     }
 }
 
-async function check({ place, sources, outcome, part }) {
-    if (!outcome) throw new Error("No outcome for the project");
+async function runLine(line, place) {
+    const [program, ...words] = line.trim().split(/\s+/);
+    const start = program === "npx" && words.shift() === "tsonic-js";
+    if (!start && program !== "node") throw new Error("Expected node or npx tsonic-js in " + line);
+    const ran = await run(start ? [command, ...words] : words, place);
+    commands += 1;
+    if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
+}
+
+async function check({ place, sources, outcome, part, commands }) {
+    if (!outcome && !commands.length) throw new Error("No outcome for the project");
+    if (outcome && commands.length) throw new Error("A project needs just one outcome");
+    if (!commands.length && [...sources.keys()].some(name => !name.endsWith(".ts"))) {
+        throw new Error("Check settings and JavaScript files with a sh block");
+    }
+    mkdirSync(place, { recursive: true });
     for (const [file, code] of sources) {
         mkdirSync(dirname(join(place, file)), { recursive: true });
         writeFileSync(join(place, file), code);
+    }
+    if (commands.length) {
+        for (const line of commands) await runLine(line, place);
+        return;
     }
     libraries(place, sources);
     const js = {};
@@ -155,8 +192,11 @@ async function check({ place, sources, outcome, part }) {
         if (!names.length) throw new Error("The file with the call must export a function");
         js.exports = { [outcome.file]: [...new Set(names)] };
     }
-    writeFileSync(join(place, "tsonic.json"), JSON.stringify({ targets: { js } }));
-    const made = await run([command, outcome.call ? "build" : "check"], place);
+    const settings = { targets: { js } };
+    const program = "prints" in outcome;
+    if (program || outcome.entry) settings.main = outcome.file;
+    writeFileSync(join(place, "tsonic.json"), JSON.stringify(settings));
+    const made = await run([command, (outcome.call || program) ? "build" : "check"], place);
     if (outcome.refused) {
         const said = described(sources, made.text);
         if (made.status !== 1 || said.codes !== outcome.refused) throw new Error("Expected " + outcome.refused + "\n" + made.text);
@@ -164,6 +204,14 @@ async function check({ place, sources, outcome, part }) {
         return;
     }
     if (made.status !== 0) throw new Error(made.text);
+    if (program) {
+        const ran = await run(["out/js/start.mjs"], place);
+        if (ran.status !== 0) throw new Error("Program failed\n" + ran.text);
+        if (ran.output !== outcome.prints.replaceAll("\\n", "\n")) {
+            throw new Error("Unexpected output " + JSON.stringify(ran.output));
+        }
+        return;
+    }
     if (!outcome.call) return;
     writeFileSync(join(place, "call.mjs"), caller);
     const ran = await run(["call.mjs", JSON.stringify(outcome)], place);
@@ -192,17 +240,15 @@ for (const path of pages) {
             writeFileSync(join(project, file[1]), code);
         } else if (info === "sh run") {
             for (const line of code.trimEnd().split("\n")) {
-                const [program, ...words] = line.split(" ");
-                const ran = await run(program === "npx" ? [command, ...words.slice(1)] : words, project);
-                commands += 1;
-                if (ran.status !== 0) failures.push(`${name}: ${line}\n${ran.text}`);
+                try { await runLine(line, project); }
+                catch (error) { failures.push(name + ": " + error.message); }
             }
-        } else if (/^ts\b/.test(info)) {
+        } else if (/^ts\b|^(?:js|json|sh)\s+\{/.test(info)) {
             try {
                 const outcome = example(part);
                 const key = outcome.project ?? part;
                 if (!groups.has(key)) {
-                    const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map() };
+                    const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
                     groups.set(key, sample);
                     samples.push(sample);
                 }
