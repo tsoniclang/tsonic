@@ -134,6 +134,20 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "function-changes-capture-stays-known-run",
+          "library": true,
+          "source": [
+            "function change(k: mut<() => void>): void { k(); }",
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  change((): void => { n = 2; });",
+            "  return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     },
@@ -216,6 +230,22 @@
           "refused": [
             { "code": "ARROW02", "at": "move(j)", "start": 74, "end": 81, "related": [{ "at": "let j = (): void => { n = 2; };", "start": 32, "end": 63 }] }
           ]
+        },
+        {
+          "name": "current-value-local-decides-run",
+          "library": true,
+          "source": [
+            "function invoke(k: () => void): void { k(); }",
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  let k = (): void => { n = 2; };",
+            "  k = (): void => {};",
+            "  invoke(k);",
+            "  return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         }
       ]
     },
@@ -293,6 +323,28 @@
           "refused": [
             {"code":"ARROW02","at":"(): void => { k(); }","start":88,"end":108,"related":[{"at":"(): void => { k(); }","start":88,"end":108}]}
           ]
+        },
+        {
+          "name": "call-the-current-function-on-both-finalizer-edges",
+          "library": true,
+          "source": [
+            "function read(k: () => int32): int32 { return k(); }",
+            "function select(fail: boolean): () => int32 {",
+            "    if (fail) throw new Error(\"before store\");",
+            "    return () => 9;",
+            "}",
+            "export function run(fail: boolean): int32 {",
+            "    let answer: int32 = 0;",
+            "    let current = (): int32 => 3;",
+            "    try {",
+            "        try { current = select(fail); }",
+            "        finally { answer = read(current); }",
+            "    } catch (e) { if (e.message !== \"before store\") return 0; }",
+            "    return answer;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 3}, {"call": "run", "with": [false], "gives": 9}]
         }
       ]
     },
@@ -373,6 +425,21 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-run",
+          "library": true,
+          "source": [
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  let j = (): void => { n = 2; };",
+            "  let k = (): void => { j(); };",
+            "  k();",
+            "  return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
         }
       ]
     },

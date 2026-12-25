@@ -152,6 +152,22 @@
           "refused": [
             {"code":"LOCAL02","at":"n","start":56,"end":57,"related":[{"at":"n","start":27,"end":28}]}
           ]
+        },
+        {
+          "name": "changed-variable-lent-for-change-run",
+          "library": true,
+          "source": [
+            "function see(n: int32): void {}",
+            "export function run(n: int32): int32 {",
+            "  let x = n;",
+            "  let k = (): void => { x = x + 1; };",
+            "  k();",
+            "  see(x);",
+            "  return x;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [10], "gives": 11}]
         }
       ]
     },
@@ -200,6 +216,21 @@
           "refused": [
             {"code":"LOAN02","at":"k","start":178,"end":179,"related":[{"at":"let k = (): void => { p.n = 2; p = new P…","start":121,"end":168}]}
           ]
+        },
+        {
+          "name": "only-used-part-value-captured-run",
+          "library": true,
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "export function run(): int32 {",
+            "  let p = new P(1);",
+            "  let k = (): int32 => { p.n = 2; return p.n; };",
+            "  p.m = 3;",
+            "  return k() + p.m;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
         }
       ]
     },
@@ -247,6 +278,27 @@
           "refused": [
             {"code":"CALL03","at":"v","start":136,"end":137,"related":[{"at":"n: int32","start":13,"end":21}]}
           ]
+        },
+        {
+          "name": "outer-test-says-nothing-inside-run",
+          "library": true,
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(flag: boolean): int32 {",
+            "  let w: P | null = null;",
+            "  if (flag) { w = new P(5); }",
+            "  if (w !== null) {",
+            "    const k = (): int32 => {",
+            "      if (w === null) { return 0; }",
+            "      return w.n;",
+            "    };",
+            "    return k();",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 5}, {"call": "run", "with": [false], "gives": 0}]
         }
       ]
     },
@@ -433,6 +485,25 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "move-copies-implicit-takes-used-run",
+          "library": true,
+          "source": [
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "export function run(): int32 {",
+            "  let n = 1;",
+            "  let r = new R(1);",
+            "  const k = move((): int32 => {",
+            "    return n + r.n;",
+            "  });",
+            "  n = 2;",
+            "  r = new R(2);",
+            "  return k() + n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         }
       ]
     }

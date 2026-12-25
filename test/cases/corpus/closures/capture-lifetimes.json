@@ -78,6 +78,31 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "move-out-and-put-back-before-each-return",
+          "library": true,
+          "source": [
+            "class R {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<R>): void {}",
+            "}",
+            "function value(r: owned<R>): int32 { return r.n; }",
+            "export function run(): int32 {",
+            "    let r = new R(5);",
+            "    let next = move((): int32 => {",
+            "        const before = value(move(r));",
+            "        r = new R(before + 1);",
+            "        return before;",
+            "    });",
+            "    const a = next();",
+            "    const b = next();",
+            "    return 10 * a + b;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 56}]
         }
       ]
     },
@@ -113,6 +138,27 @@
             "export function main(): void {}"
           ],
           "refused": [{ "code": "ARROW02", "at": "r.n", "start": 294, "end": 297, "related": [{ "at": "let r = new R(1);", "start": 221, "end": 238 }] }]
+        },
+        {
+          "name": "closure-without-move-cannot-take-run",
+          "library": true,
+          "source": [
+            "class R {",
+            "  n: int32;",
+            "  constructor(n: int32) { this.n = n; }",
+            "  @drop end(this: mut<R>): void { }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let r = new R(n);",
+            "  let k = (): int32 => {",
+            "    let j = move((): int32 => r.n);",
+            "    return j();",
+            "  };",
+            "  return k();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
@@ -190,6 +236,27 @@
           "refused": [
             {"code":"FIELD03","at":"this","start":67,"end":71,"related":[]}
           ]
+        },
+        {
+          "name": "this-in-arrow-receiver-around-run",
+          "library": true,
+          "source": [
+            "class Z {",
+            "  x: int32;",
+            "  constructor(n: int32) { this.x = n; }",
+            "  r(this: mut<Z>): int32 {",
+            "    let k = (): void => { this.x = this.x + 1; };",
+            "    k();",
+            "    return this.x;",
+            "  }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let z = new Z(n);",
+            "  return z.r();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
         }
       ]
     },
@@ -244,6 +311,28 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "arrow-captures-for-arrows-inside-run",
+          "library": true,
+          "source": [
+            "class P {",
+            "  n: int32;",
+            "  m: int32;",
+            "  constructor(n: int32) { this.n = n; this.m = n; }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let p = new P(n);",
+            "  let k = (): int32 => {",
+            "    const j = (): int32 => p.n;",
+            "    p.m = j() + 1;",
+            "    return p.m;",
+            "  };",
+            "  return k();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 8}]
         }
       ]
     },
@@ -333,6 +422,22 @@
             "export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "returned-closure-lives-as-long-run",
+          "library": true,
+          "source": [
+            "function make(n: int32): () => int32 {",
+            "  let x = n + 1;",
+            "  return move(() => x);",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let k = make(n);",
+            "  return k();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6], "gives": 7}]
         }
       ]
     },

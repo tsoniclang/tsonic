@@ -70,6 +70,17 @@
           "name": "refused-operation-never-becomes-source-3",
           "source": "const bad=true || (false && 1);export function main(): void {}",
           "refused": [{ "code": "BODY03", "at": "1", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "short-circuit-a-fault-at-each-step-limit",
+          "library": true,
+          "source": [
+            "const flag = true || 1 / 0 === 4;",
+            "export function run(): boolean { return flag; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}],
+          "cuts": ["evaluationSteps"]
         }
       ]
     }

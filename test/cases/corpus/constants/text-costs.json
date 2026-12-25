@@ -42,6 +42,19 @@
           ],
           "library": true,
           "limited": { "dimension": "evaluationSteps", "used": 10000000, "requested": "1" }
+        },
+        {
+          "name": "walk-over-long-text-control",
+          "library": true,
+          "source": [
+            "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
+            "function f(): uint32 { const s = long(); let k: uint32 = 0; for (const c of s) k += 1; return k; }",
+            "const expected: uint32 = f();",
+            "export function run(): uint32 { return expected; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 32768}],
+          "cuts": ["evaluationSteps"]
         }
       ]
     },
@@ -169,6 +182,18 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "comparison-stops-at-first-difference-control",
+          "library": true,
+          "source": [
+            "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac\"; return a.startsWith(b); }",
+            "const expected: boolean = f();",
+            "export function run(): boolean { return expected; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": false}],
+          "cuts": ["evaluationSteps"]
         }
       ]
     },
@@ -216,6 +241,18 @@
           "library": true,
           "limits": { "evaluationBytes": 377 },
           "limited": { "dimension": "evaluationBytes", "used": 338, "requested": "40" }
+        },
+        {
+          "name": "join-pays-texts-and-separators-control",
+          "library": true,
+          "source": [
+            "function f(): string { const a: string[] = [\"a\", \"a\"]; return a.join(\"---\"); }",
+            "const expected: string = f();",
+            "export function run(): string { return expected; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "a---a"}],
+          "cuts": ["evaluationSteps"]
         }
       ]
     }

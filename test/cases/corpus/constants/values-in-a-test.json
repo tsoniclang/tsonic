@@ -25,7 +25,8 @@
             "export function run(): uint32 { return comptime(new D<int32>().m()) === 1 ? 1 : 2; }"
           ],
           "library": true,
-          "accepted": ["a", "run"]
+          "accepted": ["a", "run"],
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "test-in-a-generic-function",
@@ -278,7 +279,8 @@
             "export function run(): uint32 { return comptime(t()) === 1 ? 1 : 2; }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         },
         {
           "name": "call-in-a-request",

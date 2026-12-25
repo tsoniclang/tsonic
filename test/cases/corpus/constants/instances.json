@@ -157,6 +157,20 @@
           "name": "failed-specialization-identifies-operand-request-3",
           "source": "function f<T>():int32{return comptime(is<T>(0)?1/0:7);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "failed-specialization-alternate-selection-observable",
+          "library": true,
+          "source": [
+            "function f<T>(): int32 {",
+            "  return comptime(is<T>(0) ? 1 / 0 : 7);",
+            "}",
+            "export function run(): int32 {",
+            "  return f<string>();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
         }
       ]
     },
@@ -168,6 +182,21 @@
           "source": "const a=outer<int32>();const b=outer<string>();const c=outer<int32>();function outer<T>():boolean{return comptime(inner<T>());}function inner<U>():boolean{return comptime(is<U>(1));}export function main(): void {}",
           "cuts": ["instances", "work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
           "accepted": true
+        },
+        {
+          "name": "reuse-an-instance-across-two-evaluation-frames",
+          "library": true,
+          "source": [
+            "const a = outer<int32>();",
+            "const b = outer<string>();",
+            "const c = outer<int32>();",
+            "function outer<T>(): boolean { return comptime(inner<T>()); }",
+            "function inner<U>(): boolean { return comptime(is<U>(1)); }",
+            "export function run(): int32 { return (a ? 100 : 0) + (b ? 10 : 0) + (c ? 1 : 0); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 101}],
+          "cuts": ["instances", "work", "evaluationSteps", "evaluationFrames", "evaluationBytes"]
         }
       ]
     }

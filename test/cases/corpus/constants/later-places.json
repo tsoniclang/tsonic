@@ -139,7 +139,8 @@
             "export function run(): uint32 { return f([1, 2, 3, 4]); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 4}]
         },
         {
           "name": "the-place-of-a-split-5",
