@@ -68,19 +68,26 @@ The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `co
 
 A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).
 
-## Handbook chapters
+## 5. Handbook
 
-`docs/handbook/README.md` orders all chapters and is the source of navigation for the web site. The handbook runner and project comparisons read every chapter below the subject folders. Each sample keeps its chapter path. The package inputs for the libraries chapter are `test/handbook/libraries/packages/express/index.js` and `test/handbook/libraries/packages/express/package.json`. The same folder limits apply to handbook chapters and tests.
+The handbook describes the entire language, including the forms it shares with TypeScript. `docs/handbook/README.md` alone lists the groups and pages and orders them for the web site. The handbook runner and project comparisons read the pages below the subject folders. Each sample keeps its page path. The same folder limits apply to handbook pages and tests.
 
-| Subject | Files |
+A page teaches one feature. It starts with the simplest use, describes the complete rule and shows how it works with other features. A mistake and its correction show what the diagnostic means. Where TypeScript differs, the page explains the difference. YAML front matter gives the `title`, a `description` of one or two sentences and `spec`, a list of paths relative to `spec/current`. The first heading in the body is a section. Aim for 60 to 200 lines and four to ten examples. Split a longer subject. Reference pages can be longer.
+
+### Examples
+
+A TypeScript fence starts with `ts` and attributes in braces. An attribute value is in single or double quotes. `file` gives the file name relative to the source folder. Every example is complete as printed, without hidden declarations. A file alone is a package. Files with the same `project` on one page form one package, with the outcome on one file. The checker uses these forms:
+
+| Example | Check |
 | --- | --- |
-| `start` | `docs/handbook/start/from-typescript.md`, `docs/handbook/start/install.md`, `docs/handbook/start/restrictions.md` |
-| `basics` | `docs/handbook/basics/modules.md`, `docs/handbook/basics/variables.md`, `docs/handbook/basics/numbers.md`, `docs/handbook/basics/text.md`, `docs/handbook/basics/regular-expressions.md`, `docs/handbook/basics/absence.md`, `docs/handbook/basics/functions.md`, `docs/handbook/basics/control.md`, `docs/handbook/basics/classes.md` |
-| `types` | `docs/handbook/types/records.md`, `docs/handbook/types/unions.md`, `docs/handbook/types/patterns.md`, `docs/handbook/types/interfaces.md`, `docs/handbook/types/generics.md`, `docs/handbook/types/type-constructors.md`, `docs/handbook/types/overloads.md`, `docs/handbook/types/operators.md` |
-| `compile-time` | `docs/handbook/compile-time/comptime.md`, `docs/handbook/compile-time/static.md`, `docs/handbook/compile-time/ast.md`, `docs/handbook/compile-time/code.md` |
-| `collections` | `docs/handbook/collections/arrays.md`, `docs/handbook/collections/lists.md`, `docs/handbook/collections/slices.md`, `docs/handbook/collections/maps.md` |
-| `ownership` | `docs/handbook/ownership/ownership.md`, `docs/handbook/ownership/copying.md`, `docs/handbook/ownership/places.md`, `docs/handbook/ownership/origins.md`, `docs/handbook/ownership/views.md`, `docs/handbook/ownership/partial.md`, `docs/handbook/ownership/closures.md` |
-| `failure` | `docs/handbook/failure/errors-in-programs.md`, `docs/handbook/failure/cleanup.md`, `docs/handbook/failure/finish.md` |
-| `concurrency` | `docs/handbook/concurrency/async.md`, `docs/handbook/concurrency/sequences.md`, `docs/handbook/concurrency/threads.md`, `docs/handbook/concurrency/locks.md`, `docs/handbook/concurrency/shared.md` |
-| `libraries` | `docs/handbook/libraries/packages.md`, `docs/handbook/libraries/external.md`, `docs/handbook/libraries/embedding.md` |
-| `reference` | `docs/handbook/reference/types.md`, `docs/handbook/reference/library.md`, `docs/handbook/reference/errors.md`, `docs/handbook/reference/targets.md` |
+| `{file="total.ts" call="total()" gives="42"}` | Build the package, call the exported function and compare the result with the value of the given JavaScript expression, including its type. |
+| `{file="total.ts" call="total()" throws="No prices"}` | Build and run the call. It must throw with exactly this message. |
+| `{file="total.ts" result="compiles"}` | The compiler accepts the package. |
+| `{file="total.ts" refused="LOCAL01"}` | The compiler refuses it with the listed codes in order, separated by spaces. The following `errors` block shows the source lines and actual messages. |
+| `{file="price.ts" project="shop"}` | Include this file in the package checked by the outcome on another file with `project="shop"`. |
+
+`scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--write` updates the compiler messages. A normal check requires them to match. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and JavaScript examples use `sh` and `js` and run where possible. Packages for a page can be supplied under its relative path without the extension in `test/handbook`. No downloaded code is needed.
+
+### Coverage
+
+Every name of the closed list in [Language](../LANGUAGE.md) and every diagnostic code has an explanation in the handbook. `test/handbook/coverage.json` maps each form in “Every form” and each refused form to a page. A test compares the entries with the language description and checks that their pages exist. The web site checks the navigation, links, search entries and redirects from old chapter addresses.
