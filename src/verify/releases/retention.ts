@@ -236,7 +236,9 @@ export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId 
         const input = evidence.input(seen.signature, position);
         if (evidence.loanCount(input.type) === 0 || evidence.openLoans(input.type)) continue;
         if (input.access.owned() && !covered(evidence, seen.slot, seen.callee, first + position, input.type)) continue;
-        const misuse = Misuse.plain(issueORIGIN02, site, evidence.parameter(body, position));
+        const related = evidence.parameter(body, position);
+        if (related === null) continue;
+        const misuse = Misuse.plain(issueORIGIN02, site, related);
         if (!is<Id<ExternalKey>>(body)) {
             const node = demands.node(ownerOf(body), first + position, partKept);
             demands.refuse(node, misuse, null);

@@ -163,10 +163,10 @@ export interface Evidence {
     // the type `outer`. The type of the loan is null if it is not known.
     fits(place: TypeId, seen: TypeId): boolean;
     placing(outer: TypeId, seen: TypeId | null): Placing;
-    // The inputs of a function type, and the parameter of a body.
+    // The inputs of a function type, and the parameter of a body. Null for an input left out of an arrow.
     inputCount(type: TypeId): uint32;
     input(type: TypeId, position: uint32): Input;
-    parameter(body: BodyId | ExternalId, position: uint32): Span;
+    parameter(body: BodyId | ExternalId, position: uint32): Span | null;
     // The name of a declared function.
     named(body: InstanceId): Span;
     // Whether a call that does not name its body can come back. `callee` is the type of a function value or of an interface.

@@ -95,7 +95,7 @@ class Answers implements Evidence {
     }
     inputCount(type: TypeId): uint32 { return this.known().parameterCount(type); }
     input(type: TypeId, position: uint32): Input { return this.known().input(type, position); }
-    parameter(body: BodyId | ExternalId, position: uint32): Span { throw new Error("The body has no declaration"); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span | null { throw new Error("The body has no declaration"); }
     named(body: InstanceId): Span { throw new Error("The body has no declaration"); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     ownPromiseCount(): uint32 { return 0; }

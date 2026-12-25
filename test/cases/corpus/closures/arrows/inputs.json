@@ -4,6 +4,87 @@
       "rule": "An arrow may leave out the last inputs of its place",
       "cases": [
         {
+          "name": "omitted-input-two",
+          "source": [
+            "function on(call: (a: int32, b: int32, c: () => int32) => int32): int32 { return call(1, 2, () => 3); }",
+            "export function run(): int32 { return on(x => x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-one",
+          "source": [
+            "function on(call: (a: int32, c: () => int32) => int32): int32 { return call(1, () => 3); }",
+            "export function run(): int32 { return on(x => x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-three",
+          "source": [
+            "function on(call: (a: int32, b: int32, c: () => int32) => int32): int32 { return call(1, 2, () => 3); }",
+            "export function run(): int32 { return on(() => 1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-block",
+          "source": [
+            "function on(call: (a: int32, b: int32, c: () => void) => int32): int32 { return call(1, 2, () => { }); }",
+            "export function run(): int32 { return on(x => { return x; }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-local",
+          "source": [
+            "export function run(): int32 { const f: (a: int32, b: int32, c: () => int32) => int32 = x => x; return f(1, 2, () => 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-list",
+          "source": [
+            "function on(call: (a: int32, s: int32[]) => int32): int32 { return call(1, [2]); }",
+            "export function run(): int32 { return on(x => x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-mutable-list",
+          "source": [
+            "function on(call: (a: int32, s: mut<int32[]>) => int32): int32 { let l: int32[] = []; return call(1, l); }",
+            "export function run(): int32 { return on(x => x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "omitted-input-retained",
+          "source": [
+            "class View implements Copyable { value: borrow<int8, x>; constructor(x: int8) { this.value = x; } }",
+            "@reference class Box { item: View; constructor(item: owned<View>) { this.item = move(item); } }",
+            "function use(f: (v: owned<View>, fn: () => int32) => origins<View, v>): void {}",
+            "export function run(): void { use(v => { new Box(copy(v)); return move(v); }); }"
+          ],
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "v => { new Box(copy(v)); return move(v); }", "start": 310, "end": 352,
+            "related": [{"at": "v", "start": 310, "end": 311}]}]
+        },
+        {
           "name": "lists",
           "source": [
             "function sum<T, U extends ImplicitlyCopyable>(xs: T[], call: (item: T, index: uint32, list: T[]) => origins<U, item>, add: (all: int32, item: U) => int32): int32 { let all = 0; for (let i: uint32 = 0; i < xs.count; i += 1) all = add(all, call(xs[i], i, xs)); return all; }",

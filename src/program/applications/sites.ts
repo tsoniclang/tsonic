@@ -353,10 +353,12 @@ export class BodyEvidence implements Evidence {
     input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
 
     // A function that is a value has no receiver.
-    parameter(body: BodyId | ExternalId, position: uint32): Span {
+    parameter(body: BodyId | ExternalId, position: uint32): Span | null {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
             : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
+        const form = this.syntax().production(node);
+        if (is<Arrow>(form) && position >= form.parameters.count) return null;
         return this.demand.span(bindings.inputNode(node, position));
     }
 
