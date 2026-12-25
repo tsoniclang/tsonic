@@ -152,7 +152,7 @@ The comparison knows no other kind of type:
 
 - For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<Task<string>, int32> | Pair<Task<string>, string>` has an order.
 - The kind of the type counts, and not whether a public field has it. So the comparison looks at the arguments `int32` and `string` of `Key`, which nothing shows.
-- Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. The place of a member is the number of members before it, so the pairs are compared once and nothing is sorted afterwards. Each comparison is paid.
+- Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. The place of a member is the number of members before it, so the pairs are compared once and nothing is sorted afterwards. Each place must have exactly one member. Check this as the members are put in order. Each comparison is paid.
 - Two unions are compared by their members in order. So if one of them has none, the pair of unions cannot be decided either.
 - The finding names the two members and the type arguments in which they differ, and no private name. Of several such pairs it is the first one by the texts of its members. In such a text the members of a union stand in the order of their own texts, so every finding of this part has the same words for every order of the source.
 
