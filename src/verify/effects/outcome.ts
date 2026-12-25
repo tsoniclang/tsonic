@@ -52,7 +52,10 @@ function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body), false);
-    if (is<EvaluationTarget>(target)) return completes;
+    if (is<EvaluationTarget>(target)) {
+        const read = row.result;
+        return read !== null && course.evidence.isNever(course.body.rows.slots.at(read).type) ? entered : completes;
+    }
     if (is<BuiltInTarget>(target)) {
         const fails = target.operation.fails(row.inputs.count);
         return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false, false);
