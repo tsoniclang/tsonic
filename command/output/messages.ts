@@ -116,7 +116,7 @@ const sentences = [
     "SWITCH01", "No case takes this type. Add one for it, or default.",
     "SWITCH02", "Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type.",
     "SWITCH03", "A case ends by itself, so leave break out. To end a loop around the switch, give the loop a label and name it: `break rows;`.",
-    "SWITCH04", "A case that asks for a type or for null needs a variable or a field behind switch. Store the value in a const first.",
+    "SWITCH04", "A case that tests a type, fields or null needs a variable, a field or an element with a known index behind switch. Store the value in a const first.",
     "SWITCH05", "A case is is<T>, has<…>, null, or a number or a text that the compiler knows: a literal, a constant, or a calculation with them. Use if for another test.",
     "TEXT01", "`.code` needs a text with exactly one character that is known here, as in `'a'.code`.",
     "MAP01", "A key is a string, a boolean or an integer.",
