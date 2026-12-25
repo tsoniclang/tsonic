@@ -70,9 +70,9 @@ npm ci --ignore-scripts
 npm run build
 mkdir -p .temp
 node ../tsonic/scripts/frontend-project.mjs .temp/input
-node scripts/verify-platform.mjs .temp/input .temp/runtime
-node scripts/build-frontend.mjs .temp/input .temp/runtime .temp/one --target
-node scripts/check-frontend.mjs .temp/input .temp/one --target .temp/two
+node scripts/platform/verify.mjs .temp/input .temp/runtime
+node scripts/compiler/build-frontend.mjs .temp/input .temp/runtime .temp/one --target
+node scripts/compiler/check-frontend.mjs .temp/input .temp/one --target .temp/two
 diff -qr .temp/one .temp/two
 node "$release/scripts/pack-bootstrap.mjs" .temp/two .temp/bootstrap-js-1.json.gz
 export TSONIC_BOOTSTRAP="$PWD/.temp/bootstrap-js-1.json.gz"
@@ -136,10 +136,10 @@ npm ci --ignore-scripts
 npm run build
 mkdir -p .temp
 node ../tsonic/scripts/frontend-project.mjs .temp/input
-node scripts/verify-platform.mjs .temp/input .temp/runtime
-node scripts/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
-node scripts/check-frontend.mjs .temp/input .temp/first --target .temp/second
-node scripts/check-frontend.mjs .temp/input .temp/second --target .temp/third
+node scripts/platform/verify.mjs .temp/input .temp/runtime
+node scripts/compiler/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
+node scripts/compiler/check-frontend.mjs .temp/input .temp/first --target .temp/second
+node scripts/compiler/check-frontend.mjs .temp/input .temp/second --target .temp/third
 diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```

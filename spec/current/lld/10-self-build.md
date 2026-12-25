@@ -11,8 +11,8 @@ No stage of the compiler knows about the self build. There is no option and no b
 | File | Owns | Does not |
 | --- | --- | --- |
 | `scripts/frontend-project.mjs` | writes the project of the frontend: sources, contracts of the platform modules | compile |
-| `scripts/verify-platform.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
-| `scripts/build-frontend.mjs`, `scripts/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
+| `scripts/platform/verify.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
+| `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
 | `scripts/build.mjs`, `bootstrap/build.mjs`, `bootstrap/build.d.mts` | the build: `dist` from `src`, with the released compiler. `build.mjs` of `bootstrap` is also what a backend imports to read the sources. | decide what a backend gets |
 | `bootstrap/sources.mjs` | the list of the source files | their contents |
 | `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
