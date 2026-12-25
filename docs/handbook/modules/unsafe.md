@@ -1,0 +1,129 @@
+---
+title: "Checking a condition before an unsafe call"
+description: "Guard the operation that has an extra requirement. Keep the responsibility inside one function that knows how to meet it."
+spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
+---
+
+## Find the value a function cannot accept
+
+A signed 32-bit integer ranges from −2147483648 through 2147483647. A function returning the absolute value as an `int32` can handle every input except the smallest one. Its positive counterpart would be 2147483648.
+
+Here the [rules for the input](external.md) give this requirement a name, `"minimum"`. Even a direct call with a small number needs an acknowledgement.
+
+```json {file="src/length.rules.json" project="direct"}
+{
+    "magnitude": {
+        "thread": "any", "requires": "nothing",
+        "inputs": [{ "requires": "minimum" }]
+    }
+}
+```
+
+```ts {file="length.ts" project="direct" refused="UNSAFE01"}
+declare function magnitude(n: int32): int32;
+
+export function length(): int32 {
+    return magnitude(-4);
+}
+```
+
+```errors
+length.ts:4
+return magnitude(-4);
+       ^ UNSAFE01 Acknowledge this unsafe operation at the call site. This has to hold: n: not the smallest number of its type
+```
+
+## Check the input and acknowledge one call
+
+Return `null` for the one number the implementation cannot handle. After the check, write `unsafe` around a short [arrow](../functions/arrows.md) that calls the external operation. The caller of `length` now needs no special knowledge about `magnitude`.
+
+```ts {file="length.ts" project="checked" call="[length(-4), length(-2147483648)]" gives="[4, null]"}
+declare function magnitude(n: int32): int32;
+
+export function length(n: int32): int32 | null {
+    if (n === -2147483648) return null;
+    return unsafe(() => magnitude(n));
+}
+```
+
+```json {file="src/length.rules.json" project="checked"}
+{
+    "magnitude": {
+        "thread": "any", "requires": "nothing",
+        "inputs": [{ "requires": "minimum" }]
+    }
+}
+```
+
+```js {file="src/length.mjs" project="checked"}
+export function magnitude(n) { return Math.abs(n); }
+```
+
+The `if` statement performs the check. `unsafe` acknowledges the condition and generates no run-time guard. Its argument must be a literal synchronous arrow with no parameters and one call as its expression. A function variable, a block of statements or an async arrow cannot replace it.
+
+## Keep a known contradiction out
+
+The compiler rejects a call when it can see the forbidden value even inside `unsafe`.
+
+```json {file="src/length.rules.json" project="bad"}
+{
+    "magnitude": {
+        "thread": "any", "requires": "nothing",
+        "inputs": [{ "requires": "minimum" }]
+    }
+}
+```
+
+```ts {file="length.ts" project="bad" refused="UNSAFE03"}
+declare function magnitude(n: int32): int32;
+
+export function length(): int32 {
+    return unsafe(() => magnitude(-2147483648));
+}
+```
+
+```errors
+length.ts:4
+return unsafe(() => magnitude(-2147483648));
+                              ^ UNSAFE03 A known argument violates the unsafe operation's precondition.
+```
+
+Keep the guard even when examples with small inputs work. Acknowledgement applies only to the selected operation. The program still checks its arguments, types, [borrows](../ownership/ownership.md), transfers and possible failures in the usual way. It cannot run foreign code [at compile time](../compile-time/comptime.md).
+
+## State a condition in words
+
+Some conditions have no built-in name. Write the exact requirement in `text`. The wrapper below checks both ends of a range before handing the values to a native operation. A caller that supplies the wrong order gets a useful error.
+
+```json {file="src/clip.rules.json" project="range"}
+{
+    "clip": {
+        "thread": "any",
+        "requires": { "text": "The lower bound must not exceed the upper bound." }
+    }
+}
+```
+
+```js {file="src/clip.mjs" project="range"}
+export function clip(value, low, high) {
+    return Math.min(high, Math.max(low, value));
+}
+```
+
+```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}
+declare function clip(value: int32, low: int32, high: int32): int32;
+
+function checkedClip(value: int32, low: int32, high: int32): int32 {
+    if (low > high) throw new Error("Reversed limits");
+    return unsafe(() => clip(value, low, high));
+}
+
+export function bounded(value: int32, low: int32, high: int32): string {
+    try {
+        return `${checkedClip(value, low, high)}`;
+    } catch (error) {
+        return error.message;
+    }
+}
+```
+
+The compiler cannot prove the English sentence. Anyone changing the implementation must keep the check and its contract in agreement. If the wrapper cannot establish the condition, its caller still needs to know about it.

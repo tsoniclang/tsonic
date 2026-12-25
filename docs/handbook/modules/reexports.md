@@ -1,0 +1,122 @@
+---
+title: "Passing names on"
+description: "Give callers one public module while keeping implementations in separate files."
+spec: ["lld/13-modules.md"]
+---
+
+## Pick the public names
+
+An `export` list can pass on just the names you want callers to see. Use `as` to give one a public name. A re-export alone does not put the name in scope inside the file that passes it on.
+
+```ts {file="tax.ts" project="invoice"}
+export const percent = 5;
+export function addTax(cents: int32): int32 {
+    return cents + cents * percent / 100;
+}
+```
+
+```ts {file="payments.ts" project="invoice"}
+export { addTax as gross } from "./tax.ts";
+```
+
+```ts {file="bill.ts" project="invoice" call="amount()" gives="210"}
+import { gross } from "./payments.ts";
+
+export function amount(): int32 { return gross(200); }
+```
+
+Callers can import `gross` from `payments.ts`. They have to go to `tax.ts` itself for `percent`.
+
+## Pass on a group
+
+`export *` passes on the other module's exports, including any it passes on in turn. Two routes to the same declaration still give one name.
+
+```ts {file="paper.ts" project="paper"}
+export const sheets = 500;
+```
+
+```ts {file="stock.ts" project="paper"}
+export * from "./paper.ts";
+```
+
+```ts {file="supplies.ts" project="paper"}
+export * from "./paper.ts";
+export * from "./stock.ts";
+```
+
+```ts {file="order.ts" project="paper" call="reams()" gives="1000"}
+import { sheets } from "./supplies.ts";
+export function reams(): int32 { return 2 * sheets; }
+```
+
+Cycles of re-exports are possible. Every name still needs a declaration. A module prefix from [`import * as`](imports.md) cannot be exported as a value.
+
+## Resolve a clash
+
+If two different declarations give the same name through `*`, Tsonic points out the conflict. Here two shops have different prices.
+
+```ts {file="north.ts" project="shops"}
+export const price = 120;
+```
+
+```ts {file="south.ts" project="shops"}
+export const price = 130;
+```
+
+```ts {file="prices.ts" project="shops" refused="BIND01"}
+export * from "./north.ts";
+export * from "./south.ts";
+```
+
+```errors
+prices.ts:2
+export * from "./south.ts";
+^ BIND01 This name is already declared in the same scope, or one assignment writes this place twice. Both modules export price. Say which one is meant, as in export { price } from.
+```
+
+A name the module exports explicitly takes precedence over a star export. Here a shop's price gets the name `price`. The other also has an explicit name, `alternate`.
+
+```ts {file="north.ts" project="chosen"}
+export const price = 120;
+```
+
+```ts {file="south.ts" project="chosen"}
+export const price = 130;
+```
+
+```ts {file="prices.ts" project="chosen"}
+export * from "./north.ts";
+export * from "./south.ts";
+export { price } from "./north.ts";
+export { price as alternate } from "./south.ts";
+```
+
+```ts {file="quote.ts" project="chosen" call="difference()" gives="10"}
+import { price, alternate } from "./prices.ts";
+
+export function difference(): int32 { return alternate - price; }
+```
+
+## Pass on types only
+
+Use `export type *` to pass on types while leaving out functions and constants. A later `export *` does not restore a class constructor that a type-only step left out.
+
+```ts {file="product.ts" project="catalog"}
+export type Product = { title: string, price: int32 };
+export const tax = 6;
+```
+
+```ts {file="catalog.ts" project="catalog"}
+export type * from "./product.ts";
+```
+
+```ts {file="shelf.ts" project="catalog" call="label()" gives='"Tea 60"'}
+import type { Product } from "./catalog.ts";
+
+export function label(): string {
+    const tea: Product = { title: "Tea", price: 60 };
+    return `${tea.title} ${tea.price}`;
+}
+```
+
+Stars work for source modules, including installed Tsonic packages. A target can describe an outside module one name at a time. For those modules, list the names explicitly.

@@ -1,0 +1,106 @@
+---
+title: "A file for one target"
+description: "Keep the same public names while choosing an implementation for one target. Importers keep using the same path."
+spec: ["lld/13-modules.md", "lld/21-command.md"]
+---
+
+## Select a file by its suffix
+
+For a JavaScript build, `label.js.ts` can provide the implementation of `label.ts`. When both exist, the common file describes what callers may rely on. Write the common name in the import.
+
+```ts {file="label.ts" project="printer"}
+export function label(): string { return "Paper"; }
+```
+
+```ts {file="label.js.ts" project="printer"}
+export function label(): string { return "Screen"; }
+```
+
+```ts {file="ticket.ts" project="printer" call="print()" gives='"Screen"'}
+import { label } from "./label.ts";
+
+export function print(): string { return label(); }
+```
+
+The name between the two dots has to be a target of the package. A file such as `label.test.ts` is an ordinary module unless `test` is itself listed as a target.
+
+## Keep the public contract
+
+The compiler compares the declarations the two files export. Here the JavaScript version asks for a number where the common version asks for text.
+
+```ts {file="page.ts" project="signature"}
+export function title(name: string): string { return name; }
+```
+
+```ts {file="page.js.ts" project="signature" refused="LINK08"}
+export function title(page: int32): string { return `Page ${page}`; }
+```
+
+```errors
+page.js.ts:1
+export function title(page: int32): string { return `Page ${page}`; }
+                ^ LINK08 "title" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
+A function must keep its [overloads](../functions/overloads.md), parameter types, ownership rules and result type. Ordinary parameter names can differ. The implementation can use private helpers.
+
+```ts {file="page.ts" project="title"}
+export function title(name: string): string { return name; }
+```
+
+```ts {file="page.js.ts" project="title"}
+function prefix(): string { return "Preview. "; }
+
+export function title(text: string): string { return prefix() + text; }
+```
+
+```ts {file="view.ts" project="title" call="heading()" gives='"Preview. June"'}
+import { title } from "./page.ts";
+
+export function heading(): string { return title("June"); }
+```
+
+## Keep constants and classes consistent
+
+A public constant must have the same type and value in both files. A program may use it to decide the size of a [fixed array](../collections/arrays.md). Bodies in the common file are skipped when the target supplies an implementation. A common constant therefore cannot depend on running one of those skipped bodies.
+
+```ts {file="grid.ts" project="grid"}
+export const columns = 3;
+```
+
+```ts {file="grid.js.ts" project="grid" refused="LINK08"}
+export const columns = 4;
+```
+
+```errors
+grid.js.ts:1
+export const columns = 4;
+             ^ LINK08 "columns" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
+For an exported class keep the declared name, public fields in order, public constructor input names and methods. The program can inspect those names and fields [at compile time](../compile-time/fields.md). Private implementation details can differ as long as the class keeps its promises about copying, borrows, cleanup, completion and threads.
+
+## Give a helper to just one target
+
+Only a target file may depend on a helper that exists solely for that target. A common module using that helper would leave another target with no file to load.
+
+```ts {file="screen.js.ts" project="helper"}
+export function screen(): string { return "Preview"; }
+```
+
+```ts {file="display.ts" project="helper"}
+export function mode(): string { return "Print"; }
+```
+
+```ts {file="display.js.ts" project="helper"}
+import { screen } from "./screen.ts";
+export function mode(): string { return screen(); }
+```
+
+```ts {file="app.ts" project="helper" call="show()" gives='"Preview"'}
+import { mode } from "./display.ts";
+
+export function show(): string { return mode(); }
+```
+
+A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Only an application can combine several targets with files specific to each. Publish a separate source library for each target when the library also needs these files.
