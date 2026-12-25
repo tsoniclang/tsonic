@@ -117,9 +117,10 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
             if (opaque !== 0 && seen.insert(opaque, type.position, 0) !== null) continue;
             const kind = types.kind(type);
             if (bare(types, type, open)) continue;
-            if (insideAt(kind) !== null || kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord)) {
-                const parent = new Projection(type, null, fields.count(), opaque, null);
-                if (!parent.schedule(types, open, parts, pending, reports, site)) return null;
+            const shared = insideAt(kind) !== null || kind.same(kindUnion);
+            if (shared || kind.same(kindNominal) || kind.same(kindRecord)) {
+                const parent = new Projection(type, null, fields.count(), shared && opaque === 0 ? parts : opaque, null);
+                if (!parent.schedule(types, open, pending, reports, site)) return null;
                 continue;
             }
             if (kind.open()) shape = subtreeOrigin;
@@ -198,24 +199,22 @@ class Projection implements ImplicitlyCopyable {
         this.next = next;
     }
 
-    // A container or a union starts a shared path unless the path is already shared.
-    schedule(types: Types, open: boolean, group: uint32, pending: mut<List<Projection>>, reports: mut<Reports>, site: Span): boolean {
+    // Charge for the children before putting them on the stack in reverse order.
+    schedule(types: Types, open: boolean, pending: mut<List<Projection>>, reports: mut<Reports>, site: Span): boolean {
         const kind = types.kind(this.type);
         const at = insideAt(kind);
-        const shared = this.opaque === 0 ? group : this.opaque;
         if (at !== null) {
             if (!reports.admitWork(chargeSubstitution, 1, site)) return false;
-            appendRow(pending, new Projection(types.argument(this.type, at), null, this.depth, shared, null));
+            appendRow(pending, new Projection(types.argument(this.type, at), null, this.depth, this.opaque, null));
             return true;
         }
         const count = widthOf(types, this.type, open, reports, site);
         if (count === null || !reports.admitWork(chargeSubstitution, count, site)) return false;
-        const opaque = kind.same(kindUnion) ? shared : this.opaque;
         const record = kind.same(kindRecord);
         for (let i = count; i > 0; i -= 1) {
             const part = kind.same(kindUnion) ? types.alternative(this.type, i - 1) : record ? types.argument(this.type, i - 1) : null;
             const next = record && this.opaque === 0 ? namedStep(types.recordNames(this.type), i - 1) : null;
-            appendRow(pending, new Projection(part ?? this.type, part === null ? i - 1 : null, this.depth, opaque, next));
+            appendRow(pending, new Projection(part ?? this.type, part === null ? i - 1 : null, this.depth, this.opaque, next));
         }
         return true;
     }
