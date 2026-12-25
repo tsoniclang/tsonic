@@ -41,6 +41,24 @@
             "; }"
           ],
           "accepted": true
+        },
+        {
+          "name": "explicit-bare-return-control-flow",
+          "library": true,
+          "source": [
+            "class Cell { value: int32; constructor(value: int32) { this.value = value; } }",
+            "function maybe(flag: boolean, dst: mut<Cell>): void {",
+            "    if (flag) { return; }",
+            "    dst.value = dst.value + 1;",
+            "}",
+            "export function run(flag: boolean): int32 {",
+            "    let cell = new Cell(0);",
+            "    maybe(flag, cell);",
+            "    return cell.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 0}, {"call": "run", "with": [false], "gives": 1}]
         }
       ]
     },
@@ -230,6 +248,18 @@
             "}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "return-expression-line-continuation",
+          "library": true,
+          "source": [
+            "function read(x:int32):int32 {return x",
+            "  + 1",
+            "}",
+            "export function run(x:int32):int32 {return read(x);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}]
         }
       ]
     },
@@ -292,6 +322,20 @@
           "name": "bare-function-value-names-real-3",
           "source": "function f():void {}function f(x:string):void {}function factory():()=>void {return f;}export function main(): void {}",
           "refused": [{ "code": "BODY05", "at": "f", "start": 84, "end": 85, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "bare-function-value-invocation",
+          "library": true,
+          "source": [
+            "function factory(): () => string { return undefined; }",
+            "function undefined(): string { return \"ok\"; }",
+            "export function run(): string {",
+            "    const f: () => string = factory();",
+            "    return f();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "ok"}]
         }
       ]
     },

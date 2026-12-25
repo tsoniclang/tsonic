@@ -12,6 +12,19 @@
           "name": "each-parameter-definition-grouped-annotation-2",
           "source": "function mark(main: (string), seen: boolean,) : void {}",
           "refused": [{ "code": "ENTRY01", "at": "", "start": 55, "end": 55 }]
+        },
+        {
+          "name": "grouped-annotation-parameter-slot",
+          "library": true,
+          "source": [
+            "function pick(main: (string), seen: boolean,): string {",
+            "    if (seen) { return main; }",
+            "    return \"no\";",
+            "}",
+            "export function run(): string { return pick(\"yes\", true); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "yes"}]
         }
       ]
     },
@@ -30,6 +43,18 @@
             { "code": "BIND01", "at": "f", "start": 37, "end": 38, "related": [{ "at": "f", "start": 9, "end": 10 }] },
             { "code": "BODY01", "at": "}", "start": 65, "end": 66, "related": [{ "at": "boolean", "start": 56, "end": 63 }] }
           ]
+        },
+        {
+          "name": "ordered-input-overload-identity",
+          "library": true,
+          "source": [
+            "function select(x: string, y: boolean): int32 { if (y) { return 1; } return 2; }",
+            "function select(y: boolean, x: string): int32 { if (y) { return 3; } return 4; }",
+            "function grouped(first: string, last: (boolean)): int32 { if (last) { return 5; } return 6; }",
+            "export function run(): int32 { return select(\"a\", true) + select(true, \"a\") + grouped(\"b\", true); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
         }
       ]
     },
@@ -85,6 +110,7 @@
     },
     {
       "rule": "each real parameter reserves its three nodes before the annotation or any later token",
+      "noRuntime": "The parser reserves nodes before reading a parameter annotation and exposes that ordering only through the node limit.",
       "cases": [
         {
           "name": "each-real-parameter-reserves-three-1",

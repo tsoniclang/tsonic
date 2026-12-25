@@ -107,6 +107,26 @@
             "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x===null || y===null)return 0;return x+y;}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "whole-slot-grant-invalidation",
+          "library": true,
+          "source": [
+            "function clear(x:mut<int32|null>):boolean {",
+            "    x = null;",
+            "    return true;",
+            "}",
+            "function choose(x:mut<int32|null>):int32 {",
+            "    if (x !== null && clear(x) && is<int32>(x)) return x;",
+            "    return 0;",
+            "}",
+            "export function run(input:int32):int32 {",
+            "    let x:int32|null = input;",
+            "    return choose(x);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 0}]
         }
       ]
     },
@@ -229,6 +249,26 @@
             "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{x??abort(x);return x;}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "sibling-skipped-arm-preserves-fact",
+          "library": true,
+          "source": [
+            "function reset(x:mut<int32|null>):int32 {",
+            "    x = null;",
+            "    return 0;",
+            "}",
+            "function choose(x:mut<int32|null>, flag:boolean):int32 {",
+            "    if (x === null) return 0;",
+            "    return flag ? reset(x) : x;",
+            "}",
+            "export function run(input:int32, flag:boolean):int32 {",
+            "    let x:int32|null = input;",
+            "    return choose(x, flag);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5, false], "gives": 5}, {"call": "run", "with": [5, true], "gives": 0}]
         }
       ]
     },
@@ -292,11 +332,26 @@
           "refused": [
             { "code": "ACCESS01", "at": "item", "start": 308, "end": 312, "related": [{ "at": "x:mut<int32|null>", "start": 15, "end": 32 }] }
           ]
+        },
+        {
+          "name": "a-skipped-read-must-not-contribute-to-the-answer",
+          "library": true,
+          "source": [
+            "export function run(n: int32): int32 {",
+            "    let item: int32;",
+            "    const result = false && item > 0;",
+            "    item = n;",
+            "    return result ? 0 : item;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
     {
       "rule": "every work cut through a nested short circuit, grant and alternative stops publication",
+      "noRuntime": "Only the checker reports exhaustion while checking the nested grant and short circuit.",
       "cases": [
         {
           "name": "work-cut-through-nested-short",

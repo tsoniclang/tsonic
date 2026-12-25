@@ -211,6 +211,33 @@
           "name": "zero-iterations-continue-step-constructor-13",
           "source": "function run(flag:boolean):int32{while(flag){return 1;}}export function main(): void {}",
           "refused": [{ "code": "BODY01", "at": "}", "start": 55, "end": 56, "related": [{ "at": "int32", "start": 27, "end": 32 }] }]
+        },
+        {
+          "name": "continue-visits-the-step-before-the-next-iteration",
+          "library": true,
+          "source": [
+            "class Count {",
+            "    value: int32;",
+            "    constructor(n: int32) {",
+            "        let sum: int32;",
+            "        for (sum = 0; sum < n; sum += 1) {",
+            "            if (sum < 2) continue;",
+            "            break;",
+            "        }",
+            "        this.value = sum;",
+            "    }",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    const count = new Count(n);",
+            "    return count.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [0], "gives": 0},
+            {"call": "run", "with": [1], "gives": 1},
+            {"call": "run", "with": [5], "gives": 2}
+          ]
         }
       ]
     },
@@ -236,6 +263,19 @@
           "name": "never-each-for-part-has-4",
           "source": "function stop():never{for(;;){}}function run():void{for(;;stop()){break;}}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "the-update-fails-only-after-continue",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"update\"); }",
+            "export function run(skip: boolean): int32 {",
+            "    for (;; stop()) { if (skip) break; continue; }",
+            "    return 5;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 5}, {"call": "run", "with": [false], "throws": "update"}]
         }
       ]
     },
@@ -294,6 +334,32 @@
             "        }export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "repeat-with-a-value-and-then-with-absence",
+          "library": true,
+          "source": [
+            "function mutate(x: mut<int32>): void { x += 1; }",
+            "function identity<T>(x: T): T { return x; }",
+            "function work(input: mut<int32 | null>): int32 {",
+            "    if (input === null) return 0;",
+            "    let result: int32 = 0;",
+            "    for (let i: int32 = 0; i < 2; i += 1) {",
+            "        let y = input;",
+            "        const before = identity(y);",
+            "        if (y !== null) {",
+            "            mutate(y);",
+            "            result = y;",
+            "        }",
+            "        if (before === null) result *= 10;",
+            "        input = null;",
+            "    }",
+            "    return result;",
+            "}",
+            "export function run(n: int32): int32 { let x: int32 | null = n; return work(x); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [5], "gives": 60}, {"call": "run", "with": [0], "gives": 10}]
         }
       ]
     }

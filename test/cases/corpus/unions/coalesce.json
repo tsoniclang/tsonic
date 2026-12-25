@@ -120,6 +120,24 @@
           "name": "known-numeric-arm-gives-context-5",
           "source": "function f(item:uint64|null):void{main() ?? item;}export function main(): void {}",
           "refused": [{ "code": "BODY03", "at": "main()", "start": 34, "end": 40 }]
+        },
+        {
+          "name": "uint64-fallback-arithmetic-context",
+          "library": true,
+          "source": [
+            "function f(item:uint64|null):int32 {",
+            "    const value = item ?? (9007199254740993 + 1);",
+            "    if (value === 9007199254740993) return 1;",
+            "    if (value === 9007199254740994) return 2;",
+            "    return 0;",
+            "}",
+            "export function run(useFallback:boolean):int32 {",
+            "    if (useFallback) return f(null);",
+            "    return f(9007199254740993);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [false], "gives": 1}, {"call": "run", "with": [true], "gives": 2}]
         }
       ]
     },
@@ -256,6 +274,28 @@
           "name": "constant-uses-distinguish-absence-from-12",
           "source": "function f():boolean{return true ?? missing;}export function main(): void {}",
           "refused": [{ "code": "BIND04", "at": "missing", "start": 36, "end": 43 }]
+        },
+        {
+          "name": "constant-uses-absence-not-falsy",
+          "library": true,
+          "source": [
+            "function pick(flag:boolean):int32 {",
+            "    const zero:int32 = 0 ?? 5;",
+            "    const no:boolean = false ?? true;",
+            "    const empty:string = '' ?? 'x';",
+            "    const maybe:int32|null = null;",
+            "    const fallback:int32 = maybe ?? 7;",
+            "    const text:int32 = empty === '' ? 2 : 0;",
+            "    if (flag) return zero + fallback;",
+            "    if (no) return 100;",
+            "    return text + fallback;",
+            "}",
+            "export function run(flag:boolean):int32 {",
+            "    return pick(flag);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 9}]
         }
       ]
     },
@@ -281,11 +321,24 @@
           "name": "mandatory-absent-fallback-can-terminate-4",
           "source": "function stop():never{return stop();}function next(input:boolean):boolean{return input;}function f(input:boolean|null):boolean{input ?? stop();}export function main(): void {}",
           "refused": [{ "code": "BODY01", "at": "}", "start": 143, "end": 144, "related": [{ "at": "boolean", "start": 119, "end": 126 }] }]
+        },
+        {
+          "name": "mandatory-fallback-throws-while-present-input-skips-it",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"missing\"); }",
+            "function mandatory(): int32 { null ?? stop(); }",
+            "function pick(x: int32 | null): int32 { return x ?? stop(); }",
+            "export function run(flag: boolean): int32 { if (flag) return mandatory(); return pick(4); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "throws": "missing"}, {"call": "run", "with": [false], "gives": 4}]
         }
       ]
     },
     {
       "rule": "a multi-arm subtraction has an exact work frontier and cannot return a partial program",
+      "noRuntime": "A work stop while subtracting arms prevents publication, leaving no result to execute.",
       "cases": [
         {
           "name": "multi-arm-subtraction-has-exact",

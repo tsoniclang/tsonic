@@ -74,6 +74,43 @@
             {"id":"Log","name":"Log","text":"export declare class Log implements ImplicitlyCopyable","facts":{"category":"handle"},"members":[{"id":"Log.new","text":"constructor(name: string, ...tags: Slice<string>);","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{},{"escapes":"no","keeps":false}]}},{"id":"Log.add","text":"add(level: int32, ...parts: Slice<string>): void;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{},{"escapes":"no","keeps":false}]}},{"id":"Log.of","text":"static of(...names: Slice<string>): Log;","facts":{"fails":true,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","keeps":false}]}}]}
           ] }],
           "refused":[{"code":"CALL03","at":"1","start":91,"end":92,"related":[{"module":["sys","native"],"at":"...paths: Slice<string>","start":29,"end":52}]},{"code":"CALL03","at":"l","start":103,"end":104,"related":[{"module":["sys","native"],"at":"...paths: Slice<string>","start":29,"end":52}]}]
+        },
+        {
+          "name": "empty-explicit-and-spread-rest-inputs",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { join } from \"native\";",
+                "export function run(paths: string[]): string {",
+                "    return `[${join()}][${join(\"a\", \"b\")}][${join(...paths)}]`;",
+                "}"
+              ]
+            }
+          ],
+          "maps": [["app", "native", ["sys", "native"]]],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#join",
+                  "name": "join",
+                  "text": "export declare function join(...paths: Slice<string>): string;",
+                  "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "keeps": false}]}
+                }
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [["x", "y", "z"]], "gives": "[][a/b][x/y/z]"}]
         }
       ]
     }

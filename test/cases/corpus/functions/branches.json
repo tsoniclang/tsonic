@@ -199,6 +199,31 @@
           "name": "multiple-abrupt-exits-can-coexist-4",
           "source": "function f(flag:boolean):string{if(flag)return 'ok';else stop();}function stop():never{return stop();}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "three-exits-and-an-ordinary-end",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"stop\"); }",
+            "function choose(left: boolean, right: boolean, fail: boolean, n: mut<int32>): void {",
+            "    if (left) return;",
+            "    if (right) throw new Error(\"right\");",
+            "    if (fail) { if (stop()) n = 2; else n = 3; }",
+            "    n = 1;",
+            "}",
+            "export function run(left: boolean, right: boolean, fail: boolean): int32 {",
+            "    let n: int32 = 0;",
+            "    choose(left, right, fail, n);",
+            "    return n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [true, true, true], "gives": 0},
+            {"call": "run", "with": [false, true, true], "throws": "right"},
+            {"call": "run", "with": [false, false, true], "throws": "stop"},
+            {"call": "run", "with": [false, false, false], "gives": 1}
+          ]
         }
       ]
     },
@@ -323,6 +348,7 @@
     },
     {
       "rule": "all lower work cuts and the final publication boundary preserve original outcomes",
+      "noRuntime": "The checker alone decides when the work allowance is sufficient to publish the program or its diagnostics.",
       "cases": [
         {
           "name": "all-lower-work-cuts-final",

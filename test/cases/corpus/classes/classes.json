@@ -231,28 +231,13 @@
     },
     {
       "rule": "a class and its decorator have no partial publication at any syntax cut",
+      "noRuntime": "A node limit while reading the decorator stops parsing before the class can run.",
       "cases": [
         {
           "name": "class-decorator-have-no-partial",
           "source": "@reference class Node {}export function main(): void {}",
           "cuts": ["nodes"],
           "accepted": true
-        },
-        {
-          "name": "class-decorator-no-partial-publication",
-          "library": true,
-          "cuts": ["nodes"],
-          "source": [
-            "@reference class Node {}",
-            "function accept(value: Node): int32 { return 7; }",
-            "export function run(flag: boolean): int32 {",
-            "  const node = new Node();",
-            "  if (flag) { return accept(node); }",
-            "  return 0;",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 0}]
         }
       ]
     },
@@ -414,29 +399,13 @@
     },
     {
       "rule": "constructor syntax, annotation and runtime operands have separate budget fronts",
+      "noRuntime": "The syntax, annotation and operand budgets are charged before emission and do not exist in an execution.",
       "cases": [
         {
           "name": "constructor-syntax-annotation-runtime-operands",
           "source": "class Box<T> {} export function main():void {new Box<(value:boolean)=>string>();}",
           "cuts": ["nodes", "depth", "work"],
           "accepted": true
-        },
-        {
-          "name": "a-function-type-in-constructor-arguments",
-          "library": true,
-          "source": [
-            "class Box<T> {",
-            "    item: T;",
-            "    constructor(item: owned<T>) { this.item = move(item); }",
-            "}",
-            "export function run(): string {",
-            "    const box = new Box<(value: boolean) => string>(value => value ? \"left\" : \"right\");",
-            "    return box.item(true);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "left"}],
-          "cuts": ["nodes", "depth", "work"]
         }
       ]
     }

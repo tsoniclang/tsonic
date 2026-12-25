@@ -177,6 +177,7 @@ const left = [
         "concurrency/waiting-loops",
     ]],
     ["An external operation runs only on the target.", [
+        "functions/remaining-declared:empty-explicit-and-spread-rest-inputs",
         "unions/owners-in-another-union",
         "interfaces/selected-slot:supplier-drop",
         "interfaces/through-values:interface-cleanup-hook-once",

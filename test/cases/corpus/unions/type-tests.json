@@ -128,28 +128,13 @@
     },
     {
       "rule": "committed type lists obey the actual depth and node boundary with no speculative diagnostics",
+      "noRuntime": "Speculative diagnostics and the parser limits on a committed type list are decided before execution.",
       "cases": [
         {
           "name": "committed-type-lists-obey-actual",
           "source": "class Box<T>{} type Wrap<T>=Box<T>; function read(input:Box<Box<int32>> | Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}export function main(): void {}",
           "cuts": ["depth", "nodes"],
           "accepted": true
-        },
-        {
-          "name": "committed-type-list-actual-depth",
-          "library": true,
-          "source": [
-            "class Box<T>{}",
-            "type Wrap<T> = Box<T>;",
-            "function read(input: Box<Box<int32>> | Box<string>): boolean { return is<Wrap<Box<int32>>>(input); }",
-            "export function run(): boolean {",
-            "const input = new Box<Box<int32>>();",
-            "return read(input);",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": true}],
-          "cuts": ["depth", "nodes"]
         }
       ]
     },

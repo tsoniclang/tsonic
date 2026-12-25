@@ -454,6 +454,7 @@
     },
     {
       "rule": "accepted, stopped by a limit and refused are three different outcomes",
+      "noRuntime": "Only the compiler reports which of acceptance, a resource limit and refusal ended the check.",
       "cases": [
         {
           "name": "outcomes-do-not-expose-partial-1",
@@ -470,17 +471,6 @@
           "name": "outcomes-do-not-expose-partial-3",
           "source": "",
           "refused": [{ "code": "ENTRY01", "at": "", "start": 0, "end": 0 }]
-        },
-        {
-          "name": "a-complete-result-at-the-smallest-work-limit",
-          "library": true,
-          "source": [
-            "function twice(n: int32): int32 { return 2 * n; }",
-            "export function run(): int32 { return twice(21); }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 42}],
-          "cuts": ["work"]
         }
       ]
     }

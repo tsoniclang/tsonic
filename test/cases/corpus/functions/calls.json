@@ -293,6 +293,7 @@
     },
     {
       "rule": "calls that are nested thousands of times stop with the depth, few nested calls are checked",
+      "noRuntime": "The depth of the source calls is limited while checking the syntax, before evaluation begins.",
       "cases": [
         {
           "name": "nested-calls-use-explicit-stacks-1",
@@ -378,6 +379,19 @@
           "name": "call-no-normal-result-prevents-12",
           "source": "function stop():never {return stop();} function take(value:boolean):boolean {return value;}function test():boolean {stop(); missing();}export function main(): void {}",
           "refused": [{ "code": "BIND04", "at": "missing", "start": 124, "end": 131 }]
+        },
+        {
+          "name": "mandatory-call-or-early-return",
+          "library": true,
+          "source": [
+            "function stop(): never { throw new Error(\"stop\"); }",
+            "export function run(flag: boolean): boolean {",
+            "    if (flag) return true;",
+            "    stop();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": true}, {"call": "run", "with": [false], "throws": "stop"}]
         }
       ]
     },

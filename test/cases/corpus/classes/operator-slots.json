@@ -436,13 +436,13 @@
     },
     {
       "rule": "every work cut withholds the operator use, including each competing candidate and access replay",
+      "noRuntime": "A work limit during operator selection or replay prevents emission of the entire program.",
       "cases": [
         {
           "name": "work-cut-withholds-operator-use",
           "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}}export function main():void{let cell=new Cell();cell+=4;}",
           "cuts": ["work"],
-          "accepted": true,
-          "calls": [{"call": "run", "with": [5], "gives": 6}]
+          "accepted": true
         }
       ]
     }

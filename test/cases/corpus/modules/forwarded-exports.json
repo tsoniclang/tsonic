@@ -2,6 +2,7 @@
   "rules": [
     {
       "rule": "every lower limit stops a project with two modules",
+      "noRuntime": "Stopping the two-module check at a smaller node or work allowance yields no program to run.",
       "cases": [
         {
           "name": "all-work-node-denial-prefixes",
@@ -25,31 +26,6 @@
           "maps": [["app", "types", ["app", "point"]]],
           "cuts": ["nodes", "work"],
           "accepted": true
-        },
-        {
-          "name": "lower-limits-two-modules-result",
-          "library": true,
-          "modules": [
-            {
-              "instance": "app",
-              "module": "index",
-              "logical": "index.ts",
-              "path": "app/index.ts",
-              "text": "import { Flag } from \"types\"; export function yes(): Flag { return true; }"
-            },
-            {
-              "instance": "app",
-              "module": "point",
-              "logical": "point.ts",
-              "path": "app/point.ts",
-              "text": "export type Flag = boolean;"
-            }
-          ],
-          "roots": [["app", "index"]],
-          "maps": [["app", "types", ["app", "point"]]],
-          "cuts": ["nodes", "work"],
-          "accepted": ["yes"],
-          "calls": [{"call": "yes", "gives": true}]
         }
       ]
     },

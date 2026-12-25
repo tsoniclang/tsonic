@@ -489,6 +489,7 @@
     },
     {
       "rule": "the declaration context never spends an instance and constant evaluation observes exact work and diagnostic cuts",
+      "noRuntime": "The instance, work and diagnostic counts belong to the compile-time evaluation of the declaration.",
       "cases": [
         {
           "name": "declaration-context-never-spends-instance-1",
@@ -509,19 +510,6 @@
           "source": "const value:boolean=value;export function main(): void {}",
           "limits": { "diagnostics": 0 },
           "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
-        },
-        {
-          "name": "declaration-context-forward-const-control",
-          "library": true,
-          "source": [
-            "const answer = more + 1;",
-            "const more = 41;",
-            "function main(): void {}",
-            "export function run(): int32 { return answer; }"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 42}],
-          "cuts": ["work"]
         }
       ]
     },

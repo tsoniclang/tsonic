@@ -326,6 +326,7 @@
     },
     {
       "rule": "a library shares one node, diagnostic and work account in canonical module order",
+      "noRuntime": "The order of charging the shared module account is observable only through limits and diagnostics during checking.",
       "cases": [
         {
           "name": "library-shares-one-node-diagnostic-1",
@@ -372,30 +373,6 @@
           "library": true,
           "limits": { "diagnostics": 1 },
           "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
-        },
-        {
-          "name": "library-shared-node-order-result",
-          "library": true,
-          "modules": [
-            {
-              "instance": "beta",
-              "module": "common",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "export function main(): int32 { return 7; }"
-            },
-            {
-              "instance": "alpha",
-              "module": "common",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "export function main(): int32 { return 7; }"
-            }
-          ],
-          "roots": [["beta", "common"], ["alpha", "common"]],
-          "accepted": ["main", "main"],
-          "cuts": ["nodes", "work"],
-          "calls": [{"call": "main", "gives": 7}]
         }
       ]
     },

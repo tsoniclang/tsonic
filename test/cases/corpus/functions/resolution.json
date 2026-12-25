@@ -373,6 +373,50 @@
           "refused": [
             { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "module": ["app", "library"], "at": "right: Columns<K,N>", "start": 298, "end": 317 }] }
           ]
+        },
+        {
+          "name": "unused-importer-matrix-product-order",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "library",
+              "logical": "library.ts",
+              "path": "src/library.ts",
+              "text": [
+                "export class Rows<M extends comptime<uint32>, K extends comptime<uint32>> {",
+                "    value: int32;",
+                "    constructor(value: int32) { this.value = value; }",
+                "}",
+                "export class Columns<K extends comptime<uint32>, N extends comptime<uint32>> {",
+                "    value: int32;",
+                "    constructor(value: int32) { this.value = value; }",
+                "    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(",
+                "        left: Rows<M,K>, right: Columns<K,N>",
+                "    ):Rows<M,N> { return new Rows<M,N>(left.value * 10 + right.value); }",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Rows, Columns } from \"./library.js\";",
+                "function unused(left: Rows<2,3>, right: Columns<3,4>): Rows<2,4> { return left * right; }",
+                "function product(left: Rows<2,3>, right: Columns<3,4>): Rows<2,4> { return left * right; }",
+                "export function run(): int32 {",
+                "    let left = new Rows<2,3>(1);",
+                "    let right = new Columns<3,4>(2);",
+                "    let result = product(left, right);",
+                "    return result.value;",
+                "}"
+              ]
+            }
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
         }
       ]
     }
