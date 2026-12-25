@@ -33,6 +33,18 @@ export async function checkContract(command, folder) {
                 exercise(command, row, join(folder, file + "-" + number)))));
         });
     }
+    test("usage is on output for help and on the error stream for wrong words", async () => {
+        const cwd = join(folder, "usage");
+        await mkdir(cwd);
+        const help = await command(cwd, ["--help"]);
+        assert.equal(help.code, 0);
+        assert.equal(help.errors, "");
+        assert.match(help.output, /^Usage: tsonic-x new   \[--library NAME\]\n/);
+        for (const words of [[], ["--help", "build"], ["new", "--library"], ["check", "--library", "a"]]) {
+            assert.deepEqual(await command(cwd, words), { code: 2, output: "", errors: help.output }, words.join(" "));
+        }
+        assert.deepEqual(await readdir(cwd), []);
+    });
     report(command, folder);
     interruptions(command, folder);
     checks(command, folder);
@@ -154,8 +166,13 @@ function limits(command, folder) {
         const head = '{ "main": "src/main.ts", "targets": { "x": {}, "y": { "deep": ', tail = " } } }";
         // The object of the file, that of the targets and that of y are three levels.
         const nested = levels => head + "[".repeat(levels - 3) + "]".repeat(levels - 3) + tail;
+        const objects = levels => head + '{"a":'.repeat(levels - 3) + '1' + "}".repeat(levels - 3) + tail;
         const sized = size => (head + "1" + tail).padEnd(size, " ");
-        const rows = [["64 levels", nested(64), ""], ["65 levels", nested(65), /SET01/], ["1 MiB", sized(1_048_576), ""],
+        const rows = [["64 levels", nested(64), ""], ["65 levels", nested(65), /SET01/],
+            ["64 objects", objects(64), ""], ["65 objects", objects(65), /SET01/],
+            ["first character of escape", '{"x":"\\', /^tsonic\.json:1:7 SET01 This escape is not known\.\n$/],
+            ["end of a character number", '{"x":"\\u03', /^tsonic\.json:1:7 SET01 This is the number of no character\.\n$/],
+            ["1 MiB", sized(1_048_576), ""],
             ["one byte more", sized(1_048_577), /^tsonic\.json SET01 A file of settings has at most 1 MiB\.\n$/],
             ["no UTF-8", Buffer.concat([Buffer.from(head + '"'), Buffer.from([0xff]), Buffer.from('"' + tail)]), /^tsonic\.json SET01 The file is no text in UTF-8\.\n$/]];
         await Promise.all(rows.map(([title, text, wanted], number) => context.test(title, async () => {
@@ -163,7 +180,10 @@ function limits(command, folder) {
             await write(cwd, { "tsonic.json": text, "src/main.ts": "export function main(): void {}\n" });
             const { code, errors: error } = await command(cwd, ["check"]);
             if (wanted === "") assert.deepEqual({ code, error }, { code: 0, error: "" });
-            else assert.match(error, wanted);
+            else {
+                assert.equal(code, 1);
+                assert.match(error, wanted);
+            }
         })));
     });
 
