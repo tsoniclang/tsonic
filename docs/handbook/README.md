@@ -164,6 +164,15 @@ Start with a small program and work through the groups in order, or choose a cha
 - [A file for one target](modules/targets.md)
 - [Calling Tsonic from JavaScript](modules/embedding.md)
 
+### Libraries
+
+- [Modules of the libraries](libraries/modules.md)
+- [Files and paths](libraries/files.md)
+- [Processes and the console](libraries/process.md)
+- [A local HTTP server](libraries/http.md)
+- [Dates, URLs and timers](libraries/globals.md)
+- [Reading and writing JSON](libraries/json.md)
+
 ### Command line
 
 - [Starting a package with new](command-line/new.md)

@@ -22,10 +22,7 @@ Call the function from `main` instead. A [module constant](../compile-time/const
 
 ```ts {file="start.ts" prints=""}
 function openShop(): void {}
-
-export function main(): void {
-    openShop();
-}
+export function main(): void { openShop(); }
 ```
 
 Use [named imports and exports](../modules/imports.md) for the values each file needs. A namespace import gives a module a local name.
@@ -57,14 +54,10 @@ Write a [function type](../functions/arrows.md) for a field that contains a func
 
 ## Share a behaviour
 
-A [class](../types/classes.md) sets up its fields in its constructor. Store the object that supplies a behaviour in one of those fields.
-
-A [method](../types/methods.md) can call an operation on that field.
+A [class](../types/classes.md) sets up its fields in its constructor. Store the object that supplies a behaviour in one of those fields. A [method](../types/methods.md) can call an operation on that field.
 
 ```ts {file="rate.ts" call="price()" gives="200"}
-class Rate {
-    cents(): int32 { return 100; }
-}
+class Rate { cents(): int32 { return 100; } }
 
 class Ticket {
     private rate: Rate;
@@ -73,8 +66,7 @@ class Ticket {
 }
 
 export function price(): int32 {
-    const ticket = new Ticket();
-    return ticket.price(2);
+    return new Ticket().price(2);
 }
 ```
 
@@ -82,9 +74,7 @@ For several implementations, declare an [interface](../types/interfaces.md) with
 
 ## Express a choice of type
 
-A type alias names a type. It does not change the value you give it.
-
-To use a value from a union, test it where you need it. A cast cannot supply a missing check.
+A type alias names a type. It does not change the value you give it. To use a value from a union, test it where you need it. A cast cannot supply a missing check.
 
 ```ts {file="items.ts" refused="SYN03"}
 function title(item: string | int32): string {
@@ -110,9 +100,7 @@ Use [generic functions](../generics/functions.md) with explicit parameter types.
 
 ## Keep statements separate
 
-Write one declaration per local name. A type is required when the initializer comes later.
-
-An assignment or increment changes a variable and yields no value. A comma cannot join two expressions to produce the second result. Separate the steps so it is clear which value each calculation reads.
+Write one declaration per local name. A type is required when the initializer comes later. An assignment or increment changes a variable and yields no value. A comma cannot join two expressions to produce the second result. Separate the steps so it is clear which value each calculation reads.
 
 ```ts {file="serial.ts" refused="SYN03"}
 export function ticket(): int32 {
@@ -138,13 +126,9 @@ export function ticket(): int32 {
 }
 ```
 
-## Pass all inputs explicitly
+## Choose a replacement
 
-Use [overloads](../functions/overloads.md) or a missing value for an optional input. A parameter that gathers [remaining arguments](../functions/rest.md) comes last.
-
-Pass a completed [template](../basics/strings.md) to a function instead of using a tag.
-
-## Work with outside data
+Use [overloads](../functions/overloads.md) or a missing value for an optional input. A parameter that gathers [remaining arguments](../functions/rest.md) comes last. Pass a completed [template](../basics/strings.md) to a function instead of using a tag.
 
 Use [Unknown](../modules/unknown.md) at a library boundary that supplies unclassified data. There is no unrestricted `any` or lowercase `unknown`. Read [JSON](../libraries/json.md) through its package and check the expected structure before using a field.
 
@@ -152,7 +136,9 @@ For equality, text, missing values, loops and lists see the [translation tables]
 
 ## Look up a refused form
 
-The table follows the order in the [language specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/LANGUAGE.md#forms-that-are-not-here). Each line is a separate example of syntax the compiler refuses. Names such as `a` and `b` stand for declarations in a program. The code is the first [diagnostic](../reference/errors.md) for the line.
+The tables follow the order in the [language specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/LANGUAGE.md#forms-that-are-not-here). Each line is a separate example of syntax the compiler refuses. Names such as `a` and `b` stand for declarations in a program. The code is the first [diagnostic](../reference/errors.md) for the line.
+
+### Modules
 
 | Refused form | Code | What to write instead | Chapter |
 | --- | --- | --- | --- |
@@ -162,6 +148,11 @@ The table follows the order in the [language specification](https://github.com/t
 | `import "./a.ts";` | `SYN06` | Import and call a named function to do the work. | [Files, imports and exports](../modules/imports.md) |
 | `enum Color { Red }` | `SYN06` | Name each constant and choose a common type. | [Constants](../compile-time/constants.md) |
 | `namespace N { }` | `SYN06` | Export the names from their own module. | [Files, imports and exports](../modules/imports.md) |
+
+### Classes and interfaces
+
+| Refused form | Code | What to write instead | Chapter |
+| --- | --- | --- | --- |
 | `class A extends B { }` | `SYN03` | Store an instance of the other class in a field. | [Classes and constructors](../types/classes.md) |
 | `abstract class A { }` | `SYN06` | Declare the common operations in an interface. | [Interfaces](../types/interfaces.md) |
 | `class A { size: int32 = 1; }` | `SYN03` | Give the field a value in the constructor. | [Several constructors](../types/constructors.md) |
@@ -178,11 +169,21 @@ The table follows the order in the [language specification](https://github.com/t
 | `@a() class A { }` | `SYN06` | Use a supported bare decorator without arguments. | [Names of the language](../reference/names.md) |
 | `interface A extends B { }` | `SYN03` | List the methods the interface requires. | [Interfaces](../types/interfaces.md) |
 | `interface A { size: int32; }` | `SYN03` | Ask for a public field in a generic bound. | [Public fields as a bound](../generics/fields.md) |
+
+### Functions
+
+| Refused form | Code | What to write instead | Chapter |
+| --- | --- | --- | --- |
 | `function f(x?: int32): void { }` | `SYN03` | Pass a value or an explicit null. | [Missing values](../basics/absence.md) |
 | `function f(x: int32 = 1): void { }` | `SYN03` | Provide another signature with fewer inputs. | [Overloads](../functions/overloads.md) |
 | `function f(...x: int32[], y: int32): void { }` | `SYN03` | Put the remaining arguments last. | [Remaining arguments](../functions/rest.md) |
 | `function f(x): void { }` | `SYN03` | Give the parameter its type. | [Functions and results](../functions/functions.md) |
 | `function f(x: A): x is B { }` | `SYN03` | Test the value at the point of use. | [Type patterns and public fields](../types/patterns.md) |
+
+### Types
+
+| Refused form | Code | What to write instead | Chapter |
+| --- | --- | --- | --- |
 | `type A = [int32, string];` | `SYN03` | Give the two parts names in a record. | [Records](../types/records.md) |
 | `type A = "a" \| "b";` | `SYN03` | Use a string and compare the allowed values. | [Booleans and comparisons](../basics/comparisons.md) |
 | `type A = keyof B;` | `SYN03` | Read field names during compilation. | [Classes and records as data](../compile-time/fields.md) |
@@ -196,6 +197,11 @@ The table follows the order in the [language specification](https://github.com/t
 | `type A = { [name: string]: int32 };` | `SYN03` | Use a map with text keys. | [Maps](../collections/maps.md) |
 | `function f<T = int32>(): void { }` | `SYN03` | Infer the type from an input or supply it at the call. | [Inference and default types](../generics/inference.md) |
 | `function f<F extends typefn<[T: Shape]>>(): void { }` | `SYN03` | Write the bounds in order without slot names. | [Bounds for type constructors](../generics/constructor-bounds.md) |
+
+### Statements
+
+| Refused form | Code | What to write instead | Chapter |
+| --- | --- | --- | --- |
 | `let a = 1;` | `SYN06` | Put changing state inside a function. | [Variables and constants](../basics/variables.md) |
 | `f();` | `SYN06` | Call the function from the program entry. | [Programs and libraries](../modules/programs.md) |
 | `function f(): void { var a = 1; }` | `SYN06` | Use a block-scoped variable. | [Variables and constants](../basics/variables.md) |
@@ -206,6 +212,11 @@ The table follows the order in the [language specification](https://github.com/t
 | `function f(): void { for (let i = 0, j = 0; ; ) { } }` | `SYN03` | Declare one counter before the loop. | [While, do and for loops](../functions/loops.md) |
 | `function f(): void { let a; }` | `SYN03` | Give the uninitialised variable a type. | [Scope and later assignment](../basics/scope.md) |
 | `function f(): void { ; }` | `SYN06` | Use an empty block where a statement is required. | [Comments, semicolons and names](../basics/names.md) |
+
+### Expressions
+
+| Refused form | Code | What to write instead | Chapter |
+| --- | --- | --- | --- |
 | `const a = b == c;` | `SYN06` | Compare values of the same type with strict equality. | [Booleans and comparisons](../basics/comparisons.md) |
 | `const a = -b ** c;` | `SYN06` | Put parentheses around the base or the power. | [Arithmetic, overflow and division](../basics/arithmetic.md) |
 | `const a = b++;` | `SYN03` | Save the old value, then increment separately. | [Assignment and evaluation order](../functions/assignment.md) |

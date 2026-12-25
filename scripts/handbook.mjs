@@ -75,20 +75,6 @@ function attributes(info) {
     return result;
 }
 
-// Old pages use one file per sample. This reader goes away with the last old page.
-function example(part) {
-    const old = /^ts (run|compiles|fails)\b *(.*)$/.exec(part.info);
-    if (!old) {
-        if (/^\/\/ ---$/m.test(part.code)) throw new Error("An example cannot hide declarations");
-        return attributes(part.info);
-    }
-    const [, mode, text] = old;
-    if (mode === "compiles") return { file: "main.ts", result: mode };
-    if (mode === "fails") return { file: "main.ts", refused: text };
-    const cut = text.lastIndexOf(" = ");
-    return { file: "main.ts", call: text.slice(0, cut), gives: text.slice(cut + 3) };
-}
-
 function addFile(project, part, outcome) {
     const type = part.info.split(" ")[0];
     if (type === "sh") {
@@ -255,18 +241,10 @@ for (const path of pages) {
             continue;
         }
         if (info === "ts sketch") continue;
-        const file = /^\w+ file (\S+)$/.exec(info);
-        if (file) {
-            mkdirSync(dirname(join(project, file[1])), { recursive: true });
-            writeFileSync(join(project, file[1]), code);
-        } else if (info === "sh run") {
-            for (const line of code.trimEnd().split("\n")) {
-                try { await runLine(line, project); }
-                catch (error) { failures.push(name + ": " + error.message); }
-            }
-        } else if (/^ts\b|^(?:js|json|sh)\s+\{/.test(info)) {
+        if (/^ts\b|^(?:js|json|sh)\s/.test(info)) {
             try {
-                const outcome = example(part);
+                if (/^\/\/ ---$/m.test(code)) throw new Error("An example cannot hide declarations");
+                const outcome = attributes(info);
                 const key = outcome.project ?? part;
                 if (!groups.has(key)) {
                     const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
