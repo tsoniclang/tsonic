@@ -3,7 +3,7 @@
 // --write replaces the diagnostic blocks once the expected codes have been checked.
 import ts from "typescript";
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -193,14 +193,13 @@ async function runLine(line, place) {
     if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
 }
 
-async function check({ place, sources, outcome, part, commands, packages }) {
+async function check({ place, sources, outcome, part, commands }) {
     if (!outcome && !commands.length) throw new Error("No outcome for the project");
     if (outcome && commands.length) throw new Error("A project needs just one outcome");
     if (!commands.length && (sources.has("package.json") || sources.has("tsonic.json"))) {
         throw new Error("Check package settings with a sh block");
     }
     mkdirSync(place, { recursive: true });
-    if (packages) cpSync(packages, join(place, "node_modules"), { recursive: true });
     for (const [file, code] of sources) {
         mkdirSync(dirname(join(place, file)), { recursive: true });
         writeFileSync(join(place, file), code);
@@ -249,9 +248,6 @@ for (const path of pages) {
     const project = join(work, String(chapters.length)), groups = new Map();
     chapters.push({ path, name, text, parts });
     mkdirSync(project);
-    const folder = join(root, "test/handbook", name.slice(0, -3));
-    const packages = !name.startsWith("..") && existsSync(folder) ? folder : undefined;
-    if (packages && parts.some(part => part.info === "sh run")) cpSync(packages, join(project, "node_modules"), { recursive: true });
     for (const part of parts) {
         const { info, code } = part;
         if (info === undefined) {
@@ -273,7 +269,7 @@ for (const path of pages) {
                 const outcome = example(part);
                 const key = outcome.project ?? part;
                 if (!groups.has(key)) {
-                    const sample = { name, info, packages, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
+                    const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
                     groups.set(key, sample);
                     samples.push(sample);
                 }
