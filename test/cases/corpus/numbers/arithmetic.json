@@ -384,6 +384,7 @@
     },
     {
       "rule": "all count-work cuts stop publication and nested static requests share their answers without recursion",
+      "noRuntime": "Reusing an answer during static count evaluation changes the work charged during compilation only.",
       "cases": [
         {
           "name": "all-count-work-cuts-stop-1",

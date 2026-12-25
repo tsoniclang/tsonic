@@ -267,6 +267,23 @@
             { "code": "FINISH02", "at": "fail()", "start": 178, "end": 184, "related": [{ "at": "x: owned<Tx>", "start": 147, "end": 159 }] },
             { "code": "FINISH02", "at": "return;", "start": 188, "end": 195, "related": [{ "at": "x: owned<Tx>", "start": 147, "end": 159 }] }
           ]
+        },
+        {
+          "name": "finish-a-ticket-on-the-only-normal-edge",
+          "library": true,
+          "source": [
+            "class Tx { @finish end(this: owned<Tx>): void {} }",
+            "function fail(): never { throw new Error(\"x\"); }",
+            "export function run(a: boolean): int32 {",
+            "    if (a || fail()) {",
+            "        const ticket = new Tx();",
+            "        move(ticket).end();",
+            "        return 1;",
+            "    }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 1}, {"call": "run", "with": [false], "throws": "x"}]
         }
       ]
     },

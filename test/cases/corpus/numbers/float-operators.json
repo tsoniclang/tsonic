@@ -151,6 +151,27 @@
           "name": "integer-floating-operators-select-one-125",
           "source": "function wrong():boolean{return 1 < 2 < 3;}export function main(): void {}",
           "refused": [{ "code": "BODY03", "at": "1 < 2", "start": 32, "end": 37 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-domain-observable",
+          "library": true,
+          "source": [
+            "function pair(value: float32): float32 { return 2 + value; }",
+            "function diff(value: float32): float32 { return 2 - value; }",
+            "export function run(flag: boolean): int32 {",
+            "    let v: float32 = float32(5) / float32(2);",
+            "    if (flag) {",
+            "        let s: float32 = pair(v);",
+            "        if (s > float32(4) && s < float32(5)) return 7;",
+            "        return 0;",
+            "    }",
+            "    let d: float32 = diff(v);",
+            "    if (d < float32(0) && d > float32(0) - float32(1)) return 9;",
+            "    return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 7}, {"call": "run", "with": [false], "gives": 9}]
         }
       ]
     }

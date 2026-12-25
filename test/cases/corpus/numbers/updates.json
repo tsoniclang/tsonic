@@ -251,6 +251,7 @@
     },
     {
       "rule": "shared constant dependencies are linear across uses, with untaken eligibility separate from evaluation",
+      "noRuntime": "Only the checker accounts for repeated dependency visits and separates eligibility from evaluation.",
       "cases": [
         {
           "name": "shared-constant-dependencies-linear-across-1",
@@ -290,6 +291,7 @@
     },
     {
       "rule": "work refusal names each crossed constant edge and a repeated count reuses the same initializer",
+      "noRuntime": "Only the checker reports which constant edge exhausted its work and whether it reused an initializer.",
       "cases": [
         {
           "name": "work-refusal-names-each-crossed",

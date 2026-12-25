@@ -113,6 +113,25 @@
           "refused": [
             { "code": "FINISH02", "at": "f()", "start": 327, "end": 330, "related": [{ "at": "const t = new Ticket();", "start": 303, "end": 326 }] }
           ]
+        },
+        {
+          "name": "a-release-enters-a-handler-that-throws-again",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function bad(): Task<void> {",
+            "    try { await later(); }",
+            "    finally { throw new Error(\"close\"); }",
+            "}",
+            "function f(): void {",
+            "    try { bad(); }",
+            "    catch (e) { throw new Error(\"again after \" + e.message); }",
+            "}",
+            "export function run(): void { f(); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "throws": "again after close"}],
+          "turn": true
         }
       ]
     },
@@ -153,6 +172,33 @@
           ],
           "library": true,
           "accepted": []
+        },
+        {
+          "name": "a-drop-may-catch-the-release-failure",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function bad(): Task<void> {",
+            "    try { await later(); }",
+            "    finally { throw new Error(\"close\"); }",
+            "}",
+            "class Q {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Q>): void {",
+            "        try { bad(); }",
+            "        catch (e) { if (e.message === \"close\") this.log.value.store(7); }",
+            "    }",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    { const value = new Q(log); }",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "turn": true
         }
       ]
     },
@@ -497,6 +543,28 @@
           "refused": [
             { "code": "FINISH02", "at": "f()", "start": 437, "end": 440, "related": [{ "at": "const t = new Ticket();", "start": 413, "end": 436 }] }
           ]
+        },
+        {
+          "name": "the-nonfailing-hook-leaves-the-ticket-for-its-owner",
+          "library": true,
+          "source": [
+            "class Ticket { @finish end(this: owned<Ticket>): void {} }",
+            "class Counter {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Counter>): void { this.log.value.store(1); }",
+            "}",
+            "function finish(log: Shared<Atomic<int32>>): void { const count = new Counter(log); }",
+            "export function run(): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    const ticket = new Ticket();",
+            "    finish(log);",
+            "    move(ticket).end();",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
         }
       ]
     }

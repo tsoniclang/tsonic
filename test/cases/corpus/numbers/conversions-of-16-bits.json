@@ -302,6 +302,24 @@
           "name": "all-numeric-domains-distinct-copies-121",
           "source": "function cmp(first:uint16,second:float64):boolean {return first === second;}export function main(): void {}",
           "refused": [{ "code": "BODY03", "at": "second", "start": 68, "end": 74, "related": [{ "at": "first", "start": 58, "end": 63 }] }]
+        },
+        {
+          "name": "compare-both-signs-at-16-bits",
+          "library": true,
+          "source": [
+            "type Id<T> = T;",
+            "function same<T extends ImplicitlyCopyable>(n: Id<T>): T { return copy(n); }",
+            "export function run(): boolean {",
+            "    const low: int16 = -32768;",
+            "    const high: uint16 = 65535;",
+            "    const a = same<int16>(low);",
+            "    const b = same<uint16>(high);",
+            "    return a === low && b === high && int32(a + int16(32767)) === -1",
+            "        && int32(b - uint16(65534)) === 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     }

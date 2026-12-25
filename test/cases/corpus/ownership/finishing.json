@@ -45,6 +45,25 @@
           "refused": [
             { "code": "LOCAL01", "at": "builder", "start": 199, "end": 206, "related": [{ "at": "builder", "start": 143, "end": 150 }] }
           ]
+        },
+        {
+          "name": "consume-the-builder-to-return-its-value",
+          "library": true,
+          "source": [
+            "class Builder {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    append(this: mut<Builder>): void { this.n += 3; }",
+            "    finish(this: owned<Builder>): int32 { return this.n; }",
+            "}",
+            "export function run(seed: int32): int32 {",
+            "    let builder = new Builder(seed);",
+            "    builder.append();",
+            "    return move(builder).finish();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 5}, {"call": "run", "with": [4], "gives": 7}]
         }
       ]
     }

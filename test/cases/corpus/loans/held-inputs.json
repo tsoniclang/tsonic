@@ -356,6 +356,22 @@
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "function setValue(a:mut<int32>,v:owned<int32>):void{a=v+2;}", "export function run():int32{const m=new Mutex<int32>(3);using g=m.lock();setValue(g.value,g.value);return g.value;}"],
           "accepted": ["run"]
+        },
+        {
+          "name": "guard-computed-read-output",
+          "library": true,
+          "source": [
+            "function put(a: mut<int32>, v: int32): void { a = v; }",
+            "function inc(n: int32): int32 { return n + 1; }",
+            "export function run(n: int32): int32 {",
+            "  const m = new Mutex<int32>(n);",
+            "  using g = m.lock();",
+            "  put(g.value, inc(g.value));",
+            "  return g.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 4}, {"call": "run", "with": [10], "gives": 11}]
         }
       ]
     },

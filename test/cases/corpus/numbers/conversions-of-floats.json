@@ -297,6 +297,17 @@
           "name": "all-numeric-domains-distinct-copies-300",
           "source": "type Id<T> = T; function convert(value:Id<float64>):float64 {return value;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "numeric-domain-float32-alias-preserves-width",
+          "library": true,
+          "source": [
+            "type Id<T> = T;",
+            "function convert(value:Id<float32>):float32{return copy(value);}",
+            "export function run(x:int32):int32{const v:float32=float32(x);const y:float32=convert(v);return int32(y);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [16777217], "gives": 16777216}, {"call": "run", "with": [7], "gives": 7}]
         }
       ]
     }

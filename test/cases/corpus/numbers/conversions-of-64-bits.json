@@ -302,6 +302,24 @@
           "name": "all-numeric-domains-distinct-copies-241",
           "source": "function cmp(first:uint64,second:float64):boolean {return first === second;}export function main(): void {}",
           "refused": [{ "code": "BODY03", "at": "second", "start": 68, "end": 74, "related": [{ "at": "first", "start": 58, "end": 63 }] }]
+        },
+        {
+          "name": "compare-both-signs-at-64-bits",
+          "library": true,
+          "source": [
+            "type Id<T> = T;",
+            "function same<T extends ImplicitlyCopyable>(n: Id<T>): T { return copy(n); }",
+            "export function run(): boolean {",
+            "    const low: int64 = -9223372036854775808;",
+            "    const high: uint64 = 18446744073709551615;",
+            "    const a = same<int64>(low);",
+            "    const b = same<uint64>(high);",
+            "    return a === low && b === high && int32(a + int64(9223372036854775807)) === -1",
+            "        && int32(b - uint64(18446744073709551614)) === 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": true}]
         }
       ]
     }

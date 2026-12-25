@@ -7,6 +7,21 @@
           "name": "open-mutable-field-permits-nonfailing",
           "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function build(divisor:int32):Pair {let local=new Pair();const old=move(local.left);const total=local.right+old;const decimal=float64(local.right)/2.0;const constant=checked(1+2);const half=checked(local.right/2);const dynamic=old/2;const skipped=true?1:local.right/divisor;local.left=total+constant+half+dynamic;const risky=local.right/divisor;const used=risky+skipped+constant;return move(local);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "open-mutable-field-before-restore-run",
+          "library": true,
+          "source": [
+            "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}",
+            "function build(divisor:int32):Pair {let local=new Pair();const old=move(local.left);const total=local.right+old;const constant=checked(1+2);const half=checked(local.right/2);const dynamic=old/2;const skipped=true?1:local.right/divisor;local.left=total+constant+half+dynamic;const risky=local.right/divisor;local.right=risky+skipped+constant;return move(local);}",
+            "export function run(divisor:int32):int32{const p=build(divisor);return p.left+p.right+divisor;}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [2], "gives": 14},
+            {"call": "run", "with": [5], "gives": 16},
+            {"call": "run", "with": [0], "throws": "Division by zero"}
+          ]
         }
       ]
     },

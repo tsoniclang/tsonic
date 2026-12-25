@@ -352,6 +352,33 @@
           "refused": [
             { "code": "LOAN02", "at": "a.v", "start": 219, "end": 222, "related": [{ "at": "const a: borrow<N> = head.up.up.up.up.up…", "start": 143, "end": 187 }] }
           ]
+        },
+        {
+          "name": "a-finite-chain-of-loans-behind-the-same-class",
+          "library": true,
+          "source": [
+            "class N {",
+            "    v: int32;",
+            "    up: mut<N[], up>;",
+            "    constructor(v: int32, up: mut<N[]>) { this.v = v; this.up = up; }",
+            "}",
+            "function read(head: mut<N>): int32 {",
+            "    const a: borrow<N> = head.up[0].up[0].up[0].up[0];",
+            "    head.v = 1;",
+            "    return a.v;",
+            "}",
+            "export function run(n: int32): int32 {",
+            "    let start: N[] = [];",
+            "    let first: N[] = [new N(n, start)];",
+            "    let second: N[] = [new N(2, first)];",
+            "    let third: N[] = [new N(3, second)];",
+            "    let fourth: N[] = [new N(4, third)];",
+            "    let head = new N(5, fourth);",
+            "    return read(head);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [8], "gives": 8}, {"call": "run", "with": [13], "gives": 13}]
         }
       ]
     },
@@ -465,6 +492,51 @@
           ],
           "library": true,
           "accepted": ["run"]
+        },
+        {
+          "name": "finalizer-walk-finding-output",
+          "library": true,
+          "source": [
+            "class K {",
+            "  n: int32;",
+            "  constructor(n: int32) { this.n = n; }",
+            "  change(this: mut<K>): void { this.n = 2; }",
+            "}",
+            "class V {",
+            "  k: borrow<K>;",
+            "  constructor(k: K) { this.k = k; }",
+            "}",
+            "class H {",
+            "  v: borrow<K>;",
+            "  constructor(v: K) { this.v = v; }",
+            "  @drop end(this: mut<H>): void { const n = this.v.n; }",
+            "}",
+            "function check(b: boolean): void { if (b) throw new Error(\"a\"); }",
+            "export function run(c: int32): int32 {",
+            "  let x = new K(c);",
+            "  let y = new K(c + 1);",
+            "  let w = new K(c + 2);",
+            "  const p = new V(x);",
+            "  let h: H;",
+            "  try {",
+            "    if (c < 2) {",
+            "      try {",
+            "        if (c === 0) { x.change(); h = new H(y); return 1; }",
+            "        h = new H(p.k);",
+            "        return 2;",
+            "      } finally { check(c < 1); }",
+            "    }",
+            "    h = new H(y);",
+            "    return 3;",
+            "  } finally { w.change(); }",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [1], "gives": 2},
+            {"call": "run", "with": [2], "gives": 3},
+            {"call": "run", "with": [0], "throws": "a"}
+          ]
         }
       ]
     }

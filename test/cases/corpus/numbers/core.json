@@ -52,6 +52,17 @@
           "name": "scalar-type-conversion-share-their-10",
           "source": "function convert(input:float64): float64 {return (float64)(input);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "scalar-conversion-canonical-float32",
+          "library": true,
+          "source": [
+            "type Single = float32;",
+            "function convert(input: int32): Single { return (float32)(input); }",
+            "export function run(x:int32):int32{const y:float32=convert(x);return int32(y);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [16777217], "gives": 16777216}, {"call": "run", "with": [7], "gives": 7}]
         }
       ]
     },
@@ -67,6 +78,16 @@
           "name": "all-numeric-domains-distinct-copies-301",
           "source": "function cmp(first:float64,second:float64):boolean {return first === second;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "numeric-domain-float64-equality-distinct",
+          "library": true,
+          "source": [
+            "function cmp(first:float64,second:float64):boolean{return first===second;}",
+            "export function run(x:int32):boolean{const a:float64=float64(x);const b:float64=float64(float32(x));return cmp(a,b);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [16777217], "gives": false}, {"call": "run", "with": [7], "gives": true}]
         }
       ]
     },
@@ -80,6 +101,26 @@
             { "instance": "app", "module": "bridge", "logical": "bridge.ts", "text": "export { u\\u0069nt32 as count };" }
           ],
           "accepted": true
+        },
+        {
+          "name": "module-name-passed-escaped-renamed",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { count as Size } from \"./bridge\";",
+                "function convert(input:uint32):Size{return Size(input);}",
+                "export function run(x:int32):int32{return int32(convert(uint32(x)));}"
+              ]
+            },
+            {"instance": "app", "module": "bridge", "logical": "bridge.ts", "text": "export { u\\u0069nt32 as count };"}
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}, {"call": "run", "with": [42], "gives": 42}]
         }
       ]
     },
@@ -111,6 +152,18 @@
           ],
           "maps": [["app", "foreign", ["tsonic", "core"]]],
           "accepted": true
+        },
+        {
+          "name": "ordinary-source-cannot-grant-privileges-observable",
+          "library": true,
+          "source": [
+            "function probe(v: int32): int32 { return int32(v); }",
+            "type int32 = string;",
+            "function int32(v: string): string { if (v === \"a\") return \"shadow-a\"; return \"shadow-b\"; }",
+            "export function run(s: string): string { return probe(s); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": ["a"], "gives": "shadow-a"}, {"call": "run", "with": ["b"], "gives": "shadow-b"}]
         }
       ]
     },
@@ -182,6 +235,7 @@
     },
     {
       "rule": "the names of the language consume ordinary resolution and conversion work",
+      "noRuntime": "Resolution and conversion of language names consume the checker’s work allowance before emission.",
       "cases": [
         {
           "name": "canonical-path-consumes-ordinary-resolution",

@@ -69,6 +69,8 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "failure/released-handlers:the-nonfailing-hook-leaves-the-ticket-for-its-owner",
+        "ownership/finish-edges:a-finally-return-releases-the-pending-result",
         "generics/cleanup-methods:release-only-a-completed-initializer",
         "failure/failed-releases:replace-and-release-the-function-supplied-by-the-caller",
         "failure/failed-releases:close-the-captured-owner-before-the-lent-value",
@@ -135,6 +137,7 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["The operation needs a mutex at run time.", [
+        "loans/held-inputs:guard-computed-read-output",
         "closures/retention:read-the-view-through-the-guard",
         "concurrency/guarded-values",
         "concurrency/owners-and-guards",
@@ -146,6 +149,7 @@ const left = [
         "concurrency/suspension:share-a-guard-and-an-atomic",
     ]],
     ["A Shared handle is created only at run time.", [
+        "failure/releases:clear-a-recursive-node-and-its-part-in-both-orders",
         "generics/endless-types:finite-recursive-type-fixed-argument-observable",
         "unions/copy-on-membership",
         "concurrency/weak-after-release",
@@ -243,6 +247,12 @@ const left = [
         "concurrency/thread-releases:a-borrowed-callback-and-its-release",
     ]],
     ["A task runs only at run time.", [
+        "failure/released-handlers:a-release-enters-a-handler-that-throws-again",
+        "failure/released-handlers:a-drop-may-catch-the-release-failure",
+        "failure/releases:failing-release-reaches-handler",
+        "failure/releases:handler-sees-value-at-exit",
+        "failure/releases:field-stored-despite-release-failure",
+        "failure/releases:slice-borrow-does-not-release",
         "loops/lending:read-a-lent-element-after-a-real-wait",
         "failure/numeric-origins",
         "concurrency/close-at-yield:suspended-parent-cancellation-and-delivery",

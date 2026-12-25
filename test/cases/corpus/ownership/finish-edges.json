@@ -279,6 +279,32 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "a-finally-return-releases-the-pending-result",
+          "library": true,
+          "source": [
+            "class Item {",
+            "    log: Shared<Atomic<int32>>;",
+            "    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }",
+            "    @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 1); }",
+            "}",
+            "function take(leave: boolean, c: owned<Item>): Item | null {",
+            "    try { return move(c); } finally { if (leave) return null; }",
+            "}",
+            "export function run(leave: boolean): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    let first: int32 = 0;",
+            "    {",
+            "        const result = take(leave, new Item(log));",
+            "        if (leave !== (result === null)) return -1;",
+            "        first = log.value.load();",
+            "    }",
+            "    return first * 10 + log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": 11}, {"call": "run", "with": [false], "gives": 1}]
         }
       ]
     },

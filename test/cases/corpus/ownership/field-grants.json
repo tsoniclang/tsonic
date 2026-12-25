@@ -35,6 +35,22 @@
           "name": "moving-field-requires-mutable-owned-5",
           "source": "class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}export function main():void{let value=new Item(1,2,3);move(value.left);value.right=3;value.left=1;}",
           "accepted": true
+        },
+        {
+          "name": "moving-field-mutable-owned-observable",
+          "library": true,
+          "source": [
+            "class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}",
+            "export function run(a:int32,b:int32):int32{",
+            "  let value=new Item(a,b,a+b);",
+            "  const prior = move(value.left);",
+            "  value.right=b+10;",
+            "  value.left=prior+20;",
+            "  return value.left*100 + value.right*10 + value.fixed;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1, 2], "gives": 2223}, {"call": "run", "with": [3, 4], "gives": 2447}]
         }
       ]
     },
@@ -63,6 +79,22 @@
           "name": "field-moves-preserve-independent-sibling-3",
           "source": "class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}function pair(left:int32,right:int32):void{}export function main():void{let value=new Item(1,2,3);pair(value.left,move(value.right));value.right=3;}",
           "accepted": true
+        },
+        {
+          "name": "field-moves-independent-sibling-observable",
+          "library": true,
+          "source": [
+            "class Item{left:int32;right:int32;readonly fixed:int32;constructor(left:int32,right:int32,fixed:int32){this.left=left;this.right=right;this.fixed=fixed;}}",
+            "function pair(left:int32,right:int32):int32{return left*10+right;}",
+            "export function run(a:int32,b:int32):int32{",
+            "  let value=new Item(a,b,a+b);",
+            "  const merged:int32=pair(value.left,move(value.right));",
+            "  value.right=b+5;",
+            "  return merged*100 + value.left*10 + value.right + value.fixed;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4, 7], "gives": 4763}, {"call": "run", "with": [2, 3], "gives": 2333}]
         }
       ]
     }

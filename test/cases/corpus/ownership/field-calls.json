@@ -50,6 +50,26 @@
           "refused": [
             { "code": "MOVE02", "at": "keep(input)", "start": 225, "end": 236, "related": [{ "at": "value", "start": 15, "end": 20 }] }
           ]
+        },
+        {
+          "name": "recursive-selected-bodies-overload-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "function keep(value:int32):int32{return 10/value;}",
+            "function keep(value:boolean):int32{return 7;}",
+            "function left(value:int32):int32{return right(value);}",
+            "function right(value:int32):int32{return value>0?value+1:left(1);}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const computed=left(input)*10+keep(false);",
+            "  item.value=before;",
+            "  return computed+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": 28}, {"call": "run", "with": [2], "gives": 38}]
         }
       ]
     },
@@ -75,6 +95,24 @@
           "name": "dead-branches-explicit-compile-time-4",
           "source": "class Packet { value:int32; constructor(){this.value=1;} }function hidden(value:int32):int32{return 10/value;}function spin():never{return spin();}function quiet():void{hidden(spin());}function run(input:int32):void{let item=new Packet();const before=move(item.value);quiet();item.value=before;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "dead-branch-comptime-eval-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "function hidden(value:int32):int32{return 10/value;}",
+            "function quiet():int32{if(false){return hidden(0);}const known=comptime(hidden(1));return known-6;}",
+            "export function run(n:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const q=quiet();",
+            "  item.value=before;",
+            "  return q*10+n+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 43}, {"call": "run", "with": [5], "gives": 46}]
         }
       ]
     },
@@ -99,11 +137,31 @@
           "refused": [
             { "code": "MOVE02", "at": "invoke(input)", "start": 229, "end": 242, "related": [{ "at": "value", "start": 15, "end": 20 }] }
           ]
+        },
+        {
+          "name": "immutable-alias-callee-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "function selected(input:int32):int32{return input*2;}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const source=selected;",
+            "  const invoke=move(source);",
+            "  const result=invoke(input);",
+            "  item.value=before;",
+            "  return result+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 7}, {"call": "run", "with": [5], "gives": 11}]
         }
       ]
     },
     {
       "rule": "restoration through a nonfailing callee retains every prior work cut",
+      "noRuntime": "An insufficient allowance while checking restoration stops publication before the callee can run.",
       "cases": [
         {
           "name": "restoration-through-nonfailing-callee-retains",
@@ -139,6 +197,24 @@
           "name": "methods-operator-providers-follow-actual-4",
           "source": "class Packet { value:int32; constructor(){this.value=1;} }class Source{static [operators.add](left:Source,right:int32):int32{return 1+right;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Source()+input;item.value=before;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "method-operator-selected-declaration-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "class Source{get(value:int32):int32{return 1+value;}static [operators.add](left:Source,right:int32):int32{return 2+right;}}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const m=new Source().get(input);",
+            "  const o=new Source()+input;",
+            "  item.value=before;",
+            "  return m*10+o+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 35}, {"call": "run", "with": [5], "gives": 68}]
         }
       ]
     },
@@ -156,6 +232,23 @@
           "name": "constructor-failure-attributed-selected-construction-2",
           "source": "class Packet { value:int32; constructor(){this.value=1;} }class Safe{constructor(value:int32){value+1;}}function run(input:int32):void{let item=new Packet();const before=move(item.value);new Safe(input);item.value=before;}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "constructor-selected-construction-run",
+          "library": true,
+          "source": [
+            "class Packet { value:int32; constructor(){this.value=1;} }",
+            "class Safe{sum:int32;constructor(value:int32){this.sum=value+1;} constructor(bad:boolean){throw new Error(\"wrong constructor\");}}",
+            "export function run(input:int32):int32{",
+            "  let item=new Packet();",
+            "  const before=move(item.value);",
+            "  const made=new Safe(input);",
+            "  item.value=before;",
+            "  return made.sum*10+item.value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 31}, {"call": "run", "with": [5], "gives": 61}]
         }
       ]
     }

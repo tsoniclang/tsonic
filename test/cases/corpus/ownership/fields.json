@@ -57,6 +57,26 @@
           "refused": [
             { "code": "MOVE01", "at": "box.cell.field", "start": 182, "end": 196, "related": [{ "at": "move", "start": 177, "end": 181 }] }
           ]
+        },
+        {
+          "name": "narrowed-direct-field-move-observable",
+          "library": true,
+          "source": [
+            "class Cell{field:int32|null;constructor(value:int32){this.field=value;}}",
+            "export function run(seed:int32):int32{",
+            "  let cell=new Cell(seed);",
+            "  if(cell.field!==null){",
+            "    const n:int32=move(cell.field);",
+            "    cell.field=n+10;",
+            "  }",
+            "  if(cell.field!==null){",
+            "    return cell.field+seed*100;",
+            "  }",
+            "  return 0;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 212}, {"call": "run", "with": [5], "gives": 515}]
         }
       ]
     },

@@ -65,6 +65,23 @@
           "refused": [
             { "code": "LOCAL01", "at": "value", "start": 134, "end": 139, "related": [{ "at": "value", "start": 107, "end": 112 }] }
           ]
+        },
+        {
+          "name": "skipped-transfers-never-acquire-grant-output",
+          "library": true,
+          "source": [
+            "function write(left: mut<int32>, right: int32): void {",
+            "  left = right;",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let value: int32 = n;",
+            "  write(value, false ? move(value) : n + 5);",
+            "  value += 1;",
+            "  return value;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 9}, {"call": "run", "with": [7], "gives": 13}]
         }
       ]
     },

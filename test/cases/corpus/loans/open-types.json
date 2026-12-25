@@ -41,6 +41,33 @@
           ],
           "library": true,
           "refused": [{ "code": "LOAN02", "at": "x", "start": 443, "end": 444, "related": [{ "at": "let x = move(s);", "start": 319, "end": 335 }] }]
+        },
+        {
+          "name": "open-type-field-put-through-loan-output",
+          "library": true,
+          "source": [
+            "class V {",
+            "  f: () => int32;",
+            "  constructor() { this.f = () => 1; }",
+            "}",
+            "class Holder {",
+            "  v: V;",
+            "  constructor() { this.v = new V(); }",
+            "}",
+            "function getV(t: mut<Holder>): mut<V, t> {",
+            "  return t.v;",
+            "}",
+            "function put<T>(t: mut<T>, g: owned<(t: mut<T>) => mut<V, t>>): void {",
+            "  g(t).f = () => 7;",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let h = new Holder();",
+            "  put<Holder>(h, getV);",
+            "  return h.v.f() + n;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 10}, {"call": "run", "with": [7], "gives": 14}]
         }
       ]
     },
@@ -152,6 +179,29 @@
           ],
           "library": true,
           "accepted": true
+        },
+        {
+          "name": "generic-put-array-output",
+          "library": true,
+          "source": [
+            "function put<T>(to: mut<T[]>, t: owned<T>): void {",
+            "  to.add(move(t));",
+            "}",
+            "export function run(n: int32): int32 {",
+            "  let items: int32[] = [n];",
+            "  put<int32>(items, n + 1);",
+            "  let flags: boolean[] = [];",
+            "    put<boolean>(flags, true);",
+            "    if (!flags[0]) return -1;",
+            "    let total: int32 = 0;",
+            "  for (const item of items) {",
+            "    total = total * 10 + item;",
+            "  }",
+            "  return total;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [3], "gives": 34}, {"call": "run", "with": [7], "gives": 78}]
         }
       ]
     }

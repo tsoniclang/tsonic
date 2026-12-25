@@ -326,6 +326,7 @@
     },
     {
       "rule": "every work cut through right-to-left typing withholds the result and charges each token once",
+      "noRuntime": "An interrupted right-to-left typing pass produces no code from which to observe its token charges.",
       "cases": [
         {
           "name": "work-cut-through-right-left",
