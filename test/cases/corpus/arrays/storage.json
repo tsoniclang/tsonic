@@ -40,6 +40,19 @@
           "refused": [
             { "code": "SIG06", "at": "Box<Node,65536>|null", "start": 105, "end": 125, "related": [{ "at": "Node", "start": 94, "end": 98 }] }
           ]
+        },
+        {
+          "name": "zero-length-array-recursive-node",
+          "library": true,
+          "source": [
+            "class Node {",
+            "    field: Node[0] | null;",
+            "    constructor() { this.field = null; }",
+            "}",
+            "export function run(): int32 { const node = new Node(); return node.field === null ? 1 : 0; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 1}]
         }
       ]
     },
@@ -93,6 +106,33 @@
           "refused": [
             { "code": "SIG06", "at": "Box<Cycle,65536>|null", "start": 106, "end": 127, "related": [{ "at": "Cycle", "start": 94, "end": 99 }] }
           ]
+        },
+        {
+          "name": "generic-storage-distinct-extents-wrapper",
+          "library": true,
+          "source": [
+            "class Box<T, N extends comptime<uint32>> {",
+            "    items: T[N] | null;",
+            "    constructor() { this.items = null; }",
+            "}",
+            "class Empty {",
+            "    field: Box<Empty, 0> | null;",
+            "    constructor() { this.field = null; }",
+            "}",
+            "class Finite {",
+            "    field: Box<Index<4>, 1> | null;",
+            "    constructor() { this.field = null; }",
+            "}",
+            "export function run(): int32 {",
+            "    const e = new Empty();",
+            "    const f = new Finite();",
+            "    if (e.field !== null) return 0;",
+            "    if (f.field !== null) return 0;",
+            "    return 1;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 1}]
         }
       ]
     }

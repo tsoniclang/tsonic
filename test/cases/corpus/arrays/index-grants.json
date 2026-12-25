@@ -7,6 +7,22 @@
           "name": "disjoint-constants-on-2-65000",
           "source": "function pair(first:mut<int32>,second:mut<int32>):void{}function run(values:mut<int32[65536]>):void{pair(values[2],values[65000]);pair(values[65000],values[2]);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "distant-elements-in-both-orders",
+          "source": [
+            "function advance(left: mut<int32>, right: mut<int32>): void { left += 1; right += 10; }",
+            "export function run(): int32 {",
+            "    let values = new int32[65536]();",
+            "    advance(values[2], values[65000]);",
+            "    const prior = values[2] * 100 + values[65000];",
+            "    advance(values[65000], values[2]);",
+            "    return prior * 10000 + values[2] * 100 + values[65000];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1101111}]
         }
       ]
     },
@@ -22,6 +38,23 @@
           "name": "folded-distinct-constants-shared-dynamic-2",
           "source": "function view(first:int32,second:int32):void{}function run(values:int32[65536],index:uint32,slot:Index<65536>):void{view(values[index],values[index]);view(values[slot],values[slot]);view(values[index],values[slot]);view(values[2],values[index]);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "folded-constants-and-shared-dynamic-reads",
+          "library": true,
+          "source": [
+            "function view(first:int32,second:int32):int32{return first*10+second;}",
+            "function pair(first:mut<int32>,second:mut<int32>):int32{return first+second;}",
+            "export function run(input:int32):int32{",
+            "let values:int32[4]=[input,input+1,input+2,input+3];",
+            "const index:uint32=uint32(input);",
+            "const shared:int32=view(values[index],values[index]);",
+            "const folded:int32=pair(values[1+1],values[3]);",
+            "return shared+folded;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 29}]
         }
       ]
     },
@@ -65,6 +98,21 @@
           "name": "aliasing-constants-dynamic-indices-index-values-6",
           "source": "function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<int32[65536]>,index:uint32,slot:Index<65536>):void{pair(values[1+1],values[3]);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "two-readers-may-share-an-index",
+          "source": [
+            "function view(a: int32, b: int32): int32 { return 10 * a + b; }",
+            "export function run(n: uint32): int32 {",
+            "    const values: int32[4] = [1, 2, 3, 4];",
+            "    const slot = Index.from<4>(n);",
+            "    if (slot === null) return 0;",
+            "    return view(values[n], values[slot]);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [2], "gives": 33}, {"call": "run", "with": [0], "gives": 11}]
         }
       ]
     },
@@ -80,6 +128,21 @@
           "name": "reading-subscript-after-overlapping-cell-2",
           "source": "function cellsPair(first:mut<uint32>,second:mut<uint32>):void{}function run(cells:mut<uint32[65536]>,other:mut<uint32[65536]>):void{cellsPair(cells[0],other[cells[1]]);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "read-the-first-cell-when-selecting-the-second",
+          "source": [
+            "function pair(a: mut<uint32>, b: mut<uint32>): void { a += 1; b += 10; }",
+            "export function run(): uint32 {",
+            "    let cells: uint32[2] = [1, 0];",
+            "    let other: uint32[3] = [4, 5, 6];",
+            "    pair(cells[0], other[cells[0]]);",
+            "    return 100 * cells[0] + other[1];",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 215}]
         }
       ]
     },
@@ -109,6 +172,23 @@
           "name": "whole-array-element-grants-overlap-4",
           "source": "function whole(all:mut<int32[65536]>,one:mut<int32>):void{}function reverse(one:mut<int32>,all:mut<int32[65536]>):void{}function run(values:mut<int32[65536]>,other:mut<int32[65536]>):void{reverse(values[2],other);}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "whole-and-element-grants-separate-arrays",
+          "library": true,
+          "source": [
+            "function whole(all:mut<int32[4]>,one:mut<int32>):int32{return all[0]*10+one;}",
+            "function reverse(one:mut<int32>,all:mut<int32[4]>):int32{return one*10+all[1];}",
+            "export function run(input:int32):int32{",
+            "let values:int32[4]=[input,input+1,input+2,input+3];",
+            "let other:int32[4]=[input+10,input+11,input+12,input+13];",
+            "const first:int32=whole(other,values[2]);",
+            "const second:int32=reverse(values[3],other);",
+            "return first+second;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 165}]
         }
       ]
     }

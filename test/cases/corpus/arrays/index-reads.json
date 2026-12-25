@@ -87,6 +87,27 @@
           "name": "bound-applies-literals-known-scalar-10",
           "source": "const external:uint32=4;function read(values:int32[4]):void{let index=external;values[index];}export function main(): void {}",
           "accepted": true
+        },
+        {
+          "name": "known-bounds-and-mutable-local-index",
+          "library": true,
+          "source": [
+            "const external:uint32=3;",
+            "export function run(input:int32):int32{",
+            "let values:int32[4]=[input,input+1,input+2,input+3];",
+            "const literal:int32=values[3];",
+            "const constant:int32=values[external];",
+            "const known:int32=values[uint32(1)+1];",
+            "const first:uint32=external;",
+            "const second:uint32=first;",
+            "const chained:int32=values[second];",
+            "let index:uint32=external;",
+            "const mutable:int32=values[index];",
+            "return literal+constant+known+chained+mutable;",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 19}]
         }
       ]
     },
@@ -130,6 +151,19 @@
           "refused": [
             { "code": "INDEX01", "at": "N", "start": 77, "end": 78, "related": [{ "at": "values", "start": 70, "end": 76 }, { "at": "at<4>(values)", "start": 124, "end": 137 }] }
           ]
+        },
+        {
+          "name": "symbolic-subscript-rechecked-at-caller",
+          "library": true,
+          "source": [
+            "function at<N extends comptime<uint32>>(values:int32[4]):int32{return values[N];}",
+            "export function run(input:int32):int32{",
+            "let values:int32[4]=[input,input+1,input+2,input+3];",
+            "return at<3>(values);",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [1], "gives": 4}]
         }
       ]
     },
