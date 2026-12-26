@@ -212,7 +212,12 @@ export function writtenType(context: mut<Context>, site: NodeId, binder: NodeId,
         return term === null ? null : fit(context.headers.editTypes(), term, domain, context.bindings.syntax().span(site), reports);
     }
     if (!resolve(context, site, reports)) return null;
-    const written = context.headers.typeAt(site);
+    let written = context.headers.typeAt(site);
+    const application = context.application;
+    if (application !== null && written !== null && context.headers.types().open(written)) {
+        written = context.headers.project(application, written, reports, context.bindings.syntax().span(site));
+        if (written === null) return null;
+    }
     if (written !== null) {
         if (domain === null || context.headers.types().staticDomain(written) === null) return written;
         return fit(context.headers.editTypes(), written, domain, context.bindings.syntax().span(site), reports);

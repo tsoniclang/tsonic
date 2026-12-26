@@ -10,7 +10,7 @@ import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindL
 import type { Types } from "../formation/formation.js";
 import { signedInteger, widthOf } from "../domains/numbers.js";
 import { typeName } from "../rows/type-names.js";
-import { ConstructorType, type PassingMode, type TypeId, type Variable } from "../rows/type-rows.js";
+import { StaticCalculation, ConstructorType, type PassingMode, type TypeId, type Variable } from "../rows/type-rows.js";
 import type { Scalar } from "../domains/value.js";
 
 // A type can have a text that is much longer than the program, so only this many types are written.
@@ -201,7 +201,15 @@ export class TypeWriter<S extends TypeSource> {
         else if (kind.same(kindUnion)) this.union(source, type);
         else if (kind.same(kindRecord)) this.record(source, type);
         else if (kind.same(kindCallable)) this.callable(source, type);
-        else if (kind.same(kindStaticValue) && source.types().open(type)) this.text("local constant");
+        else if (is<StaticCalculation>(shape)) {
+            const member = source.types().calculations.declaration(shape.site);
+            if (member === null || shape.parameter !== null) this.text("local constant");
+            else {
+                this.text(source.nameOf(shape.declaration));
+                this.text(".");
+                this.text(source.nameOf(member));
+            }
+        }
         else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
         else if (kind.same(kindBoolean)) this.text("boolean");
         else if (kind.same(kindString)) this.text("string");

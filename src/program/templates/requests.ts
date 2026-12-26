@@ -1,3 +1,4 @@
+import { answerKey } from "../projection/answers.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -175,9 +176,10 @@ export class AppliedRequests {
     at(position: uint32): AppliedOperand { return rowAt(this.operands, position - this.first); }
 
     add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
-        if (group.answers.has(node, owner.key)) return;
+        const key = answerKey(group.bindings, node, owner.key);
+        if (group.answers.has(node, key)) return;
         const root = group.reserveFragment(owner.key, type, owner.site);
-        group.answers.reserve(node, this.end(), root, owner.key);
+        group.answers.reserve(node, this.end(), root, key);
         appendRow(this.operands, new AppliedOperand(node, root, owner));
     }
 }

@@ -306,7 +306,17 @@ export class Substitutions {
             return types.projected(shape, owner);
         }
         const term = types.calculations.calculated(shape.site, null, actuals.domain);
-        if (term !== null) return fit(types, term, shape.domain, site, reports);
+        if (term !== null) {
+            const input = types.calculations.input(shape.site);
+            const before = reports.findingCount();
+            const value = fit(types, term, shape.domain, input ?? site, reports);
+            if (value === null && input !== null) {
+                let places = createList<Span>();
+                appendRow(places, site);
+                reports.attachRequests(before, move(places));
+            }
+            return value;
+        }
         if (reports.suspend()) types.calculations.pending = new RequiredSize(shape.site, actuals, site);
         return null;
     }

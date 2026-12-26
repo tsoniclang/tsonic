@@ -1,3 +1,4 @@
+import { answerKey } from "../projection/answers.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -249,7 +250,7 @@ class Filling {
                 this.supplyMade(key, demand, map, target, output);
                 continue;
             }
-            const answer = demand.answers.at(target.fragment, key);
+            const answer = demand.answers.at(target.fragment, answerKey(demand.bindings, target.fragment, key));
             if (is<Id<ModuleConstantKey>>(answer)) {
                 map.supply(target, answer);
                 const bits = demand.answers.number(answer.position);

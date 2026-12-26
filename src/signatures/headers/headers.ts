@@ -1,3 +1,4 @@
+import { bodyOf } from "../../names/bindings/locals.js";
 import { fit } from "../../types/formation/static.js";
 import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { is, move, Error, type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -88,7 +89,28 @@ export class HeaderTasks {
         return this.signatures;
     }
 
+    // Index requests before a declaration can form the class of a later header.
+    private uses(this: mut<HeaderTasks>, bindings: Bindings): void {
+        const syntax = bindings.syntax();
+        const uses = bindings.memberUses();
+        for (let i: uint32 = 0; i < uses.count(); i += 1) {
+            const use = uses.at(i);
+            const site = bindings.memberSite(use);
+            const owner = bindings.ownerOf(use);
+            if (owner === null || site === null) continue;
+            const definition = bindings.definition(owner);
+            if (is<ModuleConstant>(syntax.production(definition))) continue;
+            const body = bodyOf(syntax, definition);
+            const member = bindings.memberAt(use);
+            const parent = member === null ? null : bindings.associated(member);
+            if (parent === null || member === null) continue;
+            const needs = body === null || use.position < body.position ? parent : owner;
+            this.table.calculations.demand(needs, site.position, member, syntax.span(use));
+        }
+    }
+
     declare(this: mut<HeaderTasks>, bindings: Bindings, order: List<TypeStep>, reports: mut<Reports>): boolean {
+        this.uses(bindings);
         const syntax = bindings.syntax();
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -334,8 +356,7 @@ export class HeaderTasks {
         if (input === null) throw new Error("Missing static input");
         const domain = this.inputDomain(input);
         const site = bindings.memberSite(need.site) ?? bindings.definition(need.constant);
-        this.table.calculations.member(site.position);
-        this.table.calculations.demand(owner, site.position);
+        this.table.calculations.member(site.position, true);
         return domain === null ? null : this.table.computation(owner, site.position, domain);
     }
 

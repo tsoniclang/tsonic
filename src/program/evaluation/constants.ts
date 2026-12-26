@@ -34,7 +34,7 @@ import { argumentFailure, type Evaluations, failure, memberFailure } from "./out
 import { ProgramRows } from "../rows/program.js";
 import { check, generic, request, symbolic } from "../applications/translation.js";
 import { textField, typesField } from "../../typing/expressions/computed.js";
-import { Answers } from "../projection/answers.js";
+import { Answers, answerKey } from "../projection/answers.js";
 import { Values, Writer } from "./values.js";
 import type { Waiting } from "../search/waiting.js";
 
@@ -504,7 +504,7 @@ export class Execution {
             const inner = this.rows.constants.at(id);
             const value = is<AggregateConstant | FilledConstant>(inner) ? rows.constants.at(this.results.relocate(id)) : inner;
             const owner = this.requests.application(i);
-            answers.add(site, value, owner === null ? null : owner.key);
+            answers.add(site, value, owner === null ? null : answerKey(this.bindings, site, owner.key));
         }
         return move(answers);
     }

@@ -120,8 +120,9 @@ export class Request implements ImplicitlyCopyable {
             if (term === null) throw new Error("Missing static binder");
             const domain = types.staticDomain(term);
             if (domain === null) throw new Error("Missing static domain");
+            if (!types.open(term)) return rows.expression(this.node, domain, types.staticValue(term));
             if (context.application !== null) {
-                const argument = types.argument(context.application, types.variable(term).position);
+                const argument = types.argument(context.application.actuals, types.variable(term).position);
                 return rows.expression(this.node, domain, types.staticValue(argument));
             }
             return rows.expression(this.node, domain, new StaticRead(term, value.site));

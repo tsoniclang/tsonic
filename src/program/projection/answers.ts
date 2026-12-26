@@ -1,13 +1,21 @@
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { noArguments } from "../../types/rows/type-rows.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { Keys } from "../../instances/keys.js";
-import { type InstanceKey, type InstanceId, type ModuleConstantId, ModuleConstantKey } from "../../core/storage/key.js";
+import { InstanceKey, type InstanceId, type ModuleConstantId, ModuleConstantKey } from "../../core/storage/key.js";
 import { Error, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Made } from "../rows/made.js";
+
+export function answerKey(bindings: Bindings, node: NodeId, key: InstanceKey): InstanceKey {
+    const member = bindings.memberAt(node);
+    if (member === null || !bindings.definition(member).same(node)) return key;
+    return new InstanceKey(member, key.owner, noArguments, null);
+}
 
 // A private body asks the machine for a value. Its executable counterpart gets the completed constant.
 export class Answers {

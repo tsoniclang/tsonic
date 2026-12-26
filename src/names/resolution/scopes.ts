@@ -34,6 +34,7 @@ import type { UnitSource } from "../../source/project.js";
 
 export class Bindings {
     private dependent: PairIndex;
+    private uses: IdList<Node>;
     private tree: Syntax;
     private declared: Declarations;
     private rows: Resolution;
@@ -41,6 +42,7 @@ export class Bindings {
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
         this.dependent = new PairIndex();
+        this.uses = new IdList<Node>();
         this.tree = move(syntax);
         this.declared = move(declared);
         this.rows = move(rows);
@@ -74,9 +76,12 @@ export class Bindings {
             identity = paths.insert(identity, key.position, parent.position) ?? parent.position;
             site = parent;
         }
+        this.uses.append(site);
         this.dependent.insert(site.position, 1, root.position);
         this.dependent.insert(site.position, 2, identity);
     }
+
+    memberUses(): borrow<IdList<Node>> { return this.uses; }
 
     hasAssociated(): boolean { return this.dependent.count() !== 0; }
 
@@ -125,6 +130,7 @@ export class Bindings {
                 this.selection(paths, constant, site);
                 const owner = this.ownerOf(site);
                 if (owner === null) continue;
+                this.rows.required.insert(owner.position, 0, 0);
                 const outer = this.parent(owner);
                 const data = this.tree.production(this.definition(owner));
                 const local = outer !== null && outer.same(parent);

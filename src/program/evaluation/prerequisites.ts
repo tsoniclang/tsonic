@@ -214,11 +214,11 @@ export class Order {
         if (is<Unresolved>(source)) return this.wait(tasks, source);
         if (source === null) return false;
         const type = source.result();
+        const scalar = decides(headers.types(), type);
         const owner = bindings.associated(id);
         if (owner === null) this.inputs.keep(id, move(source));
         else {
-            const site = bindings.definition(id);
-            headers.editTypes().calculations.member(site.position);
+            const site = bindings.definition(id); headers.editTypes().calculations.member(site.position, scalar);
             const term = headers.editTypes().computation(owner, site.position, type);
             headers.answer(id, term);
         }
@@ -306,7 +306,7 @@ export class Order {
             appendRow<Step>(this.work, new NeedType(null, bindings.whole(id)));
             return true;
         }
-        if (!decides(tasks, tasks.declaredType(bindings.syntax(), id))) {
+        if (!decides(tasks.types(), tasks.declaredType(bindings.syntax(), id))) {
             if (is<Useful>(step)) return this.giveUp(entry);
             const syntax = bindings.syntax();
             const input = bindings.staticInput(step.site);
@@ -357,7 +357,7 @@ export class Order {
     private question(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, step: Question, entering: boolean,
         reports: mut<Reports>): boolean {
         const node = step.node;
-        if (step.size !== null && tasks.types().calculations.calculated(node.position, null, step.size.actuals.domain) !== null) return this.done();
+        if (step.answered(tasks.view())) return this.done();
         if (this.answered.lookup(node.position, step.key()) !== null) return this.done();
         const entry = this.path.top();
         if (entering) {

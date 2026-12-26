@@ -163,15 +163,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
             break;
         }
         const application = new Applied(search.demand.key(position), search.demand.requested(position));
-        const owner = application.key.owner;
-        if (owner !== null && bindings.hasAssociated()) {
-            const actuals = headers.types().actuals(owner);
-            headers.editTypes().calculations.require(application.key.declaration, actuals, application.site);
-            if (headers.types().calculations.waiting()) {
-                appendRow(resume, position);
-                continue;
-            }
-        }
+        if (bindings.hasAssociated() && waitingForOwner(headers, application)) { appendRow(resume, position); continue; }
         const site = missing(headers, application.key);
         if (site !== null) {
             found.add(new Waiting(site, application.key.declaration, application, false), position + 1);
@@ -180,7 +172,13 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         }
         search.demand.asker = position;
         const requests = search.requests(headers, templates, application, null, reports);
-        if (requests === null) continue;
+        if (requests === null) {
+            if (headers.editTypes().calculations.defer()) {
+                reports.resume();
+                appendRow(resume, position);
+            }
+            continue;
+        }
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const target = rowAt(requests, i);
             if (target.made) found.add(new Waiting(target.fragment, application.key.declaration, application, true), position + 1);
@@ -197,6 +195,14 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         found.direct(id, templates.sources.at(id).rows());
     }
     return ordered(found);
+}
+
+function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
+    const owner = application.key.owner;
+    if (owner === null) return false;
+    const actuals = headers.types().actuals(owner);
+    headers.editTypes().calculations.require(application.key.declaration, actuals, application.site);
+    return headers.types().calculations.waiting();
 }
 
 function ordered(found: Found): List<Waiting> {

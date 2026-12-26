@@ -1,3 +1,4 @@
+import type { Types } from "../../types/formation/formation.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -70,8 +71,8 @@ function ready(syntax: Syntax, local: NodeId, position: uint32): boolean {
 }
 
 // Only these values can decide a test or stand in a type.
-export function decides(tasks: HeaderTasks, type: TypeId): boolean {
-    const kind = tasks.types().kind(type);
+export function decides(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
     return kind.numeric() || kind.same(kindBoolean);
 }
 
@@ -171,7 +172,7 @@ export class Needs {
         appendRow<Step>(this.found, new Question(node, this.owner, needed, null));
     }
 
-    question(this: mut<Needs>, bindings: Bindings, tasks: mut<HeaderTasks>, step: Question, subject: NodeId, end: uint32): void {
+    question(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, step: Question, subject: NodeId, end: uint32): void {
         const data = bindings.syntax().production(subject);
         const first = is<Local>(data) ? data.value.of(subject).position
             : is<ModuleConstant>(data) ? data.value.of(subject).position : subject.position;
@@ -197,7 +198,7 @@ export class Needs {
     }
 
     // Nodes come in the order of the source, so a test starts after the node that it belongs to.
-    scan(this: mut<Needs>, bindings: Bindings, tasks: mut<HeaderTasks>, first: uint32, end: uint32): void {
+    scan(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, first: uint32, end: uint32): void {
         const syntax = bindings.syntax();
         let inside = first;
         let part = first;
@@ -213,10 +214,6 @@ export class Needs {
             const next = measureOf(syntax, node);
             if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
-            if (bindings.hasAssociated() && bindings.associated(this.owner) === null) {
-                const member = bindings.memberSite(node);
-                if (member !== null) tasks.editTypes().calculations.demand(this.owner, member.position);
-            }
             if (bindings.computedExtent(node) && node.position !== first) this.ask(bindings, tasks, node, true);
             if (is<Construct>(data)) this.construction(bindings, tasks, node, data);
             else if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);

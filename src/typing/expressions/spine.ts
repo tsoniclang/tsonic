@@ -1,3 +1,4 @@
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { IdList } from "../../base/identity/list.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
@@ -268,6 +269,17 @@ class Spine {
 
     private leaf(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request, reports: mut<Reports>): void {
         const node = request.node;
+        const site = context.bindings.memberSite(node);
+        if (site !== null && context.headers.types().calculations.required(site.position)) {
+            const data = context.bindings.syntax().production(site);
+            const owner = context.bindings.memberAt(site);
+            if (is<ModuleConstant>(data) && owner !== null) {
+                const header = context.headers.typeAt(site);
+                this.calls.stack.push(new Require(site, rows.expressions.count(), null));
+                this.calls.stack.push(new Request(data.value.of(site), header, false, false));
+                return;
+            }
+        }
         const name = request.leaf(context, rows, reports);
         if (context.bindings.computedExtent(node) && context.bindings.pointed(node)
             && is<Identifier>(context.bindings.syntax().production(node))) {
@@ -541,7 +553,7 @@ function selectedField(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
                 if (term === null) return faulty(context, rows, node);
                 return rows.expression(node, type, context.headers.types().staticValue(term));
             }
-            context.headers.editTypes().calculations.member(site.position);
+            context.headers.editTypes().calculations.member(site.position, true);
             const term = context.headers.editTypes().computation(owner, site.position, type);
             return rows.expression(node, type, new StaticRead(term, site));
         }

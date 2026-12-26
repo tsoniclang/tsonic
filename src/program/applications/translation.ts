@@ -1,5 +1,6 @@
+import { IdList } from "../../base/identity/list.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -114,7 +115,7 @@ export class Source {
 
 // What a check adds to the headers. An attempt that came to a function without a result leaves nothing but its work.
 class Traces {
-    private readonly annotations: uint32;
+    readonly annotations: uint32;
     private readonly requirements: SubstitutionMark;
     private readonly claims: uint32;
     private readonly findings: TrialFindings;
@@ -159,6 +160,7 @@ export function request(bindings: Bindings, headers: mut<Headers>, id: Declarati
         traces.drop(headers, reports);
         return null;
     }
+    if (bindings.associated(id) !== null) headers.rewindAnnotations(traces.annotations);
     traces.keep(headers, reports);
     return body === null ? null : new Source(id, move(body));
 }
@@ -176,6 +178,11 @@ export class Question implements ImplicitlyCopyable {
         const id = bindings.memberAt(node);
         if (id === null) throw new Error("Expected an associated constant");
         return new Question(node, id, true, size);
+    }
+
+    answered(headers: Headers): boolean {
+        return this.size !== null && (headers.types().calculations.required(this.node.position)
+            || headers.calculated(this.node.position, null, this.size.actuals.domain) !== null);
     }
 
     key(): uint32 { return this.size === null ? 0 : this.size.actuals.domain + 1; }
@@ -205,7 +212,11 @@ export function ask(bindings: Bindings, headers: mut<Headers>, step: Question, r
     context.asked = true;
     const data = bindings.syntax().production(node);
     if (step.size !== null) {
-        context.application = step.size.actuals;
+        const parent = bindings.associated(step.owner);
+        if (parent === null) throw new Error("Missing class of a required size");
+        let actuals = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < step.size.actuals.count; i += 1) actuals.append(context.headers.types().argument(step.size.actuals, i));
+        context.application = context.headers.editTypes().environment(parent, actuals, null);
         if (!step.node.same(node)) context.selection = step.node;
     }
     const body = is<ModuleConstant>(data) ? initializer(context, node, data, reports) : question(context, node, reports);

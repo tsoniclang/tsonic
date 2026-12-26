@@ -1,3 +1,4 @@
+import type { Environment } from "../../types/rows/environments.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type Region } from "../../flow/regions.js";
@@ -15,7 +16,7 @@ import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
 import type { Trials } from "./trials.js";
-import type { PassingMode, TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
 export function preparePrimitives(types: mut<Types>): void {
@@ -77,7 +78,7 @@ export class Context {
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.
     asked: boolean;
-    application: TypeRange | null;
+    application: Environment | null;
     selection: NodeId | null;
     // The call that can be a split, because names stand opposite to it.
     halves: NodeId | null;

@@ -1,9 +1,9 @@
-import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
+import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange, TypeRow } from "./type-rows.js";
 
@@ -106,6 +106,7 @@ export class Calculations {
     private projected: PairIndex;
     private receivers: PairIndex;
     private demands: PairIndex;
+    private uses: List<Span>;
     private queue: List<RequiredSize>;
     pending: RequiredSize | null;
 
@@ -120,11 +121,27 @@ export class Calculations {
         this.receivers = new PairIndex();
         this.pending = null;
         this.demands = new PairIndex();
+        this.uses = createList<Span>();
         this.queue = createList<RequiredSize>();
     }
 
     // Fields and signatures need their sizes at formation. A read in a body belongs to the method instead.
-    demand(this: mut<Calculations>, owner: DeclarationId, site: uint32): void {
+    operand(this: mut<Calculations>, site: uint32): void { this.members.insert(site, 2, 0); }
+    required(site: uint32): boolean { return this.members.lookup(site, 2) !== null; }
+
+    input(site: uint32): Span | null {
+        const index = this.members.lookup(site, 3);
+        return index === null ? null : rowAt(this.uses, index);
+    }
+
+    declaration(site: uint32): DeclarationId | null {
+        const index = this.members.lookup(site, 1);
+        return index === null ? null : new Id<Declaration>(index);
+    }
+
+    demand(this: mut<Calculations>, owner: DeclarationId, site: uint32, member: DeclarationId, location: Span): void {
+        this.members.insert(site, 1, member.position);
+        if (this.members.insert(site, 3, rowCount(this.uses)) === null) appendRow(this.uses, location);
         let slot: uint32 = 0;
         for (; ; slot += 1) {
             const prior = this.demands.insert(owner.position, slot, site);
@@ -137,8 +154,16 @@ export class Calculations {
         for (let i: uint32 = 0; ; i += 1) {
             const site = this.demands.lookup(owner.position, i);
             if (site === null) return;
-            if (this.calculated(site, null, actuals.domain) === null) appendRow(this.queue, new RequiredSize(site, actuals, use));
+            if (!this.required(site) && this.calculated(site, null, actuals.domain) === null) appendRow(this.queue, new RequiredSize(site, actuals, use));
         }
+    }
+
+    defer(this: mut<Calculations>): boolean {
+        const size = this.pending;
+        if (size === null) return false;
+        this.pending = null;
+        appendRow(this.queue, size);
+        return true;
     }
 
     waiting(): boolean { return rowCount(this.queue) !== 0; }
@@ -146,12 +171,15 @@ export class Calculations {
     next(this: mut<Calculations>): RequiredSize | null {
         while (rowCount(this.queue) !== 0) {
             const size = popRow(this.queue);
-            if (this.calculated(size.site, null, size.actuals.domain) === null) return size;
+            if (!this.required(size.site) && this.calculated(size.site, null, size.actuals.domain) === null) return size;
         }
         return null;
     }
 
-    member(this: mut<Calculations>, site: uint32): void { this.members.insert(site, 0, 0); }
+    member(this: mut<Calculations>, site: uint32, scalar: boolean): void {
+        this.members.insert(site, 0, 0);
+        if (!scalar) this.operand(site);
+    }
     associated(site: uint32): boolean { return this.members.lookup(site, 0) !== null; }
 
     receiver(type: TypeId): TypeId | null {
