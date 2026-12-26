@@ -20,10 +20,10 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth += 1;
     if (row.fields.count === 0) {
         out.line();
-        out.text("pub empty: u8,");
+        out.text("pub(crate) empty: u8,");
     } else if (row.form.identity) {
         out.line();
-        out.text("pub stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        out.text("pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
             out.text(",");
@@ -33,7 +33,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
         attributes(out, tree, row.attributes, i);
-        out.text("pub field");
+        out.text("pub(crate) field");
         out.text(decimal(i));
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));

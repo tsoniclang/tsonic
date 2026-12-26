@@ -4,7 +4,7 @@ import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
-import { NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { Boundary, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -122,12 +122,11 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
         return;
     }
     const gate = row.gate;
-    const waits = gate !== null && gate.waits;
-    const loan = gate === null || gate.loan;
-    const fails = gate !== null || row.fails;
-    out.text(waits ? "pub async fn " : "pub fn ");
+    const site = gate.site;
+    const fails = site !== null || row.fails;
+    out.text(gate.waits ? "pub async fn " : "pub fn ");
     out.text(item.alias);
-    out.text(loan ? "<'a>(" : "(");
+    out.text(gate.loan ? "<'a>(" : "(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
         out.text("a");
@@ -137,36 +136,46 @@ function exported(out: mut<Writer>, tree: Tree, item: Export): void {
     }
     out.text(") -> ");
     if (fails) out.text("Result<");
+    if (gate.release !== 0) out.text("tsonic_runtime::Owned<");
     printType(out, tree, row.output);
+    if (gate.release !== 0) out.text(">");
     if (fails) out.text(", tsonic_runtime::Failure>");
     out.text(" { ");
-    if (gate !== null && !waits) {
+    if (site !== null && !gate.waits) {
         out.text("tsonic_runtime::start::require(");
-        quote(out, gate.site);
+        quote(out, site);
         out.text(")?; ");
     }
-    if (waits) out.text("tsonic_runtime::start::checked(");
-    else out.text("let result = ");
+    out.text("let result = ");
+    if (gate.waits) out.text("tsonic_runtime::start::checked(async move { ");
+    invokeEntry(out, tree, item, row);
+    if (site !== null && gate.waits) {
+        out.text(".await }, ");
+        quote(out, site);
+        out.text(").await?; ");
+    } else out.text(row.fails ? "?; " : "; ");
+    if (fails) out.text("Ok(");
+    if (gate.loan) out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
+    else if (gate.release === 2) out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
+    else if (gate.release === 1) out.text("tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); Ok(()) })");
+    else out.text("result");
+    out.text(fails ? ") }" : " }");
+}
+
+function invokeEntry(out: mut<Writer>, tree: Tree, item: Export, row: Boundary): void {
     out.text(item.module);
     out.text("::");
     out.text(item.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
+        const transfer = tree.types.at(tree.types.item(row.inputs, i)).name === "tsonic_runtime::Owned";
+        if (transfer) out.text("unsafe { ");
         out.text("a");
         out.text(decimal(i));
+        if (transfer) out.text(".transfer() }");
     }
-    if (gate !== null && waits) {
-        out.text("), ");
-        quote(out, gate.site);
-        out.text(").await }");
-        return;
-    }
-    out.text(row.fails ? ")?; " : "); ");
-    if (fails) out.text("Ok(");
-    if (loan) out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
-    else out.text("result");
-    out.text(fails ? ") }" : " }");
+    out.text(")");
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {

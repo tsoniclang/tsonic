@@ -262,3 +262,20 @@ test("a single formatted float does not allocate a second text", () => {
     assert.match(code, /number_text::show/);
     assert.doesNotMatch(code, /template\(format_args!/);
 });
+
+test("Rust callers retain the release obligation until transfer or drop", () => {
+    const { project, diagnostic } = emit(`
+        class Ticket {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<this>): void { this.id = 0; }
+        }
+        export function make(): Ticket { return new Ticket(3); }
+        export function consume(value: owned<Ticket>): void {}
+    `);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /tsonic_runtime::Owned::new\(result,/);
+    assert.match(root, /unsafe \{ a0\.transfer\(\) \}/);
+    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /pub\(crate\) field0:/);
+});

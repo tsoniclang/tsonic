@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Expression } from "./expression.js";
 import type { Block } from "./block.js";
@@ -34,24 +34,26 @@ export class Start implements ImplicitlyCopyable {
 }
 
 export class Gate implements ImplicitlyCopyable {
-    readonly site: string;
+    readonly site: string | null;
     readonly waits: boolean;
     readonly loan: boolean;
-    constructor(site: string, waits: boolean, loan: boolean) {
+    readonly release: uint32;
+    constructor(site: string | null, waits: boolean, loan: boolean, release: uint32) {
         this.site = site;
         this.waits = waits;
         this.loan = loan;
+        this.release = release;
     }
 }
 
 export class Boundary implements ImplicitlyCopyable {
-    readonly gate: Gate | null;
+    readonly gate: Gate;
     readonly inputs: Run<Type>;
     readonly output: Type;
     readonly changes: boolean;
     readonly fails: boolean;
 
-    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean, gate: Gate | null) {
+    constructor(inputs: Run<Type>, output: Type, changes: boolean, fails: boolean, gate: Gate) {
         this.gate = gate;
         this.inputs = inputs;
         this.output = output;

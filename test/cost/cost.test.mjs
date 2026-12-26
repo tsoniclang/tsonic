@@ -92,6 +92,9 @@ lto = "thin"
 use std::hint::black_box;
 use tsonic_runtime::Text;
 fn main() {
+    tsonic_runtime::start::enter(|| { compare(); Ok(()) }).unwrap();
+}
+fn compare() {
     let name = Text::literal("alpha-λ");
     let text = Text::from(format!("{}{{abc}}", "prefix".repeat(2048)).as_str());
     let bytes = vec![17u8; 65536];

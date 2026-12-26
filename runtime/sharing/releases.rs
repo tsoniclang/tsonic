@@ -141,3 +141,71 @@ mod failures {
         assert!(pending.unwrap_err().closing);
     }
 }
+
+/// A Rust caller owns the result until it explicitly releases it, moves
+/// it into a generated adapter, or lets it fall out of scope.
+pub struct Owned<T> {
+    value: Option<T>,
+    finish: fn(T) -> Result<(), Failure>,
+}
+
+impl<T> Owned<T> {
+    pub fn new(value: T, finish: fn(T) -> Result<(), Failure>) -> Self {
+        Self { value: Some(value), finish }
+    }
+
+    pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
+
+    /// # Safety
+    /// The caller assumes the complete planned release obligation.
+    pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
+
+    pub fn release(mut self) -> Result<(), Failure> {
+        (self.finish)(self.value.take().unwrap())
+    }
+}
+
+impl<T> Drop for Owned<T> {
+    fn drop(&mut self) {
+        if let Some(value) = self.value.take() {
+            if let Err(error) = (self.finish)(value) {
+                crate::start::unhandled(error);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod public_owners {
+    use super::*;
+    use std::{cell::Cell, rc::Rc};
+
+    fn finish(log: Rc<Cell<usize>>) -> Result<(), Failure> {
+        log.set(log.get() + 1);
+        Ok(())
+    }
+
+    #[test]
+    fn exactly_one_release_path() {
+        let log = Rc::new(Cell::new(0));
+        drop(Owned::new(log.clone(), finish));
+        Owned::new(log.clone(), finish).release().unwrap();
+        let value = unsafe { Owned::new(log.clone(), finish).transfer() };
+        assert_eq!(log.get(), 2);
+        finish(value).unwrap();
+        assert_eq!(log.get(), 3);
+    }
+
+    #[test]
+    fn explicit_failure_returns_and_drop_failure_reaches_the_loop() {
+        fn fail(_: ()) -> Result<(), Failure> {
+            Err(Failure::new(crate::Text::literal("release"), "entry"))
+        }
+        assert!(Owned::new((), fail).release().is_err());
+        let result = crate::start::enter(|| {
+            drop(Owned::new((), fail));
+            Ok(())
+        });
+        assert!(result.is_err());
+    }
+}

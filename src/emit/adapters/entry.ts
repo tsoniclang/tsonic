@@ -28,12 +28,11 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content);
     const waits = instance.form.waits && !instance.form.yields;
     const starts = waits || forms.layout.starts.body(entry.instance.position);
-    if (!loan && !starts) {
-        return new Export(module, name, alias, null);
-    }
     const site = siteOf(forms.program, instance.origin);
     if (loan && (instance.form.waits || instance.form.yields)) return unsupported("RUST", "suspending loan boundary", site);
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
+    const release: uint32 = signature.content.owned() ? forms.layout.releasePolicy(id) : 0;
+    let wrap = starts || loan || release !== 0;
     const result = contentType(tree, forms, id, signature.content, true);
     if (result === null) return unsupported("RUST", "public result type", site);
     const output = loan ? tied(result) : result;
@@ -56,10 +55,15 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         if (type === null) return unsupported("RUST", "public input type", site);
         const exposed = linked.at(i) === 0 ? type : tied(type);
         if (exposed === null) return unsupported("RUST", "public loan from an erased input", site);
-        inputs.append(tree.types.add(exposed));
+        if (input.content.owned() && forms.layout.releasing.has(input.type)) {
+            const payload = tree.types.add(exposed);
+            inputs.append(tree.types.add(new Type("tsonic_runtime::Owned", payload, null, null)));
+            wrap = true;
+        } else inputs.append(tree.types.add(exposed));
     }
+    if (!wrap) return new Export(module, name, alias, null);
     const run = tree.types.run(inputs);
-    const gate = starts ? new Gate(placeText(forms.program, instance.origin), waits, loan) : null;
+    const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, loan, release);
     const boundary = new Boundary(run, output, signature.content.mutable(), !instance.form.yields && instance.code.facts.fails, gate);
     return new Export(module, name, alias, boundary);
 }

@@ -36,7 +36,7 @@ export class Suspension {
             const target = program.rows.instances.at(op.target);
             if (!target.form.waits || target.form.yields) continue;
             const output = program.types.argument(target.signature.result, 0);
-            releases.replace(i, layout.taskRelease(output));
+            releases.replace(i, layout.releasePolicy(output));
             if (body !== null) inner.replace(i, layout.frames.inside(body, id) ? 1 : 2);
         }
         this.releases = move(releases);

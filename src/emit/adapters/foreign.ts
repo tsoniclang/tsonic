@@ -57,7 +57,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     let call = converted;
     if (link.waits) {
         const output = program.types.argument(signature.result, 0);
-        const release = forms.layout.taskRelease(output);
+        const release = forms.layout.releasePolicy(output);
         const future = tree.expressions.add(new Adapt(converted, "future"));
         call = tree.expressions.add(new Launch(future, place, release, false));
     }

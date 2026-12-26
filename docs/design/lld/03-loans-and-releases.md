@@ -377,3 +377,12 @@ anything, and reborrows the returned pointer for that lifetime. An
 ordinary scalar read represented by a value needs no wrapper. A carried
 origin requires the corresponding lifetime on its containing type.
 Refuse that case while its representation is missing.
+
+For an owned input or result with planned release, the Rust boundary
+uses `tsonic_runtime::Owned<T>`. Store the value and its release function
+together. The adapter checks the loop before transferring an input, even
+for the first poll of an async entry. Until then the caller's wrapper
+retains the obligation. A successful result receives the release policy
+of its closed payload. Explicit release returns the failure. Drop reports
+a failure through `start::unhandled`. A transferred wrapper has no value
+to release. The same rule covers captured functions held by native code.

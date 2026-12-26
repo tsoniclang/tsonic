@@ -91,27 +91,13 @@ pub unsafe fn free_steps<T: Step + TryRelease + 'static>(at: *mut (), steps: Opt
 }
 
 /// Ownership follows the native closure, which may never be called.
-pub struct Held<F: 'static>(Option<Function<F>>);
+pub struct Held<F: 'static>(crate::Owned<Function<F>>);
 
 impl<F> Held<F> {
-    pub fn new(function: Function<F>) -> Self { Self(Some(function)) }
-    pub fn function(&self) -> &Function<F> { self.0.as_ref().unwrap() }
-}
-
-impl<F> Drop for Held<F> {
-    fn drop(&mut self) {
-        if let Some(function) = self.0.take() {
-            if let Err(error) = function.try_release() {
-                match crate::turns::Loop::current("callback") {
-                    Ok(turns) => turns.unhandled(error),
-                    Err(_) => {
-                        eprintln!("{error}");
-                        std::process::abort();
-                    }
-                }
-            }
-        }
+    pub fn new(function: Function<F>) -> Self {
+        Self(crate::Owned::new(function, TryRelease::try_release))
     }
+    pub fn function(&self) -> &Function<F> { self.0.get() }
 }
 
 #[cfg(test)]

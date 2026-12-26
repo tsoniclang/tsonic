@@ -45,7 +45,7 @@ pub mod number_text;
 
 #[path = "sharing/releases.rs"]
 mod releases;
-pub use releases::{Release, TryRelease, remember};
+pub use releases::{Owned, Release, TryRelease, remember};
 #[path = "sharing/count.rs"]
 pub mod count;
 #[path = "sharing/shared.rs"]

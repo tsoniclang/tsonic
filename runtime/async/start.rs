@@ -98,3 +98,13 @@ mod tests {
         assert!(result.is_err());
     }
 }
+
+pub fn unhandled(error: Failure) {
+    match Loop::current("release") {
+        Ok(turns) => turns.unhandled(error),
+        Err(_) => {
+            let _ = writeln!(io::stderr().lock(), "{error}");
+            std::process::abort();
+        }
+    }
+}

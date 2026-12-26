@@ -15,7 +15,7 @@ export function invocationEffect(forms: Forms, body: Instance | Closure): TaskSt
     if (body.form.yields) return false;
     if (!body.form.waits) return body.code.facts.fails;
     const output = forms.program.types.argument(body.signature.result, 0);
-    return new TaskStart(placeText(forms.program, body.origin), forms.layout.taskRelease(output));
+    return new TaskStart(placeText(forms.program, body.origin), forms.layout.releasePolicy(output));
 }
 
 export function plain(forms: Forms, row: CallableConstant): FunctionValue {
