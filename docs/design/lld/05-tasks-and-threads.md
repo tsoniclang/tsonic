@@ -375,10 +375,18 @@ If the loop fails while `main` waits, because of a handler or because nothing ca
 
 | Hook | Called |
 | --- | --- |
-| `Uncaught::call(&self, failure, task: bool) -> Result<bool, Failure>` | for an error of the entry, of a handler, of a background task, or one that a library reports with `unhandled`. `true` accepts it, and the program goes on. An error is offered once. |
-| `Ending::call(&self, before: bool, code: i32) -> Result<(), Failure>` | first with `before`, when nothing is left to do after a normal return, then once more for the exit with its code, also after an error |
+| `on_uncaught(f)?` | for an error of the entry, of a handler, of a background task, or one that a library reports with `unhandled`. `true` accepts it, and the program goes on. An error is offered once. |
+| `on_ending(f)?` | first with `before`, when nothing is left to do after a normal return, then once more for the exit with its code, also after an error |
 
-`set_status(code)` sets the exit code. `exit_now(code)` calls the second hook and ends the process at once, without waiting for tasks. Another thread with a loop has no hooks. Its errors go to the Rust code that called `enter`.
+The callbacks are `Fn(&Failure, bool) -> Result<bool, Failure>` (true
+for background) and `Fn(bool, i32) -> Result<(), Failure>` (true for
+before exit). Both are thread-local and static. Registration returns
+a failure for a second dispatcher or a library host. If before-exit
+starts background work, the loop waits and offers before-exit again.
+Hook failures do not reenter the failing hook. Exit runs after loop
+cleanup, while a loop is still installed for releasing hook captures.
+`status()` reads the optional exit code. `set_status(Option<i32>)`
+sets or clears it. The final process status uses the low byte. `exit_now(code)` calls the second hook and ends the process at once, without waiting for tasks. Another thread with a loop has no hooks. Its errors go to the Rust code that called `enter`.
 
 **A panic** ends the process at the call into the crate, by `abort`, after Rust has written its message. No hook is called ([part 6](06-libraries.md#7-links-and-calls)).
 

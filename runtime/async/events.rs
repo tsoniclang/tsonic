@@ -1,0 +1,185 @@
+// Hooks belong to the program entry. A library host running its own loop
+// receives failures directly and never inherits another thread's hooks.
+use crate::{Failure, Text};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+type Uncaught = Rc<dyn Fn(&Failure, bool) -> Result<bool, Failure>>;
+type Ending = Rc<dyn Fn(bool, i32) -> Result<(), Failure>>;
+
+#[derive(Default)]
+struct Hooks {
+    uncaught: Option<Uncaught>,
+    ending: Option<Ending>,
+}
+
+thread_local! {
+    static MAIN: RefCell<Option<Hooks>> = const { RefCell::new(None) };
+    static STATUS: Cell<Option<i32>> = const { Cell::new(None) };
+    static EXITING: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn status() -> Option<i32> { STATUS.get() }
+pub fn set_status(code: Option<i32>) { STATUS.set(code); }
+
+fn missing() -> Failure {
+    Failure::new(Text::literal("Expected the program loop"), "events")
+}
+
+fn duplicate() -> Failure {
+    Failure::new(Text::literal("Program hook already registered"), "events")
+}
+
+pub fn on_uncaught(
+    callback: impl Fn(&Failure, bool) -> Result<bool, Failure> + 'static,
+) -> Result<(), Failure> {
+    let hook: Uncaught = Rc::new(callback);
+    MAIN.with_borrow_mut(|current| {
+        let hooks = current.as_mut().ok_or_else(missing)?;
+        if hooks.uncaught.is_some() { return Err(duplicate()); }
+        hooks.uncaught = Some(hook.clone());
+        Ok(())
+    })
+}
+
+pub fn on_ending(
+    callback: impl Fn(bool, i32) -> Result<(), Failure> + 'static,
+) -> Result<(), Failure> {
+    let hook: Ending = Rc::new(callback);
+    MAIN.with_borrow_mut(|current| {
+        let hooks = current.as_mut().ok_or_else(missing)?;
+        if hooks.ending.is_some() { return Err(duplicate()); }
+        hooks.ending = Some(hook.clone());
+        Ok(())
+    })
+}
+
+pub(crate) fn offer(result: Result<(), Failure>, task: bool) -> Result<(), Failure> {
+    let Err(mut error) = result else { return Ok(()) };
+    if error.offered || error.closing { return Err(error); }
+    let hook = MAIN.with_borrow(|main| main.as_ref()?.uncaught.clone());
+    let Some(hook) = hook else { return Err(error) };
+    error.offered = true;
+    match crate::native(|| hook(&error, task)) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(error),
+        Err(mut failure) => {
+            failure.offered = true;
+            Err(failure)
+        }
+    }
+}
+
+fn ending(before: bool, code: i32) -> Result<(), Failure> {
+    let hook = MAIN.with_borrow(|main| main.as_ref()?.ending.clone());
+    let Some(hook) = hook else { return Ok(()) };
+    if !before && EXITING.replace(true) { return Ok(()); }
+    crate::native(|| hook(before, code))
+}
+
+pub(crate) fn before() -> Result<(), Failure> {
+    offer(ending(true, status().unwrap_or(0)), false)
+}
+
+pub(crate) fn exit(failed: bool) -> Result<(), Failure> {
+    let code = if failed { 1 } else { status().unwrap_or(0) };
+    let result = ending(false, code);
+    // Release captures with the loop still installed, outside the borrow.
+    drop(MAIN.take());
+    EXITING.set(false);
+    result
+}
+
+pub fn exit_now(code: i32) -> ! {
+    if let Err(error) = ending(false, code) {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+    std::process::exit(code)
+}
+
+pub(crate) fn program(entry: impl Future<Output = Result<(), Failure>>) -> Result<(), Failure> {
+    crate::turns::program(entry)
+}
+
+pub(crate) fn install() {
+    MAIN.set(Some(Hooks::default()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{task, wait};
+    use std::time::Duration;
+
+    #[test]
+    fn no_hooks_for_library_hosts() {
+        wait::finish(async {
+            assert!(on_ending(|_, _| Ok(())).is_err());
+            assert!(on_uncaught(|_, _| Ok(true)).is_err());
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
+    fn handled_entry_and_task_failures_allow_normal_exit() {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let errors = log.clone();
+        let ends = log.clone();
+        program(async {
+            on_uncaught(move |failure, background| {
+                errors.borrow_mut().push((failure.place().unwrap(), background as i32));
+                Ok(true)
+            })?;
+            assert!(on_uncaught(|_, _| Ok(false)).is_err());
+            on_ending(move |before, code| {
+                ends.borrow_mut().push((if before { "before" } else { "exit" }, code));
+                Ok(())
+            })?;
+            set_status(Some(12));
+            task::begin(async { Err(missing()) }, |_: ()| Ok(()), "call")?.background("detach")?;
+            Err(duplicate())
+        }).unwrap();
+        assert_eq!(*log.borrow(), [("events", 0), ("events", 1), ("before", 12), ("exit", 12)]);
+        set_status(None);
+    }
+
+    #[test]
+    fn a_declined_error_skips_before_exit() {
+        let error = program(async {
+            on_uncaught(|failure, task| {
+                assert!(!task);
+                assert!(failure.offered);
+                Ok(false)
+            })?;
+            on_ending(|before, code| {
+                assert!(!before);
+                assert_eq!(code, 1);
+                Ok(())
+            })?;
+            wait::timer(Duration::ZERO, || Err(missing()))?;
+            wait::sleep(Duration::ZERO)?.await
+        }).unwrap_err();
+        assert!(error.offered);
+        assert!(on_ending(|_, _| Ok(())).is_err());
+    }
+
+    #[test]
+    fn before_exit_may_start_background_work() {
+        let count = Rc::new(Cell::new(0));
+        let calls = count.clone();
+        program(async {
+            on_ending(move |before, _| {
+                if before {
+                    calls.set(calls.get() + 1);
+                    if calls.get() == 1 {
+                        task::begin(async { wait::sleep(Duration::ZERO)?.await }, |_| Ok(()), "start")?
+                            .background("detach")?;
+                    }
+                }
+                Ok(())
+            })
+        }).unwrap();
+        assert_eq!(count.get(), 2);
+    }
+}

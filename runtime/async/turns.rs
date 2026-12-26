@@ -1,4 +1,4 @@
-use crate::{Failure, Text, inbox::{Inbox, Ready}, times::Times};
+use crate::{events, Failure, Text, inbox::{Inbox, Ready}, times::Times};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
@@ -158,13 +158,17 @@ impl Loop {
                         }
                     }
                 }
-                Ready::Task(id) => if let Err(error) = self.turn(id) { break error; },
-                Ready::Timer => if let Err(error) = self.times.fire() { break error; },
+                Ready::Task(id) => if let Err(error) = events::offer(self.turn(id), true) { break error; },
+                Ready::Timer => if let Err(error) = events::offer(self.times.fire(), false) { break error; },
             }
             self.times.retire();
-            if let Some(error) = self.unhandled.take() { break error; }
-            if self.detached.borrow().is_empty() {
-                if let Some(value) = output.take() { return Ok(value); }
+            if let Some(error) = self.unhandled.take() {
+                if let Err(error) = events::offer(Err(error), false) { break error; }
+            }
+            if output.is_some() && self.detached.borrow().is_empty() {
+                events::before()?;
+                if let Some(error) = self.unhandled.take() { events::offer(Err(error), false)?; }
+                if self.detached.borrow().is_empty() { return Ok(output.take().unwrap()); }
             }
             let Some(next) = self.inbox.next(self.times.deadline(), prefer_timer) else {
                 break Failure::new(Text::literal("No task can wake this thread"), "main");
@@ -192,15 +196,30 @@ impl Waiter {
 
 pub fn drive<T>(entry: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
     let turns = Loop::install()?;
+    finish(turns, entry, false)
+}
+
+pub(crate) fn program(entry: impl Future<Output = Result<(), Failure>>) -> Result<(), Failure> {
+    let turns = Loop::install()?;
+    events::install();
+    finish(turns, async move { events::offer(entry.await, false) }, true)
+}
+
+fn finish<T>(turns: Rc<Loop>, entry: impl Future<Output = Result<T, Failure>>, program: bool) -> Result<T, Failure> {
     let result = turns.run(entry);
     // A finalizer may register another handler or detach a task. Close
     // these owners before uninstalling the loop, without polling for work.
     let mut ended = Ok(());
+    let mut exit = program;
     loop {
         turns.drain(&mut ended);
         crate::remember(&mut ended, turns.times.finish());
         if let Some(error) = turns.unhandled.take() { ended = Err(error); }
-        if turns.detached.borrow().is_empty() { break; }
+        if !turns.detached.borrow().is_empty() { continue; }
+        if !exit { break; }
+        exit = false;
+        let failed = result.is_err() || ended.is_err();
+        crate::remember(&mut ended, events::exit(failed));
     }
     CURRENT.with_borrow_mut(|slot| *slot = Weak::new());
     ended?;

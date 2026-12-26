@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 pub fn plain(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
     match entry() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => ExitCode::from(crate::events::status().unwrap_or(0) as u8),
         Err(failure) => {
             let _ = writeln!(io::stderr().lock(), "{failure}");
             ExitCode::FAILURE
@@ -13,7 +13,7 @@ pub fn plain(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
 }
 
 pub fn run_task(entry: impl Future<Output = Result<(), Failure>>) -> ExitCode {
-    plain(|| crate::turns::drive(entry))
+    plain(|| crate::events::program(entry))
 }
 
 pub fn enter<T>(entry: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
@@ -21,7 +21,7 @@ pub fn enter<T>(entry: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure
 }
 
 pub fn run(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
-    plain(|| enter(entry))
+    run_task(async move { entry() })
 }
 
 use crate::turns::Loop;

@@ -156,7 +156,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       lib.rs                the modules, and the names that native files use
       fault.rs              the error of the language
       async/                tasks, the loop and threads
-        events.rs             the two hooks of the first thread (not written yet)
+        events.rs             the two hooks of the first thread
         inbox.rs              what arrives from other threads, and the lock
         poller.rs             waiting for descriptors (not written yet)
         pool.rs               the threads for blocking work
