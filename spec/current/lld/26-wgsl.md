@@ -1,6 +1,6 @@
 # 26. Shared WGSL translation
 
-C# and Rust use the same optional component of tsonic. Part 25 decides which kernels are legal and publishes their closed instances. This part decides whether a selected instance has a faithful [WGSL](https://www.w3.org/TR/WGSL/) implementation. It introduces no language rules. Neither the compiler front end nor another target imports this component.
+This part applies only to targets that select the optional WGSL component of `tsonic`. Part 25 decides which kernels are legal and publishes their closed instances. This part decides whether a selected instance has a faithful [WGSL](https://www.w3.org/TR/WGSL/) implementation. It introduces no language rules. The front end and targets without WGSL translation have no dependency on the component. A missing GPU package follows ordinary package resolution.
 
 ## 1. Files
 
@@ -71,7 +71,7 @@ Use the selected instance's noted site and the supplied devicePlace for native c
 
 ## 6. Refusals
 
-Keep KERNEL01 through KERNEL06 with part 25. Missing or ambiguous native links use CSHARP_LINK or RUST_LINK. For each static restriction below issue CSHARP_KERNEL or RUST_KERNEL at the responsible use. A provider may exclude an optional path only when its feature answer rules it out.
+Keep KERNEL01 through KERNEL06 with part 25. Each participating target names its native link and kernel diagnostics. Report a missing or ambiguous native link with the target's link diagnostic. For each static restriction below issue its kernel diagnostic at the responsible use. A provider may exclude an optional path only when its feature answer rules it out.
 
 | Selected requirement | Refuse when |
 | --- | --- |
@@ -88,4 +88,4 @@ Missing adapter features, dynamic overlap, invalid dimensions and device-specifi
 
 ## 7. Evidence
 
-Compare both targets' fragments, layouts, requirements and mapped sites for identical requests. Exercise both feature answers, nested fixed captures, recursive and unreachable helpers, multiple callbacks, a bad native span and every refusal above. Check golden bytes for nested alternatives, signed narrow lanes, padding, empty views and non-native vectors. Race neighbouring packed writes and check old atomic values. Test a failed loan followed by another bound on the same index, a fault before a barrier, non-divisible extents, failed wait then reuse, and host mutation after submission. Separate offline validation from provider execution. Version 0.2.0 had no shared WGSL component.
+For identical requests, compare every participating target's fragments, layouts, requirements and mapped sites against the same fixtures. Exercise both feature answers, nested fixed captures, recursive and unreachable helpers, multiple callbacks, a bad native span and every refusal above. Check golden bytes for nested alternatives, signed narrow lanes, padding, empty views and non-native vectors. Race neighbouring packed writes and check old atomic values. Test a failed loan followed by another bound on the same index, a fault before a barrier, non-divisible extents, failed wait then reuse, and host mutation after submission. Separate offline validation from provider execution. Version 0.2.0 had no shared WGSL component.

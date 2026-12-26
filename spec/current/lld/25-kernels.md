@@ -249,7 +249,8 @@ argument that does not affect control is permitted, as in a reduction.
 
 ## WGSL targets
 
-The `tsonic` package owns one optional WGSL component for C# and Rust.
+The `tsonic` package owns one optional WGSL component for all targets
+that choose to translate device entries to WGSL ([part 26](26-wgsl.md)).
 It consumes checked device entries and owns their common translation,
 shader layout, typed shader representation, validation, printing and
 mapping diagnostics to source. It reports operations that WGSL cannot
