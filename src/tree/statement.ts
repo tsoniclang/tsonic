@@ -212,7 +212,11 @@ export class OnError implements ImplicitlyCopyable {
     readonly target: uint32 | null;
     readonly number: uint32;
 
-    constructor(extra: Block, target: uint32 | null, number: uint32) {
+    // Null inherits the current catch. Zero escapes, otherwise one plus the catch binding.
+    readonly handler: uint32 | null;
+
+    constructor(extra: Block, target: uint32 | null, number: uint32, handler: uint32 | null) {
+        this.handler = handler;
         this.extra = extra;
         this.target = target;
         this.number = number;

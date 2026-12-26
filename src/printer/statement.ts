@@ -394,7 +394,11 @@ function onError(out: mut<Writer>, tree: Tree, row: OnError): void {
     sequence(out, tree, row.extra);
     out.text("let error = cleanup.unwrap_err();");
     out.line();
+    const outer = out.handler;
+    const handler = row.handler;
+    if (handler !== null) out.handler = handler === 0 ? "" : decimal(handler - 1);
     pause(out, tree, new Pause(row.target, row.number, true, null, null));
+    out.handler = outer;
     out.depth -= 1;
     out.line();
     out.text("}");

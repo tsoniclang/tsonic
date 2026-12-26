@@ -19,3 +19,33 @@ test("an infallible async advance still routes close through finally", () => {
     assert.match(code, /\.next\(\)\.await[\s\S]*?if error\.closing/);
     assert.match(code, /items\.give\([\s\S]*?pending/);
 });
+
+test("an early return routes release failure to the catch enclosing the released scope", () => {
+    const { project, diagnostic } = emit(`
+        export async function pump(source: owned<AsyncSequence<int32>>, stop: boolean): Task<void> {
+            try {
+                if (stop) return;
+                for await (const item of move(source)) { if (item === 2) return; }
+            } catch (error) { const text = error.message; }
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    // A failure releasing the argument escapes. The loop's iterator belongs inside the try.
+    const routes = text => [...text.matchAll(/let error = cleanup\.unwrap_err\(\);\s*(return Err\(error\)|break 'catch\d+ error);/g)]
+        .map(match => match[1].split(" ")[0]);
+    assert.deepEqual(routes(code), ["return", "break"]);
+    assert.notDeepEqual(routes(code.replace(/(let error = cleanup\.unwrap_err\(\);\s*)return Err\(error\)/, "$1break 'catch0 error")), ["return", "break"]);
+});
+
+test("a comptime choice assigns its result on every reachable Rust branch", () => {
+    const { project, diagnostic } = emit(`
+        function kind<T extends Plain>(): uint8 {
+            return comptime(is<T>(uint8(0))) ? 1 : 0;
+        }
+        export function read(): uint8 { return kind<uint8>(); }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /else \{\s*unreachable!\(\)/);
+});

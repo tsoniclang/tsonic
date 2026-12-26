@@ -12,8 +12,8 @@ import { Flags } from "./flags.js";
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
 import { ByFlag, Release } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import { Await, Leave } from "@core/operations/control";
-import type { OperationId } from "@core/operations/operation";
+import { Await, Leave, Protect } from "@core/operations/control";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
@@ -128,7 +128,7 @@ export class Ending {
         return false;
     }
 
-    private failedCleanup(tree: mut<Tree>, program: Program, code: Verified, route: Passage): Statement | null {
+    private failedCleanup(tree: mut<Tree>, program: Program, code: Verified, route: Passage, handler: uint32 | null): Statement | null {
         const id = route.edge.operation;
         const failed = failure(code, route.edge) || route.edge.way.same(wayClosed);
         const path = failed ? route : passage(this.outline, code, new Edge(id, wayReleased), route.from);
@@ -141,17 +141,69 @@ export class Ending {
                 if (!this.list(tree, program, code, this.lists.of(late), extra)) return null;
             }
         } else if (!failed && !this.steps(tree, program, code, path, extra)) return null;
-        const target = path.to;
-        return new OnError(tree.block(extra), target === null ? null : target.position, path.number);
+        const target = handler !== null && handler !== 0 ? null : path.to;
+        return new OnError(tree.block(extra), target === null ? null : target.position, path.number, handler);
+    }
+
+    // A jump can cross several catch boundaries before its next finalizer.
+    // The destination of a failed release belongs to the scope being left.
+    private handler(code: Verified, route: Passage, start: uint32): uint32 {
+        let block = start;
+        const target = route.to;
+        while (block !== 0) {
+            const id = new Id<OperationRow>(this.outline.owner(block) - 1);
+            const op = code.body.rows.operations.at(id).operation;
+            if (is<Protect>(op) && block === this.outline.inside(id)) {
+                const handler = op.handler;
+                if (handler !== null) return this.frame.name(handler.error).position + 1;
+            }
+            if (target !== null && target.same(id)) break;
+            block = this.outline.spot(id).block;
+        }
+        return 0;
+    }
+
+    private leaving(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
+        const id = route.edge.operation;
+        let out = new IdList<Statement>();
+        if (route.from === null) this.flags.on(tree, id, wayLeft, out);
+        let current: uint32 = 0;
+        let pending = false;
+        for (let exit = this.exits.first(id); exit !== null; exit = this.exits.after(exit)) {
+            if (!this.exits.matters(exit)) continue;
+            const row = code.facts.exits.at(exit);
+            if (!row.edge.way.same(wayLeft) || !route.includes(this.outline, row.scope)) continue;
+            const handler = this.handler(code, route, this.outline.scope(row.scope));
+            if (pending && current !== handler) {
+                const error = this.failedCleanup(tree, program, code, route, current);
+                if (error === null) return null;
+                out.append(tree.addStatement(error));
+                pending = false;
+            }
+            current = handler;
+            const list = this.lists.of(row.releases);
+            if (!pending && this.lists.throws(list)) {
+                out.append(tree.addStatement(new Collect(false)));
+                pending = true;
+            }
+            if (!this.list(tree, program, code, list, out)) return null;
+        }
+        if (pending) {
+            const error = this.failedCleanup(tree, program, code, route, current);
+            if (error === null) return null;
+            out.append(tree.addStatement(error));
+        }
+        return move(out);
     }
 
     edge(tree: mut<Tree>, program: Program, code: Verified, route: Passage): IdList<Statement> | null {
         let out = new IdList<Statement>();
         const throws = this.canFail(code, route);
+        if (throws && route.edge.way.same(wayLeft) && !failure(code, route.edge)) return this.leaving(tree, program, code, route);
         if (throws) out.append(tree.addStatement(new Collect(route.edge.way.same(wayClosed))));
         if (!this.steps(tree, program, code, route, out)) return null;
         if (throws) {
-            const error = this.failedCleanup(tree, program, code, route);
+            const error = this.failedCleanup(tree, program, code, route, null);
             if (error === null) return null;
             out.append(tree.addStatement(error));
         }
@@ -194,7 +246,7 @@ export class Ending {
         let ends = this.edge(tree, program, code, route);
         if (ends === null) return null;
         if (replacing) {
-            const error = this.failedCleanup(tree, program, code, route);
+            const error = this.failedCleanup(tree, program, code, route, null);
             if (error === null) return null;
             let tail = new IdList<Statement>();
             tail.append(tree.addStatement(error));
