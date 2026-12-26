@@ -218,6 +218,7 @@ this list against the checkout in both directions.
           Allocation.cs
           Binding.cs
           Foreign.cs
+          Place.cs
           Cell.cs
           Object.cs
           Pending.cs

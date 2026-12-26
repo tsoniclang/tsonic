@@ -480,3 +480,13 @@ export async function main(): Task<void> {
     }
 }`);
 });
+
+test("replace evaluates the incoming value before moving out the old place", () => run(`
+export function main(): void {
+    let x: int32 = 3;
+    const before = replace(x, x + 4);
+    if (before * 10 + x !== 37) throw new Error("order");
+    let text = "x";
+    const old = replace(text, text + "!");
+    if (text !== "x!" || old !== "x") throw new Error("text");
+}`));

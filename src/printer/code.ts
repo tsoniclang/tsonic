@@ -180,7 +180,8 @@ function runtimeExpression(call: TextCall | MemberCall): string {
         const text = operand(call.arguments[i]);
         if (is<TextCall>(call) && call.method === "Concat") {
             parts.add(call.brain[i] ? `Text.Part.Brain((${text}).Bits)` : `Text.Part.Of(${text})`);
-        } else parts.add(text);
+        } else if (i === 0 && is<TextCall>(call) && call.byRef) parts.add("ref " + text);
+        else parts.add(text);
     }
     if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     const inputs = parts.join(", ");

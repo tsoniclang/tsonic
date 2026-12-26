@@ -1,6 +1,7 @@
 import type { Publication } from "../tree/publication.js";
 import { publications } from "./publication.js";
-import { rowAt } from "@platform/list";
+import { BodyList } from "@program/rows/body-list";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
@@ -25,10 +26,23 @@ export class Selection {
 export function selectProgram(program: Program, options: CSharpOptions): Selection | Refusal {
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return entries;
+    let reach = new Reach(program, entries);
+    if (rowCount(program.kernels.launches) !== 0) {
+        const bodies = new BodyList(program);
+        for (let i: uint32 = 0; i < rowCount(program.kernels.launches); i += 1) {
+            const launch = rowAt(program.kernels.launches, i);
+            const body = rowAt(program.kernels.hosts, launch.host).body;
+            for (let j: uint32 = 0; j < reach.bodies.count(); j += 1) {
+                if (reach.bodies.at(j) !== body) continue;
+                const row = bodies.code(program, body).body.rows.operations.at(launch.operation);
+                return unsupported("CSHARP", "GPU kernel launch", siteOf(program, row.origin));
+            }
+        }
+    }
     if (program.main === null) {
         const rows = publications(program, entries);
         if (is<Refusal>(rows)) return rows;
-        let library = new Selection(null, false, new Reach(program, entries));
+        let library = new Selection(null, false, move(reach));
         library.publications = move(rows);
         return move(library);
     }
@@ -39,5 +53,5 @@ export function selectProgram(program: Program, options: CSharpOptions): Selecti
     if (!program.types.kind(waits ? program.types.argument(result, 0) : result).same(kindVoid) || instance.signature.inputs.count !== 0) {
         return unsupported("CSHARP", "entry other than main(): void or Task<void>", siteOf(program, instance.origin));
     }
-    return new Selection(main.position, waits, new Reach(program, entries));
+    return new Selection(main.position, waits, move(reach));
 }

@@ -56,13 +56,19 @@ export class Layout {
         this.widths = new Set<uint32>();
     }
 
-    select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
+    private container(this: mut<Layout>, program: Program, type: TypeId): boolean {
         const recursive = this.releasing.group(type) !== null;
         if (recursive && nativeBlock(program.types.kind(type)) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
             const kind = program.types.kind(type);
-            if (!blockKind(kind) && !kind.same(kindMap) && !kind.same(kindShared) && !kind.same(kindMutex)) return null;
+            if (!blockKind(kind) && !kind.same(kindMap) && !kind.same(kindShared) && !kind.same(kindMutex)) return false;
             this.containers.add(type.position);
         }
+        return true;
+    }
+
+    select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
+        if (!this.container(program, type)) return null;
+        const recursive = this.releasing.group(type) !== null;
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
         const task = taskType(program, type);

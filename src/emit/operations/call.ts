@@ -17,14 +17,15 @@ import { SlotTarget, ValueTarget, BuiltInTarget, type Call } from "@core/operati
 import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
-import { Reference, Invoke } from "../../tree/expression.js";
+import { Reference, Invoke, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
-import { argumentValue } from "../slots/operand.js";
+import { argumentValue, whole } from "../slots/operand.js";
 
 export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const target = operation.target;
     if (is<ValueTarget>(target)) return valueCall(program, rows, operation, target);
     if (is<BuiltInTarget>(target)) {
+        if (target.operation.replaces()) return exchange(program, rows, operation, routine);
         if (target.operation.same(builtError)) return createError(program, rows, operation, false);
         if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);
         const resource = resourceCall(program, rows, operation, target.operation, routine);
@@ -82,5 +83,23 @@ function invokeCall(program: Program, rows: BodyRows, operation: Call, signature
     let assign = new Assign(result === null ? null : result.position, move(invoke));
     assign.bind = bind;
     assign.install = signature.content.owned() && storage(program, signature.result);
+    return move(assign);
+}
+
+function exchange(program: Program, rows: BodyRows, call: Call, routine: Routine): Assign | null {
+    const result = call.result;
+    if (result === null || call.inputs.count !== 2) return null;
+    const destination = whole(program, rows.taken.at(rows.pool.at(call.inputs, 0)));
+    let next = whole(program, rows.taken.at(rows.pool.at(call.inputs, 1)));
+    if (!is<Reference>(destination) || next === null) return null;
+    const managed = routine.slots[result.position].type.storage();
+    if (managed && is<Reference>(next)) next.take = true;
+    let value = new TextCall("Exchange");
+    value.owner = "Place";
+    value.byRef = true;
+    value.arguments.add(move(destination));
+    value.arguments.add(move(next));
+    let assign = new Assign(result.position, move(value));
+    assign.install = managed;
     return move(assign);
 }

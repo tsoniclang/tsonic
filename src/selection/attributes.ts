@@ -55,7 +55,7 @@ function scalarAbi(name: string): boolean {
 function symbol(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
     if (program.main !== null) return false;
     const text = program.attributes.text(row);
-    for (const method of tree.methods) if (method.symbol === text) return false;
+    for (const method of tree.methods) if (method.symbol !== null && method.symbol === text) return false;
     for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
         const entry = program.rows.entries.at(options.entries.at(i));
         const instance = program.rows.instances.at(entry.instance);

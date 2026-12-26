@@ -243,6 +243,7 @@ export class PatternLiteral implements ImplicitlyCopyable {
 }
 
 export class TextCall {
+    byRef: boolean;
     owner: string;
     callback: uint32 | null;
     brain: boolean[];
@@ -250,6 +251,7 @@ export class TextCall {
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
+        this.byRef = false;
         this.owner = "Text";
         this.callback = null;
         this.brain = [];
