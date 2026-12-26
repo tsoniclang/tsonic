@@ -18,8 +18,12 @@ export class Group {
         const old = this.keys.get(item.key);
         if (old !== null) {
             const reason = "Overloads collapse to " + item.key + " from " + this.items[old].link.signature + " and " + item.link.signature;
-            this.items[old].reason = reason;
-            item.reason = reason;
+            if (this.items[old].rank <= item.rank) { item.reason = reason; }
+            if (this.items[old].rank >= item.rank) { this.items[old].reason = reason; }
+            if (this.items[old].rank < item.rank) {
+                this.items.add(move(item));
+                return;
+            }
         }
         this.keys.set(item.key, this.items.count);
         this.items.add(move(item));

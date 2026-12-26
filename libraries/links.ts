@@ -27,6 +27,7 @@ export class Link {
     result: string;
     waits: boolean;
     instance: boolean;
+    exclusive: boolean;
     defaults: uint32;
     constructor(assembly: string, owner: string, name: string, method: uint32) {
         this.assembly = assembly;
@@ -42,6 +43,7 @@ export class Link {
         this.result = "";
         this.waits = false;
         this.instance = false;
+        this.exclusive = false;
         this.defaults = 0;
     }
 }
@@ -52,6 +54,7 @@ export class Item {
     text: string;
     owner: string;
     key: string;
+    rank: uint32;
     type: boolean;
     facts: Fact[];
     link: Link;
@@ -63,6 +66,7 @@ export class Item {
         this.text = "";
         this.owner = "";
         this.key = "";
+        this.rank = 0;
         this.type = false;
         this.facts = [];
         this.reason = "";

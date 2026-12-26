@@ -1,4 +1,5 @@
 import { Nulls } from "./metadata/attributes";
+import { simple } from "./identity";
 import { iteration } from "./iteration";
 import { valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
@@ -7,7 +8,7 @@ import { Signature, Type, fieldType } from "./metadata/signatures";
 import { Item, Fact, Link } from "./links";
 import { project, scalar, annotated } from "./forms";
 import { operation } from "./guarantees";
-import { callback } from "./callbacks";
+import { callback, delegate } from "./callbacks";
 
 function parameter(doc: Document, method: uint32, slot: uint32): uint32 {
     const end = doc.limit(6, method, 5, 8);
@@ -51,14 +52,21 @@ class Parameters {
     }
 
     add(this: mut<Parameters>, item: mut<Item>, source: Assembly, type: Type, index: uint32): void {
-        if (callback(type)) { throw new Error("Callback lifetime and thread are not established"); }
         const method = item.link.method;
         const row = parameter(source.doc, method, index + 1);
         const flags: uint32 = row === 0 ? 0 : source.doc.get(8, row, 0);
         const output = type.reference && (flags & 2) !== 0 && (flags & 1) === 0;
         const name = row === 0 ? `arg${index}` : source.doc.text(8, row, 2);
-        references(item.link, type);
         let flagsOfType = annotations(source, method, row);
+        if (callback(type)) {
+            const position = this.text.count;
+            const signature = delegate(type, flagsOfType, item, position);
+            for (const arg of type.args) { references(item.link, arg); }
+            this.text.add(`arg${position}: ${signature}`);
+            this.forms.add(signature);
+            return;
+        }
+        references(item.link, type);
         const form = annotated(type, output, flagsOfType, false);
         if (type.reference || form.conversion === "span" || type.name.endsWith("Ptr")) { this.risky = true; }
         if (output) {
@@ -90,6 +98,7 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
     item.link.defaults = defaults;
+    item.rank = defaults === 0 ? 0 : 1;
     const generic = genericParameters(source.doc, method, sig.generic);
     let params = new Parameters();
     let native: string[] = [];
@@ -125,11 +134,20 @@ export function methodItem(source: Assembly, owner: string, method: uint32, sig:
         if (item.name === "Item") { item.name = name.startsWith("get_") ? "get" : "set"; }
     }
     const declaring = source.members.parents.get(method) ?? 0;
+    let receiver = "";
     if (item.link.instance && !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") && valueType(source.doc, declaring) && !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")) {
-        throw new Error("Mutable struct receiver needs a closed exclusive adapter");
+        let types: string[] = [];
+        const parts = owner.split("\u0060");
+        const count: uint32 = parts.count > 1 ? uint32.parse(parts[1]) ?? 0 : 0;
+        if (count > 256) { throw new Error("Invalid receiver arity"); }
+        for (let i: uint32 = 0; i < count; i += 1) { types.add(`T${i}`); }
+        const suffix = count === 0 ? "" : "<" + types.join(", ") + ">";
+        receiver = "this: mut<" + simple(owner) + suffix + ">" + (params.text.count === 0 ? "" : ", ");
+        item.link.exclusive = true;
+        item.facts.add(new Fact("receiver", 0, "writes", "replace", "replace"));
     }
-    const args = generic + "(" + params.text.join(", ") + ")";
-    item.key = prefix + item.name + "(" + params.forms.join(",") + ")";
+    const args = generic + "(" + receiver + params.text.join(", ") + ")";
+    item.key = prefix + item.name + generic + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
     if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.text = prefix + item.name + args + ": never;"; }
     operation(item, source, params.risky || sig.result.reference || sig.result.name.endsWith("Ptr"));
@@ -161,6 +179,7 @@ export function variadic(source: Assembly, method: uint32, sig: Signature): bool
 export function packed(source: Assembly, owner: string, method: uint32, sig: Signature, count: uint32): Item {
     let item = methodItem(source, owner, method, sig, 1);
     item.link.defaults = 0;
+    item.rank = 2;
     const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3);
     const parts = item.text.split("): ");
     if (parts.count !== 2) { throw new Error("Unsupported variadic member"); }

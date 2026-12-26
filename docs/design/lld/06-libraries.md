@@ -339,3 +339,15 @@ multiplicity. Classify compiler-sensitive attributes separately. A
 marker never supplies proof about the program or its representation.
 Publish the facts of shared part 27. The target uses the id to retrieve
 the native identity and emits no runtime call.
+
+### Selection and callback evidence
+
+Compare overloads at the same generic arity and translated input types.
+An exact declaration owns its form ahead of omitted defaults and params
+expansions. A tie at the same rank remains unavailable. Keep both native
+signatures in the reason. For a direct Action, Func, Predicate or compatible
+delegate, expose an owned function and assume retention, reentry, later,
+foreign, repeated and overlapping invocation unless a narrower contract
+is established. Accept native handling of failures. Keep unsupported
+nested or by-reference delegate forms unavailable. A mutable struct method
+uses an explicit exclusive receiver and possible replacement on both exits.

@@ -91,6 +91,19 @@ export function main(): void {
     }
     const description = columns[0].describe("Column");
     if (description.link.sites !== 384 || description.facts.count < 4) { throw new Error("named arguments"); }
+    reader.assemblies.add(files[4], true);
+    const linq: string[] = ["Enumerable"];
+    const filters: string[] = ["Where"];
+    const rows = reader.read("System.Linq", linq, filters);
+    let overlap = false;
+    let retained = false;
+    for (const entry of rows.items) {
+        for (const fact of entry.facts) {
+            if (fact.name === "calls" && fact.value === "overlapping") { overlap = true; }
+            if (fact.name === "keeps" && fact.value === "yes") { retained = true; }
+        }
+    }
+    if (!overlap || !retained) { throw new Error("missing callback evidence"); }
     let native = new Native();
     const link = native.bind("app", "text/render", "src/text/render.cs", "width");
     if (link.owner !== "text_render") { throw new Error("supplier"); }
@@ -112,6 +125,9 @@ test("read reference images without starting an SDK process", () => {
     const primitive = paths.find(p => p.endsWith("/System.ComponentModel.Primitives.dll"));
     assert.ok(primitive);
     selected.push(primitive);
+    const linq = paths.find(p => p.endsWith("/System.Linq.dll"));
+    assert.ok(linq);
+    selected.push(linq);
     writeFileSync(join(source,"paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
     writeFileSync(join(source,"main.ts"), client);
     writeFileSync(join(folder,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["js"]}));
