@@ -285,7 +285,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
 | `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
-| `failure/releases` | `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json` |
+| `failure/releases` | `async-advance.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json` |
 | `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
 | `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
 | `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
