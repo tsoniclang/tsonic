@@ -59,3 +59,40 @@ and sum, so the last bits can differ across machines.
 
 The [GPU library](../gpu/layer.md) exports the same vector and mask
 types from `gpu:core`. CPU vectors alone need no GPU device.
+
+## Work with integer lanes
+
+Use `bitAnd`, `bitOr`, `bitXor` and `bitNot` to change individual bits.
+The methods `shiftLeft`, `shiftRight` and `shiftRightUnsigned` take one
+`uint32` distance for every lane. It must be smaller than the lane width.
+Use `saturatingAdd` and `saturatingSubtract` to clamp a result at the
+limits of its lane type. For example, adding 20 to 250 in a saturating
+`uint8` lane gives 255.
+
+## Rearrange lanes and select addresses
+
+For three lanes, `v.shuffle(comptime([2, 0, 1]))` places the last lane
+first. In `v.shuffle(w, positions)` the positions count from zero through
+the lanes of `v` and then those of `w`. A position can occur more than
+once. A position outside the inputs fails.
+
+Use `Vector.gather<T, N>(source, positions)` to read at N separate
+indices. The positions form a `Vector<uint32, N>`. The reverse operation
+is `v.scatter(destination, positions)`. If two lanes write to the same
+position, the higher lane number wins.
+
+A mask's `any()`, `all()` and `count()` tell you whether any lanes are
+true, whether every lane is true and how many are true. An empty mask
+gives false, true and zero respectively.
+
+Use `Vector.maskedLoad<T, N>(source, start, mask, fallback)` for a short
+last group. Lane i reads at start + i only when its mask is true.
+Otherwise it takes the corresponding lane from `fallback`.
+`v.maskedStore(destination, start, mask)` leaves the other positions
+untouched. Both scatter and masked store check all active indices before
+the first write.
+
+The variants `gatherAt`, `scatterAt`, `maskedLoadAt` and `maskedStoreAt`
+require `unsafe`. Prove that each active position is in bounds before the
+call. These four methods use unchecked subscripts that `--test` checks
+again.

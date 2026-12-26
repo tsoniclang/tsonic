@@ -113,3 +113,10 @@ If either directory is already there, the command stops. First check whether ano
 ## Build a library
 
 A source library ships its sources. Use `check` on the library and `build` on the application that imports it. A build of a library without host entries returns status 2. For a library called directly from another language, [select entries for the host](../modules/programs.md#choose-host-entries).
+
+## Keep index checks for testing
+
+Use `npx tsonic build --test` for all configured targets or
+`npx tsonic build mojo --test` for Mojo alone. This keeps bounds checks
+on [unchecked subscripts](../collections/unchecked.md). It does not
+validate arbitrary pointer operations or run the resulting program.
