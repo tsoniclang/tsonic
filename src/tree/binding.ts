@@ -8,6 +8,7 @@ export class Transport implements ImplicitlyCopyable {
     readonly tag: uint32;
     mode: string;
     native: string;
+    spelling: string;
     conversion: string;
     extent: uint32 | null;
 
@@ -16,6 +17,7 @@ export class Transport implements ImplicitlyCopyable {
         this.scalar = scalar;
         this.tag = tag;
         this.native = native;
+        this.spelling = native;
         this.mode = "";
         this.conversion = "";
         this.extent = null;

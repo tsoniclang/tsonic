@@ -17,6 +17,7 @@ import { clrHandle, handleValue, blockKind, foreignType, taskType, aggregateType
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
+    declarations: Map<string, string>;
     nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
     readonly contents: TypeContents;
@@ -32,6 +33,7 @@ export class Layout {
 
     constructor(program: Program, test: boolean) {
         this.test = test;
+        this.declarations = new Map<string, string>();
         this.nativeModules = new Map<uint32, string>();
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {

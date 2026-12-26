@@ -11,6 +11,7 @@ internal struct Managed : StoredValue<Managed>
     private Root<object>? root;
     internal readonly object? Value => root?.Value;
     internal static Managed Wrap(object? item) => item is null ? default : new() { root = new Root<object>(item) };
+    internal static Managed? Optional(object? item) => item is null ? null : Wrap(item);
     internal static Managed WrapHandle(Managed item) => item;
     internal static Managed Absent() => default;
     internal static Managed WrapText(Text text)

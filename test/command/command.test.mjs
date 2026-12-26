@@ -269,3 +269,23 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
     writeFileSync(file,'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
     assert.match(invoke(cwd,"build",1),/CSHARP_UNSUPPORTED/);
 });
+
+test("closed assembly methods retain receiver and method substitutions", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp closed "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd, "src/main.ts"), `import { Array } from "System";
+import { StringBuilder } from "System.Text";
+export function main(): void {
+    const builder = new StringBuilder();
+    builder.Append("test");
+    const empty = Array.Empty<int32>();
+}
+`);
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    invoke(cwd, "build", 0);
+    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.match(code, /global::@System\.@Array\.@Empty<int>\(\)/);
+    assert.match(code, /\.@Append\(/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd });
+});

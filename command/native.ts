@@ -12,13 +12,23 @@ import { qualified, Supplier, type OutputNames } from "../src/selection/names";
 import type { Selection } from "../src/selection/modules";
 
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
-    if (row.type || row.link.sites !== 0 || !known.add(row.id)) return;
+    if (row.type) {
+        names.declarations.set(row.id, row.link.owner);
+        return;
+    }
+    if (row.link.sites !== 0 || !known.add(row.id)) return;
     const link: borrow<Link> = row.link;
     const property = link.access === "read" || link.access === "write";
-    const name = qualified(link.owner + "." + (property ? row.name : link.name));
-    const supported = name !== null && !link.instance && (link.method !== 0 || link.field !== 0) && link.defaults === 0 && link.outputs.count === 0;
-    let supplier = new Supplier(row.id, "global::" + (name ?? ""), link.assembly, link.signature, supported);
-    supplier.access = link.access;
+    const array = link.result.startsWith("array:");
+    const create = link.name === ".ctor";
+    const member = property ? row.name : link.name;
+    const name = qualified(create ? link.owner : link.instance ? member : link.owner + "." + member);
+    const supported = name !== null && !link.exclusive && (array || link.method !== 0 || link.field !== 0) &&
+        link.defaults === 0 && link.outputs.count === 0;
+    const prefix = create ? "new global::" : link.instance ? "" : "global::";
+    let supplier = new Supplier(row.id, prefix + (name ?? ""), link.assembly, link.signature, supported);
+    supplier.instance = link.instance;
+    supplier.access = array ? link.result : create ? "constructor" : link.access;
     names.suppliers.add(supplier);
 }
 

@@ -18,7 +18,7 @@ export function transport(program: Program, id: TypeId): Type | null {
     return type.storage() && type.keyword !== "Text" ? null : type;
 }
 
-function metadata(type: Type): string {
+export function metadata(type: Type): string {
     const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Half","float","double","Text"];
     const clr: string[] = ["Void","Boolean","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Half","Single","Double","String"];
     for (let i: uint32 = 0; i < names.count; i += 1) if (names[i] === type.keyword) return "System." + clr[i];

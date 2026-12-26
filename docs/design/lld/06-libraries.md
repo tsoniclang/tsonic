@@ -361,3 +361,17 @@ foreign, repeated and overlapping invocation unless a narrower contract
 is established. Accept native handling of failures. Keep unsupported
 nested or by-reference delegate forms unavailable. A mutable struct method
 uses an explicit exclusive receiver and possible replacement on both exits.
+
+### Assembly call selection
+
+Keep the resolved supplier's instance flag, member access and metadata
+signature through selection. Map class declaration IDs to their qualified
+CLR names. Input zero supplies the receiver on an instance call. It does
+not count as a parameter in the metadata signature. Substitute whole
+method parameter tokens in that signature with the actual CLR names
+and compare convention, arity, input list and result before emission.
+Constructors return void in metadata and deliver an object to the caller.
+Use a counted Managed root for reference identity, including ClrArray,
+and project the exact CLR type at each use. Keep an outer nullable tag
+separate. Refuse unhandled constructed owners, exclusive value receivers,
+omitted defaults and hidden outputs until their distinct conversions land.

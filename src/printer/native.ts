@@ -6,10 +6,12 @@ function converted(input: Transport, index: uint32): string {
     const kind = input.scalar.keyword;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
+    if (kind === "Managed" && input.tag === 0) return `((${input.spelling})${name}.Value!)`;
     if (kind === "Foreign" && input.tag === 0) return `${name}.As<${input.native}>()`;
     if (input.type.view) return `${name}.${input.conversion}()`;
     if (input.tag === 0) return kind === "Text" ? `Text.Export(${name})` : input.conversion + name;
     const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${kind}>()` : `${name}.Data.a${input.tag}`;
+    if (kind === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
     if (kind === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
     const present = kind === "Text" ? `Text.Export(${arm})` : `(${kind}?)${arm}`;
     return `(${name}.Tag == 0 ? null : ${present})`;
@@ -28,6 +30,10 @@ function returned(output: Transport, call: string, fails: boolean): string {
         return `${typeName(output.type)}.Adopt(${call}${extent})`;
     }
     if (output.type.block) return `${output.conversion}.Import(${call})`;
+    if (output.scalar.keyword === "Managed") {
+        if (output.tag === 0) return `Managed.Wrap(${call})`;
+        return `${output.type.keyword}.From(Managed.Optional(${call}))`;
+    }
     if (output.scalar.keyword === "Foreign") {
         if (output.tag === 0) return `Foreign.Create(${call})`;
         return `${output.type.keyword}.From(Foreign.Optional(${call}))`;
@@ -64,7 +70,15 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     }
 }
 
-function instance(name: string, inputs: string[]): string {
+function instance(row: Adapter, inputs: string[]): string {
+    const name = row.name;
+    const first = inputs[0];
+    if (row.access === "instance:read" || row.access === "instance:field") return `${first}.${name}`;
+    if (row.access === "instance:write") return `${first}.${name} = ${inputs[1]}`;
+    if (row.access === "instance:array:get") return `${first}[${inputs[1]}]`;
+    if (row.access === "instance:array:set") return `${first}[${inputs[1]}] = ${inputs[2]}`;
+    if (row.access === "instance:array:length") return `${first}.Length`;
+    if (row.access === "instance:array:toList") return first;
     let args: string[] = [];
     for (let i: uint32 = 1; i < inputs.count; i += 1) args.add(inputs[i]);
     return `${inputs[0]}.${name}(${args.join(", ")})`;
@@ -84,7 +98,7 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
     }
     const result = typeName(row.result.type);
-    const call = row.access === "instance" ? instance(row.name, inputs) :
+    const call = row.access.startsWith("instance") ? instance(row, inputs) :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = returned(row.result, call, row.fails);

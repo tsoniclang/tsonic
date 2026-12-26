@@ -7,6 +7,7 @@ export class Supplier implements ImplicitlyCopyable {
     readonly signature: string | null;
     readonly supported: boolean;
     access: string;
+    instance: boolean;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
         this.id = id;
         this.name = name;
@@ -14,13 +15,16 @@ export class Supplier implements ImplicitlyCopyable {
         this.signature = signature;
         this.supported = supported;
         this.access = "method";
+        this.instance = false;
     }
 }
 
 export class OutputNames {
+    declarations: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {
+        this.declarations = new Map<string, string>();
         this.owners = new Map<uint32, string>();
         this.suppliers = [];
     }

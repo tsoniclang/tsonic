@@ -243,6 +243,7 @@ this list against the checkout in both directions.
         attributes.ts
         properties.ts
         arguments.ts
+        assembly.ts
         generic.ts
         closures.ts (not written yet)
         constructors.ts (not written yet)
