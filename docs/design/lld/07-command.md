@@ -147,7 +147,8 @@ The shared command reads exports and formats JSON strings and lists. Rust suppli
 
 ### Distribution
 
-Install the launcher and the Rust backend in the project. These are planned packages.
+Install the shared launcher and the Rust backend in the project. The Rust package
+and its [native compiler build](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) are planned.
 
 After the setup in section 3 run
 
@@ -162,7 +163,8 @@ This example uses the empty application from `new`. Cargo supplies the
 toolchain dependencies and lock file. A missing crate or lock file needed for [inspection](06-libraries.md#3-reading)
 gives RUST_LINK with `cargo fetch` as the remedy.
 The Rust compiler and Cargo are installed separately. The launcher needs
-Node. The installed compiler executable and the generated application
+Node on a [supported host](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#12-installation-with-npm).
+The installed compiler executable and the generated application
 have no Node dependency.
 
 The shared launcher owns the host table and the backend mapping. Generate

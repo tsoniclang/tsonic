@@ -130,7 +130,7 @@ with handwritten Rust using the same algorithm, input, checks and
 observable result. Keep correctness, conformance and readable source
 even when a pair misses its goal.
 
-The time goal is **at most 1.1 times** the handwritten time for every
+The [shared time goal](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target) is **at most 1.1 times** the handwritten time for every
 pair. A limit above 1.1 and at most 1.5 requires a reason beside the
 individual limit in the test and this document. Anything above 1.5 is
 a defect. There are currently no exceptions.

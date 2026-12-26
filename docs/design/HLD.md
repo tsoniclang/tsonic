@@ -41,7 +41,7 @@ belong to their libraries.
 
 **Build boundary.** The user sets up Cargo and owns Cargo.toml. Tsonic build writes target files, prints the next command and stops. The user invokes Cargo to fetch, compile, run or publish. Tsonic forwards no options and may invoke platform tools only to inspect imported types.
 
-**Installation.** [Part 7](lld/07-command.md#distribution) describes the planned `tsonic` launcher and separate `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. npm installs all Tsonic libraries. Cargo builds the output and resolves the Rust runtime and native dependencies. A Tsonic package with native Rust code also supplies a crate referenced by path from the project manifest.
+**Installation.** [Part 7](lld/07-command.md#distribution) describes the shared `tsonic` launcher and the planned `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. npm installs all Tsonic libraries. Cargo builds the output and resolves the Rust runtime and native dependencies. A Tsonic package with native Rust code also supplies a crate referenced by path from the project manifest.
 
 **Version.** Rust 1.98.1, edition 2024. Rust promises that a later stable compiler accepts the same source, so the output is built with this version or a later one. The tests run with the pinned version. The reader of crates depends on the number of a format that changes ([part 6](lld/06-libraries.md#3-reading)), so it accepts only the versions that it knows. The output uses no unstable feature. It is a part of the crate of the user and so has the edition of their manifest. Another edition than 2024 is refused with RUST_VERSION before anything is written: the editions differ in when a temporary value ends, and the output has one form. Only signature inspection needs an unstable option. On a cache miss Rustdoc can run build scripts and procedural macros even during `check`. The backend starts no tool in a program without Rust imports or native files.
 
@@ -176,9 +176,11 @@ The initial compiler hosts are Linux x64 with glibc and macOS on Apple silicon. 
 
 ## 6. State
 
-The backend is in development. The shared compiler resolves Promise<T> to Task<T>. The same Rust representation and closing rules apply. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
+The backend is in development. The shared compiler resolves `Promise<T>` to `Task<T>`. The same Rust representation and closing rules apply.
+A [background call](lld/05-tasks-and-threads.md) transfers its task to the thread's loop.
+A named task that needs closing must run its finalizers before the future is dropped. Exceeding a uint32 collection count terminates the process as exhausted storage. [Work](../work.md) has the slices in their order, and [libraries](../libraries.md) the plan for `node:`, `js:`, typed JSON and device libraries. [Decisions](../decisions.md) records the agreed rules. The [coverage table](coverage.md) maps shared contracts to their owners.
 
-## 7. Target access in this release
+## 7. Target access
 
 The compiler owns binding, operation scope, legality, transfer and failure
 for unchecked access, declaration attributes, CPU vectors and memory.
