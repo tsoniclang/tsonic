@@ -32,7 +32,7 @@ Implementation proceeds in the order below. Tests accompany each slice and run a
 | 10 | distribution and libraries | in their repositories | | | 8, 9 |
 | 11 | GPU program selection, storage and shader, native provider, hardware proof | estimate during slice 11 | | | 1–6, 8, GPU package |
 
-- **The lines** are estimates from the Mojo backend ([section 4](#4-what-can-be-taken-from-the-mojo-backend)), without tests.
+- **The lines** are planning estimates ([section 4](#4-sources-and-estimates)), without tests.
 - **The cases** were counted by looking for the words of each part in the sources of the cases, and each case counts for the last slice that it needs. The exact lists come from the run at the end of a slice. A slice ends when nothing waits that belongs to it, not at a number.
 
 **Groups of shared cases.** The number of cases with calls that a slice adds to each group:
@@ -175,7 +175,7 @@ The links come from the test support, as the shared adapter gives them. The read
 | | |
 | --- | --- |
 | Files | `runtime/text/{pattern,pattern_create,pattern_matches,pattern_search,pattern_steps}`; `emit/values/pattern`; `scripts/pattern-reader` |
-| Proof | the list of patterns, texts and results of Node that the Mojo engine passes; the proofs of [part 4](design/lld/04-functions.md#14-tests) for patterns |
+| Proof | the shared list of patterns, texts and expected results from Node; the proofs of [part 4](design/lld/04-functions.md#14-tests) for patterns |
 
 `pattern_reader.rs` is the first part of the shared compiler that this backend compiles. Until this slice the first pattern of a program is refused with its place.
 
@@ -186,7 +186,7 @@ The links come from the test support, as the shared adapter gives them. The read
 | Files | `libraries`; `command/{describe,links}`; `emit/adapters/callback`; `emit/values/unknown`; `runtime/storage/{guard,unknown}`; `selection/native` |
 | Proof | cases of the group unknown and those with a library; the groups libraries, contract and command; the programs `foreign` and `panic`; a package that uses `std::fs`, `regex` and a native file of its own |
 
-It is the largest part that has no model in the Mojo backend. It is written in this order, and each step has a proof of its own:
+The reader is written in this order, and each step has a proof of its own:
 
 1. `cargo`, `tool`: locked offline metadata and the cache of signatures. Verify the no-tool path and invalidation of stale answers.
 2. `document`, `homes`: the public items of `core`, `alloc`, `std`, `regex` and `indexmap` with their public paths, compared with the paths that the documentation has.
@@ -240,49 +240,19 @@ Build the native executable for the npm packages on each supported host. The cur
   2. The command becomes several crates. Eight crates need 0.62 GB and 34 s (R25). The files of the shared compiler do not import each other in a circle, so their folders can be crates. An instance of a generic function, a record or a union can name types of several crates, and then belongs to the last of them. This would be a mode of `selection/modules`, and only `scripts/native-command` would use it. It needs a change of the design in part 1, sections 6 and 9, before it is written.
 
 
-## 4. What can be taken from the Mojo backend
+## 4. Sources and estimates
 
-Counted at `a2e74e9` of tsonic-mojo, in lines. "Nearly as it is" means that the file decides about the checked program and not about text of Mojo, so that names and a few lines change. "Changed" means that the structure and the decisions stay and what is written is new.
+Implement the Rust backend against the shared Tsonic specification, the
+checked program and the Rust platform contracts. Use the shared compiler
+and JavaScript project conventions where a platform choice is unnecessary.
+Write the native runtime, client programs and platform bindings in Rust.
+Use W3C WebGPU and WGSL specifications for the device contract. Exclude
+Modular material, including Mojo sources, libraries, documentation and
+generated output, from implementation inputs.
 
-| Part | Mojo | Nearly as it is | Changed | Not taken | Rust, estimated |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `src/tree` | 853 | 64 | 789 | | 900 |
-| `src/printer` | 901 | 246 | 655 | | 1,050 |
-| `src/layout` | 961 | 369 | 592 | | 1,000 |
-| `src/selection` | 1,555 | 395 | 904 | 256 | 1,250 |
-| `src/emit` | 10,874 | 1,402 | 7,779 | 1,693 | 9,100 |
-| `src/project`, `src/index` | 359 | 12 | 347 | | 340 |
-| `src/runtime`, TypeScript | 326 | | 326 | | 330 |
-| `runtime`, native | 5,780 | | 5,780 | | 5,750 |
-| `libraries` | 1,595 | | 700 | 895 | 3,800 |
-| `command` | 466 | 210 | 256 | | 480 |
-| `platform` | 720 | 280 | 440 | | 660 |
-| `scripts` | 658 | 200 | 293 | 165 | 600 |
-| **Together** | **25,048** | **3,178** | **18,861** | **3,009** | **25,260** |
-
-The product is as large as that of Mojo: about 1,950 lines disappear from `src`, and the reader has about 2,200 more.
-
-**Nearly as it is**
-
-- `tree/{binding,block,rows,run}`, `printer/{names,words,writer}`, `project/files`
-- `layout/{raising,environment,thread,step}`
-- `selection/{closures,constructors,exports,modules,options,taken}`
-- `emit/frame/{source,expression}`, `emit/releases/{flags,release}`, `emit/slots/{append,incoming,level,literal,mention,moved,plan}`
-- the TypeScript of `platform`; `command/{build,create,main,manifest,settings}`
-
-**Not taken**
-
-| In Mojo | Why |
-| --- | --- |
-| `emit/types/{activation,frames,sequence}`, `emit/control/{resume,jump}`, `emit/slots/{field,home,point}`, `selection/frames` | Rust makes the frame of an async function |
-| `emit/types/{dispatch,callbacks}`, `selection/callables` | Rust takes addresses of functions in tables, and has `dyn` |
-| `emit/adapters/hidden` | no function has a hidden input |
-| `emit/values/guard` | moves have a form of their own in Rust |
-| `runtime/async/frame` | as the first row |
-| most of `libraries` | it reads the answers of `mojo doc` and conda packages |
-| `scripts/pixi` | Cargo |
-
-**New**
+The initial estimates in section 2 cover product code. Recount the Rust
+files at the end of each slice. Track case coverage independently. Some
+of the original Rust-specific estimates follow.
 
 | File | Lines |
 | --- | ---: |
@@ -293,9 +263,9 @@ The product is as large as that of Mojo: about 1,950 lines disappear from `src`,
 | `layout/size`, `project/start` | 180 |
 | `scripts/crates` | 120 |
 
-**The native runtime** is written new in Rust, with the decisions of the Mojo files. `pattern_steps`, `pattern_search`, `map`, `position`, `inbox`, `poller` and `pool` keep their structure line by line. `text`, `list`, `block`, `function` and `task` have another form.
-
-**Tests.** The Mojo backend has 19,700 lines of tests. Its drivers and support (about 4,000) are changed as `src` is. The programs, the packages of the command and the additional cases (about 7,100) are taken, except for native files. The programs by hand for the cost are written in Rust, and the tests of the runtime are written in the files of the runtime. That is about 7,000 lines to be written.
+**Tests.** Use the shared Tsonic cases and comparison functions. Keep
+the Rust clients, boundary checks, memory tests and cost references here.
+The runtime has unit tests alongside its modules.
 
 ## 5. Mistakes in Rust and the right form
 

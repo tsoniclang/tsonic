@@ -131,7 +131,7 @@ The shared command reads exports and formats JSON strings and lists. Rust suppli
 - `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform, and in `platform`.
 - Node builds and runs the command for the tests, until the command builds itself.
 - **The native command.** `scripts/command-package.mjs` writes the shared compiler, `command`, `libraries` and `src` as one package of Tsonic. `tsonic-rust build` compiles it, and `scripts/native-command.mjs` makes a crate of the output: the sources, `Cargo.toml` and `Cargo.lock`.
-- **`platform`** has for Rust what the shared compiler and `src` declare and leave to the platform. What the language can say is written in Tsonic, and most of these files are those of the Mojo target.
+- **`platform`** has for Rust what the shared compiler and `src` declare and leave to the platform. Write portable operations in Tsonic and platform bindings in Rust.
 
 | File of `platform` | In Tsonic | Native |
 | --- | --- | --- |
