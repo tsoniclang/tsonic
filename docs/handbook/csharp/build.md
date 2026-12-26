@@ -44,8 +44,10 @@ The Tsonic build writes the SDK project, `manifest.json`, C# sources under `gene
     "main": "src/main.ts",
     "targets": {
         "csharp": {
-        "project": "app.csproj", "output": "out/csharp"
-    } }
+            "project": "app.csproj",
+            "output": "out/csharp"
+        }
+    }
 }
 ```
 
