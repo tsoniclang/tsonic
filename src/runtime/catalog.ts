@@ -98,6 +98,7 @@ export class Runtime {
         if (type.keyword === "Managed") this.managed = true;
         if (type.keyword === "Foreign") {
             this.foreign = true;
+            this.boundary = true;
             this.addresses = true;
             this.text = true;
         }

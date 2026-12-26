@@ -597,3 +597,4 @@ caller preserved reference identity and observed one nested drop after
 async transfer. Suspension with a mutable CLR input and an eight-element
 tuple in a local package produced their specified refusals. Build 87 passed
 Error message copying, re-export and closed generic and module collisions.
+Release 28 linked 577 Node and 36 library operations. The split owner-array case also ran after including text conversion for platform owners.
