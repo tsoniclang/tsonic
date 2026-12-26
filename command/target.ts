@@ -17,7 +17,7 @@ import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
 import { version } from "../libraries/tool";
 import { buildLine } from "./build";
-import { created } from "./create";
+import { projectIssue } from "./project";
 import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
@@ -47,10 +47,15 @@ export class Rust implements Target {
             else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
         }
         const project: borrow<RustProject | null> = emission.project;
-        if (project !== null) write(project, output, this.program());
+        if (project !== null) {
+            const reason = projectIssue(plan.folder, plan.output, project.manifest.start);
+            if (reason !== null) return output.refuse("RUST_LINK", reason);
+            write(project, output, this.program());
+        }
     }
 
-    created(folder: string, library: boolean, output: string): NewFile[] { return created(folder, library, output); }
+    // Remove with Target.created in the shared command.
+    created(_folder: string, _library: boolean, _output: string): NewFile[] { return []; }
 }
 
 function write(project: RustProject, output: mut<Output>, program: string): void {

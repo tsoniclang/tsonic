@@ -12,7 +12,7 @@ What `tsonic-rust` adds to the command line of the shared compiler. [Part 21](ht
 | `links` | the rows of the reader and the functions of native files as links of the backend | which functions are reached |
 | `manifest` | order and content of the Rust fields | JSON quoting and lists |
 | `build` | the line for `cargo` that `build` prints | running it |
-| `create` | the files of `new` | |
+| `project` | verify the selected Cargo target and profile | |
 
 `command` is the only folder that knows both `src` and `libraries`.
 
@@ -44,28 +44,44 @@ A source library for other Tsonic programs has neither `main` nor `exports`.
 Its `check` visits all applicable modules and skips emission, including native
 link inspection. Its `build` is a usage error.
 
-Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/node-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml. The optional empty root of a newly scaffolded library serves local Cargo development only.
+Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/node-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml.
 
 The crates, their versions and features, the profiles and the options for the linker are in `Cargo.toml` (rule B3). There is no field here that repeats one of them, and none that says whether a crate can be trusted.
 
 ## 3. New packages
 
-In an empty project `npx tsonic new` writes `tsonic.json` and `src/main.ts`.
-For a source library use `npx tsonic new --library NAME` for `src/index.ts`.
-With no settings and several installed backends, select `npx tsonic new rust`. With settings use the configured target, choosing explicitly if several are configured.
-An existing starting source in a fresh project prevents all writes. In an
-existing package add `rust` to `targets` first (FILE01 otherwise). In either
-case only missing target files are created.
+The shared command writes tsonic.json, tsconfig.json and src/main.ts
+(or src/index.ts with `--library NAME`). Rust supplies no project files.
+For a new application use Rust 1.98.1 or later and run these steps in an empty folder.
 
-| File | Contents |
-| --- | --- |
-| `Cargo.toml` | [part 1, section 9](01-output.md#9-files-of-a-build): name, version `0.1.0`, `edition = "2024"`, `rust-version` with the pinned version, `[[bin]]` with the path of the output, `tsonic_runtime` with the version of the command, `[profile.release]` with `panic = "abort"`. For a Rust-only source library set `[lib].path` to `src/native.rs`. For a pure multi-target library use the empty root `lib.rs`. List the applicable files in `[package].include` with `src`, `tsonic.json` and the license. |
-| `src/native.rs` or `lib.rs` | empty, only for a source library. Use the latter at package root for a pure multi-target library. |
-| `tsconfig.json` | `"moduleSuffixes": [".rust", ""]`, so that an editor opens the files of this target ([part 13, section 4](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md)) |
+    cargo init --bin --name app
+    npm init -y
+    npm install --save-dev tsonic @tsonic/rust
+    npx tsonic new rust
+    npm list @tsonic/rust
 
-- The name in `Cargo.toml` is that of the folder, with `-` for every character that Cargo does not allow.
-- If a `Cargo.toml` exists, for example from `cargo init`, it stays as it is, and the command prints the lines that it needs.
-- `.gitignore` is not written. `target` and `out` belong into it.
+Move the unused Cargo sample src/main.rs outside src. Keep edition 2024.
+Add `tsonic_runtime = "=<version>"` under the existing [dependencies],
+substituting the installed backend version. Append these tables to Cargo.toml.
+
+    [[bin]]
+    name = "app"
+    path = "out/rust/main.rs"
+
+    [profile.release]
+    panic = "abort"
+
+For a Rust library output use `cargo init --lib` and [lib] with
+`path = "out/rust/lib.rs"` in place of [[bin]]. Substitute the configured
+output folder where applicable. Pure source libraries need no Cargo files
+for distribution. See [part 1](01-output.md#9-files-of-a-build).
+
+Check and build identify version and dependency problems with RUST_VERSION,
+and missing output paths or release settings with RUST_LINK. Give the exact
+command or manifest lines. Neither command changes the Cargo project.
+Build writes target files, prints the next command and stops. Users run
+Cargo separately for setup, fetching, compiling, running and publishing.
+No flags pass through. Only inspection of imported types may run platform tools.
 
 ## 4. Check and build
 
@@ -77,7 +93,6 @@ case only missing target files are created.
 | `installed` | the shared npm reader resolves Tsonic dependencies from each importing folder. Use the selected package identity, version, content and folder. The Rust reader looks up native dependencies only. |
 | `describe` | checks the manifest and reads imported crate signatures on demand ([part 6](06-libraries.md#3-reading)) |
 | `emit` | reads the native files that the program reaches, compares them with their declarations, and gives the links, the backend, the files of the output. `output.uses` names what was read: `Cargo.toml`, `Cargo.lock` when used, rule and native files, and any provider shader source read for this build. |
-| `created` | the files of section 3 |
 
 - **Versions.** Check edition 2024 and the exact `tsonic_runtime` dependency against the project manifest. Reject an incompatible declared `rust-version`. When the target needs the Rust tools, check their availability, `rustc -V` against the pinned minimum and Rustdoc's answer against the known formats. A program without Rust imports or native files starts no tool. Cargo checks the installed compiler when it builds the output. No version probe is needed for launcher help or version. A global failure in `describe` uses `answer.refuse` once at `tsonic.json`, including with no imports. A later failure of a native link uses `output.refuseAt` at the declaration. Report the required and observed versions and the remedy.
 - **`check`** performs the same work as `build` through emission and checks the output location. Only the Cargo inspection cache below `target/tsonic/read` can be written by the target. On a cache miss, Rustdoc can execute build scripts and procedural macros of imported crates and dependencies, even during `check`. No separate preparation step is needed.
@@ -129,8 +144,8 @@ The shared command reads exports and formats JSON strings and lists. Rust suppli
 
 Install the launcher and the Rust backend in the project. These are planned packages.
 
-    npm install --save-dev tsonic @tsonic/rust
-    npx tsonic new
+After the setup in section 3 run
+
     cargo fetch
     npx tsonic check
     npx tsonic build

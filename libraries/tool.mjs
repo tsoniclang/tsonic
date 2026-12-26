@@ -18,3 +18,14 @@ export function manifest(folder) {
         return [error.message];
     }
 }
+
+export function roots(folder) {
+    try {
+        const cargo = parse(readFileSync(join(folder, "Cargo.toml"), "utf8"));
+        const paths = Array.isArray(cargo.bin) ? cargo.bin.map(bin => bin.path) : [];
+        const values = [cargo.package?.name, cargo.lib?.path, cargo.profile?.release?.panic, ...paths];
+        return ["", ...values.map(field => typeof field === "string" ? field : "")];
+    } catch (error) {
+        return [error.message];
+    }
+}

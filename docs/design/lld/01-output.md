@@ -245,7 +245,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       unicode.mjs             writes unicode.rs from the tables of the shared compiler (not written yet)
     command/
       build.ts                the build line for an application
-      create.ts               the files of new
+      project.ts              check the Cargo target path and release profile
       describe.ts             the answers of the reader as calls of the shared command
       links.ts                the links of the reader as calls of the backend (not written yet)
       manifest.ts             platform fields in the shared JSON format
