@@ -196,6 +196,17 @@ The reader is written in this order, and each step has a proof of its own:
 
 ### Slice 9: the compiler builds itself
 
+Use the Rust backend to compile each of `tsonic-js`, `tsonic-mojo`,
+`tsonic-csharp` and `tsonic-rust` from its own command entry. Build
+one native executable per command from `out/rust`. The first npm
+distribution ships Linux x64. The Node command remains a bootstrap
+and comparison tool. All four commands need Rust implementations of
+the host file, process and package-reading contracts. Share those
+implementations and keep target package interpretation in the reader
+of each target. For each executable record size, peak memory and time
+to compile the same input. Compare diagnostics, files and exit status
+with the bootstrap before switching distribution.
+
 | | |
 | --- | --- |
 | Files | `platform`; `scripts/{command-package,native-command}` |
