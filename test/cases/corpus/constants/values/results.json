@@ -467,6 +467,44 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A materialized value has the same fields as the corresponding construction at run time",
+      "cases": [
+        {
+          "name": "constant-and-constructed-optional-callback",
+          "source": [
+            "class Work {",
+            "    call: (() => int32) | null;",
+            "    constructor(f: owned<(() => int32) | null>) { this.call = move(f); }",
+            "    result(): int32 { if (this.call === null) return 1; return this.call(); }",
+            "}",
+            "function seven(): int32 { return 7; }",
+            "export function run(): int32 {",
+            "    const a = comptime(new Work(null));",
+            "    const b = new Work(seven);",
+            "    return a.result() + b.result();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8 }]
+        },
+        {
+          "name": "constant-and-constructed-empty-object",
+          "source": [
+            "class Empty implements ImplicitlyCopyable { constructor() {} n(): int32 { return 7; } }",
+            "export function run(): int32 {",
+            "    const a = comptime(new Empty());",
+            "    const b = new Empty();",
+            "    return a.n() + b.n();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 14 }]
+        }
+      ]
     }
   ]
 }

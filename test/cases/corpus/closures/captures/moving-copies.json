@@ -210,6 +210,56 @@
           "refused": [{ "code": "LOAN02", "at": "g", "start": 256, "end": 257, "related": [{ "at": "const g = move(() => look(v));", "start": 211, "end": 241 }] }]
         }
       ]
+    },
+    {
+      "rule": "Each captured place has a separate value even when several captures originate from one name",
+      "cases": [
+        {
+          "name": "a-capture-with-the-name-of-a-method-of-its-owner",
+          "boundary": true,
+          "source": [
+            "import { record, notes } from \"./boundary\";",
+            "class Mark {",
+            "    n: int32; constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void { record(this.n); }",
+            "}",
+            "function read(x: Mark): int32 { return x.n; }",
+            "function make(release: int32): () => int32 {",
+            "    const item = new Mark(4);",
+            "    return move((): int32 => read(item) + release);",
+            "}",
+            "export function run(n: int32): int32[] {",
+            "    { const f = make(n); record(f()); record(f()); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": [6, 6, 4] },
+            { "call": "run", "with": [9], "gives": [13, 13, 4] }
+          ]
+        },
+        {
+          "name": "two-fields-and-a-name-that-looks-like-the-second-field",
+          "source": [
+            "class Pair {",
+            "    left: int32; right: int32;",
+            "    constructor(a: int32, b: int32) { this.left = a; this.right = b; }",
+            "}",
+            "function make(pair: Pair, capture_1: int32): () => int32 {",
+            "    return move((): int32 => pair.left * 100 + pair.right * 10 + capture_1);",
+            "}",
+            "export function run(a: int32, b: int32, c: int32): int32 { return make(new Pair(a, b), c)(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1, 2, 3], "gives": 123 },
+            { "call": "run", "with": [7, 5, 3], "gives": 753 }
+          ]
+        }
+      ]
     }
   ]
 }
