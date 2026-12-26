@@ -32,66 +32,47 @@ export function quota(): int32 {
 }
 ```
 
-## Distinguish a call from a known value
+## Ask for a size
 
-An ordinary function call can supply an index at run time. It cannot by itself supply a type argument. A `const` binding does not make the call a required evaluation.
+An array size or a static argument asks for its value at compile time. You can leave out `comptime`. The call that gives `count` its value runs once while the compiler works. Every read of `count` uses the answer.
 
-```ts {file="call.ts" refused="KIND03"}
-function capacity(): uint32 { return 4; }
+```ts {file="call.ts" call='seats()' gives='8'}
+function twice(n: int32): int32 { return n * 2; }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
 export function seats(): uint32 {
-    const count = capacity();
+    const count = twice(4);
     return size<count>();
 }
 ```
 
-```errors
-return size<count>();
-            ^ KIND03 Supply a compile-time value of the required type.
-```
+Here `count` is an `int32`. Its value fits `uint32`, the type that `size` requires. A negative answer would be an error. The rule also works for module constants. Ordinary assignments and calls still have their usual types.
 
-Request the value explicitly when it must be available for the type.
+In a construction you can write the calculation between the brackets. A type or a static argument needs a literal or a name. You can use a field of a constant, such as `int32[page.w]`.
 
-```ts {file="ask.ts" call='seats()' gives='4'}
-function capacity(): uint32 { return 4; }
-function size<N extends comptime<uint32>>(): uint32 { return N; }
+```ts {file="rows.ts" call='width()' gives='8'}
+function twice(n: uint32): uint32 { return n * 2; }
 
-export function seats(): uint32 {
-    const count = comptime(capacity());
-    return size<count>();
+function columns<N extends comptime<uint32>>(): uint32 {
+    const row = new int32[twice(N)]();
+    return row.count;
 }
+
+export function width(): uint32 { return columns<4>(); }
 ```
 
-A mutable local, an ordinary input, a field read, a borrow or an overloaded operator cannot provide this knowledge just because an optimizer might predict its value.
+A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 
-## Check both sides of a choice
+## Choose a value
 
-To use a conditional directly as a known scalar, the compiler needs constant inputs on both sides. Here the call to `capacity` prevents that even though the other branch wins.
-
-```ts {file="conditional.ts" refused="KIND03"}
-function capacity(): uint32 { return 9; }
-function size<N extends comptime<uint32>>(): uint32 { return N; }
-
-export function seats(): uint32 {
-    const count: uint32 = true ? 4 : capacity();
-    return size<count>();
-}
-```
-
-```errors
-return size<count>();
-            ^ KIND03 Supply a compile-time value of the required type.
-```
-
-With an explicit request the compiler can run the choice. It never reaches the failing call.
+The compiler checks both branches and evaluates the one that the condition selects. The following size is four. The call that throws is never reached.
 
 ```ts {file="selected.ts" call='seats()' gives='4'}
 function capacity(): uint32 { throw new Error("No room"); }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
 export function seats(): uint32 {
-    const count = comptime(true ? uint32(4) : capacity());
+    const count: uint32 = true ? 4 : capacity();
     return size<count>();
 }
 ```

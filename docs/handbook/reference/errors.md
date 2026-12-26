@@ -103,7 +103,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SIG12` | Stop the repeated construction of larger type arguments. |
 | `KIND01` | Choose the right kind of parameter and combine compatible requirements. |
 | `KIND02` | Match the number and kinds of parameters of the required type constructor. |
-| `KIND03` | Pass a [static value](../generics/values.md) of the declared type. |
+| `KIND03` | Supply a [static value](../generics/values.md) where a value is required. An integer can have any integer type if it fits. |
 | `BOUND01` | Check each requirement in the parameter's [bound](../generics/bounds.md). |
 | `IMPL01` | Provide the missing public instance method. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |

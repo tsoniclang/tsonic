@@ -67,7 +67,7 @@ The [command](../command-line/limits.md#find-which-limit-applies) lists the budg
 
 ## Read the cost of a constant
 
-A required calculation in [comptime](../compile-time/comptime.md) shares its allowance with the other calculations in the project. This includes work needed to generate functions. The three allowances measure different things.
+A required calculation in [comptime](../compile-time/comptime.md) shares its allowance with the other calculations in the project. This includes work needed to generate functions and to evaluate [fixed sizes and static arguments](../compile-time/static.md), including one calculation for each distinct application of an open request. The three allowances measure different things.
 
 | Allowance | Limit | What counts |
 | --- | ---: | --- |

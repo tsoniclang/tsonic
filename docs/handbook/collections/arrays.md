@@ -23,7 +23,9 @@ The compiler gives `sides` the type `int32[3]`. In TypeScript an array literal l
 
 ## Require the right number of values
 
-The size is part of the type. A square envelope still needs a thickness if the program asks for three dimensions.
+The size is part of the type. A construction such as `new int32[twice(4)]()` asks the compiler for the result of the call. An annotation can use a name such as `int32[width]` or `int32[page.w]`. The [size](../compile-time/static.md) must fit `uint32`. Zero is allowed.
+
+A missing element is a type error. A square envelope still needs a thickness if the program asks for three dimensions.
 
 ```ts {file="envelope.ts" refused="CALL02"}
 export function thickness(): int32 {

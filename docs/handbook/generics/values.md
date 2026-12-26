@@ -75,7 +75,7 @@ export function cost(): int32 {
 
 ## Calculate a closed size
 
-An argument can be a fitting literal, a named constant or another static parameter of the required type. Put arithmetic in a [constant](../compile-time/constants.md) before using the name in brackets.
+Give the calculation a name to use it in a type or between angle brackets. A [constant](../compile-time/constants.md) can use a function call. A known integer fits whenever its value is in range, even if the constant has a different integer type.
 
 ```ts {file="packet.ts" call='capacity()' gives='12'}
 const header: uint32 = 4;
@@ -90,7 +90,7 @@ export function capacity(): uint32 {
 }
 ```
 
-Two different size parameters stand for separate values, even when some callers happen to pass the same number. Type arguments do not contain arithmetic expressions.
+Inside a generic body, `const size = N * 2;` can supply both `int32[size]` and `Index<size>`. Use the same name where the sizes must agree. Two separate calculations on an open parameter can give the same number later, but the compiler cannot assume that while checking the body. A local size cannot appear in a result type that leaves the body. When the caller supplies `N`, the compiler [works out the value](../compile-time/static.md) for that application.
 
 ## Supply a signed offset
 

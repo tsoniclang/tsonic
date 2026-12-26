@@ -22,7 +22,7 @@ State: built for JavaScript and Mojo.
 - The compiler never changes one form into another. A list or an array can be lent as a `Slice`, and that is written by the type of the input.
 - `int32[2][3]` is 2 rows of 3: `grid[row][column]`. The first number is the outer one, also with a name for the row: with `type Row = int32[3]`, `Row[2]` is the same type. `int32[][3]` is a list of rows of 3, `int32[2][]` holds two lists. Brackets around a part keep it together: `(int32[2])[3]` is three pairs.
 - `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type. With 0 elements every type is allowed.
-- `N` in `int32[N]` can be a static parameter.
+- The size must fit `uint32`, including zero. In a type use a literal, a name or a qualified name, such as `int32[page.w]`. In a construction, `new int32[two(N)]()` takes an expression. Both ask for [evaluation](07-evaluation.md#values-required-by-types) without an explicit `comptime`. A named calculation can also supply `Index<size>`. Ordinary indices do not ask for evaluation.
 - `const` covers the contents, so a list that changes is a `let`.
 - There is no second way to write a fixed array. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
 
@@ -37,7 +37,7 @@ State: built for JavaScript and Mojo.
 | an element without a value, `[log()]` | SIG01 at the element |
 | an index on something else, or an index that is no `uint32` | INDEX02 |
 
-If the number is a static parameter, the count is checked for each closed use.
+If the extent is open, check the count and any known index for each closed use, after substituting its value.
 
 ## 2. Rules
 
@@ -121,7 +121,7 @@ Vectors for SIMD, memory that is not set to zero first, a prescribed layout or a
 
 ## 7. The frontend
 
-- **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType`. After `new`, `syntax/grammar/lookahead` looks past the name and its type arguments for a bracket.
+- **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType` whose extents are parsed in expression grammar. Retain source order and the site of each request. After `new`, `syntax/grammar/lookahead` looks past the name and its type arguments for a bracket.
 - **Name.** The kind `Array` is a library type of the compiler without a name in the catalog. Only brackets lead to it, so no name of a program can hide it.
 - **Types.** `signatures/inputs/type-syntax` makes the type from the last extent to the first. Each extent is a static input of `uint32`, as the argument of `Index<N>` is.
 - **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection` that also serves `Index.from<N>`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.

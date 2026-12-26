@@ -528,8 +528,8 @@ Two operand types independently defining equally good slots cause ambiguity.
 
 ## Constant expressions
 
-Use **one** definition of statically known scalar value for shift counts,
-index validity, distinct fixed elements and static inputs. After type and
+Use **one** definition of optional scalar knowledge for shift counts,
+index validity and distinct fixed elements. After type and
 operation selection the closed set is:
 
 - Scalar literals, static parameters, module constants and explicit
@@ -556,9 +556,9 @@ classify a required fact as dynamic.
 
 For length four, `values[2 + 2]` and `values[i]` after
 `const i: uint32 = 4;` are invalid. `values[readIndex()]` checks at runtime,
-even if the function always returns four. Only a required evaluation (a
-module initializer or explicit `comptime` request) can execute an eligible
-user function for this purpose.
+even if the function always returns four. These checks alone never require an ordinary call to run while compiling.
+A value already requested by a type, a module initializer or `comptime`
+is available to them.
 
 ## Static values and shapes
 
@@ -574,20 +574,35 @@ function readSamples<N extends comptime<uint32>>(
 }
 ```
 
-- A static value parameter occupies a generic slot. Its declared scalar
-  domain is a fixed-width integer or boolean. Accept a fitting literal,
-  another static parameter or a named constant of that domain at
-  that type-argument position. The extent of an array accepts the same. The name denotes its bound value there, not
-  a same-spelled type. An expression such as `N + 1` is an expression, not
-  TypeScript type syntax. Compute it as a named constant where closed; do
-  not invent angle-bracket arithmetic, type-level expression strings or a
-  second generic language. Static knowledge does not change the grammar.
+- A static value parameter occupies a generic slot. Its domain is a
+  fixed-width integer or boolean. An extent asks for `uint32`. Evaluate in
+  the expression's own type. A known integer of any integer type fits if its
+  exact value is in range. Check before conversion. A boolean fits only a
+  boolean. This rule changes neither the type of a read nor ordinary conversions.
+- Both places require evaluation. In `new T[two(N) + 1]()` the brackets
+  contain an expression. In a type or between angle brackets, use a
+  literal, name or qualified name. For example, `const size = two(N);`
+  supplies `T[size]` and `read<size>()`. Calls, choices and fields of
+  constants follow [mandatory evaluation](#mandatory-evaluation). All reads
+  of such a constant share its answer. There is no call left at run time.
+- A calculation that depends on open parameters denotes its own opaque
+  term. Two uses of the same constant in the same domain agree. Separate
+  calculations stay distinct, even with identical text. A parameter used
+  directly keeps its identity. Inference never solves for an input of a
+  calculation. A local term can be used in a loop or a nested arrow. It
+  cannot enter a field, a signature or an inferred result that escapes its
+  declaring body. Report that use and the local declaration.
+- With closed inputs evaluate each requested calculation once per
+  application, in dependency order. Intern the exact result in the required
+  domain before forming dependent instances and layouts. Equal closed
+  arguments share the same callee. A fault identifies the application that
+  requested the calculation. The usual growth and work limits apply.
 - Inside a body the static name denotes the immutable typed constant. A call
   `readSamples<4>(mic)` fixes the layout; it does **not** perform four reads
   while compiling. A second call performs four new reads. The compiler does
   not specialize on an ordinary runtime argument merely because it sees 4.
-- Equality of dimensions is equality of the same bound parameter or exact
-  typed values after substitution. Distinct free variables are not equal
+- Dimensions agree on the same bound parameter, the same opaque term or
+  equal typed values after substitution. Distinct free variables are not equal
   because a caller happens to pass the same number. Factor a common parameter
   into the signature. No dependent pattern matching, proof terms, implicit
   equation solver or arbitrary runtime integer in a type.
@@ -629,11 +644,11 @@ const extent: uint32 = comptime(square(8));
 type Tile = float32[extent];
 ```
 
-`comptime(expr)` requests a value now. A module constant already has the
-same requirement. An explicit request nested inside a function may use
-static inputs, including eligible scalar constants, not runtime parameters.
-An ordinary local computation outside the constant forms above is not a
-static input. Static requests on open
+`comptime(expr)` requests a value now. Module constants, fixed extents and
+static value arguments already ask for one. Follow the immutable inputs of
+a request to their initializers. A run-time input cannot supply an answer.
+A call elsewhere in a function remains an ordinary call, even with constant
+arguments. Static requests on open
 parameters are recorded, then evaluated for each closed instance before
 publication to a concrete target. Faced with a static value and runtime
 data, an ordinary expression remains runtime; only the input is fixed.

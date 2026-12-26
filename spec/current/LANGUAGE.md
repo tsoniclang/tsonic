@@ -390,6 +390,12 @@ and `new` chooses one, and
 [several methods with one name](GENERICS.md#several-methods-with-one-name).
 `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
+In `new T[expression]()` each fixed extent is a value expression. An array
+type and the arguments between `<` and `>` keep the type grammar. Use a
+literal, a name or a qualified name there, for example `T[page.width]`.
+A [static value argument or fixed extent](GENERICS.md#static-values-and-shapes)
+requires evaluation even without `comptime`.
+
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes. With `...` it is always a list. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.

@@ -55,7 +55,7 @@ export function total(): Cents {
 
 | Type | Example | Use |
 | --- | --- | --- |
-| `T[N]` | `uint8[4]` | [Fixed array](../collections/arrays.md) of exactly four bytes |
+| `T[N]` | `uint8[4]` | [Fixed array](../collections/arrays.md) of exactly four bytes. A named size must fit `uint32`. |
 | `T[R][C]` | `float64[2][3]` | [Two rows](../collections/rows.md) of three numbers |
 | `T[]` | `string[]` | [List](../collections/lists.md) with a changing count |
 | `Slice<T>` | `Slice<int32>` | [Borrowed range](../collections/slices.md) within existing storage |
@@ -107,7 +107,7 @@ export function price(item: string): int32 | null {
 | `T extends { price: int32 }` | A type with at least that [public field](../generics/fields.md) |
 | `T extends Priced & Copyable` | A type that satisfies both [requirements](../generics/capabilities.md) |
 | `T extends int32 \| float64` | One of these [number types](../generics/numbers.md) |
-| `N extends comptime<uint32>` | A [known number](../generics/values.md) |
+| `N extends comptime<uint32>` | An integer in range, [evaluated at compile time](../generics/values.md) |
 | `F extends typefn<2>` | A [type constructor](../generics/type-constructors.md) with two arguments |
 | `F extends typefn<[Priced, _]>` | A constructor whose first argument can be any [priced type](../generics/constructor-bounds.md) |
 
