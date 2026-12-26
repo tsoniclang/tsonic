@@ -1,6 +1,6 @@
 ---
 title: "Install Tsonic and run a program"
-description: "Install the JavaScript compiler in an empty project folder. Build a program that prints a price, then run the generated JavaScript with Node."
+description: "Install the compiler in a new project folder. Build a program that prints a price and run it with Node or as a native application."
 spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
 ---
 
@@ -17,17 +17,48 @@ npm install @tsonic/globals-js@0.1.0
 
 The compiler is a development dependency. The second package supplies [JavaScript globals](../libraries/globals.md), including the console used by the program. The command `npx` runs the compiler installed in this project.
 
+## Install the Mojo target with Pixi
+
+On Linux x86-64 with glibc 2.38 or later, use Pixi and Mojo 1.3.0. The Mojo packages are still local. You need a channel containing `tsonic-mojo`, `globals-mojo`, `node-mojo` and `json`. The [installation test](https://github.com/tsoniclang/tsonic-mojo#test-installation-with-pixi) builds one.
+
+Start with an empty project folder. Put the following in `pixi.toml`, replacing `file:///path/to/channel` with the absolute URL of that channel. The package `globals-mojo` supplies the console.
+
+```text
+[workspace]
+name = "app"
+channels = ["file:///path/to/channel", "https://conda.modular.com/max", "conda-forge"]
+platforms = [{ subdir = "linux-64", glibc = "2.38" }]
+
+[dependencies]
+tsonic-mojo = "*"
+mojo = "==1.3.0"
+globals-mojo = "*"
+
+[tasks]
+build = "tsonic-mojo build && mojo build -I out/mojo --fp-mode contract=off -D TSONIC_BUILD out/mojo/start.mojo -o app"
+```
+
+Run `pixi install` in that folder. Use `pixi run` for the compiler commands so Mojo can find its standard library.
+
 ## Create the files
 
 Run [new](../command-line/new.md) in the same folder. The version command prints the version of the compiler you are running.
 
-```sh {project="shop"}
+```sh {project="shop" target="js"}
 npx tsonic-js --version
 npx tsonic-js new
 npx tsonic-js check
 ```
 
-The source goes in `src/main.ts`. The file `tsonic.json` selects the first file of the program and the target. The name `js` selects JavaScript. These are the settings for the example.
+For Mojo, run these commands.
+
+```sh {project="shop" target="mojo"}
+pixi run tsonic-mojo --version
+pixi run tsonic-mojo new
+pixi run tsonic-mojo check
+```
+
+The source goes in `src/main.ts`. The file `tsonic.json` selects the first file of the program and the target. For JavaScript the settings are as follows.
 
 ```json
 {
@@ -36,11 +67,13 @@ The source goes in `src/main.ts`. The file `tsonic.json` selects the first file 
 }
 ```
 
+For Mojo the entry is the same and the list is `"targets": ["mojo"]`. The command leaves your `pixi.toml` in place.
+
 The `package.json` file belongs to npm. The `tsconfig.json` file supplies editor settings. The compiler reads its own [project settings](../modules/settings.md).
 
 ## Print a first line
 
-Replace the contents of `src/main.ts` with this file. The import brings the name `console` into this file. Node starts the generated program by calling the exported function `main`. The empty parentheses mean that the function takes no inputs. The result type `void` means that the call returns no value.
+Replace the contents of `src/main.ts` with this file. The import brings the name `console` into this file. The program starts by calling the exported function `main`. The empty parentheses mean that the function takes no inputs. The result type `void` means that the call returns no value.
 
 ```ts {file="main.ts" prints="Tea costs 125 cents\n"}
 import { console } from "js:globals";
@@ -52,7 +85,7 @@ export function main(): void {
 
 ## Check, build and run
 
-Run these three commands from the project folder. [Check](../command-line/check.md) reports mistakes without generating code. [Build](../command-line/build.md) also checks the program and writes JavaScript under `out/js`. The last command runs the generated starting file.
+From the project folder, [check](../command-line/check.md) the source, [build](../command-line/build.md) the program and run it. For JavaScript the compiler writes modules under `out/js`.
 
 ```sh
 npx tsonic-js check
@@ -60,7 +93,15 @@ npx tsonic-js build
 node out/js/start.mjs
 ```
 
-The program writes one line to the console. If the compiler reports a missing package, check the package names in `package.json` and make sure npm has installed them in the project. [Read a compiler error](diagnostics.md) explains the file, position and code in the message.
+On Mojo the [build task](../command-line/build.md) in `pixi.toml` generates the sources in `out/mojo` and compiles them into the executable `app`. Run that command with `pixi run` too.
+
+```sh
+pixi run tsonic-mojo check
+pixi run build
+./app
+```
+
+The program prints `Tea costs 125 cents`. If a library is missing, check your dependencies in `package.json` or `pixi.toml` and run `npm install` or `pixi install` again. [Read a compiler error](diagnostics.md) explains the file, position and code in the message.
 
 ## Calculate the total
 
@@ -79,7 +120,7 @@ export function main(): void {
 }
 ```
 
-Build again after each change. Running `node out/js/start.mjs` alone runs the last successful build.
+Build again after each change. Running `node out/js/start.mjs` or `./app` alone runs the last successful build.
 
 ## Give the application a valid entry point
 

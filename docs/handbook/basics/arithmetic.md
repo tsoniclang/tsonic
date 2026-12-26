@@ -85,11 +85,13 @@ export function loss(amount: int32): int32 { return -(amount ** 2); }
 
 For a floating-point power both numbers must have the same floating type. The platform calculates it at run time. The last digits can vary, so a [compile-time calculation](../compile-time/comptime.md) cannot depend on it. Even the result for one raised to NaN or for either sign of one raised to infinity can depend on the platform.
 
-```ts {file="square.ts" call="side(81)" gives="9"}
+```ts {file="square.ts" call="side(9)" gives="3"}
 export function side(area: float64): float64 {
     return area ** 0.5;
 }
 ```
+
+For example, `81.0 ** 0.5` gives `9` on JavaScript and `9.000000000000002` on Mojo. For the correctly rounded square root on both targets, use [`Math.sqrt`](../libraries/globals.md#import-a-global-name).
 
 ## Recognise overflow
 

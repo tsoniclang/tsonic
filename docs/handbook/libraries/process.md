@@ -45,7 +45,7 @@ export function main(): void {
 
 ## Read the first argument
 
-`argv()` returns a [list](../collections/lists.md) of strings. When Node runs a file, the first two elements are the executable and the script. User arguments start at index 2. Check the count before indexing.
+`argv()` returns a [list](../collections/lists.md) of strings. When Node runs a file, the first two elements are the executable and the script. On Mojo the first two elements both name the executable. User arguments start at index 2 on both targets. Check the count before indexing.
 
 ```ts {file="greet.ts" prints="Hello, guest\n"}
 import { argv } from "node:process";

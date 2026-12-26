@@ -1,18 +1,18 @@
 ---
 title: "Writing a native file"
-description: "Connect a Tsonic application to JavaScript code. Pass text, bytes and callbacks across the boundary without changing their ownership."
+description: "Connect a Tsonic application to JavaScript or Mojo code. Pass text, bytes and callbacks across the boundary without changing their ownership."
 spec: ["lld/13-modules.md", "lld/14-descriptions.md", "BOUNDARIES.md"]
 ---
 
 ## Choose where the code lives
 
-A native file contains the implementation of [external declarations](external.md). On JavaScript use an ES module with the same name and the extension `.mjs`. Here a scanner takes a line of text and calls a function once for each nonempty word.
+A native file contains the implementation of [external declarations](external.md). On JavaScript use an ES module with the same name and the extension `.mjs`. On Mojo use `.mojo` and add `__init__.mojo` to the package folder. Here a scanner takes a line of text and calls a function once for each nonempty word.
 
 ```ts {file="scan.ts" project="words"}
 export declare function scan(line: string, visit: (word: string) => void): int32;
 ```
 
-```js {file="src/scan.mjs" project="words"}
+```js {file="src/scan.mjs" project="words" target="js"}
 export function scan(line, visit) {
     let count = 0;
     for (const word of line.split(" ")) {
@@ -24,7 +24,36 @@ export function scan(line, visit) {
 }
 ```
 
-The native file runs in the host when the program loads. Loading must have no observable side effect. A failure while loading it happens before `main`. Keep program work inside functions so that a Tsonic caller can [catch a failure](../errors/throwing.md).
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="words" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/scan.mojo" project="words" target="mojo"}
+from tsonic_runtime.callback import Callback
+from tsonic_runtime.fault import Failure
+from tsonic_runtime.loop import Loop
+
+trait Visit(Callback):
+    def invoke(self, mut loop: Loop, word: String) raises Failure:
+        ...
+
+def scan[F: Visit, //](mut loop: Loop, line: String, visit: F) raises -> Int32:
+    var count: Int32 = 0
+    for word in line.split(" "):
+        if word.byte_length() > 0:
+            try:
+                visit.invoke(loop, String(word))
+            except failure:
+                raise Error(failure.text)
+            count += 1
+    return count
+```
+
+JavaScript loads the module when the program starts. Mojo compiles its native files with the application. Loading must have no observable side effect. A failure while loading it happens before `main`. Keep program work inside functions so that a Tsonic caller can [catch a failure](../errors/throwing.md).
+
+In Mojo, `Visit` describes how to call the borrowed function. Pass the current loop to `invoke`. The callback reports a `Failure`, so the native function passes its text back as a Mojo `Error`.
 
 ## Describe the callback
 
@@ -83,12 +112,19 @@ export function main(): void {
 ```
 
 ```json {file="tsonic.json" project="words"}
-{ "main": "src/main.ts", "targets": ["js"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
-```sh {project="words"}
+```sh {project="words" target="js"}
 npx tsonic-js build
 node out/js/start.mjs
+```
+
+For Mojo, run these commands.
+
+```sh {project="words" target="mojo"}
+pixi run build
+./app
 ```
 
 ## Use the JavaScript representation
@@ -109,11 +145,11 @@ node out/js/start.mjs
 | Async sequence | Async iterable |
 | `Error` | JavaScript `Error` |
 
-The file may use a borrowed slice only during the call. An ordinary `mut` input other than a slice arrives as two arguments, the storage object and a key. See [calling from JavaScript](embedding.md) for this convention. Treat internal objects such as maps as opaque and only pass them on.
+The file may use a borrowed slice only during the call. On JavaScript, an ordinary `mut` input other than a slice arrives as two arguments, the storage object and a key. See [calling from JavaScript](embedding.md) for this convention. On Mojo the corresponding input has a `mut` parameter. Treat internal objects such as maps as opaque and only pass them on.
 
 ## Read some bytes
 
-A byte slice lets the native function read just the requested region. Here the JavaScript loop counts line breaks without keeping the array.
+A byte slice lets the native function read just the requested region. Both loops count line breaks without keeping the array. Mojo uses a read-only span of bytes.
 
 ```ts {file="lines.ts" project="bytes"}
 export declare function countBreaks(bytes: Slice<uint8>): uint32;
@@ -133,7 +169,7 @@ export function main(): void {
 }
 ```
 
-```js {file="src/lines.mjs" project="bytes"}
+```js {file="src/lines.mjs" project="bytes" target="js"}
 export function countBreaks(bytes) {
     let lines = 0;
     for (const byte of bytes) if (byte === 10) lines++;
@@ -141,13 +177,35 @@ export function countBreaks(bytes) {
 }
 ```
 
-```json {file="tsonic.json" project="bytes"}
-{ "main": "src/lines.ts", "targets": ["js"] }
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="bytes" target="mojo"}
+# Native files of the application.
 ```
 
-```sh {project="bytes"}
+```mojo {file="src/lines.mojo" project="bytes" target="mojo"}
+def countBreaks(data: Span[UInt8, _]) -> UInt32:
+    var lines: UInt32 = 0
+    for byte in data:
+        if byte == 10:
+            lines += 1
+    return lines
+```
+
+```json {file="tsonic.json" project="bytes"}
+{ "main": "src/lines.ts", "targets": ["js", "mojo"] }
+```
+
+```sh {project="bytes" target="js"}
 npx tsonic-js build
 node out/js/start.mjs
 ```
 
-The output refers to the native file where it lives. Keep that file in the same relative location when moving the program. A [package setting](settings.md) can move native files into target folders. The rules file stays beside the declaration.
+For Mojo, run these commands.
+
+```sh {project="bytes" target="mojo"}
+pixi run build
+./app
+```
+
+Keep the native file in its original location when running the JavaScript output or compiling the generated Mojo. The native executable includes the compiled code. A [package setting](settings.md) can move native files into target folders. The rules file stays beside the declaration.

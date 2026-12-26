@@ -12,6 +12,8 @@ JSON is a separate [library](../modules/packages.md). Install it in the package 
 npm install @tsonic/json@0.1.0
 ```
 
+For Mojo, add `json = "*"` under `[dependencies]` in the [Pixi project](../start/install.md#install-the-mojo-target-with-pixi) and run `pixi install`. Both targets use the same import.
+
 Choose the expected type before reading. `parse<Order>` reads a JSON object and checks that its fields have the right types. No cast is necessary.
 
 ```ts {file="order.ts" call="total()" gives="360"}

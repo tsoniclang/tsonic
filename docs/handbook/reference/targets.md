@@ -1,6 +1,6 @@
 ---
 title: "Compilation targets"
-description: "A target turns a checked Tsonic program into code for a particular platform. The examples in this handbook run on JavaScript under Node."
+description: "A target turns a checked Tsonic program into code for a particular platform. This handbook covers JavaScript under Node and Mojo on Linux x86-64."
 spec: ["HLD.md", "lld/13-modules.md", "lld/16-our-libraries.md", "lld/24-native-targets.md"]
 ---
 
@@ -9,20 +9,24 @@ spec: ["HLD.md", "lld/13-modules.md", "lld/16-our-libraries.md", "lld/24-native-
 | Target | What it builds | Where to start |
 | --- | --- | --- |
 | JavaScript | ES modules for Node, with an application entry point or selected library functions | [Install and run](../start/install.md) |
-| Mojo | Mojo modules that `mojo build` compiles to a native program | [Build the Mojo target](https://github.com/tsoniclang/tsonic-mojo#build-and-test) |
+| Mojo | Mojo modules that `mojo build` compiles to a native program | [Install with Pixi](../start/install.md#install-the-mojo-target-with-pixi) |
 | .NET | The [design for CIL](https://github.com/tsoniclang/tsonic-cil) describes a separate target. This handbook has no .NET build instructions. | [Target design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) |
 
-The JavaScript compiler for Tsonic 0.3.0 requires Node 26 starting at 26.13.1. The JavaScript target supports Node. Browsers have not been tested. The Mojo target uses Mojo 1.3.0. Its `node:` and `js:` libraries cover part of the JavaScript packages. Check the [module list](../libraries/modules.md) before choosing a platform for a project.
+The JavaScript compiler for Tsonic 0.3.0 requires Node 26 starting at 26.13.1. The JavaScript target supports Node. Browsers have not been tested. The Mojo target uses Mojo 1.3.0 on Linux x86-64 with glibc 2.38 or later. Its `node:` and `js:` libraries cover part of the JavaScript packages. Check the [module list](../libraries/modules.md) before choosing a platform for a project.
 
 ## Keep the same public interface
 
-Import the common file name. A [file for one target](../modules/targets.md) can replace the implementation while keeping the names and types of public declarations. Use the common name in the package settings too.
+Import the common file name. A [file for one target](../modules/targets.md) can replace the implementation while keeping the names and types of public declarations. Use the common name in the package settings too. Here each implementation returns the same abbreviation.
 
 ```ts {file="unit.ts" project="scale"}
 export function unit(): string { return "metres"; }
 ```
 
-```ts {file="unit.js.ts" project="scale"}
+```ts {file="unit.js.ts" target="js" project="scale"}
+export function unit(): string { return "m"; }
+```
+
+```ts {file="unit.mojo.ts" target="mojo" project="scale"}
 export function unit(): string { return "m"; }
 ```
 
@@ -58,13 +62,13 @@ export function next(number: uint64): uint64 {
 
 JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](../modules/embedding.md) lists the inputs and results for each selected function.
 
-```ts {file="packet.ts" call="first(new Uint8Array([42, 17]))" gives="42"}
+```ts {file="packet.ts" call="first(new Uint8Array([42, 17]))" gives="42" target="js"}
 export function first(bytes: uint8[2]): uint8 {
     return bytes[0];
 }
 ```
 
-```ts {file="packet.ts" call="(() => { const cell = [10]; count(cell, 0); return cell[0]; })()" gives="11"}
+```ts {file="packet.ts" call="(() => { const cell = [10]; count(cell, 0); return cell[0]; })()" gives="11" target="js"}
 export function count(value: mut<int32>): void {
     value += 1;
 }

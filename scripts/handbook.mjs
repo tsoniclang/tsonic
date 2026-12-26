@@ -1,4 +1,4 @@
-// TSONIC_JS=.../dist/start.mjs node scripts/handbook.mjs [--write] [PAGE_OR_FOLDER]
+// TSONIC_JS=.../dist/start.mjs node scripts/handbook.mjs [--target=js|mojo] [--write] [PAGE_OR_FOLDER]
 // A project belongs to one page. The source of each file is the complete code block.
 // --write replaces the diagnostic blocks once the expected codes have been checked.
 import ts from "typescript";
@@ -12,8 +12,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const book = join(root, "docs/handbook");
 const input = resolve(process.argv.slice(2).find(argument => !argument.startsWith("--")) ?? book);
 const write = process.argv.includes("--write");
-if (!process.env.TSONIC_JS) throw new Error("Set TSONIC_JS to the start.mjs of a built tsonic-js.");
-const command = resolve(process.env.TSONIC_JS);
+const flags = process.argv.slice(2).filter(word => word.startsWith("--") && word !== "--write");
+if (flags.length > 1 || (flags.length && !/^--target=(js|mojo)$/.test(flags[0]))) throw new Error("Expected --target=js or --target=mojo");
+const target = flags[0]?.slice(9) ?? "js";
+const javascript = target === "js";
+if (write && !javascript) throw new Error("Use --write on JavaScript to update shared diagnostics");
+if (javascript && !process.env.TSONIC_JS) throw new Error("Set TSONIC_JS to the start.mjs of a built tsonic-js.");
+const command = javascript ? resolve(process.env.TSONIC_JS) : null;
+const driver = javascript ? null : await import(resolve(process.env.TSONIC_MOJO_DRIVER ?? join(root, "../tsonic-mojo/test/support/handbook.mjs")));
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/handbook-"));
 const failures = [];
@@ -37,18 +43,19 @@ function partsOf(text) {
 
 function attributes(info) {
     const result = {};
-    const match = /^(ts|js|json|sh)\s+\{(.*)\}$/.exec(info);
+    const match = /^(ts|js|json|mojo|sh)\s+\{(.*)\}$/.exec(info);
     if (!match) throw new Error("Expected attributes in braces");
     const kind = match[1];
     let rest = match[2].trim().replace(/\\([!-/:-@[-\x60{-~])/g, "$1");
     while (rest) {
-        const attr = /^(file|project|call|gives|throws|refused|result|entry|prints)=(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
+        const attr = /^(file|project|call|gives|throws|refused|result|entry|prints|target)=(?:"([^"]*)"|'([^']*)')(?:\s+|$)/.exec(rest);
         if (!attr || Object.hasOwn(result, attr[1])) throw new Error("Invalid or repeated attribute at " + rest);
         result[attr[1]] = attr[2] ?? attr[3];
         rest = rest.slice(attr[0].length);
     }
+    if (result.target !== undefined && !/^(?:js|mojo)$/.test(result.target)) throw new Error('Expected target="js" or target="mojo"');
     if (result.project !== undefined && !result.project.trim()) throw new Error("Empty project name");
-    if (kind !== "ts" && (!result.project || Object.keys(result).some(key => key !== "file" && key !== "project"))) {
+    if (kind !== "ts" && (!result.project || Object.keys(result).some(key => key !== "file" && key !== "project" && key !== "target"))) {
         throw new Error("A command project needs a name and a path for each file");
     }
     if (kind === "sh") {
@@ -60,6 +67,9 @@ function attributes(info) {
     }
     if (kind === "js" && !/\.(?:[cm]?js|d\.[cm]?ts)$/.test(result.file)) throw new Error("Expected a JavaScript file or its declarations");
     if (kind === "json" && !result.file.endsWith(".json")) throw new Error("Expected a JSON file name");
+    if (kind === "js" && result.target !== "js") throw new Error('Expected target="js"');
+    if (kind === "json" && /(?:^|\/)package\.json$/.test(result.file) && result.target !== "js") throw new Error('Expected target="js"');
+    if (kind === "mojo" && (!result.file.endsWith(".mojo") || result.target !== "mojo")) throw new Error('Expected a Mojo file with target="mojo"');
     if (kind !== "ts") return result;
     if (!result.file.endsWith(".ts")) throw new Error("Expected a TypeScript file name relative to src");
     if ("entry" in result && (result.entry !== "main" || !("refused" in result || "result" in result))) {
@@ -145,25 +155,34 @@ else assert.deepStrictEqual(await invoke(), await new Function("return (" + outc
 
 // Use the same local source packages as the library tests. A dependency is
 // visible only to a sample that imports a module it supplies.
-function libraries(place, sources) {
-    const dependencies = {};
+function libraries(sources) {
+    const packages = [];
     const imports = [...sources].filter(([name]) => name.endsWith(".ts"))
         .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
-    for (const [prefix, key, folder, name] of [
-        ["node:", "TSONIC_NODE_JS", "node-js", "@tsonic/node-js"],
-        ["js:", "TSONIC_GLOBALS_JS", "globals-js", "@tsonic/globals-js"],
-        ["@tsonic/json", "TSONIC_JSON", "libs/json", "@tsonic/json"],
+    for (const [prefix, field, folder] of [
+        ["node:", "NODE_" + target.toUpperCase(), "node-" + target],
+        ["js:", "GLOBALS_" + target.toUpperCase(), "globals-" + target],
+        ["@tsonic/json", "JSON", "libs/json"],
     ]) {
         if (!imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix)) continue;
+        const key = "TSONIC_" + field, name = "@tsonic/" + folder.split("/").at(-1);
         const source = resolve(process.env[key] ?? join(root, "..", folder));
         const manifest = join(source, "package.json");
         if (!existsSync(manifest)) throw new Error(`Missing ${name} in ${source}. Set ${key} to its folder.`);
         const pkg = JSON.parse(readFileSync(manifest, "utf8"));
         if (pkg.name !== name || !pkg.version) throw new Error(`Expected ${name} with a version in ${manifest}`);
+        packages.push({ name, version: pkg.version, source });
+    }
+    return packages;
+}
+
+function install(place, sources) {
+    const dependencies = {};
+    for (const { name, source, version } of libraries(sources)) {
         const destination = join(place, "node_modules", name);
         mkdirSync(dirname(destination), { recursive: true });
         symlinkSync(source, destination, "dir");
-        dependencies[name] = pkg.version;
+        dependencies[name] = version;
     }
     if (Object.keys(dependencies).length) {
         writeFileSync(join(place, "package.json"), JSON.stringify({ private: true, type: "module", dependencies }));
@@ -179,42 +198,54 @@ async function runLine(line, place) {
     if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
 }
 
-async function check({ place, sources, outcome, part, commands }) {
+function validate({ sources, outcome, commands }) {
     if (!outcome && !commands.length) throw new Error("No outcome for the project");
     if (outcome && commands.length) throw new Error("A project needs just one outcome");
     if (!commands.length && (sources.has("package.json") || sources.has("tsonic.json"))) {
         throw new Error("Check package settings with a sh block");
     }
+}
+
+function writeProject(place, sources) {
     mkdirSync(place, { recursive: true });
     for (const [file, code] of sources) {
         mkdirSync(dirname(join(place, file)), { recursive: true });
         writeFileSync(join(place, file), code);
     }
-    if (commands.length) {
-        for (const line of commands) await runLine(line, place);
+}
+
+async function check({ place, sources, outcome, part, commands: lines }) {
+    writeProject(place, sources);
+    if (lines.length) {
+        if (javascript) for (const line of lines) await runLine(line, place);
+        else {
+            await driver.commands(place, lines, libraries(sources));
+            commands += lines.length;
+        }
         return;
     }
-    libraries(place, sources);
+    if (javascript) install(place, sources);
     const js = {};
     if (outcome.call) {
         const names = [...sources.get(outcome.file).matchAll(/^export\s+(?:async\s+)?function\*?\s*(\w+)/gm)].map(match => match[1]);
         if (!names.length) throw new Error("The file with the call must export a function");
         js.exports = { [outcome.file]: [...new Set(names)] };
     }
-    const settings = { targets: { js } };
+    const settings = { targets: javascript ? { js } : ["mojo"] };
     const program = "prints" in outcome;
     if (program || outcome.entry) settings.main = outcome.file;
     writeFileSync(join(place, "tsonic.json"), JSON.stringify(settings));
-    const made = await run([command, (outcome.call || program) ? "build" : "check"], place);
+    const made = javascript ? await run([command, outcome.call || program ? "build" : "check"], place)
+        : await driver.compile(place, libraries(sources), program);
     if (outcome.refused) {
         const said = described(sources, made.text);
         if (made.status !== 1 || said.codes !== outcome.refused) throw new Error("Expected " + outcome.refused + "\n" + made.text);
-        part.errors = said.text;
+        if (javascript) part.errors = said.text;
         return;
     }
     if (made.status !== 0) throw new Error(made.text);
     if (program) {
-        const ran = await run(["out/js/start.mjs"], place);
+        const ran = javascript ? await run(["out/js/start.mjs"], place) : await driver.execute(place, made.output);
         if (ran.status !== 0) throw new Error("Program failed\n" + ran.text);
         if (ran.output !== outcome.prints.replaceAll("\\n", "\n")) {
             throw new Error("Unexpected output " + JSON.stringify(ran.output));
@@ -227,8 +258,75 @@ async function check({ place, sources, outcome, part, commands }) {
     if (ran.status !== 0) throw new Error(ran.text);
 }
 
-let commands = 0;
-const samples = [], chapters = [];
+// Values shared with Mojo are literals, including exact 64-bit integers and special floats.
+function literal(node) {
+    if (ts.isArrayLiteralExpression(node)) return node.elements.map(literal);
+    if (ts.isStringLiteral(node)) return node.text;
+    if (ts.isNumericLiteral(node)) return Number(node.text);
+    if (ts.isBigIntLiteral(node)) return BigInt(node.text.slice(0, -1));
+    if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) return -literal(node.operand);
+    if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+    if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+    if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+    if (ts.isIdentifier(node) && node.text === "Infinity") return Infinity;
+    if (ts.isIdentifier(node) && node.text === "NaN") return NaN;
+    throw new Error("Expected a literal argument or result");
+}
+
+function expressionOf(text) {
+    const source = ts.createSourceFile("example.mjs", "(" + text + ")", ts.ScriptTarget.Latest);
+    if (source.parseDiagnostics.length || source.statements.length !== 1) throw new Error("Invalid expression " + text);
+    return source.statements[0].expression.expression;
+}
+
+function calls({ call, gives, throws }) {
+    const expression = expressionOf(call);
+    const list = ts.isArrayLiteralExpression(expression);
+    const items = list ? expression.elements : [expression];
+    const answer = gives === undefined ? undefined : literal(expressionOf(gives));
+    const spread = items.length === 1 && ts.isSpreadElement(items[0]);
+    if (!items.length) throw new Error("Expected at least one call");
+    if (list && (!Array.isArray(answer) || (!spread && answer.length !== items.length))) throw new Error("Expected one answer per call");
+    return items.map((item, i) => {
+        const value = spread ? item.expression : item;
+        const wait = ts.isAwaitExpression(value);
+        const fn = wait ? value.expression : value;
+        if (!ts.isCallExpression(fn) || !ts.isIdentifier(fn.expression)) throw new Error("Expected a call of an exported function");
+        const inputs = fn.arguments.map(literal);
+        return { name: fn.expression.text, wait, inputs, spread, gives: list && !spread ? answer[i] : answer, throws };
+    });
+}
+
+function report(sample, error) {
+    failures.push(`${sample.name}: ${sample.part?.info ?? sample.info}\n${error.message}`);
+}
+
+async function grouped(place, projects) {
+    const batch = projects.map(({ outcome, sources }) => ({ outcome, sources, calls: calls(outcome) }));
+    const { files, entry } = driver.application(batch);
+    writeProject(place, files);
+    writeFileSync(join(place, "tsonic.json"), JSON.stringify({ main: entry, targets: ["mojo"] }));
+    const built = await driver.compile(place, libraries(files), true);
+    if (built.status !== 0) throw new Error(built.text);
+    const ran = await driver.execute(place, built.output);
+    if (ran.status !== 0) throw new Error(ran.text);
+}
+
+async function pageCalls(place, projects) {
+    try { await grouped(place, projects); }
+    catch (error) {
+        if (projects.length === 1) return report(projects[0], error);
+        let failed = false;
+        for (const sample of projects) {
+            try { await grouped(sample.place, [sample]); }
+            catch (individual) { report(sample, individual); failed = true; }
+        }
+        if (!failed) report(projects[0], error);
+    }
+}
+
+let commands = 0, other = 0;
+const samples = [], chapters = [], jobs = [];
 for (const path of pages) {
     const name = relative(book, path), text = readFileSync(path, "utf8"), parts = partsOf(text);
     const project = join(work, String(chapters.length)), groups = new Map();
@@ -237,7 +335,7 @@ for (const path of pages) {
     for (const part of parts) {
         const { info, code } = part;
         if (info === undefined) {
-            if (/^```ts\b/m.test(part.text)) failures.push(name + ": unclosed TypeScript fence");
+            if (/^```(?:ts|js|mojo|json|sh)\b/m.test(part.text)) failures.push(name + ": unclosed example fence");
             continue;
         }
         if (info.includes("`")) {
@@ -245,37 +343,55 @@ for (const path of pages) {
             continue;
         }
         if (info === "ts sketch") continue;
-        if (/^ts\b|^(?:js|json|sh)\s/.test(info)) {
+        if (/^(?:ts|js|mojo)\b|^(?:json|sh)\s/.test(info)) {
             try {
                 if (/^\/\/ ---$/m.test(code)) throw new Error("An example cannot hide declarations");
-                const outcome = attributes(info);
-                const key = outcome.project ?? part;
-                if (!groups.has(key)) {
-                    const sample = { name, info, place: join(project, "sample" + samples.length), sources: new Map(), commands: [] };
-                    groups.set(key, sample);
-                    samples.push(sample);
+                const outcome = attributes(info), key = outcome.project ?? part;
+                if (outcome.refused && outcome.target === "mojo") part.nativeRefusal = true;
+                if (!groups.has(key)) groups.set(key, new Map());
+                const group = groups.get(key);
+                for (const kind of outcome.target ? [outcome.target] : ["js", "mojo"]) {
+                    if (!group.has(kind)) group.set(kind, { name, info, sources: new Map(), commands: [] });
+                    addFile(group.get(kind), part, outcome);
                 }
-                addFile(groups.get(key), part, outcome);
             } catch (error) { failures.push(`${name}: ${info}\n${error.message}`); }
         }
     }
+    const batch = [];
+    for (const group of groups.values()) {
+        for (const [kind, sample] of group) {
+            try { validate(sample); }
+            catch (error) { report(sample, new Error(kind + " " + error.message)); group.delete(kind); }
+        }
+        if (!group.has(target)) { if (group.size) other++; continue; }
+        const sample = group.get(target);
+        sample.place = join(project, "sample" + samples.length);
+        samples.push(sample);
+        if (!javascript && sample.outcome?.call) batch.push(sample);
+        else jobs.push(async () => {
+            try { await check(sample); }
+            catch (error) { report(sample, error); }
+        });
+    }
+    if (batch.length) jobs.push(() => pageCalls(join(project, "batch"), batch));
 }
 
 let next = 0;
-await Promise.all(Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
-    while (next < samples.length) {
-        const sample = samples[next++];
-        try { await check(sample); }
-        catch (error) { failures.push(`${sample.name}: ${sample.part?.info ?? sample.info}\n${error.message}`); }
-    }
+await Promise.all(Array.from({ length: Math.min(javascript ? 8 : 6, availableParallelism()) }, async () => {
+    while (next < jobs.length) await jobs[next++]();
 }));
 
-for (const { path, name, text, parts } of chapters) {
+if (javascript) for (const { path, name, text, parts } of chapters) {
     const output = [];
     for (let i = 0; i < parts.length; i += 1) {
         const part = parts[i];
         if (part.info === "errors") failures.push(name + ": unexpected diagnostic block");
         output.push(part.text);
+        if (part.nativeRefusal) {
+            if (parts[i + 1]?.text !== "\n" || parts[i + 2]?.info !== "errors") failures.push(name + ": missing Mojo diagnostic block");
+            else output.push(parts[++i].text, parts[++i].text);
+            continue;
+        }
         if (part.errors === undefined) continue;
         output.push("\n```errors\n" + part.errors + "```\n");
         if (parts[i + 1]?.text === "\n" && parts[i + 2]?.info === "errors") i += 2;
@@ -287,5 +403,5 @@ for (const { path, name, text, parts } of chapters) {
 }
 
 for (const failure of failures) console.error("FAILED " + failure + "\n");
-console.log(`${samples.length} samples and ${commands} commands, ${failures.length} failures`);
+console.log(`${target}: ${samples.length} samples and ${commands} commands, ${other} only for the other target, ${failures.length} failures`);
 process.exitCode = failures.length === 0 ? 0 : 1;

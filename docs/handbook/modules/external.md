@@ -6,18 +6,29 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 ## Write the signature
 
-If an [npm package already has usable TypeScript declarations](packages.md), import it directly. You need none of the files below. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
+On JavaScript, if an [npm package already has usable TypeScript declarations](packages.md), import it directly. You need none of the files below. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
 
-This project uses a JavaScript function to remove space from the start and end of a label. Put the three files named `label` together in `src`.
+This project removes space from the start and end of a label. Put the declaration, rules and implementation for your target together in `src`.
 
 ```ts {file="label.ts" project="trim"}
 export declare function trimLabel(label: string): string;
 ```
 
-```js {file="src/label.mjs" project="trim"}
+```js {file="src/label.mjs" project="trim" target="js"}
 export function trimLabel(label) {
     return label.trim();
 }
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="trim" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/label.mojo" project="trim" target="mojo"}
+def trimLabel(label: String) -> String:
+    return String(label.strip())
 ```
 
 ## State what the implementation does
@@ -39,7 +50,7 @@ The compiler checks that the contract fits the declaration and that each caller 
 
 ## Test it from the program
 
-The application imports the Tsonic module. The JavaScript target connects the declaration to the JavaScript export with the same name. The example checks the returned text.
+The application imports the Tsonic module. JavaScript uses the export of the same name. Mojo uses the function of that name in `label.mojo`. The example checks the returned text.
 
 ```ts {file="main.ts" project="trim"}
 import { trimLabel } from "./label.ts";
@@ -51,13 +62,21 @@ export function main(): void {
 ```
 
 ```json {file="tsonic.json" project="trim"}
-{ "main": "src/main.ts", "targets": ["js"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
-```sh {project="trim"}
+```sh {project="trim" target="js"}
 npx tsonic-js check
 npx tsonic-js build
 node out/js/start.mjs
+```
+
+For Mojo, run these commands.
+
+```sh {project="trim" target="mojo"}
+pixi run tsonic-mojo check
+pixi run build
+./app
 ```
 
 The program finishes without printing anything. A source library alone can be checked before it has an executable. Test it in a program as well so the target checks the native file.
@@ -77,7 +96,7 @@ Each function needs a thread and a condition. The other facts have conservative 
 | `receiver` | The same information for the object of a method |
 | `result` | Callback rules for the inputs of a returned function |
 
-If a name has several [overloads](../functions/overloads.md), each needs its own rule. Put the input types in parentheses after its name. The different declarations below use one implementation. Their callers can pass either a number or a string.
+If a name has several [overloads](../functions/overloads.md), each needs its own rule. Put the input types in parentheses after its name. JavaScript uses one function for both declarations. Mojo uses two overloads. Their callers can pass either a number or a string.
 
 ```ts {file="tag.ts" project="tags"}
 export declare function tag(value: string): string;
@@ -91,8 +110,22 @@ export declare function tag(value: int32): string;
 }
 ```
 
-```js {file="src/tag.mjs" project="tags"}
+```js {file="src/tag.mjs" project="tags" target="js"}
 export function tag(value) { return "#" + value; }
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="tags" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/tag.mojo" project="tags" target="mojo"}
+def tag(value: String) -> String:
+    return "#" + value
+
+def tag(value: Int32) -> String:
+    return "#" + String(value)
 ```
 
 ```ts {file="main.ts" project="tags"}
@@ -105,12 +138,19 @@ export function main(): void {
 ```
 
 ```json {file="tsonic.json" project="tags"}
-{ "main": "src/main.ts", "targets": ["js"] }
+{ "main": "src/main.ts", "targets": ["js", "mojo"] }
 ```
 
-```sh {project="tags"}
+```sh {project="tags" target="js"}
 npx tsonic-js build
 node out/js/start.mjs
+```
+
+For Mojo, run these commands.
+
+```sh {project="tags" target="mojo"}
+pixi run build
+./app
 ```
 
 ## Describe what crosses the boundary

@@ -21,6 +21,8 @@ export async function invoice(): Task<int32> {
 
 The call to `price` gives a task. The expression `await price()` gives the number 80. Inside an `async` function, return the number itself. The function delivers it through the task.
 
+The task from `price()` is already complete. The code after `await price()` may continue immediately or on a later turn. Do not rely on other work running in between.
+
 A JavaScript promise can have many readers. A Tsonic task has one owner, who can take the result only once.
 
 ## Give a task a name

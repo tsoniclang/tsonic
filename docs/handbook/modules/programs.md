@@ -23,13 +23,20 @@ Select that file in `tsonic.json`.
 ```json
 {
     "main": "src/greeting.ts",
-    "targets": ["js"]
+    "targets": ["js", "mojo"]
 }
 ```
 
 ```sh
 npx tsonic-js build
 node out/js/start.mjs
+```
+
+The same settings work with the [Pixi build task](../command-line/build.md).
+
+```sh
+pixi run build
+./app
 ```
 
 The compiler starts with the chosen file, then follows its imports. Other files are outside the program unless an import leads to them.
@@ -47,7 +54,7 @@ export function main(name: string): void {}
                      ^ ENTRY03 The application entry cannot take parameters.
 ```
 
-Read arguments from the process inside the body. Node starts the list with the executable and script name. The example prints a default when there is no third entry.
+Read arguments from the process inside the body. Node starts the list with the executable and script name. Mojo puts the program path in both positions. The example prints a default when there is no third entry.
 
 ```ts {file="main.ts" prints="Hello, visitor\n"}
 import { console } from "js:globals";
@@ -101,7 +108,7 @@ export function second(items: int32): int32 {
 Leave `main` out of the settings. A [source library](writing-libraries.md) installs its source files. Another program compiles the modules it imports. Check a library on its own with `check`. That checks every module available to the target.
 
 ```json {file="tsonic.json" project="amounts"}
-{ "name": "amounts", "targets": ["js"] }
+{ "name": "amounts", "targets": ["js", "mojo"] }
 ```
 
 ```ts {file="index.ts" project="amounts"}
@@ -110,8 +117,14 @@ export function total(price: int32, count: int32): int32 {
 }
 ```
 
-```sh {project="amounts"}
+```sh {project="amounts" target="js"}
 npx tsonic-js check
+```
+
+For Mojo, run these commands.
+
+```sh {project="amounts" target="mojo"}
+pixi run tsonic-mojo check
 ```
 
 A source library has no operation to start, so `build` needs a program that uses it or a list of functions for a host to call.
@@ -120,7 +133,7 @@ A source library has no operation to start, so `build` needs a program that uses
 
 The JavaScript settings can name the functions a JavaScript caller will use. The compiler starts with those modules. It writes a manifest that maps the names to generated files.
 
-```json {file="tsonic.json" project="host"}
+```json {file="tsonic.json" project="host" target="js"}
 {
     "targets": {
         "js": { "exports": { "src/amounts.ts": ["total"] } }
@@ -128,13 +141,13 @@ The JavaScript settings can name the functions a JavaScript caller will use. The
 }
 ```
 
-```ts {file="amounts.ts" project="host"}
+```ts {file="amounts.ts" project="host" target="js"}
 export function total(price: int32, count: int32): int32 {
     return price * count;
 }
 ```
 
-```sh {project="host"}
+```sh {project="host" target="js"}
 npx tsonic-js build
 ```
 

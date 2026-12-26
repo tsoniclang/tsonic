@@ -6,13 +6,13 @@ spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and
 
 ## Import a global name
 
-The [globals package](../modules/packages.md) supplies common JavaScript operations. After installing `@tsonic/globals-js@0.1.0`, import a name from `js:globals`. Each operation keeps its JavaScript meaning unless the library documents a difference. For example, `Math.round` takes a tie towards positive infinity. Rounding −2.5 gives −2.
+The [globals package](../modules/packages.md) supplies common JavaScript operations. Install `@tsonic/globals-js@0.1.0` with npm for JavaScript or `globals-mojo` with Pixi for Mojo. Then import a name from `js:globals`. Each operation keeps its JavaScript meaning unless the library documents a difference. For example, `Math.round(2.5)` gives 3 on JavaScript and 2 on Mojo. JavaScript takes ties towards positive infinity. Mojo takes ties to the even integer. These two calls give the same results on both targets.
 
-```ts {file="round.ts" prints="3\n-2\n"}
+```ts {file="round.ts" prints="2\n-2\n"}
 import { Math, console } from "js:globals";
 
 export function main(): void {
-    console.log(`${Math.round(2.5)}`);
+    console.log(`${Math.round(1.5)}`);
     console.log(`${Math.round(-2.5)}`);
 }
 ```
@@ -70,14 +70,21 @@ export function search(): string {
 
 ## Run a timer
 
-`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. A pending timer normally keeps this program alive after `main` returns.
+`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. A pending `setTimeout` normally keeps Node running after `main` returns. Mojo closes it when `main` ends. Here `main` waits until the callback signals that it finished.
 
 ```ts {file="wait.ts" prints="Started\nDone\n"}
 import { setTimeout, console } from "js:globals";
+import { schedulerWait } from "node:timers/promises";
 
-export function main(): void {
-    setTimeout((): void => { console.log("Done"); }, 1);
+export async function main(): Task<void> {
+    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const signal = copy(done);
+    setTimeout(move((): void => {
+        console.log("Done");
+        signal.value.store(true);
+    }), 1);
     console.log("Started");
+    while (!done.value.load()) await schedulerWait(1);
 }
 ```
 

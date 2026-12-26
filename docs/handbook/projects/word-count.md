@@ -134,7 +134,7 @@ export function report(files: Slice<string>, limit: uint32): string {
 
 ## Read the number and file names
 
-The first [command-line argument](../libraries/process.md) after the script is the number of rows to print. The rest are file names. Without file names, the program creates two order lists for a demonstration. It removes only its own [temporary folder](../libraries/files.md).
+The first [command-line argument](../libraries/process.md) you supply is the number of rows to print. The rest are file names. Without file names, the program creates two order lists for a demonstration. It removes only its own [temporary folder](../libraries/files.md).
 
 ```ts {file="main.ts" project="words" prints="tea 3\nrice 2\n"}
 import { argv, stdout } from "node:process";
@@ -175,6 +175,13 @@ After [building](../command-line/build.md), run without arguments for the two mo
 ```sh
 node out/js/start.mjs
 node out/js/start.mjs 10 monday.txt tuesday.txt
+```
+
+For Mojo, run these commands.
+
+```sh
+./app
+./app 10 monday.txt tuesday.txt
 ```
 
 A zero limit prints nothing. An unreadable file stops the run before a partial report reaches standard output.

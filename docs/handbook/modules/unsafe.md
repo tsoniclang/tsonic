@@ -55,8 +55,19 @@ export function length(n: int32): int32 | null {
 }
 ```
 
-```js {file="src/length.mjs" project="checked"}
+```js {file="src/length.mjs" project="checked" target="js"}
 export function magnitude(n) { return Math.abs(n); }
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="checked" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/length.mojo" project="checked" target="mojo"}
+def magnitude(n: Int32) -> Int32:
+    return abs(n)
 ```
 
 The `if` statement performs the check. `unsafe` acknowledges the condition and generates no run-time guard. Its argument must be a literal synchronous arrow with no parameters and one call as its expression. A function variable, a block of statements or an async arrow cannot replace it.
@@ -103,10 +114,21 @@ Some conditions have no built-in name. Write the exact requirement in `text`. Th
 }
 ```
 
-```js {file="src/clip.mjs" project="range"}
+```js {file="src/clip.mjs" project="range" target="js"}
 export function clip(value, low, high) {
     return Math.min(high, Math.max(low, value));
 }
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="range" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/clip.mojo" project="range" target="mojo"}
+def clip(value: Int32, low: Int32, high: Int32) -> Int32:
+    return min(high, max(low, value))
 ```
 
 ```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}

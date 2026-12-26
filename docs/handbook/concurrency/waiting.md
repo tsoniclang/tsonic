@@ -84,7 +84,7 @@ export async function main(): Task<void> {
 
 ## Keep the program alive for the right work
 
-When `main` ends, the program releases the tasks it still owns. On Node, a resource from a library such as an open server may keep the process running. Wait in `main` for everything that must finish, then [close the server](../libraries/http.md).
+When `main` ends, the program releases the tasks it still owns. On Node, an open server or a timer can keep the process running. On Mojo, the program closes outstanding timers when `main` ends. Wait in `main` for everything that must finish, then [close the server](../libraries/http.md).
 
 There is no built-in timeout for `main`. A timer or an outside request can still deliver a result even when no task is ready. A target that establishes there is no possible source of the awaited result reports the stalled program.
 

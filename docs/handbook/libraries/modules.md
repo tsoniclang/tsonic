@@ -6,7 +6,7 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a Node module
 
-[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for the `node:` modules. The package follows Node's behavior. It gives the operations Tsonic types.
+[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for JavaScript or `node-mojo` for Mojo. The table links to the JavaScript library. For the modules available on Mojo, check the [Mojo library](https://github.com/tsoniclang/node-mojo/blob/main/docs/state.md).
 
 | Module | Use |
 | --- | --- |
@@ -50,7 +50,7 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a JavaScript module
 
-Install `@tsonic/globals-js@0.1.0` for the `js:` modules. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
+For the `js:` modules, install `@tsonic/globals-js@0.1.0` for JavaScript or `globals-mojo` for Mojo. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |
@@ -164,14 +164,14 @@ export function lastByte(): uint8 {
 
 ## Run a second program
 
-`execFile` takes the executable and a list of arguments. Here a child Node process adds two amounts and writes the result. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
+`execFile` takes the executable and a list of arguments. Here a child process runs the Linux program `/usr/bin/printf` and writes the amount followed by a line feed. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
 
 ```ts {file="child.ts" prints="250\n"}
 import { execFile } from "node:child_process";
-import { execPath, stdout } from "node:process";
+import { stdout } from "node:process";
 
 export async function main(): Task<void> {
-    const child = await execFile(execPath(), ["-p", "150 + 100"]);
+    const child = await execFile("/usr/bin/printf", ["%s\n", "250"]);
     if ((child.exitCode ?? -1) !== 0) throw new Error(child.stderr);
     stdout().write(child.stdout);
 }

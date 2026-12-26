@@ -10,7 +10,7 @@ If you have a JavaScript program and want to write part of it in Tsonic, start w
 
 Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents. The result is a [whole number](../basics/numbers.md).
 
-```ts {file="postage.ts" project="postage"}
+```ts {file="postage.ts" project="postage" target="js"}
 export function charge(boxes: uint32): uint32 {
     return checked(boxes * 75 + 25);
 }
@@ -20,7 +20,7 @@ export function charge(boxes: uint32): uint32 {
 
 Create `tsonic.json` in the project folder. The `exports` table lists source files and the names each file makes available to JavaScript. An `export` declaration in the source lets other Tsonic files import the function, while this table also selects it for the host program.
 
-```json {file="tsonic.json" project="postage"}
+```json {file="tsonic.json" project="postage" target="js"}
 {
     "targets": {
         "js": {
@@ -32,7 +32,7 @@ Create `tsonic.json` in the project folder. The `exports` table lists source fil
 
 Build from the folder containing `tsonic.json`.
 
-```sh {project="postage"}
+```sh {project="postage" target="js"}
 npx tsonic-js check
 npx tsonic-js build
 ```
@@ -43,7 +43,7 @@ The build writes `out/js/manifest.json`. A manifest is a list describing the out
 
 Save this JavaScript module beside `tsonic.json` as `order.mjs`. The `.mjs` ending tells Node that the file is an ES module.
 
-```js {file="order.mjs" project="postage"}
+```js {file="order.mjs" project="postage" target="js"}
 import { readFileSync } from "node:fs";
 
 const file = new URL("./out/js/manifest.json", import.meta.url);
@@ -61,7 +61,7 @@ console.log(total);
 
 The script prints 325. Its check also stops the program if the result changes.
 
-```sh {project="postage"}
+```sh {project="postage" target="js"}
 node order.mjs
 ```
 

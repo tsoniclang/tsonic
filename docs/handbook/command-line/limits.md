@@ -8,10 +8,18 @@ spec: ["lld/21-command.md", "lld/07-evaluation.md", "lld/23-code.md", "lld/11-in
 
 The command normally reports up to 200 findings. Use `--diagnostics` to ask for fewer while correcting a first error. This option affects the report. It gives the compiler no extra space for a calculation.
 
-```sh {project="report"}
+```sh {project="report" target="js"}
 npx tsonic-js new
 npx tsonic-js check --diagnostics 1
 npx tsonic-js build --diagnostics 5
+```
+
+For Mojo, run these commands.
+
+```sh {project="report" target="mojo"}
+pixi run tsonic-mojo new
+pixi run tsonic-mojo check --diagnostics 1
+pixi run tsonic-mojo build --diagnostics 5
 ```
 
 ## Read a limit on a calculation

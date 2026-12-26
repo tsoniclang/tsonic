@@ -27,7 +27,7 @@ Both `listen` and `close` give [tasks](../concurrency/async.md). Here the `try` 
 
 ## Serve requests until stopped
 
-Save this as `src/main.ts` in a [program](../modules/programs.md). The server listens on port 8080, so choose a machine where that port is free. An open server keeps Node running after `main` returns.
+Save this as `src/main.ts` in a [program](../modules/programs.md). The server listens on port 8080, so choose a machine where that port is free. On JavaScript an open server keeps Node running after `main` returns. On Mojo the program ends with `main`. On both targets, `await server.closed()` keeps `main` waiting until the server closes. If the server is not listening, the wait ends immediately.
 
 ```ts {file="main.ts" entry="main" result="compiles"}
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
@@ -41,6 +41,7 @@ async function welcome(input: owned<IncomingMessage>,
 export async function main(): Task<void> {
     const server = createServer(welcome);
     await server.listen(8080, "127.0.0.1");
+    await server.closed();
 }
 ```
 
@@ -49,6 +50,13 @@ Start the server in one terminal.
 ```sh
 npx tsonic-js build
 node out/js/start.mjs
+```
+
+For Mojo, run these commands.
+
+```sh
+pixi run build
+./app
 ```
 
 Run the following command in another terminal. Each call prints `Welcome`. Press Ctrl+C in the first terminal to stop serving.

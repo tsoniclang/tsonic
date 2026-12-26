@@ -11,7 +11,7 @@ An installed Tsonic library has a `name` in `tsonic.json` and no `main`. Here th
 ```json {file="tsonic.json" project="fare"}
 {
     "name": "fare",
-    "targets": ["js"],
+    "targets": ["js", "mojo"],
     "internal": ["rates"]
 }
 ```
@@ -49,11 +49,11 @@ export function week(cents: int32): int32 {
 }
 ```
 
-## Make the source available to npm
+## Package the source
 
 For JavaScript the npm package needs its own name and version. Here they are independent of the import name. Include `src` and `tsonic.json` so that consumers get both parts. This local example stays private.
 
-```json {file="package.json" project="fare"}
+```json {file="package.json" project="fare" target="js"}
 {
     "name": "city-fares",
     "version": "1.0.0",
@@ -64,11 +64,19 @@ For JavaScript the npm package needs its own name and version. Here they are ind
 
 Check all three modules from the library directory.
 
-```sh {project="fare"}
+```sh {project="fare" target="js"}
 npx tsonic-js check
 ```
 
-No JavaScript output is needed in this package. If a source library supports several targets, all share the same Tsonic files. A library that needs [native files](native-files.md) belongs to a single target.
+For Mojo, run these commands.
+
+```sh {project="fare" target="mojo"}
+pixi run tsonic-mojo check
+```
+
+For Mojo, a conda package installs `src` and `tsonic.json` under `share/tsonic/<package>` in the Pixi environment. The [JSON recipe](https://github.com/tsoniclang/libs/blob/main/json/recipe.yaml) shows this layout.
+
+The package needs no generated output. If a source library supports several targets, all share the same Tsonic files. A library that needs [native files](native-files.md) belongs to a single target.
 
 ## Call the package from an application
 
@@ -78,6 +86,8 @@ Save the library in a folder called `city-fares`. Create a [new application](../
 npm install ../city-fares
 ```
 
-For example, the application's entry file can import `ticket` with `import { ticket } from "fare";` and `week` with `import { week } from "fare/pass";`. A ticket at the off-peak fare of 400 cents costs 300 cents. A weekly pass costs 3000 cents.
+For Mojo, make the package available in your local channel. Add its package name to the application's Pixi dependencies and run `pixi install`.
+
+On either target, the application's entry file can import `ticket` with `import { ticket } from "fare";` and `week` with `import { week } from "fare/pass";`. A ticket at the off-peak fare of 400 cents costs 300 cents. A weekly pass costs 3000 cents.
 
 Build the application from its folder with [`tsonic-js build`](../command-line/build.md). The compiler includes the modules that the application uses.

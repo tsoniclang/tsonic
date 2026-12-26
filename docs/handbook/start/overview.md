@@ -1,6 +1,6 @@
 ---
 title: "Tsonic"
-description: "Tsonic is a programming language with TypeScript syntax and an ownership system. It compiles programs and libraries to JavaScript for Node."
+description: "Tsonic is a programming language with TypeScript syntax and an ownership system. It compiles to JavaScript for Node or to Mojo for a native program."
 spec: ["HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"]
 ---
 

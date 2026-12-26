@@ -10,7 +10,7 @@ This page builds one library from three source files. Save the Tsonic files unde
 
 A library for JavaScript has no `main`. List the functions to expose by source file in `targets.js.exports`. Each name must select a single function with all its types known. Use a separate function name for the version of an overload or a generic that JavaScript needs.
 
-```ts {file="bill.ts" project="host"}
+```ts {file="bill.ts" project="host" target="js"}
 export function gross(cents: int32): int32 { return cents + 20; }
 export function twice(n: int64): int64 { return n * 2; }
 export function charge(cents: mut<int32>): void { cents += 20; }
@@ -19,7 +19,7 @@ export function share(cents: int32, people: int32): int32 {
 }
 ```
 
-```json {file="tsonic.json" project="host"}
+```json {file="tsonic.json" project="host" target="js"}
 {
     "targets": {
         "js": {
@@ -40,7 +40,7 @@ The build writes `out/js/manifest.json`. Its `entries` give the module and name 
 
 Put the loader the callers need in one file, `load.mjs`. This library uses distinct function names, so each name identifies one export. For a task, call its `take` method once. The loader turns the callback into a promise that the caller can await.
 
-```js {file="load.mjs" project="host"}
+```js {file="load.mjs" project="host" target="js"}
 import { readFileSync } from "node:fs";
 
 const output = new URL("./out/js/", import.meta.url);
@@ -62,7 +62,7 @@ export function finished(task) {
 
 ## Call ordinary functions
 
-```js {file="receipt.mjs" project="host"}
+```js {file="receipt.mjs" project="host" target="js"}
 import assert from "node:assert/strict";
 import { library as bill } from "./load.mjs";
 
@@ -105,7 +105,7 @@ Keep the same [ownership rules](../ownership/ownership.md) in the caller. After 
 
 Wait for `finished` to give the result of a task or throw its error. An ordinary sequence already works with `for…of`. An async sequence works with `for await`.
 
-```ts {file="items.ts" project="host"}
+```ts {file="items.ts" project="host" target="js"}
 export async function price(): Task<int32> { return 12; }
 
 export function* ids(): Sequence<int32> {
@@ -119,7 +119,7 @@ export async function* names(): AsyncSequence<string> {
 }
 ```
 
-```js {file="shop.mjs" project="host"}
+```js {file="shop.mjs" project="host" target="js"}
 import assert from "node:assert/strict";
 import { library as shop, finished } from "./load.mjs";
 
@@ -146,7 +146,7 @@ Posting a `Shared` handle transfers that owner if the post succeeds. Copy it fir
 
 This program loads one module in the main thread and in a worker. The worker records a sale. After it exits, the main thread checks the same counter without relying on its JavaScript layout.
 
-```ts {file="counter.ts" project="host"}
+```ts {file="counter.ts" project="host" target="js"}
 export function create(): Mutex<int32> { return new Mutex<int32>(0); }
 
 export function record(counter: Mutex<int32>): void {
@@ -160,7 +160,7 @@ export function read(counter: Mutex<int32>): int32 {
 }
 ```
 
-```js {file="sale.mjs" project="host"}
+```js {file="sale.mjs" project="host" target="js"}
 import { Worker, isMainThread, workerData } from "node:worker_threads";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -177,7 +177,7 @@ if (isMainThread) {
 }
 ```
 
-```sh {project="host"}
+```sh {project="host" target="js"}
 npx tsonic-js build
 node receipt.mjs
 node shop.mjs
