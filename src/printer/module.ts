@@ -1,0 +1,56 @@
+import { is, type mut, type uint32 } from "@platform/core";
+import { Export, Module, Start } from "../tree/item.js";
+import type { Routine } from "../tree/routine.js";
+import type { Tree } from "../tree/tree.js";
+import { block, parameter } from "./statement.js";
+import { Writer } from "./writer.js";
+
+function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
+    out.text("pub fn ");
+    out.text(row.name);
+    out.text("(");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
+    }
+    out.text(") -> ");
+    out.text(row.result.name);
+    out.text(" ");
+    block(out, tree, row.body);
+}
+
+export function printModule(tree: Tree): string {
+    let out = new Writer();
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Module>(item)) {
+            out.text("#[path = \"");
+            out.text(item.path);
+            out.text("\"] mod ");
+            out.text(item.name);
+            out.text(";");
+        } else if (is<Start>(item)) {
+            out.text("fn main() -> std::process::ExitCode {");
+            out.depth += 1;
+            out.line();
+            out.text("tsonic_runtime::start::plain(|| { ");
+            out.text(item.module);
+            out.text("::");
+            out.text(item.name);
+            out.text("(); Ok(()) })");
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        } else if (is<Export>(item)) {
+            out.text("pub use ");
+            out.text(item.module);
+            out.text("::");
+            out.text(item.name);
+            out.text(" as ");
+            out.text(item.alias);
+            out.text(";");
+        } else routine(out, tree, item);
+        out.line();
+    }
+    return out.finish();
+}

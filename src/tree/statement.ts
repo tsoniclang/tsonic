@@ -1,0 +1,76 @@
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Binding } from "./binding.js";
+import type { Block } from "./block.js";
+import type { Expression } from "./expression.js";
+import type { Parameter } from "./type.js";
+import type { Id } from "@base/identity/id";
+
+export class Declare implements ImplicitlyCopyable {
+    readonly variable: Parameter;
+
+    constructor(variable: Parameter) {
+        this.variable = variable;
+    }
+}
+
+export class Assign implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly value: Id<Expression>;
+
+    constructor(target: Id<Binding>, value: Id<Expression>) {
+        this.target = target;
+        this.value = value;
+    }
+}
+
+export class Evaluate implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
+}
+
+export class Return implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+
+    constructor(value: Id<Expression> | null) {
+        this.value = value;
+    }
+}
+
+export class Branch implements ImplicitlyCopyable {
+    readonly test: Id<Expression>;
+    readonly yes: Block;
+    readonly no: Block;
+
+    constructor(test: Id<Expression>, yes: Block, no: Block) {
+        this.test = test;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Repeat implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly body: Block;
+    readonly step: Block;
+
+    constructor(label: uint32, body: Block, step: Block) {
+        this.label = label;
+        this.body = body;
+        this.step = step;
+    }
+}
+
+export class Jump implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly next: boolean;
+
+    constructor(label: uint32, next: boolean) {
+        this.label = label;
+        this.next = next;
+    }
+}
+
+export type Statement = Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;

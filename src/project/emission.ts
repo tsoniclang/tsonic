@@ -1,0 +1,80 @@
+import { is, move, type owned, type uint32 } from "@platform/core";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import type { Program } from "@program/rows/program";
+import { Reach } from "@program/targets/reach";
+import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { emitModule } from "../emit/module.js";
+import { concat, decimal } from "../platform/format.js";
+import { printModule } from "../printer/module.js";
+import { selectExports } from "../selection/exports.js";
+import { filePath, moduleName, modules } from "../selection/modules.js";
+import { functionName } from "../selection/names.js";
+import type { RustOptions } from "../selection/options.js";
+import { Export, Module } from "../tree/item.js";
+import { Tree } from "../tree/tree.js";
+import { RustFile } from "./files.js";
+import { RustExport, RustManifest } from "./manifest.js";
+import { startModule } from "./start.js";
+
+export class RustProject {
+    readonly files: List<RustFile>;
+    readonly manifest: RustManifest;
+
+    constructor(files: owned<List<RustFile>>, manifest: owned<RustManifest>) {
+        this.files = move(files);
+        this.manifest = move(manifest);
+    }
+}
+
+// One of the two is null.
+export class RustEmission {
+    readonly project: RustProject | null;
+    readonly diagnostic: Refusal | null;
+
+    constructor(project: owned<RustProject | null>, diagnostic: Refusal | null) {
+        this.project = move(project);
+        this.diagnostic = diagnostic;
+    }
+}
+
+function refused(diagnostic: Refusal): RustEmission { return new RustEmission(null, diagnostic); }
+
+export function emitProject(program: Program, options: RustOptions): RustEmission {
+    const entries = selectExports(program, options);
+    if (is<Refusal>(entries)) return refused(entries);
+    const reach = new Reach(program, entries);
+    if (reach.externals.count() !== 0) {
+        const site = siteOf(program, rowAt(reach.origins, 0));
+        return refused(unsupported("RUST", "native function", site));
+    }
+    const selected = modules(program, reach);
+    let files = createList<RustFile>();
+    let paths = createList<string>();
+    let exports = createList<RustExport>();
+    let root = new Tree();
+    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+        const file = rowAt(selected, i);
+        const tree = emitModule(program, file);
+        if (is<Refusal>(tree)) return refused(tree);
+        const path = filePath(file.id);
+        root.items.add(new Module(moduleName(file.id), path));
+        appendRow(paths, path);
+        appendRow(files, new RustFile(path, printModule(tree)));
+    }
+    const main = program.main;
+    if (main !== null) root.items.add(startModule(program, main));
+    else {
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+            const entry = rowAt(entries, i);
+            const instance = program.rows.instances.at(entry.instance);
+            const alias = concat("entry_", decimal(i));
+            root.items.add(new Export(moduleName(instance.module), functionName(entry.instance), alias));
+            appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, false, false));
+        }
+    }
+    const start = main === null ? "lib.rs" : "main.rs";
+    appendRow(paths, start);
+    appendRow(files, new RustFile(start, printModule(root)));
+    const manifest = new RustManifest(main !== null, move(paths), move(exports));
+    return new RustEmission(new RustProject(move(files), move(manifest)), null);
+}

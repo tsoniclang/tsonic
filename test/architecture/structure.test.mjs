@@ -14,7 +14,7 @@ const folders = ["src", "libraries", "compiler", "platform", "scripts", "command
 async function filesOf(folder) {
     if (!existsSync(folder)) return [];
     const rows = await readdir(folder, { recursive: true, withFileTypes: true });
-    return rows.filter(row => row.isFile()).map(row => (row.parentPath + "/" + row.name).replaceAll("\\", "/"));
+    return rows.filter(row => row.isFile() && !(folder === "src" && row.parentPath === "src/runtime" && row.name === "Cargo.lock")).map(row => (row.parentPath + "/" + row.name).replaceAll("\\", "/"));
 }
 
 // The name that a section has in a link.

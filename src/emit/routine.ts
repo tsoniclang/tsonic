@@ -1,0 +1,49 @@
+import type { Body } from "@core/bodies/body";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { InstanceId } from "@core/storage/key";
+import { InputSlot, type Slot } from "@core/storage/slot";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import { type Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { scalarType } from "../layout/shape.js";
+import { functionName } from "../selection/names.js";
+import { Binding } from "../tree/binding.js";
+import { Routine } from "../tree/routine.js";
+import { Declare, type Statement } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+import { Parameter } from "../tree/type.js";
+import { Writer } from "./body.js";
+import { Frame } from "./frame/frame.js";
+
+export function routine(tree: mut<Tree>, program: Program, id: InstanceId): Refusal | null {
+    const instance = program.rows.instances.at(id);
+    const place = siteOf(program, instance.origin);
+    if (instance.form.waits || instance.form.yields) return unsupported("RUST", "suspending body", place);
+    const result = scalarType(program.types.kind(instance.signature.result));
+    if (result === null || !instance.signature.content.owned()) return unsupported("RUST", "result representation", place);
+    const body: borrow<Body> = instance.code.body;
+    const frame = new Frame(tree.bindings.count());
+    let statements = new IdList<Statement>();
+    let inputs = new IdList<Parameter>();
+    for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
+        const slot = body.rows.slots.at(new Id<Slot>(i));
+        const type = scalarType(program.types.kind(slot.type));
+        if (type === null || !slot.content.owned()) return unsupported("RUST", "slot representation", place);
+        const binding = tree.bindings.add(new Binding(null));
+        if (!is<InputSlot>(slot.role)) statements.append(tree.addStatement(new Declare(new Parameter(binding, type))));
+    }
+    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
+        const slot = body.rows.pool.at(body.inputs, i);
+        const type = scalarType(program.types.kind(body.rows.slots.at(slot).type));
+        if (type === null) return unsupported("RUST", "input representation", place);
+        inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
+    }
+    const writer = new Writer(frame);
+    const refused = writer.write(tree, program, instance.code, body.root, statements);
+    if (refused !== null) return refused;
+    const parameters = tree.parameters.run(inputs);
+    const block = tree.block(statements);
+    tree.items.add(new Routine(functionName(id), parameters, result, block));
+    return null;
+}

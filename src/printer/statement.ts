@@ -1,0 +1,75 @@
+import { is, type mut, type uint32 } from "@platform/core";
+import { decimal } from "../platform/format.js";
+import type { Block } from "../tree/block.js";
+import { Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+import type { Parameter } from "../tree/type.js";
+import { expression } from "./code.js";
+import { binding } from "./names.js";
+import type { Writer } from "./writer.js";
+
+export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
+    out.text("mut ");
+    out.text(binding(tree, row.name));
+    out.text(": ");
+    out.text(row.type.name);
+}
+
+export function block(out: mut<Writer>, tree: Tree, body: Block): void {
+    out.text("{");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        out.line();
+        statement(out, tree, tree.statement(body, i));
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Declare>(row)) {
+        out.text("let ");
+        parameter(out, tree, row.variable);
+    } else if (is<Assign>(row)) {
+        out.text(binding(tree, row.target));
+        out.text(" = ");
+        expression(out, tree, row.value);
+    } else if (is<Evaluate>(row)) expression(out, tree, row.value);
+    else if (is<Return>(row)) {
+        out.text("return");
+        const value = row.value;
+        if (value !== null) {
+            out.text(" ");
+            expression(out, tree, value);
+        }
+    } else if (is<Branch>(row)) {
+        out.text("if ");
+        expression(out, tree, row.test);
+        out.text(" ");
+        block(out, tree, row.yes);
+        out.text(" else ");
+        block(out, tree, row.no);
+        return;
+    } else if (is<Repeat>(row)) {
+        out.text("'outer");
+        out.text(decimal(row.label));
+        out.text(": loop {");
+        out.depth += 1;
+        out.line();
+        out.text("'step");
+        out.text(decimal(row.label));
+        out.text(": ");
+        block(out, tree, row.body);
+        out.line();
+        block(out, tree, row.step);
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+        return;
+    } else if (is<Jump>(row)) {
+        out.text(row.next ? "break 'step" : "break 'outer");
+        out.text(decimal(row.label));
+    }
+    out.text(";");
+}

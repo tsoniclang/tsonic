@@ -9,29 +9,29 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
 This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. Directories and files are added with their slices. The test requires every implemented file and rejects unlisted additions. Remove the planned mark as each file lands. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
-      index.ts                what a caller of the backend can use (not written yet)
+      index.ts                what a caller of the backend can use
       tree/                   Rust as data
         binding.ts            bindings: a wanted name, or none
         block.ts              the statements of a block
-        expression.ts         expressions (not written yet)
+        expression.ts         expressions
         intrinsic.ts          names of Rust and its library that generated code uses (not written yet)
-        item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static (not written yet)
-        literal.ts            numbers, texts, truth values (not written yet)
-        operator.ts           operators (not written yet)
+        item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static
+        literal.ts            numbers, texts, truth values
+        operator.ts           operators
         precedence.ts         binding strength (not written yet)
-        routine.ts            inputs, result, error, body, whether it is async (not written yet)
+        routine.ts            inputs, result, error, body, whether it is async
         rows.ts               rows of one type with lists of them
         run.ts                a list in the pool of one row type
-        statement.ts          statements (not written yet)
-        tree.ts               one output module (not written yet)
-        type.ts               types of Rust (not written yet)
+        statement.ts          statements
+        tree.ts               one output module
+        type.ts               types of Rust
       printer/                the only place that produces text
-        code.ts               expressions and functions (not written yet)
+        code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms (not written yet)
-        module.ts             the use lines and the order of the items (not written yet)
-        names.ts              the final name of each binding (not written yet)
-        numbers.ts            numeric literals (not written yet)
-        statement.ts          statements, with the labels of blocks and loops (not written yet)
+        module.ts             the use lines and the order of the items
+        names.ts              the final name of each binding
+        numbers.ts            numeric literals
+        statement.ts          statements, with the labels of blocks and loops
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks (not written yet)
         types.ts              types (not written yet)
@@ -94,7 +94,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         loan.ts               the form of each loan, and which types contain one (not written yet)
         raising.ts            which operations and bodies can end with an error (not written yet)
         release.ts            which types Rust releases by itself (not written yet)
-        shape.ts              the type of Rust for a closed type (not written yet)
+        shape.ts              the type of Rust for a closed type
         size.ts               which inputs of an async function go down as an address (not written yet)
         step.ts               which types are released by steps (not written yet)
         thread.ts             how the owners of a Shared are counted (not written yet)
@@ -107,16 +107,16 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         exports.ts            the functions that a caller of the output can use
         kernels.ts            selections of host and device instances and native limits (not written yet)
         links.ts              external operations and what implements them (not written yet)
-        modules.ts            which module becomes which file, and its name in the crate (not written yet)
-        names.ts              the name of each function and constant in its module or class (not written yet)
+        modules.ts            which module becomes which file, and its name in the crate
+        names.ts              the name of each function and constant in its module or class
         native.ts             native files and how the output names them (not written yet)
         options.ts            what the caller selects
         structs.ts            which classes, records, unions and function types the output has, and in which file (not written yet)
         taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
-        body.ts               one body, operation by operation (not written yet)
-        module.ts             one output module (not written yet)
-        routine.ts            the function of a body (not written yet)
+        body.ts               one body, operation by operation
+        module.ts             one output module
+        routine.ts            the function of a body
         adapters/             calling the runtime and native code
           apply.ts              calls of functions of the runtime (not written yet)
           callback.ts           ordinary native callback, with the selected Fn bound (not written yet)
@@ -132,18 +132,18 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           suspend.ts            waits, items, and requests of a sequence (not written yet)
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
-          frame.ts              the state of one body: names, open expressions, statements (not written yet)
+          frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need (not written yet)
           source.ts             the body that is translated, with the answers about its slots (not written yet)
         operations/           operations of the checked body
           build.ts              classes, records, absence (not written yet)
-          call.ts               calls: inputs, results, errors (not written yet)
+          call.ts               calls: inputs, results, errors
           closure.ts            function values and calls of them (not written yet)
-          compute.ts            arithmetic, comparisons and tests as an operation (not written yet)
+          compute.ts            arithmetic, comparisons and tests as an operation
           list.ts               operations of lists and slices (not written yet)
           map.ts                operations of maps and sets (not written yet)
           parts.ts              taking a record, an array or a list apart (not written yet)
-          transfer.ts           moves, copies, loans, stores (not written yet)
+          transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
           ending.ts             how one value ends: a call of its release (not written yet)
           flags.ts              storage, names and assignments for shared release flags (not written yet)
@@ -158,7 +158,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           literal.ts            objects that are written with all fields at once (not written yet)
           mention.ts            where a body uses each slot and each loan of it (not written yet)
           moved.ts              moves out of a place (not written yet)
-          operand.ts            an operand at its use, or a name before (not written yet)
+          operand.ts            an operand at its use, or a name before
           plan.ts               the releases of a body that do something, and which slot needs a flag (not written yet)
           space.ts              slots whose owner Rust cannot follow, and how they are declared (not written yet)
           store.ts              the variables before an operation, and the ones that Rust cannot follow (not written yet)
@@ -173,8 +173,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         values/               operations on values and places
           arm.ts                an owned value as an arm of a union (not written yet)
           array.ts              arrays and lists from their elements (not written yet)
-          constant.ts           constants in place and of a module (not written yet)
-          number.ts             arithmetic, comparison, conversion and their checks (not written yet)
+          constant.ts           constants in place and of a module
+          number.ts             arithmetic, comparison, conversion and their checks
           pattern.ts            operations of patterns (not written yet)
           place.ts              a place as an expression of Rust (not written yet)
           shared.ts             Shared, Weak, Atomic, Mutex (not written yet)
@@ -183,10 +183,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           unknown.ts            operations of Unknown (not written yet)
           view.ts               interface values (not written yet)
       project/                from modules to files
-        emission.ts           the order of the steps, and the result (not written yet)
+        emission.ts           the order of the steps, and the result
         files.ts              a generated file
         manifest.ts           the data of manifest.json
-        start.ts              startModule for main.rs or lib.rs (not written yet)
+        start.ts              startModule for main.rs or lib.rs
     libraries/                reading crates, beside src
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate (not written yet)
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
@@ -209,7 +209,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       tool.rules.json         the statements about them (not written yet)
       signatures.ts           the form of a type of Rust in Tsonic (not written yet)
     compiler/
-      target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript (not written yet)
+      target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
       choice.ts               one of two values (not written yet)
       core.ts                 failures of the compiler itself (not written yet)
@@ -240,7 +240,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate (not written yet)
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler (not written yet)
-      target-sources.mjs      the modules of src, and the functions on text that have no body
+      target-sources.mjs      native build entry to the shared source inventory
       target.mjs              what the build of the shared compiler has to know about this package
       unicode.mjs             writes unicode.rs from the tables of the shared compiler (not written yet)
     command/
@@ -255,11 +255,11 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
       output/
-        output.test.mjs (not written yet)
+        output.test.mjs
       selection/
         selection.test.mjs (not written yet)
       runtime/
-        runtime.test.mjs (not written yet)
+        runtime.test.mjs
       cases/
         cases.test.mjs (not written yet)
       programs/
@@ -489,6 +489,8 @@ Every step before `emit` is finished for the whole program first. If one of them
       kernels/<launch>/<part>.wgsl    selected device code only, part 9
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
+
+During the scalar part of slice 1, modules use `tsonic_program/m<module-id>.rs` and functions use `f<instance-id>`. Library aliases are `entry_<selection-index>`. The manifest records the alias separately from the original name. These internal numbers are local to one emission. Replace temporary spellings with the names of section 5 when native links land.
 
 **The manifest is that of the user.** `Cargo.toml` stands in the root of the package, as part 13 of the specification says, and names the output as its program:
 
