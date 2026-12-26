@@ -196,7 +196,10 @@ atomic64 for 64-bit integers. A floating-point atomic needs atomicFloat.
 Ordinary cell loads and stores have neither role.
 
 Trace a storage input back through whole transfers, parameters, captures
-and field selection. A use records the capture, the field path, the mode,
+and projections. A fixed-array position contributes its index. A dynamic
+index contributes every possible element of that array. A union contributes
+the type of the selected arm. Paths are relative to their container, so
+fields, indices and arms need no separate number space. A use records the capture, the field path, the mode,
 the site and its feature guard. An ordinary read conflicts with any write
 or access through cells on the same path under compatible guards. Two paths
 whose handles may coincide need a launch check.

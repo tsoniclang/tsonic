@@ -1,14 +1,17 @@
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { resultOf } from "../../core/bodies/inputs.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Leave, ReturnExit } from "../../core/operations/control.js";
-import { Begin, ClosureBuild } from "../../core/operations/build.js";
+import { ArrayBuild, Begin, ClosureBuild, Widen } from "../../core/operations/build.js";
 import { Call, externalOfTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { FieldStep, type PlaceId, TargetStep, type Taken } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type PlaceId, stepType, TargetStep, type Taken } from "../../core/storage/place.js";
+import { type Constant, ScalarConstant } from "../../core/storage/constant.js";
+import { kindArray, kindUnion } from "../../types/domains/domains.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { Advice, type DiagnosticCode } from "../../diagnostics/detail.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
@@ -220,9 +223,16 @@ class Source implements ImplicitlyCopyable {
     }
 }
 
+function element(program: Program, step: ElementStep): uint32 | null {
+    const index = step.index;
+    if (!is<Id<Constant>>(index)) return null;
+    const item = program.rows.constants.at(index);
+    return is<ScalarConstant>(item) ? item.value.bits.low : null;
+}
+
 // A write to a containing object supplies the remaining field path. A
 // write to any other field of the same object does not affect this use.
-function tail(rows: BodyRows, plan: KernelPlan, site: PlaceId, source: Source): uint32 | null {
+function tail(program: Program, rows: BodyRows, plan: KernelPlan, site: PlaceId, source: Source): uint32 | null {
     const place = rows.places.at(site);
     const base = place.root;
     if (!is<Id<Slot>>(base) || !base.same(source.slot)) return null;
@@ -230,9 +240,16 @@ function tail(rows: BodyRows, plan: KernelPlan, site: PlaceId, source: Source): 
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
         const step = rows.steps.at(rows.pool.at(place.steps, i));
         if (is<TargetStep>(step)) continue;
-        if (path === 0 || !is<FieldStep>(step)) return null;
+        if (path === 0) return null;
         const next = rowAt(plan.fields, path - 1);
-        if (next.position !== step.position) return null;
+        if (is<FieldStep>(step)) {
+            if (next.position !== step.position) return null;
+        } else if (is<ArmStep>(step)) {
+            if (next.position !== step.type.position) return null;
+        } else if (is<ElementStep>(step)) {
+            const at = element(program, step);
+            if (at !== null && at !== next.position) return null;
+        } else return null;
         path = next.outer;
     }
     return path;
@@ -349,17 +366,44 @@ class Trace {
         return found;
     }
 
-    private fromPlace(this: mut<Trace>, source: Source, rows: BodyRows, id: PlaceId, plan: mut<KernelPlan>): boolean {
+    private fromPlace(this: mut<Trace>, visits: Visits, source: Source, id: PlaceId, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
+        const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(source.visit)).body.rows;
         const place = rows.places.at(id);
         const root = place.root;
         if (!is<Id<Slot>>(root)) return false;
-        let path = source.path;
+        let paths = new Uint32Vector(0xffff_ffff);
+        paths.append(source.path);
         for (let i = place.steps.count; i > 0; i -= 1) {
             const part = rows.steps.at(rows.pool.at(place.steps, i - 1));
-            if (is<FieldStep>(part)) path = field(plan, path, part.position);
-            else if (!is<TargetStep>(part)) return false;
+            if (is<TargetStep>(part)) continue;
+            const count = paths.count();
+            if (is<ElementStep>(part)) {
+                const type = i === 1 ? rows.slots.at(root).type : stepType(rows.steps.at(rows.pool.at(place.steps, i - 2)));
+                if (!visits.program.types.kind(type).same(kindArray)) return false;
+                const size = visits.program.types.size(visits.program.types.extent(type));
+                if (size === null || size === 0) return false;
+                const index = element(visits.program, part);
+                for (let j: uint32 = 0; j < count; j += 1) {
+                    const path = paths.at(j);
+                    if (index === null) {
+                        if (!reports.admitWork(chargePublication, size, visits.site(source.visit))) return false;
+                        for (let n: uint32 = 1; n < size; n += 1) paths.append(field(plan, path, n));
+                    }
+                    paths.replace(j, field(plan, path, index ?? 0));
+                }
+            } else {
+                const position = is<FieldStep>(part) ? part.position : is<ArmStep>(part) ? part.type.position : null;
+                if (position === null) return false;
+                for (let j: uint32 = 0; j < count; j += 1) {
+                    const path = paths.at(j);
+                    paths.replace(j, field(plan, path, position));
+                }
+            }
         }
-        return this.add(source.visit, root, path, source.guard);
+        for (let j: uint32 = 0; j < paths.count(); j += 1) {
+            if (!this.add(source.visit, root, paths.at(j), source.guard)) return false;
+        }
+        return true;
     }
 
     private follow(this: mut<Trace>, visits: Visits, source: Source, plan: mut<KernelPlan>, reports: mut<Reports>): boolean {
@@ -378,7 +422,7 @@ class Trace {
             if (test === null) continue;
             const op = rows.operations.at(id).operation;
             if (is<Write>(op)) {
-                const path = tail(rows, plan, op.place, source);
+                const path = tail(visits.program, rows, plan, op.place, source);
                 if (path === null) continue;
                 const guard = both(plan, source.guard, test);
                 if (guard === null) continue;
@@ -392,8 +436,22 @@ class Trace {
             if (guard === null) continue;
             const next = new Source(source.visit, source.slot, source.path, guard);
             if (is<Call>(op)) return this.returned(visits, next, id, plan, reports);
+            if (is<ArrayBuild>(op)) {
+                if (source.path === 0) return false;
+                const item = rowAt(plan.fields, source.path - 1);
+                if (item.position >= op.elements.count) return false;
+                const value = rows.taken.at(rows.pool.at(op.elements, item.position));
+                return this.add(source.visit, value, item.outer, guard);
+            }
+            if (is<Widen>(op)) {
+                if (visits.program.types.kind(op.from).same(kindUnion)) return this.add(source.visit, op.value, source.path, guard);
+                if (source.path === 0) return false;
+                const arm = rowAt(plan.fields, source.path - 1);
+                if (arm.position !== op.from.position) return true;
+                return this.add(source.visit, op.value, arm.outer, guard);
+            }
             const place = transferred(op);
-            return place !== null && this.fromPlace(next, rows, place, plan);
+            return place !== null && this.fromPlace(visits, next, place, plan, reports);
         }
         return found;
     }
