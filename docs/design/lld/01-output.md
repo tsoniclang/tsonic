@@ -236,9 +236,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
       choice.ts               one of two values
       core.ts                 failures of the compiler itself
-      ieee.ts                 the bits of a float (not written yet)
-      ieee.rs                 its native file (not written yet)
-      ieee.rules.json         the statements about it (not written yet)
+      ieee.ts                 the bits of a float
+      ieee.rs                 its native file
+      ieee.rules.json         the statements about it
       input.ts                the bytes of a file
       list.ts                 a list with rows
       names.ts                numbers for texts
@@ -247,15 +247,15 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       strings.rules.json      the statements about it
       unicode.ts              building a text
       utf8.ts                 a text from bytes
-      wide.ts                 whole numbers of any size (not written yet)
-      wide.rs                 its native file (not written yet)
-      wide.rules.json         the statements about it (not written yet)
+      wide.ts                 whole numbers of any size
+      wide.rs                 its native file
+      wide.rules.json         the statements about it
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
-        bytes.ts                an input of the compiler from the bytes of a file (not written yet)
-        format.ts               numbers as text (not written yet)
-        format.rs               its native file (not written yet)
-        format.rules.json       the statements about it (not written yet)
+        bytes.ts                an input of the compiler from the bytes of a file
+        format.ts               numbers as text
+        format.rs               its native file
+        format.rules.json       the statements about it
     scripts/                  building with the released compiler
       binaries.mjs            stage the native command and npm platform packages from the launcher table (not written yet)
       build.mjs               builds dist
