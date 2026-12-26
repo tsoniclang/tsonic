@@ -250,7 +250,8 @@ export class LoanSources {
         let inputs = new Inputs();
         let slots = new LoanSlots(program, contents, rows, loans);
         slots.given();
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const allOperations = rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
             slots.read(operation);
             inputs.read(rows, operation);

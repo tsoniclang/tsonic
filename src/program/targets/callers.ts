@@ -8,7 +8,7 @@ import { AggregateConstant, CallableConstant, type Constant, FilledConstant } fr
 import { Background, Advance, Await, Yield } from "../../core/operations/control.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
-import type { Operation, OperationRow } from "../../core/operations/operation.js";
+import type { Operation } from "../../core/operations/operation.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Release, type ReleaseStep } from "../../core/bodies/release.js";
 import type { Slot } from "../../core/storage/slot.js";
@@ -95,9 +95,7 @@ export class Callers {
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code = bodies.code(program, body);
             const rows: borrow<BodyRows> = code.body.rows;
-            for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-                const id = new Id<OperationRow>(position);
-                if (!code.facts.operations.at(id).reached) continue;
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.operations.at(id).operation;
                 this.operation(program, rows, body, operation);
                 if (is<ClosureBuild>(operation)) this.arrow(rows, bodies, operation);

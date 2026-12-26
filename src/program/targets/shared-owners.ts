@@ -84,7 +84,8 @@ export class SharedOwners {
     // Behind a function type there is what each arrow of the type has captured, also by loan.
     private closures(this: mut<SharedOwners>, program: Program, bodies: BodyList, body: uint32): void {
         const rows: borrow<BodyRows> = bodies.code(program, body).body.rows;
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const allOperations = rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             const build = rows.operations.at(new Id<OperationRow>(position)).operation;
             if (!is<ClosureBuild>(build)) continue;
             const type = rows.slots.at(build.result).type.position;

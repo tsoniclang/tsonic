@@ -1,11 +1,11 @@
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Call, SlotTarget } from "../../core/operations/call.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { DeliveryKey, ExternalKey } from "../../core/storage/key.js";
-import type { OperationRow } from "../../core/operations/operation.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -31,7 +31,7 @@ export class Outside {
         for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
             this.delivered(program, program.rows.deliveries.at(new Id<DeliveryKey>(position)));
         }
-        for (let body: uint32 = 0; body < bodies.count; body += 1) this.calls(bodies.code(program, body).body.rows);
+        for (let body: uint32 = 0; body < bodies.count; body += 1) this.calls(bodies.code(program, body));
         for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) {
             this.begin(program, program.rows.externals.at(new Id<ExternalKey>(position)).signature, 0);
         }
@@ -103,9 +103,10 @@ export class Outside {
     }
 
     // The program calls those of an interface value that it gets.
-    private calls(this: mut<Outside>, rows: BodyRows): void {
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-            const call = rows.operations.at(new Id<OperationRow>(position)).operation;
+    private calls(this: mut<Outside>, code: Verified): void {
+        const rows: borrow<BodyRows> = code.body.rows;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const call = rows.operations.at(id).operation;
             if (!is<Call>(call) || !is<SlotTarget>(call.target)) continue;
             const receiver = rows.taken.at(rows.pool.at(call.inputs, 0));
             if (!is<Id<Slot>>(receiver)) continue;

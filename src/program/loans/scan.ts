@@ -345,7 +345,8 @@ export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes):
     let others = new LoanProgram(program, bodies, known);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const at = new LoanBody(program, bodies, known, number);
-        for (let position: uint32 = 0; position < at.body.rows.operations.count(); position += 1) {
+        const allOperations = at.body.rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             const id = new Id<OperationRow>(position);
             const operation = at.body.rows.operations.at(id).operation;
             const first = rowCount(table.edges);

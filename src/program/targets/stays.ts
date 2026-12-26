@@ -38,7 +38,8 @@ export class Stays {
             if (isResult(body.rows.slots.at(new Id<Slot>(position)))) this.leaving.replace(position, 1);
         }
         let inputs = new Inputs();
-        for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+        const allOperations = body.rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             this.read(inputs, body.rows.operations.at(new Id<OperationRow>(position)).operation);
         }
         this.sources.spread(this.leaving);

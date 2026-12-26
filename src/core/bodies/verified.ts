@@ -2,14 +2,14 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Table } from "../../base/identity/table.js";
-import { type ImplicitlyCopyable, move, type mut, type owned } from "../../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
 import type { PlaceId } from "../storage/place.js";
 import type { SlotId } from "../storage/slot.js";
 import type { ScopeMark } from "../storage/marks.js";
-import type { OperationRow } from "../operations/operation.js";
+import type { OperationId, OperationRow } from "../operations/operation.js";
 import { Pool } from "../storage/pool.js";
 import type { Continuation, Flag, FlagChange, LivePlace, ReleaseList, ReleaseListId, ReleaseStep, ScopeExit } from "./release.js";
 import type { Run } from "../storage/run.js";
@@ -121,6 +121,17 @@ export class Verified {
     constructor(body: owned<Body>, facts: owned<Facts>) {
         this.body = move(body);
         this.facts = move(facts);
+    }
+
+    reached(id: OperationId): boolean { return this.facts.operations.at(id).reached; }
+
+    // The first reached row at or after start. A call that never returns is still reached.
+    nextReached(start: uint32): OperationId | null {
+        for (let position = start; position < this.facts.operations.count(); position += 1) {
+            const id = new Id<OperationRow>(position);
+            if (this.reached(id)) return id;
+        }
+        return null;
     }
 
     // A field, an element or a place behind a loan has no proof for the whole slot.

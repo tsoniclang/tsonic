@@ -69,11 +69,9 @@ function placed(stays: Stays, fillers: Fillers, live: Uint32Vector, slot: SlotId
 function place(program: Program, bodies: BodyList, code: Verified, start: uint32, inner: mut<Uint32Vector>): void {
     const rows: borrow<BodyRows> = code.body.rows;
     let calls = new Uint32Vector(0xffff_ffff);
-    for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-        const id = new Id<OperationRow>(position);
-        if (!code.facts.operations.at(id).reached) continue;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = rows.operations.at(id).operation;
-        if (is<Call>(operation) && operation.result !== null && frameBody(program, bodies, operation) !== null) calls.append(position);
+        if (is<Call>(operation) && operation.result !== null && frameBody(program, bodies, operation) !== null) calls.append(id.position);
     }
     if (calls.count() === 0) return;
     const stays = new Stays(code.body);
@@ -108,7 +106,8 @@ export class Frames {
             const start = inner.count();
             starts.append(start);
             const code = bodies.code(program, body);
-            inner.extend(start + code.body.rows.operations.count());
+            const allOperations = code.body.rows.operations.count();
+            inner.extend(start + allOperations);
             place(program, bodies, code, start, inner);
             for (let position = start; position < inner.count(); position += 1) {
                 const callee = inner.at(position);
