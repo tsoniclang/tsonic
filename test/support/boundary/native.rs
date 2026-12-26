@@ -28,6 +28,16 @@ pub fn call_kept() -> Result<i32, Failure> { SAVED.take().expect("no saved callb
 
 #[derive(Clone)]
 pub struct B(std::rc::Rc<i32>);
+impl PartialEq for B {
+    fn eq(&self, other: &Self) -> bool { std::rc::Rc::ptr_eq(&self.0, &other.0) }
+}
+pub async fn later() -> Result<(), Failure> {
+    tsonic_runtime::wait::sleep(std::time::Duration::ZERO)?.await
+}
+pub fn started(mut items: tsonic_runtime::sequence::Sequence<i32>) -> tsonic_runtime::sequence::Sequence<i32> {
+    assert!(items.next().expect("sequence failed").is_some(), "Expected a yield before release");
+    items
+}
 pub fn make(value: i32) -> B { B(std::rc::Rc::new(value)) }
 pub fn value(handle: &B) -> i32 { *handle.0 }
 

@@ -1,3 +1,4 @@
+import { structPath } from "../layout/class.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
@@ -25,6 +26,8 @@ function nativeName(program: Program, type: TypeId): string {
         const item = nativeName(program, program.types.argument(type, 0));
         return item === "" ? "" : concat("Vec<", concat(item, ">"));
     }
+    const layout = program.rows.classLayout(type);
+    if (layout !== null && layout.form.external === null) return structPath(type);
     const scalar = scalarType(kind);
     return scalar === null ? "" : scalar.name;
 }

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const native = readFileSync(new URL("./native.rs", import.meta.url), "utf8");
 const operations = new Map([
+    ["started", "started"], ["reset", "reset"],
     ["same", "same"], ["first", "first"], ["size", "size"], ["join", "join"], ["mode", "mode"], ["stop", "stop"],
     ["Stats.constructor", "stats"], ["Stats.size", "stats_size"], ["Stats.time", "stats_time"], ["point", "point"],
     ["Port.constructor", "port"], ["Port.at.constructor", "at"], ["Port.raw", "raw"],
@@ -28,7 +29,18 @@ function conversion(target, input) {
 // Each closed instance chooses its own native representation.
 export function boundary(program, options) {
     const used = new Set();
+    let source = native;
     for (const [index, site] of api.externals(program).entries()) {
+        if (site.id === "turn#later") {
+            api.linkInstance(options, index, "crate::boundary::later");
+            api.linkValue(options, "direct");
+            api.linkNeeds(options, "failure", true);
+            used.add(site.id);
+            continue;
+        }
+        if (site.id === "boundary#reset") {
+            source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.field0 += 1; }\n";
+        }
         if (!site.id.startsWith("boundary#")) continue;
         let target = operations.get(site.id.slice("boundary#".length));
         if (target === undefined) continue;
@@ -50,10 +62,10 @@ export function boundary(program, options) {
         if (!name || linked.has(id) || !used.size) continue;
         linked.add(id);
         api.linkClass(options, id, "crate::boundary::" + name);
-        if (name === "Stats") api.linkTrait(options, id, "core::cmp::PartialEq");
+        if (name === "Stats" || name === "B") api.linkTrait(options, id, "core::cmp::PartialEq");
         if (!["Deque", "Conn", "It"].includes(name)) api.linkTrait(options, id, "core::clone::Clone");
         if (["Left", "Right", "Port"].includes(name)) api.linkTrait(options, id, "core::marker::Copy");
         if (name === "Point") for (const field of ["x", "y"]) api.linkField(options, id, field, field);
     }
-    return used.size === 0 ? null : native;
+    return used.size === 0 ? null : source;
 }

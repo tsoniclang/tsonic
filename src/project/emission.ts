@@ -1,3 +1,4 @@
+import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
 import type { Export } from "../tree/item.js";
 import { printType } from "../printer/types.js";
@@ -149,6 +150,7 @@ function describe(tree: Tree, program: Program, entry: Entry, item: Export): Rus
     const fails = boundary === null ? instance.code.facts.fails : boundary.fails || boundary.gate.site !== null;
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.rows.modules.at(entry.root).name, item.alias, fails, waits);
+    row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         let writer = new Writer();
         printType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));

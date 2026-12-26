@@ -119,6 +119,33 @@ mod tests {
     use std::time::Duration;
 
     #[test]
+    fn immediate_exit_runs_once_even_when_the_hook_exits() {
+        const CHILD: &str = "TSONIC_TEST_IMMEDIATE_EXIT";
+        if let Ok(mode) = std::env::var(CHILD) {
+            program(async move {
+                on_ending(move |before, status| {
+                    assert!(!before);
+                    assert_eq!(status, 7);
+                    eprintln!("exit hook");
+                    if mode == "nested" { exit_now(9); }
+                    Err(Failure::new(crate::Text::literal("listener failed"), "exit"))
+                })?;
+                exit_now(7)
+            }).unwrap();
+            panic!("immediate exit returned");
+        }
+        for (mode, expected) in [("nested", 9), ("failure", 1)] {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "events::tests::immediate_exit_runs_once_even_when_the_hook_exits", "--nocapture"])
+                .env(CHILD, mode).output().unwrap();
+            let text = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(expected), "{text}");
+            assert_eq!(text.matches("exit hook").count(), 1);
+            assert_eq!(text.contains("listener failed"), mode == "failure");
+        }
+    }
+
+    #[test]
     fn no_hooks_for_library_hosts() {
         wait::finish(async {
             assert!(on_ending(|_, _| Ok(())).is_err());

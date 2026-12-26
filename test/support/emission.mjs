@@ -89,7 +89,9 @@ export function invocation(project, call) {
     const locals = [];
     const run = entry.symbol + "(" + values.map((v, i) => input(project, locals, v, entry.types[i])).join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
-    const entered = entry.waits ? "finish(" + run + ")" : "enter(|| " + result + ")";
+    const task = entry.fails ? run + "?" : run;
+    const entered = entry.task ? "finish(async { unsafe { " + task + ".transfer() }.wait().await })" :
+        entry.waits ? "finish(" + run + ")" : "enter(|| " + result + ")";
     const success = Object.hasOwn(call, "throws") ? 'panic!("expected an error")' : "answer(value)";
     return locals.join("\n") + "\n    match tsonic_runtime::start::" + entered +
         " { Ok(value) => " + success + ", Err(error) => failed(error) }";

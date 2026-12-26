@@ -4,6 +4,7 @@ import { move, type owned } from "@platform/core";
 // A function that the caller of the output can use: its module as a path with points, its name there and in the source, and
 // whether it can fail and whether it returns a task.
 export class RustExport {
+    task: boolean;
     types: List<string>;
     readonly name: string;
     readonly module: string;
@@ -18,6 +19,7 @@ export class RustExport {
         this.symbol = symbol;
         this.fails = fails;
         this.waits = waits;
+        this.task = false;
     }
 }
 

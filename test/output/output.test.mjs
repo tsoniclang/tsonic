@@ -442,6 +442,7 @@ test("only the acknowledged subscript loses its check, and only outside test mod
     }
 });
 
+// A failed release must branch to the active handler before the error is moved out.
 test("the error from releasing an unawaited task enters its catch", () => {
     const { project, diagnostic } = emit(`
         async function bad(): Task<void> { throw new Error("release"); }
@@ -449,7 +450,7 @@ test("the error from releasing an unawaited task enters its catch", () => {
             try {
                 const task = bad();
             } catch (e) {
-                throw e;
+                throw move(e);
             }
         }`, true);
     assert.equal(diagnostic, null);
