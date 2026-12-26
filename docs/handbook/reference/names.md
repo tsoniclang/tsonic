@@ -37,7 +37,7 @@ The words `boolean`, `string`, `null`, `undefined`, `void` and `never` are part 
 | --- | --- | --- |
 | `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
 | `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
-| `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
+| `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
 | `checked` | `checked(count + 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
@@ -70,6 +70,7 @@ export function packs(text: string): int32 | null {
 
 | Name | Where it goes | Meaning |
 | --- | --- | --- |
+| `Plain` | `T extends Plain` | Store elements of this type in [device memory](../gpu/values.md) |
 | `Movable` | `T extends Movable` | [Transfer](../generics/capabilities.md) the owner |
 | `Copyable` | `class Point implements Copyable` | Allow `copy` when the [fields permit it](../ownership/copying.md) |
 | `ImplicitlyCopyable` | `T extends ImplicitlyCopyable` | Allow a copy [without an explicit request](../generics/capabilities.md) |

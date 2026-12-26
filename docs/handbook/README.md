@@ -211,6 +211,17 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Call from the host](rust/embedding.md)
 - [Platform behaviour and refusals](rust/limits.md)
 
+### GPU programming
+
+- [Run a first kernel](gpu/first.md)
+- [Functions and captures](gpu/kernels.md)
+- [Buffers and memory access](gpu/buffers.md)
+- [Grids, groups and waves](gpu/groups.md)
+- [Plain values, vectors and numbers](gpu/values.md)
+- [Features and errors](gpu/errors.md)
+- [Queues and several devices](gpu/queues.md)
+- [Parallel algorithms](gpu/algorithms.md)
+
 ### Worked projects
 
 - [Count words in files](projects/word-count.md)

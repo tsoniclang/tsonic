@@ -215,6 +215,19 @@ binding before output, with the same source result accepted. In a matching
 provider expose the action explicitly: no events on import or first
 unrelated call, one event at the authored initialization call.
 
+## G. Kernels and device values
+
+The shared cases cover type rules, captures and calls on every backend. Verify device effects with a real provider. A host with no usable device exercises discovery and the host path only.
+
+| ID | Required observation | Opposite or edge |
+| --- | --- | --- |
+| G01 | A launch snapshots its scalar, reaches a helper and retains the storage behind a handle. A separate ordinary call uses the host instance. | A loan inside a capture gives KERNEL01. A host operation reached through a helper gives KERNEL02. A library with similar spellings gains no special treatment. |
+| G02 | Select two different arrows through two forwarded arguments. Reuse code for one arrow with different data. | A runtime choice gives KERNEL03. Only the selected feature arm imposes requirements. A nonconstant test or failure message gives KERNEL06. |
+| G03 | Store a plain record, class and fixed array. Keep permission to copy independent. | Refuse booleans and unions as buffer elements while allowing them as locals. Refuse silent copying with a plain bound alone. |
+| G04 | Note a bad read, write and integer division. Check the first location at a wait and successful reuse afterwards. | A conflicting read and write on one name gives KERNEL05. Detect overlapping aliases before launch. |
+| G05 | A wait under a group condition succeeds. Include a helper and a loop. | Check KERNEL04 after a varying early exit, under a differing condition and inside a helper. Check a direct acknowledgement without executing an invalid wait. |
+| G06 | Cover 16-bit conversions, ties, subnormals, infinities and text round trips. | Distinguish direct rounding from conversion through `float32`. Check an out-of-range literal separately. |
+
 ## Integrated witness F03
 
 These source units form the minimal complete application. A specifier names the file of the source unit.

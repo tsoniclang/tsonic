@@ -18,3 +18,4 @@ The Rust target uses async functions. When a suspended task closes, cleanup runs
 | `RUST_EXPORT` | Select at least one function and avoid repeated public names in a module. |
 | `RUST_LINK` | Check the native file and its signature, the enabled features and the bounds on actual type arguments. |
 | `LINK10` | Supply a smaller interface for an imported declaration with no Tsonic form. |
+| `RUST_KERNEL` | A [kernel](../gpu/first.md) cannot be expressed in WGSL. Remove recursive calls. A group barrier cannot replace the cross-group ordering of `at.fence()`. |

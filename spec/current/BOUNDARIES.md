@@ -24,6 +24,7 @@ operation:
 | Effects | Normal result, possible errors, writes, transfer point, retention and escape, reentry/callback sites, thread affinity, completion and suspension where applicable |
 | Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits |
 | Allowed values | For an input that takes only certain texts, numbers or truth values: the list. The argument is a constant of it (EXTERNAL03) |
+| Device | A kernel input, permission to call a function on a device, required features, access to memory, synchronization and group-uniform results. See [Functions on a device](GPU.md). |
 | Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
 
 **What is not stated.** A fact without a statement has the most careful value:
@@ -70,6 +71,7 @@ give permission to **that operation alone**. Evaluate its receiver and
 arguments once in ordinary order. They do not inherit permission. No
 runtime closure, permission object, extra call, check or dynamic scope.
 
+- An acknowledgement on a [group barrier](GPU.md#waiting-for-the-group) asserts that every thread of that group reaches that barrier. It applies only to the named operation.
 - A plain call of an unsafe operation is rejected even when the particular
   value looks harmless. A local function named `unsafe` is just a function.
   An unsafe overload does not contaminate other overloads.

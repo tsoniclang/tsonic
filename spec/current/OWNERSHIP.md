@@ -454,6 +454,8 @@ origin. Ordinary changes *through* its loan are different.
 
 ## Closures
 
+A [kernel launch](GPU.md#captured-values) takes the captured data at submission. A borrowed source can supply a value without sending its loan.
+
 An arrow's environment is a value with one capture per required place.
 Read use borrows, write use reborrows exclusively. Widen to a common parent
 only if the body uses that parent too; disjoint fields need not borrow the

@@ -116,6 +116,12 @@ export function lostStep(): boolean {
 }
 ```
 
+## Store a fraction in 16 bits
+
+`float16` has five exponent bits and ten fraction bits. Its largest finite value is 65,504. `bfloat16` has eight exponent bits and seven fraction bits. Use it when exponent range matters more than precision. Both are available on the host. [Device calculations](../gpu/values.md) can require a feature check.
+
+A literal takes these types only when requested. Converting an existing number rounds directly to the destination format. An intermediate conversion to `float32` can change which side of a midpoint the original value falls on.
+
 ## Read a very small measurement
 
 The smallest nonzero magnitudes are called subnormal values. They have fewer significant digits. Smaller magnitudes may round to zero. Here `1e-45` stays positive in `float32`, but `1e-46` rounds to zero.

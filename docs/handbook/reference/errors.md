@@ -230,6 +230,19 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `UNSAFE03` | Correct the argument that violates the operation's requirements. |
 | `UNKNOWN01` | Pass a scalar, null or a shareable library handle to [Unknown](../modules/unknown.md). |
 
+## Kernels
+
+The kernel checks apply to the [whole call path](../gpu/kernels.md), including on a host with no device.
+
+| Code | What to check |
+| --- | --- |
+| `KERNEL01` | Capture only device values. Keep loans, text, growable collections and owners with cleanup on the host. |
+| `KERNEL02` | Move a host operation out of the kernel or use a function with a device implementation. |
+| `KERNEL03` | Pass a named function or arrow whose identity is known at the call. |
+| `KERNEL04` | Make the whole group reach the [same barrier](../gpu/groups.md#reach-the-same-barrier), including through helpers and loops. |
+| `KERNEL05` | Avoid changing read-only storage. For an in-place update use [cells](../gpu/buffers.md#choose-an-access-mode) for every access. |
+| `KERNEL06` | Give the device feature or error message as constant text. |
+
 ## Cleanup and concurrency
 
 | Code | What to check |

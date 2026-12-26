@@ -22,6 +22,7 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 - [Generic checking, operators, static execution and bounded shapes](GENERICS.md)
 - [Ownership, access, views and closures](OWNERSHIP.md)
 - [Release, errors, concurrency and suspension](RESOURCES.md)
+- [Functions on a device](GPU.md)
 - [External contracts and local unsafe operations](BOUNDARIES.md)
 
 ## Compiler
@@ -97,6 +98,12 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 54 | Deterministic, finite required computation | Generics | C06, C07 |
 | 55 | Imports bind, no module startup | Language | A03, A04, F03 |
 | 56 | Typed external boundaries and local `unsafe` | Boundaries | E08, E09 |
+| 57 | Device instances and captures | GPU | G01 |
+| 58 | Functions fixed at a kernel call | GPU | G02 |
+| 59 | Plain storage, independent copy permissions | GPU | G03 |
+| 60 | Device errors reported at a wait | GPU | G04 |
+| 61 | Group synchronization | GPU | G05 |
+| 62 | Two 16-bit floating-point types | Values | G06 |
 
 ## Interaction decisions
 

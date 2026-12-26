@@ -123,7 +123,7 @@ list or claim one of its roles.
 | Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
 | Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |
-| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
 | Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
 | Texts and patterns | `Position`, `RegExp`, `Match` |
 | Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
@@ -551,8 +551,9 @@ file has.
 No JS object model, prototype mutation, dynamically discovered member,
 `any`, reflective generic fallback, speculative backend typing, per-function
 GC flag, GPU kernel keyword or machine-level ABI in the source language.
-A library binding may expose a device operation under the same typed boundary
-as any other external operation. It cannot change checking rules.
+A library can expose device operations through the ordinary typed boundary.
+[Functions on a device](GPU.md) defines the additional checks for a kernel.
+A library cannot change them.
 
 Continue with [Values](VALUES.md), [Generics](GENERICS.md),
 [Ownership](OWNERSHIP.md), [Resources](RESOURCES.md) and

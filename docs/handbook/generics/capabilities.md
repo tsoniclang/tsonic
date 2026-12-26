@@ -115,6 +115,10 @@ export function seats(): uint32 {
 }
 ```
 
+## Require a plain representation
+
+Use `T extends Plain` when the implementation stores values in a [device buffer](../gpu/buffers.md). Every bit pattern must represent a value. A fixed array of numbers is plain and still has one owner. A generic function that also needs to copy a value silently uses `T extends Plain & ImplicitlyCopyable`. See the [map example](../gpu/kernels.md#pass-a-function-through-a-wrapper).
+
 ## Pass a value to another thread
 
 `Sendable` concerns moving to another thread. `Shareable` concerns access from more than one thread.

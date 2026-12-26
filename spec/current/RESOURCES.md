@@ -390,7 +390,8 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
   no implicit collector or finalization promise.
 - Mutation through read access is restricted to contracted primitives.
   `Atomic` provides indivisible operations on supported scalar storage
-  with sequential consistency for the base API. No unsynchronized view
+  with sequential consistency for the base API. Device storage has separate
+  [atomic operations](GPU.md#two-threads-at-one-place) supplied by a library. No unsynchronized view
   of its cell. `Mutex<T>` owns its payload; it does not bestow authority
   over some independently accessible variable. Neither mechanism permits
   assignment to unrelated fields of a `const` object.

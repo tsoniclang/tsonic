@@ -144,6 +144,7 @@ function libraries(sources) {
         ["node:", "NODE_" + target.toUpperCase(), "node-" + target],
         ["js:", "GLOBALS_" + target.toUpperCase(), "globals-" + target],
         ["@tsonic/json", "JSON", "libs/json"],
+        ["gpu:", "GPU", "libs/gpu"],
     ]) {
         if (!imports.some(module => prefix.endsWith(":") ? module.startsWith(prefix) : module === prefix)) continue;
         const key = "TSONIC_" + field, name = "@tsonic/" + folder.split("/").at(-1);

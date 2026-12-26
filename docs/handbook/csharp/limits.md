@@ -20,3 +20,4 @@ Use a public signature the reader can describe. If an imported declaration has n
 | `CSHARP_LINK` | Check that exactly one public native member matches the declaration, including ownership, callback and result types. |
 | `CSHARP_EXPORT` | Give the selected function a distinct name and a signature whose lifetimes can be expressed in C#. |
 | `CSHARP_LAYOUT` | Reduce the reported extent or size to fit the runtime or address space. |
+| `CSHARP_KERNEL` | The device backend cannot express a [kernel](../gpu/first.md). For example, use a loop instead of recursion in a kernel for WGSL. |
