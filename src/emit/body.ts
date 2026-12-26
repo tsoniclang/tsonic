@@ -106,7 +106,8 @@ export class Writer {
                 if (end === null) return unsupported("RUST", "conditional or failing cleanup", siteOf(program, row.origin));
                 out.append(tree.addStatement(end));
                 if (is<Call>(op) && !code.facts.operations.at(id).completes) {
-                    out.append(tree.addStatement(noSuccess(tree)));
+                    const stop = noSuccess(tree);
+                    out.append(tree.addStatement(stop));
                 }
             }
         }
