@@ -357,3 +357,10 @@ The staged dynamic pattern reader has no line directives pointing to
 the staging project. Its regression passed. All fourteen task, generator,
 closing and managed task entry regressions passed after the three ownership
 and suspension corrections above.
+
+The Linux x64 hosted SDK pass ran 97 callable cases and built 110
+compile-only outputs. All passed. The batch driver now aliases each
+runtime namespace for the background dispatcher. Two close cases needed
+the state of the loop to be restored when a finalizer replaces close
+with a jump. The unknown-value compile check used an earlier emission
+without the managed message table and passed with the current emitter.

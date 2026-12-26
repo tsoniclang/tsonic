@@ -250,3 +250,12 @@ identity uses the live thread, independent of managed task ids. Never infer
   after acquisition. Clear ownership before unlocking at the guard's
   release, including on a failing exit. A confined mutex still checks
   reentry. No promise of fairness or deadlock detection.
+
+### Loop transfers during close
+
+A suspended routine records the close state on loop entry. A break or
+continue in a finalizer can replace the close. At the destination restore
+the state of the target loop before executing the step or the statement
+after the loop. A loop entered within cleanup thus remains in cleanup.
+An enclosing handler can catch an ordinary failure after a transfer has
+replaced the close. The close itself continues to bypass source handlers.

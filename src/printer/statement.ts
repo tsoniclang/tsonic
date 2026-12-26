@@ -1,7 +1,7 @@
 import type { Type } from "../tree/type.js";
 import { Binary, Cast, type Operand, type Expression, type Reference } from "../tree/expression.js";
 import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
-import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
+import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
 function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
@@ -112,7 +112,10 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
     if (is<Goto>(value)) return `goto ${label(value.target)};`;
-    return label(value) + ": ;";
+    const target = label(value) + ": ;";
+    if (!waits || value.part.suffix === giveResult.suffix) return target;
+    if (value.part.suffix === loopTest.suffix) return `bool closingLoop${value.number} = Interrupted; ` + target;
+    return target + ` Interrupted = closingLoop${value.number};`;
 }
 
 function guarded(assign: string, fault: string): string {

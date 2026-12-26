@@ -44,7 +44,7 @@ function runtimeFiles(cwd,out,space) {
     mkdirSync(folder);
     for(const path of new Set(out.runtime)){
         if(!/^[\w./-]+\.cs$/.test(path)||path.includes("..")||path.startsWith("/")) throw Error(path);
-        writeFileSync(join(folder,path.replaceAll("/","_")),scoped(readFileSync(join(runtime,path),"utf8"),space));
+        writeFileSync(join(folder,path.replaceAll("/","_")),"using Generated = global::"+space+";\n"+scoped(readFileSync(join(runtime,path),"utf8"),space));
     }
     const messages=out.files.find(f=>f.path==="generated/Messages.cs");
     if(messages)writeFileSync(join(folder,"Messages.cs"),scoped(messages.text,space));
