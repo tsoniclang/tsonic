@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { engine, shared } from "../support/adapter.mjs";
+import { interpreterCases } from "../support/miri.mjs";
 import { groups, runAll } from "../support/join.mjs";
 
 const { calledCases, runCalls } = await shared("runner.mjs");
@@ -9,7 +10,7 @@ const { calledCases, runCalls } = await shared("runner.mjs");
 const pending = [];
 
 test("shared calls agree with the case results and pending inventory", async context => {
-    const cases = await calledCases();
+    const cases = interpreterCases(await calledCases(), context);
     const { ran, wrong } = await runCalls(engine(), cases, { runAll, pending });
     context.diagnostic(ran + " cases ran");
     assert.ok(ran > 0);
