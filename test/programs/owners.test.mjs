@@ -231,3 +231,52 @@ export function main(): void {
 }
 `);
 });
+
+test("widen a record that owns a hook, an indirect object and native storage", () => {
+    run(`@reference class Payload {
+    title: string;
+    constructor(text: string) { this.title = text + "!"; }
+    @drop end(this: mut<Payload>): void { while (this.title !== "ok!") {} }
+}
+class Bag {
+    item: Payload;
+    values: int32[];
+    label: string;
+    constructor() { this.item = new Payload("ok"); this.values = [7]; this.label = "pair"; }
+    @drop end(this: mut<Bag>): void {
+        while (this.item.title !== "ok!" || this.values[0] !== 7 || this.label !== "pair") {}
+    }
+}
+function open(): Bag | null { return new Bag(); }
+export function main(): void {
+    let a: Bag | null = open();
+    let items: (Bag | null)[] = [move(a), null, open()];
+    const [first, , last] = move(items);
+    while (first === null || first.item.title !== "ok!" || last === null || last.values[0] !== 7) {}
+}
+`);
+});
+
+test("a copy lookup keeps the text inside a nested value after clear", () => {
+    run(`type Label = { name: string };
+type Box = { inner: Label };
+export function main(): void {
+    let values = new Map<int32, Box>();
+    values.set(0, { inner: { name: "retained" + " value" } });
+    const got = values.get(0);
+    values.clear();
+    while (got === null || got.inner.name !== "retained value") {}
+}
+`);
+});
+
+test("a list of function values owns each closure until removal", () => {
+    run(`function make(n: int32): () => int32 { return move(() => n); }
+export function main(): void {
+    let fs: (() => int32)[] = [make(3), make(4)];
+    const f = fs.remove(0);
+    fs.clear();
+    while (f() !== 3) {}
+}
+`);
+});

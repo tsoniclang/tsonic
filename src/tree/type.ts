@@ -17,7 +17,8 @@ export class Type implements ImplicitlyCopyable {
     table: boolean;
     textKey: boolean;
     retained: boolean;
-    copyMethod(): boolean { return !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"; }
+    moveOnly: boolean;
+    copyMethod(): boolean { return this.borrowed || this.address || (!this.moveOnly && !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"); }
     storage(): boolean { if (this.address || this.borrowed) return false; return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     erased: boolean;
     indirect: boolean;
@@ -31,6 +32,7 @@ export class Type implements ImplicitlyCopyable {
         this.table = false;
         this.textKey = false;
         this.retained = false;
+        this.moveOnly = false;
         this.union = false;
         this.block = false;
         this.view = false;

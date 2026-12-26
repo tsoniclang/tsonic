@@ -5,6 +5,7 @@ import type { Type } from "./type.js";
 
 export class Routine {
     element: uint32 | null;
+    elementBinding: boolean;
     readonly method: uint32;
     readonly result: Type;
     attributes: Attribute[];
@@ -22,6 +23,7 @@ export class Routine {
 
     constructor(method: uint32, result: Type) {
         this.element = null;
+        this.elementBinding = false;
         this.method = method;
         this.result = result;
         this.attributes = [];

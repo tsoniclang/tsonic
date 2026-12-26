@@ -44,6 +44,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         const element = program.types.argument(type, program.types.kind(type).same(kindMap) ? 1 : 0);
         let step = new Routine(id, armType(program, type));
         step.element = element.position;
+        step.elementBinding = armType(program, element).keyword === "Binding";
         tree.steps.add(move(step));
     }
     for (const type of layout.structs) {

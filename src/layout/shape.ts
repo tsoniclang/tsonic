@@ -33,45 +33,52 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(kind: Kind): boolean { return kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindPosition) || kind.same(kindString) || blockKind(kind); }
 
-// Storage copy and cleanup operate on owned fields only. A record with
-// its own hook also needs a semantic action from the shared release plan.
-export function dataRecord(program: Program, type: TypeId): Type | null {
-    if (!ownStruct(program, type) || program.rows.shared(type)) return null;
+// Follow only in-place ownership. An indirect edge ends the search even
+// when its payload recursively owns this type. Repeated shapes in a diamond
+// contribute their storage requirements once.
+export function aggregateType(program: Program, type: TypeId): Type {
     let result = new Type(`T${type.position}`);
-    const fields = fieldRun(program, type);
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = fieldAt(program, type, i);
-        const item = plainType(program.types.kind(field.type));
-        if (!field.content.owned() || program.types.kind(field.type).same(kindSlice)) continue;
-        if (item === null || item.keyword === "Binding" || item.keyword === "Fault" || item.keyword === "void") return null;
-        if (item.storage()) result.retained = true;
+    result.indirect = program.rows.shared(type);
+    result.union = program.types.kind(type).same(kindUnion);
+    let seen = new Set<uint32>();
+    let todo: TypeId[] = [type];
+    for (let at: uint32 = 0; at < todo.count; at += 1) {
+        const part = todo[at];
+        if (!seen.add(part.position)) continue;
+        const kind = program.types.kind(part);
+        if (program.rows.shared(part) || nativeBlock(kind)) {
+            result.retained = true;
+            if (program.rows.shared(part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
+                kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
+            if (result.moveOnly) break;
+        } else if (kind.same(kindUnion)) {
+            for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) todo.add(program.types.member(part, i));
+        } else if (ownStruct(program, part)) {
+            const fields = fieldRun(program, part);
+            for (let i: uint32 = 0; i < fields.count; i += 1) {
+                const field = fieldAt(program, part, i);
+                if (field.content.owned()) todo.add(field.type);
+            }
+        }
     }
     return result;
 }
 
-// A closed record or object that needs a user release gets a named
-// policy. Its representation is still the one used for ordinary calls.
-function elementRecord(program: Program, type: TypeId): Type | null {
-    if (program.types.kind(type).same(kindUnion)) {
-        let variant = new Type(`T${type.position}`);
-        variant.union = true;
-        variant.retained = retainedVariant(program, type);
-        if (program.rows.cleanup(type) !== null) variant.policy = type.position;
-        return variant;
+// A policy releases one complete value. A nested container has its own
+// policy id, distinct from the one inside its closed CLR type.
+function elementType(program: Program, type: TypeId): Type | null {
+    const kind = program.types.kind(type);
+    let part = plainType(kind) ?? handleType(program, type) ?? sequenceType(program, type) ?? tableType(program, type);
+    if (part === null) {
+        if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
+        part = program.rows.shared(type) ? new Type("Owner") : aggregateType(program, type);
+        part.indirect = program.rows.shared(type);
     }
-    const data = dataRecord(program, type);
-    if (data !== null) {
-        const cleanup = program.rows.cleanup(type);
-        if (cleanup === null || cleanup.hook === null) return data;
-        let custom = data;
-        custom.policy = type.position;
-        return custom;
-    }
-    if (!ownStruct(program, type)) return null;
-    let result = new Type(program.rows.shared(type) ? "Owner" : `T${type.position}`);
-    result.indirect = program.rows.shared(type);
-    result.policy = type.position;
-    return result;
+    // A zero-filled matrix duplicates independently allocated zero rows.
+    if (kind.same(kindArray) && part.policy === null) return part;
+    if (part.handle === "" && (part.block || part.table || part.keyword === "Position" || !part.copyMethod() ||
+        (plainType(kind) === null && program.rows.cleanup(type) !== null))) part.policy = type.position;
+    return part;
 }
 
 function policy(part: Type): string {
@@ -83,20 +90,17 @@ function policy(part: Type): string {
 }
 
 export function storage(program: Program, type: TypeId): boolean {
-    if (program.rows.shared(type) || retainedVariant(program, type) || nativeBlock(program.types.kind(type))) return true;
-    const record = dataRecord(program, type);
-    return record !== null && record.retained;
+    if (nativeBlock(program.types.kind(type)) || program.rows.shared(type)) return true;
+    if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
+    return aggregateType(program, type).retained;
 }
 
 export function sequenceType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!blockKind(kind) && !kind.same(kindSlice)) return null;
     const element = program.types.argument(type, 0);
-    const item = program.types.kind(element);
-    const part = blockKind(item) ? sequenceType(program, element) :
-        plainType(item) ?? handleType(program, element) ?? elementRecord(program, element);
-    if (part === null || part.handle === "Guard" || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
-    if (part.block && part.policy !== null) return null;
+    const part = elementType(program, element);
+    if (part === null || part.handle === "Guard" || part.keyword === "Fault" || part.keyword === "void") return null;
     const view = kind.same(kindSlice);
     const text = part.keyword === "Text";
     let result = new Type(view ? `Slice<${part.keyword}>` : `ListBlock<${part.keyword}, ${policy(part)}>`);
@@ -114,41 +118,20 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
 export function armType(program: Program, arm: TypeId): Type {
     const plain = plainType(program.types.kind(arm));
     if (plain !== null) return plain;
-    let result = handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
-        dataRecord(program, arm) ?? new Type(`T${arm.position}`);
-    result.indirect = program.rows.shared(arm);
-    return result;
+    return handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
+        aggregateType(program, arm);
 }
 
 export function movableOnly(program: Program, type: TypeId): boolean {
-    if (!program.types.kind(type).same(kindUnion)) return false;
-    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        const arm = armType(program, program.types.member(type, i));
-        if (!arm.copyMethod()) return true;
-    }
-    return false;
-}
-export function retainedVariant(program: Program, type: TypeId): boolean {
-    if (!program.types.kind(type).same(kindUnion)) return false;
-    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        const arm = program.types.member(type, i);
-        if (program.rows.shared(arm) || nativeBlock(program.types.kind(arm))) return true;
-        const data = dataRecord(program, arm);
-        if (data !== null && data.retained) return true;
-    }
-    return false;
-}
-
-function tableElement(program: Program, type: TypeId): Type | null {
-    return plainType(program.types.kind(type)) ?? handleType(program, type) ?? elementRecord(program, type);
+    return !armType(program, type).copyMethod();
 }
 
 export function tableType(program: Program, type: TypeId): Type | null {
     const kind = program.types.kind(type);
     if (!kind.same(kindMap) && !kind.same(kindSet)) return null;
     const key = plainType(program.types.kind(program.types.argument(type, 0)));
-    const value = kind.same(kindSet) ? new Type("byte") : tableElement(program, program.types.argument(type, 1));
-    if (key === null || value === null || value.handle === "Guard" || value.keyword === "Binding" || value.keyword === "Position" || value.keyword === "Fault" || value.keyword === "void") return null;
+    const value = kind.same(kindSet) ? new Type("byte") : elementType(program, program.types.argument(type, 1));
+    if (key === null || value === null || value.handle === "Guard" || value.keyword === "Fault" || value.keyword === "void") return null;
     const text = key.keyword === "Text";
     const keys = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
     const items = policy(value);
@@ -177,8 +160,8 @@ export function handleType(program: Program, type: TypeId): Type | null {
     const name = handleName(kind);
     if (name === "") return null;
     const inner = program.types.argument(type, 0);
-    const part = plainType(program.types.kind(inner)) ?? elementRecord(program, inner);
-    if (part === null || part.keyword === "Binding" || part.keyword === "Position" || part.keyword === "Fault" || part.keyword === "void") return null;
+    const part = elementType(program, inner);
+    if (part === null || part.keyword === "Fault" || part.keyword === "void") return null;
     const text = part.keyword === "Text";
     const items = policy(part);
     const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${items}`;

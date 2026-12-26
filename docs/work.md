@@ -34,9 +34,6 @@ A refusal is temporary. A successful source check does not close a row.
 | --- | --- | --- |
 | 2 | Large inline layouts | 3 |
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
-| 3 | Widening involving indirect or borrowed aggregate fields and mixed user cleanup | 3 |
-| 4 | Unpack of nested aggregates with mixed ownership | 4 |
-| 4 | Copying lookups with custom element policies | 4 |
 | 5 | External function values, managed captures | 5 |
 | 5 | Implicit iteration and owned slice deliveries | 5 |
 | 5 | Mixed payloads with managed fields | 5 |

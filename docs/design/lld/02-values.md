@@ -37,6 +37,18 @@ costs before fixing this threshold. A large inline aggregate can be referred
 to by address even when one field has a different storage policy.
 CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
 
+Classify an aggregate by following its owned inline fields and union
+arms. Visit each type once in that walk. A pointer-bearing representation
+ends the walk along its edge. A borrowed field contributes no claim.
+Whether a representation needs physical release and whether it has a
+copy method are separate facts. Emit a physical end for nested storage
+even on a move-only type. Generate a copy method only when its owned
+parts support the operation. The shared checker decides when to copy.
+Use the policy of the complete element for collections of aggregates,
+including nested lists and tables. Retain the separate policy of each
+inner container. An erased element on a recursive edge schedules the
+binding's pending action.
+
 ## 2. Owners and managed roots
 
 A taken aggregate constant constructs fresh objects for each component.

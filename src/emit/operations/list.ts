@@ -8,7 +8,7 @@ import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtAppend, builtAppendOwned, builtPop, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange,
     builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
-import { sequenceType, storage } from "../../layout/shape.js";
+import { sequenceType, storage, movableOnly } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import { CollectionCall, Literal, OptionalElement, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
@@ -39,7 +39,8 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
     if (!is<Id<Slot>>(source)) return null;
     const type = sequenceType(program, rows.slots.at(source).type);
     if (type === null) return null;
-    if (type.policy !== null && (built.same(builtResize) || built.same(builtAppend))) return null;
+    if (type.policy !== null && (built.same(builtResize) || built.same(builtAppend)) &&
+        movableOnly(program, program.types.argument(rows.slots.at(source).type, 0))) return null;
     if (built.same(builtPop)) {
         const slot = row.result;
         if (slot === null) return new Assign(null, new CollectionCall(source.position, "", "DiscardLast"));

@@ -6,8 +6,7 @@ import type { Struct } from "../tree/item.js";
 export function printTypes(declarations: Struct[]): string {
     let lines: string[] = ["namespace Tsonic.Generated;"];
     for (const item of declarations) {
-        let stored = item.type.retained;
-        for (const part of item.fields) if (!part.copyMethod()) stored = false;
+        const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
         lines.add(`${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}`);
         lines.add("{");
@@ -21,8 +20,8 @@ export function printTypes(declarations: Struct[]): string {
             const name = item.type.keyword;
             lines.add(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
             lines.add(`    public static void Release(ref ${name} value) => value.End();`);
-            if (item.tags.count === 0) recordStorage(lines, item);
         }
+        if (item.type.retained && item.tags.count === 0) recordStorage(lines, item);
         lines.add("}");
     }
     return lines.join("\n") + "\n";
@@ -68,9 +67,7 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
-    let copies = true;
-    for (const field of item.fields) if (!field.copyMethod()) copies = false;
-    if (copies) variantCopy(lines, item);
+    if (item.type.copyMethod()) variantCopy(lines, item);
     lines.add("    internal void End()");
     lines.add("    {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
@@ -85,14 +82,16 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
-    lines.add(`    internal readonly ${name} Copy()`);
-    lines.add("    {");
-    lines.add("        var value = this;");
-    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        if (item.fields[i].storage()) lines.add(`        value.f${i} = f${i}.Copy();`);
+    if (item.type.copyMethod()) {
+        lines.add(`    internal readonly ${name} Copy()`);
+        lines.add("    {");
+        lines.add("        var value = this;");
+        for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+            if (item.fields[i].storage()) lines.add(`        value.f${i} = f${i}.Copy();`);
+        }
+        lines.add("        return value;");
+        lines.add("    }");
     }
-    lines.add("        return value;");
-    lines.add("    }");
     lines.add("    internal void End()");
     lines.add("    {");
     let n = item.fields.count;

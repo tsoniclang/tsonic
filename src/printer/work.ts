@@ -19,15 +19,16 @@ export function work(lines: mut<string[]>, row: Routine, environment: boolean): 
 function body(lines: mut<string[]>, row: Routine): void {
     lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
     const element = row.element;
+    const action = row.elementBinding ? "Binding" : `S${element ?? 0}`;
     if (element !== null && row.result.handle !== "") {
         lines.add("        if (pending.Advance() == 0) {");
-        lines.add(`            if (v0.BeginLast()) Work<S${element}>.Push(ref pending, ref v0.LastValue);`);
+        lines.add(`            if (v0.BeginLast()) Work<${action}>.Push(ref pending, ref v0.LastValue);`);
         lines.add("            else pending.Pop();");
         lines.add("        } else { v0.FinishLast(); pending.Pop(); }");
         return;
     }
     if (element !== null) {
-        lines.add(`        if (v0.Count() != 0) Work<S${element}>.Push(ref pending, ref v0.DetachLast());`);
+        lines.add(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
         lines.add("        else { v0.End(); pending.Pop(); }");
         return;
     }
@@ -56,6 +57,10 @@ export function policy(lines: mut<string[]>, row: Routine): void {
     lines.add(`    internal readonly struct R${row.method} : Items<${type}>`);
     lines.add("    {");
     lines.add("        public static bool Releases => true;");
+    if (row.result.copyMethod()) {
+        const copy = row.result.storage() ? "value.Copy()" : "value";
+        lines.add(`        public static ${type} Copy(${type} value) => ${copy};`);
+    }
     lines.add(`        public static void End(ref ${type} v0)`);
     lines.add("        {");
     if (row.collecting) lines.add("            Fault? releaseError = null;");

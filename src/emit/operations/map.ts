@@ -5,7 +5,7 @@ import type { Find } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtClear, builtCount, builtExclude, builtFirst, builtFollowing, builtFound, builtGet,
     builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
-import { tableType, storage } from "../../layout/shape.js";
+import { tableType, storage, movableOnly } from "../../layout/shape.js";
 import { Binary, DefaultValue, Literal, MemberCall, Reference } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { Assign } from "../../tree/statement.js";
@@ -47,7 +47,7 @@ export function mapCall(program: Program, rows: BodyRows, row: Call, target: Bui
     const type = tableType(program, target.type);
     const name = method(built);
     if (type === null || name === null) return null;
-    if (type.policy !== null && built.same(builtGet)) return null;
+    if (type.policy !== null && built.same(builtGet) && movableOnly(program, program.types.argument(target.type, 1))) return null;
     const discard = slot === null && (type.ownsElements() || type.policy !== null);
     let operation = name;
     if (discard && built.same(builtReplace)) operation = "Put";

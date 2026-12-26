@@ -4,7 +4,7 @@ import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
 import { armTag, includes, tagged } from "../../layout/union.js";
-import { armType, storage, retainedVariant } from "../../layout/shape.js";
+import { armType, storage } from "../../layout/shape.js";
 import { projection } from "./place.js";
 import { Member, Reference, Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
@@ -76,7 +76,7 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
         assign.install = owns;
         return move(assign);
     }
-    if (retainedVariant(program, operation.from) && is<Reference>(source)) source.take = true;
+    if (storage(program, operation.from) && is<Reference>(source)) source.take = true;
     const destination = tagged(program, operation.to) ? name : null;
     let conversion = new Widening(move(source), destination);
     for (let i: uint32 = 0; i < program.types.memberCount(operation.from); i += 1) {

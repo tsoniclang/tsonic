@@ -12,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
 import { tagged } from "./union.js";
-import { blockKind, dataRecord, handleType, tableType, retainedVariant, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { blockKind, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -78,22 +78,17 @@ export class Layout {
         }
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
-        const indirect = program.rows.shared(type);
-        let name = dataRecord(program, type) ?? new Type(`T${type.position}`);
-        name.indirect = indirect;
-        name.union = union;
-        name.retained = name.retained || retainedVariant(program, type);
+        const name = aggregateType(program, type);
         if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return recursive ? name : null;
         this.active.add(type.position);
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
-                if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm)) && dataRecord(program, arm) === null) return null;
                 const part = this.select(program, arm);
-                if (part === null || part.view || (name.retained && part.indirect) || part.keyword === "Fault") return null;
+                if (part === null || part.keyword === "Fault") return null;
             }
-        } else if (!this.fields(program, type, name.retained)) return null;
+        } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
         this.done.add(type.position);
         this.structs.add(type);
@@ -108,15 +103,12 @@ export class Layout {
         return true;
     }
 
-    private fields(this: mut<Layout>, program: Program, type: TypeId, retained: boolean): boolean {
+    private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {
         const fields = fieldRun(program, type);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
             if (part === null || part.keyword === "Fault") return false;
-            if (!field.content.owned() || retained) continue;
-            const recursive = this.releasing.group(field.type) !== null;
-            if (part.storage() && !part.indirect && !part.block && !part.table && !recursive && part.keyword !== "Binding") return false;
         }
         return true;
     }
