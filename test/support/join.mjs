@@ -78,11 +78,11 @@ function client(folder, row) {
         if (file.path === "lib.rs") {
             if (row.output.support) text += "\nmod boundary {\n" + row.output.support + "\n}\n";
             const warm = row.output.files.flatMap(file => file.statics)
-                .map(name => `    std::sync::LazyLock::force(&${name});`);
-            if (row.output.support) warm.push("    boundary::prepare();");
-            const finish = row.output.support ? "\n        boundary::finish();" : "";
+                .map(name => `    std::sync::LazyLock::force(&crate::${name});`);
+            if (row.output.support) warm.push("    crate::boundary::prepare();");
+            const finish = row.output.support ? "\n        crate::boundary::finish();" : "";
             const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + finish + "\n    });");
-            text += support + unionAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n";
+            text += "\npub mod ts0_client {\n" + support + unionAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n}\n";
         }
         writeFileSync(path, text);
     }
@@ -99,7 +99,7 @@ function batch(rows, release) {
         const manifest = `[package]\nname = "${name}"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "lib.rs"\n`;
         writeFileSync(join(path, "Cargo.toml"), manifest + `[dependencies]\ntsonic_runtime = { path = ${JSON.stringify(runtime)} }\n`);
         dependencies.push(`${name} = { path = "${name}" }`);
-        lines.push(name + "::client(heap::measure);");
+        lines.push(name + "::ts0_client::client(heap::measure);");
     }
     writeFileSync(join(folder, "Cargo.toml"), `[package]
 name = "calls"

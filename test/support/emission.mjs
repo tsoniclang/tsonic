@@ -87,7 +87,7 @@ export function invocation(project, call) {
     const values = call.with ?? [];
     assert.equal(values.length, entry.types.length);
     const locals = [];
-    const run = entry.symbol + "(" + values.map((v, i) => input(project, locals, v, entry.types[i])).join(", ") + ")";
+    const run = "crate::" + entry.symbol + "(" + values.map((v, i) => input(project, locals, v, entry.types[i])).join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
     const task = entry.fails ? run + "?" : run;
     const entered = entry.task ? "finish(async { unsafe { " + task + ".transfer() }.wait().await })" :

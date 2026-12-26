@@ -30,7 +30,7 @@ import { Assign, Declare, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { Suspension } from "./control/suspend.js";
-import { attrCname } from "@program/rows/attributes";
+import { attrCname, attrInline } from "@program/rows/attributes";
 import { marks, compatible } from "./attributes.js";
 import { Writer } from "./body.js";
 import { Uses } from "./frame/source.js";
@@ -124,7 +124,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const block = tree.block(statements);
     const attributes = marks(tree, program, layout, instance.origin, null);
     const allOperations = body.rows.operations.count();
-    const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64;
+    const inline = instance.signature.receiver && !waits && !yields && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const effects = new Effects(instance.code.facts.fails, waits, yields, attributes, inline);
     const functionRow = new Routine(instance.name, parameters, result, block, effects);
     if (!direct) tree.items.add(functionRow);

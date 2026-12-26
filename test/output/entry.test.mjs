@@ -210,3 +210,23 @@ test("loan union inputs and their variant table use the same public path", () =>
     assert.equal(arms.length, 2, type);
     assert.match(arms[0].owner, /^crate::types::Union_[a-f0-9]{8}_Loan$/);
 });
+
+test("Rust normalization cannot merge two source names or the escape prefix", () => {
+    const {project, diagnostic} = emit(String.raw`
+export function é():int32 { return 1; }
+export function e\u0301():int32 { return 2; }
+export function ts0_101_769_():int32 { return 3; }`);
+    assert.equal(diagnostic, null);
+    const symbols = project.manifest.exports.map(row => row.symbol);
+    assert.deepEqual(symbols.slice(0, 2), ["é", "ts0_101_769_"]);
+    assert.equal(new Set(symbols.map(s => s.normalize("NFC"))).size, 3);
+});
+
+test("an explicit receiver inline mark suppresses the automatic hint", () => {
+    const {project, diagnostic} = emit(`
+attr({ get: inline });
+class Count { get():int32 {return 1;} }
+export function run():int32 {return new Count().get();}`);
+    assert.equal(diagnostic, null);
+    assert.equal(project.files.map(f => f.text).join("").match(/#\[inline\]/g)?.length, 1);
+});

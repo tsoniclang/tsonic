@@ -583,10 +583,10 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
 test("the client reads public input rows without looking at generated files", async () => {
     const { invocation } = await import("../support/emission.mjs");
     const project = { files: [], manifest: { exports: [
-        { name: "later", symbol: "entry_0", types: ["&'a i32"], waits: true, fails: true },
+        { name: "later", symbol: "later", types: ["&'a i32"], waits: true, fails: true },
     ] } };
     assert.match(invocation(project, { call: "later", with: [7] }),
-        /start::finish\(entry_0\(&7i32\)\)/);
+        /start::finish\(crate::later\(&7i32\)\)/);
 });
 
 test("local and field appends reuse the prefix across completion edges", () => {

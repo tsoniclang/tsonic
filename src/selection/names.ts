@@ -1,3 +1,5 @@
+import { rustUnstable } from "./identifiers.js";
+import { has } from "@base/text/scalar-rows";
 import type { uint32 } from "@platform/core";
 import { startsAt, findUnits, sliceUnits, scalarAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
@@ -16,9 +18,21 @@ export function closureName(id: ClosureId): string { return concat("closure_", d
 
 // Encode a non-identifier reversibly, including a source spelling that
 // already begins with the escape prefix. Rust keywords use raw names.
+// Rust compares identifiers in NFC. Escape non-normal scalars, combining
+// marks and Hangul composition tails to keep source identities distinct.
+function stable(text: string): boolean {
+    let offset: uint32 = 0;
+    while (offset < unitLength(text)) {
+        const c = scalarAt(text, offset);
+        if (c === null || (c >= 128 && has(rustUnstable, c))) return false;
+        offset += unitWidth(c);
+    }
+    return true;
+}
+
 export function publicWord(text: string): string {
     if (text !== "_" && text !== "self" && text !== "Self" && text !== "super" && text !== "crate" &&
-        findUnits(text, ":", 0) === null && !startsAt(text, 0, "ts0_") && validPath(text)) return text;
+        findUnits(text, ":", 0) === null && !startsAt(text, 0, "ts0_") && validPath(text) && stable(text)) return text;
     let result = "ts0_";
     let offset: uint32 = 0;
     while (offset < unitLength(text)) {
