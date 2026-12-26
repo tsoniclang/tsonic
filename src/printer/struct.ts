@@ -48,9 +48,15 @@ function field(lines: mut<string[]>, type: Type, name: string, indent: string, o
         lines.add(`${indent}${offset}internal ${value} ${name};`);
         return;
     }
-    lines.add(`${indent}${offset}private nuint raw_${name};`);
+    // Generic arguments do not affect a collection header. Use a closed
+    // nonrecursive instance so the CLR owns its size and alignment.
+    const raw = type.block ? "ListBlock<byte, PlainItems<byte>>" :
+        type.table ? "MapBlock<uint, uint, ScalarKey<uint>, PlainItems<uint>>" : "nuint";
+    lines.add(`${indent}${offset}private ${raw} raw_${name};`);
+    // A non-readonly getter on an in receiver would refer to a defensive copy.
+    const access = "global::System.Runtime.CompilerServices.Unsafe";
     lines.add(indent + "[global::System.Diagnostics.CodeAnalysis.UnscopedRef]");
-    lines.add(`${indent}internal ref ${value} ${name} => ref global::System.Runtime.CompilerServices.Unsafe.As<nuint, ${value}>(ref raw_${name});`);
+    lines.add(`${indent}internal readonly ref ${value} ${name} => ref ${access}.As<${raw}, ${value}>(ref ${access}.AsRef(in raw_${name}));`);
 }
 
 function variant(lines: mut<string[]>, item: Struct): void {

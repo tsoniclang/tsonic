@@ -83,7 +83,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         for (const file of options.reader) if (known.add(file)) project.runtime.add(file);
     }
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
-    if (used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
+    if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));

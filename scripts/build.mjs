@@ -50,8 +50,15 @@ for (const [stem,names] of links) {
 await put("package.json", JSON.stringify({private:true,type:"module",dependencies:{"@tsonic/node-js":"file:../node-js"}}));
 await mkdir(join(cwd,"node_modules/@tsonic"),{recursive:true});
 await symlink(dependency("node-js","node-js"),join(cwd,"node_modules/@tsonic/node-js"));
-await put("tsonic.json",JSON.stringify({main:"src/backend/command/main.ts",targets:["js"]}));
+const cases = process.argv[3] === "--cases";
+function entry(path) {
+    const names = [...sources.get(path).toString().matchAll(/^export function (\w+)\(/gm)].map(match => match[1]);
+    return ["src/" + path, names];
+}
+const exports = Object.fromEntries(["frontend/index.ts","backend/src/index.ts"].map(entry));
+await put("tsonic.json", JSON.stringify(cases ? { targets: { js: { exports } } } :
+    {main:"src/backend/command/main.ts",targets:["js"]}));
 const result = spawnSync(process.execPath,[join(js,"dist/start.mjs"),action],{cwd,stdio:"inherit"});
 if (result.error) throw result.error;
-if (result.status === 0 && action === "build") console.log(join(cwd,"out/js/start.mjs"));
+if (result.status === 0 && action === "build") console.log(join(cwd, cases ? "out/js/manifest.json" : "out/js/start.mjs"));
 process.exitCode = result.status ?? 1;

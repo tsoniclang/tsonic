@@ -78,9 +78,15 @@ internal static class Caller
         return new { gives = Answer(value) };
     }
 
-    public static void Main()
+    public static void Main(string[] folders)
     {
-        using var document = JsonDocument.Parse(File.ReadAllBytes("calls.json"));
+        if (folders.Length == 0) RunCase(".");
+        foreach (string folder in folders) RunCase(folder);
+    }
+
+    private static void RunCase(string folder)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder,"calls.json")));
         var request = document.RootElement;
         var answers = new List<object>();
         async Task Run()
@@ -93,6 +99,6 @@ internal static class Caller
             host.GetMethod("Run")!.Invoke(null, new object[] { (Func<Task>)Run });
         }
         else Run().GetAwaiter().GetResult();
-        File.WriteAllBytes("answers.json", JsonSerializer.SerializeToUtf8Bytes(answers));
+        File.WriteAllBytes(Path.Combine(folder,"answers.json"), JsonSerializer.SerializeToUtf8Bytes(answers));
     }
 }

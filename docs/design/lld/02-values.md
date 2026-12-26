@@ -75,6 +75,9 @@ part 7. Do not apply that exclusion to ordinary value-class fields.
   Derive T from the verified class at each use. Making the handle itself
   generic introduced a circular load dependency in a .NET 11 probe with
   an explicit-layout nullable payload containing its enclosing class.
+  For a recursive collection field use a nonrecursive scalar instantiation
+  of its header as storage and lend the closed type over it. This keeps
+  the same pointer and length fields without a loader cycle.
   A recursive shared or mutex handle in a field or variant can have
   the same loader cycle. Its single native pointer occupies a `nuint`
   with a typed ref accessor at that offset. Verify the size equality in

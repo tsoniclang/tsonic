@@ -99,5 +99,15 @@ internal readonly unsafe partial struct UnionLoan
     }
     private UnionLoan(uint tag, Binding view) : this(tag, null) => delivery = new(view);
     internal static UnionLoan Of(uint tag, in Binding view) => new(tag, view);
-    internal Binding Bound => address == null ? delivery.Value : *(Binding*)address;
+    [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+    internal ref Binding Bound
+    {
+        get
+        {
+            // Invocation borrows the descriptor. The selected closure may
+            // update its environment without taking the descriptor.
+            if (address == null) return ref Unsafe.AsRef(in delivery.Value);
+            return ref *(Binding*)address;
+        }
+    }
 }

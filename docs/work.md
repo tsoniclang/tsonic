@@ -299,3 +299,32 @@ optional zero, 16-bit rounding, integer width, interpolation and parsing
 cases. Two failures were corrected and individually rerun. Source paths
 now resolve relative to the generated file. Single scalar payloads use
 explicit offsets.
+
+### Shared corpus, first Linux x64 pass
+
+The SDK compiled 3,660 callable cases without the task host. Of those,
+3,659 ran and matched. One failed to compile. In
+`generics/instances/origins:finished-callable-recursive-field`, the
+constructor's write destination type differs from the declared field type
+in the shared Program. Reported to Ada as FINN-1. Fixes for seven recursive
+load failures, two missing message tables, one borrowed callable and one
+union resize passed targeted reruns. The separate compile-only sweep
+built all 3,843 emitted non-host outputs after three targeted corrections.
+
+The following six SDK cases also ran as one NativeAOT executable with
+direct calls. All seven results matched.
+
+* constants/requests/order:value-before-body-11
+* generics/bounds/expanded-bounds:a-method-that-asks-for-it-like-its-requirement
+* generics/static/initializers:inside-a-method
+* loops/labels:own-loop
+* numbers/expressions/steps:for
+* records/spread:a-lent-object-with-a-hook
+
+Across the full input inventory, before filtering by host, 196 callable
+cases did not emit. These include 90 missing boundary suppliers, 60
+missing turn suppliers and 46 unsupported representations, operations
+or exports. In the separate sweep 1,899 output attempts did not emit,
+including 1,818 export shapes, 56 supplier links and 25 other refusals.
+These totals include asynchronous and overlapping inputs. Hosted outputs
+are counted separately. None of the refusals are passes.

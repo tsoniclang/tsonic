@@ -152,6 +152,12 @@ internal unsafe struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> 
         return result;
     }
 
+    internal void ResizeOwned(uint size, T value)
+    {
+        try { Resize(size, value); }
+        finally { Policy.End(ref value); }
+    }
+
     internal void Resize(uint size, T value)
     {
         Reserve(size);

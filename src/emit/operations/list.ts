@@ -1,3 +1,4 @@
+import { loan } from "../../layout/loan.js";
 import { optionalTags } from "../values/union.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
@@ -54,10 +55,16 @@ export function listCall(program: Program, rows: BodyRows, row: Call, built: Bui
     }
     const result = row.result;
     const discarded = result === null && built.same(builtRemove);
-    let call = new CollectionCall(source.position, "", discarded ? "DiscardAt" : name);
+    const seed = built.same(builtResize) ? rows.taken.at(rows.pool.at(row.inputs, 2)) : null;
+    const borrowed = seed !== null && is<Id<Slot>>(seed) &&
+        loan(program, rows.slots.at(seed).type, rows.slots.at(seed).content.read());
+    let call = new CollectionCall(source.position, "", borrowed ? "ResizeOwned" : discarded ? "DiscardAt" : name);
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
+        if (borrowed && i === 2 && is<Reference>(value)) {
+            value.materialize = program.types.argument(rows.slots.at(source).type, 0).position;
+        }
         const takes = type.ownsElements() && ((i === 1 && built.same(builtAdd)) || (i === 2 && built.same(builtInsert)));
         if ((takes || (i === 2 && built.same(builtAppendOwned))) && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));

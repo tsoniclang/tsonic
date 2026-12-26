@@ -36,7 +36,13 @@ success criteria.
 
 Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
 Supply a native `runAll(rows)`. Compile isolated modules in batches where
-identities allow. Call each entry with the declared types. Return one
+identities allow. Compile the host and C# backend together with the same
+JavaScript command used to bootstrap applications. Read direct entries
+from its manifest. Group only identical runtime file sets with the same
+message dependency. Give each generated program a separate namespace.
+Keep diagnostics and answers in its batch directory. On compiler failure
+record the affected programs before building the uncompiled remainder.
+Call each entry with the declared types. Return one
 ordered answer per call, empty for void or with `gives` or `throws`. Keep
 integer precision, signed zero, Unicode and special number spellings in
 the test transport. A crash, missing answer or failed build fails that

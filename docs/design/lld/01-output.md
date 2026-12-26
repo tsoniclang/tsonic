@@ -424,7 +424,7 @@ this list against the checkout in both directions.
           callbacks.cs (not written yet)
           operations.cs (not written yet)
           unknown.cs (not written yet)
-        build.mjs (not written yet)
+        build.mjs
         client.mjs (not written yet)
         command.mjs (not written yet)
         emission.mjs (not written yet)
