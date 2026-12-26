@@ -38,9 +38,9 @@ export class Literal implements ImplicitlyCopyable {
 export type Operand = TextLiteral | Reference | Literal | Aggregate;
 
 export class Binary {
-    readonly left: Operand;
+    left: Operand;
     readonly operator: string;
-    readonly right: Operand;
+    right: Operand;
     readonly cast: Type | null;
     text: boolean;
     exact: boolean;
@@ -56,7 +56,7 @@ export class Binary {
 }
 
 export class Negated {
-    readonly value: Operand;
+    value: Operand;
     constructor(value: owned<Operand>) { this.value = move(value); }
 }
 
@@ -118,7 +118,7 @@ export class NumericCall {
 export class Cast {
     readonly type: Type;
     readonly symbol: string;
-    readonly value: Operand;
+    value: Operand;
     readonly exact: boolean;
     readonly truncating: boolean;
     via: string;

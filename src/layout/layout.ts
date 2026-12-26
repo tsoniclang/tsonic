@@ -1,4 +1,5 @@
 import type { TypeRow } from "@types/rows/type-rows";
+import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
@@ -15,6 +16,7 @@ import { handleType, tableType, retainedVariant, nativeBlock, sequenceType, plai
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly releasing: Releasing;
+    readonly contents: TypeContents;
     readonly owners: SharedOwners;
     private done: Set<uint32>;
     private active: Set<uint32>;
@@ -31,6 +33,7 @@ export class Layout {
         }
         const bodies = new BodyList(program);
         this.releasing = new Releasing(program, bodies, own);
+        this.contents = new TypeContents(program);
         this.owners = new SharedOwners(program, bodies);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();

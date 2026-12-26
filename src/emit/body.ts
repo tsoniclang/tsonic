@@ -25,6 +25,7 @@ import type { ScopeId } from "@core/storage/marks";
 import { wayCompleted, wayLeft, wayYes, wayNo, wayFailed } from "@core/bodies/edge";
 import type { Frame } from "./frame/frame.js";
 import { restoreCases } from "./control/scope.js";
+import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
 import { release } from "./releases/release.js";
 import { edge, handler, needsHandler } from "./releases/handler.js";
@@ -51,7 +52,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
     if (is<Choose>(operation)) {
         const test = operand(program, rows, operation.test);
         if (test === null) return unsupported("CSHARP", "branch operand", siteOf(program, row.origin));
-        routine.statements.add(new If(move(test)));
+        append(frame.plan.nesting, routine, new If(move(test)));
         edge(frame, id, wayYes, routine);
         const yes = writeStatements(frame, operation.yes, routine);
         if (yes !== null) return yes;
@@ -118,7 +119,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     const result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine, frame.plan.choices) : transfer(program, rows, operation);
     if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
-    routine.statements.add(move(result));
+    append(frame.plan.nesting, routine, move(result));
     return null;
 }
 

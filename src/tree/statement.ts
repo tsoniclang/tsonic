@@ -12,7 +12,7 @@ export class Line implements ImplicitlyCopyable {
 
 export class Assign {
     readonly target: Reference | null;
-    readonly value: Expression;
+    value: Expression;
     bind: boolean;
     install: boolean;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
@@ -29,7 +29,7 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class If {
-    readonly test: Operand | ArmTest;
+    test: Operand | ArmTest;
     constructor(test: owned<Operand | ArmTest>) { this.test = move(test); }
 }
 

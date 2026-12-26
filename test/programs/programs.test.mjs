@@ -413,3 +413,29 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("a checked read retains the original failure site and loads only once", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp read "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function next(xs: int32[], i: uint32): int32 {
+    return xs[i] + 1;
+}
+export function main(): void {
+    const xs: int32[] = [41];
+    while (next(xs, 0) !== 42) {}
+    try { next(xs, 1); while (true) {} }
+    catch (e) { while (e.message.byteCount === 0) {} }
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const source = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const body = source.split("#line default").find(part => part.includes("Bounds.Check("));
+    assert.ok(body);
+    assert.equal(body.match(/Bounds\.Check\(/g)?.length, 1);
+    assert.equal(body.match(/\.Element\(/g)?.length, 1);
+    assert.ok(body.indexOf("Bounds.Check(") < body.indexOf(".Element("));
+    assert.doesNotMatch(body, /\.At\(/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

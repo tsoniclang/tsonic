@@ -93,7 +93,7 @@ this list against the checkout in both directions.
           stepped.ts (not written yet)
         routine.ts (not written yet)
         slots/
-          append.ts (not written yet)
+          append.ts
           incoming.ts (not written yet)
           level.ts (not written yet)
           literal.ts (not written yet)

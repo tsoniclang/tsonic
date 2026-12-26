@@ -1,5 +1,6 @@
 import type { Alternatives } from "../../layout/view.js";
 import { ClosureBuild } from "@core/operations/build";
+import { lateNesting, type Nesting } from "@program/reads/nesting";
 import { Stays } from "@program/targets/stays";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
@@ -12,6 +13,7 @@ import { Releases } from "@program/targets/releases";
 import type { Layout } from "../../layout/layout.js";
 
 export class Plan {
+    readonly nesting: Nesting;
     readonly choices: borrow<Alternatives, choices>;
     readonly program: borrow<Program, program>;
     readonly code: borrow<Verified, code>;
@@ -23,6 +25,7 @@ export class Plan {
     readonly regions: Regions;
 
     constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives) {
+        this.nesting = lateNesting(layout.contents, code);
         this.choices = choices;
         this.program = program;
         this.code = code;

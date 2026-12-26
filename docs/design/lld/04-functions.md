@@ -46,7 +46,11 @@ body. Use that body when reached.
 ## 3. Evaluation and control
 
 Emit reached operations in Core order. The emitter can combine an
-expression with its sole use only with the answer of `nesting(verified)`.
+expression with its sole use only with permission from the shared nesting analysis.
+Use `lateNesting(contents, verified)` for C# because a ref argument can
+read through the passed address inside a call. Fold adjacent reads only
+when the consumer uses that slot once. Leave ownership transfers, address
+bindings and releases in place.
 If one nested operand must be named, also name its earlier nested operands
 in order. Use `spares(operation)` only for the unused test, negation or
 read loan it names. Independently, `spare(copy)` permits lending the

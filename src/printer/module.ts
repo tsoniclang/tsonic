@@ -1,7 +1,8 @@
+import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { statement } from "./statement.js";
 
@@ -19,7 +20,7 @@ function method(lines: mut<string[]>, row: Routine): void {
     lines.add(`    internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
     lines.add("    {");
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
-        if (!row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
+        if (!row.omitted.has(slot) && !row.slots[slot].captured && !inputs.has(slot)) lines.add("        " + local(row.slots[slot], slot));
     }
     for (const id of row.views) lines.add(`        Binding view${id} = default;`);
     for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
@@ -34,6 +35,10 @@ function method(lines: mut<string[]>, row: Routine): void {
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
     let levels: string[] = ["        "];
     for (const item of row.statements) {
+        if (is<Assign>(item)) {
+            const target: borrow<Reference | null> = item.target;
+            if (target !== null && !target.constant && row.omitted.has(target.slot)) continue;
+        }
         if (is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
         const indent = levels[levels.count - 1];
         lines.add(indent + statement(item, row.result));
