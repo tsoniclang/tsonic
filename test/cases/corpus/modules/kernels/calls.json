@@ -130,7 +130,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
-          "refused": [{"code": "KERNEL03", "at": "each(action)", "start": 103, "end": 115}]
+          "refused": [{"code": "CONST03", "at": "action", "start": 39, "end": 45, "related": [{"at": "(i: uint32): void => {}", "start": 48, "end": 71}]}]
         },
         {
           "name": "host-only-operation",

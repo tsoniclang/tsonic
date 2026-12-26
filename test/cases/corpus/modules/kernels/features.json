@@ -131,7 +131,6 @@
     },
     {
       "rule": "device implementation facts fit the declared role and cannot raise",
-      "noRuntime": "Each declaration must be refused before a kernel can select it.",
       "cases": [
         {
           "name": "shared-without-parameters",
