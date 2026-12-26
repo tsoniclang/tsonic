@@ -141,3 +141,38 @@ export class Box {
     assert.equal(result.match(/read\(/g)?.length, 2);
     assert.doesNotMatch(result, /native|print/);
 });
+
+test("public overloads stay callable without exposing private constructors or methods", () => {
+    mkdirSync(join(root, ".temp"), {recursive: true});
+    const folder = mkdtempSync(join(root, ".temp/editor-access-"));
+    put(join(folder, "src/index.ts"), `
+export class Request {
+    constructor(input: string) {}
+    constructor(input: number) {}
+    private constructor(handle: boolean) {}
+    private read(handle: boolean): string { return ""; }
+    read(input: string): string { return input; }
+    static read(input: boolean): boolean { return input; }
+}
+export class Closed {
+    private constructor(input: string) {}
+}
+`);
+    declarations(folder);
+    const declaration = join(folder, "types/index.d.ts");
+    const client = join(folder, "types/client.ts");
+    put(client, `
+import { Request, Closed } from "./index";
+new Request("url").read("name");
+new Request(1);
+Request.read(true);
+// @ts-expect-error The handle constructor is private.
+new Request(true);
+// @ts-expect-error The instance overload is private.
+new Request("url").read(true);
+// @ts-expect-error There is no public default constructor.
+new Closed();
+`);
+    const program = ts.createProgram([client, declaration], {noLib: true, types: [], strict: true, target: ts.ScriptTarget.ESNext});
+    assert.deepEqual(program.getSemanticDiagnostics().map(row => [row.code, row.messageText]), []);
+});

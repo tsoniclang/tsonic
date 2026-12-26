@@ -5,15 +5,21 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
+function isPublic(row) {
+    return !row.modifiers?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword);
+}
+
 function overloads(rows) {
-    const seen = new Set(), repeated = new Set();
+    const groups = new Map();
     for (const row of rows) {
         if (!ts.isFunctionDeclaration(row) && !ts.isMethodDeclaration(row) && !ts.isConstructorDeclaration(row)) continue;
         const key = spelling(row);
-        if (seen.has(key)) repeated.add(key);
-        seen.add(key);
+        const group = groups.get(key) ?? { count: 0, hasPublic: false };
+        group.count++;
+        group.hasPublic ||= isPublic(row);
+        groups.set(key, group);
     }
-    return repeated;
+    return groups;
 }
 
 function spelling(node) {
@@ -28,7 +34,7 @@ function prepare(file, source) {
     const edits = [];
     const edit = (start, end, value) => edits.push({start, end, value});
     const top = overloads(tree.statements);
-    function visit(node, repeated) {
+    function visit(node, groups) {
         if (ts.isClassDeclaration(node)) {
             const methods = overloads(node.members);
             for (const member of node.members) visit(member, methods);
@@ -37,11 +43,16 @@ function prepare(file, source) {
         if (ts.isTypeReferenceNode(node) && node.typeArguments?.length > 1 &&
             ["borrow", "mut", "origins"].includes(node.typeName.getText())) {
             edit(node.typeArguments[0].end, node.typeArguments.end, "");
-            visit(node.typeArguments[0], repeated);
+            visit(node.typeArguments[0], groups);
             return;
         }
         if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)) {
-            if (node.body && repeated.has(spelling(node))) {
+            const group = groups.get(spelling(node));
+            if (group?.hasPublic && !isPublic(node)) {
+                edit(node.getStart(tree, true), node.end, "");
+                return;
+            }
+            if (node.body && group?.count > 1) {
                 if (!node.type && !ts.isConstructorDeclaration(node)) {
                     throw Error(file + " needs an explicit result for " + spelling(node));
                 }
@@ -61,11 +72,11 @@ function prepare(file, source) {
                 }
                 edit(node.body.getStart(), node.body.end, ";");
             }
-            for (const input of node.parameters) if (input.type) visit(input.type, repeated);
-            if (node.type) visit(node.type, repeated);
+            for (const input of node.parameters) if (input.type) visit(input.type, groups);
+            if (node.type) visit(node.type, groups);
             return;
         }
-        if (!ts.isBlock(node)) ts.forEachChild(node, child => visit(child, repeated));
+        if (!ts.isBlock(node)) ts.forEachChild(node, child => visit(child, groups));
     }
     visit(tree, top);
     for (const {start, end, value} of edits.sort((a,b) => b.start - a.start)) {
