@@ -7,7 +7,7 @@ import { Group } from "./overloads";
 import { head, arrayHead, arrayMember } from "./homes";
 import { base } from "./interfaces";
 import { fieldItem } from "./signatures";
-import { simple } from "./identity";
+import { simple } from "./packages/identity";
 import { locate, resolve } from "./find";
 
 export class Library {

@@ -1,5 +1,5 @@
 import { Assembly } from "./packages/assemblies";
-import { Signature } from "./metadata/signatures";
+import { Signature } from "./packages/signatures";
 import { Item } from "./links";
 import { Omission } from "./reasons";
 import { methodItem, optional, variadic, packed } from "./signatures";
@@ -17,7 +17,7 @@ export class Group {
     add(this: mut<Group>, item: owned<Item>): void {
         const old = this.keys.get(item.key);
         if (old !== null) {
-            const reason = "Overloads collapse to " + item.key + " from " + this.items[old].link.signature + " and " + item.link.signature;
+            const reason = `Overloads collapse to ${item.key} from ${this.items[old].link.signature} and ${item.link.signature}`;
             if (this.items[old].rank <= item.rank) { item.reason = reason; }
             if (this.items[old].rank >= item.rank) { this.items[old].reason = reason; }
             if (this.items[old].rank < item.rank) {

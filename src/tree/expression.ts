@@ -69,15 +69,15 @@ export class Negated {
 }
 
 export class View implements ImplicitlyCopyable {
-    readonly tag: uint32;
+    readonly armIndex: uint32;
     readonly source: uint32;
     readonly own: boolean;
     readonly type: Type;
     readonly concrete: uint32;
-    constructor(tag: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
+    constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
         this.type = type;
         this.concrete = concrete;
-        this.tag = tag;
+        this.armIndex = armIndex;
         this.source = source;
         this.own = own;
     }
@@ -156,14 +156,14 @@ export class Aggregate {
     extent: uint32 | null;
     indices: uint32[];
     readonly type: Type;
-    tag: uint32 | null;
+    armIndex: uint32 | null;
     items: Operand[];
     constructor(type: Type) {
         this.type = type;
         this.indices = [];
         this.fill = false;
         this.extent = null;
-        this.tag = null;
+        this.armIndex = null;
         this.items = [];
     }
 }
@@ -207,13 +207,13 @@ export class OptionalElement {
     readonly source: uint32;
     readonly index: uint32 | null;
     readonly type: Type;
-    readonly tag: uint32;
-    constructor(source: uint32, index: uint32 | null, type: Type, tag: uint32) {
+    readonly armIndex: uint32;
+    constructor(source: uint32, index: uint32 | null, type: Type, armIndex: uint32) {
         this.source = source;
         this.tags = [];
         this.index = index;
         this.type = type;
-        this.tag = tag;
+        this.armIndex = armIndex;
     }
 }
 

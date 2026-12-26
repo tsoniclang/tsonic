@@ -2,7 +2,7 @@ import { wayLeft } from "@core/bodies/edge";
 import type { Verified } from "@core/bodies/verified";
 import { Leave, ThrowExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { Jump, Label, Return, End, Passage, Resume, When } from "../../tree/statement.js";
+import { Goto, Label, giveResult, Return, End, Passage, Resume, When } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import { jump } from "./jump.js";
 
@@ -34,7 +34,7 @@ export class Finalizers {
             const slot = result.slot;
             if (slot !== null && routine.slots[slot].type.storage()) {
                 routine.returns.add(slot);
-                routine.statements.add(new Jump(new Label(slot, "give")));
+                routine.statements.add(new Goto(new Label(slot, giveResult)));
                 return;
             }
         }

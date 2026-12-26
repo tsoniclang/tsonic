@@ -1,10 +1,10 @@
-import { Nulls } from "./metadata/attributes";
-import { simple } from "./identity";
+import { Nulls } from "./packages/attributes";
+import { simple } from "./packages/identity";
 import { iteration } from "./iteration";
 import { valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
-import { Document } from "./document";
-import { Signature, Type, fieldType } from "./metadata/signatures";
+import { Document } from "./packages/document";
+import { Signature, Type, fieldType } from "./packages/signatures";
 import { Item, Fact, Link } from "./links";
 import { project, scalar, annotated } from "./forms";
 import { operation } from "./guarantees";

@@ -1,4 +1,4 @@
-import { Type } from "./metadata/signatures";
+import { Type } from "./packages/signatures";
 
 export function callback(type: Type): boolean {
     if (type.name === "System.Action" || type.name.startsWith("System.Action\u0060") ||
@@ -8,7 +8,7 @@ export function callback(type: Type): boolean {
     return false;
 }
 
-import { Nulls } from "./metadata/attributes";
+import { Nulls } from "./packages/attributes";
 import { annotated } from "./forms";
 import { Item, Fact } from "./links";
 

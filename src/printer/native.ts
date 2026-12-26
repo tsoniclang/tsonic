@@ -3,17 +3,17 @@ import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
     if (input.conversion === "Descriptor") return name;
-    const kind = input.scalar.keyword;
+    const keyword = input.scalar.keyword;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.type.block) return `${input.conversion}.Export(${name})`;
-    if (kind === "Managed" && input.tag === 0) return `((${input.spelling})${name}.Value!)`;
-    if (kind === "Foreign" && input.tag === 0) return `${name}.As<${input.native}>()`;
+    if (keyword === "Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
+    if (keyword === "Foreign" && input.armIndex === 0) return `${name}.As<${input.native}>()`;
     if (input.type.view) return `${name}.${input.conversion}()`;
-    if (input.tag === 0) return kind === "Text" ? `Text.Export(${name})` : input.conversion + name;
-    const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${kind}>()` : `${name}.Data.a${input.tag}`;
-    if (kind === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
-    if (kind === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
-    const present = kind === "Text" ? `Text.Export(${arm})` : `(${kind}?)${arm}`;
+    if (input.armIndex === 0) return keyword === "Text" ? `Text.Export(${name})` : input.conversion + name;
+    const arm = input.type.keyword === "UnionLoan" ? `${name}.As<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
+    if (keyword === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
+    if (keyword === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
+    const present = keyword === "Text" ? `Text.Export(${arm})` : `(${keyword}?)${arm}`;
     return `(${name}.Tag == 0 ? null : ${present})`;
 }
 
@@ -36,15 +36,15 @@ export function returned(output: Transport, call: string, fails: boolean): strin
         return `${output.conversion}.Import(${call}${count})`;
     }
     if (output.scalar.keyword === "Managed") {
-        if (output.tag === 0) return `Managed.Wrap(${call})`;
+        if (output.armIndex === 0) return `Managed.Wrap(${call})`;
         return `${output.type.keyword}.From(Managed.Optional(${call}))`;
     }
     if (output.scalar.keyword === "Foreign") {
-        if (output.tag === 0) return `Foreign.Create(${call})`;
+        if (output.armIndex === 0) return `Foreign.Create(${call})`;
         return `${output.type.keyword}.From(Foreign.Optional(${call}))`;
     }
     const text = output.scalar.keyword === "Text";
-    if (output.tag === 0) return text ? `Text.Import(${call})` : call;
+    if (output.armIndex === 0) return text ? `Text.Import(${call})` : call;
     return `${output.type.keyword}.From(${text ? `Text.ImportOptional(${call})` : call})`;
 }
 
@@ -70,8 +70,8 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         if (!transfer(input)) continue;
-        if (input.tag === 0) before.add(`a${i}.Detach();`);
-        else before.add(`if (a${i}.Tag != 0) a${i}.Data.a${input.tag}.Detach();`);
+        if (input.armIndex === 0) before.add(`a${i}.Detach();`);
+        else before.add(`if (a${i}.Tag != 0) a${i}.Data.a${input.armIndex}.Detach();`);
     }
 }
 
@@ -92,7 +92,7 @@ function instance(row: Adapter, inputs: string[]): string {
 function outType(value: Transport): string {
     const name = value.scalar.keyword;
     const spelled = name === "Text" ? "string" : name === "Managed" ? value.spelling : name;
-    return value.tag === 0 ? spelled : spelled + "?";
+    return value.armIndex === 0 ? spelled : spelled + "?";
 }
 
 function collect(row: Adapter, call: string, before: mut<string[]>): string {

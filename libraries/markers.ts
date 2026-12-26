@@ -1,7 +1,7 @@
-import { Document } from "./document";
+import { Document } from "./packages/document";
 import { Assembly } from "./packages/assemblies";
-import { Usage } from "./metadata/attributes";
-import { Signature, Type, fieldType } from "./metadata/signatures";
+import { Usage } from "./packages/attributes";
+import { Signature, Type, fieldType } from "./packages/signatures";
 import { base } from "./interfaces";
 import { scalar } from "./forms";
 import { Item, Link } from "./links";

@@ -1,5 +1,5 @@
-import { Document } from "./document";
-import { Signature } from "./metadata/signatures";
+import { Document } from "./packages/document";
+import { Signature } from "./packages/signatures";
 import { project } from "./forms";
 import { contracts } from "./interfaces";
 

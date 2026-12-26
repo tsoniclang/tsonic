@@ -30,7 +30,7 @@ class Arguments {
         const i = this.inputs.count;
         this.inputs.add(`${slot.native} a${i}`);
         const stable = waits && slot.mode !== "";
-        if (!stable && !slot.type.storage() && slot.tag === 0) {
+        if (!stable && !slot.type.storage() && slot.armIndex === 0) {
             this.args.add(`${slot.mode}a${i}`);
             return;
         }
@@ -44,7 +44,7 @@ class Arguments {
         const source = returned(slot, `a${i}`, false);
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
-        if (slot.tag !== 0 && slot.mode !== "") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
+        if (slot.armIndex !== 0 && slot.mode !== "") this.args.add(`UnionLoan.Of(${name}.Tag, in ${name}.Data)`);
         else if (slot.type.storage() && slot.mode === "") this.args.add(`${name}.Take()`);
         else this.args.add(`${slot.mode}${name}`);
     }

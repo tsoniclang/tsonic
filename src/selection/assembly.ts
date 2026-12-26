@@ -76,8 +76,8 @@ function field(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
     const type = layout.select(program, id);
     if (type === null || name === null) return null;
     const optional = !part.same(id);
-    const tag: uint32 = optional ? armTag(program, part) : 0;
-    let result = new Transport(optional && access.read() ? new Type("UnionLoan") : type, managedType(), tag, name.signature);
+    const armIndex: uint32 = optional ? armTag(program, part) : 0;
+    let result = new Transport(optional && access.read() ? new Type("UnionLoan") : type, managedType(), armIndex, name.signature);
     result.spelling = name.spelling;
     if (access.mutable()) result.mode = "ref ";
     if (access.read() && !optional) result.mode = "in ";

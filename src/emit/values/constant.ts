@@ -147,7 +147,7 @@ export function constantOperand(program: Program, id: ConstantId): Operand | nul
     if (tagged(program, row.type)) {
         const child = active(program, row.type, program.rows.pool.at(row.components, 0));
         if (child === null) return null;
-        aggregate.tag = armTag(program, child);
+        aggregate.armIndex = armTag(program, child);
     } else if (!ownStruct(program, row.type)) return null;
     for (let i: uint32 = 0; i < row.components.count; i += 1) {
         const item = constantOperand(program, program.rows.pool.at(row.components, i));

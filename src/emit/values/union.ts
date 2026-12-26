@@ -69,7 +69,7 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
     if (!tagged(program, operation.from)) {
         if (!tagged(program, operation.to)) return null;
         let aggregate = new Aggregate(name);
-        aggregate.tag = armTag(program, operation.from);
+        aggregate.armIndex = armTag(program, operation.from);
         if (storage(program, operation.from) && is<Reference>(source)) source.take = true;
         aggregate.items.add(move(source));
         let assign = new Assign(operation.result.position, move(aggregate));

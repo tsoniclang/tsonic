@@ -1,6 +1,6 @@
-import { Document } from "../document";
+import { Document } from "./document";
 import { Members } from "./members";
-import { qualified } from "../identity";
+import { qualified } from "./identity";
 
 // HasCustomAttribute tags for method, field, type, parameter, module and assembly.
 export class Attributes {

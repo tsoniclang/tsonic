@@ -69,10 +69,10 @@ function variant(lines: mut<string[]>, item: Struct): void {
     readUnion(lines, item);
     if (item.fields.count === 1) {
         const name = item.type.keyword;
-        const tag = item.tags[0];
+        const armIndex = item.tags[0];
         const field = typeName(item.fields[0]);
         lines.add(`    internal static ${name} From(${field}? value) => value.HasValue`);
-        lines.add(`        ? new ${name} { Tag = ${tag}U, Data = new Payload { a${tag} = value.Value } } : default;`);
+        lines.add(`        ? new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = value.Value } } : default;`);
     }
 }
 
@@ -84,8 +84,8 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     lines.add("    internal void End()");
     lines.add("    {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const tag = item.tags[i];
-        if (item.fields[i].storage()) lines.add(`        if (Tag == ${tag}U) Data.a${tag}.End();`);
+        const armIndex = item.tags[i];
+        if (item.fields[i].storage()) lines.add(`        if (Tag == ${armIndex}U) Data.a${armIndex}.End();`);
     }
     lines.add("        this = default;");
     lines.add("    }");
@@ -150,8 +150,8 @@ function variantCopy(lines: mut<string[]>, item: Struct): void {
     lines.add("    {");
     lines.add("        var value = this;");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const tag = item.tags[i];
-        if (item.fields[i].storage()) lines.add(`        if (Tag == ${tag}U) value.Data.a${tag} = Data.a${tag}.Copy();`);
+        const armIndex = item.tags[i];
+        if (item.fields[i].storage()) lines.add(`        if (Tag == ${armIndex}U) value.Data.a${armIndex} = Data.a${armIndex}.Copy();`);
     }
     lines.add("        return value;");
     lines.add("    }");
@@ -164,11 +164,11 @@ function readUnion(lines: mut<string[]>, item: Struct): void {
     lines.add("    {");
     lines.add("        0U => default,");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const tag = item.tags[i];
+        const armIndex = item.tags[i];
         const part = item.fields[i];
         const copy = part.storage() ? ".Copy()" : "";
         const source = `loan.As<${typeName(part)}>()${copy}`;
-        lines.add(`        ${tag}U => new ${name} { Tag = ${tag}U, Data = new Payload { a${tag} = ${source} } },`);
+        lines.add(`        ${armIndex}U => new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = ${source} } },`);
     }
     lines.add("        _ => throw new global::System.InvalidOperationException()");
     lines.add("    };");

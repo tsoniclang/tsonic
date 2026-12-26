@@ -42,16 +42,26 @@ export class End implements ImplicitlyCopyable {
     constructor() { this.handler = false; }
 }
 
+export class Jump implements ImplicitlyCopyable {
+    readonly suffix: string;
+    constructor(suffix: string) { this.suffix = suffix; }
+}
+
+export const loopTest = new Jump("test");
+export const loopStep = new Jump("step");
+export const loopDone = new Jump("done");
+export const giveResult = new Jump("give");
+
 export class Label implements ImplicitlyCopyable {
     readonly number: uint32;
-    readonly part: string;
-    constructor(number: uint32, part: string) {
+    readonly part: Jump;
+    constructor(number: uint32, part: Jump) {
         this.number = number;
         this.part = part;
     }
 }
 
-export class Jump implements ImplicitlyCopyable {
+export class Goto implements ImplicitlyCopyable {
     readonly target: Label;
     constructor(target: Label) { this.target = target; }
 }
@@ -116,7 +126,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Jump;
+export type Statement = Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | SavedCase | SetFlag | IfFlag | SelectCase | Cleanup | Rethrow | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     readonly handler: uint32 | null;

@@ -18,7 +18,7 @@ import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
-import { Return, Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Jump, Label, Line } from "../tree/statement.js";
+import { Return, Try, Catch, Guard, Finalize, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult, Line } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
@@ -68,13 +68,13 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refus
     if (is<Advance>(operation)) return advance(frame, id, operation, routine);
     if (is<Loop>(operation)) {
         const id = operation.mark.position;
-        routine.statements.add(new Label(id, "test"));
+        routine.statements.add(new Label(id, loopTest));
         const body = writeStatements(frame, operation.body, routine);
         if (body !== null) return body;
-        routine.statements.add(new Label(id, "step"));
+        routine.statements.add(new Label(id, loopStep));
         const step = writeStatements(frame, operation.step, routine);
-        routine.statements.add(new Jump(new Label(id, "test")));
-        routine.statements.add(new Label(id, "done"));
+        routine.statements.add(new Goto(new Label(id, loopTest)));
+        routine.statements.add(new Label(id, loopDone));
         return step;
     }
     if (is<Leave>(operation)) {
@@ -167,7 +167,7 @@ export function scope(frame: mut<Frame>, mark: ScopeId, block: Block, routine: m
     if (mark.same(rootScope()) && routine.returns.count !== 0) {
         routine.statements.add(new Unreachable());
         for (const slot of routine.returns) {
-            routine.statements.add(new Label(slot, "give"));
+            routine.statements.add(new Label(slot, giveResult));
             routine.statements.add(new Return(slot));
         }
     }

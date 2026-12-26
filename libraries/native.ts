@@ -1,4 +1,3 @@
-import { className } from "../src/layout/platform";
 import { Link } from "./links";
 import { Inputs } from "./packages/record";
 
@@ -8,7 +7,7 @@ export class Native {
 
     bind(this: mut<Native>, assembly: string, stem: string, path: string, member: string): Link {
         if (path.isEmpty) { throw new Error("CSHARP_LINK missing native source " + stem); }
-        const owner = className(stem);
+        const owner = stem.split("/").join("_");
         const key = assembly + "::" + owner;
         const previous = this.suppliers.get(key);
         if (previous !== null && previous !== path) {

@@ -1,6 +1,6 @@
-import { Bytes, Cursor } from "./metadata/bytes";
-import { Streams } from "./metadata/streams";
-import { Tables } from "./metadata/tables";
+import { Bytes, Cursor } from "./bytes";
+import { Streams } from "./streams";
+import { Tables } from "./tables";
 
 export class Document {
     readonly bytes: Bytes;

@@ -285,3 +285,10 @@ without assembly aliases. Test them separately and together once alias
 support lands. Element layouts requiring separate backing use the physical
 copy and release pair of part 10. Multi-provider fixtures can combine
 pointers with SIMD because their generated supplier names differ.
+
+## Linux x64 first round
+
+The JS bootstrap command built. All seven architecture checks pass after
+correcting jump destinations, union arm indices and the library import
+graph. Metadata readers live with package readers. The command supplies
+the escaped C# name when registering native files.

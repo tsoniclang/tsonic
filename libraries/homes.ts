@@ -1,7 +1,7 @@
 import { base, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Item, Link } from "./links";
-import { simple } from "./identity";
+import { simple } from "./packages/identity";
 
 export function head(source: Assembly, path: string): Item {
     let item = new Item(new Link(source.id, path, "", 0));

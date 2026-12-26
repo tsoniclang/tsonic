@@ -9,9 +9,9 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
     let result = new Struct(aggregateType(program, type));
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
-        const tag = armTag(program, arm);
-        if (tag === 0) continue;
-        result.tags.add(tag);
+        const armIndex = armTag(program, arm);
+        if (armIndex === 0) continue;
+        result.tags.add(armIndex);
         let field = armType(program, arm);
         field.erased = field.handle !== "" && layout.releasing.group(arm) !== null;
         result.fields.add(field);

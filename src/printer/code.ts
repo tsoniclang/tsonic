@@ -17,8 +17,8 @@ export function operand(value: Operand): string {
             }
             return parts.join("");
         }
-        const tag = value.tag;
-        if (tag !== null) return tagged(value.type, tag, operand(value.items[0]));
+        const armIndex = value.armIndex;
+        if (armIndex !== null) return tagged(value.type, armIndex, operand(value.items[0]));
         let items: string[] = [];
         for (let i: uint32 = 0; i < value.items.count; i += 1) items.add(`f${i} = ${operand(value.items[i])}`);
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
@@ -47,11 +47,11 @@ function reference(value: Reference): string {
             continue;
         }
         const index = member.index;
-        const tag = member.position;
-        if (member.name === "common" && tag !== null && index !== null) {
-            const arm = type === null ? `${name}.Data.a${tag}` : `${name}.As<${typeName(type)}>()`;
+        const armIndex = member.position;
+        if (member.name === "common" && armIndex !== null && index !== null) {
+            const arm = type === null ? `${name}.Data.a${armIndex}` : `${name}.As<${typeName(type)}>()`;
             const field = `${arm}.f${index}`;
-            selection = selection === "" ? field : `(${name}.Tag == ${tag}U ? ref ${field} : ref ${selection})`;
+            selection = selection === "" ? field : `(${name}.Tag == ${armIndex}U ? ref ${field} : ref ${selection})`;
             continue;
         }
         if (index !== null) {
@@ -75,10 +75,10 @@ function reference(value: Reference): string {
 export function expression(value: Expression): string {
     if (is<View>(value)) {
         const source = `v${value.source}`;
-        if (value.type.view) return `Binding.Range(${value.tag}U, ${source}.Start, ${source}.Count())`;
-        if (!value.own) return `Binding.Borrow(${value.tag}U, in ${source})`;
+        if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source}.Start, ${source}.Count())`;
+        if (!value.own) return `Binding.Borrow(${value.armIndex}U, in ${source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
-        return `Binding.Box<${typeName(value.type)}, S${value.concrete}>(${value.tag}U, ${argument})`;
+        return `Binding.Box<${typeName(value.type)}, S${value.concrete}>(${value.armIndex}U, ${argument})`;
     }
     if (is<Environment>(value)) return environment(value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(value.value)}, ${value.type.cross ? "true" : "false"})`;
@@ -90,7 +90,7 @@ export function expression(value: Expression): string {
         const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
         const name = index === null ? "Remove" : "TakeAt";
         const item = `${source}.${name}(${at})`;
-        const present = value.tags.count === 0 ? tagged(value.type, value.tag, item) : convert(item, value.type, value.tags, false);
+        const present = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
         return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
     }
     if (is<CollectionCall>(value)) {
@@ -103,7 +103,7 @@ export function expression(value: Expression): string {
     if (is<ArmTest>(value)) {
         if (value.tags.count === 0) return "false";
         let tests: string[] = [];
-        for (const tag of value.tags) tests.add(`${tag}U`);
+        for (const armIndex of value.tags) tests.add(`${armIndex}U`);
         return `(${operand(value.source)}.Tag is ${tests.join(" or ")})`;
     }
     if (is<Widening>(value)) return widening(value);
@@ -156,9 +156,9 @@ function rounded(type: Type, input: string): string {
     return `SmallFloat.${name}(${input})`;
 }
 
-function tagged(type: Type, tag: uint32, value: string): string {
-    if (tag === 0) return `default(${type.keyword})`;
-    return `new ${type.keyword} { Tag = ${tag}U, Data = new ${type.keyword}.Payload { a${tag} = ${value} } }`;
+function tagged(type: Type, armIndex: uint32, value: string): string {
+    if (armIndex === 0) return `default(${type.keyword})`;
+    return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload { a${armIndex} = ${value} } }`;
 }
 
 function widening(row: Widening): string {
@@ -168,10 +168,10 @@ function widening(row: Widening): string {
 function convert(source: string, type: Type | null, tags: uint32[], nullable: boolean): string {
     let arms: string[] = [];
     if (nullable && type !== null) arms.add(`null => default(${type.keyword})`);
-    for (const tag of tags) {
-        const item = tag === 0 ? "(byte)0" : `arm.Data.a${tag}`;
-        const value = type === null ? item : tagged(type, tag, item);
-        arms.add(`{ Tag: ${tag}U } arm => ${value}`);
+    for (const armIndex of tags) {
+        const item = armIndex === 0 ? "(byte)0" : `arm.Data.a${armIndex}`;
+        const value = type === null ? item : tagged(type, armIndex, item);
+        arms.add(`{ Tag: ${armIndex}U } arm => ${value}`);
     }
     arms.add("_ => throw new global::System.Diagnostics.UnreachableException()");
     return `(${source} switch { ${arms.join(", ")} })`;

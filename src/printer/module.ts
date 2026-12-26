@@ -131,11 +131,11 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
     }
     for (let i: uint32 = 0; i < row.targets.count; i += 1) {
         const method = row.targets[i];
-        let tag = method;
+        let armIndex = method;
         let prefix = row.environments.has(method) ? "target" : "";
         if (slot !== null) {
             const receiver: borrow<Receiver> = row.receivers[i];
-            tag = receiver.tag;
+            armIndex = receiver.armIndex;
             if (receiver.type.view) prefix = `${typeName(receiver.type)}.Restore(target.Start, target.Length)`;
             else prefix = receiver.mode === "" ? `target.Consume<${typeName(receiver.type)}>()` :
                 `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
@@ -143,7 +143,7 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
         if (prefix !== "" && args.count !== 0) prefix += ", ";
         const call = `F${method}(${prefix}${args.join(", ")});`;
         const action = output === "void" ? call + " return;" : "return " + call;
-        lines.add(single ? `        ${action}` : `            case ${tag}U: ${action}`);
+        lines.add(single ? `        ${action}` : `            case ${armIndex}U: ${action}`);
     }
     if (!single) {
         lines.add("            default: throw new global::System.InvalidOperationException();");

@@ -1,6 +1,6 @@
-import { Nulls } from "./metadata/attributes";
-import { Type } from "./metadata/signatures";
-import { simple } from "./identity";
+import { Nulls } from "./packages/attributes";
+import { Type } from "./packages/signatures";
+import { simple } from "./packages/identity";
 
 export function scalar(name: string): string {
     const native: string[] = ["Void","Boolean","Char","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64",

@@ -1,6 +1,6 @@
 import { Cursor } from "./bytes";
-import { Document } from "../document";
-import { qualified } from "../identity";
+import { Document } from "./document";
+import { qualified } from "./identity";
 
 export class Type {
     name: string;

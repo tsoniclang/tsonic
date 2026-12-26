@@ -1,5 +1,5 @@
-import { Document } from "../document";
-import { assembly } from "../identity";
+import { Document } from "./document";
+import { assembly } from "./identity";
 export function forwards(doc: Document): Map<string, string> {
     let result = new Map<string, string>();
     for (let row: uint32 = 1; row <= doc.count(39); row += 1) {

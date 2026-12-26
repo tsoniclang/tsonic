@@ -1,5 +1,5 @@
-import { Document } from "../document";
-import { qualified } from "../identity";
+import { Document } from "./document";
+import { qualified } from "./identity";
 
 export class Members {
     paths: string[];

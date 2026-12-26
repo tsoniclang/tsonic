@@ -297,17 +297,19 @@ this list against the checkout in both directions.
       bytes.ts
       callbacks.ts
       describe.ts
-      document.ts
       find.ts
       forms.ts
       guarantees.ts
       homes.ts
-      identity.ts
       interfaces.ts
       iteration.ts
       links.ts
       markers.ts
-      metadata/
+      native.ts
+      overloads.ts
+      packages/
+        document.ts
+        identity.ts
         attributes.ts
         bytes.ts
         forwards.ts
@@ -316,9 +318,6 @@ this list against the checkout in both directions.
         signatures.ts
         streams.ts
         tables.ts
-      native.ts
-      overloads.ts
-      packages/
         assemblies.ts
         assets.mjs
         assets.rules.json

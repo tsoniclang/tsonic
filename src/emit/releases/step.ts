@@ -29,13 +29,13 @@ export class Steps {
 
 // The branch for a tagged arm does not materialize any inactive field.
 function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
-    const tag = armTag(steps.program, type);
+    const armIndex = armTag(steps.program, type);
     let active = new ArmTest(location(place));
-    active.tags.add(tag);
+    active.tags.add(armIndex);
     routine.statements.add(new If(move(active)));
     let child = location(place);
     child.fields.add(new Member("Data", null));
-    child.fields.add(new Member("a", tag));
+    child.fields.add(new Member("a", armIndex));
     stepRelease(steps, type, child, routine, group);
     routine.statements.add(new End());
 }

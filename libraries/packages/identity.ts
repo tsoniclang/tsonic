@@ -1,4 +1,4 @@
-import { publicToken } from "./packages/assets";
+import { publicToken } from "./assets";
 import { Document } from "./document";
 
 export function hex(value: uint32): string {

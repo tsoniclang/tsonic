@@ -1,8 +1,8 @@
-import { Document } from "../document";
-import { Members } from "../metadata/members";
-import { Attributes } from "../metadata/attributes";
-import { forwards } from "../metadata/forwards";
-import { assembly } from "../identity";
+import { Document } from "./document";
+import { Members } from "./members";
+import { Attributes } from "./attributes";
+import { forwards } from "./forwards";
+import { assembly } from "./identity";
 import { content } from "./digest";
 import { image } from "./assets";
 

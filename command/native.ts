@@ -78,7 +78,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
         let owner = "";
         try {
-            const bound = providers.sources.bind("global", stem, path, row.name);
+            const bound = providers.sources.bind("global", className(stem), path, row.name);
             owner = bound.owner;
         } catch (error) {
             output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);

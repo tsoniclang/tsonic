@@ -1,10 +1,10 @@
 import type { Type } from "../tree/type.js";
 import { Binary, Cast, type Operand, type Expression, type Reference } from "../tree/expression.js";
 import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, SavedCase, SetFlag, IfFlag, SelectCase, Cleanup, Rethrow, ReleaseValue } from "../tree/statement.js";
-import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Jump, Label, Line, Return, type Statement } from "../tree/statement.js";
+import { Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
-function label(value: Label): string { return `L${value.number}_${value.part}`; }
+function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
 function release(value: ReleaseValue): string {
     const place = operand(value.place);
@@ -111,7 +111,7 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<If>(value)) return `if (${expression(value.test)}) {`;
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
-    if (is<Jump>(value)) return `goto ${label(value.target)};`;
+    if (is<Goto>(value)) return `goto ${label(value.target)};`;
     return label(value) + ": ;";
 }
 

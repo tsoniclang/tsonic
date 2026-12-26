@@ -1,5 +1,5 @@
-import { Document } from "./document";
-import { named } from "./metadata/signatures";
+import { Document } from "./packages/document";
+import { named } from "./packages/signatures";
 
 export function base(doc: Document, type: uint32): string {
     return named(doc, doc.get(2, type, 3));

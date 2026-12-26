@@ -5,11 +5,11 @@ import type { Routine, Variable } from "./routine.js";
 import type { Type } from "./type.js";
 
 export class Receiver {
-    readonly tag: uint32;
+    readonly armIndex: uint32;
     readonly type: Type;
     readonly mode: string;
-    constructor(tag: uint32, type: Type, mode: string) {
-        this.tag = tag;
+    constructor(armIndex: uint32, type: Type, mode: string) {
+        this.armIndex = armIndex;
         this.type = type;
         this.mode = mode;
     }

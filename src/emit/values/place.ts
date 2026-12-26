@@ -29,12 +29,12 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
             continue;
         }
         if (is<ArmStep>(step)) {
-            const tag = armTag(program, step.type);
-            if (tag === 0) return null;
+            const armIndex = armTag(program, step.type);
+            if (armIndex === 0) return null;
             if (lent) value.fields.add(projection(armType(program, step.type)));
             else {
                 value.fields.add(new Member("Data", null));
-                value.fields.add(new Member("a", tag));
+                value.fields.add(new Member("a", armIndex));
             }
             lent = false;
             type = step.type;
