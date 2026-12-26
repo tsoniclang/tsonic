@@ -68,6 +68,11 @@
       "rule": "only one direct array, list or slice access may acknowledge its range",
       "cases": [
         {
+          "name": "acknowledgement-is-not-a-proof-for-the-next-access",
+          "source": "function compare(values:int32[],i:uint32):boolean{return unsafe(()=>values[i])===values[i];}export function main(): void {}",
+          "accepted": true
+        },
+        {
           "name": "acknowledged-slice-write",
           "source": "function set(a:mut<Slice<int32>>,i:uint32):void{unsafe(()=>(a[i]=3));unsafe(()=>a[i]+=2);}export function main(): void {}",
           "accepted": true
