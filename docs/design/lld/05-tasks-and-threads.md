@@ -337,6 +337,10 @@ For a one-shot host activity use `program_activity(handler) -> Timer`
 with `FnMut() -> Result<(), Failure> + 'static`. The next timer turn
 runs it once. Success keeps its captures without a deadline until
 cancellation or shutdown. Failure retires it. Refresh has no effect.
+Use `program_turn(handler) -> Timer` with the same signature for a dormant
+one-shot callback. The first refresh schedules it. Further refreshes do
+nothing. Remove it before invocation or immediately on cancellation.
+Timer equality compares the loop identity and registration number.
 Dropping the handle leaves the registration alive. Cancellation wins
 over refresh, and a refresh inside a call overrides its next delay.
 A zero delay schedules the next available timer turn. Immediates and

@@ -1,4 +1,4 @@
-use crate::{Failure, turns::Loop};
+use crate::{Failure, times::Schedule, turns::Loop};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::Pin;
@@ -19,7 +19,7 @@ pub fn timer(
     handler: impl FnMut() -> Result<Option<Duration>, Failure> + 'static,
 ) -> Result<Timer, Failure> {
     let turns = Loop::current("timer")?;
-    Ok(turns.times.add(delay, Box::new(handler), false))
+    Ok(turns.times.add(Schedule::After(delay), Box::new(handler)))
 }
 
 // Generated entries establish this precondition before entering a link
@@ -35,7 +35,13 @@ pub fn program_timer(
 /// or loop shutdown. Refresh has no effect on this one-shot registration.
 pub fn program_activity(mut handler: impl FnMut() -> Result<(), Failure> + 'static) -> Timer {
     let turns = Loop::current("activity").expect("generated activity requires an active loop");
-    turns.times.add(Duration::ZERO, Box::new(move || handler().map(|()| None)), true)
+    turns.times.add(Schedule::Activity, Box::new(move || handler().map(|()| None)))
+}
+
+/// Register without a deadline. The first refresh arms a single callback.
+pub fn program_turn(mut handler: impl FnMut() -> Result<(), Failure> + 'static) -> Timer {
+    let turns = Loop::current("turn").expect("generated turn requires an active loop");
+    turns.times.add(Schedule::Turn, Box::new(move || handler().map(|()| None)))
 }
 
 pub fn at_end(action: impl FnOnce() -> Result<(), Failure> + 'static) -> Result<(), Failure> {
