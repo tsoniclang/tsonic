@@ -8,6 +8,13 @@ It returns one project or one [refusal](07-command.md). No file access here.
 Project files are relative names and text, plus requests for the command to
 supply required runtime files. Identical input gives identical output.
 
+Each generated C# source enables nullable annotations and disables nullable
+flow warnings locally. Keep annotations on exported signatures so C#
+callers see optional references. Tsonic verifies absence before emission.
+Reanalyzing generated decision graphs in the SDK 11.0.100 nullable walker
+can crash the compiler. Keep caller, provider and runtime files under their
+own nullable settings. Never change project-wide warnings for this.
+
 1. Select `program.main` for an application or the requested
    `program.rows.entries` for a library. Validate externally visible types
    against [part 6](06-libraries.md). A source library has no emission.

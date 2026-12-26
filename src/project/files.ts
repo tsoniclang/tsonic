@@ -7,6 +7,6 @@ export class CSharpFile implements ImplicitlyCopyable {
 
     constructor(path: string, text: string) {
         this.path = path;
-        this.text = text;
+        this.text = "#nullable enable annotations\n#nullable disable warnings\n" + text;
     }
 }

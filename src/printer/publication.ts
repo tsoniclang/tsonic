@@ -98,7 +98,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean): void {
 }
 
 export function library(namespaceName: string, rows: Publication[], hosted: boolean): string {
-    let lines: string[] = ["#nullable enable", "using global::Tsonic.Generated;", `namespace ${namespaceName};`];
+    let lines: string[] = ["using global::Tsonic.Generated;", `namespace ${namespaceName};`];
     if (hosted) {
         lines.add("public static class Host {");
         lines.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);

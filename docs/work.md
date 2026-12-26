@@ -514,3 +514,19 @@ finally. Release ran the same program on a 1 MiB thread. The additional
 768 KiB probe overflowed with default tiering and passed with tiering
 disabled. Eight focused SDK regressions passed, including a close that
 fails, a pending result through cleanup, and early async failure.
+
+The fresh comparison on 083f63492 reran 1,043 changed outputs and
+controls. Four sequence cases exposed failure cleanup on successful
+exhaustion or close. Both paths are corrected. All four passed on the
+next applicable run. The combined runtime changes for numbers, lists,
+text, search and maps ran in 1,932 affected SDK cases. The final 306-case
+comparison passed 305 including the close corrections. The remaining
+case, concurrency/async/background:save-report, reads notes after two
+unrelated waits. Part 09 leaves that ordering open. A shared correction
+is pending. Keep this separate from the earlier aggregate of 3,970.
+
+The three observer clients passed with the dispatcher installed for a
+synchronous entry. The latest 12 affected fetch, Intl and WebSocket
+clients passed. The handbook probes s726, s753 and s754 passed on the
+coordinator's build35 run. The SDK nullable walker crashed during a
+separate compiler build. Scope nullable directives to emitted files.
