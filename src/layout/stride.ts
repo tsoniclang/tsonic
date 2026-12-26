@@ -6,7 +6,7 @@ import { kindArray, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kin
     kindInt32, kindUInt32, kindFloat32, kindInt64, kindUInt64, kindFloat64, kindString, kindError, kindList,
     kindSlice, kindCallable, kindInterface, kindMap, kindSet, kindUnion, kindAbsence, kindNever } from "@types/domains/domains";
 import { fieldAt, inlineCount, ownStruct } from "./class.js";
-import { separate } from "./size.js";
+import { type Shapes, separate } from "./size.js";
 
 class Stride implements ImplicitlyCopyable {
     bytes: uint32;
@@ -43,7 +43,8 @@ function extent(item: Stride, count: uint32): Stride {
     return new Stride(rounded(rounded(size, 4) + 4, outer), outer, true);
 }
 
-function shape(program: Program, id: TypeId): Stride {
+function shape(shapes: Shapes, id: TypeId): Stride {
+    const program: borrow<Program> = shapes.program;
     const width = scalar(program, id);
     if (width !== 0) return new Stride(width, width, false);
     const k = program.types.kind(id);
@@ -54,22 +55,22 @@ function shape(program: Program, id: TypeId): Stride {
     if (k.same(kindArray)) {
         const count = program.types.size(program.types.extent(id));
         if (count !== null && count === 0) return new Stride(1, 1, false);
-        if (count !== null) return extent(shape(program, program.types.argument(id, 0)), count);
+        if (count !== null) return extent(shape(shapes, program.types.argument(id, 0)), count);
         return new Stride(16, 8, true);
     }
     const count = inlineCount(program, id);
     if (count !== null) {
-        const item = shape(program, program.types.argument(id, 0));
+        const item = shape(shapes, program.types.argument(id, 0));
         if (count > 4096 / item.bytes) return new Stride(8, 8, true);
         return extent(item, count);
     }
-    if (k.same(kindUnion)) return variant(program, id);
-    if (!ownStruct(program, id) || program.rows.shared(id) || separate(program, id)) return new Stride(8, 8, true);
+    if (k.same(kindUnion)) return variant(shapes, id);
+    if (!ownStruct(program, id) || program.rows.shared(id) || separate(shapes, id)) return new Stride(8, 8, true);
     const fields = program.rows.fieldsOf(id);
     let item = new Stride(0, 1, program.rows.cleanup(id) !== null);
     if (fields !== null) for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field: borrow<Field> = fieldAt(program, id, i);
-        const part = field.content.owned() ? shape(program, field.type) : borrowed(program, field.type);
+        const part = field.content.owned() ? shape(shapes, field.type) : borrowed(program, field.type);
         item.bytes = rounded(item.bytes, part.align) + part.bytes;
         if (item.bytes > 4096) return new Stride(4097, 8, true);
         if (part.align > item.align) item.align = part.align;
@@ -87,10 +88,11 @@ function borrowed(program: Program, type: TypeId): Stride {
     return new Stride(8, 8, false);
 }
 
-function variant(program: Program, id: TypeId): Stride {
+function variant(shapes: Shapes, id: TypeId): Stride {
+    const program: borrow<Program> = shapes.program;
     let payload = new Stride(1, 1, program.rows.cleanup(id) !== null);
     for (let i: uint32 = 0; i < program.types.memberCount(id); i += 1) {
-        const part = shape(program, program.types.member(id, i));
+        const part = shape(shapes, program.types.member(id, i));
         if (part.bytes > payload.bytes) payload.bytes = part.bytes;
         if (part.align > payload.align) payload.align = part.align;
         if (part.release) payload.release = true;
@@ -99,10 +101,10 @@ function variant(program: Program, id: TypeId): Stride {
     return new Stride(rounded(align + payload.bytes, align), align, payload.release);
 }
 
-export function fits(program: Program, element: TypeId, count: uint32): boolean {
-    return count === 0 || count <= 4096 / shape(program, element).bytes;
+export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
+    return count === 0 || count <= 4096 / shape(shapes, element).bytes;
 }
 
-export function tracked(program: Program, element: TypeId): boolean {
-    return shape(program, element).release;
+export function tracked(shapes: Shapes, element: TypeId): boolean {
+    return shape(shapes, element).release;
 }

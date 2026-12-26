@@ -52,7 +52,7 @@ export function plainAdapter(program: Program, layout: mut<Layout>, row: Externa
         result = new Transport(address, result.scalar, 0, result.native);
         result.conversion = "TextLoan";
     }
-    if (generic && !construct) arrayArguments(program, row, element, args);
+    if (generic && !construct) arrayArguments(layout.shapes, row, element, args);
     const target = width !== null ? result.type.keyword : result.native;
     const name = construct ? "new " + target : args.method(method ? className(row.name) : link.name);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail);

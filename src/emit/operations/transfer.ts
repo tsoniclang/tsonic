@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { tagged } from "../../layout/union.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
@@ -18,17 +19,18 @@ import { placeValue } from "../values/place.js";
 import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
-export function transfer(program: Program, rows: BodyRows, row: Operation): Assign | null {
-    if (is<Join>(row)) return joinText(program, rows, row);
-    if (is<Test>(row)) return test(program, rows, row);
-    if (is<Widen>(row)) return widenValue(program, rows, row);
-    if (is<Begin>(row)) return begin(program, row);
+export function transfer(shapes: Shapes, rows: BodyRows, row: Operation): Assign | null {
+    const program: borrow<Program> = shapes.program;
+    if (is<Join>(row)) return joinText(shapes, rows, row);
+    if (is<Test>(row)) return test(shapes, rows, row);
+    if (is<Widen>(row)) return widenValue(shapes, rows, row);
+    if (is<Begin>(row)) return begin(shapes, row);
     if (is<Write>(row)) {
-        const target = placeValue(program, rows, row.place);
+        const target = placeValue(shapes, rows, row.place);
         const slot = wholeSlot(rows, row.place);
         if (target === null) return null;
         const stable = target.address || target.descriptor || (slot !== null && rows.slots.at(slot).content.read());
-        let value = argumentValue(program, row.value, stable);
+        let value = argumentValue(shapes, row.value, stable);
         if (value === null) return null;
         if (target.descriptor) {
             if (!is<Reference>(value)) return null;
@@ -37,7 +39,7 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         }
         const bind = slot !== null && !rows.slots.at(slot).content.owned() && !carried(program, rows.slots.at(slot).type, rows.slots.at(slot).content.read());
         const place = rows.places.at(row.place);
-        const install = !bind && !target.address && !target.borrowed && (slot === null || rows.slots.at(slot).content.owned()) && storage(program, place.type);
+        const install = !bind && !target.address && !target.borrowed && (slot === null || rows.slots.at(slot).content.owned()) && storage(shapes, place.type);
         if ((target.address || bind) && !is<Reference>(value)) return null;
         if (install && is<Reference>(value)) value.take = true;
         let assign = new Assign(move(target), move(value));
@@ -46,7 +48,7 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         return move(assign);
     }
     if (is<Copy>(row) || is<Move>(row) || is<Borrow>(row)) {
-        let value = operand(program, rows, row.place);
+        let value = operand(shapes, rows, row.place);
         if (value === null) return null;
         const result = rows.slots.at(row.result);
         if (loan(program, result.type, result.content.read())) {
@@ -55,9 +57,9 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
             return new Assign(row.result.position, move(value));
         }
         const bind = !result.content.owned() && !carried(program, result.type, result.content.read());
-        const install = result.content.owned() && storage(program, result.type);
+        const install = result.content.owned() && storage(shapes, result.type);
         if (bind && !is<Reference>(value)) return null;
-        if (is<Copy>(row) && !tagged(program, result.type) && (program.rows.shared(result.type) || movableOnly(program, result.type))) return null;
+        if (is<Copy>(row) && !tagged(program, result.type) && (program.rows.shared(result.type) || movableOnly(shapes, result.type))) return null;
         if (install && is<Reference>(value)) {
             if (is<Copy>(row) && (program.types.kind(result.type).same(kindCallable) || program.types.kind(result.type).same(kindInterface))) return null;
             if (value.constant && is<Move>(row)) return null;
@@ -73,5 +75,5 @@ export function transfer(program: Program, rows: BodyRows, row: Operation): Assi
         assign.install = install;
         return move(assign);
     }
-    return compute(program, rows, row);
+    return compute(shapes, rows, row);
 }

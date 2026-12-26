@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Program } from "@program/rows/program";
@@ -26,14 +27,15 @@ function method(program: Program, target: BuiltInTarget): string | null {
     return part.keyword === "BFloat" ? "AsBrain" : `AsNumber<${part.keyword}>`;
 }
 
-export function unknownCall(program: Program, rows: BodyRows, call: Call, target: BuiltInTarget, routine: Routine): Assign | null {
+export function unknownCall(shapes: Shapes, rows: BodyRows, call: Call, target: BuiltInTarget, routine: Routine): Assign | null {
+    const program: borrow<Program> = shapes.program;
     const slot = call.result;
     const name = method(program, target);
     if (slot === null || name === null) return null;
     let expression = new TextCall(name);
     expression.owner = "Managed";
     if (name !== "Absent") {
-        let input = whole(program, rows.taken.at(rows.pool.at(call.inputs, 0)));
+        let input = whole(shapes, rows.taken.at(rows.pool.at(call.inputs, 0)));
         if (input === null) return null;
         if (is<Reference>(input) && (name === "WrapText" || name === "WrapHandle")) input.take = true;
         expression.arguments.add(move(input));

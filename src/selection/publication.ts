@@ -1,3 +1,4 @@
+import type { Shapes } from "../layout/size.js";
 import type { Field } from "@core/storage/layout";
 import type { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
@@ -21,7 +22,8 @@ export function encoded(name: string): string {
     return parts.join("");
 }
 
-function simple(program: Program, id: TypeId): Transport | null {
+function simple(shapes: Shapes, id: TypeId): Transport | null {
+    const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(id);
     if (kind.same(kindIndex)) {
         const type = new Type("uint");
@@ -50,7 +52,7 @@ function simple(program: Program, id: TypeId): Transport | null {
         else if (absence(program, second)) arm = first;
     }
     if (array && program.types.kind(arm).same(kindNever)) {
-        const block = sequenceType(program, id);
+        const block = sequenceType(shapes, id);
         if (block === null) return null;
         let empty = new Transport(block, new Type("byte"), 0, "byte[]");
         empty.conversion = "Arrays";
@@ -61,7 +63,7 @@ function simple(program: Program, id: TypeId): Transport | null {
     if (scalar === null) return null;
     const name = scalar.keyword === "Text" ? "string" : scalar.keyword;
     if (array) {
-        const block = sequenceType(program, id);
+        const block = sequenceType(shapes, id);
         if (block === null) return null;
         let value = new Transport(block, scalar, 0, name + "[]");
         value.conversion = name === "string" ? "TextArrays" : "Arrays";
@@ -71,11 +73,12 @@ function simple(program: Program, id: TypeId): Transport | null {
         }
         return value;
     }
-    if (!arm.same(id)) return new Transport(aggregateType(program, id), scalar, armTag(program, arm), name + "?");
+    if (!arm.same(id)) return new Transport(aggregateType(shapes, id), scalar, armTag(program, arm), name + "?");
     return new Transport(scalar, scalar, 0, name);
 }
 
-function publication(program: Program, entry: Entry): Publication | Refusal {
+function publication(shapes: Shapes, entry: Entry): Publication | Refusal {
+    const program: borrow<Program> = shapes.program;
     const instance = program.rows.instances.at(entry.instance);
     const at = siteOf(program, instance.origin);
     const sig = instance.signature;
@@ -86,7 +89,7 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     }
     const waits = program.types.kind(sig.result).same(kindTask);
     let forms = new Forms();
-    const result = forms.select(program, waits ? program.types.argument(sig.result, 0) : sig.result);
+    const result = forms.select(shapes, waits ? program.types.argument(sig.result, 0) : sig.result);
     if (result === null) return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} result has no public value representation.`, at);
     let row = new Publication(module, entry.name, owner, entry.instance.position, result);
     if (!identifier(entry.name) || entry.name === owner || entry.name.startsWith("Encoded_")) {
@@ -96,7 +99,7 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.rows.inputs.at(program.rows.pool.at(sig.inputs, i));
-        let field = forms.select(program, input.type);
+        let field = forms.select(shapes, input.type);
         if (field === null || field.native === "void") {
             return new Refusal("CSHARP_EXPORT", `${module} ${entry.name} input ${i} has no public value representation.`, at);
         }
@@ -111,10 +114,10 @@ function publication(program: Program, entry: Entry): Publication | Refusal {
     return move(row);
 }
 
-export function publications(program: Program, entries: List<Entry>): Publication[] | Refusal {
+export function publications(shapes: Shapes, entries: List<Entry>): Publication[] | Refusal {
     let rows: Publication[] = [];
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-        const row = publication(program, rowAt(entries, i));
+        const row = publication(shapes, rowAt(entries, i));
         if (is<Refusal>(row)) return row;
         rows.add(move(row));
     }
@@ -131,8 +134,9 @@ class Forms {
         this.active = new Set<uint32>();
     }
 
-    select(this: mut<Forms>, program: Program, id: TypeId): Transport | null {
-        const scalar = simple(program, id);
+    select(this: mut<Forms>, shapes: Shapes, id: TypeId): Transport | null {
+        const program: borrow<Program> = shapes.program;
+        const scalar = simple(shapes, id);
         if (scalar !== null) return scalar;
         const name = `Projection${id.position}`;
         for (const row of this.rows) if (row.slot.conversion === name) return row.slot;
@@ -140,12 +144,12 @@ class Forms {
         const kind = program.types.kind(id);
         const array = kind.same(kindArray) || kind.same(kindList);
         if (!array && !tagged(program, id) && !ownStruct(program, id)) return null;
-        const type = array ? sequenceType(program, id) : aggregateType(program, id);
+        const type = array ? sequenceType(shapes, id) : aggregateType(shapes, id);
         if (type === null || type.indirect || type.separate) return null;
         let slot = new Transport(type, type, 0, `Record${id.position}`);
         slot.conversion = name;
         if (array) {
-            const child = this.select(program, program.types.argument(id, 0));
+            const child = this.select(shapes, program.types.argument(id, 0));
             if (child === null || child.native === "void") return null;
             slot.native = child.native + "[]";
             if (kind.same(kindArray)) {
@@ -157,13 +161,14 @@ class Forms {
             this.rows.add(move(shape));
         } else if (type.union) {
             slot.native = "object?";
-            if (!this.variant(program, id, slot)) return null;
-        } else if (!this.record(program, id, slot)) return null;
+            if (!this.variant(shapes, id, slot)) return null;
+        } else if (!this.record(shapes, id, slot)) return null;
         this.active.remove(id.position);
         return slot;
     }
 
-    private variant(this: mut<Forms>, program: Program, id: TypeId, slot: Transport): boolean {
+    private variant(this: mut<Forms>, shapes: Shapes, id: TypeId, slot: Transport): boolean {
+        const program: borrow<Program> = shapes.program;
         let shape = new Projection(slot);
         let names = new Set<string>();
         for (let i: uint32 = 0; i < program.types.memberCount(id); i += 1) {
@@ -172,7 +177,7 @@ class Forms {
                 shape.absent = true;
                 continue;
             }
-            const field = this.select(program, arm);
+            const field = this.select(shapes, arm);
             if (field === null || field.native === "void" || field.native.endsWith("?") || !names.add(field.native)) return false;
             shape.tags.add(armTag(program, arm));
             shape.fields.add(field);
@@ -181,7 +186,8 @@ class Forms {
         return true;
     }
 
-    private record(this: mut<Forms>, program: Program, id: TypeId, slot: Transport): boolean {
+    private record(this: mut<Forms>, shapes: Shapes, id: TypeId, slot: Transport): boolean {
+        const program: borrow<Program> = shapes.program;
         const cleanup: borrow<Cleanup | null> = program.rows.cleanup(id);
         if (cleanup !== null && cleanup.hook !== null) return false;
         let shape = new Projection(slot);
@@ -189,7 +195,7 @@ class Forms {
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: borrow<Field> = fieldAt(program, id, i);
             if (!field.content.owned() || !identifier(field.name) || field.name === slot.native) return false;
-            const child = this.select(program, field.type);
+            const child = this.select(shapes, field.type);
             if (child === null || child.native === "void") return false;
             shape.names.add(field.name);
             shape.fields.add(child);

@@ -1,4 +1,4 @@
-import { separate } from "../../layout/size.js";
+import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
@@ -19,10 +19,12 @@ function location(source: Reference): Reference {
 }
 
 export class Steps {
-    readonly program: borrow<Program, program>;
+    readonly shapes: borrow<Shapes, shapes>;
+    readonly program: borrow<Program, shapes>;
     readonly releasing: borrow<Releasing, releasing>;
-    constructor(program: Program, releasing: Releasing) {
-        this.program = program;
+    constructor(shapes: Shapes, releasing: Releasing) {
+        this.shapes = shapes;
+        this.program = shapes.program;
         this.releasing = releasing;
     }
 }
@@ -61,14 +63,14 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
-    if (wide(program, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
+    if (wide(steps.shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
         let end = new ReleaseValue(location(place), null, true);
         end.collect = routine.collecting && releasing.throws(type);
         routine.statements.add(move(end));
         return;
     }
     const cleanup: borrow<Cleanup | null> = program.rows.cleanup(type);
-    const free = storage(program, type);
+    const free = storage(steps.shapes, type);
     if (cleanup !== null) {
         const hook = cleanup.hook;
         if (hook !== null) {
@@ -87,7 +89,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             else throw new Error("Missing cleanup layout");
         }
     }
-    if (cleanup !== null || group !== null || !separate(program, type)) physicalParts(steps, type, place, routine);
+    if (cleanup !== null || group !== null || !separate(steps.shapes, type)) physicalParts(steps, type, place, routine);
     if (free) routine.statements.add(new ReleaseValue(location(place), null, true));
 }
 

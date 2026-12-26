@@ -1,7 +1,7 @@
 import { wayLeft } from "@core/bodies/edge";
 import type { Verified } from "@core/bodies/verified";
 import { Leave, ThrowExit } from "@core/operations/control";
-import type { OperationId } from "@core/operations/operation";
+import type { OperationId, Operation } from "@core/operations/operation";
 import { Goto, Label, giveResult, Return, End, Passage, Resume, When } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import { jump } from "./jump.js";
@@ -47,7 +47,7 @@ export class Finalizers {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const edge = code.facts.continuations.at(code.facts.pool.at(run, i)).edge;
             if (!edge.way.same(wayLeft)) continue;
-            const row = code.body.rows.operations.at(edge.operation).operation;
+            const row: borrow<Operation> = code.body.rows.operations.at(edge.operation).operation;
             if (!is<Leave>(row) || is<ThrowExit>(row.exit)) continue;
             routine.statements.add(new When(new Passage(guard.position, edge.operation.position)));
             this.leave(code, edge.operation, row, routine);

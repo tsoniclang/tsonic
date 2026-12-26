@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import { domainBFloat16, domainFloat16 } from "@names/declarations/standard";
 import { signedInteger } from "@types/domains/numbers";
 import type { BodyRows } from "@core/bodies/body";
@@ -53,9 +54,10 @@ function ordinaryDivision(row: Arithmetic, divisor: Operand): boolean {
     return divisor.low !== 4294967295 || (name === "long" && divisor.high !== 4294967295);
 }
 
-export function binaryNumber(program: Program, rows: BodyRows, row: Arithmetic): Assign | null {
-    const left = operand(program, rows, row.left);
-    const right = operand(program, rows, row.right);
+export function binaryNumber(shapes: Shapes, rows: BodyRows, row: Arithmetic): Assign | null {
+    const program: borrow<Program> = shapes.program;
+    const left = operand(shapes, rows, row.left);
+    const right = operand(shapes, rows, row.right);
     const type = plainType(program.types.kind(rows.slots.at(row.result).type));
     if (left === null || right === null || type === null) return null;
     const direct = ordinaryDivision(row, right);
@@ -70,8 +72,9 @@ export function binaryNumber(program: Program, rows: BodyRows, row: Arithmetic):
     return new Assign(row.result.position, new NumericCall(method, type, move(left), move(right)));
 }
 
-export function unaryNumber(program: Program, rows: BodyRows, row: Unary): Assign | null {
-    const value = operand(program, rows, row.operand);
+export function unaryNumber(shapes: Shapes, rows: BodyRows, row: Unary): Assign | null {
+    const program: borrow<Program> = shapes.program;
+    const value = operand(shapes, rows, row.operand);
     const type = plainType(program.types.kind(rows.slots.at(row.result).type));
     if (type === null || value === null) return null;
     const op = row.operator;
@@ -80,8 +83,9 @@ export function unaryNumber(program: Program, rows: BodyRows, row: Unary): Assig
     return new Assign(row.result.position, new Cast(type, symbol, move(value), row.policy.same(modeChecked), false));
 }
 
-export function conversion(program: Program, rows: BodyRows, row: Convert): Assign | null {
-    const value = operand(program, rows, row.operand);
+export function conversion(shapes: Shapes, rows: BodyRows, row: Convert): Assign | null {
+    const program: borrow<Program> = shapes.program;
+    const value = operand(shapes, rows, row.operand);
     const type = plainType(program.types.kind(rows.slots.at(row.result).type));
     if (type === null || value === null) return null;
     const truncate = row.rule.same(convertTruncateOrFault);

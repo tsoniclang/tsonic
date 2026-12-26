@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Call } from "@core/operations/call";
@@ -60,12 +61,13 @@ function createCall(program: Program, rows: BodyRows, row: Call, built: BuiltIn)
     return move(call);
 }
 
-export function patternCall(program: Program, rows: BodyRows, row: Call, built: BuiltIn): Assign | null {
+export function patternCall(shapes: Shapes, rows: BodyRows, row: Call, built: BuiltIn): Assign | null {
+    const program: borrow<Program> = shapes.program;
     let call = createCall(program, rows, row, built);
     const slot = row.result;
     if (call === null || slot === null) return null;
     for (let i: uint32 = is<MemberCall>(call) ? 1 : 0; i < row.inputs.count; i += 1) {
-        const value = whole(program, rows.taken.at(rows.pool.at(row.inputs, i)));
+        const value = whole(shapes, rows.taken.at(rows.pool.at(row.inputs, i)));
         if (value === null) return null;
         if (is<MemberCall>(call)) call.arguments.add(move(value));
         else call.arguments.add(move(value));
@@ -77,6 +79,6 @@ export function patternCall(program: Program, rows: BodyRows, row: Call, built: 
         else call.optional = optional;
     }
     let assign = new Assign(slot.position, move(call));
-    assign.install = storage(program, result);
+    assign.install = storage(shapes, result);
     return move(assign);
 }

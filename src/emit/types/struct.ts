@@ -16,8 +16,8 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             declarations.add(variant(program, layout, id));
             continue;
         }
-        let payload = program.rows.shared(id) ? new Type(`T${id.position}`) : aggregateType(program, id);
-        if (program.rows.shared(id) && largePayload(program, id)) {
+        let payload = program.rows.shared(id) ? new Type(`T${id.position}`) : aggregateType(layout.shapes, id);
+        if (program.rows.shared(id) && largePayload(layout.shapes, id)) {
             payload.indirect = true;
             payload.separate = true;
         }
@@ -26,7 +26,7 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field: borrow<Field> = fieldAt(program, id, i);
             const type = field.type;
-            let value = armType(program, type);
+            let value = armType(layout.shapes, type);
             const descriptor = field.content.read() && tagged(program, type);
             if (descriptor) value = new Type("UnionLoan");
             value.borrowed = field.content.read() && value.keyword === "Binding";

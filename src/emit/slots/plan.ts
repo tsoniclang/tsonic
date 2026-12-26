@@ -1,3 +1,4 @@
+import type { Operation } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import { Release, type ReleaseStep } from "@core/bodies/release";
 import type { Alternatives } from "../../layout/view.js";
@@ -13,9 +14,11 @@ import { ReleaseFlags } from "@program/targets/flags";
 import { Regions } from "@program/targets/regions";
 import { Releases } from "@program/targets/releases";
 import type { Releasing } from "@program/targets/releasing";
+import type { Shapes } from "../../layout/size.js";
 import type { Layout } from "../../layout/layout.js";
 
 export class Plan {
+    readonly shapes: borrow<Shapes, layout>;
     readonly releasing: borrow<Releasing, layout>;
     readonly sourceRoot: string;
     readonly test: boolean;
@@ -31,6 +34,7 @@ export class Plan {
     readonly regions: Regions;
 
     constructor(program: Program, code: Verified, layout: Layout, choices: Alternatives) {
+        this.shapes = layout.shapes;
         this.releasing = layout.releasing;
         this.sourceRoot = layout.sourceRoot;
         this.test = layout.test;
@@ -60,7 +64,7 @@ function localEnvironments(code: Verified): Set<uint32> {
     let result = new Set<uint32>();
     let stays: Stays | null = null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const row = code.body.rows.operations.at(id).operation;
+        const row: borrow<Operation> = code.body.rows.operations.at(id).operation;
         if (!is<ClosureBuild>(row) || row.captures.count === 0) continue;
         if (stays === null) stays = new Stays(code.body);
         if (stays.inside(id)) result.add(id.position);

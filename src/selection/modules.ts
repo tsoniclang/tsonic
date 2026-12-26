@@ -1,3 +1,5 @@
+import { prepareShapes } from "../layout/shape.js";
+import { Shapes, type ShapeTable } from "../layout/size.js";
 import type { Publication } from "../tree/publication.js";
 import { publications } from "./publication.js";
 import { rowAt } from "@platform/list";
@@ -9,12 +11,14 @@ import type { CSharpOptions } from "./options.js";
 import { selectExports } from "./exports.js";
 
 export class Selection {
+    readonly table: ShapeTable;
     readonly main: uint32 | null;
     publications: Publication[];
     readonly waits: boolean;
     readonly reach: Reach;
 
-    constructor(main: uint32 | null, waits: boolean, reach: owned<Reach>) {
+    constructor(main: uint32 | null, waits: boolean, reach: owned<Reach>, table: owned<ShapeTable>) {
+        this.table = move(table);
         this.main = main;
         this.publications = [];
         this.waits = waits;
@@ -25,12 +29,13 @@ export class Selection {
 export function selectProgram(program: Program, options: CSharpOptions): Selection | Refusal {
     const entries = selectExports(program, options);
     if (is<Refusal>(entries)) return entries;
+    const table = prepareShapes(program);
     let reach = new Reach(program, entries);
     if (program.main === null) {
-        if (options.internalOnly) return new Selection(null, false, move(reach));
-        const rows = publications(program, entries);
+        if (options.internalOnly) return new Selection(null, false, move(reach), move(table));
+        const rows = publications(new Shapes(program, table), entries);
         if (is<Refusal>(rows)) return rows;
-        let library = new Selection(null, false, move(reach));
+        let library = new Selection(null, false, move(reach), move(table));
         library.publications = move(rows);
         return move(library);
     }
@@ -41,5 +46,5 @@ export function selectProgram(program: Program, options: CSharpOptions): Selecti
     if (!program.types.kind(waits ? program.types.argument(result, 0) : result).same(kindVoid) || instance.signature.inputs.count !== 0) {
         return unsupported("CSHARP", "entry other than main(): void or Task<void>", siteOf(program, instance.origin));
     }
-    return new Selection(main.position, waits, move(reach));
+    return new Selection(main.position, waits, move(reach), move(table));
 }

@@ -1,3 +1,4 @@
+import type { Shapes } from "../layout/size.js";
 import { delegateName } from "./delegate.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -57,12 +58,13 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
 
 // Storage parameters follow declared value occurrences. A generic
 // pointer's T remains the element descriptor even when T is an array.
-export function arrayArguments(program: Program, row: External, element: TypeId | null, args: mut<Arguments>): void {
+export function arrayArguments(shapes: Shapes, row: External, element: TypeId | null, args: mut<Arguments>): void {
+    const program: borrow<Program> = shapes.program;
     const sig = row.signature;
     for (let i: uint32 = 0; i <= sig.inputs.count; i += 1) {
         const type = i === sig.inputs.count ? sig.result : program.rows.inputs.at(program.rows.pool.at(sig.inputs, i)).type;
         if (!program.types.kind(type).same(kindArray) || (element !== null && element.same(type))) continue;
-        const array = sequenceType(program, type);
+        const array = sequenceType(shapes, type);
         if (array !== null) args.types.add(array.inlineStorage.isEmpty ? "(nint, uint)" : array.inlineStorage);
     }
 }
@@ -80,7 +82,7 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
 }
 
 export function direct(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    const item = wide(program, id) ? layout.select(program, id) : unmanaged(program, layout, id);
+    const item = wide(layout.shapes, id) ? layout.select(program, id) : unmanaged(program, layout, id);
     if (item === null || access.mutable()) return null;
     let part = new Transport(item, item, 0, item.keyword);
     if (item.block) part.conversion = "Descriptor";

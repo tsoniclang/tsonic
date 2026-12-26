@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
@@ -11,7 +12,8 @@ import type { Slot } from "@core/storage/slot";
 import { fieldAt } from "../../layout/class.js";
 import { Member, Reference } from "../../tree/expression.js";
 
-export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Reference | null {
+export function placeValue(shapes: Shapes, rows: BodyRows, id: PlaceId): Reference | null {
+    const program: borrow<Program> = shapes.program;
     const place = rows.places.at(id);
     const root = place.root;
     let value = new Reference(is<Id<Slot>>(root) ? root.position : program.rows.moduleConstants.at(root).value.position);
@@ -34,7 +36,7 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
                 // No payload exists for absence. A loan still needs a
                 // stable byte, including for a default UnionLoan.
                 value.fields.add(new Member(lent ? "absence" : "emptyArm", null));
-            } else if (lent) value.fields.add(projection(armType(program, step.type)));
+            } else if (lent) value.fields.add(projection(armType(shapes, step.type)));
             else {
                 value.fields.add(new Member("Data", null));
                 value.fields.add(new Member("a", armIndex));
@@ -52,7 +54,7 @@ export function placeValue(program: Program, rows: BodyRows, id: PlaceId): Refer
             continue;
         }
         if (is<SharedStep>(step)) {
-            if (!common(program, rows, step, lent, value)) return null;
+            if (!common(shapes, rows, step, lent, value)) return null;
             lent = false;
             type = step.type;
             continue;
@@ -94,7 +96,8 @@ function element(program: Program, step: ElementStep): Member | null {
     return member;
 }
 
-function common(program: Program, rows: BodyRows, step: SharedStep, lent: boolean, value: mut<Reference>): boolean {
+function common(shapes: Shapes, rows: BodyRows, step: SharedStep, lent: boolean, value: mut<Reference>): boolean {
+    const program: borrow<Program> = shapes.program;
     if (step.fields.count === 0) return false;
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
         const row = rows.members.at(rows.pool.at(step.fields, i));
@@ -104,7 +107,7 @@ function common(program: Program, rows: BodyRows, step: SharedStep, lent: boolea
         let member = new Member("common", armTag(program, row.member));
         if (program.rows.shared(row.member)) member.payload = row.member.position;
         member.index = index;
-        if (lent) member.armType = armType(program, row.member);
+        if (lent) member.armType = armType(shapes, row.member);
         value.fields.add(member);
     }
     value.fields.add(new Member("selected", null));

@@ -21,7 +21,7 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
     if (is<Start>(operation) || is<Yield>(operation)) {
         if (is<Start>(operation)) routine.statements.add(new Park(null));
         else {
-            let item = whole(frame.plan.program, operation.value);
+            let item = whole(frame.plan.shapes, operation.value);
             if (item === null) return false;
             if (is<Reference>(item) && routine.slots[item.slot].type.storage()) item.take = true;
             routine.statements.add(new Park(move(item)));

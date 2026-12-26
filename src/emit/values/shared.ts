@@ -1,16 +1,16 @@
+import type { Shapes } from "../../layout/size.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { Call } from "@core/operations/call";
-import type { Program } from "@program/rows/program";
 import type { Routine } from "../../tree/routine.js";
 import { type BuiltIn, builtLoad, builtStore, builtLock, builtWeaken, builtUpgrade, builtAtomic, builtShared, builtMutex } from "@types/builtins/operations";
 import { CreateHandle, MemberCall, Reference, TextLiteral } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
-export function createError(program: Program, rows: BodyRows, operation: Call, read: boolean): Assign | null {
+export function createError(shapes: Shapes, rows: BodyRows, operation: Call, read: boolean): Assign | null {
     const result = operation.result;
     if (result === null || operation.inputs.count !== 1) return null;
-    let value = whole(program, rows.taken.at(rows.pool.at(operation.inputs, 0)));
+    let value = whole(shapes, rows.taken.at(rows.pool.at(operation.inputs, 0)));
     if (is<Reference>(value)) {
         value.take = !read;
         value.retain = read;
@@ -29,9 +29,9 @@ function member(built: BuiltIn): string | null {
     return null;
 }
 
-export function resourceCall(program: Program, rows: BodyRows, operation: Call, built: BuiltIn, routine: Routine): Assign | null {
+export function resourceCall(shapes: Shapes, rows: BodyRows, operation: Call, built: BuiltIn, routine: Routine): Assign | null {
     if (operation.inputs.count === 0) return null;
-    let source = whole(program, rows.taken.at(rows.pool.at(operation.inputs, 0)));
+    let source = whole(shapes, rows.taken.at(rows.pool.at(operation.inputs, 0)));
     if (source === null) return null;
     const slot = operation.result;
     if (built.same(builtShared) || built.same(builtAtomic) || built.same(builtMutex)) {
@@ -46,7 +46,7 @@ export function resourceCall(program: Program, rows: BodyRows, operation: Call, 
     if (name === null || !is<Reference>(source)) return null;
     let call = new MemberCall(move(source), name);
     if (built.same(builtStore)) {
-        const input = whole(program, rows.taken.at(rows.pool.at(operation.inputs, 1)));
+        const input = whole(shapes, rows.taken.at(rows.pool.at(operation.inputs, 1)));
         if (input === null) return null;
         call.arguments.add(move(input));
     }

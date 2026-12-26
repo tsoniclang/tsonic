@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { BodyRows } from "@core/bodies/body";
 import type { Widen } from "@core/operations/build";
@@ -21,9 +22,10 @@ export function optionalTags(program: Program, element: TypeId): uint32[] {
     return move(tags);
 }
 
-export function test(program: Program, rows: BodyRows, operation: Test): Assign | null {
+export function test(shapes: Shapes, rows: BodyRows, operation: Test): Assign | null {
+    const program: borrow<Program> = shapes.program;
     const place = rows.places.at(operation.place);
-    const source = operand(program, rows, operation.place);
+    const source = operand(shapes, rows, operation.place);
     if (source === null) return null;
     let check = new ArmTest(move(source));
     let matches = false;
@@ -36,9 +38,10 @@ export function test(program: Program, rows: BodyRows, operation: Test): Assign 
     return new Assign(operation.result.position, move(check));
 }
 
-export function widenValue(program: Program, rows: BodyRows, operation: Widen): Assign | null {
+export function widenValue(shapes: Shapes, rows: BodyRows, operation: Widen): Assign | null {
+    const program: borrow<Program> = shapes.program;
     const access = rows.slots.at(operation.result).content;
-    let source = argumentValue(program, operation.value, access.read());
+    let source = argumentValue(shapes, operation.value, access.read());
     if (source === null) return null;
     if (access.read()) {
         if (!is<Reference>(source)) return null;
@@ -48,7 +51,7 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
             return new Assign(operation.result.position, move(source));
         }
         if (!tagged(program, operation.from)) return null;
-        const arm = armType(program, operation.to);
+        const arm = armType(shapes, operation.to);
         if (source.constant) {
             source.fields.add(new Member("Data", null));
             source.fields.add(new Member("a", armTag(program, operation.to)));
@@ -58,7 +61,7 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
         return move(narrow);
     }
     if (!access.owned()) return null;
-    const owns = storage(program, operation.to);
+    const owns = storage(shapes, operation.to);
     if (operation.from.same(operation.to)) {
         if (owns && is<Reference>(source)) source.take = true;
         let same = new Assign(operation.result.position, move(source));
@@ -70,13 +73,13 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
         if (!tagged(program, operation.to)) return null;
         let aggregate = new Aggregate(name);
         aggregate.armIndex = armTag(program, operation.from);
-        if (storage(program, operation.from) && is<Reference>(source)) source.take = true;
+        if (storage(shapes, operation.from) && is<Reference>(source)) source.take = true;
         aggregate.items.add(move(source));
         let assign = new Assign(operation.result.position, move(aggregate));
         assign.install = owns;
         return move(assign);
     }
-    if (storage(program, operation.from) && is<Reference>(source)) source.take = true;
+    if (storage(shapes, operation.from) && is<Reference>(source)) source.take = true;
     const destination = tagged(program, operation.to) ? name : null;
     let conversion = new Widening(move(source), destination);
     for (let i: uint32 = 0; i < program.types.memberCount(operation.from); i += 1) {

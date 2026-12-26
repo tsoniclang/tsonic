@@ -15,7 +15,7 @@ import { Steps, expand, stepRelease } from "./step.js";
 
 export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void {
     const bodies = new BodyList(program);
-    const steps = new Steps(program, layout.releasing);
+    const steps = new Steps(layout.shapes, layout.releasing);
     for (const row of tree.methods) {
         if (row.captures.count === 0) continue;
         const body: borrow<Body> = bodies.code(program, row.method).body;
@@ -34,7 +34,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
     }
     for (const id of layout.policies) {
         const type = new Id<TypeRow>(id);
-        let policy = new Routine(id, armType(program, type));
+        let policy = new Routine(id, armType(layout.shapes, type));
         policy.collecting = layout.releasing.throws(type);
         stepRelease(steps, type, new Reference(0), policy, null);
         tree.policies.add(move(policy));
@@ -42,10 +42,10 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
     for (const id of layout.containers) {
         const type = new Id<TypeRow>(id);
         const element = program.types.argument(type, program.types.kind(type).same(kindMap) ? 1 : 0);
-        let step = new Routine(id, armType(program, type));
+        let step = new Routine(id, armType(layout.shapes, type));
         if (!step.result.emptyArray) {
             step.element = element.position;
-            step.elementBinding = armType(program, element).keyword === "Binding";
+            step.elementBinding = armType(layout.shapes, element).keyword === "Binding";
         }
         tree.steps.add(move(step));
     }
@@ -58,7 +58,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
     for (const id of layout.boxes) if (!layout.containers.has(id)) actions.add(id);
     for (const id of actions) {
         const type = new Id<TypeRow>(id);
-        let step = new Routine(type.position, armType(program, type));
+        let step = new Routine(type.position, armType(layout.shapes, type));
         step.collecting = layout.releasing.throws(type);
         expand(steps, type, new Reference(0), step);
         tree.steps.add(move(step));

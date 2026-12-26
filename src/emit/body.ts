@@ -15,7 +15,7 @@ import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Complete } from "@core/operations/build";
 import { Call, SlotTarget } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
-import type { OperationId } from "@core/operations/operation";
+import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
 import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
@@ -41,8 +41,8 @@ import { operand } from "./slots/operand.js";
 function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarded: boolean): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
     const code: borrow<Verified> = frame.plan.code;
-    const row = code.body.rows.operations.at(id);
-    const operation = row.operation;
+    const row: borrow<OperationRow> = code.body.rows.operations.at(id);
+    const operation: borrow<Operation> = row.operation;
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
     const rows: borrow<BodyRows> = code.body.rows;
     const site = program.site(row.origin);
@@ -56,7 +56,8 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarde
     routine.statements.add(new Line(path, line + 1));
     if (is<Scope>(operation)) return scope(frame, operation.mark, operation.body, routine);
     if (is<Choose>(operation)) {
-        const test = operand(program, rows, operation.test);
+        const other = operation.no;
+        const test = operand(frame.plan.shapes, rows, operation.test);
         if (test === null) return unsupported("CSHARP", "branch operand", siteOf(program, row.origin));
         append(frame.plan.nesting, routine, new If(move(test)));
         edge(frame, id, wayYes, routine);
@@ -64,18 +65,19 @@ function write(id: OperationId, routine: mut<Routine>, frame: mut<Frame>, guarde
         if (yes !== null) return yes;
         routine.statements.add(new Else());
         edge(frame, id, wayNo, routine);
-        const no = writeStatements(frame, operation.no, routine);
+        const no = writeStatements(frame, other, routine);
         routine.statements.add(new End());
         return no;
     }
     if (is<Advance>(operation)) return advance(frame, id, operation, routine, guarded);
     if (is<Loop>(operation)) {
+        const next = operation.step;
         const id = operation.mark.position;
         routine.statements.add(new Label(id, loopTest));
         const body = writeStatements(frame, operation.body, routine);
         if (body !== null) return body;
         routine.statements.add(new Label(id, loopStep));
-        const step = writeStatements(frame, operation.step, routine);
+        const step = writeStatements(frame, next, routine);
         routine.statements.add(new Goto(new Label(id, loopTest)));
         routine.statements.add(new Label(id, loopDone));
         return step;
@@ -108,8 +110,8 @@ function advance(frame: mut<Frame>, id: OperationId, operation: Advance, routine
 function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
     const rows: borrow<BodyRows> = frame.plan.code.body.rows;
-    const row = rows.operations.at(id);
-    const operation = row.operation;
+    const row: borrow<OperationRow> = rows.operations.at(id);
+    const operation: borrow<Operation> = row.operation;
     if (is<Call>(operation) && is<SlotTarget>(operation.target)) {
         const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
         // All inputs have already been evaluated. The closed program has
@@ -132,23 +134,23 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return null;
     }
     if (is<ArrayBuild>(operation) || is<ArrayFill>(operation)) {
-        if (array(program, rows, operation, routine)) return null;
+        if (array(frame.plan.shapes, rows, operation, routine)) return null;
         return unsupported("CSHARP", "array construction", siteOf(program, row.origin));
     }
     if (is<Split>(operation)) {
-        if (split(program, rows, operation, routine)) return null;
+        if (split(frame.plan.shapes, rows, operation, routine)) return null;
         return unsupported("CSHARP", "slice split", siteOf(program, row.origin));
     }
     if (is<Bound>(operation) && !operation.check(frame.plan.test)) return null;
     if (is<UnpackList>(operation)) {
-        if (unpackList(program, rows, operation, routine)) return null;
+        if (unpackList(frame.plan.shapes, rows, operation, routine)) return null;
         return unsupported("CSHARP", "list pattern", siteOf(program, row.origin));
     }
     if (is<Unpack>(operation)) {
         unpack(program, rows, operation, routine);
         return null;
     }
-    let result = is<Bound>(operation) ? bound(program, rows, operation) : is<Call>(operation) ? call(program, rows, operation, routine, frame.plan.choices) : transfer(program, rows, operation);
+    let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation) : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices) : transfer(frame.plan.shapes, rows, operation);
     if (result === null) return unsupported("CSHARP", is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     bindRead(result, routine);
     append(frame.plan.nesting, routine, move(result));
@@ -194,7 +196,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         const id = frame.plan.code.body.rows.operation(block, i);
         if (!frame.plan.code.reached(id)) continue;
         const facts = frame.plan.code.facts.operations.at(id);
-        const row = frame.plan.code.body.rows.operations.at(id).operation;
+        const leaves = is<Leave>(frame.plan.code.body.rows.operations.at(id).operation);
         const catches = facts.fails && needsHandler(frame, id);
         if (catches) {
             let start = new Try(null);
@@ -213,7 +215,7 @@ function blockPart(frame: mut<Frame>, block: Block, first: uint32, end: uint32, 
         }
         if (replaced) propagate(routine);
         if (!completes) {
-            if (!is<Leave>(row)) routine.statements.add(new Unreachable());
+            if (!leaves) routine.statements.add(new Unreachable());
             break;
         }
         edge(frame, id, wayCompleted, routine);
@@ -226,7 +228,7 @@ function writeStatements(frame: mut<Frame>, block: Block, routine: mut<Routine>)
 }
 
 function protect(id: OperationId, routine: mut<Routine>, frame: mut<Frame>): Refusal | null {
-    const row = frame.plan.code.body.rows.operations.at(id).operation;
+    const row: borrow<Operation> = frame.plan.code.body.rows.operations.at(id).operation;
     if (!is<Protect>(row)) throw new Error("Expected Protect");
     const handler = row.handler;
     const finalizer = row.finalizer;

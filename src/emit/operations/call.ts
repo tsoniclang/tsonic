@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { textCall } from "../values/text.js";
 import { mapCall } from "./map.js";
@@ -22,23 +23,24 @@ import { Reference, Invoke, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
-export function call(program: Program, rows: BodyRows, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
+export function call(shapes: Shapes, rows: BodyRows, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
+    const program: borrow<Program> = shapes.program;
     const target = operation.target;
-    if (is<ValueTarget>(target)) return valueCall(program, rows, operation, target);
+    if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target);
     if (is<BuiltInTarget>(target)) {
-        if (target.operation.family.same(builtUnknown.family)) return unknownCall(program, rows, operation, target, routine);
-        if (target.operation.replaces()) return exchange(program, rows, operation, routine);
-        if (target.operation.same(builtError)) return createError(program, rows, operation, false);
-        if (target.operation.same(builtErrorText)) return createError(program, rows, operation, true);
-        const resource = resourceCall(program, rows, operation, target.operation, routine);
+        if (target.operation.family.same(builtUnknown.family)) return unknownCall(shapes, rows, operation, target, routine);
+        if (target.operation.replaces()) return exchange(shapes, rows, operation, routine);
+        if (target.operation.same(builtError)) return createError(shapes, rows, operation, false);
+        if (target.operation.same(builtErrorText)) return createError(shapes, rows, operation, true);
+        const resource = resourceCall(shapes, rows, operation, target.operation, routine);
         if (resource !== null) return move(resource);
-        const pattern = patternCall(program, rows, operation, target.operation);
+        const pattern = patternCall(shapes, rows, operation, target.operation);
         if (pattern !== null) return move(pattern);
-        const text = textCall(program, rows, operation, target);
+        const text = textCall(shapes, rows, operation, target);
         if (text !== null) return move(text);
-        const list = listCall(program, rows, operation, target.operation);
+        const list = listCall(shapes, rows, operation, target.operation);
         if (list !== null) return move(list);
-        return mapCall(program, rows, operation, target);
+        return mapCall(shapes, rows, operation, target);
     }
     if (is<SlotTarget>(target)) {
         const receiver = rows.taken.at(rows.pool.at(operation.inputs, 0));
@@ -52,26 +54,27 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
         let object = new Reference(receiver.position);
         object.take = program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).content.owned();
         invoke.callee = move(object);
-        return invokeCall(program, rows, operation, signature, move(invoke));
+        return invokeCall(shapes, rows, operation, signature, move(invoke));
     }
     if (is<Id<ExternalKey>>(target)) {
         let adapter = new Invoke(target.position);
         adapter.native = true;
-        return invokeCall(program, rows, operation, program.rows.externals.at(target).signature, move(adapter));
+        return invokeCall(shapes, rows, operation, program.rows.externals.at(target).signature, move(adapter));
     }
     if (!is<Id<InstanceKey>>(target)) return null;
     const signature = program.rows.instances.at(target).signature;
-    return invokeCall(program, rows, operation, signature, new Invoke(target.position));
+    return invokeCall(shapes, rows, operation, signature, new Invoke(target.position));
 }
 
-function invokeCall(program: Program, rows: BodyRows, operation: Call, signature: CallSignature, invoke: owned<Invoke>): Assign | null {
+function invokeCall(shapes: Shapes, rows: BodyRows, operation: Call, signature: CallSignature, invoke: owned<Invoke>): Assign | null {
+    const program: borrow<Program> = shapes.program;
     invoke.address = !signature.content.owned() && !loan(program, signature.result, signature.content.read()) && !carried(program, signature.result, signature.content.read());
     for (let i: uint32 = invoke.slot === null ? 0 : 1; i < operation.inputs.count; i += 1) {
         const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
-        let value = argumentValue(program, argument, input.content.read());
+        let value = argumentValue(shapes, argument, input.content.read());
         if (value === null) return null;
-        if (is<Reference>(value) && input.content.owned() && storage(program, input.type)) value.take = true;
+        if (is<Reference>(value) && input.content.owned() && storage(shapes, input.type)) value.take = true;
         const descriptor = loan(program, input.type, input.content.read());
         if (descriptor) {
             if (!is<Reference>(value)) return null;
@@ -84,15 +87,15 @@ function invokeCall(program: Program, rows: BodyRows, operation: Call, signature
     const bind = invoke.address;
     let assign = new Assign(result === null ? null : result.position, move(invoke));
     assign.bind = bind;
-    assign.install = signature.content.owned() && storage(program, signature.result);
+    assign.install = signature.content.owned() && storage(shapes, signature.result);
     return move(assign);
 }
 
-function exchange(program: Program, rows: BodyRows, call: Call, routine: Routine): Assign | null {
+function exchange(shapes: Shapes, rows: BodyRows, call: Call, routine: Routine): Assign | null {
     const result = call.result;
     if (result === null || call.inputs.count !== 2) return null;
-    const destination = whole(program, rows.taken.at(rows.pool.at(call.inputs, 0)));
-    let next = whole(program, rows.taken.at(rows.pool.at(call.inputs, 1)));
+    const destination = whole(shapes, rows.taken.at(rows.pool.at(call.inputs, 0)));
+    let next = whole(shapes, rows.taken.at(rows.pool.at(call.inputs, 1)));
     if (!is<Reference>(destination) || next === null) return null;
     const managed = routine.slots[result.position].type.storage();
     if (managed && is<Reference>(next)) next.take = true;

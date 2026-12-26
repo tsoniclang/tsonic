@@ -1,3 +1,4 @@
+import type { Operation } from "@core/operations/operation";
 import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import { CallableConstant, type Constant } from "@core/storage/constant";
@@ -36,7 +37,7 @@ export class Alternatives {
         for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
             const code: borrow<Verified> = bodies.code(program, reach.bodies.at(i));
             for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
-                const row = code.body.rows.operations.at(point).operation;
+                const row: borrow<Operation> = code.body.rows.operations.at(point).operation;
                 if (is<ClosureBuild>(row)) this.add(code.body.rows.slots.at(row.result).type.position, bodies.closure(row.body));
                 if (!is<InterfaceBuild>(row)) continue;
                 const seen = program.rows.deliveries.at(row.delivery).seen.position;

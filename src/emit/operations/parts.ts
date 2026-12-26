@@ -1,3 +1,4 @@
+import type { Shapes } from "../../layout/size.js";
 import { optionalTags } from "../values/union.js";
 import type { BodyRows } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
@@ -41,9 +42,10 @@ function clear(slot: uint32, routine: mut<Routine>): void {
     routine.statements.add(new ReleaseValue(new Reference(slot), null, true));
 }
 
-export function unpackList(program: Program, rows: BodyRows, row: UnpackList, routine: mut<Routine>): boolean {
+export function unpackList(shapes: Shapes, rows: BodyRows, row: UnpackList, routine: mut<Routine>): boolean {
+    const program: borrow<Program> = shapes.program;
     const type = rows.slots.at(row.value).type;
-    const form = sequenceType(program, type);
+    const form = sequenceType(shapes, type);
     if (form === null || !form.block) return false;
     const slot = row.value.position;
     const count = row.count;

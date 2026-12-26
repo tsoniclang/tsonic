@@ -34,7 +34,7 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
     const name = `${owner}.@${row.name}`;
     let types: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
-        const item = armType(program, program.types.argument(id, i));
+        const item = armType(layout.shapes, program.types.argument(id, i));
         if (item.storage() || item.view || item.keyword === "void") return null;
         types.add(item.keyword);
     }

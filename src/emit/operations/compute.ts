@@ -1,8 +1,8 @@
+import type { Shapes } from "../../layout/size.js";
 import type { BodyRows } from "@core/bodies/body";
 import { find } from "./map.js";
 import { Find, Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
-import type { Program } from "@program/rows/program";
 import { comparePosition, compareText, compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { Binary, Negated } from "../../tree/expression.js";
@@ -22,25 +22,25 @@ function comparison(row: Compare): string | null {
     return null;
 }
 
-export function compute(program: Program, rows: BodyRows, row: Operation): Assign | null {
-    if (is<Find>(row)) return find(program, rows, row);
+export function compute(shapes: Shapes, rows: BodyRows, row: Operation): Assign | null {
+    if (is<Find>(row)) return find(shapes, rows, row);
     if (is<Not>(row)) {
-        const value = operand(program, rows, row.operand);
+        const value = operand(shapes, rows, row.operand);
         if (value === null) return null;
         return new Assign(row.result.position, new Negated(move(value)));
     }
     if (is<Compare>(row)) {
         const op = comparison(row);
-        const left = operand(program, rows, row.left);
-        const right = operand(program, rows, row.right);
+        const left = operand(shapes, rows, row.left);
+        const right = operand(shapes, rows, row.right);
         if (op === null || left === null || right === null) return null;
         let comparisonValue = new Binary(move(left), op, move(right), null);
         const subject = row.subject;
         comparisonValue.text = is<PlainSubject>(subject) && (subject.same(compareText) || subject.same(comparePosition));
         return new Assign(row.result.position, move(comparisonValue));
     }
-    if (is<Arithmetic>(row)) return binaryNumber(program, rows, row);
-    if (is<Unary>(row)) return unaryNumber(program, rows, row);
-    if (is<Convert>(row)) return conversion(program, rows, row);
+    if (is<Arithmetic>(row)) return binaryNumber(shapes, rows, row);
+    if (is<Unary>(row)) return unaryNumber(shapes, rows, row);
+    if (is<Convert>(row)) return conversion(shapes, rows, row);
     return null;
 }

@@ -11,6 +11,7 @@ import { textData } from "../printer/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
 import { Refusal, unsupported } from "@program/targets/refusal";
+import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
 import { printTypes } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
@@ -61,7 +62,8 @@ function refused(diagnostic: Refusal): CSharpEmission { return new CSharpEmissio
 
 export function emitProject(program: Program, options: CSharpOptions, selection: Selection): CSharpEmission {
     const reach: borrow<Reach> = selection.reach;
-    let layout = new Layout(program, options.test, options.sourceRoot);
+    const shapes = new Shapes(program, selection.table);
+    let layout = new Layout(shapes, options.test, options.sourceRoot);
     const adapters = selectLinks(program, reach, layout, options.names);
     if (is<Refusal>(adapters)) return refused(adapters);
     let tree = reserveModule(program, reach, layout);

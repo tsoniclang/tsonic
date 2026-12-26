@@ -1,3 +1,4 @@
+import type { Operation } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import type { Place } from "@core/storage/place";
 import { FieldStep, SharedStep } from "@core/storage/place";
@@ -52,7 +53,7 @@ export function needsAddress(program: Program, tree: Tree, type: TypeId, field: 
         }
         const code: borrow<Verified> = bodies.code(program, method.method);
         for (let i = code.nextReached(0); i !== null; i = code.nextReached(i.position + 1)) {
-            const op = rows.operations.at(i).operation;
+            const op: borrow<Operation> = rows.operations.at(i).operation;
             if (is<Borrow>(op) && address(program, rows, rows.places.at(op.place), target, true)) return true;
         }
     }

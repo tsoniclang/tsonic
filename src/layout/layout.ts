@@ -1,4 +1,4 @@
-import { separate } from "./size.js";
+import { type Shapes, separate } from "./size.js";
 import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindWeak, kindMutex } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
@@ -17,6 +17,7 @@ import { wide, clrHandle, handleValue, blockKind, foreignType, taskType, aggrega
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
+    readonly shapes: borrow<Shapes, shapes>;
     declarations: Map<string, string>;
     nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
@@ -24,7 +25,7 @@ export class Layout {
     readonly sourceRoot: string;
     readonly test: boolean;
     readonly owners: SharedOwners;
-    private done: Map<uint32, Type>;
+    private done: Set<uint32>;
     private active: Set<uint32>;
     boxes: Set<uint32>;
     containers: Set<uint32>;
@@ -32,7 +33,9 @@ export class Layout {
     structs: TypeId[];
     widths: Set<uint32>;
 
-    constructor(program: Program, test: boolean, sourceRoot: string) {
+    constructor(shapes: Shapes, test: boolean, sourceRoot: string) {
+        this.shapes = shapes;
+            const program: borrow<Program> = shapes.program;
         this.sourceRoot = sourceRoot;
         this.test = test;
         this.declarations = new Map<string, string>();
@@ -40,18 +43,18 @@ export class Layout {
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
             const row = program.rows.classes.at(new Id<ClassLayout>(i));
-            if (row.form.reference || wide(program, row.type) || clrHandle(program, row.type) || platformOwner(program, row.type)) own.replace(row.type.position, 1);
+            if (row.form.reference || wide(shapes, row.type) || clrHandle(program, row.type) || platformOwner(program, row.type)) own.replace(row.type.position, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (nativeBlock(program.types.kind(type)) || separate(program, type)) own.replace(i, 1);
+            if (nativeBlock(program.types.kind(type)) || separate(shapes, type)) own.replace(i, 1);
         }
         const bodies = new BodyList(program);
         this.contents = new TypeContents(program);
         this.contents.owned().spread(own);
         this.releasing = new Releasing(program, bodies, own);
         this.owners = new SharedOwners(program, bodies);
-        this.done = new Map<uint32, Type>();
+        this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.boxes = new Set<uint32>();
         this.containers = new Set<uint32>();
@@ -72,31 +75,30 @@ export class Layout {
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
-        const installed = this.done.get(type.position);
-        if (installed !== null) return installed;
+        if (this.done.has(type.position)) return aggregateType(this.shapes, type);
         if (!this.container(program, type)) return null;
         const recursive = this.releasing.group(type) !== null;
         const scalar = plainType(program.types.kind(type));
         if (scalar !== null) return scalar;
-        const task = taskType(program, type);
+        const task = taskType(this.shapes, type);
         if (task !== null) {
             const inside = program.types.argument(type, 0);
             if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) return null;
             return task;
         }
-        let handle = handleType(program, type);
+        let handle = handleType(this.shapes, type);
         if (handle !== null) {
             if (!this.element(program, handle, program.types.argument(type, 0))) return null;
             handle.cross = handle.handle === "Shared" || handle.handle === "Weak" ?
                 this.owners.cross(program.types.argument(type, 0)) : this.owners.reached(type);
             return handle;
         }
-        const table = tableType(program, type);
+        const table = tableType(this.shapes, type);
         if (table !== null) {
             if (program.types.kind(type).same(kindMap) && !this.element(program, table, program.types.argument(type, 1))) return null;
             return table;
         }
-        const sequence = sequenceType(program, type);
+        const sequence = sequenceType(this.shapes, type);
         if (sequence !== null) {
             if (!sequence.inlineStorage.isEmpty) {
                 const count = program.types.size(program.types.extent(type));
@@ -107,12 +109,11 @@ export class Layout {
             return sequence;
         }
         if (platformOwner(program, type)) return foreignType();
-        const localHandle = handleValue(program, type);
+        const localHandle = handleValue(this.shapes, type);
         if (localHandle !== null) return this.local(program, type, localHandle);
         const union = tagged(program, type);
         if (!union && !ownStruct(program, type)) return null;
-        const name = aggregateType(program, type);
-        if (this.active.has(type.position)) return recursive ? name : null;
+        if (this.active.has(type.position)) return recursive ? aggregateType(this.shapes, type) : null;
         this.active.add(type.position);
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
@@ -122,9 +123,9 @@ export class Layout {
             }
         } else if (!this.fields(program, type)) return null;
         this.active.remove(type.position);
-        this.done.set(type.position, name);
+        this.done.add(type.position);
         this.structs.add(type);
-        return name;
+        return aggregateType(this.shapes, type);
     }
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
@@ -134,7 +135,7 @@ export class Layout {
         const width = inlineCount(program, type);
         if (width !== null) {
             if (plainType(program.types.kind(arg)) === null) return null;
-            if (!wide(program, type)) this.widths.add(width);
+            if (!wide(this.shapes, type)) this.widths.add(width);
         }
         return handle;
     }
