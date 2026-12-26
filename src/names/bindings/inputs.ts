@@ -223,7 +223,7 @@ export class Inputs {
     }
 
     hasCandidates(): boolean {
-        return this.candidates.count() !== 0;
+        return this.candidates.count() !== 0 || this.expressions.count() !== 0;
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {

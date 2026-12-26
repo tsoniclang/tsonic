@@ -296,7 +296,7 @@ export class HeaderInputs {
             }
             if (runs && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
             if (!runs && bindings.computedExtent(site)) {
-                const member = bindings.memberAt(site);
+                const member = bindings.selectedConstant(site);
                 if (member !== null) {
                     this.add(subject, new NeedConstant(site, member));
                     continue;

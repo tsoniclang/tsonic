@@ -257,7 +257,7 @@ class Filling {
                 if (bits !== null) map.answered(target, bits);
                 continue;
             }
-            map.supply(target, output.add(answer));
+            map.supply(target, is<Id<Constant>>(answer) ? answer : output.add(answer));
             if (is<ScalarConstant>(answer)) map.answered(target, answer.value.bits);
         }
     }

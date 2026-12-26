@@ -4,7 +4,7 @@ import { Background } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, FilledConstant, StaticConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, StaticConstant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
@@ -92,9 +92,9 @@ class Expressions {
                 return true;
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
-                const value = frame.constants.add(key);
+                const value = is<Id<Constant>>(key) ? key : frame.constants.add(key);
                 const mode = visit.mode ?? readPassing;
-                const slot = is<AggregateConstant | FilledConstant>(key) || (is<AbsentConstant>(key) && mode.read());
+                const slot = is<Id<Constant>>(key) || (is<AbsentConstant>(key) && mode.read());
                 this.put(slot ? stored(frame, row.node, row.type, value, mode) : value);
                 return true;
             }

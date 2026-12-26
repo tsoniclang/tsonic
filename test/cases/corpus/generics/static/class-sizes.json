@@ -82,6 +82,16 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "class-size-repeat-field",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly dimensions = { w: N + 4 }; read(): uint32 {return Ring.dimensions.w;} read2(): uint32 {return Ring.dimensions.w;} }",
+            "export function run(): uint32 { const r = new Ring<4>(); return r.read()+r.read2(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":16}]
         }
       ]
     },
@@ -173,6 +183,16 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "class-size-repeat-array",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly items: uint32[2] = [N,N+1]; read(): uint32 {return Ring.items[0];} read2(): uint32 {return Ring.items[0];} }",
+            "export function run(): uint32 { const r = new Ring<4>(); return r.read()+r.read2(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
         }
       ]
     },
@@ -402,6 +422,16 @@
           "calls": [{"call":"run","gives":8,"evaluation":"CODE03"}]
         },
         {
+          "name": "class-size-path-independent",
+          "source": [
+            "class Ring<N extends comptime<uint32>> { static readonly shape = { a: { b: 8 } }; make(): int32[Ring.shape.a.b] {return new int32[Ring.shape.a.b]();} }",
+            "export function run(): uint32 { const a = new Ring<2>().make(); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
           "name": "class-size-generic-free",
           "source": [
             "class Ring<N extends comptime<uint32>> { static readonly size: uint32 = N * 2; width(): uint32 { return Ring.size; } }",
@@ -410,6 +440,17 @@
           ],
           "library": true,
           "refused": [{"code":"CONST03","at":"Ring.size","start":187,"end":196,"reason":"This constant needs the static arguments of its class.","related":[{"at":"size","start":57,"end":61}]}]
+        },
+        {
+          "name": "class-size-independent-module",
+          "source": [
+            "const shape = {a:{b:8}};",
+            "function accept(a: int32[shape.a.b]): uint32 { return a.slice(0).count; }",
+            "export function run(): uint32 { return accept(new int32[8]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
         }
       ]
     }

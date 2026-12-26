@@ -304,8 +304,20 @@ export class Bindings {
     staticBound(binder: NodeId): NodeId | null { return this.rows.inputs.staticBound(this.tree, binder); }
     inputLocal(site: NodeId): boolean { return this.rows.inputs.caller(site) !== null; }
     inputCaller(site: NodeId): NodeId | null { return this.rows.inputs.caller(site); }
-    hasInputCandidates(): boolean { return this.hasAssociated() || this.rows.inputs.hasCandidates(); }
+    hasInputCandidates(): boolean { return this.rows.inputs.hasCandidates(); }
     beforeExtent(end: uint32): uint32 | null { return this.rows.inputs.before(end); }
+    // A long qualified name in a type is a path of selections. Its root can also be a module constant.
+    selectedConstant(site: NodeId): DeclarationId | null {
+        let node = site;
+        while (!this.reads(node)) {
+            const form = this.tree.production(node);
+            if (!is<Member>(form)) return null;
+            node = form.receiver.of(node);
+        }
+        const value = this.value(node);
+        return is<ConstantValue>(value) ? value.owner : null;
+    }
+
     computedExtent(site: NodeId): boolean { return this.rows.inputs.computed(site); }
     extentArgument(site: NodeId): boolean { return this.rows.inputs.extent(site); }
     staticInput(site: NodeId): StaticInput | null { return this.rows.inputs.staticInput(this.tree, site); }

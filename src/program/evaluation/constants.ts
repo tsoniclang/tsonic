@@ -1,6 +1,6 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../../core/storage/constant.js";
+import { AggregateConstant, type Constant, type ConstantId, FilledConstant, ScalarConstant } from "../../core/storage/constant.js";
 import { type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { issueCONST03 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
@@ -494,15 +494,15 @@ export class Execution {
         return !reports.hasErrors();
     }
 
-    // Copying the value here leaves the constant table of an unused function untouched.
-    answers(headers: Headers, rows: ProgramRows): Answers {
+    // Aggregates already have a published row. Other operands enter the program only with the body that uses them.
+    answers(headers: Headers): Answers {
         let answers = new Answers();
         for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
             if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null || this.outlined(i)) continue;
             const site = this.requests.site(this.bindings, i);
             const id = this.results.value(i);
             const inner = this.rows.constants.at(id);
-            const value = is<AggregateConstant | FilledConstant>(inner) ? rows.constants.at(this.results.relocate(id)) : inner;
+            const value: ConstantId | Constant = is<AggregateConstant | FilledConstant>(inner) ? this.results.relocate(id) : inner;
             const owner = this.requests.application(i);
             answers.add(site, value, owner === null ? null : answerKey(this.bindings, site, owner.key));
         }
@@ -579,7 +579,7 @@ export class Constants {
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
         if (!execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
-        demand.answers = execution.answers(headers, rows);
+        demand.answers = execution.answers(headers);
         if (!this.requests.review(demand.bindings, headers, reports)) return false;
         bodies.settle();
         return true;

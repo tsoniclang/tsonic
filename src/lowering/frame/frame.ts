@@ -7,7 +7,7 @@ import type { Block } from "../../core/storage/block.js";
 import { type Body, Result } from "../../core/bodies/body.js";
 import { Builder } from "../../core/bodies/builder.js";
 import type { EvaluationTarget, Target } from "../../core/operations/call.js";
-import type { Constant } from "../../core/storage/constant.js";
+import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
@@ -85,7 +85,7 @@ export class Surroundings {
 
 export interface Targets {
     // `made`: the node is `code<F>(…)`.
-    required(node: NodeId, made: boolean): Constant | ModuleConstantId | EvaluationTarget;
+    required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
     // With the first arrow that the call gives to an `ast` parameter.
     call(target: Selected, quotes: NodeId | null): Target;
     target(target: Selected): InstanceId | ExternalId;
