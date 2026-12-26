@@ -105,6 +105,7 @@ platform options. No compiler switch grants trust to native code.
 | `settings.ts` | Use shared export selection. No .NET options. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
 | `links.ts` | Translate member and native file references into backend links by declaration id. |
+| `setup.ts` | Supply the XML block and https://tsonic.org/handbook/csharp/build/ for `new csharp`, `help csharp` and project findings. |
 | `build.ts` | Print the next command as text. |
 
 Only `command` joins the reader and emitter. `input` transfers the owned byte

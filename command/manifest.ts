@@ -12,7 +12,6 @@ export function manifestText(project: CSharpProject, program: string): string {
   "start": "generated/Start.cs",
   "exports": [],
   "framework": { "target": "net11.0" },
-  "assembly": "Tsonic.Program",
   "files": ${listed(paths)},
   "packages": [],
   "kernels": []

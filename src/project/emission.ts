@@ -1,6 +1,6 @@
 import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../runtime/catalog.js";
-import { messages } from "./manifest.js";
+import { messages } from "./messages.js";
 import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -14,7 +14,6 @@ import { printModule } from "../printer/module.js";
 import { selectExports } from "../selection/exports.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { CSharpFile } from "./files.js";
-import { sdkProject } from "./sdk.js";
 import { startModule } from "./start.js";
 
 export class CSharpProject {
@@ -58,7 +57,5 @@ export function emitProject(program: Program, options: CSharpOptions): CSharpEmi
     project.files.add(startModule(main.position));
     project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
     if (layout.structs.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types)));
-    const sdk = sdkProject(project.files, project.runtime);
-    project.files.add(sdk);
     return new CSharpEmission(move(project), null);
 }

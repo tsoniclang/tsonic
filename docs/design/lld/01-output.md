@@ -156,6 +156,7 @@ this list against the checkout in both directions.
       project/
         emission.ts
         files.ts
+        messages.ts
         start.ts
       runtime/
         Fault.cs
@@ -248,6 +249,7 @@ this list against the checkout in both directions.
       links.ts (not written yet)
       main.ts
       settings.ts
+      setup.ts
       target.ts
     compiler/
       target.d.ts (not written yet)
@@ -346,6 +348,7 @@ this list against the checkout in both directions.
       self/
         self.test.mjs (not written yet)
       support/
+        project.mjs
         adapter.mjs (not written yet)
         boundary/
           boundary.csharp.ts (not written yet)

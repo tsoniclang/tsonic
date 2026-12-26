@@ -1,3 +1,4 @@
+import { application } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,10 +22,20 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     assert.equal(existsSync(join(cwd, "tsconfig.csharp.json")), false);
     const source = join(cwd, "src/main.ts");
     writeFileSync(source, "export function main(): void {}");
+    assert.match(invoke(cwd, "check", 1), /dotnet new console/);
+    writeFileSync(join(cwd, "Example.csproj"), '<Project Sdk="Microsoft.NET.Sdk" />');
+    const setup = invoke(cwd, "build", 1);
+    for (const line of ["CSHARP_PROJECT", "AllowUnsafeBlocks", "runtime-async=on", "node_modules", "/handbook/csharp/build/"]) {
+        assert.ok(setup.includes(line), setup);
+    }
+    application(cwd);
     invoke(cwd, "check", 0);
     const file = join(cwd, "out/csharp/generated/M0.cs");
     assert.equal(existsSync(file), false);
-    assert.match(invoke(cwd, "build", 0), /dotnet publish .*Tsonic\.Program\.csproj/);
+    assert.match(invoke(cwd, "build", 0), /dotnet build -c Release/);
+    assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.Program.csproj")), false);
+    const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
+    assert.ok(manifest.files.every(path => path.endsWith(".cs")));
     const before = readFileSync(file, "utf8");
     assert.match(before, /internal static void F[0-9]+\(\)/);
     writeFileSync(source, "export function main(): void { missing(); }");
