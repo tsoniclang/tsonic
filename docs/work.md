@@ -79,7 +79,7 @@ No code exists. It begins when the design is approved.
 | `scripts` | `build`, `target`, `target-sources` |
 | Tests | the groups structure, output, runtime, cases, programs, memory and command, with their `support` |
 
-It ends with this program, written with `tsonic-rust new` and built by the two printed commands:
+It ends with this program, written with `npx tsonic new rust` and built by the two printed commands:
 
     class Entry {
       id: int32;
@@ -179,7 +179,7 @@ The links come from the test support, as the shared adapter gives them. The read
 
 It is the largest part that has no model in the Mojo backend. It is written in this order, and each step has a proof of its own:
 
-1. `cargo`, `tool`: names, versions and folders of the dependencies.
+1. `cargo`, `tool`: offline metadata and read-only inputs. Verify separate preparation of signatures with `scripts/signatures.mjs` once its interface is agreed.
 2. `document`, `homes`: the public items of `core`, `alloc`, `std`, `regex` and `indexmap` with their public paths, compared with the paths that the documentation has.
 3. `types`, `forms`, `lifetimes`, `bounds`: each row of the tables in [part 6](design/lld/06-libraries.md#5-forms), with a small crate.
 4. `functions`, `shapes`, `describe`: the answer to the shared compiler. A count of what is left out of `std`, with the reasons, shows which form is worth adding.
@@ -194,11 +194,11 @@ It is the largest part that has no model in the Mojo backend. It is written in t
 
 ### Slice 10: release and libraries
 
-`scripts/crates` with the check of the packed crates, the handbook with `--target=rust`, and [the libraries](libraries.md). The first modules of the libraries can begin after slice 6 with native files whose links the tests give.
+`scripts/binaries` with the packed launcher and native binaries, `scripts/crates` with the check of the packed crates, the handbook with `--target=rust`, and [the libraries](libraries.md). The first modules of the libraries can begin after slice 6 with native files whose links the tests give.
 
-## 3. Building the compiler on the computer of a user
+## 3. Building the compiler for distribution
 
-`cargo install tsonic-rust` builds about 277,000 lines. A generated program of 267,000 lines needs 45 s and 2.3 GB in one crate with the defaults of Cargo (R25). The limit that we set is 4 GB.
+Build the native executable for the npm packages on each supported host. The current estimate is about 277,000 generated lines. A generated program of 267,000 lines needs 45 s and 2.3 GB in one crate with the defaults of Cargo (R25). The limit that we set is 4 GB.
 
 - **One crate is the design**, because it needs nothing beside what the output has already.
 - **When it is measured again:** with the output of the shared compiler after slice 5, and with the whole command in slice 9. Time, the largest process and all processes together are recorded, with 4 processors and with 16.
@@ -206,7 +206,7 @@ It is the largest part that has no model in the Mojo backend. It is written in t
 - **What follows above 4 GB,** in this order:
   1. The output is looked at first. If one form of generated code causes the memory, this form is changed, for every program.
   2. The command becomes several crates. Eight crates need 0.62 GB and 34 s (R25). The files of the shared compiler do not import each other in a circle, so their folders can be crates. An instance of a generic function, a record or a union can name types of several crates, and then belongs to the last of them. This would be a mode of `selection/modules`, and only `scripts/native-command` would use it. It needs a change of the design in part 1, sections 6 and 9, before it is written.
-  3. A finished binary for Linux x64 beside the sources. It saves the time as well, but it is a second way to install, and does not help who has another system.
+
 
 ## 4. What can be taken from the Mojo backend
 
@@ -290,40 +290,18 @@ The product is as large as that of Mojo: about 1,950 lines disappear from `src`,
 | The format of `rustdoc` changes with versions of Rust, and the option is not stable. | `document` knows certain numbers. A program that imports no crate does not need it. |
 | The model of references in Rust is not finished. Miri has two, and they differ. | References are only inputs of a call. Every test in Miri runs with both models. |
 | Miri sees only ways that a test takes. | the generated sets run in Miri completely with `TSONIC_FULL=1`; the rules G1 to G8 each have one owner in the code and are checked by reading |
-| The compiler needs more memory than the generated program of R25. | [section 3](#3-building-the-compiler-on-the-computer-of-a-user), measured after slice 5 |
+| The compiler needs more memory than the generated program of R25. | [section 3](#3-building-the-compiler-for-distribution), measured after slice 5 |
 | Futures inside of futures become large, or their types make `rustc` slow. | `layout/size`; the time for one module with 3,000 async functions is known (R17); the frames are compared with those by hand in slice 6 |
 | Importing `std` costs 24 s once for each version of Rust. | It is only needed by a program that imports it, and the answer stays in the cache folder of the user. |
 | Crates that need the loop of `tokio` | They do not work on our loop. The libraries choose others ([libraries](libraries.md)). A program can start such a loop on a thread of its own in a native file. |
-| ARM and macOS were not tried. | `libc` has the types of each system. Until it is tested, only Linux x64 is named as supported. |
+| ARM and macOS were not tried. | `libc` has the types of each system. Gate distribution on both Linux x64 and macOS ARM64. Add Linux ARM64 later. |
 
-## 7. Changes of the specification
+## 7. Shared specification
 
-They go into `tsonic/spec/current` when its open changes are merged. Everything here is text about Rust. The language does not change.
-
-| Place | Now | New words |
-| --- | --- | --- |
-| HLD, "Tasks" | "The .NET design uses runtime async on .NET 11." | add: "The Rust design uses `async fn` with a loop of its own." |
-| HLD, "Execution order" | names JavaScript, Mojo and .NET | add: "On Rust, layout does not depend on links, and links come first because both can refuse." |
-| RESOURCES, "A release that fails" | "use Mojo's immediate close" | "use the immediate close of a target such as Mojo or Rust" |
-| part 0, "Scope of the closing rules" | "such as Mojo" | "such as Mojo or Rust" |
-| part 9, "Ending ownership of a task" | "**Immediate close on Mojo.**" | "**Immediate close on Mojo and Rust.**" |
-| part 9, section 8 | "are tested on Mojo" | "are tested on every target with immediate close" |
-| part 10, section 5 | "Mark … a Mojo file for Mojo"; `--target=mojo`; `TSONIC_NODE_MOJO`, `TSONIC_GLOBALS_MOJO` | "Mark … a Mojo file for Mojo and a Rust file for Rust"; "`--target=mojo` and `--target=rust` use the driver in that target"; add `TSONIC_NODE_RUST`, `TSONIC_GLOBALS_RUST` with the defaults `node-rust` and `globals-rust` |
-| part 13, section 4, editors | "the crate in `out/rust` refers to the native files with `#[path]`" | "the output in `out/rust` refers to the native files of the package with `#[path]`. Those of a library are modules of its own crate." |
-| part 13, section 6 | paragraphs for Mojo and JavaScript | "**Installed packages on Rust.** A library is a crate. Its `Cargo.toml` names `src/native.rs` as the library and has `src` and `tsonic.json` in `include`. A program lists its direct dependencies in its own `Cargo.toml`. The target reads names, versions, features and folders with `cargo metadata`." |
-| part 13, section 8, table | rust: "a crate in `out/rust`" | "modules in `out/rust`, which `Cargo.toml` in the root names as its program or library" |
-| part 14, "Reading" | "Its JSON format is not stable, so a target supports certain versions of Rust." | add: "Reading it needs `RUSTC_BOOTSTRAP=1` on a stable Rust. This is set only for reading and never for building a program." |
-| part 14, native files, "a task and an async sequence" | JavaScript, .NET, Mojo | add: "a future on Rust, and a struct with `async fn next`" |
-| part 14, native files, "what stays between two calls" | "On JavaScript and .NET it is a variable of the file." | "On JavaScript, .NET and Rust it is a variable of the file." |
-| part 14, "A function that a library keeps" | "Mojo ends remaining handlers with the loop." | "Mojo and Rust end remaining handlers with the loop." |
-| part 14, section 11, table | ".NET and Rust: … no claim of a complete reader" | a row for Rust with the scope of its reader, when slice 8 is finished |
-| part 15, "The end" | "On Mojo this closes tasks still owned by those locals." "On failure Mojo closes them." | "On Mojo and Rust …" in both |
-| part 15, section 3 | "The following table describes immediate close on Mojo." | "… on Mojo and Rust." |
-| part 16, first paragraph | JavaScript and Mojo packages | add: "The Rust packages are `node-rust` and `globals-rust`." |
-| part 21, section 5 | "These inspections compile nothing, write nothing and run no code of the package." | "These inspections build no program and run no code of the package. A tool of the platform can check types for them and keep its answers in its own cache, as `rustdoc` does below `target`." |
-| part 24, first paragraph | "that .NET and Mojo need" | "that .NET, Mojo and Rust need" |
-| part 24, section 9, `Regions` and `Cases` | "Mojo checks each way out by itself" | "Mojo and Rust write a list for each way out" |
-| `lld/README` and the handbook page of the targets | states "built for JavaScript and Mojo" | add Rust to each part when the slice that builds it is finished |
+Check each slice against its shared contracts before implementation. Changes
+to the shared specification are reviewed in the shared repository. In
+particular, signature preparation in [part 6](design/lld/06-libraries.md#3-reading)
+must keep the command read-only and needs agreement before implementation.
 
 ## 8. Points that involve the libraries
 

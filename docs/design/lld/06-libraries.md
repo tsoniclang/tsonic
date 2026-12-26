@@ -6,7 +6,7 @@ How the target reads crates and describes them to the shared compiler, and how g
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `libraries/tool` | starting `cargo` and `rustc`, the content of files | reading the answer |
+| `libraries/tool` | offline metadata, compiler identity and reading files | reading the answer |
 | `libraries/bytes` | an input of the shared compiler from the content of a file | |
 | `libraries/json` | the form in which `cargo` and `rustdoc` answer | what the fields mean |
 | `libraries/cargo` | from a name to a crate, its version, its features and its folder | types |
@@ -35,16 +35,50 @@ How the target reads crates and describes them to the shared compiler, and how g
 
 ## 3. Reading
 
+**Preparation boundary.** Rustdoc can compile dependencies and run their
+build scripts and procedural macros. Shared part 14 §6 describes this
+effect. Parts 13 B1 and 21 §5 forbid compilation, writes and execution
+of package code during inspection. Prepare signature data separately
+with Cargo before invoking the compiler. The name and distribution of the
+preparation tool are proposed, pending agreement with the shared command
+owner. This is a dependency tool, outside `Target` and the launcher.
+
+- No imports of Rust declarations and no native links means no signature
+  preparation. Reading the Cargo dependency graph and checking versions
+  still work from a fetched lock file. Use the resolved package id,
+  dependency rename and target conditions, never a global crate name.
+- For a crate requested by the author, prepare its public items with the
+  selected target and resolved features. For application native modules
+  use a probe crate under `target/tsonic/native` with the same dependency
+  identities and paths to the originals. This probe has no generated
+  application code. Use the library crate itself for an installed native
+  library. Read only the selected native modules in `emit`.
+- The preparation tool writes a per-package index below `target/tsonic/read`.
+  Each row associates a Cargo package id and module with the signature file,
+  format, compiler build, target, enabled features, resolved dependencies
+  and inputs including configuration, source files and native declarations.
+  Preserve separate rows for two resolved instances. Bind the row to actual
+  contents, including path dependencies and inputs of generated items.
+  If a build input cannot be accounted for, require fresh preparation and
+  the same build environment. Never rely on a path or time alone.
+- The reader checks the index against the selected graph and current inputs.
+  Missing or stale declarations give RUST_LINK naming the crate or native
+  file and the preparation step. An unsupported format gives RUST_VERSION.
+  Register the index and selected inputs with `output.uses`. Validate the
+  same inputs when building with Cargo. Preparing or fetching inside
+  `check`, `build`, `installed`, `describe` or `emit` is forbidden.
+- The Rustdoc invocation used by preparation for a library has this form.
+
     RUSTC_BOOTSTRAP=1 cargo rustdoc --lib --package <id> --locked --offline --target-dir target/tsonic/read -- -Z unstable-options --output-format json
 
-- `rustdoc` gives every public item with full types, lifetimes, bounds, `unsafe` and its documentation (R18). It checks the types of the crate. For that Cargo runs the build scripts and macros of the crate and of everything that it needs, with the rights of the user, as `cargo build` and `cargo check` do. So importing a crate runs code of it already with `tsonic-rust check`. The help of the command and the handbook say this.
+- `rustdoc` gives every public item with full types, lifetimes, bounds, `unsafe` and its documentation (R18). It checks the types of the crate. For that Cargo runs the build scripts and macros of the crate and of everything that it needs, with the rights of the user, as `cargo build` and `cargo check` do. The author must trust these dependencies before preparation. The tool and handbook state this before describing the first invocation.
 - **The option is not stable.** `RUSTC_BOOTSTRAP=1` makes the pinned stable compiler accept it. It is set only for this reading and for no build. The number of the format stands in the file. `document` knows the numbers that it can read, and another one is refused with RUST_VERSION.
 - **Macros** have no signature and are left out.
 - **The library of Rust** is read from the component `rust-src` in the same way, with a target folder in the cache folder of the user that has the version of Rust in its name. That takes about 24 s, once for each version of Rust, and only if a program imports it. `std` passes on many items of `core` and `alloc`, whose files are read when an item leads there.
-- An answer is kept in `target/tsonic/read` as long as the identity of the crate, its features and the version of Rust are the same.
+- A change of any input above invalidates its answer and every dependent answer.
 - **Public names.** An item has the shortest path through public modules and public `use` lines. If two are equally short, it is the first one in the order of the text.
 
-A wrong reading of a safe function ends in an error of `cargo build` and not in a wrong program, because Rust checks each call again.
+Rust checks the generated calls. An incorrect lifetime or ownership description can invalidate a raw pointer even if the call type checks. Each such conversion needs the proof in part 3.
 
 ## 4. Names
 
@@ -161,7 +195,19 @@ A link has the path of the function, one conversion for each input and the resul
 
 ## 8. Native files
 
-`render.rs` beside `render.ts` implements its external declarations.
+For logical module `src/render.ts`, the defaults select `src/render.rust.ts`
+when present and otherwise `src/render.ts`. A common file and a target file
+must agree on their public form (LINK08). The rules stand beside the file
+in force as `render.rust.rules.json` or `render.rules.json`, respectively.
+The native file is `src/render.rs` in either case. Ask `plan.native` for
+its actual path, so `files` and `native` remain independent. A multi-target
+source library cannot contain these target files or rules (FILE02).
+An application can.
+
+    // render.rules.json
+    { "half": { "fails": false, "thread": "any", "requires": "nothing",
+                "reenters": false, "inputs": [{}] } }
+
 
     // render.ts:   export declare function half(n: int32): int32;
     pub fn half(n: i32) -> i32 { n / 2 }
@@ -181,12 +227,12 @@ A link has the path of the function, one conversion for each input and the resul
       The function open needs the feature tls of node-rust, which is off. Add "tls" to the features of node-rust in Cargo.toml.
 
   A function that is not reached needs no feature. So a program that imports only `node:path` can leave out OpenSSL.
-- **Reading.** The signatures of the library are read from its own crate, with the features that are on. Those of an application come from a crate in `target/tsonic/native` that has only the lines with `#[path]` and the dependencies of the application. Both take 0.3 s (R20).
-- **Comparison.** `native` compares each declaration with the function of the same name: the number of inputs, their form, the result, whether it fails. A difference, a missing file or a missing function is RUST_LINK at the declaration.
+- **Reading.** The signatures of the library are read from its own crate, with the features that are on. Those of an application come from a crate in `target/tsonic/native` that has only the lines with `#[path]` and the dependencies of the application. R20 measured 0.3 s for each prototype. The reader consumes the results as in section 3.
+- **Comparison.** `native` compares each declaration with the function of the same name: the receiver, number of inputs, modes, closed argument forms, lifetimes, bounds, result and failure channel. Compare the declared effects with the selected native contract and keep the source site. A difference, a missing file or a missing function is RUST_LINK at the declaration.
 
   | Declaration | Function |
   | --- | --- |
-  | read input `x: T`, `mut<T>`, `owned<T>` | `x: &T`, `x: &mut T`, `x: T`, with the forms of section 5 |
+  | read input `x: T` (scalar values can use `x: T` directly), `mut<T>`, `owned<T>` | `x: &T`, `x: &mut T`, `x: T`, with the forms of section 5 |
   | `x: string` | `x: &Text`, `x: &str` |
   | result `borrow<T, x>` | `&'a T` with the lifetime of `x` |
   | can fail | `Result<T, E>` with any `E`, best `Failure`. A function without `Result` is allowed too. |
@@ -194,6 +240,7 @@ A link has the path of the function, one conversion for each input and the resul
   | `AsyncSequence<T>` | `impl Stream`-like type of the runtime: a struct with `async fn next(&mut self) -> Result<Option<T>, E>` |
   | `f: (n: int32) => void` | `impl FnMut(i32) -> Result<(), Failure>` |
   | type parameter `T` | a type parameter with bounds from section 7 |
+  | input with `accepts: "kernel"` | a concrete launch value with the provider contract of part 9 |
 
 - **Two functions with one name** in Tsonic are `fill` and `fill_1` in Rust, in the order of the source, as in the output.
 - **A declared class** is a `pub struct` with the same name. The constructor is `new`. It can have a `Drop`, which runs where the plan releases the value. A class with `identity: true` implements `PartialEq`, for example with `Arc::ptr_eq`, and `===` is `==` of Rust. Without it the declaration is RUST_LINK.
@@ -250,3 +297,4 @@ There is no function for a loop or a state as an input, because no native functi
 | a library with an optional feature that is off: a program that does not reach its file builds, one that does gets the sentence of section 8 | command |
 | a panic of a crate: [part 5](05-tasks-and-threads.md#12-tests) | programs |
 | a function that a crate keeps and drops, whose release fails | programs: `foreign` |
+| stale native metadata after editing a file, dependency or target, and a build script that records invocation. Check and build must leave it and the cache alone | command |

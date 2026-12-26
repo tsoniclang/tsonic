@@ -4,9 +4,9 @@ From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`,
 
 ## 1. Directory structure
 
-Each folder holds at most 20 files, and 15 are preferred. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
+Each folder holds at most 20 immediate entries, counting files and subfolders, and 15 are preferred. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
 
-This is the complete list. `test/structure.test.mjs` compares it with the disk in both directions. No file exists yet. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. A folder without files in this list can contain any.
+This is the complete list. `test/structure.test.mjs` compares it with the disk in both directions. No file exists yet. The [slices of the work](../../work.md) say when each one comes, and the commit that adds a file changes this list if the file turns out otherwise. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
       index.ts                what a caller of the backend can use
@@ -199,7 +199,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
       links.ts                the function behind each id, and what a call needs
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
-      tool.ts                 what the reader needs from the computer: run cargo and rustdoc, read a file
+      tool.ts                 what the reader needs from the computer: offline metadata and files
       tool.mjs                the same functions on Node, only for building
       tool.rs                 the same functions in the finished command
       tool.rules.json         the statements about them
@@ -230,10 +230,12 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         format.rs               its native file
         format.rules.json       the statements about it
     scripts/                  building with the released compiler
+      binaries.mjs            stage the native command and npm platform packages from the launcher table
       build.mjs               builds dist
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       crates.mjs              release check of the crates in a new project
       native-command.mjs      the finished command as a crate
+      signatures.mjs          separate Cargo preparation of rustdoc input, proposed in part 6
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
       target-sources.mjs      the modules of src, and the functions on text that have no body
       target.mjs              what the build of the shared compiler has to know about this package
@@ -405,7 +407,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 | `sequence` | `Sequence`, `AsyncSequence`, the cell for an item | `task` |
 | `turns` | the loop of a thread: tasks that can go on, background tasks, the end | `task`, `inbox`, `poller`, `times`, `pool`, `events` |
 | `inbox` | what arrives from other threads | `task` |
-| `poller` | the waits for descriptors with `epoll` | `inbox` |
+| `poller` | waiting for readiness on Linux and macOS | `inbox` |
 | `times` | the heap of the times that are waited for | |
 | `pool` | the threads for blocking work | `inbox` |
 | `wait` | `readable`, `writable`, `interrupt`, `sleep`, `work`, `signal`, `handler` for native files | `turns` |
@@ -416,7 +418,7 @@ One `Tree` for each output module: rows that refer to each other by position, li
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
 - The names and types of the functions stand in the files. A name that generated code uses is unique in the whole crate and stands in `catalog.ts`.
 - What can fail has `place: &'static str` as its last input and gives `Result<T, Failure>` with a text of `fault`. Counts and positions of the language are `u32`.
-- `libc` is the only crate that it needs: `epoll`, `eventfd` and later `kqueue`, with the types of each system.
+- `libc` is the only crate that it needs: `epoll` and `eventfd` on Linux, `kqueue` on macOS, with the types of each system.
 - The linker leaves out what a program does not use, so the reader of patterns costs nothing in a program without `new RegExp`.
 
 ## 8. Selection
@@ -448,7 +450,7 @@ Every step before `emit` is finished for the whole program first. If one of them
     src/                              the sources, with native files beside them
     out/rust/
       .tsonic                         the marker of the shared command
-      main.rs                         the attributes of the crate, its modules, the start
+      main.rs or lib.rs               the attributes of the crate, its modules, the start or exports
       manifest.json                   versions, files, exports and package identities
       tsonic_types.rs                 records, unions and function types, only if there are any
       tsonic_program/<package>/<path>.rs     one file for each module of the program
@@ -465,11 +467,17 @@ Every step before `emit` is finished for the whole program first. If one of them
     path = "out/rust/main.rs"
 
     [dependencies]
-    tsonic_runtime = "=1.0.0"
-    node-rust = "1.0"
+    tsonic_runtime = "=<command-version>"
 
     [profile.release]
     panic = "abort"
+
+Replace `<command-version>` with the exact version when writing this file.
+The dependency on a source library such as `node-rust` is added by its
+user. Resolve `path` relative to the root, including a custom output folder.
+For a library intended for callers in Rust the crate root is `lib.rs` in
+that folder, with no application entry. A source library has a different
+root, `src/native.rs`, and no generated output.
 
 `edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The line `panic` makes the program smaller. Nothing depends on it, because the output ends the program itself at a panic of a crate ([part 6](06-libraries.md#7-links-and-calls)).
 
