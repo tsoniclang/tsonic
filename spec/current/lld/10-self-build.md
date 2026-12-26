@@ -16,6 +16,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `scripts/platform/verify.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
 | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
 | `scripts/build.mjs`, `bootstrap/build.mjs`, `bootstrap/build.d.mts` | the build: `dist` from `src`, with the released compiler. `build.mjs` of `bootstrap` is also what a backend imports to read the sources. | decide what a backend gets |
+| `bootstrap/target-sources.mjs` | reads a target root in path order, adds the four text functions of `src/platform/format.ts` and maps its frontend imports | native implementations |
 | `bootstrap/sources.mjs` | the list of the source files | their contents |
 | `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
 | `bootstrap/statements.mjs` | the short form of the rules of a function, and the calls of the interface for it | check a rule |
@@ -59,6 +60,14 @@ Each step runs in a new process and writes a new folder. Generation 1 shows that
 Equal generations do not prove that the output is right. A fault that both the compiler and its output have is not visible in the bytes. So generation 1 also runs the client of the catalog and the case corpus, with the outcomes of [cases](12-cases.md).
 
 ## 3. Rules
+
+The build entry exports `targetSources`, `formats` and `targetInputs`. Each
+backend supplies its own root. The helper lists its `src` files and the
+in-memory format declarations in path order and maps each distinct
+`@folder/name` once. The rules and the operation offsets used at bootstrap
+come from the same declarations. Only the released compiler needs a
+`uint32` import. Compute offsets after selecting that header. Preserve
+the contract bytes and the digest of each existing generation.
 
 - A source of the compiler is not changed to avoid a defect of the compiler. A source that a language rule refuses is changed, and the commit names the rule.
 - A cause that the self build finds gets a case in the corpus, with a source of a few lines, before or with its correction. The self build is too large to show a cause.
