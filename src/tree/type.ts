@@ -18,6 +18,7 @@ export class Type implements ImplicitlyCopyable {
     retained: boolean;
     copyMethod(): boolean { return !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"; }
     storage(): boolean { return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
+    erased: boolean;
     indirect: boolean;
     address: boolean;
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }
@@ -36,6 +37,7 @@ export class Type implements ImplicitlyCopyable {
         this.elementHandle = "";
         this.retainedElement = false;
         this.smallElement = false;
+        this.erased = false;
         this.indirect = false;
         this.address = false;
     }

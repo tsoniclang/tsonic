@@ -11,7 +11,7 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
     let declarations: Struct[] = [];
     for (const id of layout.structs) {
         if (tagged(program, id)) {
-            declarations.add(variant(program, id));
+            declarations.add(variant(program, layout, id));
             continue;
         }
         let declaration = new Struct(dataRecord(program, id) ?? new Type(`T${id.position}`));
@@ -21,6 +21,7 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             const type = field.type;
             let value = armType(program, type);
             value.address = !field.content.owned();
+            value.erased = value.handle !== "" && layout.releasing.group(type) !== null;
             declaration.fields.add(value);
         }
         declarations.add(move(declaration));

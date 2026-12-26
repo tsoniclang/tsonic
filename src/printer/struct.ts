@@ -1,3 +1,4 @@
+import type { Type } from "../tree/type.js";
 import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
@@ -10,7 +11,7 @@ export function printTypes(declarations: Struct[]): string {
         lines.add("{");
         if (item.tags.count !== 0) variant(lines, item);
         else for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-            lines.add(`    internal ${typeName(item.fields[i])} f${i};`);
+            field(lines, item.fields[i], `f${i}`, "    ", "");
         }
         if (stored) recordStorage(lines, item);
         lines.add("}");
@@ -18,14 +19,29 @@ export function printTypes(declarations: Struct[]): string {
     return lines.join("\n") + "\n";
 }
 
+// A recursive generic handle can introduce a CLR type-load cycle through
+// another value type. Keep the pointer at the same offset and lend its type.
+function field(lines: mut<string[]>, type: Type, name: string, indent: string, offset: string): void {
+    const value = typeName(type);
+    if (!type.erased) {
+        lines.add(`${indent}${offset}internal ${value} ${name};`);
+        return;
+    }
+    lines.add(`${indent}${offset}private nuint raw_${name};`);
+    lines.add(indent + "[global::System.Diagnostics.CodeAnalysis.UnscopedRef]");
+    lines.add(`${indent}internal ref ${value} ${name} => ref global::System.Runtime.CompilerServices.Unsafe.As<nuint, ${value}>(ref raw_${name});`);
+}
+
 function variant(lines: mut<string[]>, item: Struct): void {
     lines.add("    internal uint Tag;");
     lines.add("    internal Payload Data;");
-    lines.add("    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]");
+    const overlap = item.fields.count > 1;
+    if (overlap) lines.add("    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]");
     lines.add("    internal struct Payload");
     lines.add("    {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        lines.add(`        [global::System.Runtime.InteropServices.FieldOffset(0)] internal ${typeName(item.fields[i])} a${item.tags[i]};`);
+        const offset = overlap ? "[global::System.Runtime.InteropServices.FieldOffset(0)] " : "";
+        field(lines, item.fields[i], `a${item.tags[i]}`, "        ", offset);
     }
     lines.add("    }");
     if (item.type.retained) variantStorage(lines, item);

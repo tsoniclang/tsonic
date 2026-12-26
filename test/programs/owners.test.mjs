@@ -134,3 +134,18 @@ export function main(): void {
 }
 `);
 });
+
+test("the last shared claim releases a chain through nullable payloads", () => {
+    run(`class Owned {
+    n: int32;
+    next: Shared<Owned> | null;
+    constructor(n: int32, next: owned<Shared<Owned> | null>) { this.n = n; this.next = move(next); }
+    @drop end(this: mut<Owned>): void { while (this.n < 0) {} }
+}
+export function main(): void {
+    let head = new Shared<Owned>(new Owned(0, null));
+    for (let i: int32 = 1; i < 150000; i += 1) head = new Shared<Owned>(new Owned(i, move(head)));
+    const second = copy(head);
+}
+`);
+});

@@ -41,7 +41,7 @@ A refusal is temporary. A successful source check does not close a row.
 | 4 | Composite lookups and failing replacement | 4 |
 | 5 | External function values, managed captures and throwing environments | 5 |
 | 5 | Throwing interface payloads, returned interface loans, slice deliveries and implicit iteration | 5 |
-| 5 | Recursive shared owners, mixed payloads and failing destruction | 5 |
+| 5 | Mixed payloads and failing destruction | 5 |
 | 2 | CPU SIMD operations, fixed layouts and special instructions | 2 |
 | 2 | `attr` output and library attribute metadata from the reader | 2 with reader integration before the first round |
 | 3 | Unfilled storage, pointers and allocator pairing | 3 |

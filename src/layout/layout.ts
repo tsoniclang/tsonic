@@ -1,4 +1,4 @@
-import { kindCallable, kindInterface, kindMap } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindMap, kindShared, kindMutex } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -52,7 +52,8 @@ export class Layout {
         const recursive = this.releasing.group(type) !== null;
         if (recursive && this.releasing.throws(type)) return null;
         if (recursive && nativeBlock(program.types.kind(type)) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
-            if (!blockKind(program.types.kind(type)) && !program.types.kind(type).same(kindMap)) return null;
+            const kind = program.types.kind(type);
+            if (!blockKind(kind) && !kind.same(kindMap) && !kind.same(kindShared) && !kind.same(kindMutex)) return null;
             this.containers.add(type.position);
         }
         const scalar = plainType(program.types.kind(type));
@@ -113,7 +114,8 @@ export class Layout {
             const field = fieldAt(program, type, i);
             const part = this.select(program, field.type);
             if (part === null || part.view || part.keyword === "Fault") return false;
-            if (part.storage() && !part.indirect && !part.block && !part.table && part.keyword !== "Binding") return false;
+            const recursive = this.releasing.group(field.type) !== null;
+            if (part.storage() && !part.indirect && !part.block && !part.table && !recursive && part.keyword !== "Binding") return false;
         }
         return true;
     }

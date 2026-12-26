@@ -45,6 +45,12 @@ CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
   Derive T from the verified class at each use. Making the handle itself
   generic introduced a circular load dependency in a .NET 11 probe with
   an explicit-layout nullable payload containing its enclosing class.
+  A recursive shared or mutex handle in a field or variant can have
+  the same loader cycle. Its single native pointer occupies a `nuint`
+  with a typed ref accessor at that offset. Verify the size equality in
+  representation tests. On the final strong release hold the implicit
+  weak claim while the pending stack visits the payload. Dispose the lock
+  after the payload and relinquish the implicit claim last.
   A larger owner has a block with one responsible slot. Copy only if the
   checked operation says so. A large copyable value needs its own backing on
   copy when its fields can change independently. Explicit copies recursively

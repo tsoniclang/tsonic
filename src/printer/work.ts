@@ -19,6 +19,13 @@ export function work(lines: mut<string[]>, row: Routine, environment: boolean): 
 function body(lines: mut<string[]>, row: Routine): void {
     lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
     const element = row.element;
+    if (element !== null && row.result.handle !== "") {
+        lines.add("        if (pending.Advance() == 0) {");
+        lines.add(`            if (v0.BeginLast()) Work<S${element}>.Push(ref pending, ref v0.LastValue);`);
+        lines.add("            else pending.Pop();");
+        lines.add("        } else { v0.FinishLast(); pending.Pop(); }");
+        return;
+    }
     if (element !== null) {
         lines.add(`        if (v0.Count() != 0) Work<S${element}>.Push(ref pending, ref v0.DetachLast());`);
         lines.add("        else { v0.End(); pending.Pop(); }");

@@ -54,7 +54,12 @@ program contains no call to `attr`. Only `@reference`, `@drop` and
 | `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. A renamed managed method does not create a native symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
-The C# reader contract agreed with the handbook owner includes assembly
+Use part 27 `Program.attributes` with the source subject origin and place,
+including the written parameter index or record member. An alias request
+cannot change every structurally equal record. Refuse the request at its
+marker site when the target cannot keep that distinction. Consume
+`markerSite`, `markerRepeatable`, ordered `markerInput` and `markerNamed`
+facts from the declaration interface. The C# reader retains the assembly
 and declaring type, constructor signature, attribute destinations, multiplicity,
 writable named arguments and their types. Resolve through provider references.
 Use the shared typed constant arguments and emit fully qualified C# metadata,

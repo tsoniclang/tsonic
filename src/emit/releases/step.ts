@@ -47,7 +47,7 @@ export function stepRelease(program: Program, releasing: Releasing, type: TypeId
 // can put a child on the current work stack.
 export function expand(program: Program, releasing: Releasing, type: TypeId, place: Reference, routine: mut<Routine>): void {
     const group = releasing.group(type);
-    if (nativeBlock(program.types.kind(type)) || retainedVariant(program, type)) {
+    if (nativeBlock(program.types.kind(type)) || (group === null && retainedVariant(program, type))) {
         routine.statements.add(new ReleaseValue(location(place), null, true));
         return;
     }

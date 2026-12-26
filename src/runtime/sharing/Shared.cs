@@ -39,13 +39,29 @@ internal unsafe struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where 
         this = next;
     }
 
-    internal void End()
+    // The final strong claim holds one implicit weak claim while the
+    // payload is being released, including across a pending child.
+    internal bool BeginLast()
+    {
+        if (block != null && block->Strong.Last(block->Cross)) return true;
+        block = null;
+        return false;
+    }
+
+    internal readonly ref T LastValue => ref block->Value;
+
+    internal void FinishLast()
     {
         var old = block;
         block = null;
-        if (old == null || !old->Strong.Last(old->Cross)) return;
-        try { Policy.End(ref old->Value); }
-        finally { Block<T>.DropWeak(old); }
+        Block<T>.DropWeak(old);
+    }
+
+    internal void End()
+    {
+        if (!BeginLast()) return;
+        try { Policy.End(ref LastValue); }
+        finally { FinishLast(); }
     }
 }
 

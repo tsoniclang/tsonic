@@ -54,6 +54,14 @@ internal unsafe struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>> where T 
     internal readonly Mutex<T, Policy> Copy() => new() { handle = handle.Copy() };
     internal Mutex<T, Policy> Take() => new() { handle = handle.Take() };
     internal void Set(Mutex<T, Policy> next) => handle.Set(next.handle);
+    internal bool BeginLast() => handle.BeginLast();
+    internal readonly ref T LastValue => ref handle.LastValue.Value;
+    internal void FinishLast()
+    {
+        ref var state = ref handle.LastValue;
+        try { if (state.LockHandle.IsAllocated) state.LockHandle.Dispose(); }
+        finally { handle.FinishLast(); }
+    }
     internal void End() => handle.End();
 }
 
