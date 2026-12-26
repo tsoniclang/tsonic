@@ -35,7 +35,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         strength.ts           where parentheses are needed (not written yet)
         struct.ts             structs, traits and their impl blocks (not written yet)
         types.ts              types (not written yet)
-        words.ts              reserved words, identifiers with r#, quoting (not written yet)
+        words.ts              reserved words, identifiers with r#, quoting
         writer.ts             the growing text with its indentation
       runtime/                the crate tsonic_runtime
         Cargo.toml            its name, version and the one crate that it needs, libc
@@ -133,7 +133,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         frame/                the state of the writer for one body
           expression.ts         short names for making rows of the tree (not written yet)
           frame.ts              the state of one body: names, open expressions, statements
-          link.ts               names from other modules, and the use lines they need (not written yet)
+          link.ts               names from other modules, and the use lines they need
           source.ts             the body that is translated, with the answers about its slots (not written yet)
         operations/           operations of the checked body
           build.ts              classes, records, absence (not written yet)
@@ -178,7 +178,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           pattern.ts            operations of patterns (not written yet)
           place.ts              a place as an expression of Rust (not written yet)
           shared.ts             Shared, Weak, Atomic, Mutex (not written yet)
-          text.ts               texts from parts, operations on texts (not written yet)
+          text.ts               texts from parts, operations on texts
           union.ts              tests of an arm, a value in a wider union (not written yet)
           unknown.ts            operations of Unknown (not written yet)
           view.ts               interface values (not written yet)

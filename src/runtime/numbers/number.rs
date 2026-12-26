@@ -25,6 +25,14 @@ macro_rules! integer {
                 else { Err(fault::conversion(place)) }
             }
 
+            pub fn exact_divide(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
+                divide(a, b, true, place)
+            }
+
+            pub fn wrapping_divide(a: $ty, b: $ty, place: &'static str) -> Result<$ty, Failure> {
+                divide(a, b, false, place)
+            }
+
             pub fn divide(a: $ty, b: $ty, exact: bool, place: &'static str) -> Result<$ty, Failure> {
                 if b == 0 { return Err(fault::divisor(place)); }
                 if exact { checked(a.checked_div(b), place) } else { Ok(a.wrapping_div(b)) }

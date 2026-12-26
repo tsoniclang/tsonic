@@ -69,7 +69,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
             const instance = program.rows.instances.at(entry.instance);
             const alias = concat("entry_", decimal(i));
             root.items.add(new Export(moduleName(instance.module), functionName(entry.instance), alias));
-            appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, false, false));
+            appendRow(exports, new RustExport(entry.name, program.rows.modules.at(entry.root).name, alias, instance.code.facts.fails, false));
         }
     }
     const start = main === null ? "lib.rs" : "main.rs";

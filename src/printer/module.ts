@@ -14,7 +14,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
     }
     out.text(") -> ");
+    if (row.fails) out.text("Result<");
     out.text(row.result.name);
+    if (row.fails) out.text(", tsonic_runtime::Failure>");
     out.text(" ");
     block(out, tree, row.body);
 }
@@ -37,7 +39,7 @@ export function printModule(tree: Tree): string {
             out.text(item.module);
             out.text("::");
             out.text(item.name);
-            out.text("(); Ok(()) })");
+            out.text(item.fails ? "() })" : "(); Ok(()) })");
             out.depth -= 1;
             out.line();
             out.text("}");

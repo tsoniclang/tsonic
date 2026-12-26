@@ -36,3 +36,19 @@ test("unsupported output returns only the refusal", () => {
     assert.equal(diagnostic.code, "RUST_UNSUPPORTED");
     assert.equal(diagnostic.site.source, "main.ts");
 });
+
+test("checked operations carry the source and propagate errors", () => {
+    const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return checked(a / b); }");
+    assert.equal(diagnostic, null);
+    assert.equal(project.manifest.exports[0].fails, true);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /exact_divide\(.*main\.ts:1:\d+"\)\?/);
+});
+
+test("templates count and format parts without treating source braces as syntax", () => {
+    const { project, diagnostic } = emit('export function label(n: int32): string { return `{count} ${n}`; }');
+    assert.equal(diagnostic, null);
+    const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /format_args!/);
+    assert.match(code, /literal\("\{count\} "\)/);
+});

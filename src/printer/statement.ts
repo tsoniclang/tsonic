@@ -38,11 +38,14 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Evaluate>(row)) expression(out, tree, row.value);
     else if (is<Return>(row)) {
         out.text("return");
+        if (row.failure) out.text(" Err(");
+        else if (row.success) out.text(" Ok(");
         const value = row.value;
         if (value !== null) {
-            out.text(" ");
+            if (!row.success && !row.failure) out.text(" ");
             expression(out, tree, value);
-        }
+        } else if (row.success) out.text("()");
+        if (row.success || row.failure) out.text(")");
     } else if (is<Branch>(row)) {
         out.text("if ");
         expression(out, tree, row.test);

@@ -1,9 +1,10 @@
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
+import { Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Compare, Not } from "@core/operations/compute";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope } from "@core/operations/control";
-import type { Operation } from "@core/operations/operation";
+import { BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope, ThrowExit } from "@core/operations/control";
+import type { OperationId } from "@core/operations/operation";
 import { Copy, Move, Write } from "@core/operations/transfer";
 import type { Block } from "@core/storage/block";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -16,7 +17,8 @@ import type { Frame } from "./frame/frame.js";
 import { call } from "./operations/call.js";
 import { compute } from "./operations/compute.js";
 import { transfer } from "./operations/transfer.js";
-import { operand } from "./slots/operand.js";
+import { join } from "./values/text.js";
+import { taken, operand } from "./slots/operand.js";
 
 // Only value slots without language cleanup reach this writer.
 export class Writer {
@@ -34,7 +36,7 @@ export class Writer {
                 const reason = this.write(tree, program, code, op.body, out);
                 if (reason !== null) return reason;
             } else {
-                const statement = this.operation(tree, program, code, op);
+                const statement = this.operation(tree, program, code, id);
                 if (statement === null) return unsupported("RUST", "operation in a scalar function", siteOf(program, row.origin));
                 if (is<Refusal>(statement)) return statement;
                 out.append(tree.addStatement(statement));
@@ -43,18 +45,25 @@ export class Writer {
         return null;
     }
 
-    private operation(tree: mut<Tree>, program: Program, code: Verified, op: Operation): Statement | Refusal | null {
-        if (is<Call>(op)) return call(tree, this.frame, program, code, op);
+    private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
+        const op = code.body.rows.operations.at(id).operation;
+        if (is<Join>(op)) return join(tree, this.frame, program, code, op);
+        if (is<Call>(op)) return call(tree, this.frame, program, code, id);
         if (is<Copy>(op) || is<Move>(op) || is<Write>(op)) return transfer(tree, this.frame, program, code, op);
-        if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op)) return compute(tree, this.frame, program, code, op);
+        if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op)) return compute(tree, this.frame, program, code, id);
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<BreakExit>(exit)) return new Jump(exit.loop.position, false);
             if (is<ContinueExit>(exit)) return new Jump(exit.loop.position, true);
+            if (is<ThrowExit>(exit)) {
+                const error = taken(tree, this.frame, program, exit.error);
+                if (error === null) return null;
+                return new Return(error, false, true);
+            }
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
-            if (value === null) return new Return(null);
-            return new Return(tree.expressions.add(new Variable(this.frame.name(value))));
+            if (value === null) return new Return(null, code.facts.fails, false);
+            return new Return(tree.expressions.add(new Variable(this.frame.name(value))), code.facts.fails, false);
         }
         if (is<Choose>(op) || is<Loop>(op)) {
             let first = new IdList<Statement>();

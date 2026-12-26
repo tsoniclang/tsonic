@@ -44,6 +44,6 @@ export function routine(tree: mut<Tree>, program: Program, id: InstanceId): Refu
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
     const block = tree.block(statements);
-    tree.items.add(new Routine(functionName(id), parameters, result, block));
+    tree.items.add(new Routine(functionName(id), parameters, result, block, instance.code.facts.fails));
     return null;
 }

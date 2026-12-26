@@ -32,9 +32,13 @@ export class Evaluate implements ImplicitlyCopyable {
 }
 
 export class Return implements ImplicitlyCopyable {
+    readonly success: boolean;
+    readonly failure: boolean;
     readonly value: Id<Expression> | null;
 
-    constructor(value: Id<Expression> | null) {
+    constructor(value: Id<Expression> | null, success: boolean, failure: boolean) {
+        this.success = success;
+        this.failure = failure;
         this.value = value;
     }
 }

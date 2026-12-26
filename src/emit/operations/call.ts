@@ -1,21 +1,26 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import type { Call } from "@core/operations/call";
+import type { OperationId } from "@core/operations/operation";
+import { builtError } from "@types/builtins/operations";
+import { BuiltInTarget, Call } from "@core/operations/call";
 import type { InstanceKey } from "@core/storage/key";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
-import { type Expression, Invoke } from "../../tree/expression.js";
+import { Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
+import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 
-export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Call): Statement | null {
+export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Statement | null {
+    const operation = code.body.rows.operations.at(id);
+    const row = operation.operation;
+    if (!is<Call>(row)) return null;
     const target = row.target;
-    if (!is<Id<InstanceKey>>(target)) return null;
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, i));
@@ -23,9 +28,19 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         if (value === null) return null;
         args.append(value);
     }
-    const module = moduleName(program.rows.instances.at(target).module);
+    if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
+        const slot = row.result;
+        if (slot === null) return null;
+        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+        const parts = tree.expressions.run(args);
+        const made = tree.expressions.add(new Builtin("tsonic_runtime::Failure::new", parts, false));
+        return new Assign(frame.name(slot), made);
+    }
+    if (!is<Id<InstanceKey>>(target)) return null;
+    const instance = program.rows.instances.at(target);
+    const module = moduleName(instance.module);
     const run = tree.expressions.run(args);
-    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run));
+    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, instance.code.facts.fails));
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);

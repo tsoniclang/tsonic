@@ -35,14 +35,49 @@ export class Negated implements ImplicitlyCopyable {
 
 export class Invoke implements ImplicitlyCopyable {
     readonly module: string;
+    readonly fails: boolean;
     readonly name: string;
     readonly inputs: Run<Expression>;
 
-    constructor(module: string, name: string, inputs: Run<Expression>) {
+    constructor(module: string, name: string, inputs: Run<Expression>, fails: boolean) {
+        this.fails = fails;
         this.module = module;
         this.name = name;
         this.inputs = inputs;
     }
 }
 
-export type Expression = Literal | Variable | Binary | Negated | Invoke;
+export class TextValue implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly ownedText: boolean;
+
+    constructor(text: string, ownedText: boolean) {
+        this.text = text;
+        this.ownedText = ownedText;
+    }
+}
+
+export class Builtin implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly inputs: Run<Expression>;
+    readonly propagate: boolean;
+
+    constructor(path: string, inputs: Run<Expression>, propagate: boolean) {
+        this.path = path;
+        this.inputs = inputs;
+        this.propagate = propagate;
+    }
+}
+
+export class Cloned implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+
+    constructor(value: Id<Expression>) { this.value = value; }
+}
+
+export class Template implements ImplicitlyCopyable {
+    readonly parts: Run<Expression>;
+    constructor(parts: Run<Expression>) { this.parts = parts; }
+}
+
+export type Expression = Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;

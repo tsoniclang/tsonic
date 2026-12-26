@@ -21,4 +21,4 @@ mod text;
 pub use fault::Failure;
 pub use small::{BF16, F16};
 pub use space::Space;
-pub use text::{Text, join};
+pub use text::{Text, join, template};

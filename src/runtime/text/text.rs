@@ -159,3 +159,41 @@ mod tests {
         assert_eq!(join(&[]), Text::literal(""));
     }
 }
+
+// Only compiler-generated format arguments with pure scalar Display implementations
+// enter here. The two passes read the same captured values, without reevaluation.
+struct Length(usize);
+
+impl fmt::Write for Length {
+    fn write_str(&mut self, value: &str) -> fmt::Result {
+        self.0 = self.0.checked_add(value.len()).ok_or(fmt::Error)?;
+        Ok(())
+    }
+}
+
+struct Buffer(Text);
+
+impl fmt::Write for Buffer {
+    fn write_str(&mut self, value: &str) -> fmt::Result {
+        let needed = self.0.len.checked_add(value.len()).ok_or(fmt::Error)?;
+        if !value.is_empty() && !self.0.writable(needed) { return Err(fmt::Error); }
+        // The buffer is private and cannot be one of the arguments.
+        unsafe { self.0.append(value) };
+        Ok(())
+    }
+}
+
+pub fn template(parts: fmt::Arguments<'_>) -> Text {
+    let mut length = Length(0);
+    fmt::write(&mut length, parts).unwrap_or_else(|_| std::process::abort());
+    let mut buffer = Buffer(Text::allocate(length.0));
+    fmt::write(&mut buffer, parts).unwrap_or_else(|_| std::process::abort());
+    buffer.0
+}
+
+#[cfg(test)]
+#[test]
+fn integer_template() {
+    let word = Text::literal("π");
+    assert_eq!(template(format_args!("{word} {} {}", i64::MIN, true)).as_str(), "π -9223372036854775808 true");
+}
