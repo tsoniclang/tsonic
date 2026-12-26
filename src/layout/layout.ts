@@ -22,6 +22,9 @@ export class Layout {
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
 
+    private readonly loans: Uint32Vector;
+    carriesLoan(type: TypeId): boolean { return this.loans.at(type.position) !== 0; }
+
     private readonly slices: Uint32Vector;
     sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
 
@@ -51,13 +54,17 @@ export class Layout {
         this.frames = new Frames(program, bodies);
         this.owners = new SharedOwners(program, bodies);
         const contents = new TypeContents(program);
+        let loans = zeros(program.types.count());
         let native = zeros(program.types.count());
         // Unlock and make a last-owner transition at the exact planned edge,
         // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const kind = program.types.kind(new Id<TypeRow>(i));
+            const type = new Id<TypeRow>(i);
+            const kind = program.types.kind(type);
+            if (contents.reads(type) || contents.changes(type)) loans.replace(i, 1);
             if (contents.group(new Id<TypeRow>(i)) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
+        this.loans = move(loans);
         this.releasing = new Releasing(program, bodies, native);
         this.bodies = move(bodies);
     }

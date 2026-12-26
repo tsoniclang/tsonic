@@ -68,6 +68,11 @@ impl<'a, T> Borrowed<'a, T> {
     }
 
     /// # Safety
+    /// An adapter may inspect the storage only while the wrapper is live.
+    /// Every loan that escapes must carry its provider lifetime.
+    pub unsafe fn project(&self) -> &T { &self.value }
+
+    /// # Safety
     /// The receiving adapter must enforce the same origin contract.
     pub unsafe fn transfer(self) -> T { self.value }
 }

@@ -373,3 +373,20 @@ export function run(): Task<int32> { return apply(new Job()); }`);
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.match(types, /fn call_0\(&self\).*task::begin\(crate::\w+::\w+\(self\)/);
 });
+
+test("a view can be inspected and consumed without returning the underlying loan", () => {
+    const { project, diagnostic } = emit(`
+class View {
+    text: borrow<string>;
+    constructor(text: string) { this.text = text; }
+}
+export function make(text: string): origins<View, text> { return new View(text); }
+export function inspect(v: View): boolean { return v.text.isEmpty; }
+export function consume(v: owned<View>): boolean { return v.text.isEmpty; }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /a0: &\s*tsonic_runtime::Borrowed<'_, /);
+    assert.match(root, /a0: tsonic_runtime::Borrowed<'_, /);
+    assert.match(root, /unsafe \{ a0\.project\(\)/);
+    assert.match(root, /unsafe \{ a0\.transfer\(\)/);
+});

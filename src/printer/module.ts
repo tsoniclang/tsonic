@@ -179,6 +179,15 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export, row: Boundary):
         if (i !== 0) out.text(", ");
         const type = tree.types.at(tree.types.item(row.inputs, i));
         const inner = type.inner;
+        if ((type.name === "&" || type.name === "&'a") && inner !== null && tree.types.at(inner).name === "borrowed-local") {
+            out.text("unsafe { a");
+            out.text(decimal(i));
+            out.text(".project()");
+            const itemType = tree.types.at(inner).inner;
+            if (itemType !== null && tree.types.at(itemType).name === "tsonic_runtime::Owned") out.text(".get()");
+            out.text(" }");
+            continue;
+        }
         const bound = type.name === "tsonic_runtime::Borrowed" || type.name === "borrowed-local";
         const ownedValue = type.name === "tsonic_runtime::Owned" ||
             (bound && inner !== null && tree.types.at(inner).name === "tsonic_runtime::Owned");

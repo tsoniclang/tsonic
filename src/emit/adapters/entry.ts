@@ -26,6 +26,21 @@ function optionalLoan(tree: Tree, type: Type): boolean {
     return type.name === "Option" && inner !== null && tree.types.at(inner).name === "core::ptr::NonNull";
 }
 
+// A public aggregate can be consumed or inspected without returning
+// any of its loans. Keep the lifetime wrapper in both signatures.
+function aggregate(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
+    const value = type.inner;
+    if (type.name === "&" && value === null) return null;
+    const inner = type.name === "&" && value !== null ? value : tree.types.add(type);
+    const owner = planned ? tree.types.add(new Type("tsonic_runtime::Owned", inner, null, null)) : inner;
+    if (type.name === "&") {
+        const binding = tree.types.add(new Type("borrowed-local", owner, null, null));
+        return new Type(link === 0 ? "&" : "&'a", binding, null, null);
+    }
+    if (link === 1) return null;
+    return new Type(link === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", owner, null, null);
+}
+
 function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
     if (optionalLoan(tree, type)) return new Type(link === 0 ? "optional-ref" : "optional-bound", type.inner, null, null);
     if (type.name === "&" || type.name === "&mut") return link === 0 ? type : tied(type);
@@ -71,12 +86,15 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         const input = forms.program.rows.inputs.at(forms.program.rows.pool.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, true);
         if (type === null) return unsupported("RUST", "public input type", site);
-        const planned = input.content.owned() && forms.layout.releasing.has(input.type);
+        const releaseInput = forms.layout.releasing.has(input.type);
+        const planned = input.content.owned() && releaseInput;
+        const stored = !input.content.mutable() && forms.layout.carriesLoan(input.type)
+            && forms.program.rows.fieldsOf(input.type) !== null;
         const sliced = input.content.read() && forms.layout.sliced(input.type);
         const exposed = sliced ? new Type(linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", tree.types.add(type), null, null)
-            : expose(tree, type, linked.at(i), planned);
+            : stored ? aggregate(tree, type, linked.at(i), releaseInput) : expose(tree, type, linked.at(i), planned);
         if (exposed === null) return unsupported("RUST", "public loan from an erased input", site);
-        if (sliced || planned || optionalLoan(tree, type)) wrap = true;
+        if (stored || sliced || planned || optionalLoan(tree, type)) wrap = true;
         inputs.append(tree.types.add(exposed));
     }
     if (!wrap) return new Export(module, name, alias, null);
