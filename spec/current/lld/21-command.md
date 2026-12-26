@@ -205,7 +205,7 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 **A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
-A target that needs options for the next step, as `tsonic-mojo` does, prints the whole command with `next`. There is no command `options`.
+A target with another build step, such as `tsonic-mojo`, prints the whole command with `next`. There is no command `options`.
 
 A target does not write, print or end the program. It can use a platform tool to read dependencies in `installed` and library descriptions in `describe`. Only `emit` knows which native files the program reaches. There it can use a tool to read their declarations (B1). These inspections compile nothing, write nothing and run no code of the package. A library without entries gets no such inspection because its `check` skips `emit`.
 

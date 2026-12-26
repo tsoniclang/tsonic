@@ -48,11 +48,16 @@ classify over/underflow against the requested format or report a resource error.
 - Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
-- Floating formats are IEEE binary32 and binary64, round to nearest, ties
-  to even per operation. Preserve subnormals and signed zero. A finite
+- Floating formats are IEEE binary32 and binary64. Arithmetic uses the
+  target's native operations, rounding to nearest with ties to even.
+  A target may contract a multiply and an addition or subtraction into
+  one operation if that is its default. For example, `a * b + c` may round
+  once or twice. Programs must not rely on the last digits across targets.
+  This does not change operand evaluation order or permit reassociation.
+  Preserve subnormals, signed zero, infinities and NaN. Do not flush
+  subnormals to zero. NaN payload bits are not observable. A finite
   literal overflowing to infinity is rejected. Underflow rounds normally.
-  No implicit contraction, flush to zero or fast-math reassociation. NaN
-  payload bits are not a source observation.
+  Literal and explicit conversions keep the rules in this document.
 
 ```ts
 const minimum: int32 = -2147483648;

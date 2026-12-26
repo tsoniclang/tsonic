@@ -105,7 +105,9 @@ export function metres(): float64 {
 }
 ```
 
-A `float32` has 24 binary digits of precision, including its leading digit. A `float64` has 53. Each operation rounds to the nearest value the type can hold. An exact tie goes to the value whose last binary digit is zero.
+A `float32` has 24 binary digits of precision, including its leading digit. A `float64` has 53. Arithmetic rounds to the nearest value the type can hold. An exact tie goes to the value whose last binary digit is zero.
+
+A target may calculate `a * b + c` in one operation. Another may round the product before adding `c`. Do not rely on the last digits being the same across targets. A function from a native package follows that package's rounding rules. The [JavaScript and Node libraries](../libraries/globals.md) keep their own rounding rules on each target.
 
 ```ts {file="readings.ts" call="lostStep()" gives="true"}
 export function lostStep(): boolean {

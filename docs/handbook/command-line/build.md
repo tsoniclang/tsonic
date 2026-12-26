@@ -33,10 +33,10 @@ The [Pixi project](../start/install.md#install-the-mojo-target-with-pixi) define
 
 ```text
 [tasks]
-build = "tsonic-mojo build && mojo build -I out/mojo --fp-mode contract=off -D TSONIC_BUILD out/mojo/start.mojo -o app"
+build = "tsonic-mojo build && mojo build -I out/mojo out/mojo/start.mojo -o app"
 ```
 
-The first command writes Mojo sources to `out/mojo`. If it succeeds, the second command builds the executable `app`. The `-I` option names the import folder, `--fp-mode contract=off` keeps multiplication and addition separate, and `-D TSONIC_BUILD` selects the application build. The input is `start.mojo` and `-o` names the executable.
+The first command writes Mojo sources to `out/mojo`. If it succeeds, the second command builds the executable `app`. The `-I` option names the import folder. The input is `start.mojo` and `-o` names the executable.
 
 To see the commands separately, run `pixi run tsonic-mojo build`. Its last line starts with `mojo build`. Run that line with the prefix `pixi run`.
 
@@ -68,7 +68,7 @@ For Mojo, change both `out/mojo` paths in the task to `artifacts/mojo` or run th
 
 ```sh {project="out" target="mojo"}
 pixi run tsonic-mojo build --diagnostics 10
-pixi run mojo build -I artifacts/mojo --fp-mode contract=off -D TSONIC_BUILD artifacts/mojo/start.mojo -o app
+pixi run mojo build -I artifacts/mojo artifacts/mojo/start.mojo -o app
 ./app
 ```
 

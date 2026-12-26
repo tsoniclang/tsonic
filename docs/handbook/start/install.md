@@ -35,7 +35,7 @@ mojo = "==1.3.0"
 globals-mojo = "*"
 
 [tasks]
-build = "tsonic-mojo build && mojo build -I out/mojo --fp-mode contract=off -D TSONIC_BUILD out/mojo/start.mojo -o app"
+build = "tsonic-mojo build && mojo build -I out/mojo out/mojo/start.mojo -o app"
 ```
 
 Run `pixi install` in that folder. Use `pixi run` for the compiler commands so Mojo can find its standard library.
