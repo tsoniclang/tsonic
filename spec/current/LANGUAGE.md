@@ -119,7 +119,7 @@ list or claim one of its roles.
 
 | Kind | Canonical spelling and meaning |
 | --- | --- |
-| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64` |
+| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
 | Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
 | Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |

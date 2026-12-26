@@ -95,7 +95,7 @@ A temporary is written once on every path and taken once at most. A `loopSlot` c
 
 A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
-An `OpenNumber(type, whole, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](05-generics.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and the number rounded once for `float32` and once for `float64`. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
+An `OpenNumber(type, whole, small, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](05-generics.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and one direct rounding per floating format. `small` holds the `float16` bits in its high word and the `bfloat16` bits in its low word. A closed 16-bit scalar has the bits in the low word and a zero high word. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
 
 ## 3. Operations
 

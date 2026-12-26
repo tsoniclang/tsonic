@@ -106,7 +106,7 @@ union together with another bound (KIND01). A bound has no parentheses.
    Descriptions hold the set in a fixed order, and two forms of a module have
    the same set. A finding names the first member in that order for which
    something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `uint8`,
-   `uint16`, `uint32`, `uint64`, `float32`, `float64`.
+   `uint16`, `uint32`, `uint64`, `float16`, `bfloat16`, `float32`, `float64`.
 
 ### Interfaces as bounds
 

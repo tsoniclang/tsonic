@@ -63,6 +63,8 @@ test("one operand", () => {
 
 test("floating numbers never fail", () => {
     for (const [type, name, left, right, expected] of [["float64", "Divide", 1, 0, Infinity], ["float64", "Remainder", 5.5, 2, 1.5], ["float64", "Add", 0.1, 0.2, 0.1 + 0.2],
+        ["float16", "Add", 1, 2 ** -11, 1], ["float16", "Multiply", 65504, 2, Infinity],
+        ["bfloat16", "Divide", 2 ** -126, 128, 2 ** -133], ["bfloat16", "Add", 1, 2 ** -8, 1],
         ["float32", "Add", 0.1, 0.2, Math.fround(Math.fround(0.1) + Math.fround(0.2))], ["float32", "Multiply", 3e38, 10, Infinity], ["float64", "Subtract", Infinity, Infinity, NaN]]) {
         const program = new Program();
         assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, left), constant(program, type, right), type)), expected);
@@ -77,6 +79,10 @@ test("the compiler does not work out the power of a float", () => {
 test("conversions", () => {
     for (const [from, to, value, checked, expected] of [["int32", "uint8", 300, false, 44], ["int32", "uint8", 300, true, "escaped: Overflow"], ["int32", "int64", -1, false, -1n],
         ["float64", "int32", -2.9, false, -2], ["float64", "int32", 1e10, false, "escaped: ConversionRange"], ["float64", "int32", NaN, false, "escaped: ConversionRange"],
+        ["float64", "float16", 1.0004882812500002, false, 1.0009765625],
+        ["float64", "bfloat16", 1.0039062500000002, false, 1.0078125],
+        ["int32", "float16", -65520, false, -Infinity], ["float16", "bfloat16", -0, false, -0],
+        ["bfloat16", "int32", -2.5, false, -2], ["bfloat16", "float16", 2 ** -25, false, 0],
         ["uint64", "float64", (1n << 64n) - 1n, false, 2 ** 64], ["int32", "float32", 16777217, false, 16777216], ["float64", "float32", 0.1, false, Math.fround(0.1)]]) {
         const program = new Program();
         assert.equal(result(program, program[to], code => code.convert(code.temporary(program[to]), from, to, constant(program, from, value), checked)), expected, [from, to, value].join(" "));
@@ -85,7 +91,7 @@ test("conversions", () => {
 
 test("comparisons of numbers", () => {
     const relations = { equal: (a, b) => a === b, "not equal": (a, b) => a !== b, less: (a, b) => a < b, "less or equal": (a, b) => a <= b, greater: (a, b) => a > b, "greater or equal": (a, b) => a >= b };
-    for (const [type, values] of [["int32", [-2, 0, 3]], ["uint64", [0n, 1n, (1n << 64n) - 1n]], ["int64", [-1n, 0n, 1n << 40n]], ["float64", [NaN, -0, 0, 1.5, Infinity]]]) {
+    for (const [type, values] of [["int32", [-2, 0, 3]], ["uint64", [0n, 1n, (1n << 64n) - 1n]], ["int64", [-1n, 0n, 1n << 40n]], ["float16", [NaN, -0, 0, 1.5, Infinity]], ["bfloat16", [NaN, -0, 0, 1.5, Infinity]], ["float64", [NaN, -0, 0, 1.5, Infinity]]]) {
         for (const [name, apply] of Object.entries(relations)) for (const left of values) for (const right of values) {
             const program = new Program();
             assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), name, constant(program, type, left), constant(program, type, right), type)),

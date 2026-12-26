@@ -140,7 +140,7 @@ An order that a library sees is the same for every target, every order of files 
 - **Members of a union:** `types/rows/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/descriptions/described-order` compares two types so:
 
 1. The kind: basic, array, list, map, record, class, union.
-2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`, `string`, `null`.
+2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64`, `string`, `null`.
 3. Arrays by element, then length. Lists by element. Maps by key, then value.
 4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
 5. Classes by the package, the logical path of the module, the name of the class, and then the arguments from left to right. The package is the text that the target gives to the installed copy ([part 21](21-command.md)): its name, its version, and its place if a program has two copies with one version. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself.

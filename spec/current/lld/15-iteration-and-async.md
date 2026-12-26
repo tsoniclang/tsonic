@@ -242,7 +242,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 - It can be held, copied and passed to a library. It has no fields and no operators. `===`, `is` and a type argument do not show what is inside. Only the methods of the table do.
 - It is a type of its own: an `Unknown` that contains no value is present, and `Unknown | null` has two different empty states. In `Unknown | string` a text inside of the `Unknown` is not the `string`. A backend keeps them apart. `null` and `undefined` of a library are both no value, and `Unknown.from(null)` is passed on as `null`.
-- `asNumber` does not convert. A text `"3"` is no number. `-0`, infinity and NaN fit only `float32` and `float64`, and a number that would lose digits gives `null`.
+- `asNumber` does not convert. A text `"3"` is no number. `-0`, infinity and NaN fit only the four floating types, and a number that would lose digits gives `null`.
 - Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class is `Shareable`, because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.

@@ -13,7 +13,7 @@ function whole(union: TypeAst, members: uint32, absent: boolean): void {
     if (!is<UnionType>(union) || union.members.count !== members || union.absent !== absent) throw new Error("other members");
 }
 `;
-const basics = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float32", "float64", "string", "null"];
+const basics = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float16", "bfloat16", "float32", "float64", "string", "null"];
 // These have no place in the order. Two of them differ only in how they take their input.
 const others = ["Task<int32>", "Task<string>", "Sequence<string>", "Shared<int32>", "() => int32", "(x: int32[]) => void", "(x: owned<int32[]>) => void"];
 const called = part => part.kind === null && part.name.startsWith("(");

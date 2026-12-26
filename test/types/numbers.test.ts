@@ -1,5 +1,5 @@
 import {
-    Literal, decodeSource, domainFloat32, domainFloat64, encodeLiteral, leftValue,
+    Literal, decodeSource, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, encodeLiteral, leftValue,
     readLiteral,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
@@ -13,17 +13,15 @@ function decimal(text: string) {
     return literal;
 }
 
-test("every exponent across both binary formats matches independently rounded powers of two", () => {
-    const domains: ("Float32" | "Float64")[] = ["Float32", "Float64"];
-    for (const domain of domains) {
-        const bias = domain === "Float64" ? 1023 : 127;
-        const fraction = domain === "Float64" ? 52 : 23;
+test("every exponent across all four binary formats matches independently rounded powers of two", () => {
+    const domains = [[domainFloat16, 15, 10], [domainBFloat16, 127, 7], [domainFloat32, 127, 23], [domainFloat64, 1023, 52]] as const;
+    for (const [domain, bias, fraction] of domains) {
         const minimum = 1 - bias - fraction;
         for (let exponent = minimum - 1; exponent <= bias + 1; exponent += 1) {
             const spelling = exponent < 0 ? 5n ** BigInt(-exponent) + "e" + exponent : 2n ** BigInt(exponent) + ".0";
             const literal = decimal(spelling);
             assert.ok(literal);
-            const encoded = encodeLiteral(literal, false, domain === "Float32" ? domainFloat32 : domainFloat64);
+            const encoded = encodeLiteral(literal, false, domain);
             if (exponent > bias) {
                 assert.equal(encoded, null);
                 continue;
@@ -31,7 +29,7 @@ test("every exponent across both binary formats matches independently rounded po
             const expected = exponent < minimum ? 0n : exponent < 1 - bias
                 ? 1n << BigInt(exponent - minimum) : BigInt(exponent + bias) << BigInt(fraction);
             assert.ok(encoded);
-            assert.equal((BigInt(encoded.high) << 32n) | BigInt(encoded.low), expected, domain + " " + exponent);
+            assert.equal((BigInt(encoded.high) << 32n) | BigInt(encoded.low), expected, "fraction " + fraction + " exponent " + exponent);
         }
     }
 });

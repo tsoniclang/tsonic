@@ -4,7 +4,7 @@ import { current } from "./current.mjs";
 import { projectOf } from "./read.mjs";
 
 const quoted = value => JSON.stringify(value);
-const float = type => /^float(32|64)/.test(type);
+const float = type => /^(?:b?float16|float32|float64)/.test(type);
 
 // The value as an expression of this type, or null if a case has no text for it.
 function literal(value, type) {
@@ -19,7 +19,7 @@ function literal(value, type) {
     if (text === undefined) return null;
     const whole = float(type) && !/[.eIN]/.test(text) ? text + ".0" : text;
     const special = { NaN: "0.0 / 0.0", Infinity: "1.0 / 0.0", "-Infinity": "-1.0 / 0.0" }[text];
-    return special === undefined ? whole : `${type.startsWith("float32") ? "float32" : "float64"}(${special})`;
+    return special === undefined ? whole : `${type.match(/^(?:b?float16|float32|float64)/)?.[0] ?? "float64"}(${special})`;
 }
 
 // Whether the place does not have the value.
@@ -33,7 +33,7 @@ function differs(place, value, type) {
     const zero = value?.float === "-0" ? ` || 1.0 / ${place} > 0.0` : "";
     const arms = type.split("|").map(arm => arm.trim()).filter(arm => arm !== "null");
     if (arms.length > 1 && value !== null) {
-        const arm = arms.includes(typeof value) ? typeof value : arms.find(name => /^(u?int|float)/.test(name));
+        const arm = arms.includes(typeof value) ? typeof value : arms.find(name => /^(u?int|b?float)/.test(name));
         return `!is<${arm}>(${place}) || ${place} !== ${literal(value, arm)}`;
     }
     return `${missing}${place} !== ${literal(value, type)}${zero}`;
