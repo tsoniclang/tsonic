@@ -14,7 +14,8 @@ Both types implement `Plain` and `ImplicitlyCopyable`.
 The ordinary rules for a fixed array of that length apply. Constructors
 accept a fixed array of N values or a single value to repeat. The vector
 owns its values. A later write to the input has no effect. `count()`
-returns N. `get(i)` has the index check of an array.
+returns N. `get(i)` has the index check of an array. `lanes()` returns
+an independent fixed array of all N values.
 
 `Mask<N>` takes N bytes. `get(i)` is true for any nonzero byte. `bytes()`
 returns the fixed array by value. Comparisons produce only zero and one.
@@ -51,10 +52,43 @@ All binary vector inputs have the same shape and element type. The
 ordinary type checker enforces this. A comparison returns a mask of
 that length. The scalar operators for NaN and signed zero still apply.
 
-## 3. Representation and checks
+## 3. Whole numbers, permutations and indexed access
+
+The root exports whole-number functions with the same type and count
+on both sides. `bitAnd`, `bitOr`, `bitXor` and `bitNot` operate at lane width.
+`shiftLeft`, `shiftRight` and `shiftRightUnsigned` take one `uint32` distance
+for all lanes. As with `<<`, `>>` and `>>>`, the distance must be below the
+width. `saturatingAdd` and `saturatingSubtract` clamp each mathematical
+result to the range of the lane type. All nine take whole-number vectors
+only. A mask has `any()`, `all()` and `count()`. Count the true lanes.
+On an empty mask these give false, true and zero.
+
+`v.shuffle(positions)` takes N positions as a `uint32[N]`. A constant
+permutation can be written as `v.shuffle(comptime([2, 0, 1]))`.
+`v.shuffle(w, positions)` numbers the lanes of v followed by those of w.
+Positions may repeat. Any position outside the selected inputs fails.
+
+`Vector.gather<T, N>(source, positions)` and
+`v.scatter(destination, positions)` index a slice with a `Vector<uint32, N>`.
+`Vector.maskedLoad<T, N>(source, start, mask, fallback)` reads element
+start + i only on a true lane. The other lanes keep the corresponding
+values of the fallback vector. `v.maskedStore(destination, start, mask)`
+writes only the true lanes. No access is needed for an all-false mask.
+Check all active positions before access, without wrapping the sum.
+A failed check changes no destination element. Writes go in increasing
+lane order, so the last lane wins at a repeated scatter position.
+
+The four forms ending in `At` require an `unsafe` call. Their caller must
+establish the same in-range positions for all active lanes. The bodies use
+the single unchecked subscript of part 28, so `--test` rechecks those
+accesses. Both targets use the same Tsonic bodies. The native register
+width is unavailable as a Tsonic constant. Mojo chooses it for the target
+when it builds the generated program.
+
+## 4. Representation and checks
 
 The package sources in `libs/simd` own the contract. The root exports
-the two types. The implementation in `src/vector.ts` owns the checks and
+the two types and the whole-number operations. The implementation in `src/vector.ts` owns the checks and
 the order of the reductions. The private `Packed` value and operations
 have one description in `src/vector.rules.json`. They receive a checked
 range, never replace a slice and never keep an input.
@@ -71,9 +105,16 @@ of that target.
 
 Installed clients cover every element type, odd and even lane counts,
 full and partial slices, the last valid offset, a failed store, masks,
-arithmetic, conversion and reduction order. A GPU client imports both
+arithmetic, conversion and reduction order. Check the two permutations,
+signed and unsigned saturation, bit operations, sparse masks, repeated
+indices, refusal of all four unacknowledged calls and unchanged bytes
+on a failed write. A GPU client imports both
 module paths and transfers vectors. The CPU comparisons time a dot
-product and a multiply-add over slices against the same two operations
-written by hand on each target. Compare both checked against checked and unchecked against
-unchecked. Verify the results of every run. Aim at a time ratio of 1.10 or below. A limit
+product, multiply-add, shuffle, saturating addition and masked load
+against the same operations
+written by hand on each target. Inspect the generated machine instructions
+for eight-lane bitwise AND, left shift, saturating addition, shuffle of
+constant positions and gather. Use native Mojo operations when ordinary
+loops leave lanes scalar despite hardware support. Compare checked
+against checked and unchecked against unchecked. Verify the results of every run. Aim at a time ratio of 1.10 or below. A limit
 up to 1.50 needs a measured reason beside the check.
