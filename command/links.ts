@@ -372,7 +372,7 @@ function classFields(program: Program, type: TypeId, link: Link): string {
     let fields: { name: string, type: string }[] = [];
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
         const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
-        fields.add({ name: field.name, type: textOfType(program, field.type) });
+        if (!field.restricted) fields.add({ name: field.name, type: textOfType(program, field.type) });
     }
     return compareClass(link, args, fields);
 }

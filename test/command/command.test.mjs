@@ -380,3 +380,21 @@ test("a mismatched native field fails at the declaration before output", async (
         assert.throws(() => readFileSync(join(app, "out/rust/main.rs")), { code: "ENOENT" });
     }
 });
+
+test("private containment needs no Rust field but a public readonly field does", async () => {
+    const app = mkdtempSync(join(tmpdir(), "rust field visibility "));
+    const cli = await executable();
+    const write = project(app);
+    write("src/data.ts", `export declare class Pair implements ImplicitlyCopyable {
+        readonly left: int32;
+        private holds: int32;
+    }`);
+    const check = () => spawnSync(process.execPath, [cli, "check"], { cwd: app, encoding: "utf8" });
+    const valid = check();
+    assert.equal(valid.status, 0, valid.stderr);
+    write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair {}");
+    write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(_n:i32)->Pair { Pair {} }");
+    const missing = check();
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /data\.ts:.*RUST_LINK.*lacks public field left/);
+});

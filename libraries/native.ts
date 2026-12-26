@@ -286,17 +286,21 @@ function compareTypes(template: Link, declaration: Declaration, actuals: string[
 // Only actual Rust value fields have a mapping. Private containment
 // fields in a foreign description have no corresponding Rust member.
 export function compareClass(link: Link, actuals: string[], fields: { name: string, type: string }[]): string {
-    if (fields.count === 0 || link.fields.count === 0) return "";
+    if (fields.count === 0) return "";
     if (link.parameters.count !== actuals.count) return link.path + ": wrong type argument count";
     let closed = link.copy();
     for (const actual of actuals) closed.arguments.add(actual);
+    let native = new Map<string, string>();
+    for (const member of link.fields) {
+        if (native.has(member.source)) return link.path + " repeats field " + member.source;
+        native.set(member.source, member.type);
+    }
     for (const field of fields) {
-        for (const member of link.fields) {
-            if (member.source !== field.name) continue;
-            const found = instantiate(member.type, closed, link.names, true);
-            if (field.type !== found) {
-                return link.path + " field " + field.name + " expects " + field.type + ", found " + found;
-            }
+        const template = native.get(field.name);
+        if (template === null) return link.path + " lacks public field " + field.name;
+        const found = instantiate(template, closed, link.names, true);
+        if (field.type !== found) {
+            return link.path + " field " + field.name + " expects " + field.type + ", found " + found;
         }
     }
     return "";
