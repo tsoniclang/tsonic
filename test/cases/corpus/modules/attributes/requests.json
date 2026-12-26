@@ -1,0 +1,146 @@
+{
+  "rules": [
+    {
+      "rule": "Each marker has a declared place and constant input types",
+      "cases": [
+        {
+          "name": "alignment-from-constant",
+          "source": [
+            "const alignment: uint32 = 4 * 2;",
+            "attr(align(alignment));",
+            "class Point { x: int32; constructor(x: int32) { this.x = x; } }",
+            "export function run(): int32 { return new Point(3).x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 3}]
+        },
+        {
+          "name": "wrong-subject",
+          "source": [
+            "attr(inline);",
+            "class Point { x: int32; constructor(x: int32) { this.x = x; } }",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "inline", "start": 5, "end": 11, "reason": "inline can stand before a function or method"}]
+        },
+        {
+          "name": "repeat-across-directives",
+          "source": [
+            "attr(inline);",
+            "attr(inline);",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "inline", "start": 19, "end": 25, "related": [{"at": "inline", "start": 5, "end": 11}], "reason": "inline is given twice on run"}]
+        },
+        {
+          "name": "unknown-marker",
+          "source": [
+            "attr(urgent);",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "urgent", "start": 5, "end": 11, "reason": "Use a language marker or an imported attribute"}]
+        },
+        {
+          "name": "routine-not-marker",
+          "source": [
+            "function tag(): void {}",
+            "attr(tag());",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "tag()", "start": 9, "end": 14, "reason": "tag is not an attribute for a function"}]
+        },
+        {
+          "name": "wrong-message-type",
+          "source": [
+            "attr(deprecated(4));",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR03", "at": "4", "start": 16, "end": 17}]
+        },
+        {
+          "name": "zero-alignment",
+          "source": [
+            "attr(align(0));",
+            "class Point { x: int32; constructor(x: int32) { this.x = x; } }",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR03", "at": "0", "start": 11, "end": 12}]
+        },
+        {
+          "name": "not-a-power-of-two",
+          "source": [
+            "attr(align(24));",
+            "class Point { x: int32; constructor(x: int32) { this.x = x; } }",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR03", "at": "24", "start": 11, "end": 13}]
+        },
+        {
+          "name": "invalid-symbol",
+          "source": [
+            "attr(cname(\"1entry\"));",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR03", "at": "\"1entry\"", "start": 11, "end": 19}]
+        },
+        {
+          "name": "duplicate-symbol",
+          "source": [
+            "attr(cname(\"same\"));",
+            "function one(): int32 { return 1; }",
+            "attr(cname(\"same\"));",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR03", "at": "cname(\"same\")", "start": 62, "end": 75, "related": [{"at": "cname(\"same\")", "start": 5, "end": 18}]}]
+        },
+        {
+          "name": "generic-symbol",
+          "source": [
+            "attr(cname(\"id\"));",
+            "function id<T extends ImplicitlyCopyable>(x: T): T { return x; }",
+            "export function run(): int32 { return 6; }"
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "cname(\"id\")", "start": 5, "end": 16, "reason": "cname needs a single function without type parameters"}]
+        },
+        {
+          "name": "described-marker-alias",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"./mapping\";", "attr(Data(\"points\", { schema: \"public\" }));", "class Point { x: int32; constructor(x: int32) { this.x = x; } }", "export function run(): int32 { return 6; }"]},
+            {"instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "text": ["export declare function Table(name: string): void;"], "named": [{"id": "Table", "name": "Table", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}]}
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "wrong-place",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"./mapping\";", "attr(Data(\"points\"));", "export function run(): int32 { return 6; }"]},
+            {"instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "text": ["export declare function Table(name: string): void;"], "named": [{"id": "Table", "name": "Table", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}]}
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR02", "at": "Data(\"points\")", "start": 48, "end": 62, "reason": "Table is not an attribute for a function"}]
+        },
+        {
+          "name": "wrong-signature",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Table as Data } from \"./mapping\";", "attr(Data(4));", "class Point { x: int32; constructor(x: int32) { this.x = x; } }", "export function run(): int32 { return 6; }"]},
+            {"instance": "app", "module": "mapping", "logical": "mapping.ts", "path": "src/mapping.ts", "text": ["export declare function Table(name: string): void;"], "named": [{"id": "Table", "name": "Table", "facts": {"markerSite": ["class"], "markerNamed": ["schema:string"]}}]}
+          ],
+          "library": true,
+          "refused": [{"code": "ATTR03", "at": "Data(4)", "start": 48, "end": 55, "reason": "Available attribute forms Table(string)"}]
+        }
+      ]
+    }
+  ]
+}

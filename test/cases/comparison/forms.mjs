@@ -10,6 +10,7 @@ const isTarget = node => ts.isObjectLiteralExpression(node) && ts.isBinaryExpres
 
 // The names of the language that 0.2.0 does not know.
 const names = [
+    { of: ["attr", "inline", "align", "cname", "deprecated"], says: "0.2.0 has no attribute markers (low-level design 27)." },
     { of: ["Map", "Set"], says: "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4)." },
     { of: ["Slice"], says: "0.2.0 has no `Slice` (low-level design 17, section 2)." },
     { of: ["Indexed"], says: "0.2.0 has no `Indexed` (low-level design 15, section 1)." },
@@ -45,6 +46,9 @@ function isSeveral(node) {
 
 // The first one that fits is the reason. `now` is the code of the finding that takes the place of the old one.
 const forms = [
+    { codes: ["SYN03"], at: node => ts.isIdentifier(node) && node.text === "attr" && ts.isCallExpression(node.parent)
+        && node === node.parent.expression && ts.isExpressionStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent),
+        says: "A directive stands just before its declaration (low-level design 27)." },
     { codes: ["SYN03"], at: node => ts.isTypeLiteralNode(node) && inBound(node),
         says: "\"A record or a class fits if it has these public fields with exactly these types\" (" + part + "6)." },
     { codes: ["SYN03"], at: node => node.kind === ts.SyntaxKind.BarToken && ts.isUnionTypeNode(node.parent) && inBound(node.parent),
