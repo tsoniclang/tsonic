@@ -302,6 +302,11 @@ export function documentation(folder, alias) {
     }
 }
 
+// Cargo reports physical manifest paths, even below a linked project.
+function dependencyPath(folder, installed) {
+    return relative(realpathSync(folder), realpathSync(installed));
+}
+
 export function dependency(folder, packageFolder) {
     try {
         const target = process.env.CARGO_BUILD_TARGET ?? /^host: (.+)$/m.exec(run(folder, "rustdoc", ["-vV"]))[1];
@@ -312,7 +317,7 @@ export function dependency(folder, packageFolder) {
         const matches = node.deps.filter(d => d.dep_kinds.some(k => k.kind === null) &&
             graph.packages.some(p => p.id === d.pkg && realpathSync(p.manifest_path) === expected));
         if (matches.length === 1) return ["", matches[0].name];
-        const path = relative(folder, packageFolder);
+        const path = dependencyPath(folder, packageFolder);
         return ["Add a distinct direct dependency using cargo add --path '" + path.replaceAll("'", "'\\''") + "'"];
     } catch (error) { return [error.message]; }
 }
@@ -416,7 +421,7 @@ export function feature(folder, alias, modules) {
         const requested = [...missing].sort();
         const quote = word => /^[a-zA-Z0-9_.,+/-]+$/.test(word) ? word : "'" + word.replaceAll("'", "'\\''") + "'";
         const args = ["cargo", "add"];
-        if (pkg.source === null) args.push("--path", relative(folder, dirname(pkg.manifest_path)));
+        if (pkg.source === null) args.push("--path", dependencyPath(folder, dirname(pkg.manifest_path)));
         else args.push(pkg.name);
         if (alias !== pkg.name.replaceAll("-", "_")) args.push("--rename", alias);
         args.push("--features", requested.join(","));

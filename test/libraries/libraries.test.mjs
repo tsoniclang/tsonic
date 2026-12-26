@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -335,4 +335,22 @@ test("one Cargo command covers the missing features of the reached modules", () 
 `);
     const reason = feature(folder, "calc", ["net", "extra", "net"]);
     assert.equal(reason, "Missing features extra, network of reader-math. Run cargo add --path math --rename calc --features extra,network");
+});
+
+test("a linked project keeps the same Cargo identity and repair paths", () => {
+    const folder = fixture();
+    const link = join(mkdtempSync(join(tmpdir(), "linked project ")), "app");
+    symlinkSync(folder, link, "dir");
+    const direct = documentation(folder, "calc");
+    assert.equal(direct[0], "");
+    const linked = documentation(link, "calc");
+    assert.equal(linked[0], "");
+    assert.equal(linked[1], direct[1]);
+    assert.deepEqual(dependency(link, join(folder, "math")), ["", "calc"]);
+    assert.equal(feature(link, "calc", "extra"),
+        "Missing feature extra of reader-math. Run cargo add --path math --rename calc --features extra");
+    mkdirSync(join(folder, "other"));
+    writeFileSync(join(folder, "other/Cargo.toml"), '[package]\nname="other"\nversion="1.0.0"\n');
+    assert.deepEqual(dependency(link, join(folder, "other")),
+        ["Add a distinct direct dependency using cargo add --path 'other'"]);
 });
