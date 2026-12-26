@@ -23,6 +23,10 @@ includes src and out/csharp by default. Exclude npm dependencies to
 avoid compiling provider source and generated intermediates twice.
 
     <PropertyGroup>
+      <!-- Generated code is checked at native publication. -->
+      <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+      <EnableAotAnalyzer>false</EnableAotAnalyzer>
+      <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <Features>$(Features);runtime-async=on</Features>
     </PropertyGroup>
@@ -30,6 +34,10 @@ avoid compiling provider source and generated intermediates twice.
       <Compile Remove="node_modules/**/*.cs" />
     </ItemGroup>
 
+The three analyzer settings avoid repeating reflection analysis during
+compilation. They apply to the whole new project, including handwritten
+files. Keep these analyzers enabled if you need their early diagnostics.
+The command never changes an existing SDK project or requires these settings.
 For native publication add `<PublishAot>true</PublishAot>` in PropertyGroup.
 
 Then set up Tsonic and emit source.

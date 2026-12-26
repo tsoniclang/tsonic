@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import type { ModuleKey } from "@source/project";
 import type { Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
 import { encoded } from "../selection/publication.js";
@@ -94,7 +96,19 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     if (main !== null) project.files.add(startModule(main, used.tasks, selection.waits));
-    project.files.add(new CSharpFile("generated/M0.cs", resolveOwners(printModule(tree), layout.nativeModules)));
+    const parts = printModule(tree);
+    for (const part of parts) {
+        if (part.lines.count === 0) continue;
+        const source = part.source;
+        let name = "M0";
+        if (source !== null && parts.count > 1) {
+            const row = program.rows.modules.at(new Id<ModuleKey>(source));
+            const hash: borrow<((text: string) => string) | null> = options.digest;
+            name = hash === null ? `Module${source}` : "M_" + hash(row.packageInstance + "\u0000" + row.name);
+        }
+        if (part.index !== 0) name += `_${part.index}`;
+        project.files.add(new CSharpFile("generated/" + name + ".cs", resolveOwners(part.text(), layout.nativeModules)));
+    }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
     if (main === null && !options.internalOnly) {
         const problem = publish(project, options, selection, used.tasks);

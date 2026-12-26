@@ -33,6 +33,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     }
     result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
     let routine = new Routine(method, result);
+    routine.sourceModule = program.site(instance.origin).module.position;
     if (instance.form.yields) {
         if (result.item === "") return unsupported("CSHARP", "sequence item", at);
         routine.outcome = new Type("Unit");

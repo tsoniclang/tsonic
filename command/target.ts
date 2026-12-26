@@ -75,8 +75,8 @@ export class CSharp implements Target {
                 if (!name.isEmpty) options.identity = name + "@" + packageInfo.text("version");
                 output.uses(path);
             }
-            options.digest = fingerprint;
         }
+        options.digest = fingerprint;
         for (const module of this.references.modules) {
             for (const row of module.items) {
                 if (row.link.sites === 0) continue;

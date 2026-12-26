@@ -96,11 +96,63 @@ function body(lines: mut<string[]>, row: Routine): void {
     }
 }
 
-export function printModule(tree: Tree): string {
-    let lines: string[] = ["namespace Tsonic.Generated;",
-        "#pragma warning disable CS0162, CS0219", "internal static class M0", "{"];
+export class Part {
+    readonly source: uint32 | null;
+    readonly index: uint32;
+    lines: string[];
+    constructor(source: uint32 | null, index: uint32) {
+        this.source = source;
+        this.index = index;
+        this.lines = [];
+    }
+    text(): string {
+        return "namespace Tsonic.Generated;\n#pragma warning disable CS0162, CS0219\ninternal static partial class M0\n{\n" + this.lines.join("\n") + "\n}\n";
+    }
+}
+
+function append(parts: mut<Part[]>, current: uint32, member: string[]): uint32 {
+    let position = current;
+    if (parts[current].lines.count !== 0 && parts[current].lines.count + member.count > 8184) {
+        const source = parts[current].source;
+        const index = parts[current].index;
+        position = parts.count;
+        parts.add(new Part(source, index + 1));
+    }
+    for (const line of member) parts[position].lines.add(line);
+    return position;
+}
+
+export function printModule(tree: Tree): Part[] {
+    let parts: Part[] = [];
+    let positions = new Map<uint32, uint32>();
+    for (const row of tree.methods) {
+        if (!positions.has(row.sourceModule)) {
+            positions.set(row.sourceModule, parts.count);
+            parts.add(new Part(row.sourceModule, 0));
+        }
+    }
+    let shared: uint32 = 0;
+    if (parts.count !== 1) {
+        shared = parts.count;
+        parts.add(new Part(null, 0));
+    }
+    helpers(parts, shared, tree);
+    for (const row of tree.methods) {
+        let lines: string[] = [];
+        method(lines, row);
+        const position = positions.get(row.sourceModule) ?? 0;
+        positions.set(row.sourceModule, append(parts, position, lines));
+    }
+    return move(parts);
+}
+
+function helpers(parts: mut<Part[]>, initial: uint32, tree: Tree): void {
+    let shared = initial;
+    let lines: string[] = [];
     for (const note of tree.notes) lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
+    shared = append(parts, shared, lines);
     for (const item of tree.constants) {
+        lines = [];
         const type = typeName(item.type);
         lines.add(`    private static class C${item.id}`);
         lines.add("    {");
@@ -108,16 +160,36 @@ export function printModule(tree: Tree): string {
         lines.add(`        internal static ref ${type} Storage => ref Cell.Data<${type}>();`);
         lines.add(`        static C${item.id}() { Storage = ${operand(item.value)}; }`);
         lines.add("    }");
+        shared = append(parts, shared, lines);
     }
-    for (const item of tree.policies) policy(lines, item);
-    for (const end of tree.environments) work(lines, end, true);
-    for (const end of tree.steps) work(lines, end, false);
-    for (const row of tree.adapters) adapter(lines, row);
-    callbacks(lines, tree);
-    for (const row of tree.dispatches) dispatch(lines, row);
-    for (const row of tree.methods) method(lines, row);
-    lines.add("}");
-    return lines.join("\n") + "\n";
+    for (const row of tree.policies) {
+        lines = [];
+        policy(lines, row);
+        shared = append(parts, shared, lines);
+    }
+    for (const row of tree.environments) {
+        lines = [];
+        work(lines, row, true);
+        shared = append(parts, shared, lines);
+    }
+    for (const row of tree.steps) {
+        lines = [];
+        work(lines, row, false);
+        shared = append(parts, shared, lines);
+    }
+    for (const row of tree.adapters) {
+        lines = [];
+        adapter(lines, row);
+        shared = append(parts, shared, lines);
+    }
+    let groups: string[][] = [];
+    callbacks(groups, tree);
+    for (const group of groups) shared = append(parts, shared, group);
+    for (const row of tree.dispatches) {
+        lines = [];
+        dispatch(lines, row);
+        shared = append(parts, shared, lines);
+    }
 }
 
 function dispatch(lines: mut<string[]>, row: Dispatch): void {

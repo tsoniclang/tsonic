@@ -14,10 +14,16 @@ function create(library: boolean): string {
     return `dotnet new ${template} -n app -o . -f net11.0\nRemove the template ${source}.`;
 }
 
-function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean): string {
+function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean, fresh: boolean): string {
     let lines: string[] = [];
     if (unsafeCode || asynchronous) {
         lines.add("<PropertyGroup>");
+        if (fresh) {
+            lines.add("  <!-- Generated code is checked at native publication. -->");
+            lines.add("  <EnableTrimAnalyzer>false</EnableTrimAnalyzer>");
+            lines.add("  <EnableAotAnalyzer>false</EnableAotAnalyzer>");
+            lines.add("  <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>");
+        }
         if (unsafeCode) lines.add("  " + unsafeLine);
         if (asynchronous) lines.add("  " + asyncLine);
         lines.add("</PropertyGroup>");
@@ -27,7 +33,7 @@ function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean
 }
 
 export function setup(library: boolean): string {
-    return create(library) + "\nAdd before </Project> in app.csproj:\n" + block(true, true, true)
+    return create(library) + "\nAdd before </Project> in app.csproj:\n" + block(true, true, true, true)
         + "\nFor each native library add its project reference before restoring. Run dotnet restore."
         + "\nRun npx tsonic build, then dotnet build -c Release.";
 }
@@ -48,7 +54,7 @@ function missing(text: string): string {
     if (clean.contains("<Import") || clean.contains("Condition=")) return "";
     const explicit = clean.contains("<EnableDefaultCompileItems>false</EnableDefaultCompileItems>");
     return block(!clean.contains("<AllowUnsafeBlocks>true</AllowUnsafeBlocks>"), !clean.contains("runtime-async=on"),
-        !explicit && !clean.contains("node_modules/") && !clean.contains("node_modules\\"));
+        !explicit && !clean.contains("node_modules/") && !clean.contains("node_modules\\"), false);
 }
 
 export function projectsAt(folder: string): string[] {

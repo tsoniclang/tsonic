@@ -21,6 +21,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
         const report = invoke(cwd, command, 0);
         assert.match(report, /dotnet new console/);
         assert.match(report, /AllowUnsafeBlocks/);
+        for (const name of ["Trim","Aot","SingleFile"]) assert.ok(report.includes(`<Enable${name}Analyzer>false</Enable${name}Analyzer>`));
         assert.match(report, /handbook\/csharp\/build/);
     }
     assert.equal(existsSync(join(cwd, "app.csproj")), false);
@@ -551,4 +552,33 @@ class Probe {
     }
 }`);
     execFileSync("dotnet",["run","--project","Example.csproj"],{cwd,timeout:90000});
+});
+
+test("source modules keep stable partial files and accurate call locations", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp modules "));
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd,"tsonic.json"), JSON.stringify({main:"src/main.ts", targets:["csharp"]}));
+    writeFileSync(join(cwd,"src/main.ts"), 'import { first } from "./worker";\nexport function main(): void { first(); }');
+    const source = join(cwd,"src/worker.ts");
+    const program = 'export function first(): void {\n    second();\n    second();\n}\nfunction second(): void {}';
+    writeFileSync(source, program);
+    const output = join(cwd,"out/csharp");
+    function build() {
+        invoke(cwd, "build", 0);
+        const paths = JSON.parse(readFileSync(join(output,"manifest.json"))).files;
+        return paths.filter(p=>/^generated\/M_.*\.cs$/.test(p)).map(p=>[p,readFileSync(join(output,p),"utf8")]);
+    }
+    const before = build();
+    assert.equal(before.length,2);
+    const main = before.find(([,code])=>code.includes("main.ts"));
+    const worker = before.find(([,code])=>code.includes("worker.ts"));
+    assert.match(main[1], /internal static partial class M0/);
+    assert.match(worker[1], /#line 2 .*worker\.ts"/);
+    assert.match(worker[1], /#line 3(?: |\n)/);
+    writeFileSync(source, "\n"+program);
+    const after = new Map(build());
+    assert.equal(after.get(main[0]),main[1]);
+    assert.notEqual(after.get(worker[0]),worker[1]);
+    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
 });

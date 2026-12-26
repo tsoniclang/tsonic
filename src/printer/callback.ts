@@ -46,7 +46,7 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
     lines.add("        }");
 }
 
-export function callbacks(lines: mut<string[]>, tree: Tree): void {
+export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     let ids = new Set<uint32>();
     for (const adapter of tree.adapters) for (const slot of adapter.inputs) {
         const id = slot.callback;
@@ -59,13 +59,17 @@ export function callbacks(lines: mut<string[]>, tree: Tree): void {
             const id = input.callback;
             if (id !== null) ids.add(id);
         }
+        let lines: string[] = [];
         receive(lines, call);
+        groups.add(move(lines));
     }
     for (const row of tree.dispatches) {
         if ((row.slot !== null && row.slot !== 0) || !ids.has(row.id)) continue;
+        let lines: string[] = [];
         lines.add(`    private sealed class Callback${row.id}(Binding value, bool owns) : CallbackOwner(value, owns) {`);
         invocation(lines, row);
         lines.add("    }");
+        groups.add(move(lines));
     }
 }
 

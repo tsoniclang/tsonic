@@ -209,9 +209,10 @@ does not establish a C# self-build.
 ### Running the shared bridge
 
 The cases test compiles the checked frontend and target together with the
-pinned bootstrap in a fresh temporary directory. Each selected project
-uses an isolated SDK assembly because generated runtime types share a
-namespace. Caller.cs reads only method names and inputs, resolves parameter
+pinned bootstrap in a fresh temporary directory. One SDK assembly can contain up to
+320 clients and 24 runtime profiles. Each profile has a distinct namespace.
+Clients share a runtime only for identical runtime file sets and message
+requirements. Each client gets a child namespace of its profile. Caller.cs reads only method names and inputs, resolves parameter
 types on the published class, runs under the public Host when present and
 writes answers separately from console output. The runner alone sees the
 expected answers. There is no assumed pending set. Missing fixture links

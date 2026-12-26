@@ -469,13 +469,25 @@ constructors and generic bodies. A `static readonly` value belongs to its
 closed owner. Use declaration ids for references, including re-exports.
 A private name never depends on a public spelling being globally unique.
 
-Partition by module with a separate internal static class for each unit.
-For unusually large modules partition between whole declarations, using
-the same deterministic size policy. Keep a single body intact. The split
-addresses the compilation cost measured in [section 14](../measurements.md).
-Use qualified calls across classes. No run-order dependency on C# static
+Keep one internal static partial class M0. Closures, dispatch tables and
+release helpers share private members. Separate classes would require
+wider access and cross-class qualification for the same closed rows.
+Place methods by their definition module, including specializations.
+For multiple parts derive source names from the package instance and
+module name digest (module id for in-memory emission without a digest).
+M0.cs holds shared declarations or the entire single-part program.
+Split again before the next complete member group would exceed 8,192
+lines including the file wrapper. Keep a larger single group intact.
+Number the continuations within that module. No run-order dependency on C# static
 constructors. Build immutable constants from their known values and
 establish runtime-owned storage before calling user code.
+
+Mark generated C# with the auto-generated header. In the compiler's own
+Command.csproj disable EnableTrimAnalyzer, EnableAotAnalyzer and
+EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
+of closed generated code. Preserve the IL checks at NativeAOT publication
+and all ordinary compiler diagnostics. New project instructions explain
+these settings. Existing projects retain their analyzer choices.
 
 Attach `#line` to written effects using `program.site` and `program.position`.
 Map to the actual source in force, with a path relative to the generated
