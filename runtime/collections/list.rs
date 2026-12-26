@@ -127,3 +127,12 @@ mod changes {
         assert_eq!(pop_optional(&mut v), None);
     }
 }
+
+pub fn clear_releasing<T: crate::Release>(items: &mut Vec<T>) {
+    while let Some(item) = items.pop() { item.release(); }
+}
+
+pub fn resize_releasing<T: crate::Release + Clone>(items: &mut Vec<T>, length: u32, value: &T) {
+    while items.len() > length as usize { items.pop().unwrap().release(); }
+    resize(items, length, value);
+}

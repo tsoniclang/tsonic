@@ -18,11 +18,12 @@ import { externalName, functionName } from "../../selection/names.js";
 import { Address, Builtin, Load, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Frame } from "../frame/frame.js";
+import type { Ending } from "../releases/ending.js";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 
-export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Statement | null {
+export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
+    const frame = ending.frame;
     const operation = code.body.rows.operations.at(id);
     const row = operation.operation;
     if (!is<Call>(row)) return null;
@@ -50,8 +51,9 @@ export function call(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
     }
     if (is<BuiltInTarget>(target)) {
         const text = textFunction(target.operation, row.inputs.count);
-        const other = text === null ? mapFunction(program, target) : text;
-        const name = other === null ? listFunction(program, code, row, target) : other;
+        const releasing = ending.inputs.at(id.position) !== 0;
+        const other = text === null ? mapFunction(program, target, releasing) : text;
+        const name = other === null ? listFunction(program, code, row, target, releasing) : other;
         if (name === null) return null;
         const fails = target.operation.fails(row.inputs.count);
         if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));

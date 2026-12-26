@@ -4,7 +4,7 @@ import type { Slot } from "@core/storage/slot";
 import { Address, Method } from "../../tree/expression.js";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Write } from "@core/operations/transfer";
-import { ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
+import { EntryStep, ElementStep, TargetStep, type PlaceId } from "@core/storage/place";
 import type { ReleaseStep } from "@core/bodies/release";
 import { Outline } from "@program/rows/outline";
 import type { Layout } from "../../layout/layout.js";
@@ -24,7 +24,7 @@ import type { Tree } from "../../tree/tree.js";
 import { keptStorage } from "../slots/space.js";
 import { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
-import { release } from "./release.js";
+import { releasedInputs } from "./release.js";
 
 export class Ending {
     readonly frame: Frame;
@@ -34,9 +34,11 @@ export class Ending {
 
     readonly flags: Flags;
     readonly native: Uint32Vector;
+    readonly inputs: Uint32Vector;
 
     constructor(tree: mut<Tree>, code: Verified, frame: Frame, program: Program, layout: Layout) {
         this.frame = frame;
+        this.inputs = releasedInputs(program, code, layout.releasing);
         const kept = keptStorage(code, frame, tree);
         const lists = new Releases(code, layout.releasing, kept);
         this.flags = new Flags(code, lists, tree);
@@ -65,8 +67,7 @@ export class Ending {
                     const address = tree.expressions.add(new Address(value, false, false));
                     owner = tree.expressions.add(new Method(address, "read"));
                 }
-                const destruction = step.plain || this.native.at(id.position) !== 0
-                    ? new Destroy(owner, 0, true) : release(program, step.type, owner);
+                const destruction = new Destroy(owner, step.plain || this.native.at(id.position) !== 0);
                 const action = tree.addStatement(destruction);
                 const when = step.when;
                 if (!is<ByFlag>(when)) out.append(action);
@@ -162,7 +163,7 @@ function projected(code: Verified, place: PlaceId): boolean {
     const steps = code.body.rows.places.at(place).steps;
     for (let i: uint32 = 0; i < steps.count; i += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(steps, i));
-        if (is<TargetStep>(step) || is<ElementStep>(step)) return true;
+        if (is<TargetStep>(step) || is<EntryStep>(step) || is<ElementStep>(step)) return true;
     }
     return false;
 }

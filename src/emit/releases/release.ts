@@ -1,27 +1,21 @@
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
+import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Verified } from "@core/bodies/verified";
+import { Call } from "@core/operations/call";
+import type { OperationRow } from "@core/operations/operation";
+import { is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindList } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
-import type { uint32 } from "@platform/core";
-import type { Expression } from "../../tree/expression.js";
-import { nullable, onlyArm, tagged } from "../../layout/union.js";
-import { Destroy } from "../../tree/statement.js";
+import { releasedElement, type Releasing } from "@program/targets/releasing";
 
-// A list visits each owned element in reverse. Its buffer remains owned by Rust.
-export function release(program: Program, type: TypeId, value: Id<Expression>): Destroy {
-    return new Destroy(value, releaseDepth(program, type), false);
-}
-
-export function releaseDepth(program: Program, type: TypeId): uint32 {
-    let depth: uint32 = 0;
-    let item = type;
-    for (;;) {
-        const payload = onlyArm(program, item);
-        if (payload !== null) item = payload;
-        else if (program.types.kind(item).same(kindList) || program.types.kind(item).same(kindArray)) item = program.types.argument(item, 0);
-        else break;
-        depth += 1;
+// A mutation can own the previous element even though it borrows the receiver.
+export function releasedInputs(program: Program, code: Verified, releasing: Releasing): Uint32Vector {
+    const count = code.body.rows.operations.count();
+    let inputs = zeros(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const op = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        if (!is<Call>(op)) continue;
+        const element = releasedElement(program.types, op);
+        if (element !== null && releasing.has(element)) inputs.replace(i, 1);
     }
-    if (tagged(program, item) && nullable(program, item)) depth += 1;
-    return depth;
+    return move(inputs);
 }

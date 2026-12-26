@@ -16,13 +16,15 @@ import { placeText } from "../frame/link.js";
 import { operand } from "../slots/operand.js";
 import { Access, place } from "../values/place.js";
 
-export function mapFunction(program: Program, target: BuiltInTarget): string | null {
+export function mapFunction(program: Program, target: BuiltInTarget, releasing: boolean): string | null {
     const op = target.operation;
     if (op.same(builtFound)) return "tsonic_runtime::map::found";
     if (op.same(builtMap) || op.same(builtSet)) return "tsonic_runtime::map::new";
     if (!hasEntries(program.types.kind(target.type))) return null;
     if (op.same(builtCount)) return "tsonic_runtime::map::length";
     if (op.same(builtReserve)) return "tsonic_runtime::map::reserve";
+    if (releasing && op.same(builtClear)) return "tsonic_runtime::map::clear_releasing";
+    if (releasing && op.same(builtPut)) return "tsonic_runtime::map::put_releasing";
     if (op.same(builtClear)) return "tsonic_runtime::map::clear";
     if (op.same(builtFirst)) return "tsonic_runtime::map::first";
     if (op.same(builtFollowing)) return "tsonic_runtime::map::following";

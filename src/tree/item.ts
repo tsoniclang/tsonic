@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { Type } from "./type.js";
@@ -58,10 +58,10 @@ export class Variant implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: Type;
 
-    readonly depth: uint32 | null;
+    readonly release: boolean;
 
-    constructor(name: string, type: Type, depth: uint32 | null) {
-        this.depth = depth;
+    constructor(name: string, type: Type, release: boolean) {
+        this.release = release;
         this.name = name;
         this.type = type;
     }

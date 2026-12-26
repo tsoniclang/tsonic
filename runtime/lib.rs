@@ -42,3 +42,7 @@ mod unicode;
 
 #[path = "numbers/number_text.rs"]
 pub mod number_text;
+
+#[path = "sharing/releases.rs"]
+mod releases;
+pub use releases::Release;

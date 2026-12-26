@@ -320,6 +320,17 @@ By steps a node takes 19 to 20 ns, and by nested `Drop` 30 ns (R5).
 - The automatic locals and the inputs of an async function, when its future ends or is dropped.
 - Everything else is released by the plan. Rust has no collector and no finalizer that could do more.
 
+For an infallible planned release the emitter calls
+`tsonic_runtime::Release::release(owner)`. Generated structs implement
+the trait in cleanup order and enums select the active payload.
+`Option`, fixed arrays, lists and maps implement it once in the runtime.
+A collection mutation uses the same implementation when the shared
+`releasedElement` and `Releasing` say it releases an owner. For a map
+replacement, install the new value first. During clear, pop from the end,
+release the value before the key, and retain the buffers. Rust storage
+destruction never invokes this trait implicitly. Fallible releases need
+the error path of section 8 and remain refused until it is emitted.
+
 ## 11. Tests
 
 | Proof | Group |

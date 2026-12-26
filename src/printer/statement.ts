@@ -110,22 +110,9 @@ function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
-    if (row.native) {
-        out.text("core::mem::drop(");
-        expression(out, tree, row.value);
-        out.text(")");
-        return;
-    }
-    for (let i: uint32 = 0; i < row.depth; i += 1) {
-        out.text("for item in ");
-        if (i === 0) expression(out, tree, row.value);
-        else out.text("item");
-        out.text(".into_iter().rev() { ");
-    }
-    if (row.depth === 0) expression(out, tree, row.value);
-    else out.text("item");
-    out.text(".release()");
-    for (let i: uint32 = 0; i < row.depth; i += 1) out.text(" }");
+    out.text(row.native ? "core::mem::drop(" : "tsonic_runtime::Release::release(");
+    expression(out, tree, row.value);
+    out.text(")");
 }
 
 function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {

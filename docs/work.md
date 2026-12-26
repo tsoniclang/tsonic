@@ -78,7 +78,7 @@ round waits for this list to empty and for permission to use the machine.
 | 1 | Audit numeric conversions, constant forms, templates and command entry shapes against the shared tables. |
 | 2 | Borrowed public results and nested field loans, remaining adapter conversions, fallible release hooks and partially constructed owners on all exits. |
 | 3 | Recursive layouts, boxed edges, iterative release, nested constant and union projections. |
-| 4 | Map and list mutations with release hooks and in-place extension of text. Compare shortest formatting with R26. |
+| 4 | In-place extension of text. Fallible collection cleanup closes with slice 2. Compare shortest formatting with R26. |
 | 5 | Closure environments, interface dispatch, independent copy policies, shared and weak owners, atomics and locks. |
 
 ### Slice 1: from the command to a program

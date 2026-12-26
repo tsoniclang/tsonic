@@ -33,9 +33,9 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     const release = row.release;
     if (release !== null) {
         out.line();
-        out.text("impl ");
+        out.text("impl tsonic_runtime::Release for ");
         out.text(row.name);
-        out.text(" { pub fn release(mut self) ");
+        out.text(" { fn release(mut self) ");
         block(out, tree, release);
         out.text(" }");
     }

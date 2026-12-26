@@ -173,12 +173,11 @@ pub fn get<K: Eq + Hash, V: Clone>(map: &Map<K, V>, key: impl Borrow<K>) -> Opti
     found(index).then(|| map.entry(index).value.clone())
 }
 
-pub fn replace<K: Eq + Hash + Clone, V>(map: &mut Map<K, V>, key: impl Borrow<K>, value: V) -> Option<V> {
-    let key = key.borrow();
-    let code = hash(key);
+pub fn replace<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) -> Option<V> {
+    let code = hash(&key);
     let total = map.live as usize;
     map.prepare(total.saturating_add(1).min(NONE as usize));
-    let at = map.probe(code, key);
+    let at = map.probe(code, &key);
     let index = map.slots[at];
     if found(index) {
         let entry = map.entries[index as usize].as_mut().unwrap();
@@ -186,11 +185,11 @@ pub fn replace<K: Eq + Hash + Clone, V>(map: &mut Map<K, V>, key: impl Borrow<K>
     }
     map.live = list::count(total + 1);
     map.slots[at] = list::count(map.entries.len());
-    map.entries.push(Some(Entry { value, key: key.clone(), hash: code }));
+    map.entries.push(Some(Entry { value, key, hash: code }));
     None
 }
 
-pub fn put<K: Eq + Hash + Clone, V>(map: &mut Map<K, V>, key: impl Borrow<K>, value: V) {
+pub fn put<K: Eq + Hash, V>(map: &mut Map<K, V>, key: K, value: V) {
     drop(replace(map, key, value));
 }
 
@@ -206,7 +205,7 @@ pub fn take<K: Eq + Hash, V>(map: &mut Map<K, V>, key: impl Borrow<K>) -> Option
     Some(map.entries[index as usize].take().unwrap().value)
 }
 
-pub fn include<K: Eq + Hash + Clone>(set: &mut Set<K>, key: impl Borrow<K>) -> bool {
+pub fn include<K: Eq + Hash>(set: &mut Set<K>, key: K) -> bool {
     replace(set, key, ()).is_none()
 }
 
@@ -255,4 +254,20 @@ mod tests {
         assert!(exclude(&mut set, 1));
         assert!(!exclude(&mut set, 1));
     }
+}
+
+pub fn clear_releasing<K, V: crate::Release>(map: &mut Map<K, V>) {
+    while let Some(entry) = map.entries.pop() {
+        if let Some(item) = entry { item.value.release(); }
+    }
+    map.live = 0;
+    map.slots.fill(NONE);
+}
+
+impl<K, V: crate::Release> crate::Release for Map<K, V> {
+    fn release(mut self) { clear_releasing(&mut self); }
+}
+
+pub fn put_releasing<K: Eq + Hash, V: crate::Release>(map: &mut Map<K, V>, key: K, value: V) {
+    if let Some(old) = replace(map, key, value) { old.release(); }
 }

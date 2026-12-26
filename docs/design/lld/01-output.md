@@ -169,7 +169,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         block.rs              a block with one owner (not written yet)
         count.rs              the two counts of a block with several owners (not written yet)
         mutex.rs              lock and guard (not written yet)
-        releases.rs           the list of a release by steps (not written yet)
+        releases.rs           the list of a release by steps
         shared.rs             Shared and Weak (not written yet)
       storage/              addresses and representation
         function.rs           function values (not written yet)

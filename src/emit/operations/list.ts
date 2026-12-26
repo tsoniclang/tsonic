@@ -20,7 +20,7 @@ import type { Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand } from "../slots/operand.js";
 
-export function listFunction(program: Program, code: Verified, row: Call, target: BuiltInTarget): string | null {
+export function listFunction(program: Program, code: Verified, row: Call, target: BuiltInTarget, releasing: boolean): string | null {
     const op = target.operation;
     const kind = program.types.kind(target.type);
     if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindSlice)) {
@@ -52,7 +52,8 @@ export function listFunction(program: Program, code: Verified, row: Call, target
         if (!nullable(program, element)) return null;
         return "tsonic_runtime::list::pop_optional";
     }
-    if (program.rows.cleanup(element) !== null) return null;
+    if (releasing && op.same(builtClear)) return "tsonic_runtime::list::clear_releasing";
+    if (releasing && op.same(builtResize)) return "tsonic_runtime::list::resize_releasing";
     if (op.same(builtClear)) return "tsonic_runtime::list::clear";
     if (op.same(builtResize)) {
         const last = code.body.rows.taken.at(code.body.rows.pool.at(row.inputs, 2));

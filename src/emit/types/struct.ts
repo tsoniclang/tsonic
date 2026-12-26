@@ -6,8 +6,7 @@ import { moduleName } from "../../selection/modules.js";
 import { functionName } from "../../selection/names.js";
 import type { Block } from "../../tree/block.js";
 import { Address, type Expression, Field, Invoke, Receiver } from "../../tree/expression.js";
-import { Evaluate, type Statement } from "../../tree/statement.js";
-import { release } from "../releases/release.js";
+import { Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
@@ -28,7 +27,7 @@ export function emitTypes(program: Program, reach: Reach, forms: Layout): Tree |
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindMap)) {
-            if (forms.releasing.has(program.types.argument(type, 1))) return unsupported("RUST", "map value release", null);
+            if (forms.releasing.throws(type) || forms.releasing.group(type) !== null) return unsupported("RUST", "recursive or failing map release", null);
             continue;
         }
         if (tagged(program, type)) {
@@ -84,7 +83,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, reach:
         if (!is<FieldPart>(part)) return unsupported("RUST", "non-field release", site);
         if (!layout.releasing.has(part.type)) continue;
         const value = tree.expressions.add(new Field(receiver, part.position));
-        body.append(tree.addStatement(release(program, part.type, value)));
+        body.append(tree.addStatement(new Destroy(value, false)));
     }
     return tree.block(body);
 }
