@@ -43,27 +43,10 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<ReadItem>(row)) return readItem(out, tree, row, null);
     if (is<Offer>(row)) return offer(out, tree, row, null);
     if (is<OnError>(row)) return onError(out, tree, row);
-    if (is<Collect>(row)) {
-        out.text("let mut cleanup: Result<(), tsonic_runtime::Failure> = ");
-        out.text(row.closing ? "Err(error.clone())" : "Ok(())");
-    } else if (is<Attempt>(row)) {
-        out.text("tsonic_runtime::remember(&mut cleanup, ");
-        if (!row.hook) out.text("tsonic_runtime::TryRelease::try_release(");
-        expression(out, tree, row.value);
-        out.text(row.hook ? ")" : "))");
-    } else if (is<Decompose>(row)) decompose(out, tree, row);
-    else if (is<Storage>(row)) storage(out, tree, row);
-    else if (is<Destroy>(row)) {
-        destroy(out, tree, row);
-    } else if (is<Construction>(row)) {
-        construction(out, tree, row);
-    } else if (is<Initialize>(row)) {
-        out.text("(&raw mut ");
-        expression(out, tree, row.place);
-        out.text(").write(");
-        expression(out, tree, row.value);
-        out.text(")");
-    } else if (is<Declare>(row)) {
+    if (is<Collect | Attempt>(row)) collecting(out, tree, row);
+    else if (is<Decompose>(row)) decompose(out, tree, row);
+    else if (is<Storage | Destroy | Construction | Initialize>(row)) initialize(out, tree, row);
+    else if (is<Declare>(row)) {
         out.text("let ");
         parameter(out, tree, row.variable);
     } else if (is<Store>(row)) {
@@ -400,4 +383,31 @@ function onError(out: mut<Writer>, tree: Tree, row: OnError): void {
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+function collecting(out: mut<Writer>, tree: Tree, row: Collect | Attempt): void {
+    if (is<Collect>(row)) {
+        out.text("let mut cleanup: Result<(), tsonic_runtime::Failure> = ");
+        out.text(row.closing ? "Err(error.clone())" : "Ok(())");
+    } else if (is<Attempt>(row)) {
+        out.text("tsonic_runtime::remember(&mut cleanup, ");
+        if (!row.hook) out.text("tsonic_runtime::TryRelease::try_release(");
+        expression(out, tree, row.value);
+        out.text(row.hook ? ")" : "))");
+    }
+}
+
+function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Construction | Initialize): void {
+    if (is<Storage>(row)) storage(out, tree, row);
+    else if (is<Destroy>(row)) {
+        destroy(out, tree, row);
+    } else if (is<Construction>(row)) {
+        construction(out, tree, row);
+    } else if (is<Initialize>(row)) {
+        out.text("(&raw mut ");
+        expression(out, tree, row.place);
+        out.text(").write(");
+        expression(out, tree, row.value);
+        out.text(")");
+    }
 }

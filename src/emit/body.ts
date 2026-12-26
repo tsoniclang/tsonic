@@ -116,8 +116,7 @@ export class Writer {
         if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
         if (is<Start>(op) || is<Yield>(op)) {
             if (!this.frame.yields) return null;
-            if (is<Background>(op)) return detach(tree, this.frame, program, code, id.position);
-        if (is<Start>(op)) return new Offer(null);
+            if (is<Start>(op)) return new Offer(null);
             const item = taken(tree, this.frame, program, op.value);
             return item === null ? null : new Offer(item);
         }
@@ -147,6 +146,11 @@ export class Writer {
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op) || is<Write>(op)) return transfer(tree, this.frame, program, code, op);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
+        return this.control(tree, program, code, id);
+    }
+
+    private control(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
+        const op = code.body.rows.operations.at(id).operation;
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<BreakExit>(exit)) return new Jump(exit.loop.position, false);

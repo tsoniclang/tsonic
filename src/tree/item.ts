@@ -102,7 +102,17 @@ export class Pattern implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export class Notice implements ImplicitlyCopyable {
+    readonly subject: string;
+    readonly text: string;
+
+    constructor(subject: string, text: string) {
+        this.subject = subject;
+        this.text = text;
+    }
+}
+
+export type Item = Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;

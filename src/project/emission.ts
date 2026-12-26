@@ -1,4 +1,4 @@
-import { is, move, type owned, type uint32 } from "@platform/core";
+import { is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Reach } from "@program/targets/reach";
@@ -17,7 +17,7 @@ import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
-import { Module } from "../tree/item.js";
+import { Module, Notice } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
@@ -64,6 +64,7 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let paths = createList<string>();
     let exports = createList<RustExport>();
     let root = new Tree();
+    notices(root, program, layout);
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const reason = foreign(root, program, reach.externals.at(i), options.links, layout);
         if (reason !== null) return refused(reason);
@@ -103,4 +104,11 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     appendRow(files, new RustFile(start, printModule(root, true)));
     const manifest = new RustManifest(main !== null, move(paths), move(exports));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
+}
+
+function notices(root: mut<Tree>, program: Program, layout: Layout): void {
+    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+        const mark = rowAt(layout.attributes, i);
+        if (mark.kind === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
+    }
 }

@@ -502,3 +502,14 @@ test("a copied prefix and one element reuse the destination list", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /list::extend_one/);
 });
+
+test("parameter deprecation stays local to the named parameter", () => {
+    const { project, diagnostic } = emit(`
+        attr({ count: deprecated("use size") });
+        export function old(count: int32): int32 { return count; }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\/\/ deprecated "old.count" "use size"/);
+    assert.doesNotMatch(code, /#\[deprecated/);
+});

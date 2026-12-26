@@ -22,54 +22,23 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         out.text("crate::PATTERN_");
         out.text(decimal(row.index));
         out.text(".clone()");
-    } else if (is<Launch>(row)) {
-        if (!row.background) out.text("tsonic_runtime::task::begin(");
-        expression(out, tree, row.value);
-        if (row.background) out.text(".background(");
-        else if (row.release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
-        else out.text(row.release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
-        quote(out, row.place);
-        out.text(").expect(\"application task loop\")");
-    } else if (is<Wait>(row)) {
-        if (row.boxed) out.text("Box::pin(");
-        expression(out, tree, row.task);
-        if (row.boxed) out.text(")");
-        out.text(propagate ? ".await?" : ".await");
-    } else if (is<Common>(row)) common(out, tree, row);
+    } else if (is<Launch | Wait>(row)) launch(out, tree, row, propagate);
+    else if (is<Common>(row)) common(out, tree, row);
     else if (is<Dispatch>(row)) dispatch(out, tree, row, propagate);
     else if (is<Captured>(row)) functionValue(out, tree, row.entry, row);
     else if (is<FunctionValue>(row)) functionValue(out, tree, row, null);
     else if (is<Indirect>(row)) indirect(out, tree, row, propagate);
     else if (is<Remap>(row)) remap(out, tree, row);
     else if (is<Extract>(row) || is<Matches>(row)) selection(out, tree, row);
-    else if (is<Optional>(row)) {
-        const value = row.value;
-        if (value === null) out.text("None");
-        else {
-            out.text("Some(");
-            expression(out, tree, value);
-            out.text(")");
-        }
-    } else if (is<Payload>(row)) {
-        out.text("(*(");
-        expression(out, tree, row.owner);
-        out.text(row.write ? ").as_mut().unwrap())" : ").as_ref().unwrap())");
-    } else if (is<Filled>(row)) filled(out, tree, row);
+    else if (is<Optional | Payload>(row)) shape(out, tree, row);
+    else if (is<Filled>(row)) filled(out, tree, row);
     else if (is<Receiver>(row)) out.text("self");
     else if (is<Literal>(row)) out.text(numberText(row));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
-    else if (is<Template>(row)) {
-        out.text("tsonic_runtime::template(format_args!(\"");
-        for (let i: uint32 = 0; i < row.parts.count; i += 1) out.text("{}");
-        out.text("\"");
-        for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-            out.text(", ");
-            expression(out, tree, tree.expressions.item(row.parts, i));
-        }
-        out.text("))");
-    } else if (is<TextValue>(row)) {
+    else if (is<Template>(row)) template(out, tree, row);
+    else if (is<TextValue>(row)) {
         if (row.ownedText) out.text("tsonic_runtime::Text::literal(");
         quote(out, row.text);
         if (row.ownedText) out.text(")");
@@ -362,4 +331,48 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         if (name !== "copy-str") out.text(".as_str()");
         out.text(")");
     }
+}
+
+function launch(out: mut<Writer>, tree: Tree, row: Launch | Wait, propagate: boolean): void {
+    if (is<Launch>(row)) {
+        if (!row.background) out.text("tsonic_runtime::task::begin(");
+        expression(out, tree, row.value);
+        if (row.background) out.text(".background(");
+        else if (row.release === 2) out.text(", tsonic_runtime::TryRelease::try_release, ");
+        else out.text(row.release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }, " : ", |_| Ok(()), ");
+        quote(out, row.place);
+        out.text(").expect(\"application task loop\")");
+    } else if (is<Wait>(row)) {
+        if (row.boxed) out.text("Box::pin(");
+        expression(out, tree, row.task);
+        if (row.boxed) out.text(")");
+        out.text(propagate ? ".await?" : ".await");
+    }
+}
+
+function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
+    if (is<Optional>(row)) {
+        const value = row.value;
+        if (value === null) out.text("None");
+        else {
+            out.text("Some(");
+            expression(out, tree, value);
+            out.text(")");
+        }
+    } else if (is<Payload>(row)) {
+        out.text("(*(");
+        expression(out, tree, row.owner);
+        out.text(row.write ? ").as_mut().unwrap())" : ").as_ref().unwrap())");
+    }
+}
+
+function template(out: mut<Writer>, tree: Tree, row: Template): void {
+    out.text("tsonic_runtime::template(format_args!(\"");
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) out.text("{}");
+    out.text("\"");
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        out.text(", ");
+        expression(out, tree, tree.expressions.item(row.parts, i));
+    }
+    out.text("))");
 }

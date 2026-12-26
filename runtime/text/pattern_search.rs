@@ -267,30 +267,29 @@ impl Machine<'_> {
         ok
     }
 
+    fn boundary(&self, pos: usize) -> bool {
+        let word = |c| word_char(c, self.fold());
+        self.text[..pos].chars().next_back().is_some_and(word)
+            != self.text[pos..].chars().next().is_some_and(word)
+    }
+
+    fn anchor(&self, start: bool, pos: usize) -> bool {
+        if start {
+            pos == 0 || self.code[2] != 0 && self.text[..pos].chars().next_back().is_some_and(line)
+        } else {
+            pos == self.text.len() || self.code[2] != 0 && self.text[pos..].chars().next().is_some_and(line)
+        }
+    }
+
     fn step(&mut self) -> bool {
         let pc = self.at.pc;
         let pos = self.at.byte;
         self.at.pc += 1;
         match self.code[pc] {
-            HEAD => {
-                return pos == 0
-                    || self.code[2] != 0 && self.text[..pos].chars().next_back().is_some_and(line);
-            }
-            TAIL => {
-                return pos == self.text.len()
-                    || self.code[2] != 0 && self.text[pos..].chars().next().is_some_and(line);
-            }
+            HEAD | TAIL => return self.anchor(self.code[pc] == HEAD, pos),
             BOUNDARY => {
                 self.at.pc += 1;
-                let different = self.text[..pos]
-                    .chars()
-                    .next_back()
-                    .is_some_and(|c| word_char(c, self.fold()))
-                    != self.text[pos..]
-                        .chars()
-                        .next()
-                        .is_some_and(|c| word_char(c, self.fold()));
-                return different == (self.code[pc + 1] != 0);
+                return self.boundary(pos) == (self.code[pc + 1] != 0);
             }
             FORK => {
                 self.stack.push(Entry::Fork(Cursor {

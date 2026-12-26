@@ -351,15 +351,43 @@ on both hosts, and allocator traces including partial failures. Run pointer
 cases under both Miri models. Record the comparison with handwritten code
 under the same checks and platform features, with 1.1 times as the goal.
 
+### Shared inputs and current limits
+
+Read [typed markers](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md)
+from `Program.attributes`. Use the core identity or the imported binding.
+Read argument names, values and sites from the arena. Shared diagnostics
+ATTR01–03 precede emission. Reject class alignment above 536870912 bytes
+and unsupported record alignment. Reserve C names across closed instances
+and native inputs. Require a non-generic synchronous infallible function
+with C-compatible arguments and result. Native collision checks and separate
+aligned alias layouts are still missing. General imported macros with typed
+arguments still require descriptor support.
+
+Use [Bound.check(test)](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
+with the command's `--test` value. Keep each index expression once.
+[SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
+loadAt and storeAt and [pointer operations](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
+remain unchecked under that flag. Staged adapters need Rust package entries
+before installation. Check installed cases under both build modes.
+
+For a Tsonic body the only extra rule is a whole-operation `requires`
+with text. Check the body, its arguments and nested calls independently.
+The shared checker requires an acknowledgement at the call or construction,
+including calls through an interface or a bounded type. A conditioned
+implementation requires a conditioned interface. An unconditioned method
+can still be called directly. Refuse an erasure that loses the condition.
+Emit only the checked delivery and preserve the native contract.
+
 ### Rust attribute identities
 
 Part 27 supplies one row for each checked marker. Match a closed subject
 by its origin. Preserve record alias identity through layout selection.
 If the target cannot represent that distinction, diagnose the marker
 before emitting anything. Use the row's site for unavailable attributes.
-A Rust parameter cannot carry a working deprecation warning on its own.
-Refuse a request for one at the parameter instead of moving the warning
-to its function.
+Deprecation always compiles. Print Rust metadata on a distinct item or
+field. For a parameter, structural alias or structural field, print the
+quoted source label and message as one line comment in the root. Never
+deprecate its containing function or another alias of the same layout.
 
 A described derive macro arrives through an ordinary import. For example,
 `import { Serialize } from "serde";` followed by `attr(Serialize);` on

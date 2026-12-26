@@ -1,3 +1,4 @@
+import type { Taken } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -73,14 +74,8 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
     if (is<ValueTarget>(target)) {
-        const callee = target.callee;
-        const value = taken(tree, frame, program, callee);
-        if (value === null) return null;
-        let fn = value;
-        if (is<Id<Slot>>(callee)) {
-            const slot = code.body.rows.slots.at(callee);
-            if (pointer(program, slot.type, slot.content)) fn = tree.expressions.add(new Load(value));
-        }
+        const fn = callable(tree, ending, program, code, target.callee);
+        if (fn === null) return null;
         const run = tree.expressions.run(args);
         const result = tree.expressions.add(new Indirect(fn, run, code.facts.operations.at(id).fails));
         const slot = row.result;
@@ -144,4 +139,16 @@ function constantLoan(program: Program, target: Target, id: ConstantId, index: u
     const signature = is<Id<InstanceKey>>(target) ? program.rows.instances.at(target).signature : program.rows.externals.at(target).signature;
     const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, index));
     return pointer(program, input.type, input.content);
+}
+
+function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, callee: Taken): Id<Expression> | null {
+    const frame = ending.frame;
+    const value = taken(tree, frame, program, callee);
+    if (value === null) return null;
+    let fn = value;
+    if (is<Id<Slot>>(callee)) {
+        const slot = code.body.rows.slots.at(callee);
+        if (pointer(program, slot.type, slot.content)) fn = tree.expressions.add(new Load(value));
+    }
+    return fn;
 }

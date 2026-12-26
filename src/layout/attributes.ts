@@ -1,4 +1,4 @@
-import { attrInline, attrDeprecated, attrCname, attrAlign, attrParameter, attrRecord } from "@program/rows/attributes";
+import { attrInline, attrDeprecated, attrCname, attrAlign, attrParameter, attrRecord, attrField } from "@program/rows/attributes";
 import type { Reach } from "@program/targets/reach";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -42,9 +42,13 @@ export class Markers {
 export function resolved(program: Program, markers: Markers, index: uint32): Mark | Refusal {
     const row = program.attributes.at(index);
     const site = siteOf(program, row.site);
-    if (row.place.same(attrRecord)) return new Refusal("RUST_ATTRIBUTE", "Rust needs the distinct record alias for this attribute", site);
-    if (row.place.same(attrParameter)) return new Refusal("RUST_ATTRIBUTE", "Rust cannot attach this warning to a parameter", site);
     const core = row.core;
+    if (core !== null && core.same(attrDeprecated)) {
+        const notice = row.place.same(attrRecord) || row.place.same(attrParameter) || (row.place.same(attrField) && row.member !== "");
+        return new Mark(notice ? "notice" : "deprecated", program.attributes.text(row), 0, null);
+    }
+    if (row.place.same(attrRecord)) return new Refusal("RUST_ATTRIBUTE", "Rust needs the distinct record alias for this attribute", site);
+    if (row.place.same(attrParameter)) return new Refusal("RUST_ATTRIBUTE", "Rust cannot attach this marker to a parameter", site);
     if (core === null) {
         const item = markers.find(row.marker);
         if (item !== null && row.count === 0) {
@@ -53,7 +57,6 @@ export function resolved(program: Program, markers: Markers, index: uint32): Mar
         }
     } else {
         if (core.same(attrInline)) return new Mark("inline", "", 0, null);
-        if (core.same(attrDeprecated)) return new Mark("deprecated", program.attributes.text(row), 0, null);
         if (core.same(attrAlign) && program.attributes.alignment(row) <= 0x2000_0000) return new Mark("align", "", program.attributes.alignment(row), null);
         if (core.same(attrCname) && program.attributes.text(row) !== "main") return new Mark("cname", program.attributes.text(row), 0, null);
     }

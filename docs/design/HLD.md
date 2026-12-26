@@ -159,6 +159,7 @@ A refusal has a code, a reason, a remedy and, where a source caused it, a site. 
 | RUST_EXPORT | the selection has no function or two functions have one name in one module | `selection/exports` |
 | RUST_VERSION | a required Rust tool is missing or too old, a declared version is incompatible, a signature format is unknown, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
 | RUST_KERNEL | a selected device operation has no faithful shader form, such as a recursive call or a cross-group fence on WGSL. Name the native limitation and the offending call. | `selection/kernels` |
+| RUST_ATTRIBUTE | unsupported marker, layout requirement or C boundary | `layout/attributes`, `emit/routine` |
 | RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
 
 **Limits of the platform**
@@ -188,8 +189,7 @@ contract of imported attributes. The emitter never executes them during
 inspection. Rust syntax embedded in Tsonic and calls of arbitrary macros
 remain outside this interface.
 
-The [Rust representations](lld/02-values.md#target-access) are planned for
-this pull request. The shared rows and library descriptor are dependencies.
+The [Rust representations](lld/02-values.md#target-access) depend on the shared rows and library descriptor.
 The first corpus run must include all four subjects.
 
 Add Rust to `@tsonic/simd`, `@tsonic/memory` and `@tsonic/pointers` when
@@ -197,3 +197,30 @@ their Rust native files ship. Stage the files under `libraries/packages`
 until the package change. Each package owns its native representation.
 The backend binds ordinary declarations and conditions. It does not
 recognize a package by name or duplicate its checked operations.
+
+### Shared contracts
+
+- [Attributes](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/27-attributes.md)
+  carry typed marker identities and checked arguments. Preserve deprecation
+  as a comment when Rust has no matching metadata site. Report unsupported
+  alignment or an unavailable C symbol with `RUST_ATTRIBUTE`.
+- [Access](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
+  uses `Bound.check(test)` for each subscript. The shared command supplies
+  `--test`. Raw library addresses and unchecked vector ranges have separate conditions.
+- [SIMD](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
+  and [storage](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
+  use native files under the package's ordinary contracts. A `requires`
+  rule on a body or interface is enforced by the shared checker at the call.
+  The target cannot discard the condition when linking a method.
+- The launcher and libraries ship editor declarations generated during
+  [packaging](lld/07-command.md#editor-declarations). The shared compiler
+  owns resolution, widths, loans and acknowledgement checks.
+
+### Implementation status
+
+Rust supports class alignment up to 2^29 bytes. Structural record aliases
+have no independent layout yet. C exports require a unique available symbol
+and a synchronous infallible signature of C-compatible scalars. The current
+symbol checks cover `main` and duplicate closed exports. Collision checking
+against native link inputs remains open. The three staged packages above
+still lack published Rust target entries. See [remaining work](../work.md#open-cases-before-the-first-test-round).

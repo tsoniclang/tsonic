@@ -3,7 +3,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
-import { Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { structure, trait } from "./struct.js";
@@ -50,7 +50,12 @@ export function printModule(tree: Tree, root: boolean): string {
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<Pattern>(item)) {
+        if (is<Notice>(item)) {
+            out.text("// deprecated ");
+            quote(out, item.subject);
+            out.text(" ");
+            quote(out, item.text);
+        } else if (is<Pattern>(item)) {
             out.text("static PATTERN_");
             out.text(decimal(item.index));
             out.text(": std::sync::LazyLock<tsonic_runtime::pattern::RegExp> = std::sync::LazyLock::new(|| tsonic_runtime::pattern::RegExp::literal(");
