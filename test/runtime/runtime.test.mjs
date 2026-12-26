@@ -104,6 +104,13 @@ class Probe
         for (uint i = 0; i < 100; ++i) map.Put(i, (int)i);
         for (uint i = 1; i < 90; ++i) map.Remove(i);
         map.Put(1, -1);
+        if (map.Get(1, out uint link) != -1) throw new Exception();
+        map.Put(0, 17, link);
+        if (map.Get(0) != 17 || map.Get(1) != -1) throw new Exception();
+        map.Put(1, 4, link);
+        if (map.Remove(1) != 4) throw new Exception();
+        map.Put(1, 5, link);
+        if (map.Get(1) != 5) throw new Exception();
         map.Reserve(1000);
         if (map.Count() != 12 || map.Replace(90, 91) != 90) throw new Exception();
         uint first = map.First();

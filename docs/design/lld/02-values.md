@@ -392,3 +392,10 @@ valid UTF-16 by scalar order at the first differing unit, placing a
 supplementary code point after every BMP scalar. For a table multiply
 the unsigned hash by capacity and select the high 32 bits for every
 bucket access, including removal, compaction and rehash.
+
+A straight-line Get can offer its numeric link to a later Put. Never
+retain an address or change a table on read. Before using the hint check
+the current range, live bit and key. Otherwise repeat the ordinary search.
+Text parts are read by reference and release each source claim once.
+TextBlock initializes its header and writers fill the entire visible range
+before exposure. Unused capacity is never readable as text.

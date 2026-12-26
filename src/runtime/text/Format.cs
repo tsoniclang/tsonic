@@ -48,7 +48,7 @@ internal unsafe partial struct Text
             return part;
         }
 
-        internal void Write(char* address)
+        internal readonly void Write(char* address)
         {
             if (Source.block == null)
             {
@@ -57,7 +57,7 @@ internal unsafe partial struct Text
             }
             ulong bytes = (ulong)Size * sizeof(char);
             Buffer.MemoryCopy(Source.Data, address, bytes, bytes);
-            Source.End();
+            TextBlock.Release(Source.block);
         }
     }
 
@@ -115,7 +115,7 @@ internal unsafe partial struct Text
         uint next = reuse ? prefix.units : 0;
         for (int i = reuse ? 1 : 0; i < parts.Length; ++i)
         {
-            Part part = parts[i];
+            ref readonly Part part = ref parts[i];
             part.Write(output.Data + next);
             next += part.Size;
         }

@@ -5,14 +5,14 @@ namespace Tsonic.Generated;
 
 internal static unsafe class Allocation
 {
-    internal static T* Create<T>(nuint count) where T : unmanaged
+    internal static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
     {
         if (count == 0) return null;
         nuint width = (nuint)sizeof(T);
         if (count > nuint.MaxValue / width) Environment.FailFast("Tsonic storage exhausted");
         try
         {
-            void* memory = NativeMemory.AllocZeroed(count, width);
+            void* memory = clear ? NativeMemory.AllocZeroed(count, width) : NativeMemory.Alloc(count, width);
             if (memory == null) Environment.FailFast("Tsonic storage exhausted");
             return (T*)memory;
         }

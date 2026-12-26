@@ -13,7 +13,9 @@ internal unsafe struct TextBlock
     {
         // Header and UTF-16 units share a lifetime and one allocation.
         nuint bytes = (nuint)sizeof(TextBlock) + (nuint)capacity * sizeof(char);
-        TextBlock* block = (TextBlock*)Allocation.Create<byte>(bytes);
+        // The header is assigned below. Writers fill the visible range before
+        // returning a Text. Spare capacity is never part of that range.
+        TextBlock* block = (TextBlock*)Allocation.Create<byte>(bytes, clear: false);
         block->Data = (char*)(block + 1);
         block->Capacity = capacity;
         block->references = literal ? -1 : 1;

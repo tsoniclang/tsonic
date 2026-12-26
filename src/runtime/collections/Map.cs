@@ -113,7 +113,12 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
 
     internal readonly V? Get(K key)
     {
-        uint link = Find(key);
+        return Get(key, out _);
+    }
+
+    internal readonly V? Get(K key, out uint link)
+    {
+        link = Find(key);
         return link == 0 ? null : Values.Copy(ValueAt(link));
     }
 
@@ -162,17 +167,32 @@ internal unsafe struct MapBlock<K, V, Policy, Values>
     {
         uint hash = Policy.Hash(key);
         uint link = Search(key, hash);
-        if (link != 0)
-        {
-            V old = ValueAt(link);
-            ValueAt(link) = value;
-            Policy.End(ref key);
-            return old;
-        }
+        if (link != 0) return Update(link, key, value);
         Grow();
         Insert(new MapEntry<K, V> { Hash = hash, Live = true, Key = key, Value = value });
         ++count;
         return null;
+    }
+
+    private V Update(uint link, K key, V value)
+    {
+        V old = ValueAt(link);
+        ValueAt(link) = value;
+        Policy.End(ref key);
+        return old;
+    }
+
+    // A link is only a hint. Compaction, removal, or another table can make
+    // it unrelated to the requested key. Validate it before using the slot.
+    internal void Put(K key, V value, uint link)
+    {
+        if (link == 0 || link > used || !entries[link - 1].Live || !Policy.Equal(KeyAt(link), key))
+        {
+            Put(key, value);
+            return;
+        }
+        V old = Update(link, key, value);
+        if (Values.Releases) Values.End(ref old);
     }
 
     internal void Put(K key, V value)

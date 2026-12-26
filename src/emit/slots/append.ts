@@ -1,8 +1,8 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { Nesting } from "@program/reads/nesting";
-import { Binary, Cast, TextCall, Negated, Reference, type Expression } from "../../tree/expression.js";
-import { Assign, If, Line, type Statement } from "../../tree/statement.js";
+import { Binary, Cast, MemberCall, TextCall, Negated, Reference, type Expression } from "../../tree/expression.js";
+import { Assign, Else, End, If, Line, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
 // Limit folding to the adjacent read. A named intervening input stays in order.
@@ -75,7 +75,35 @@ function replaceText(previous: mut<Statement>, next: Assign): void {
     }
 }
 
+// Offer the last straight-line Get link to a Put. The runtime checks the
+// current key and entry. No reference into table storage survives the read.
+function lookup(rows: mut<Statement[]>, put: mut<MemberCall>): void {
+    let depth: uint32 = 0;
+    let index = rows.count;
+    while (index !== 0) {
+        index -= 1;
+        const row: borrow<Statement> = rows[index];
+        if (is<Line>(row)) continue;
+        if (is<End>(row)) { depth += 1; continue; }
+        if (is<If>(row) && depth !== 0) { depth -= 1; continue; }
+        if (is<Else>(row) && depth !== 0) continue;
+        if (!is<Assign>(row)) return;
+        if (!is<MemberCall>(row.value)) continue;
+        if (depth !== 0 || row.install || row.value.method !== "Get") return;
+        setLookup(rows[index], index);
+        put.lookup = index;
+        return;
+    }
+}
+
+function setLookup(row: mut<Statement>, index: uint32): void {
+    if (is<Assign>(row) && is<MemberCall>(row.value)) row.value.lookup = index;
+}
+
 export function append(nesting: Nesting, routine: mut<Routine>, item: owned<Assign | If>): void {
+    if (routine.outcome === null && is<Assign>(item) && is<MemberCall>(item.value) && item.value.method === "Put") {
+        lookup(routine.statements, item.value);
+    }
     let count = routine.statements.count;
     while (count !== 0 && is<Line>(routine.statements[count - 1])) count -= 1;
     if (count !== 0) {
