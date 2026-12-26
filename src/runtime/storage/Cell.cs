@@ -15,3 +15,22 @@ internal static class Address
 {
     internal static Address<T> Of<T>(in T value) where T : unmanaged => new(in value);
 }
+
+// A read union may have wider storage than the actual arm being lent.
+// Only the verified arm type is dereferenced at the saved address.
+internal readonly unsafe struct UnionLoan
+{
+    internal readonly uint Tag;
+    private readonly void* address;
+
+    private UnionLoan(uint tag, void* address)
+    {
+        Tag = tag;
+        this.address = address;
+    }
+
+    internal static UnionLoan Of<T>(uint tag, in T value) where T : unmanaged =>
+        new(tag, Unsafe.AsPointer(in value));
+
+    internal ref readonly T As<T>() where T : unmanaged => ref *(T*)address;
+}

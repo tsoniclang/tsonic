@@ -1,3 +1,4 @@
+import { loan, lend } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
 import type { BodyRows } from "@core/bodies/body";
 import type { Call, ValueTarget } from "@core/operations/call";
@@ -34,12 +35,17 @@ export function valueCall(program: Program, rows: BodyRows, operation: Call, tar
         if (value === null) return null;
         const input = program.types.input(type, i);
         if (is<Reference>(value) && input.access.owned() && storage(program, input.type)) value.take = true;
-        invoke.modes.add(is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.access) : "");
+        const descriptor = loan(program, input.type, input.access.read());
+        if (descriptor) {
+            if (!is<Reference>(value)) return null;
+            value.lend = lend(rows, value);
+        }
+        invoke.modes.add(!descriptor && is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.access) : "");
         invoke.arguments.add(move(value));
     }
     const output = program.types.resultType(type);
     const gives = program.types.resultBinding(type).access.value();
-    const bind = !gives && !program.types.kind(output).same(kindSlice);
+    const bind = !gives && !loan(program, output, program.types.resultBinding(type).access.read()) && !program.types.kind(output).same(kindSlice);
     invoke.address = bind;
     const result = operation.result;
     let assign = new Assign(result === null ? null : result.position, move(invoke));

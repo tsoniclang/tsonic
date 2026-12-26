@@ -461,3 +461,42 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
+
+test("read union loans retain the original member through widening and common fields", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp loans "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `class A { x: int32; constructor(n: int32) { this.x = n; } }
+class B { y: int32; x: int32; constructor(n: int32) { this.y = 1; this.x = n; } }
+function either(a: A): borrow<A | B, a> { return a; }
+function read(item: A | B): int32 { return item.x; }
+export function main(): void {
+    const first = new A(41);
+    const second = new B(42);
+    while (read(either(first)) !== 41 || read(second) !== 42) {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});
+
+test("retained union conversions move a single active payload and map misses supply null", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp retained "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `function widen(value: owned<string | null>): string | int32 | null { return move(value); }
+export function main(): void {
+    let table = new Map<int32, string>();
+    table.set(1, "a" + "b");
+    const current: borrow<string | null> = table.get(1);
+    const missing: borrow<string | null> = table.get(2);
+    while (current !== "ab" || missing !== null) {}
+    const result = widen(table.remove(1));
+    while (result !== "ab") {}
+}
+`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+});

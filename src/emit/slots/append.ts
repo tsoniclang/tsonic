@@ -8,7 +8,7 @@ import type { Routine } from "../../tree/routine.js";
 // Limit folding to the adjacent read. A named intervening input stays in order.
 function replacement(value: Expression, slot: uint32, read: Reference): Reference | null {
     if (!is<Reference>(value) || value.constant || value.slot !== slot || value.fields.count !== 0) return null;
-    if (value.retain || value.take || value.address) return null;
+    if (value.lend || value.arm !== null || value.materialize !== null || value.retain || value.take || value.address) return null;
     let result = new Reference(read.slot);
     result.constant = read.constant;
     for (const field of read.fields) result.fields.add(field);
@@ -44,7 +44,7 @@ function fold(nesting: Nesting, previous: Statement, next: mut<Assign | If>): ui
     const target: borrow<Reference | null> = previous.target;
     const read: borrow<Expression> = previous.value;
     if (target === null || target.constant || target.fields.count !== 0 || target.address) return null;
-    if (!is<Reference>(read) || read.retain || read.take || read.address) return null;
+    if (!is<Reference>(read) || read.lend || read.arm !== null || read.materialize !== null || read.retain || read.take || read.address) return null;
     const slot = target.slot;
     if (!nesting.nests(new Id<Slot>(slot))) return null;
     if (is<If>(next)) {

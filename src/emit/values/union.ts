@@ -3,7 +3,8 @@ import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
 import { armTag, includes, tagged } from "../../layout/union.js";
-import { storage, retainedVariant } from "../../layout/shape.js";
+import { armType, storage, retainedVariant } from "../../layout/shape.js";
+import { projection } from "./place.js";
 import { Reference, Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
@@ -26,7 +27,22 @@ export function test(program: Program, rows: BodyRows, operation: Test): Assign 
 
 export function widenValue(program: Program, rows: BodyRows, operation: Widen): Assign | null {
     let source = whole(program, operation.value);
-    if (source === null || !rows.slots.at(operation.result).content.owned()) return null;
+    if (source === null) return null;
+    const access = rows.slots.at(operation.result).content;
+    if (access.read()) {
+        if (!is<Reference>(source)) return null;
+        if (tagged(program, operation.to)) {
+            if (!tagged(program, operation.from)) source.arm = armTag(program, operation.from);
+            return new Assign(operation.result.position, move(source));
+        }
+        if (!tagged(program, operation.from)) return null;
+        const arm = armType(program, operation.to);
+        source.fields.add(projection(arm));
+        let narrow = new Assign(operation.result.position, move(source));
+        narrow.bind = true;
+        return move(narrow);
+    }
+    if (!access.owned()) return null;
     const owns = storage(program, operation.to);
     if (operation.from.same(operation.to)) {
         if (owns && is<Reference>(source)) source.take = true;
@@ -45,12 +61,14 @@ export function widenValue(program: Program, rows: BodyRows, operation: Widen): 
         assign.install = owns;
         return move(assign);
     }
-    if (retainedVariant(program, operation.from) || owns) return null;
+    if (retainedVariant(program, operation.from) && is<Reference>(source)) source.take = true;
     const destination = tagged(program, operation.to) ? name : null;
     let conversion = new Widening(move(source), destination);
     for (let i: uint32 = 0; i < program.types.memberCount(operation.from); i += 1) {
         const arm = program.types.member(operation.from, i);
         if (includes(program, operation.to, arm)) conversion.tags.add(armTag(program, arm));
     }
-    return new Assign(operation.result.position, move(conversion));
+    let moved = new Assign(operation.result.position, move(conversion));
+    moved.install = owns;
+    return move(moved);
 }

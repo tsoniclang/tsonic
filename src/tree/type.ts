@@ -2,6 +2,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    union: boolean;
     block: boolean;
     view: boolean;
     elementHandle: string;
@@ -14,6 +15,7 @@ export class Type implements ImplicitlyCopyable {
     table: boolean;
     textKey: boolean;
     retained: boolean;
+    copyMethod(): boolean { return !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"; }
     storage(): boolean { return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     indirect: boolean;
     address: boolean;
@@ -25,6 +27,7 @@ export class Type implements ImplicitlyCopyable {
         this.table = false;
         this.textKey = false;
         this.retained = false;
+        this.union = false;
         this.block = false;
         this.view = false;
         this.textElement = false;

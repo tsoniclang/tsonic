@@ -29,6 +29,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
     }
     lines.add("    }");
     if (item.type.retained) variantStorage(lines, item);
+    readUnion(lines, item);
     if (item.fields.count === 1) {
         const name = item.type.keyword;
         const tag = item.tags[0];
@@ -42,15 +43,9 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     lines.add(`    internal void Set(${name} next) { End(); this = next; }`);
-    lines.add(`    internal readonly ${name} Copy()`);
-    lines.add("    {");
-    lines.add("        var value = this;");
-    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
-        const tag = item.tags[i];
-        if (item.fields[i].storage()) lines.add(`        if (Tag == ${tag}U) value.Data.a${tag} = Data.a${tag}.Copy();`);
-    }
-    lines.add("        return value;");
-    lines.add("    }");
+    let copies = true;
+    for (const field of item.fields) if (!field.copyMethod()) copies = false;
+    if (copies) variantCopy(lines, item);
     lines.add("    internal void End()");
     lines.add("    {");
     for (let i: uint32 = 0; i < item.fields.count; i += 1) {
@@ -84,4 +79,34 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     }
     lines.add("        this = default;");
     lines.add("    }");
+}
+
+function variantCopy(lines: mut<string[]>, item: Struct): void {
+    const name = item.type.keyword;
+    lines.add(`    internal readonly ${name} Copy()`);
+    lines.add("    {");
+    lines.add("        var value = this;");
+    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+        const tag = item.tags[i];
+        if (item.fields[i].storage()) lines.add(`        if (Tag == ${tag}U) value.Data.a${tag} = Data.a${tag}.Copy();`);
+    }
+    lines.add("        return value;");
+    lines.add("    }");
+}
+
+function readUnion(lines: mut<string[]>, item: Struct): void {
+    for (const field of item.fields) if (!field.copyMethod()) return;
+    const name = item.type.keyword;
+    lines.add(`    internal static ${name} Read(UnionLoan loan) => loan.Tag switch`);
+    lines.add("    {");
+    lines.add("        0U => default,");
+    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+        const tag = item.tags[i];
+        const part = item.fields[i];
+        const copy = part.storage() ? ".Copy()" : "";
+        const source = `loan.As<${typeName(part)}>()${copy}`;
+        lines.add(`        ${tag}U => new ${name} { Tag = ${tag}U, Data = new Payload { a${tag} = ${source} } },`);
+    }
+    lines.add("        _ => throw new global::System.InvalidOperationException()");
+    lines.add("    };");
 }

@@ -132,7 +132,7 @@ this list against the checkout in both directions.
         device.ts (not written yet)
         environment.ts (not written yet)
         layout.ts
-        loan.ts (not written yet)
+        loan.ts
         raising.ts (not written yet)
         release.ts (not written yet)
         shape.ts

@@ -82,12 +82,29 @@ export function sequenceType(program: Program, type: TypeId): Type | null {
     return result;
 }
 
-// Optional text and position values carry a native owner in the active arm.
+// Every arm uses the same representation here as it has in an ordinary slot.
+export function armType(program: Program, arm: TypeId): Type {
+    const plain = plainType(program.types.kind(arm));
+    if (plain !== null) return plain;
+    return handleType(program, arm) ?? sequenceType(program, arm) ?? tableType(program, arm) ??
+        dataRecord(program, arm) ?? new Type(`T${arm.position}`);
+}
+
+export function movableOnly(program: Program, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindUnion)) return false;
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const arm = armType(program, program.types.member(type, i));
+        if (!arm.copyMethod()) return true;
+    }
+    return false;
+}
 export function retainedVariant(program: Program, type: TypeId): boolean {
     if (!program.types.kind(type).same(kindUnion)) return false;
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        const kind = program.types.kind(program.types.member(type, i));
-        if (kind.same(kindPosition) || kind.same(kindString) || handleName(kind) !== "") return true;
+        const arm = program.types.member(type, i);
+        if (nativeBlock(program.types.kind(arm))) return true;
+        const data = dataRecord(program, arm);
+        if (data !== null && data.retained) return true;
     }
     return false;
 }

@@ -1,3 +1,4 @@
+import { loan, lend } from "../../layout/loan.js";
 import { textCall } from "../values/text.js";
 import { mapCall } from "./map.js";
 import { listCall } from "./list.js";
@@ -52,14 +53,19 @@ export function call(program: Program, rows: BodyRows, operation: Call, routine:
 }
 
 function invokeCall(program: Program, rows: BodyRows, operation: Call, signature: CallSignature, invoke: owned<Invoke>): Assign | null {
-    invoke.address = !signature.content.owned() && !program.types.kind(signature.result).same(kindSlice);
+    invoke.address = !signature.content.owned() && !loan(program, signature.result, signature.content.read()) && !program.types.kind(signature.result).same(kindSlice);
     for (let i: uint32 = invoke.slot === null ? 0 : 1; i < operation.inputs.count; i += 1) {
         const argument = rows.taken.at(rows.pool.at(operation.inputs, i));
         let value = whole(program, argument);
         if (value === null) return null;
         const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
         if (is<Reference>(value) && input.content.owned() && storage(program, input.type)) value.take = true;
-        invoke.modes.add(is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.content) : "");
+        const descriptor = loan(program, input.type, input.content.read());
+        if (descriptor) {
+            if (!is<Reference>(value)) return null;
+            value.lend = lend(rows, value);
+        }
+        invoke.modes.add(!descriptor && is<Reference>(value) && !program.types.kind(input.type).same(kindSlice) ? mode(input.content) : "");
         invoke.arguments.add(move(value));
     }
     const result = operation.result;

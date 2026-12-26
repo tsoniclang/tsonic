@@ -1,4 +1,4 @@
-import { Aggregate, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { Widening, Aggregate, Environment, CreateHandle, MemberCall, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Assign, Guard, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -73,6 +73,7 @@ export class Runtime {
             this.textKey = true;
             this.text = true;
         }
+        if (type.keyword === "UnionLoan") this.addresses = true;
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
         if (type.block || type.view) this.collections = true;
@@ -93,6 +94,7 @@ export class Runtime {
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<Widening>(value)) this.operand(value.source);
         if (is<Aggregate>(value)) this.operand(value);
         if (is<Environment>(value)) {
             this.bindings = true;
@@ -133,6 +135,7 @@ export class Runtime {
             this.operand(data.value);
         }
         for (const type of types) {
+            if (type.tags.count !== 0) this.addresses = true;
             if (type.type.retained && type.tags.count === 0) this.records = true;
             for (const field of type.fields) this.type(field);
         }

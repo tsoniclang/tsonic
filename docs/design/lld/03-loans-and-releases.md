@@ -66,6 +66,15 @@ through a reference to a compiler-generated temporary.
    part 6, never a legal internal loan because the SDK escape checker is
    more restrictive. No GC reference lives in an unreported native slot.
 
+Read union arguments and results travel by value as `UnionLoan`. Its
+tag uses the shared arm type number plus one, reserving zero for absence.
+Lend a held union's payload or a single arm's original storage. A read
+projection dereferences only the active type. For a common field use
+the supplied per-arm positions and select a reference to the field.
+Materialize an owner only on a checked copy. A move between retained
+unions consumes the source once before selecting the destination arm.
+Lent constants share the same stable cells as projected module constants.
+
 A lent union uses an arm descriptor and the actual payload address. A lent
 interface or callable arm also carries its dispatch id. A slice additionally
 has a count. A whole mutable union loan instead points at the tag and

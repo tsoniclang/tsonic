@@ -1,3 +1,4 @@
+import { resultType } from "../../layout/loan.js";
 import { delivery } from "./interface.js";
 import type { Alternatives } from "../../layout/view.js";
 import { Id } from "@base/identity/id";
@@ -8,22 +9,22 @@ import { siteOf, unsupported, type Refusal } from "@program/targets/refusal";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { type Expression, Invoke } from "../../tree/expression.js";
-import { Variable } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
-import { mode } from "../slots/variable.js";
+import { parameter } from "../slots/variable.js";
 
 function signature(program: Program, layout: mut<Layout>, index: uint32): Dispatch | null {
     const type = new Id<TypeRow>(index);
     let output = layout.select(program, program.types.resultType(type));
     if (output === null) return null;
-    output.address = !output.view && !program.types.resultBinding(type).access.value();
+    const access = program.types.resultBinding(type).access;
+    output = resultType(output, access.read(), access.value());
     let row = new Dispatch(index, output);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
         const input = program.types.input(type, i);
         const field = layout.select(program, input.type);
         if (field === null) return null;
-        row.inputs.add(new Variable(field, field.view ? "" : mode(input.access), 0));
+        row.inputs.add(parameter(field, input.access, 0));
     }
     return move(row);
 }

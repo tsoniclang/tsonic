@@ -1,4 +1,5 @@
 import { constants } from "./values/constant.js";
+import { resultType } from "../layout/loan.js";
 import { Alternatives } from "../layout/view.js";
 import { kindInterface } from "@types/domains/domains";
 import { dispatch } from "./types/dispatch.js";
@@ -31,7 +32,7 @@ function instanceBody(program: Program, method: uint32, layout: mut<Layout>, ins
     if (result === null || (!instance.signature.content.owned() && result.keyword === "Fault")) {
         return unsupported("CSHARP", "method result", at);
     }
-    result.address = !result.view && !instance.signature.content.owned();
+    result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
     let routine = new Routine(method, result);
     const body: borrow<Body> = instance.code.body;
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {

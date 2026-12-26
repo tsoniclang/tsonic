@@ -5,8 +5,10 @@ import type { Type } from "./type.js";
 export class Member implements ImplicitlyCopyable {
     readonly name: string;
     readonly position: uint32 | null;
+    armType: Type | null;
     index: uint32 | null;
     constructor(name: string, position: uint32 | null) {
+        this.armType = null;
         this.index = null;
         this.name = name;
         this.position = position;
@@ -14,13 +16,16 @@ export class Member implements ImplicitlyCopyable {
 }
 
 export class Reference {
+    lend: boolean;
+    arm: uint32 | null;
+    materialize: uint32 | null;
     constant: boolean;
     readonly slot: uint32;
     fields: Member[];
     address: boolean;
     take: boolean;
     retain: boolean;
-    constructor(slot: uint32) { this.constant = false; this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
+    constructor(slot: uint32) { this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.address = false; this.take = false; this.retain = false; }
 }
 
 export class Literal implements ImplicitlyCopyable {

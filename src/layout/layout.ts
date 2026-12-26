@@ -66,6 +66,7 @@ export class Layout {
         if (this.releasing.throws(type)) return null;
         let name = dataRecord(program, type) ?? new Type(`T${type.position}`);
         name.indirect = indirect;
+        name.union = union;
         name.retained = name.retained || retainedVariant(program, type);
         if (this.done.has(type.position)) return name;
         if (this.active.has(type.position)) return null;
@@ -73,9 +74,9 @@ export class Layout {
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
-                if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm))) return null;
+                if (name.retained && this.releasing.has(arm) && !nativeBlock(program.types.kind(arm)) && dataRecord(program, arm) === null) return null;
                 const part = this.select(program, arm);
-                if (part === null || part.keyword === "Binding" || part.handle === "Guard" || part.table || part.view || part.indirect || part.block || part.retained || part.keyword === "Fault") return null;
+                if (part === null || part.view || part.indirect || part.keyword === "Fault") return null;
             }
         } else if (!name.retained && !this.fields(program, type)) return null;
         this.active.remove(type.position);

@@ -1,5 +1,9 @@
+import { wholeSlot } from "@core/bodies/fillers";
+import { Write } from "@core/operations/transfer";
+import { BodyList } from "@program/rows/body-list";
+import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
-import { CallableConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { type Constant, CallableConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Reach } from "@program/targets/reach";
@@ -15,15 +19,38 @@ import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
 export function constants(program: Program, reach: Reach, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
+    let emitted = new Set<uint32>();
     for (let i: uint32 = 0; i < reach.constants.count(); i += 1) {
         if (reach.constants.at(i) === 0) continue;
         const row = program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
+        if (emitted.has(row.value.position)) continue;
+        emitted.add(row.value.position);
         const type = layout.select(program, row.type);
         const value = constantOperand(program, row.value);
         if (type === null || type.keyword === "Fault" || value === null) {
             return unsupported("CSHARP", "module constant storage", siteOf(program, row.origin));
         }
-        tree.constants.add(new Data(i, type, move(value)));
+        tree.constants.add(new Data(row.value.position, type, move(value)));
+    }
+    const bodies = new BodyList(program);
+    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
+        const code: borrow<Verified> = bodies.code(program, reach.bodies.at(i));
+        for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
+            const operation = code.body.rows.operations.at(point);
+            const write = operation.operation;
+            if (!is<Write>(write)) continue;
+            const id = write.value;
+            if (!is<Id<Constant>>(id) || emitted.has(id.position)) continue;
+            const slot = wholeSlot(code.body.rows, write.place);
+            if (slot === null || !code.body.rows.slots.at(slot).content.read()) continue;
+            const type = layout.select(program, code.body.rows.slots.at(slot).type);
+            const value = constantOperand(program, id);
+            if (type === null || type.keyword === "Fault" || value === null) {
+                return unsupported("CSHARP", "lent constant", siteOf(program, operation.origin));
+            }
+            emitted.add(id.position);
+            tree.constants.add(new Data(id.position, type, move(value)));
+        }
     }
     return null;
 }

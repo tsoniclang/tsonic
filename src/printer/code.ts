@@ -23,9 +23,31 @@ export function operand(value: Operand): string {
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);
+    return reference(value);
+}
+
+function reference(value: Reference): string {
     let name = value.constant ? `C${value.slot}.Storage.Data` : `v${value.slot}`;
+    let selection = "";
     for (const member of value.fields) {
+        if (member.name === "selected") {
+            name = selection;
+            selection = "";
+            continue;
+        }
+        const type = member.armType;
+        if (member.name === "payload" && type !== null) {
+            name += `.As<${type.keyword}>()`;
+            continue;
+        }
         const index = member.index;
+        const tag = member.position;
+        if (member.name === "common" && tag !== null && index !== null) {
+            const arm = type === null ? `${name}.Data.a${tag}` : `${name}.As<${type.keyword}>()`;
+            const field = `${arm}.f${index}`;
+            selection = selection === "" ? field : `(${name}.Tag == ${tag}U ? ref ${field} : ref ${selection})`;
+            continue;
+        }
         if (index !== null) {
             if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
             else name += member.name === "variable" ? `.Element(v${index})` : `.Element(${index}U)`;
@@ -35,6 +57,11 @@ export function operand(value: Operand): string {
         const position = member.position;
         if (position !== null) name += `${position}`;
     }
+    const arm = value.arm;
+    if (arm !== null) return `UnionLoan.Of(${arm}U, in ${name})`;
+    if (value.lend) return `UnionLoan.Of(${name}.Tag, in ${name}.Data)`;
+    const materialize = value.materialize;
+    if (materialize !== null) return `T${materialize}.Read(${name})`;
     if (value.retain) return name + ".Copy()";
     return value.take ? name + ".Take()" : name;
 }
@@ -127,12 +154,12 @@ function widening(row: Widening): string {
     const type = row.destination;
     let arms: string[] = [];
     for (const tag of row.tags) {
-        const item = tag === 0 ? "(byte)0" : `${source}.Data.a${tag}`;
+        const item = tag === 0 ? "(byte)0" : `arm.Data.a${tag}`;
         const value = type === null ? item : tagged(type, tag, item);
-        arms.add(`${tag}U => ${value}`);
+        arms.add(`{ Tag: ${tag}U } arm => ${value}`);
     }
     arms.add("_ => throw new global::System.Diagnostics.UnreachableException()");
-    return `(${source}.Tag switch { ${arms.join(", ")} })`;
+    return `(${source} switch { ${arms.join(", ")} })`;
 }
 
 function runtimeExpression(call: TextCall | MemberCall): string {
