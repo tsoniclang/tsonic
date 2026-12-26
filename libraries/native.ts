@@ -148,7 +148,7 @@ export function closeLink(link: Link, actuals: string[]): Match {
     return new Match(move(closed), "");
 }
 
-function difference(declaration: Declaration, link: Link): string {
+function difference(declaration: Declaration, link: Link, checkBounds: boolean): string {
     if (link.receiver !== declaration.receiver) { return "receiver mode"; }
     if (link.inputs.count !== declaration.inputs.count || declaration.names.count !== link.names.count) { return "input count"; }
     if (link.error !== "none" && !declaration.fails) { return "undeclared failure"; }
@@ -160,6 +160,7 @@ function difference(declaration: Declaration, link: Link): string {
     }
     const result = instantiate(link.result, link, declaration.names, false);
     if (result !== declaration.result) { return "result needs " + result + ", found " + declaration.result; }
+    if (!checkBounds) { return ""; }
     for (const required of link.bounds) {
         let found = false;
         for (const given of declaration.bounds) { if (given === required) { found = true; } }
@@ -169,6 +170,16 @@ function difference(declaration: Declaration, link: Link): string {
 }
 
 export function compare(lib: Library, declaration: Declaration): Match {
+    return select(lib, declaration, null);
+}
+
+// A reached program supplies arguments in declaration order. Selection
+// validates the resulting bounds on Rust representations at the call site.
+export function compareAt(lib: Library, declaration: Declaration, actuals: string[]): Match {
+    return select(lib, declaration, actuals);
+}
+
+function select(lib: Library, declaration: Declaration, supplied: string[] | null): Match {
     if (!lib.error.isEmpty) { return new Match(null, lib.error); }
     let found: uint32 | null = null;
     for (let i: uint32 = 0; i < lib.items.count; i += 1) {
@@ -183,6 +194,7 @@ export function compare(lib: Library, declaration: Declaration): Match {
         return new Match(null, "No native operation " + declaration.path);
     }
     const template: borrow<Link> = lib.items[found].link;
+    if (supplied !== null) { return compareTypes(template, declaration, supplied, false); }
     if (template.parameters.count !== declaration.parameters.count || declaration.parameters.count !== declaration.arguments.count) {
         return new Match(null, declaration.path + ": wrong type argument count");
     }
@@ -195,10 +207,14 @@ export function compare(lib: Library, declaration: Declaration): Match {
         if (argument.isEmpty) { return new Match(null, declaration.path + ": missing type argument " + parameter); }
         actuals.add(argument);
     }
+    return compareTypes(template, declaration, actuals, true);
+}
+
+function compareTypes(template: Link, declaration: Declaration, actuals: string[], checkBounds: boolean): Match {
     let matched = closeLink(template, actuals);
     const link: borrow<Link | null> = matched.link;
     if (link === null) { return new Match(null, matched.error); }
-    const reason = difference(declaration, link);
+    const reason = difference(declaration, link, checkBounds);
     if (!reason.isEmpty) { return new Match(null, declaration.path + ": " + reason); }
     return move(matched);
 }

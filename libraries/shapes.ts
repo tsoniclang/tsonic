@@ -178,6 +178,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.whole("shareable", implementsTrait(doc, inner, "core::marker::Sync"));
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     const params: borrow<string[]> = forms.bounds.names;
+    for (const parameter of params) { item.link.parameters.add(parameter); }
     for (let i: uint32 = 0; i < params.count; i += 1) { item.facts.add(new Fact("type", i, "takes", "any", "")); }
     if (!forms.bounds.error.isEmpty) { item.reason = forms.bounds.error; lib.add(move(item)); return; }
     lib.add(move(item));

@@ -301,13 +301,12 @@ source. These operations have no failing edge.
 
 ## 11. Functions of the interface
 
-**Slice 2.** The first explicit links accept synchronous paths such as
+Explicit links accept synchronous paths such as
 `native::tick`. Supply `direct` for each input and the result, including
 unit. Use `none` for a plain Rust return or `failure` for a Rust result
 whose error is the runtime Failure. A plain return can implement a
 fallible declaration. The reverse gives RUST_LINK. A reachable operation
-without a link currently gives RUST_UNSUPPORTED until the reader and
-native files are available. The command supplies no implicit links.
+without exactly one link gives RUST_LINK. Unreached declarations require no link.
 An external input reports `value`, `&` or `&mut` and the Rust type name.
 An empty type name denotes an unavailable conversion.
 
@@ -317,12 +316,16 @@ An empty type name denotes an unavailable conversion.
 | --- | --- |
 | `createOptions()`, `selectEntry(options, position)`, `externals(program)`, `externalClasses(program)` | the same |
 | `linkFunction(options, id, path)` | the whole path in Rust, such as `std::fs::read_to_string` or `<std::fs::File as std::io::Read>::read` |
+| `linkInstance(options, site, path)` | select one closed external by its position in `Program.rows.externals`. A declaration-wide link for the same operation is then ambiguous. |
+| `linkActual(options, site, position, trait)` | require the trait of this type argument of a closed function |
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
 | `linkDevice(options, id, implementation)` | attach the provider link of part 9, including its validated shader source, device symbol and layout contract. Use that same id for host and device views. |
 | `linkNeeds(options, error, waits)` | how the error is written, or that it cannot fail; whether the result is a future |
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
 | `emitRust(program, options)` | a project with the generated files and a manifest, or a diagnostic with a code of the [HLD](../HLD.md#5-limits-and-refusals) |
+
+The command closes the reader template once per reached external site, in `application.actuals` order. `closeLink` substitutes input and result types, conversions and bounds without modifying the template. For a native file, `compareAt` also compares that site's signature. The selection pass checks the resulting native bounds against the Rust representations and the release plan. A missing bound is RUST_LINK at the use. Explicit Rust arguments preserve a type parameter absent from the inputs, such as `size::<i32>()`.
 
 There is no function for a loop or a state as an input, because no native function has one.
 

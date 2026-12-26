@@ -4,6 +4,7 @@ import type { ExternalId } from "@core/storage/key";
 import { createList, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { type borrow, type mut, type uint32 } from "@platform/core";
+import { kindString } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import type { Link, Links } from "../../selection/links.js";
@@ -15,7 +16,7 @@ import { Adapt, type Expression, Foreign, ForeignName, Launch, Variable } from "
 import { Effects, Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { Parameter, type Type } from "../../tree/type.js";
+import { Parameter, Type } from "../../tree/type.js";
 import { Forms, contentType, valueType } from "../types/typing.js";
 import { children, convert, Side } from "./conversion.js";
 
@@ -86,7 +87,9 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string
     const actuals = forms.program.rows.externals.at(id).application.actuals;
     let types = new IdList<Type>();
     for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        const type = valueType(tree, forms, forms.program.rows.pool.at(actuals, i));
+        const actual = forms.program.rows.pool.at(actuals, i);
+        const type = forms.program.types.kind(actual).same(kindString)
+            ? new Type("String", null, null, null) : valueType(tree, forms, actual);
         if (type === null) return null;
         types.append(tree.types.add(type));
     }

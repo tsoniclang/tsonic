@@ -14,11 +14,11 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
-import { compare, Declaration, installed } from "../libraries/native";
+import { closeLink, compareAt, Declaration, installed, Match } from "../libraries/native";
 import { selectExports } from "../src/selection/exports";
 import { TakenNames } from "../src/selection/taken";
 import { RustOptions } from "../src/selection/options";
-import { externalClasses, linkClass, linkMarker, linkInstance, linkValue, linkNeeds } from "../src/index";
+import { externalClasses, linkClass, linkMarker, linkInstance, linkActual, linkBound, linkValue, linkNeeds } from "../src/index";
 
 export function links(reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): string {
     const entries = selectExports(program, options);
@@ -40,14 +40,24 @@ export function links(reader: mut<Reader>, program: Program, options: mut<RustOp
         const site = rowAt(classes, i);
         if (!types.add(site.id)) continue;
         const link = reader.find(site.id);
-        if (link !== null) linkClass(options, site.id, link.path);
+        if (link === null) continue;
+        linkClass(options, site.id, link.path);
+        for (const bound of link.bounds) {
+            for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
+                const at = bound.start.after(link.parameters[j] + ":");
+                if (at !== null) linkBound(options, site.id, j, bound.slice(at));
+            }
+        }
     }
     for (let i: uint32 = 0; i < reach.externals.count(); i += 1) {
         const key = reach.externals.at(i);
         const row = program.rows.externals.at(key);
         const link = reader.find(row.rules.id);
-        if (link !== null) supply(options, key, link);
-        else files.resolve(plan, program, key, options, output);
+        if (link === null) files.resolve(plan, program, key, options, output);
+        else {
+            const closed = closeLink(link, actuals(program, row));
+            supply(options, program, key, closed, output);
+        }
     }
     return files.lines.join("\n");
 }
@@ -180,14 +190,36 @@ class NativeFiles {
         const lib: borrow<Library> = this.libraries[this.paths[path]];
         for (const file of lib.files) output.uses(file);
         const wanted = declaration(program, row, lib.module);
-        const matched = compare(lib, wanted);
-        const link: borrow<Link | null> = matched.link;
-        if (link === null) output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", matched.error);
-        else supply(options, key, link);
+        const matched = compareAt(lib, wanted, actuals(program, row));
+        supply(options, program, key, matched, output);
     }
 }
 
-function supply(options: mut<RustOptions>, key: ExternalId, link: Link): void {
+function actuals(program: Program, row: External): string[] {
+    const args = row.application.actuals;
+    let texts: string[] = [];
+    for (let i: uint32 = 0; i < args.count; i += 1) {
+        texts.add(textOfType(program, program.rows.pool.at(args, i)));
+    }
+    return move(texts);
+}
+
+function supply(options: mut<RustOptions>, program: Program, key: ExternalId, matched: Match, output: mut<Output>): void {
+    const link: borrow<Link | null> = matched.link;
+    if (link === null) {
+        const site = siteOf(program, program.rows.externals.at(key).origin);
+        output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", matched.error);
+        return;
+    }
+    for (const bound of link.bounds) {
+        for (let i: uint32 = 0; i < link.arguments.count; i += 1) {
+            const at = bound.start.after(link.arguments[i] + ":");
+            if (at !== null) {
+                linkActual(options, key.position, i, bound.slice(at));
+                break;
+            }
+        }
+    }
     linkInstance(options, key.position, link.path);
     for (const value of link.conversions) linkValue(options, value);
     linkNeeds(options, link.error, link.waits);

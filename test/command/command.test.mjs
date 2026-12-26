@@ -85,7 +85,7 @@ edition="2024"
 version="${version()}"`);
     write("node_modules/@tsonic/rust/runtime/src/lib.rs", "");
     write("math/Cargo.toml", '[package]\nname="reader-math"\nversion="1.2.3"\nedition="2024"');
-    write("math/src/lib.rs", "pub fn twice(n:i32)->i32 {n*2} pub mod more {pub fn inc(n:i32)->i32 {n+1}}");
+    write("math/src/lib.rs", "pub fn twice(n:i32)->i32 {n*2} pub fn take<T: Clone>(value:T)->T { value } pub mod more {pub fn inc(n:i32)->i32 {n+1}}");
     const facts = { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] };
     for (const name of ["render", "shared", "unused"]) {
         write("src/" + name + ".ts", `export declare function ${name}(n: int32): int32;`);
@@ -96,9 +96,12 @@ version="${version()}"`);
     write("src/main.ts", `import { render } from "./render";
 import { shared } from "./shared";
 import { unused } from "./unused";
-import { twice } from "calc";
+import { twice, take } from "calc";
 import { inc } from "calc::more";
-export function main(): void { const result = render(shared(twice(inc(8)))); }
+export function main(): void {
+    const message = take<string>("ready");
+    const result = render(shared(twice(inc(take<int32>(8)))));
+}
 `);
     return write;
 }
@@ -118,6 +121,8 @@ test("reached siblings share a probe, repeated package modules have one manifest
     assert.match(root, /#\[path = "\.\.\/\.\.\/src\/render\.rs"\] (?:pub )?mod app_render_native;/);
     assert.match(root, /crate::app_render_native::render\(/);
     assert.match(root, /mod app_shared_native;/);
+    assert.match(root, /calc::take::<i32>\(/);
+    assert.match(root, /calc::take::<String>\(/);
     assert.doesNotMatch(root, /unused/);
     const { packages } = JSON.parse(readFileSync(join(app, "out/rust/manifest.json"), "utf8"));
     assert.equal(packages.length, 1);
