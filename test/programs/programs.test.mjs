@@ -545,3 +545,29 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
     assert.doesNotMatch(code, /V1025<int>/);
     execFileSync("dotnet", ["run","--project","Example.csproj"], {cwd,timeout:60000});
 });
+
+test("generated loops and cleanup build without warnings in a strict project", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "clean control flow "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd, "src/main.ts"), `function value(n: int32): int32 {
+    let i: int32 = 0;
+    try {
+        while (i < n) {
+            i += 1;
+            if (i === 2) continue;
+            if (i === 4) return i;
+        }
+    } finally { i += 1; }
+    return i;
+}
+export function main(): void {
+    if (value(6) !== 4 || value(1) !== 2) throw new Error("flow");
+}`);
+    execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:30000});
+    const code = readFileSync(join(cwd,"out/csharp/generated/M0.cs"),"utf8");
+    for (const [,label] of code.matchAll(/\b(L\d+_\w+|finish\d+): ;/g)) assert.ok(code.includes("goto " + label + ";"));
+    execFileSync("dotnet",["build","Example.csproj","-warnaserror","-m:1"],{cwd,timeout:85000});
+    execFileSync("dotnet",["bin/Debug/net11.0/Example.dll"],{cwd,timeout:10000});
+});

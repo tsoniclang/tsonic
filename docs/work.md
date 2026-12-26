@@ -468,3 +468,11 @@ nested and tracked elements. The first affected SDK set passed 145/147
 and the two spread calls passed after adding inline transfer. The ten
 layout examples and two zero-extent checks compile. Inspect the emitted
 fixed storage separately from any dynamic lists in the same functions.
+
+After resolving zero extents before child layout and refreshing the
+pattern reader manifest, the callable SDK run again passed 3,951 of
+3,953. FINN-1 and the managed export refusal remain. Of 1,756 additional
+internal sources, 1,754 compiled. FINN-1 and FINN-3 remain visible.
+The generated node:path client and the loop with cleanup both built
+with warnings treated as errors and ran. The byte threshold probe for
+SIMD passed for 1,024 and 1,025 int32 lanes. Structure passed 7/7.

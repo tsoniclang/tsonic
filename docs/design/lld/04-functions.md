@@ -243,3 +243,13 @@ empty match once. `replace` and `replaceAll` insert literal text, including
 unfinished result if it throws. `split` excludes groups and follows §22.2.6.14
 for empty matches. For example splitting one supplementary character by
 `/(?:)/` gives one element, while replacement by `-` surrounds it with dashes.
+
+### Generated control flow diagnostics
+
+Collect the jump targets of each routine before printing. Emit only
+referenced labels, keeping the interruption save and restore operations
+even when a label is absent. Omit a redundant unreachable sentinel after
+a terminal statement. C# can still prove an arm unreachable by constant
+folding or find an unused temporary after simplification. Limit CS0162
+and CS0219 suppression to the generated method file. Do not modify the
+application project or suppress diagnostics in a provider.

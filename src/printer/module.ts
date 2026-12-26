@@ -7,10 +7,10 @@ import type { Reference } from "../tree/expression.js";
 import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { typeName, local } from "./types.js";
-import { RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
+import { Goto, Label, Passage, Unreachable, Line, Return, Raise, Rethrow, RequestItem, IfEnded, OnClose, Assign, IfFlag, SelectCase, Cleanup, Storage, StorageEnd, Try, Catch, Guard, Finalize, When, End, Else, If } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
-import { statement } from "./statement.js";
+import { label, statement } from "./statement.js";
 
 function nativeSymbol(lines: mut<string[]>, row: Routine, name: string): void {
     let parameters: string[] = [];
@@ -72,6 +72,12 @@ function body(lines: mut<string[]>, row: Routine): void {
     if (row.fallible) lines.add("        Fault? releaseError = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
+    let targets = new Set<string>();
+    for (const item of row.statements) {
+        if (is<Goto>(item)) targets.add(label(item.target));
+        if (is<Passage>(item)) targets.add(`finish${item.guard}`);
+    }
+    let terminal = false;
     let levels: string[] = ["        "];
     for (const item of row.statements) {
         if (is<Assign>(item)) {
@@ -80,13 +86,19 @@ function body(lines: mut<string[]>, row: Routine): void {
         }
         if (is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item)) levels.pop();
         const indent = levels[levels.count - 1];
-        lines.add(indent + statement(item, outcome ?? row.result, outcome !== null, row.iterator));
+        const named = is<Label>(item) ? targets.has(label(item)) : is<Finalize>(item) ? targets.has(`finish${item.id}`) : true;
+        if (terminal && is<Unreachable>(item)) continue;
+        const code = statement(item, outcome ?? row.result, outcome !== null, row.iterator, named);
+        if (code.isEmpty) continue;
+        if (!is<Line>(item)) terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Rethrow>(item) || is<Return>(item);
+        lines.add(indent + code);
         if (is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item)) levels.add(indent + "    ");
     }
 }
 
 export function printModule(tree: Tree): string {
-    let lines: string[] = ["namespace Tsonic.Generated;", "internal static class M0", "{"];
+    let lines: string[] = ["namespace Tsonic.Generated;",
+        "#pragma warning disable CS0162, CS0219", "internal static class M0", "{"];
     for (const note of tree.notes) lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
     for (const item of tree.constants) {
         const type = typeName(item.type);

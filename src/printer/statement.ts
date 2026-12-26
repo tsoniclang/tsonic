@@ -4,7 +4,7 @@ import { RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnC
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, operand } from "./code.js";
 
-function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
+export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
 function release(value: ReleaseValue): string {
     const place = operand(value.place);
@@ -56,7 +56,7 @@ function advance(value: RequestItem | IfEnded | ReceiveItem): string {
     return `${cursor} = ${turn}.Rest; ${take}`;
 }
 
-export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean): string {
+export function statement(value: Statement, resultType: Type, waits: boolean, iterator: boolean, named: boolean): string {
     if (is<Park | EndPark>(value)) return producer(value, iterator);
     if (is<RequestItem | ReceiveItem | IfEnded>(value)) return advance(value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
@@ -93,8 +93,9 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Finalize>(value)) {
         const id = value.id;
-        if (waits) return `} catch (global::System.Exception e${id}) when (e${id} is Fault or Closed) { pending${id} = e${id}; } finish${id}: ;`;
-        return `} catch (Fault e${id}) { pending${id} = e${id}; } finish${id}: ;`;
+        const finish = named ? ` finish${id}: ;` : "";
+        if (waits) return `} catch (global::System.Exception e${id}) when (e${id} is Fault or Closed) { pending${id} = e${id}; }${finish}`;
+        return `} catch (Fault e${id}) { pending${id} = e${id}; }${finish}`;
     }
     if (is<Resume>(value)) return `if (pending${value.id} != null) throw pending${value.id};`;
     if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
@@ -112,11 +113,11 @@ export function statement(value: Statement, resultType: Type, waits: boolean, it
     if (is<Else>(value)) return "} else {";
     if (is<End>(value)) return "}";
     if (is<Goto>(value)) return `goto ${label(value.target)};`;
-    return destination(value, waits);
+    return destination(value, waits, named);
 }
 
-function destination(value: Label, waits: boolean): string {
-    const target = label(value) + ": ;";
+function destination(value: Label, waits: boolean, named: boolean): string {
+    const target = named ? label(value) + ": ;" : "";
     if (!waits || value.part.suffix === giveResult.suffix) return target;
     if (value.part.suffix === loopTest.suffix) return `bool closingLoop${value.number} = Interrupted; ` + target;
     return target + ` Interrupted = closingLoop${value.number};`;
