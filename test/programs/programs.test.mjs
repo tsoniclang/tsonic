@@ -191,8 +191,8 @@ test("spread, pop, skipped elements and a short rest", () => {
     const source: int32[] = [1, 2];
     let values: int32[] = [...source, 3];
     const last = values.pop();
-    const [first, , third, ...tail] = move(values);
-    while (source.count !== 2 || last !== 3 || first !== 1 || third !== null || tail.count !== 0) {}
+    const [first, , third = null, ...tail] = move(values);
+    while (source.count !== 2 || last === null || last !== 3 || first === null || first !== 1 || third !== null || tail.count !== 0) {}
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
@@ -209,7 +209,7 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
     const bytes = source.toBytes();
     const roundtrip = string.fromBytes(bytes);
     const at = source.find("𐀀");
-    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || at.code !== 65536) {}
+    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (at.code ?? 0) !== 65536) {}
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
@@ -230,7 +230,7 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     table.set("one", 1);
     let order: int32 = 0;
     for (const entry of table) order = order * 10 + entry.value;
-    while (first !== 1 || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) {}
+    while (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) {}
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
@@ -248,7 +248,7 @@ test("text list range copies survive shrinking and moving the source", () => {
     const last = parts.pop();
     parts.resize(1, "");
     const first = parts.remove(0);
-    while (first !== "x" || joined !== "x,😀," || last !== "" || parts.count !== 0) {}
+    while (first !== "x" || joined !== "x,😀," || last === null || last !== "" || parts.count !== 0) {}
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
@@ -314,7 +314,7 @@ test("map replacement transfers optional text owners through clear", () => {
     const removed = table.remove(1);
     table.set(2, "d");
     table.clear();
-    while (previous !== "b" || removed !== "c" || table.count !== 0) {}
+    while (previous === null || previous !== "b" || removed === null || removed !== "c" || table.count !== 0) {}
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
@@ -355,7 +355,8 @@ export function main(): void {
     let increment = () => { count += 1; };
     increment();
     increment();
-    const read = saved(count);
+    const snapshot = count;
+    const read = saved(snapshot);
     count += 2;
     while (read() !== 2 || count !== 4) {}
 }
@@ -451,7 +452,7 @@ export function main(): void {
     let name = "ab";
     name += "cd";
     records.add({ name, n: 7 });
-    let items = [new Shared<int32>(3), new Shared<int32>(5)];
+    let items: Shared<int32>[] = [new Shared<int32>(3), new Shared<int32>(5)];
     const held = copy(items[1]);
     items.clear();
     const item = records.remove(0);
@@ -490,11 +491,15 @@ test("retained union conversions move a single active payload and map misses sup
 export function main(): void {
     let table = new Map<int32, string>();
     table.set(1, "a" + "b");
-    const current: borrow<string | null> = table.get(1);
-    const missing: borrow<string | null> = table.get(2);
-    while (current !== "ab" || missing !== null) {}
+    const one: int32 = 1;
+    const two: int32 = 2;
+    const presentValue = table.get(one);
+    const current: borrow<string | null> = presentValue;
+    const absentValue = table.get(two);
+    const missing: borrow<string | null> = absentValue;
+    while (current === null || current !== "ab" || missing !== null) {}
     const result = widen(table.remove(1));
-    while (result !== "ab") {}
+    while (!is<string>(result) || result !== "ab") {}
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });

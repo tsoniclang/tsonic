@@ -328,3 +328,32 @@ or exports. In the separate sweep 1,899 output attempts did not emit,
 including 1,818 export shapes, 56 supplier links and 25 other refusals.
 These totals include asynchronous and overlapping inputs. Hosted outputs
 are counted separately. None of the refusals are passes.
+
+### Linux x64 regression inputs
+
+The following corrections use the current language rules. The observations
+and expected values stay the same.
+
+* Owners. Declare a growable Box list. Lend a named string to identity.
+  Narrow union elements and match captures. Give a missing list position
+  an explicit null default. Narrow Unknown conversions before comparison.
+  The caught-message case owns its message and chooses the pending return
+  before the finalizer. The captured reader owns its message. The suspended
+  replacement takes an owned copy of the shared log.
+* Programs. Narrow optional results in spread/pop, map updates, text range,
+  map replacement and retained union conversions. Supply the short list
+  default explicitly. Read a computed position code once. Give the saved
+  arrow a snapshot and the shared list an explicit list type. Bind the
+  copied map results before lending them.
+* Memory. Give pointer displacement and access separate acknowledgements.
+  Narrow the allocator pop and write the fixed element type as
+  `(int32[2])[]`. All nine memory cases passed.
+* Command. Give the aligned Row explicit copy permission. Invoke the CLR
+  Count read methods. The direct Math.DivRem tuple checks quotient and
+  remainder. Int32.TryParse separately tests a hidden out with a return
+  value. A tie between direct 64-bit forms must still report LINK10.
+
+The staged dynamic pattern reader has no line directives pointing to
+the staging project. Its regression passed. All fourteen task, generator,
+closing and managed task entry regressions passed after the three ownership
+and suspension corrections above.

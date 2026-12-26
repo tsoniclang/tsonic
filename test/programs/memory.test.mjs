@@ -67,14 +67,17 @@ export function main(): void {
     const p = unsafe(() => pointer<int32>(values.slice(0)));
     const last = unsafe(() => p.offset(2));
     unsafe(() => last.write(8));
-    const n = unsafe(() => last.offset(-1).read());
+    const middle = unsafe(() => last.offset(-1));
+    const n = unsafe(() => middle.read());
     if (values[2] !== 8 || n !== 4) throw new Error("offset");
     const heap = new Heap<int32>();
     let items = unsafe(() => new AllocatedList<int32, Heap<int32>>(heap));
     items.add(3);
     items.add(7);
     items.reserve(17);
-    if (items.slice()[1] !== 7 || items.pop() !== 7) throw new Error("growth");
+    const second = items.slice()[1];
+    const lastItem = items.pop();
+    if (second !== 7 || lastItem === null || lastItem !== 7) throw new Error("growth");
     let box = unsafe(() => new AllocatedBox<int32, Heap<int32>>(8, heap));
     box.write(17);
     if (box.read() !== 17) throw new Error("box");
@@ -128,12 +131,13 @@ export function main(): void {
 test("pointer reads and writes of fixed arrays keep independent storage", () => {
     client("pointers", `import { pointer } from "@tsonic/pointers";
 export function main(): void {
-    let rows: int32[2][] = [[1,2],[3,4]];
+    let rows: (int32[2])[] = [[1,2],[3,4]];
     const p = unsafe(() => pointer<int32[2]>(rows.slice(0)));
     let old = unsafe(() => p.read());
     old[0] = 17;
     if (rows[0][0] !== 1) throw new Error("read alias");
-    unsafe(() => p.offset(1).write(old));
+    const next = unsafe(() => p.offset(1));
+    unsafe(() => next.write(old));
     if (rows[1][0] !== 17 || rows[1][1] !== 2) throw new Error("store");
 }`);
 });

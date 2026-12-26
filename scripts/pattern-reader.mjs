@@ -67,6 +67,8 @@ internal partial struct Pattern
 
 // Keep the compiler's module and layout ordinals local to the embedded library.
 function embed(file, code) {
+    // The reader sources are not part of the consuming project.
+    code = code.replace(/^[ \t]*#line [^\n]*$/gm, "");
     if (file === "generated/Exports.cs") {
         const header = "using global::Tsonic.Generated;";
         if (!code.includes(header) || !code.includes("public static class ")) throw new Error("Unknown reader exports");

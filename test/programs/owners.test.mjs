@@ -12,7 +12,7 @@ function run(source) {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
 }
 
 test("release a nullable chain of native owners without recursive calls", () => {
@@ -78,7 +78,7 @@ test("a list of native owners transfers exactly one selected object", () => {
     constructor(id: int32) { this.id = id; }
 }
 export function main(): void {
-    let items = [new Box(1), new Box(2)];
+    let items: Box[] = [new Box(1), new Box(2)];
     const first = items.remove(0);
     while (first.id !== 1 || items[0].id !== 2) {}
 }
@@ -177,7 +177,8 @@ function right(input: Pair): borrow<int32, input> { return input.values[1]; }
 function identity(input: string): borrow<string, input> { return input; }
 export function main(): void {
     const nine: borrow<int32> = right(pair);
-    const word: borrow<string> = identity("stable");
+    const stable = "stable";
+    const word: borrow<string> = identity(stable);
     while (nine !== 9 || word !== "stable") {}
 }
 `);
@@ -200,7 +201,7 @@ export function main(): void {
 test("pattern, pop and map conversion keep the active arm of a union", () => {
     run(`export function main(): void {
     let list: (int32 | string | null)[] = ["hello"];
-    const [first, missing] = move(list);
+    const [first, missing = null] = move(list);
     let table = new Map<int32, int32 | string>();
     table.set(1, "text");
     const old = table.replace(1, 42);
@@ -208,8 +209,9 @@ test("pattern, pop and map conversion keep the active arm of a union", () => {
     const absent = table.remove(2);
     let other: (int32 | string)[] = [42];
     const popped = other.pop();
-    while (first !== "hello" || missing !== null || old !== "text" || last !== 42 ||
-           absent !== null || popped !== 42) {}
+    while (!is<string>(first) || first !== "hello" || missing !== null || !is<string>(old) || old !== "text" ||
+           !is<int32>(last) || last !== 42 ||
+           absent !== null || !is<int32>(popped) || popped !== 42) {}
 }
 `);
 });
@@ -353,7 +355,10 @@ export function main(): void {
     const first = text.start.next();
     if (first === null) throw new Error("position");
     const hit = /(?<=(😀))(?<w>\p{Lowercase_Letter}b)\k<w>$/i.find(text, first);
-    if (hit === null || hit.group(1) !== "😀" || hit.group("w") !== "Ab") throw new Error("prefix");
+    if (hit === null) throw new Error("match");
+    const prefix = hit.group(1);
+    const word = hit.group("w");
+    if (prefix === null || prefix !== "😀" || word === null || word !== "Ab") throw new Error("prefix");
     const last = /(a|(b))+/.find("ba");
     if (last === null || last.group(2) !== null) throw new Error("reset");
     if ("😀".replaceAll(/(?:)/, "-") !== "-😀-") throw new Error("advance");
@@ -415,13 +420,15 @@ export function main(): void { replaced(true); replaced(false); }`);
 
 test("a read of a caught error survives a wait and a pending result survives cleanup", () => {
     run(`async function tick(): Task<void> {}
-async function read(error: Error): Task<string> {
+async function read(message: owned<string>): Task<string> {
     await tick();
-    return error.message;
+    return move(message);
 }
 async function result(change: boolean): Task<string> {
+    let pending = "";
     try { throw new Error("old"); }
-    catch (error) { return await read(error); }
+    catch (error) { pending = await read(error.message); }
+    try { return move(pending); }
     finally {
         await tick();
         if (change) return "new";
@@ -439,7 +446,8 @@ test("a caught error is readable from a captured function during a wait", () => 
 export async function main(): Task<void> {
     try { throw new Error("captured"); }
     catch (error) {
-        const get = (): string => error.message;
+        const message = error.message;
+        const get = move((): string => message);
         await tick();
         if (get() !== "captured") throw new Error("lost");
     }
@@ -494,10 +502,12 @@ export function main(): void {
 test("Unknown keeps absence distinct and answers only exact questions", () => run(`
 export function main(): void {
     const text = Unknown.from("a");
-    if (text.asString() !== "a" || text.asNumber<int32>() !== null) throw new Error("text");
+    const decoded = text.asString();
+    if (decoded === null || decoded !== "a" || text.asNumber<int32>() !== null) throw new Error("text");
     const number: uint64 = 9007199254740993;
     const item = Unknown.from(number);
-    if (item.asNumber<float64>() !== null || item.asNumber<uint64>() !== number) throw new Error("precision");
+    const exact = item.asNumber<uint64>();
+    if (item.asNumber<float64>() !== null || exact === null || exact !== number) throw new Error("precision");
     const absent: Unknown | null = Unknown.from(null);
     if (absent === null || !absent.isAbsent()) throw new Error("absence");
 }`));
@@ -553,14 +563,14 @@ class Item {
     constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }
     @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 1); }
 }
-async function choose(log: Shared<Atomic<int32>>): Task<Item> {
+async function choose(log: owned<Shared<Atomic<int32>>>): Task<Item> {
     try { return new Item(log); }
     finally { await tick(); return new Item(log); }
 }
 export async function main(): Task<void> {
     const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
     {
-        const result = await choose(log);
+        const result = await choose(copy(log));
         if (log.value.load() !== 1) throw new Error("replacement");
     }
     if (log.value.load() !== 2) throw new Error("returned");
