@@ -89,9 +89,7 @@ test("mutable lists with cleanup stay inside the original Tsonic call", async ()
     const { program, project, differences } = found(compiler(api, emit),content);
     assert.deepEqual(differences, []);
     assert.equal(selected(program,[0],false).diagnostic.code,"CSHARP_EXPORT");
-    const [instance, module] = project.roots[0];
-    const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
-    const output = await emit(program,root,content.accepted,project,content.calls);
+    const output = await compiler(api,emit).emit(project,content.calls,program);
     assert.equal(output.failed, undefined);
     const [answers] = runAll([{name, calls:content.calls, output}]);
     assert.deepEqual(compareCalls(content.calls,answers),[]);

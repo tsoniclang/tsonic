@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,6 +54,8 @@ export function adapter(api) {
 }
 
 export function runAll(rows) {
+    const inner = rows.filter(row => row.output.exports.some(entry => entry.emptyList)).map(row => row.name);
+    console.log("C# inner calls", inner.length, inner.join(", "));
     const indexed = rows.map((row,id)=>({ ...row,id }));
     const failures = [];
     const results = joined(indexed, (row,result)=>{
@@ -66,7 +69,7 @@ export function runAll(rows) {
 // in the CLR. Keep the original declaration and let the shared checker
 // validate the actual call, its mutable place and every cleanup edge.
 async function emptyListCall(api, emit, project, name, refusal) {
-    const { default: ts } = await import("typescript");
+    const ts = createRequire(import.meta.resolve("@tsonic/host/build"))("typescript");
     const [instance, module] = project.roots[0];
     const root = project.modules.find(row => row.instance === instance && row.module === module);
     const file = ts.createSourceFile(root.path, root.text, ts.ScriptTarget.Latest);
