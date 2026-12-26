@@ -1,5 +1,5 @@
 import type { Field } from "../core/storage/layout.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, type mut, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Program } from "../program/rows/program.js";
 import { type Kind, kindArray, kindBoolean, kindAbsence, kindUnion, kindIndex, kindInt8, kindUInt8, kindInt16,
@@ -93,7 +93,7 @@ export class Layouts {
             array.stride = stride;
             array.count = count;
             appendRow(array.members, new Member(element, 0));
-            appendRow(this.rows, array);
+            appendRow(this.rows, move(array));
         } else if (!this.aggregate(program, type, kind.same(kindUnion))) return null;
         return rowCount(this.rows) - 1;
     }
@@ -134,7 +134,7 @@ export class Layouts {
         if (size === null) return false;
         result.size = size;
         result.stride = size;
-        appendRow(this.rows, result);
+        appendRow(this.rows, move(result));
         return true;
     }
 }

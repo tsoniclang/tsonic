@@ -1,8 +1,10 @@
+import type { Verified } from "../core/bodies/verified.js";
+import { concat, decimal } from "./tree.js";
 import { Id } from "../base/identity/id.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
 import type { ModuleConstantKey } from "../core/storage/key.js";
-import { ArmStep, ElementStep, FieldStep, type Operand, type PlaceId, TargetStep, type Taken } from "../core/storage/place.js";
+import { stepType, ArmStep, ElementStep, FieldStep, type Operand, type PlaceId, TargetStep, type Taken } from "../core/storage/place.js";
 import { type borrow, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { Program } from "../program/rows/program.js";
@@ -24,13 +26,16 @@ export function arm(program: Program, union: TypeId, type: TypeId): uint32 | nul
 
 export class Values {
     readonly program: borrow<Program, program>;
-    readonly rows: borrow<BodyRows, rows>;
+    readonly code: borrow<Verified, code>;
+    readonly rows: borrow<BodyRows, code>;
     loans: List<Address>;
-    constructor(program: Program, rows: BodyRows) {
+    constructor(program: Program, code: Verified) {
+        this.code = code;
+        const rows: borrow<BodyRows> = code.body.rows;
         this.program = program;
         this.rows = rows;
         this.loans = createList<Address>();
-        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) appendRow(this.loans, new Address(`v${i}`, ""));
+        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) appendRow(this.loans, new Address(concat("v", decimal(i)), ""));
     }
 
     constant(id: ConstantId): string | null {
@@ -57,19 +62,19 @@ export class Values {
         let type = this.rows.slots.at(root).type;
         for (let i: uint32 = 0; i < path.steps.count; i += 1) {
             const step = this.rows.steps.at(this.rows.pool.at(path.steps, i));
-            if (is<FieldStep>(step)) text += `.f${step.position}`;
+            if (is<FieldStep>(step)) text = concat(text, concat(".f", decimal(step.position)));
             else if (is<ElementStep>(step)) {
                 const index = this.taken(step.index);
                 if (index === null) return null;
-                text += `[${index}]`;
+                text = concat(text, concat(concat("[", index), "]"));
                 const bound = step.bound;
-                if (bound !== null) valid += (valid === "" ? "" : " && ") + `ok${bound}`;
+                if (bound !== null) valid = concat(valid, concat((valid === "" ? "" : " && "), concat("ok", decimal(bound))));
             } else if (is<ArmStep>(step)) {
                 const index = arm(this.program, type, step.type);
                 if (index === null) return null;
-                text += `.f${index}`;
+                text = concat(text, concat(".f", decimal(index)));
             } else if (!is<TargetStep>(step)) return null;
-            type = step.type;
+            type = stepType(step);
         }
         return new Address(text, valid);
     }

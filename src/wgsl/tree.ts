@@ -1,3 +1,5 @@
+import { appendNumber } from "../base/text/digits.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import type { Origin } from "../core/storage/origin.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
@@ -64,6 +66,19 @@ export class Tree {
         this.add(new Statement(at, text, null, ""));
     }
     assign(this: mut<Tree>, at: Location, target: string, value: Expression): void {
-        this.add(new Statement(at, target + " = ", value, ";"));
+        this.add(new Statement(at, concat(target, " = "), value, ";"));
     }
+}
+
+export function concat(left: string, right: string): string {
+    let text = createText();
+    appendText(text, left);
+    appendText(text, right);
+    return finishText(text);
+}
+
+export function decimal(value: uint32): string {
+    let text = createText();
+    appendNumber(text, value);
+    return finishText(text);
 }

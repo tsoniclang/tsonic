@@ -1,3 +1,4 @@
+import { concat, decimal } from "./tree.js";
 import type { Field } from "../core/storage/layout.js";
 import { type borrow, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
@@ -32,9 +33,9 @@ export class Types {
             const size = this.program.types.size(this.program.types.extent(type));
             if (size === null || size === 0) return null;
             const part = this.name(this.program.types.argument(type, 0));
-            return part === null ? null : `array<${part}, ${size}>`;
+            return part === null ? null : concat(concat(concat(concat("array<", part), ", "), decimal(size)), ">");
         }
-        if (kind.same(kindUnion) || this.program.rows.fieldsOf(type) !== null) return `T${type.position}`;
+        if (kind.same(kindUnion) || this.program.rows.fieldsOf(type) !== null) return concat("T", decimal(type.position));
         return null;
     }
 
@@ -49,10 +50,10 @@ export class Types {
                 const item = rowAt(this.layouts.rows, rowAt(row.members, j).layout);
                 const name = this.name(item.type);
                 if (name === null) return null;
-                fields += `f${j}:${name},`;
+                fields = concat(fields, concat(concat(concat(concat("f", decimal(j)), ":"), name), ","));
             }
             if (fields === "") fields = "empty:u32,";
-            this.declarations.line(null, `struct T${row.type.position} { ${fields} }`);
+            this.declarations.line(null, concat(concat(concat(concat("struct T", decimal(row.type.position)), " { "), fields), " }"));
         }
         return this.name(type);
     }
@@ -69,30 +70,30 @@ export class Types {
         const name = this.name(row.type);
         if (name === null) return false;
         const native = this.profile.find(row.type);
-        let code = `fn decode${id}(p:u32) -> ${name} {\n`;
+        let code = concat(concat(concat(concat("fn decode", decimal(id)), "(p:u32) -> "), name), " {\n");
         if (native !== null) {
             if (native.decoder === "") return false;
-            code += native.decoder + "\n";
+            code = concat(code, concat(native.decoder, "\n"));
         } else if (row.encoding === "bits" || row.encoding === "boolean") {
             const mask = row.size === 1 ? "255u" : row.size === 2 ? "65535u" : "4294967295u";
-            const value = `read_captures(p, ${mask})`;
-            const cast = name === "bool" ? `(${value} != 0u)` : `bitcast<${name}>(${value})`;
-            code += "return " + narrow(name, bits(this.program.types.kind(row.type)), cast) + ";";
-        } else if (row.encoding === "absent") code += "return 0u;";
+            const value = concat(concat("read_captures(p, ", mask), ")");
+            const cast = name === "bool" ? concat(concat("(", value), " != 0u)") : concat(concat(concat(concat("bitcast<", name), ">("), value), ")");
+            code = concat(code, concat(concat("return ", narrow(name, bits(this.program.types.kind(row.type)), cast)), ";"));
+        } else if (row.encoding === "absent") code = concat(code, "return 0u;");
         else {
-            code += `var value: ${name};\n`;
-            if (row.encoding === "union") code += "value.tag = read_captures(p, 4294967295u);\n";
+            code = concat(code, concat(concat("var value: ", name), ";\n"));
+            if (row.encoding === "union") code = concat(code, "value.tag = read_captures(p, 4294967295u);\n");
             for (let j: uint32 = 0; j < rowCount(row.members); j += 1) {
                 const child = rowAt(row.members, j);
-                const read = `decode${child.layout}(p + ${child.offset}u)`;
+                const read = concat(concat(concat(concat("decode", decimal(child.layout)), "(p + "), decimal(child.offset)), "u)");
                 if (row.encoding === "array") {
-                    code += `for(var i = 0u; i < ${row.count}u; i++) { value[i] = decode${child.layout}(p + i * ${row.stride}u); }\n`;
-                } else if (row.encoding === "union") code += `if (value.tag == ${j}u) { value.f${j} = ${read}; }\n`;
-                else code += `value.f${j} = ${read};\n`;
+                    code = concat(code, concat(concat(concat(concat(concat(concat("for(var i = 0u; i < ", decimal(row.count)), "u; i++) { value[i] = decode"), decimal(child.layout)), "(p + i * "), decimal(row.stride)), "u); }\n"));
+                } else if (row.encoding === "union") code = concat(code, concat(concat(concat(concat(concat(concat("if (value.tag == ", decimal(j)), "u) { value.f"), decimal(j)), " = "), read), "; }\n"));
+                else code = concat(code, concat(concat(concat(concat("value.f", decimal(j)), " = "), read), ";\n"));
             }
-            code += "return value;";
+            code = concat(code, "return value;");
         }
-        this.declarations.line(null, code + "\n}");
+        this.declarations.line(null, concat(code, "\n}"));
         return true;
     }
 }

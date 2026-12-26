@@ -1,4 +1,5 @@
-import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { concat } from "./tree.js";
+import { type ImplicitlyCopyable, move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
 import { unitWidth, width8 } from "../platform/text.js";
@@ -39,7 +40,7 @@ export function print(tree: Tree, budget: uint32): Fragment | Restriction {
     for (let i: uint32 = 0; i < rowCount(tree.rows); i += 1) {
         const row = rowAt(tree.rows, i);
         const value = row.value;
-        const line = row.prefix + (value === null ? "" : value.text) + row.suffix + "\n";
+        const line = concat(concat(concat(row.prefix, (value === null ? "" : value.text)), row.suffix), "\n");
         const start = result.length;
         let pos: uint32 = 0;
         while (pos < unitLength(line)) {
@@ -55,5 +56,5 @@ export function print(tree: Tree, budget: uint32): Fragment | Restriction {
         appendText(text, line);
     }
     result.text = finishText(text);
-    return result;
+    return move(result);
 }

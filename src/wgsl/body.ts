@@ -1,3 +1,5 @@
+import type { Body } from "../core/bodies/body.js";
+import { concat, decimal } from "./tree.js";
 import { Id } from "../base/identity/id.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { BodyRows } from "../core/bodies/body.js";
@@ -25,18 +27,17 @@ import { arm, Values } from "./values.js";
 export class Routine {
     readonly profile: borrow<Profile, profile>;
     readonly instance: uint32;
-    readonly code: borrow<Verified, code>;
     readonly launch: borrow<KernelLaunch, launch>;
     readonly answers: borrow<Uint32Vector, answers>;
     tree: Tree;
     children: Uint32Vector;
     links: Uint32Vector;
     loops: Uint32Vector;
-    constructor(instance: uint32, code: Verified, launch: KernelLaunch, answers: Uint32Vector, profile: Profile) {
+    constructor(instance: uint32, launch: KernelLaunch, answers: Uint32Vector, profile: Profile) {
         this.profile = profile;
         const budget = profile.budget;
         this.instance = instance;
-        this.code = code;
+
         this.launch = launch;
         this.answers = answers;
         this.tree = new Tree(budget);
@@ -45,37 +46,42 @@ export class Routine {
         this.loops = new Uint32Vector(budget);
     }
 
-    lower(this: mut<Routine>, types: mut<Types>, faults: mut<Faults>): boolean {
-        const body = this.code.body;
+    lower(this: mut<Routine>, code: Verified, types: mut<Types>, faults: mut<Faults>): boolean {
+        const body: borrow<Body> = code.body;
         const rows: borrow<BodyRows> = body.rows;
-        let values = new Values(types.program, rows);
+
         let parameters = "";
         for (let i: uint32 = 0; i < body.inputs.count + body.captures.count; i += 1) {
             const slot = i < body.inputs.count ? rows.pool.at(body.inputs, i) : rows.pool.at(body.captures, i - body.inputs.count);
             const name = types.register(rows.slots.at(slot).type);
             if (name === null) return false;
-            parameters += (i === 0 ? "" : ", ") + `a${slot.position}: ${name}`;
+            parameters = concat(parameters, concat((i === 0 ? "" : ", "), concat(concat(concat("a", decimal(slot.position)), ": "), name)));
         }
         const result = body.result;
         const output = result === null ? "" : types.register(result.type);
         if (output === null) return false;
-        const suffix = output === "" ? "" : " -> " + output;
-        this.tree.line(null, `fn device${this.instance}(${parameters})${suffix} {`);
+        const suffix = output === "" ? "" : concat(" -> ", output);
+        this.tree.line(null, concat(concat(concat(concat(concat(concat("fn device", decimal(this.instance)), "("), parameters), ")"), suffix), " {"));
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
             const slot = rows.slots.at(new Id<Slot>(i));
             const name = types.register(slot.type);
             if (name === null || name === "" || (name === "f32" && !this.profile.exactFloat)) return false;
-            this.tree.line(null, `var v${i}: ${name};`);
+            this.tree.line(null, concat(concat(concat(concat("var v", decimal(i)), ": "), name), ";"));
         }
         for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
             const index = rows.pool.at(body.inputs, i).position;
-            this.tree.line(null, `v${index} = a${index};`);
+            this.tree.line(null, concat(concat(concat(concat("v", decimal(index)), " = a"), decimal(index)), ";"));
         }
         for (let i: uint32 = 0; i < body.captures.count; i += 1) {
             const index = rows.pool.at(body.captures, i).position;
-            this.tree.line(null, `v${index} = a${index};`);
+            this.tree.line(null, concat(concat(concat(concat("v", decimal(index)), " = a"), decimal(index)), ";"));
         }
-        if (!this.block(body.root, values, types, faults)) return false;
+        return this.statements(code, types, faults);
+    }
+
+    private statements(this: mut<Routine>, code: Verified, types: Types, faults: mut<Faults>): boolean {
+        let values = new Values(types.program, code);
+        if (!this.block(code.body.root, values, types, faults)) return false;
         this.tree.line(null, "}");
         return this.tree.failure === null;
     }
@@ -83,7 +89,7 @@ export class Routine {
     private block(this: mut<Routine>, block: Block, values: mut<Values>, types: Types, faults: mut<Faults>): boolean {
         for (let i: uint32 = 0; i < block.count; i += 1) {
             const id = values.rows.operation(block, i);
-            if (!this.code.reached(id)) continue;
+            if (!values.code.reached(id)) continue;
             const row = values.rows.operations.at(id);
             const at = new Location(this.instance, id.position, row.origin);
             if (!this.operation(id, at, values, types, faults)) {
@@ -107,7 +113,7 @@ export class Routine {
             }
             const condition = values.operand(op.test);
             if (condition === null) return false;
-            this.tree.line(at, `if (${condition}) {`);
+            this.tree.line(at, concat(concat("if (", condition), ") {"));
             if (!this.block(op.yes, values, types, faults)) return false;
             this.tree.line(at, "} else {");
             if (!this.block(op.no, values, types, faults)) return false;
@@ -121,16 +127,17 @@ export class Routine {
             this.tree.line(at, "continuing {");
             if (!this.block(op.step, values, types, faults)) return false;
             this.tree.line(at, "} }");
-            this.loops.truncate(this.loops.count() - 1);
+            const depth = this.loops.count();
+            this.loops.truncate(depth - 1);
             return true;
         }
         if (is<Leave>(op)) {
             const exit = op.exit;
             if (is<ReturnExit>(exit)) {
                 const value = exit.value;
-                this.tree.line(at, value === null ? "return;" : `return v${value.position};`);
+                this.tree.line(at, value === null ? "return;" : concat(concat("return v", decimal(value.position)), ";"));
             } else if (is<BreakExit>(exit) || is<ContinueExit>(exit)) {
-                if (this.loops.count() === 0 || this.loops.at(this.loops.count() - 1) !== exit.loop.position) return false;
+                if (this.loops.count() === 0 || this.loops.at(this.loops.count() - 1) !== (is<BreakExit>(exit) ? exit.loop.position : exit.loop.position)) return false;
                 this.tree.line(at, is<BreakExit>(exit) ? "break;" : "continue;");
             } else return false;
             return true;
@@ -145,23 +152,30 @@ export class Routine {
     private transfer(this: mut<Routine>, at: Location, op: Operation, values: mut<Values>, types: Types): boolean {
         if (is<Complete>(op) || is<Unpin>(op)) return true;
         if (is<Write>(op) || is<Copy>(op) || is<Move>(op) || is<Borrow>(op) || is<Pin>(op)) {
-            const address = values.place(op.place);
+            const place = is<Write>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place :
+                is<Borrow>(op) ? op.place : is<Pin>(op) ? op.place : null;
+            if (place === null) return false;
+            const address = values.place(place);
             if (address === null) return false;
             if (is<Borrow>(op) || is<Pin>(op)) {
                 if (address.valid !== "") return false;
-                replaceRow(values.loans, op.result.position, address);
+                const slot = is<Borrow>(op) ? op.result : is<Pin>(op) ? op.result : null;
+                if (slot === null) return false;
+                replaceRow(values.loans, slot.position, address);
                 return true;
             }
-            if (address.valid !== "") this.tree.line(at, `if (${address.valid}) {`);
+            if (address.valid !== "") this.tree.line(at, concat(concat("if (", address.valid), ") {"));
             if (is<Write>(op)) {
                 const value = values.taken(op.value);
                 if (value === null) return false;
-                this.tree.line(at, `${address.text} = ${value};`);
+                this.tree.line(at, concat(concat(concat(address.text, " = "), value), ";"));
             } else {
-                const type = types.name(values.rows.slots.at(op.result).type);
+                const slot = is<Copy>(op) ? op.result : is<Move>(op) ? op.result : null;
+                if (slot === null) return false;
+                const type = types.name(values.rows.slots.at(slot).type);
                 if (type === null) return false;
-                this.tree.assign(at, `v${op.result.position}`, new Expression(type, address.text));
-                if (address.valid !== "") this.tree.line(at, `} else { v${op.result.position} = ${type}();`);
+                this.tree.assign(at, concat("v", decimal(slot.position)), new Expression(type, address.text));
+                if (address.valid !== "") this.tree.line(at, concat(concat(concat(concat("} else { v", decimal(slot.position)), " = "), type), "();"));
             }
             if (address.valid !== "") this.tree.line(at, "}");
             return true;
@@ -169,7 +183,7 @@ export class Routine {
         if (is<Unpack>(op)) {
             for (let i: uint32 = 0; i < op.parts.count; i += 1) {
                 const slot = values.rows.pool.at(op.parts, i);
-                this.tree.line(at, `v${slot.position} = v${op.value.position}.f${i};`);
+                this.tree.line(at, concat(concat(concat(concat(concat(concat("v", decimal(slot.position)), " = v"), decimal(op.value.position)), ".f"), decimal(i)), ";"));
             }
             return true;
         }
@@ -177,21 +191,23 @@ export class Routine {
             const index = arm(types.program, op.to, op.from);
             const value = values.taken(op.value);
             if (index === null || value === null) return false;
-            this.tree.line(at, `v${op.result.position}.tag = ${index}u; v${op.result.position}.f${index} = ${value};`);
+            this.tree.line(at, concat(concat(concat(concat(concat(concat(concat(concat(concat(concat("v", decimal(op.result.position)), ".tag = "), decimal(index)), "u; v"), decimal(op.result.position)), ".f"), decimal(index)), " = "), value), ";"));
             return true;
         }
         if (!is<Begin>(op) && !is<ArrayBuild>(op) && !is<ArrayFill>(op)) return false;
-        const name = types.name(op.type);
+        const destination = is<Begin>(op) ? op.result : is<ArrayBuild>(op) ? op.result : is<ArrayFill>(op) ? op.result : null;
+        if (destination === null) return false;
+        const name = types.name(values.rows.slots.at(destination).type);
         if (name === null) return false;
         let args = "";
         if (is<ArrayBuild>(op)) {
             for (let i: uint32 = 0; i < op.elements.count; i += 1) {
                 const value = values.taken(values.rows.taken.at(values.rows.pool.at(op.elements, i)));
                 if (value === null) return false;
-                args += (i === 0 ? "" : ", ") + value;
+                args = concat(args, concat((i === 0 ? "" : ", "), value));
             }
         }
-        this.tree.assign(at, `v${op.result.position}`, new Expression(name, `${name}(${args})`));
+        this.tree.assign(at, concat("v", decimal(destination.position)), new Expression(name, concat(concat(concat(name, "("), args), ")")));
         return true;
     }
 
@@ -201,45 +217,49 @@ export class Routine {
             const index = values.operand(op.index);
             const length = values.operand(op.length);
             if (index === null || length === null) return false;
-            this.tree.line(at, `let ok${at.operation} = ${index} < ${length};`);
-            this.tree.line(at, `if (!ok${at.operation}) {`);
+            this.tree.line(at, concat(concat(concat(concat(concat(concat("let ok", decimal(at.operation)), " = "), index), " < "), length), ";"));
+            this.tree.line(at, concat(concat("if (!ok", decimal(at.operation)), ") {"));
             faults.note(this.tree, at, "bounds");
             this.tree.line(at, "}");
             return true;
         }
-        const type = values.rows.slots.at(op.result).type;
+        const slot = is<Arithmetic>(op) ? op.result : is<Compare>(op) ? op.result : is<Unary>(op) ? op.result :
+            is<Not>(op) ? op.result : op.result;
+        const type = values.rows.slots.at(slot).type;
         const kind = types.program.types.kind(type);
         const name = types.name(type);
         if (name === null) return false;
-        const target = `v${op.result.position}`;
+        const target = concat("v", decimal(slot.position));
         if (is<Not>(op) || is<Unary>(op) || is<Convert>(op)) {
-            const value = values.operand(op.operand);
+            const source = is<Not>(op) ? op.operand : is<Unary>(op) ? op.operand : is<Convert>(op) ? op.operand : null;
+            if (source === null) return false;
+            const value = values.operand(source);
             if (value === null) return false;
-            let expression = "!" + value;
+            let expression = concat("!", value);
             if (is<Convert>(op)) {
                 if (op.fails) return false;
-                expression = narrow(name, bits(kind), `${name}(${value})`);
+                expression = narrow(name, bits(kind), concat(concat(concat(name, "("), value), ")"));
             } else if (is<Unary>(op)) {
                 if (op.fails) return false;
                 const sign = op.operator.same(opComplement) ? "~" : op.operator.same(opNegate) ? "-" : "";
-                expression = narrow(name, bits(kind), sign + value);
+                expression = narrow(name, bits(kind), concat(sign, value));
             }
             this.tree.assign(at, target, new Expression(name, expression));
             return true;
         }
-        const a = values.operand(op.left);
-        const b = values.operand(op.right);
+        const a = values.operand(is<Compare>(op) ? op.left : op.left);
+        const b = values.operand(is<Compare>(op) ? op.right : op.right);
         if (a === null || b === null) return false;
         if (is<Compare>(op)) {
-            this.tree.assign(at, target, new Expression(name, `(${a} ${relation(op.relation)} ${b})`));
+            this.tree.assign(at, target, new Expression(name, concat(concat(concat(concat(concat(concat("(", a), " "), relation(op.relation)), " "), b), ")")));
             return true;
         }
         const result = arithmetic(op, kind, a, b);
         if (result === null) return false;
         if (result.invalid !== "") {
-            this.tree.line(at, `if (${result.invalid}) {`);
+            this.tree.line(at, concat(concat("if (", result.invalid), ") {"));
             faults.note(this.tree, at, result.fault);
-            this.tree.line(at, `${target} = ${name}(); } else {`);
+            this.tree.line(at, concat(concat(concat(target, " = "), name), "(); } else {"));
         }
         this.tree.assign(at, target, new Expression(name, result.value));
         if (result.invalid !== "") this.tree.line(at, "}");
@@ -250,25 +270,26 @@ export class Routine {
         const device = rowAt(values.program.kernels.devices, this.instance);
         const external = externalOfTarget(call.target);
         const result = call.result;
-        const prefix = result === null ? "" : `v${result.position} = `;
+        const prefix = result === null ? "" : concat(concat("v", decimal(result.position)), " = ");
         let callee = "";
         let site = false;
         if (external === null) {
             const child = device.calls.lookup(id.position, 0);
             if (child === null) return false;
             this.children.append(child);
-            callee = `device${child}`;
+            callee = concat("device", decimal(child));
         } else {
             const effect = values.program.rows.externals.at(external).rules.effects.device;
             if (effect === null) return false;
-            if (effect.role === "fail" || effect.role === "has") {
+            const role = effect.role ?? "";
+            if (role === "fail" || role === "has") {
                 const literal = device.checks.literal(id);
                 if (literal === null) return false;
-                if (effect.role === "fail") faults.note(this.tree, at, literal);
+                if (role === "fail") faults.note(this.tree, at, literal);
                 else {
                     const answer = this.launch.plan.answer(this.answers, literal);
                     if (answer === null) return false;
-                    this.tree.line(at, prefix + (answer ? "true;" : "false;"));
+                    this.tree.line(at, concat(prefix, (answer ? "true;" : "false;")));
                 }
                 return true;
             }
@@ -282,10 +303,10 @@ export class Routine {
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const value = values.taken(values.rows.taken.at(values.rows.pool.at(call.inputs, i)));
             if (value === null) return false;
-            args += (i === 0 ? "" : ", ") + value;
+            args = concat(args, concat((i === 0 ? "" : ", "), value));
         }
-        if (site) args += (args === "" ? "" : ", ") + `${faults.register(at, "native")}u`;
-        this.tree.line(at, `${prefix}${callee}(${args});`);
+        if (site) args = concat(args, concat((args === "" ? "" : ", "), concat(decimal(faults.register(at, "native")), "u")));
+        this.tree.line(at, concat(concat(concat(concat(prefix, callee), "("), args), ");"));
         return true;
     }
 }

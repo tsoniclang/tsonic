@@ -1,3 +1,4 @@
+import { concat, decimal } from "./tree.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { bytes } from "./layout.js";
@@ -56,29 +57,15 @@ export class Binding implements ImplicitlyCopyable {
     declaration(): string {
         const mode = this.writable ? "read_write" : "read";
         const element = this.writable ? "atomic<u32>" : "u32";
-        return `@group(${this.group}) @binding(${this.slot}) var<storage, ${mode}> ${this.name}: array<${element}>;`;
+        return concat(concat(concat(concat(concat(concat(concat(concat(concat(concat("@group(", decimal(this.group)), ") @binding("), decimal(this.slot)), ") var<storage, "), mode), "> "), this.name), ": array<"), element), ">;");
     }
 
     // Addresses are checked byte offsets. Packed lanes never cross a word.
     accessors(): string {
         const name = this.name;
-        const load = this.writable ? `atomicLoad(&${name}[i])` : `${name}[i]`;
-        const read = `fn read_${name}(p:u32, mask:u32) -> u32 {
-  let i = p >> 2u;
-  return (${load} >> ((p & 3u) * 8u)) & mask;
-}`;
+        const load = this.writable ? concat(concat("atomicLoad(&", name), "[i])") : concat(name, "[i]");
+        const read = concat(concat(concat(concat("fn read_", name), "(p:u32, mask:u32) -> u32 {\n  let i = p >> 2u;\n  return ("), load), " >> ((p & 3u) * 8u)) & mask;\n}");
         if (!this.writable) return read;
-        return read + `
-fn write_${name}(p:u32, mask:u32, value:u32) {
-  let i = p >> 2u;
-  let shift = (p & 3u) * 8u;
-  var old = atomicLoad(&${name}[i]);
-  loop {
-    let next = (old & ~(mask << shift)) | ((value & mask) << shift);
-    let result = atomicCompareExchangeWeak(&${name}[i], old, next);
-    if (result.exchanged) { break; }
-    old = result.old_value;
-  }
-}`;
+        return concat(read, concat(concat(concat(concat(concat(concat("\nfn write_", name), "(p:u32, mask:u32, value:u32) {\n  let i = p >> 2u;\n  let shift = (p & 3u) * 8u;\n  var old = atomicLoad(&"), name), "[i]);\n  loop {\n    let next = (old & ~(mask << shift)) | ((value & mask) << shift);\n    let result = atomicCompareExchangeWeak(&"), name), "[i], old, next);\n    if (result.exchanged) { break; }\n    old = result.old_value;\n  }\n}"));
     }
 }

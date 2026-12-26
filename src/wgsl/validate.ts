@@ -1,4 +1,4 @@
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { is, type mut, move, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { Fragment, print } from "./print.js";
 import type { Validator } from "./profile.js";
@@ -21,5 +21,5 @@ export function validate<V extends Validator>(module: Module, validator: mut<V>,
     if (is<Restriction>(result)) return result;
     const error = validator.validate(result.text);
     if (error !== null) return new Restriction(result.locate(error.offset), error.message, "Check WGSL types, limits and uniformity");
-    return result;
+    return move(result);
 }

@@ -1,7 +1,8 @@
+import type { KernelPlan } from "../program/rows/kernel-checks.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { type owned, type borrow, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Layouts, Member } from "./layout.js";
+import { Layouts, type Member } from "./layout.js";
 import type { Binding } from "./memory.js";
 import type { Fragment } from "./print.js";
 import type { Validator } from "./profile.js";
@@ -15,11 +16,19 @@ export class Leaf {
     layouts: Layouts;
     captures: List<Member>;
     bindings: List<Binding>;
-    constructor(module: mut<Module>) {
+    constructor(module: owned<Module>) {
+        let variant = new Variant();
+        let layouts = new Layouts();
+        let captures = createList<Member>();
+        let bindings = createList<Binding>();
         this.variant = move(module.variant);
+        module.variant = move(variant);
         this.layouts = move(module.types.layouts);
+        module.types.layouts = move(layouts);
         this.captures = move(module.captures);
+        module.captures = move(captures);
         this.bindings = move(module.bindings);
+        module.bindings = move(bindings);
     }
 }
 
@@ -38,34 +47,37 @@ export class Shader {
     private leaf<V extends Validator>(this: mut<Shader>, request: Request, answers: Uint32Vector, validator: mut<V>,
         position: uint32, remaining: mut<Uint32Vector>): Restriction | null {
         let module = new Module(request.program, request.profile);
-        const failed = module.lower(request.launch, answers);
+        const failed = module.lower(request, answers);
         if (failed !== null) return failed;
         const result = validate(module, validator, remaining.at(0));
         if (is<Restriction>(result)) return result;
-        remaining.replace(0, remaining.at(0) - result.length);
+        const rest = remaining.at(0) - result.length;
+        remaining.replace(0, rest);
         module.variant.fragment = rowCount(this.fragments);
         appendRow(this.fragments, move(result));
         editRow(this.selection, position).leaf = rowCount(this.leaves);
-        appendRow(this.leaves, new Leaf(module));
+        appendRow(this.leaves, new Leaf(move(module)));
         return null;
     }
 
     select<V extends Validator>(this: mut<Shader>, request: Request, answers: mut<Uint32Vector>, validator: mut<V>,
         remaining: mut<Uint32Vector>): Restriction | null {
         if (rowCount(this.selection) >= request.profile.budget) return limitation("Feature selection exceeds the shader budget");
-        const plan = request.launch.plan;
+        const plan: borrow<KernelPlan> = request.launch.plan;
         const position = rowCount(this.selection);
         appendRow(this.selection, new Selection());
         const question = plan.question(answers);
         if (question === null) return this.leaf(request, answers, validator, position, remaining);
         const name = rowAt(plan.queries, question).name;
         editRow(this.selection, position).query = name;
-        editRow(this.selection, position).no = rowCount(this.selection);
+        const next = rowCount(this.selection);
+        editRow(this.selection, position).no = next;
         answers.replace(question, 2);
         const failed = this.select(request, answers, validator, remaining);
         if (failed !== null) return failed;
         if (request.profile.supports(name)) {
-            editRow(this.selection, position).yes = rowCount(this.selection);
+            const otherIndex = rowCount(this.selection);
+            editRow(this.selection, position).yes = otherIndex;
             answers.replace(question, 1);
             const other = this.select(request, answers, validator, remaining);
             if (other !== null) return other;

@@ -1,5 +1,6 @@
+import { concat, decimal } from "./tree.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { type borrow, type mut, type uint32 } from "../platform/core.js";
+import { type origins, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { BodyList } from "../program/rows/body-list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
@@ -59,7 +60,7 @@ export class Module {
     private bodies: BodyList;
     private functions: Tree;
     private native: Tree;
-    types: Types;
+    types: origins<Types, { program: program; profile: profile }>;
     bindings: List<Binding>;
     captures: List<Member>;
     variant: Variant;
@@ -78,15 +79,15 @@ export class Module {
         this.variant = new Variant();
     }
 
-    private visit(this: mut<Module>, launch: KernelLaunch, answers: Uint32Vector, index: uint32): Restriction | null {
+    private visit(this: mut<Module>, request: Request, answers: Uint32Vector, index: uint32): Restriction | null {
         if (this.visited.at(index) === 2) return null;
         if (this.visited.at(index) === 1) return limitation("Selected recursive device call");
         this.visited.replace(index, 1);
-        const program = this.types.program;
+        const program: borrow<Program> = request.program;
         const device = rowAt(program.kernels.devices, index);
         const code = this.bodies.code(program, device.body);
-        let routine = new Routine(index, code, launch, answers, this.types.profile);
-        if (!routine.lower(this.types, this.variant.sites)) {
+        let routine = new Routine(index, request.launch, answers, request.profile);
+        if (!routine.lower(code, this.types, this.variant.sites)) {
             const error = routine.tree.failure;
             return error === null ? limitation("Device signature or local has no shader type") : error;
         }
@@ -96,14 +97,14 @@ export class Module {
             const link = this.types.profile.link(key);
             if (link === null) return limitation("Missing or ambiguous shader link");
             if (link.feature !== "") {
-                if (!this.types.profile.supports(link.feature)) return limitation("Unavailable link feature " + link.feature);
+                if (!this.types.profile.supports(link.feature)) return limitation(concat("Unavailable link feature ", link.feature));
                 appendRow(this.variant.requirements, link.feature);
             }
             this.native.line(null, link.source);
             this.linked.replace(key, 1);
         }
         for (let i: uint32 = 0; i < routine.children.count(); i += 1) {
-            const failed = this.visit(launch, answers, routine.children.at(i));
+            const failed = this.visit(request, answers, routine.children.at(i));
             if (failed !== null) return failed;
         }
         include(this.functions, routine.tree);
@@ -126,18 +127,19 @@ export class Module {
             if (offset === null || row.size > 0xffff_ffff - offset) return null;
             size = offset + row.size;
             appendRow(this.captures, new Member(id, offset));
-            args += (args === "" ? "" : ", ") + `decode${id}(${offset}u)`;
+            args = concat(args, concat((args === "" ? "" : ", "), concat(concat(concat(concat("decode", decimal(id)), "("), decimal(offset)), "u)")));
         }
         const bytes = aligned(size, 4);
         if (bytes === null) return null;
-        const profile = this.types.profile;
+        const profile: borrow<Profile> = this.types.profile;
         appendRow(this.bindings, new Binding(profile.group, profile.first, "captures", bytes === 0 ? 4 : bytes, false));
         appendRow(this.bindings, new Binding(profile.group, profile.first + 1, "faults", 16, true));
         return args;
     }
 
-    lower(this: mut<Module>, launch: KernelLaunch, answers: Uint32Vector): Restriction | null {
-        const profile = this.types.profile;
+    lower(this: mut<Module>, request: Request, answers: Uint32Vector): Restriction | null {
+        const profile: borrow<Profile> = request.profile;
+        const launch: borrow<KernelLaunch> = request.launch;
         if (profile.first === 0xffff_ffff) return limitation("No free binding for a fault note");
         for (let i: uint32 = 0; i < rowCount(profile.native); i += 1) {
             const item = rowAt(profile.native, i);
@@ -146,13 +148,13 @@ export class Module {
         for (let i: uint32 = 0; i < rowCount(launch.plan.requirements); i += 1) {
             const use = rowAt(launch.plan.requirements, i);
             if (!launch.plan.enabled(answers, use.guard)) continue;
-            if (!profile.supports(use.name)) return limitation("Unsupported device feature " + use.name);
+            if (!profile.supports(use.name)) return limitation(concat("Unsupported device feature ", use.name));
             appendRow(this.variant.requirements, use.name);
         }
         for (let i: uint32 = 0; i < rowCount(launch.plan.accesses); i += 1) {
             if (launch.plan.enabled(answers, rowAt(launch.plan.accesses, i).guard)) this.variant.accesses.append(i);
         }
-        const failed = this.visit(launch, answers, launch.entry);
+        const failed = this.visit(request, answers, launch.entry);
         if (failed !== null) return failed;
         const args = this.arguments(launch);
         if (args === null) return limitation("No representation for the entry environment");
@@ -179,16 +181,5 @@ export class Module {
 }
 
 function entry(index: uint32, args: string): string {
-    return `override threadsX:u32 = 1u;
-override threadsY:u32 = 1u;
-override threadsZ:u32 = 1u;
-@compute @workgroup_size(threadsX, threadsY, threadsZ)
-fn main(@builtin(global_invocation_id) globalId:vec3<u32>,
-        @builtin(local_invocation_id) localId:vec3<u32>,
-        @builtin(workgroup_id) groupId:vec3<u32>) {
-  position = globalId;
-  localPosition = localId;
-  groupPosition = groupId;
-  device${index}(${args});
-}`;
+    return concat(concat(concat(concat("override threadsX:u32 = 1u;\noverride threadsY:u32 = 1u;\noverride threadsZ:u32 = 1u;\n@compute @workgroup_size(threadsX, threadsY, threadsZ)\nfn main(@builtin(global_invocation_id) globalId:vec3<u32>,\n        @builtin(local_invocation_id) localId:vec3<u32>,\n        @builtin(workgroup_id) groupId:vec3<u32>) {\n  position = globalId;\n  localPosition = localId;\n  groupPosition = groupId;\n  device", decimal(index)), "("), args), ");\n}");
 }
