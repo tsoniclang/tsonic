@@ -18,7 +18,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindIndex, kindNominal, kindRecord, kindUnion, kindFloat16,
-    kindBFloat16, kindFloat32, kindFloat64, kindInt64, kindUInt64 } from "../../types/domains/domains.js";
+    kindBFloat16, kindFloat32, kindFloat64, kindInt32, kindUInt32, kindInt64, kindUInt64 } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
 import { FeatureTest, KernelChecks, KernelPlan } from "../rows/kernel-checks.js";
@@ -34,24 +34,21 @@ export function numberFeature(kind: Kind): string | null {
     return null;
 }
 
-function atomicFeature(program: Program, item: External): string | null {
-    const owner = item.application.owner;
-    if (owner === null || program.types.argumentCount(owner) === 0) return null;
-    const kind = program.types.kind(program.types.argument(owner, 0));
-    if (kind.same(kindFloat32)) return "atomicFloat";
-    return kind.same(kindInt64) || kind.same(kindUInt64) ? "atomic64" : null;
-}
-
-export function nativeFeatures(program: Program, item: External, plan: mut<KernelPlan>, guard: uint32): void {
+export function nativeFeatures(program: Program, item: External, plan: mut<KernelPlan>, guard: uint32): boolean {
     const device = item.rules.effects.device;
-    if (device === null) return;
+    if (device === null) return false;
     const required = device.feature;
     if (required !== null) plan.require(required, guard);
     const role = device.role;
-    if (role !== null && role === "atomic") {
-        const feature = atomicFeature(program, item);
-        if (feature !== null) plan.require(feature, guard);
-    }
+    if (role === null || (role !== "atomic" && role !== "atomicBits")) return true;
+    const owner = item.application.owner;
+    if (owner === null || program.types.argumentCount(owner) === 0) return false;
+    const kind = program.types.kind(program.types.argument(owner, 0));
+    if (kind.same(kindInt32) || kind.same(kindUInt32)) return true;
+    if (kind.same(kindInt64) || kind.same(kindUInt64)) plan.require("atomic64", guard);
+    else if (role === "atomic" && kind.same(kindFloat32)) plan.require("atomicFloat", guard);
+    else return false;
+    return true;
 }
 
 // The representation itself must fit. A capture cannot borrow host storage. Only a device call can give a local slice.

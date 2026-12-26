@@ -181,8 +181,9 @@ class Inspection {
         }
         const item = this.program.rows.externals.at(external);
         const device = item.rules.effects.device;
-        if (device === null) return this.visits.refuse(issueKERNEL02, origin, index, reports);
-        nativeFeatures(this.program, item, this.types.plan, guard);
+        if (device === null || !nativeFeatures(this.program, item, this.types.plan, guard)) {
+            return this.visits.refuse(issueKERNEL02, origin, index, reports);
+        }
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) this.visits.follow(index, id, guard, i + 1);
         const role = device.role;
         if (role === null) return true;
