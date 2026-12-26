@@ -403,3 +403,11 @@ The SDK allocation probes count ordinary and aligned blocks in a staged
 runtime. After warming constants they measured ten failed constructions
 each with a text, list or reference field. All three returned to the
 baseline. Storage cleanup is independent of the presence of a user hook.
+
+Both DROP01 inputs were invalid. The reference-class rule in the shared
+hook-declarations cases requires a hook on an ordinary payload field.
+CheckedMark now owns the child in the chain case. Title owns the string
+in the widened-record case. The Bag hook verifies the first value by
+iteration because a checked index can fail and violate DROP03. Both
+regressions passed with their original observations, bringing step 4 to
+85 of 85. FINN-2 was withdrawn.

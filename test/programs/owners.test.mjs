@@ -35,11 +35,15 @@ test("a hook runs before a child and a sibling remains live after descending", (
     constructor(n: int32) { this.n = n; }
     @drop end(this: mut<Mark>): void { while (this.n < 0) {} }
 }
-@reference class Chain {
+class CheckedMark {
     mark: Mark;
+    constructor() { this.mark = new Mark(-1); }
+    @drop end(this: mut<CheckedMark>): void { this.mark.n = 1; }
+}
+@reference class Chain {
+    mark: CheckedMark;
     next: Chain | null;
-    constructor(child: owned<Chain | null>) { this.mark = new Mark(-1); this.next = move(child); }
-    @drop end(this: mut<Chain>): void { this.mark.n = 1; }
+    constructor(child: owned<Chain | null>) { this.mark = new CheckedMark(); this.next = move(child); }
 }
 export function main(): void {
     let head: Chain | null = null;
@@ -235,10 +239,14 @@ export function main(): void {
 });
 
 test("widen a record that owns a hook, an indirect object and native storage", () => {
-    run(`@reference class Payload {
-    title: string;
-    constructor(text: string) { this.title = text + "!"; }
-    @drop end(this: mut<Payload>): void { while (this.title !== "ok!") {} }
+    run(`class Title {
+    text: string;
+    constructor(text: string) { this.text = text + "!"; }
+    @drop end(this: mut<Title>): void { while (this.text !== "ok!") {} }
+}
+@reference class Payload {
+    title: Title;
+    constructor(text: string) { this.title = new Title(text); }
 }
 class Bag {
     item: Payload;
@@ -246,7 +254,8 @@ class Bag {
     label: string;
     constructor() { this.item = new Payload("ok"); this.values = [7]; this.label = "pair"; }
     @drop end(this: mut<Bag>): void {
-        while (this.item.title !== "ok!" || this.values[0] !== 7 || this.label !== "pair") {}
+        while (this.item.title.text !== "ok!" || this.values.count === 0 || this.label !== "pair") {}
+        for (const value of this.values) { while (value !== 7) {} break; }
     }
 }
 function open(): Bag | null { return new Bag(); }
@@ -254,7 +263,7 @@ export function main(): void {
     let a: Bag | null = open();
     let items: (Bag | null)[] = [move(a), null, open()];
     const [first, , last] = move(items);
-    while (first === null || first.item.title !== "ok!" || last === null || last.values[0] !== 7) {}
+    while (first === null || first.item.title.text !== "ok!" || last === null || last.values[0] !== 7) {}
 }
 `);
 });
