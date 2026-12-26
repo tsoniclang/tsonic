@@ -9,7 +9,7 @@ import { Answer } from "@command/project/answer";
 import { Entry, Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
-import { Installed, NewFile, Target } from "@command/target";
+import { Installed, Target } from "@command/target";
 import { join } from "node:path";
 import { createOptions, emitRust, selectEntry } from "../src/index";
 import { RustProject } from "../src/project/emission";
@@ -24,6 +24,7 @@ import { readExports } from "@command/settings/exports";
 
 export class Rust implements Target {
     name(): string { return "rust"; }
+    handbook(): string { return "rust"; }
     setup(): string { return setup(); }
     program(): string { return "tsonic-rust " + version(); }
     ending(): string { return ".rs"; }
@@ -56,8 +57,6 @@ export class Rust implements Target {
         }
     }
 
-    // Remove with Target.created in the shared command.
-    created(_folder: string, _library: boolean, _output: string): NewFile[] { return []; }
 }
 
 function write(project: RustProject, output: mut<Output>, program: string): void {

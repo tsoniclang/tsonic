@@ -40,6 +40,5 @@ cargo add --path node_modules/@tsonic/rust/runtime
 cargo fetch
 npx tsonic build
 cargo build --release
-For an application run cargo run --release.
-${handbook}`;
+For an application run cargo run --release.`;
 }
