@@ -428,3 +428,11 @@ question compare the widened answer with the input, preserving signed
 zero and accepting NaN. A handle retains its native identity through
 a thread-local reference count. Only a native adapter can ask for the
 concrete handle. External class bindings are still required to import one.
+
+For a sparse `FilledConstant`, emit the repeated zero once. Apply each
+changed position in ascending order with `core::mem::replace` and wrap
+the displaced zero in `ManuallyDrop`. Each position occurs once. Zeros
+are numbers, false, absence or arrays of zeros, so none owns storage.
+This keeps a sparse array of nullable text in a static initializer.
+Rust cannot evaluate the destructor of an overwritten Option<Text>
+there even when its value is None.

@@ -144,10 +144,13 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     out.text("]");
     for (let i: uint32 = 0; i < row.changes.count; i += 1) {
         const change = tree.initializers.at(tree.initializers.item(row.changes, i));
-        out.text("; array[");
+        // Each change displaces a zero exactly once. Rust cannot
+        // evaluate even the drop of None::<Text> in a static.
+        out.text("; let _ = core::mem::ManuallyDrop::new(core::mem::replace(&mut array[");
         out.text(change.name);
-        out.text("] = ");
+        out.text("], ");
         expression(out, tree, change.value);
+        out.text("))");
     }
     if (row.changes.count !== 0) out.text("; array }");
 }

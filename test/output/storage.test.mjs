@@ -421,3 +421,19 @@ export function run(n: int32): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /Err\(error\) => \{[\s\S]*?Release::release\([\s\S]*?break 'catch/);
 });
+
+test("a sparse static with nullable text never drops the original zero in const evaluation", () => {
+    const { project, diagnostic } = emit(`
+function make(): (string | null)[8] {
+    let a = new (string | null)[8]();
+    a[3] = "three";
+    a[7] = "seven";
+    return move(a);
+}
+const words = comptime(make());
+export function run(i: uint32): string { return words[i] ?? "empty"; }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(text, /ManuallyDrop::new\(core::mem::replace\(&mut array\[3\],[\s\S]*array\[7\]/);
+    assert.doesNotMatch(text, /LazyLock/);
+});
