@@ -83,16 +83,17 @@ If you already have a task in a variable, [await it later](async.md#give-a-task-
 
 A named task belongs to its owner. This example leaves a task in `pending` at the end of the block.
 
-```ts {file="backup.ts" target="js" refused="JS_ASYNC01"}
+```ts {file="backup.ts" target="js" entry="main" refused="JS_ASYNC01"}
 import { schedulerWait } from "node:timers/promises";
 
-export function start(): void {
+export function main(): void {
     const pending = schedulerWait(100);
 }
 ```
 
 ```errors
-JS_ASYNC01 Await this task, hand it on, or call it as a statement to run it in the background.
+}
+^ JS_ASYNC01 Await this task, hand it on, or call it as a statement to run it in the background.
 ```
 
 On Mojo the same block closes the task immediately. Closing runs the waiting function's [finalizers](../errors/finally.md) and releases its locals. It skips its handlers. An error from cleanup reaches the code that closed the task. An external operation may still complete later.
