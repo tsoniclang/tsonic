@@ -15,6 +15,7 @@ import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { replaceRow, rowAt } from "../platform/list.js";
 import type { KernelLaunch } from "../program/rows/kernels.js";
 import { opComplement, opNegate } from "../syntax/tokens/operators.js";
+import type { Profile } from "./profile.js";
 import { Faults } from "./faults.js";
 import { arithmetic, bits, narrow, relation } from "./numbers.js";
 import { Expression, Location, Restriction, Tree } from "./tree.js";
@@ -22,6 +23,7 @@ import type { Types } from "./types.js";
 import { arm, Values } from "./values.js";
 
 export class Routine {
+    readonly profile: borrow<Profile, profile>;
     readonly instance: uint32;
     readonly code: borrow<Verified, code>;
     readonly launch: borrow<KernelLaunch, launch>;
@@ -30,7 +32,9 @@ export class Routine {
     children: Uint32Vector;
     links: Uint32Vector;
     loops: Uint32Vector;
-    constructor(instance: uint32, code: Verified, launch: KernelLaunch, answers: Uint32Vector, budget: uint32) {
+    constructor(instance: uint32, code: Verified, launch: KernelLaunch, answers: Uint32Vector, profile: Profile) {
+        this.profile = profile;
+        const budget = profile.budget;
         this.instance = instance;
         this.code = code;
         this.launch = launch;
@@ -60,7 +64,7 @@ export class Routine {
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
             const slot = rows.slots.at(new Id<Slot>(i));
             const name = types.register(slot.type);
-            if (name === null || name === "") return false;
+            if (name === null || name === "" || (name === "f32" && !this.profile.exactFloat)) return false;
             this.tree.line(null, `var v${i}: ${name};`);
         }
         for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
@@ -270,7 +274,9 @@ export class Routine {
             }
             site = effect.place;
             this.links.append(external.position);
-            callee = `linked${external.position}`;
+            const link = this.profile.link(external.position);
+            if (link === null) return false;
+            callee = link.symbol;
         }
         let args = "";
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {

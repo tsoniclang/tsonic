@@ -1,0 +1,194 @@
+import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
+import { type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { BodyList } from "../program/rows/body-list.js";
+import type { KernelLaunch } from "../program/rows/kernels.js";
+import type { Program } from "../program/rows/program.js";
+import { Routine } from "./body.js";
+import { Faults, protocol } from "./faults.js";
+import { aligned, Member } from "./layout.js";
+import { Binding } from "./memory.js";
+import type { Profile } from "./profile.js";
+import { Restriction, Tree } from "./tree.js";
+import { Types } from "./types.js";
+
+export class Request {
+    readonly program: borrow<Program, program>;
+    readonly launch: borrow<KernelLaunch, launch>;
+    readonly profile: borrow<Profile, profile>;
+    constructor(program: Program, launch: KernelLaunch, profile: Profile) {
+        this.program = program;
+        this.launch = launch;
+        this.profile = profile;
+    }
+}
+
+export class Selection {
+    query: string;
+    yes: uint32;
+    no: uint32;
+    leaf: uint32 | null;
+    constructor() { this.query = ""; this.yes = 0; this.no = 0; this.leaf = null; }
+}
+
+export class Variant {
+    requirements: List<string>;
+    accesses: Uint32Vector;
+    sites: Faults;
+    fragment: uint32;
+    constructor() {
+        this.requirements = createList<string>();
+        this.accesses = new Uint32Vector(0xffff_ffff);
+        this.sites = new Faults();
+        this.fragment = 0;
+    }
+}
+
+export function limitation(reason: string): Restriction {
+    return new Restriction(null, reason, "Check the selected provider and the closed kernel");
+}
+
+function include(target: mut<Tree>, source: Tree): void {
+    if (source.failure !== null) target.failure = source.failure;
+    for (let i: uint32 = 0; i < rowCount(source.rows); i += 1) target.add(rowAt(source.rows, i));
+}
+
+export class Module {
+    private visited: Uint32Vector;
+    private linked: Uint32Vector;
+    private bodies: BodyList;
+    private functions: Tree;
+    private native: Tree;
+    types: Types;
+    bindings: List<Binding>;
+    captures: List<Member>;
+    variant: Variant;
+    tree: Tree;
+
+    constructor(program: Program, profile: Profile) {
+        this.visited = zeros(rowCount(program.kernels.devices));
+        this.linked = zeros(program.rows.externals.count());
+        this.bodies = new BodyList(program);
+        this.functions = new Tree(profile.budget);
+        this.native = new Tree(profile.budget);
+        this.tree = new Tree(profile.budget);
+        this.types = new Types(program, profile);
+        this.bindings = createList<Binding>();
+        this.captures = createList<Member>();
+        this.variant = new Variant();
+    }
+
+    private visit(this: mut<Module>, launch: KernelLaunch, answers: Uint32Vector, index: uint32): Restriction | null {
+        if (this.visited.at(index) === 2) return null;
+        if (this.visited.at(index) === 1) return limitation("Selected recursive device call");
+        this.visited.replace(index, 1);
+        const program = this.types.program;
+        const device = rowAt(program.kernels.devices, index);
+        const code = this.bodies.code(program, device.body);
+        let routine = new Routine(index, code, launch, answers, this.types.profile);
+        if (!routine.lower(this.types, this.variant.sites)) {
+            const error = routine.tree.failure;
+            return error === null ? limitation("Device signature or local has no shader type") : error;
+        }
+        for (let i: uint32 = 0; i < routine.links.count(); i += 1) {
+            const key = routine.links.at(i);
+            if (this.linked.at(key) !== 0) continue;
+            const link = this.types.profile.link(key);
+            if (link === null) return limitation("Missing or ambiguous shader link");
+            if (link.feature !== "") {
+                if (!this.types.profile.supports(link.feature)) return limitation("Unavailable link feature " + link.feature);
+                appendRow(this.variant.requirements, link.feature);
+            }
+            this.native.line(null, link.source);
+            this.linked.replace(key, 1);
+        }
+        for (let i: uint32 = 0; i < routine.children.count(); i += 1) {
+            const failed = this.visit(launch, answers, routine.children.at(i));
+            if (failed !== null) return failed;
+        }
+        include(this.functions, routine.tree);
+        this.visited.replace(index, 2);
+        return null;
+    }
+
+    private arguments(this: mut<Module>, launch: KernelLaunch): string | null {
+        const device = rowAt(this.types.program.kernels.devices, launch.entry);
+        const code = this.bodies.code(this.types.program, device.body);
+        if (code.body.inputs.count > 1 || code.body.captures.count !== rowCount(launch.captures)) return null;
+        let args = code.body.inputs.count === 0 ? "" : "position";
+        let size: uint32 = 0;
+        for (let i: uint32 = 0; i < rowCount(launch.captures); i += 1) {
+            const capture = rowAt(launch.captures, i);
+            const id = this.types.layouts.find(capture.type);
+            if (id === null) return null;
+            const row = rowAt(this.types.layouts.rows, id);
+            const offset = aligned(size, row.alignment);
+            if (offset === null || row.size > 0xffff_ffff - offset) return null;
+            size = offset + row.size;
+            appendRow(this.captures, new Member(id, offset));
+            args += (args === "" ? "" : ", ") + `decode${id}(${offset}u)`;
+        }
+        const bytes = aligned(size, 4);
+        if (bytes === null) return null;
+        const profile = this.types.profile;
+        appendRow(this.bindings, new Binding(profile.group, profile.first, "captures", bytes === 0 ? 4 : bytes, false));
+        appendRow(this.bindings, new Binding(profile.group, profile.first + 1, "faults", 16, true));
+        return args;
+    }
+
+    lower(this: mut<Module>, launch: KernelLaunch, answers: Uint32Vector): Restriction | null {
+        const profile = this.types.profile;
+        if (profile.first === 0xffff_ffff) return limitation("No free binding for a fault note");
+        for (let i: uint32 = 0; i < rowCount(profile.native); i += 1) {
+            const item = rowAt(profile.native, i);
+            if (!this.types.layouts.native(item.type, item.size, item.alignment)) return limitation("Invalid native layout");
+        }
+        for (let i: uint32 = 0; i < rowCount(launch.plan.requirements); i += 1) {
+            const use = rowAt(launch.plan.requirements, i);
+            if (!launch.plan.enabled(answers, use.guard)) continue;
+            if (!profile.supports(use.name)) return limitation("Unsupported device feature " + use.name);
+            appendRow(this.variant.requirements, use.name);
+        }
+        for (let i: uint32 = 0; i < rowCount(launch.plan.accesses); i += 1) {
+            if (launch.plan.enabled(answers, rowAt(launch.plan.accesses, i).guard)) this.variant.accesses.append(i);
+        }
+        const failed = this.visit(launch, answers, launch.entry);
+        if (failed !== null) return failed;
+        const args = this.arguments(launch);
+        if (args === null) return limitation("No representation for the entry environment");
+        for (let i: uint32 = 0; i < rowCount(profile.bindings); i += 1) appendRow(this.bindings, rowAt(profile.bindings, i));
+        this.tree.line(null, profile.prelude);
+        for (let i: uint32 = 0; i < rowCount(this.bindings); i += 1) {
+            const binding = rowAt(this.bindings, i);
+            this.tree.line(null, binding.declaration());
+            this.tree.line(null, binding.accessors());
+        }
+        this.tree.line(null, protocol());
+        for (let i: uint32 = 0; i < rowCount(this.types.layouts.rows); i += 1) {
+            const item = rowAt(this.types.layouts.rows, i);
+            const native = profile.find(item.type);
+            if (native !== null && native.decoder === "") continue;
+            if (!this.types.decoder(i)) return limitation("Cannot decode capture data");
+        }
+        include(this.tree, this.types.declarations);
+        include(this.tree, this.native);
+        include(this.tree, this.functions);
+        this.tree.line(null, entry(launch.entry, args));
+        return this.tree.failure;
+    }
+}
+
+function entry(index: uint32, args: string): string {
+    return `override threadsX:u32 = 1u;
+override threadsY:u32 = 1u;
+override threadsZ:u32 = 1u;
+@compute @workgroup_size(threadsX, threadsY, threadsZ)
+fn main(@builtin(global_invocation_id) globalId:vec3<u32>,
+        @builtin(local_invocation_id) localId:vec3<u32>,
+        @builtin(workgroup_id) groupId:vec3<u32>) {
+  position = globalId;
+  localPosition = localId;
+  groupPosition = groupId;
+  device${index}(${args});
+}`;
+}
