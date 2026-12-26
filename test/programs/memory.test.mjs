@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -194,9 +195,11 @@ export function main(): void {
         execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:30000});
         const file = join(cwd,"out/csharp/runtime/storage/Allocation.cs");
         const source = readFileSync(file,"utf8")
-            .replace("    internal static T* Create","    internal static long Live;\n    internal static T* Create")
+            .replace(/class Allocation\s*\{/, "$&\n    internal static long Live;")
             .replaceAll("            return ", "            Live++; return ")
             .replace(/=> NativeMemory\.(AlignedFree|Free)\(data\);/g,"{ if (data != null) Live--; NativeMemory.$1(data); }");
+        assert.equal(source.match(/Live\+\+/g)?.length, 2);
+        assert.equal(source.match(/Live--/g)?.length, 2);
         writeFileSync(file,source);
         writeFileSync(join(cwd,"Probe.cs"),`namespace Tsonic.Generated;
 static class Probe {

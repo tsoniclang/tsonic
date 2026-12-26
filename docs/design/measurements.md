@@ -398,3 +398,10 @@ The new runtime has 51 individual unsafe members and 158 statement blocks.
 Unsafe.AsPointer fell from ten to eight. Four additional Unsafe.SizeOf
 queries replace generic sizeof expressions that required unsafe contexts.
 Total Unsafe calls rose from 17 to 19. SizeOf reads no storage.
+
+The prepared Linux reader passed all shared calls and additional closed
+roots, including the six separately selected public projections. The three
+NativeAOT compiler generations published successfully. The second and
+third generations reproduced the complete generated tree byte for byte.
+The allocation probe anchors the live counter on the class declaration
+and checks that it instrumented both allocators and both matching frees.
