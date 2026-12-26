@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { hosts, machine, suffix, targets } from "./program.mjs";
 
@@ -112,4 +112,44 @@ export function verifyDistribution(binary, files) {
         hashes[path] = expected;
     }
     return hashes;
+}
+
+// The release inventory and both offline installations use the same package names.
+export function libraries(keys) {
+    return [...keys].flatMap(key => ["node-" + key, "globals-" + key])
+        .concat("libs/json", "libs/simd", "libs/gpu", "libs/memory", "libs/pointers");
+}
+
+export function packageNames(platforms, keys = [...targets.keys()]) {
+    const shared = ["tsonic", ...libraries(keys).map(path => "@tsonic/" + path.replace(/^libs\//, ""))];
+    for (const key of keys) {
+        const backend = targets.get(key);
+        shared.push(backend, ...platforms.map(row => backend + "-" + suffix(row)));
+    }
+    return shared;
+}
+
+export function archiveName(name, version) {
+    return name.replace(/^@/, "").replace("/", "-") + "-" + version + ".tgz";
+}
+
+// sizes.tsv belongs beside packages/. Recheck it whenever packages move
+// between hosts and before reusing those archives for a clean installation.
+export function readInventory(directory, version, expected) {
+    const rows = readFileSync(resolve(directory, "../sizes.tsv"), "utf8").trimEnd().split("\n");
+    assert.equal(rows.length, expected.length, directory);
+    const files = new Map();
+    for (const row of rows) {
+        const [name, actual, count, size, unpacked, integrity] = row.split("\t");
+        assert.ok(expected.includes(name) && !files.has(name), name);
+        assert.equal(actual, version, name);
+        assert.ok(Number(count) > 0 && Number(unpacked) > 0, name);
+        const path = join(directory, archiveName(name, version));
+        const bytes = readFileSync(path);
+        assert.equal(bytes.length, Number(size), path);
+        assert.equal("sha512-" + createHash("sha512").update(bytes).digest("base64"), integrity, path);
+        files.set(name, { path, row });
+    }
+    assert.deepEqual(readdirSync(directory).sort(), expected.map(name => archiveName(name, version)).sort());
+    return files;
 }
