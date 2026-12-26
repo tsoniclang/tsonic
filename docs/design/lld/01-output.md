@@ -136,7 +136,7 @@ this list against the checkout in both directions.
         raising.ts (not written yet)
         release.ts (not written yet)
         shape.ts
-        size.ts (not written yet)
+        size.ts
         step.ts (not written yet)
         struct.ts (not written yet)
         thread.ts (not written yet)

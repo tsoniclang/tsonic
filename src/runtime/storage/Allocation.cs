@@ -5,7 +5,7 @@ namespace Tsonic.Generated;
 
 internal static unsafe class Allocation
 {
-    internal static T* Create<T>(uint count) where T : unmanaged
+    internal static T* Create<T>(nuint count) where T : unmanaged
     {
         if (count == 0) return null;
         nuint width = (nuint)sizeof(T);

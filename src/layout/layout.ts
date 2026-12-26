@@ -1,3 +1,4 @@
+import { separate } from "./size.js";
 import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindMutex } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TypeContents } from "@program/types/type-contents";
@@ -37,7 +38,8 @@ export class Layout {
             if (row.form.reference || platformOwner(program, row.type)) own.replace(row.type.position, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            if (nativeBlock(program.types.kind(new Id<TypeRow>(i)))) own.replace(i, 1);
+            const type = new Id<TypeRow>(i);
+            if (nativeBlock(program.types.kind(type)) || separate(program, type)) own.replace(i, 1);
         }
         const bodies = new BodyList(program);
         this.contents = new TypeContents(program);

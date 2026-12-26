@@ -385,3 +385,20 @@ export function main(): void {
     if (new RegExp("b").test("a")) throw new Error("default");
 }`);
 });
+
+test("separately backed records copy independently through a union", () => {
+    const names = Array.from({length:257},(_,i) => "field" + i);
+    const fields = names.map(key => key + ": int32").join("; ");
+    const values = names.map((key,i) => key + ": " + i).join(", ");
+    run(`type Large = { ${fields} };
+function take(input: owned<Large | null>): int32 {
+    if (input === null) return -1;
+    return input.field256;
+}
+export function main(): void {
+    let a: Large = { ${values} };
+    let b = copy(a);
+    b.field256 = 9;
+    if (take(move(b)) !== 9 || a.field256 !== 256 || a.field0 !== 0) throw new Error("backing");
+}`);
+});

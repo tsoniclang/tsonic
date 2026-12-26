@@ -24,6 +24,7 @@ export class Type implements ImplicitlyCopyable {
     storage(): boolean { if (this.address || this.borrowed) return false; return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.keyword === "Pattern" || this.keyword === "Hit" || this.keyword === "Position" || this.indirect || this.block || this.keyword === "Text"; }
     erased: boolean;
     indirect: boolean;
+    separate: boolean;
     address: boolean;
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }
     constructor(keyword: string) {
@@ -47,6 +48,7 @@ export class Type implements ImplicitlyCopyable {
         this.smallElement = false;
         this.erased = false;
         this.indirect = false;
+        this.separate = false;
         this.address = false;
     }
 }

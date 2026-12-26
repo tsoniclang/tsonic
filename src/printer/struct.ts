@@ -8,9 +8,11 @@ export function printTypes(declarations: Struct[]): string {
     for (const item of declarations) {
         const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
-        lines.add(`${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}`);
+        const modifier = item.type.separate ? "unsafe " : "";
+        lines.add(`${attributes(item.attributes, null)}internal ${modifier}struct ${item.type.keyword}${policy}`);
         lines.add("{");
         if (item.tags.count !== 0) variant(lines, item);
+        else if (item.type.separate) backing(lines, item);
         else for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             const prefix = "    " + attributes(item.attributes, i);
             if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} f${i} { get; set; }`);
@@ -78,6 +80,19 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     lines.add("    }");
 }
 
+// Each group of field offsets is calculated by the CLR from the actual
+// closed storage types. The payload never appears as one oversized CLR type.
+function backing(lines: mut<string[]>, item: Struct): void {
+    lines.add("    private byte* data;");
+    lines.add("    private const nuint O0 = 0;");
+    for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+        const type = typeName(item.fields[i]);
+        lines.add(`    private static readonly nuint O${i + 1} = checked(O${i} + (nuint)sizeof(${type}) + 7) & ~(nuint)7;`);
+        lines.add(`    ${attributes(item.attributes, i)}internal readonly ref ${type} f${i} => ref *(${type}*)(data + O${i});`);
+    }
+    lines.add(`    public ${item.type.keyword}() => data = Allocation.Create<byte>(O${item.fields.count});`);
+}
+
 function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.add(`    internal ${name} Take() { var value = this; this = default; return value; }`);
@@ -85,20 +100,26 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     if (item.type.copyMethod()) {
         lines.add(`    internal readonly ${name} Copy()`);
         lines.add("    {");
-        lines.add("        var value = this;");
+        if (item.type.separate) {
+            lines.add("        if (data == null) return default;");
+            lines.add(`        var value = new ${name}();`);
+        } else lines.add("        var value = this;");
         for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             if (item.fields[i].storage()) lines.add(`        value.f${i} = f${i}.Copy();`);
+            else if (item.type.separate) lines.add(`        value.f${i} = f${i};`);
         }
         lines.add("        return value;");
         lines.add("    }");
     }
     lines.add("    internal void End()");
     lines.add("    {");
+    if (item.type.separate) lines.add("        if (data == null) return;");
     let n = item.fields.count;
     while (n !== 0) {
         n -= 1;
         if (item.fields[n].storage()) lines.add(`        f${n}.End();`);
     }
+    if (item.type.separate) lines.add("        Allocation.Free(data);");
     lines.add("        this = default;");
     lines.add("    }");
 }

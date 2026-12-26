@@ -16,7 +16,7 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.tasks || used.addresses || used.bindings) files.add("storage/Cell.cs");
     if (used.bindings) files.add("storage/Binding.cs");
     if (used.pending || used.bindings) files.add("storage/Pending.cs");
-    if (used.tasks || used.pending || used.bindings || used.objects || used.shared || used.tables || used.collections || used.text) files.add("storage/Allocation.cs");
+    if (used.tasks || used.pending || used.bindings || used.objects || used.shared || used.tables || used.collections || used.records || used.text) files.add("storage/Allocation.cs");
     if (used.letters) {
         files.add("text/Case.cs");
         files.add("text/Unicode.cs");

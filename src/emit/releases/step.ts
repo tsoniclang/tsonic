@@ -1,3 +1,4 @@
+import { separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
@@ -86,7 +87,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             else throw new Error("Missing cleanup layout");
         }
     }
-    physicalParts(steps, type, place, routine);
+    if (cleanup !== null || group !== null || !separate(program, type)) physicalParts(steps, type, place, routine);
     if (free) routine.statements.add(new ReleaseValue(location(place), null, true));
 }
 

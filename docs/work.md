@@ -32,7 +32,7 @@ A refusal is temporary. A successful source check does not close a row.
 
 | First affected slice | Case still open | Close in |
 | --- | --- | --- |
-| 2 | Large inline layouts | 3 |
+| 2 | Large reference payloads and CLR member attributes on separately backed values | 3 |
 | 3 | Pending results replaced during unwinding and suspended cleanup | 3 for synchronous code, 6 for waits |
 | 5 | External function values, managed captures | 5 |
 | 5 | Implicit iteration and owned slice deliveries | 5 |
@@ -266,8 +266,8 @@ Local native lists of plain values or text cross by an explicit copy. The
 selection still excludes writable lists. Noncopyable platform owners with
 no declared fields use Foreign, including nullable returns. Borrowed inputs
 expect a class implementing IDisposable in the local native supplier.
-Owned inputs, member calls and owners defined only by another module still
-need adapters. The private platform type-check covers signatures only.
+The adapter converts every input before detaching consumed provider handles.
+Member calls and owners defined only by another module still need adapters. The private platform type-check covers signatures only.
 
 ### Command preparation in slices 9 and 10
 

@@ -83,6 +83,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
                 if (origin !== null && origin.node.same(row.subject.node)) index = f;
             }
             if (index === null) continue;
+            if (row.library && types[i].type.separate) return false;
             if (row.library && !options.sites.has(row.marker)) return false;
             if (row.library && (options.sites[row.marker] & 128) === 0) {
                 if (types[i].properties.has(index)) return false;

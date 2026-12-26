@@ -35,6 +35,16 @@ type, never the call site. Initial proposed limit for in-place **fixed
 arrays** is 4 KiB of elements. Measure stack use, large structs and call
 costs before fixing this threshold. A large inline aggregate can be referred
 to by address even when one field has a different storage policy.
+For records and value classes, budget 256 field and union-arm occurrences
+per closed shape, counting a repeated field independently. Stop at borrowed
+and reference edges. Exceeding the budget gives the product one native
+allocation with typed ref access at eight-byte rounded offsets from
+`sizeof`. This budget controls placement, not source acceptance. Unions
+store a separately backed arm by its handle. Construction reserves cleared
+storage, copying allocates independent backing, a move clears the old
+handle, and physical release frees after the children. Reject a library
+field marker requiring an actual CLR field on this representation until
+the metadata owner is available. Measure the budget with the large cases.
 CSHARP_LAYOUT requires a demonstrated limit after legal placement choices.
 
 Classify an aggregate by following its owned inline fields and union

@@ -1,3 +1,4 @@
+import { separate } from "./size.js";
 import { fieldAt, fieldRun, ownStruct, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -41,6 +42,8 @@ export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind
 export function aggregateType(program: Program, type: TypeId): Type {
     let result = new Type(`T${type.position}`);
     result.indirect = program.rows.shared(type);
+    result.separate = separate(program, type);
+    result.retained = result.separate;
     result.union = program.types.kind(type).same(kindUnion);
     let seen = new Set<uint32>();
     let todo: TypeId[] = [type];
@@ -48,6 +51,7 @@ export function aggregateType(program: Program, type: TypeId): Type {
         const part = todo[at];
         if (!seen.add(part.position)) continue;
         const kind = program.types.kind(part);
+        if (!result.retained && separate(program, part)) result.retained = true;
         if (platformOwner(program, part)) {
             result.retained = true;
             result.moveOnly = true;
