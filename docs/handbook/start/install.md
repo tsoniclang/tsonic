@@ -6,10 +6,26 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "lld/16-our-libraries.md"]
 
 ## Install the command
 
-Use Linux x64 with glibc or macOS on Apple silicon. Start in an empty folder with Node and npm installed.
+Use the linked setup for your platform. Run `npm init -y` before installing Tsonic if there is no `package.json`.
+
+| Target | 1. Platform | 2. Tsonic |
+| --- | --- | --- |
+| [JavaScript](../javascript/build.md) | `npm init -y` | `npm install --save-dev tsonic @tsonic/javascript` then `npx tsonic new js` |
+| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add mojo` | `npm install --save-dev tsonic @tsonic/mojo` then `npx tsonic new mojo` |
+| [C#](../csharp/build.md) | `dotnet new console -n app -o . -f net11.0` and configure the SDK properties | `npm install --save-dev tsonic @tsonic/csharp` then `npx tsonic new csharp` |
+| [Rust](../rust/build.md) | `cargo init --bin --name app` and configure the binary path | `npm install --save-dev tsonic @tsonic/rust` then `npx tsonic new rust` |
+
+### 1. Platform
+
+Use Linux x64 with glibc or macOS on Apple silicon. Create a JavaScript project with [npm init](https://docs.npmjs.com/cli/v11/commands/npm-init/). Start in an empty folder with Node and npm installed. Skip the first command if you already have a package manifest.
 
 ```sh
 npm init -y
+```
+
+### 2. Tsonic
+
+```sh
 npm install --save-dev tsonic
 ```
 
@@ -42,7 +58,7 @@ With a single backend installed, run [new](../command-line/new.md).
 npx tsonic new
 ```
 
-With several backends installed, specify the first target, for example `npx tsonic new js`. Add other targets to the settings when you need them.
+With several backends installed, specify the first target, for example `npx tsonic new js`. [Add another target](../command-line/new.md#keep-existing-files) by preparing its platform and editing the settings.
 
 Open `tsonic.json` to see the first source file and the project's targets. Here `js` selects the JavaScript backend.
 
@@ -55,7 +71,7 @@ Open `tsonic.json` to see the first source file and the project's targets. Here 
 
 For `check` and `build`, the command first looks for every backend named in `targets`. It then runs them in order and stops at the first error. An earlier successful build keeps its output.
 
-The `package.json` file belongs to npm. The `tsconfig.json` file supplies editor settings. The compiler reads its own [project settings](../modules/settings.md).
+The three files written by `new` are `tsonic.json`, `src/main.ts` and `tsconfig.json`. The `package.json` file belongs to npm. The `tsconfig.json` file supplies editor settings. The compiler reads its own [project settings](../modules/settings.md).
 
 ## Print a first line
 
@@ -71,11 +87,18 @@ export function main(): void {
 
 ## Check, build and run
 
+### 1. Tsonic writes the files
+
 Run [check](../command-line/check.md) to report problems without writing output. Then [build](../command-line/build.md) the application and run it with Node.
 
 ```sh
 npx tsonic check
 npx tsonic build
+```
+
+### 2. The platform builds them
+
+```sh
 node out/js/start.mjs
 ```
 

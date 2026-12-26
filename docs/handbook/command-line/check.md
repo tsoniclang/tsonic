@@ -6,6 +6,14 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 ## Check the whole package
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 Run `check` in the directory with `tsonic.json`. The command takes no source file argument. It runs every configured backend in order. For [Rust](../rust/build.md#check-build-and-run), reading a crate can run build scripts and macros. Here the command follows a relative import from the entry to a helper.
 
 ```json {file="tsonic.json" project="shop"}

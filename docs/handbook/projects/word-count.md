@@ -6,6 +6,10 @@ spec: ["lld/16-our-libraries.md", "lld/19-regular-expressions.md", "lld/18-text-
 
 ## Decide what counts as a word
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 In these order lists, a word is a run of English letters. The [pattern](../basics/regular-expressions.md) `[A-Za-z]+` accepts one or more of those letters. Punctuation, numbers and spaces separate words. Other alphabets need a different rule.
 
 ```ts {file="words.ts" call='count("Tea, rice! 2 tea")' gives="3"}

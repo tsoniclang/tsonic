@@ -6,9 +6,13 @@ spec: ["GPU.md", "BOUNDARIES.md"]
 
 ## Prepare the project
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
 A GPU is a device that can run many copies of a function in parallel. That function is a **kernel**. The host is the part of the program running on the CPU. It chooses a device, prepares the data and starts the work.
 
-For device execution use the [Mojo backend](../mojo/build.md) with Mojo, MAX and a compatible GPU and driver. Install the GPU library from the Tsonic package channel in the [Pixi environment](../mojo/libraries.md). The library supplies `gpu:core`, `gpu:math` and `gpu:algorithms`.
+For device execution use the [Mojo backend](../mojo/build.md) with Mojo, MAX and a compatible GPU and driver. Install the GPU library with `npm install @tsonic/gpu` in your project folder. The library supplies `gpu:core`, `gpu:math` and `gpu:algorithms`.
 
 For the [JavaScript backend](../javascript/build.md), install `@tsonic/gpu` with npm. This target checks the same kernel code. It reports no devices. The application decides what to do when a device is absent.
 

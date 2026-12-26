@@ -6,6 +6,14 @@ spec: ["lld/21-command.md", "lld/07-evaluation.md", "lld/23-code.md", "lld/11-in
 
 ## Limit the number of messages
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 The command normally reports up to 200 findings. Use `--diagnostics` to ask for fewer while correcting a first error. This option affects the report. It gives the compiler no extra space for a calculation.
 
 ```sh {project="report"}

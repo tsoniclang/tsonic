@@ -6,6 +6,15 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 ## Build the program and run it
 
+`tsonic build` writes the target files, prints the next command as text and stops. You run Node, `mojo build`, `dotnet build` or `dotnet publish`, or `cargo build` separately. Set up the project and restore dependencies with the platform tools. Keep their options in the platform manifest. Tsonic forwards no build options. To inspect imported types it can use `mojo doc`, `cargo metadata` or `rustdoc`.
+
+| Target | 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- | --- |
+| [JavaScript](../javascript/build.md) | `npx tsonic build` → `out/js` | Node runs the modules directly with `node out/js/start.mjs` |
+| [Mojo](../mojo/build.md) | `npx tsonic build` → `out/mojo` | `pixi run mojo build -I out/mojo out/mojo/start.mojo -o app` then `./app` |
+| [C#](../csharp/build.md) | `npx tsonic build` → `out/csharp` | `dotnet build -c Release` then `dotnet run -c Release --no-build` |
+| [Rust](../rust/build.md) | `npx tsonic build` → `out/rust` | `cargo build --release` then `cargo run --release` |
+
 Run `npx tsonic build` from the folder with `tsonic.json`. The launcher checks that every selected backend and its binary are installed before starting any of them. It builds in settings order and stops at the first failure. An earlier successful target keeps its new output.
 
 For a [new project](new.md) with a single backend, run the commands for your target. These examples use JavaScript and Mojo. See also [C# publishing](../csharp/build.md) and [building with Cargo](../rust/build.md).

@@ -28,7 +28,9 @@ For a new decision of the design this means:
 
 ## Second condition: the tools of the platform build
 
-A backend gives ordinary sources or modules of its platform. The tools of the platform build, bundle and publish them. A program can import an installed package directly. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
+`tsonic build` writes the target files without generating a platform project or manifest, prints the next command as text and stops. The user initializes the platform project, installs and restores dependencies, and invokes the platform tools to compile, bundle, publish and run. Tsonic starts none of those steps and forwards no options. Platform settings belong to the platform manifest. Reading imported types may require `mojo doc`, locked offline `cargo metadata` or `rustdoc`. C# reads existing assembly metadata.
+
+All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package directly. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
 
 This is no promise about any particular package or what its code does while loading or running ([part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements)). On JavaScript the reader handles installed npm packages. Names beginning with `node:` always refer to a Tsonic library, normally `@tsonic/node-js`.
 

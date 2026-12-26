@@ -6,6 +6,14 @@ spec: ["lld/21-command.md", "lld/13-modules.md", "BOUNDARIES.md"]
 
 ## Write an exported function
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | Run `cargo build` in your project. |
+
 Use a fresh folder with [the tools for Rust](build.md). A library provides functions to another program. There is no starting function called `main`.
 
 Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents.
@@ -40,4 +48,4 @@ npx tsonic check
 npx tsonic build
 ```
 
-Set the `[lib]` path in `Cargo.toml` to `out/rust/lib.rs` and run `cargo build --release`. Keep the dependency on the matching version of `tsonic_runtime`. Read `out/rust/manifest.json` for the [host call](embedding.md). The `checked` calculation can fail, so the caller must handle overflow.
+Set the `[lib]` path in `Cargo.toml` to `out/rust/lib.rs` and run `cargo build --release`. Use `cargo add --path node_modules/@tsonic/rust/runtime` for the runtime dependency. Read `out/rust/manifest.json` for the [host call](embedding.md). The `checked` calculation can fail, so the caller must handle overflow.

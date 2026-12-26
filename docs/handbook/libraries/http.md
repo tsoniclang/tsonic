@@ -6,6 +6,10 @@ spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and
 
 ## Open and close a port
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 The [Node library](../modules/packages.md) supplies both ends of an HTTP exchange. An HTTP server listens at an address and a port number. The address `127.0.0.1` accepts connections from this machine only. Request port `0` to let the system choose a free port. The result of `listen` gives the actual number.
 
 ```ts {file="listen.ts" prints="Listening\n"}

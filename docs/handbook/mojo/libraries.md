@@ -6,13 +6,17 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/16-our-libraries.md", "ll
 
 ## Choose a package
 
-The [Pixi environment](build.md) supplies the libraries. Include the channel that provides the Tsonic packages in `pixi.toml`. Add the dependencies your program imports and run `pixi install` after editing the manifest.
-
-| Import | Pixi package |
+| 1. Platform | 2. Tsonic |
 | --- | --- |
-| `node:path`, `node:fs` and other [Node modules](../libraries/modules.md) | `node-mojo` |
-| `js:globals` and `js:intl` | `globals-mojo` |
-| `@tsonic/json` | `json` |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+Use the [Pixi environment](build.md) for Mojo and its platform dependencies. Install Tsonic libraries with npm. For example, run `npm install @tsonic/node-mojo @tsonic/globals-mojo`.
+
+| Import | npm package |
+| --- | --- |
+| `node:path`, `node:fs` and other [Node modules](../libraries/modules.md) | `@tsonic/node-mojo` |
+| `js:globals` and `js:intl` | `@tsonic/globals-mojo` |
+| `@tsonic/json` | `@tsonic/json` |
 
 For a direct import of a Mojo module, use the module's dotted name. The reader uses `mojo doc` to obtain its declarations. Where a signature cannot be expressed directly, declare a smaller operation and implement it in a native file.
 

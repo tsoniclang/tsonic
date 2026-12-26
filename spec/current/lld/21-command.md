@@ -17,7 +17,7 @@ The folder in which the command runs is the package. No other folder can be name
 
 | Command | Does | Writes |
 | --- | --- | --- |
-| `new` | makes a project, or adds the files of this target to one (section 8) | files that do not exist yet |
+| `new` | initializes the Tsonic files in a platform project (section 8) | missing Tsonic files only |
 | `check` | checks the same program as `build`. For a library without an entry, checks its modules. | only inspection products under B1 |
 | `build` | checks the program and writes the output | the folder `output` |
 
@@ -129,7 +129,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/output` | the files and links of a target, their paths, what a target refuses | writing |
 | `output/destination` | whether the place of the output is free or can be replaced, FILE04, the text of the marker | changing anything |
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
-| `output/create` | the files of `new` | the files of the platform, which the target gives |
+| `output/create` | the three starter files of `new` | platform setup |
 
 **Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/rows/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
@@ -184,7 +184,6 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
         emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
-        created(folder: string, library: boolean, output: string): NewFile[];
     }
 
     export function run<T extends Target>(target: mut<T>, words: Slice<string>): int32;      // the exit code
@@ -195,7 +194,6 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `installed` | once for each package that asks for a name | the direct dependencies as rows `Installed`: the text that identifies the installed instance, and its folder. The target reads the file of the platform for this, for example `package.json`. It does not say which of them are Tsonic libraries: the command finds a `tsonic.json` or none. |
 | `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
-| `created` | in `new` | the files of the platform |
 
 If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
 
@@ -205,13 +203,13 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 **A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
-A target with another build step, such as `tsonic-mojo`, prints the whole command with `next`. There is no command `options`.
+`tsonic build` writes the target files and stops. A target prints the next command as text through `next`. The user invokes the platform tools for setup, restore, compilation, publication and execution. No options are passed through. Keep platform settings in the platform manifest. Only imported type inspection can start `mojo doc`, `cargo metadata` or `rustdoc`.
 
 A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed`, library declarations in `describe` and reached native files in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
 
-- C# reuses current native assemblies and builds missing or stale ones under B8. SDK products stay in the native project. Missing restore data requires `dotnet restore`.
+- C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
 - Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
-- A native build or reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
+- A type reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
 
@@ -243,7 +241,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 
 ## 7. Writing the output
 
-**What is replaced.** The whole folder, on every target. For .NET this includes the `bin` and `obj` that `dotnet` has made in it, and `dotnet` makes them again. What has to stay is outside: `app.csproj` in the root, the native files, the assembly made from them, and every cache.
+**What is replaced.** Replace the entire target output folder. Keep platform project files, SDK intermediates, native sources, assemblies, published executables and caches outside it. No target writes a platform project file.
 
 **When it can be replaced.** `check` and `build` look at this after `emit`, and only read. Everything else is FILE04:
 
@@ -285,10 +283,12 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
 
 ## 8. `new`
 
+The backend supplies a short setup text and its handbook URL. Print both after `tsonic new <target>` and on `tsonic help <target>`. Help changes no files and needs no project. Use `https://tsonic.org/handbook/<folder>/build/` with the folders `javascript`, `mojo`, `csharp` and `rust`. For a missing project setting give the exact missing line and this address. For missing build products give the command and this address.
+
 | Folder | Result |
 | --- | --- |
-| no `tsonic.json` | writes `tsonic.json`, `src/main.ts` or for a library `src/index.ts`, and the files of the target that do not exist. It names those that it leaves alone: `npm install` has made a `package.json` before the command is there. If the source exists, nothing is written. |
-| a `tsonic.json` with this target | writes the files of the target that do not exist, and names those that it leaves alone |
+| no `tsonic.json` | Write `tsonic.json`, `src/main.ts` (or `src/index.ts` for a library) and a missing `tsconfig.json`. If the starter source already exists, write nothing. |
+| a `tsonic.json` with this target | Preserve settings and source. Supply a missing `tsconfig.json`. |
 | a `tsonic.json` without this target | FILE01 at `targets`. The author adds the target there first. |
 
     { "main": "src/main.ts", "targets": ["js"] }
@@ -296,9 +296,7 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
     export function main(): void {
     }
 
-`Target.created` gets the output folder relative to the package. Use the output for this target from the settings just read. For a new package use the same default as for a package with no output setting. The target can use this path for a task in the project file.
-
-The files of the target are the project file of the platform and the settings for an editor (part 13, section 4). They belong to the project from then on, and no command changes them.
+The platform project belongs to the user. Never create or change a platform manifest. See [part 13](13-modules.md#4-the-file-of-a-module) for editor settings.
 
 ## 9. How it is built
 
@@ -376,7 +374,7 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 ### Command selection
 
 1. Read `tsonic.json` in the working folder with the same rules as section 4. Preserve the order of `targets`, whether an array or the keys of an object. Resolve only the package names in the target table. An unknown key is a settings error with its position.
-2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the sole configured target or require an explicitly selected member if there are several. Bare `--help` and `--version` belong to the launcher.
+2. For `new` without settings, select the only installed backend or require `new <target>` when more than one is installed. With settings, use the sole configured target or require an explicitly selected member if there are several. Bare `--help` and `--version` belong to the launcher. For `help <target>` select only that backend without reading project settings.
 3. For `check` or `build` resolve every selected entry before starting the first command. Resolve each relative to the project, then resolve its binary relative to that backend package, allowing npm to hoist dependencies. Never search the shell path or install a missing package. Reject a binary version that differs from the exact requirement.
 4. Invoke the installed commands in order. Forward SIGINT, SIGTERM and SIGHUP to the active child. If it ends by signal, stop and terminate by that signal. Use an argument list, preserve the working folder, environment and standard streams, and stop at the first failure with its exit code. Replacement of output is per target as in section 7. A successful earlier target stays built if a later one reports a source error.
 5. Installation of the target toolchain and libraries is separate. For example, the Mojo backend writes Mojo source. Building that source still requires Modular's compiler.

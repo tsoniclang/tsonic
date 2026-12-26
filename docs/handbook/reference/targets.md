@@ -10,7 +10,7 @@ spec: ["HLD.md", "lld/13-modules.md", "lld/21-command.md"]
 | --- | --- | --- | --- |
 | [JavaScript](../javascript/build.md) | `js` | ES modules in `out/js` | Run with Node |
 | [Mojo](../mojo/build.md) | `mojo` | Mojo sources in `out/mojo` | Compile with Mojo |
-| [C#](../csharp/build.md) | `csharp` | C# sources and a project in `out/csharp` | Publish with the .NET SDK |
+| [C#](../csharp/build.md) | `csharp` | C# sources in `out/csharp` | Publish with the .NET SDK |
 | [Rust](../rust/build.md) | `rust` | Rust sources in `out/rust` | Build with Cargo |
 
 [Install the command and backends](../start/install.md) in the project. List the selected keys in `targets` in [the settings file](../modules/settings.md). Each backend uses the common sources, any files for its target and the dependencies for that platform.

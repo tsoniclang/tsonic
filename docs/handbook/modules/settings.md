@@ -6,6 +6,10 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/16-our-libraries.md"]
 
 ## Start with the target
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 Put `tsonic.json` in the folder where you run the command. The only required field is `targets`. This file defines a library for two targets. The launcher runs both backends in order. The compiler looks for its sources under `src`.
 
 ```json {file="tsonic.json" project="source"}

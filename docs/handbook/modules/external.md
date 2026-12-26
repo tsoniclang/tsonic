@@ -6,6 +6,10 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 ## Write the signature
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 If the [platform reader](packages.md#find-the-owner-of-a-name) can describe a library operation, import it directly. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
 
 This project removes space from the start and end of a label. Put the declaration, rules and implementation for your target together in `src`.

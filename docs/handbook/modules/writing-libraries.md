@@ -6,6 +6,14 @@ spec: ["lld/13-modules.md", "lld/16-our-libraries.md", "lld/21-command.md"]
 
 ## Choose an import name
 
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 An installed Tsonic library has a `name` in `tsonic.json` and no `main`. Here the name is `fare`. Its public entry is `src/index.ts`. Importing `fare` will find that file.
 
 ```json {file="tsonic.json" project="fare"}
@@ -70,7 +78,7 @@ Check all three modules from the library directory.
 npx tsonic check
 ```
 
-For Mojo, a conda package installs `src` and `tsonic.json` under `share/tsonic/<package>` in the Pixi environment. The [JSON recipe](https://github.com/tsoniclang/libs/blob/main/json/recipe.yaml) shows this layout.
+Include `src` and `tsonic.json` in the npm package for every supported target.
 
 The package needs no generated output. If a source library supports several targets, all share the same Tsonic files. A library that needs [native files](native-files.md) belongs to a single target.
 
@@ -82,7 +90,7 @@ Save the library in a folder called `city-fares`. Create a [new application](../
 npm install ../city-fares
 ```
 
-For Mojo, make the package available in your local channel. Add its package name to the application's Pixi dependencies and run `pixi install`.
+The same command installs the source package for Mojo.
 
 On either target, the application's entry file can import `ticket` with `import { ticket } from "fare";` and `week` with `import { week } from "fare/pass";`. A ticket at the off-peak fare of 400 cents costs 300 cents. A weekly pass costs 3000 cents.
 

@@ -6,6 +6,10 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/09-concurrency.md", "BOUND
 
 ## Choose the functions JavaScript will call
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | Run the emitted modules with Node. |
+
 This page builds one library from three source files. Save the Tsonic files under `src` and the JavaScript files beside `tsonic.json`. Build the project after adding the last file.
 
 A library for JavaScript has no `main`. List the functions to expose by source file in `targets.js.exports`. Each name must select a single function with all its types known. Use a separate function name for the version of an overload or a generic that JavaScript needs.

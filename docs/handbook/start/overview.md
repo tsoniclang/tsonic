@@ -6,7 +6,13 @@ spec: ["lld/21-command.md", "HLD.md", "LANGUAGE.md", "VALUES.md", "OWNERSHIP.md"
 
 ## Install Tsonic
 
-In a project folder with a `package.json`, install the `tsonic` command. Run `npm init -y` first in an empty folder.
+**1. Platform**
+
+Create the platform project. Use `npm init -y` for JavaScript, [Pixi for Mojo](../mojo/build.md), [the .NET SDK for C#](../csharp/build.md) or [Cargo for Rust](../rust/build.md). Keep the platform manifest when adding Tsonic to an existing project.
+
+**2. Tsonic**
+
+Install Tsonic in that folder. Run `npm init -y` if it has no `package.json`.
 
 ```sh
 npm install --save-dev tsonic
@@ -21,7 +27,15 @@ Install one or more backends. The middle column gives the name to use in `tsonic
 | [C#](../csharp/build.md) | `csharp` | `npm install --save-dev @tsonic/csharp` |
 | [Rust](../rust/build.md) | `rust` | `npm install --save-dev @tsonic/rust` |
 
-npm selects the compiler binary for Linux x64 with glibc or macOS on Apple silicon. Install the tools for your target separately. For example, [Mojo](../mojo/build.md) needs Modular's compiler.
+npm selects the compiler binary for Linux x64 with glibc or macOS on Apple silicon. Install Tsonic libraries through npm for every target. For example, use `npm install @tsonic/globals-js` for a JavaScript console. Run `npx tsonic new js` for JavaScript or substitute another key from the table. This writes only `tsonic.json`, `src/main.ts` and `tsconfig.json`.
+
+**1. Tsonic writes the files**
+
+Run `npx tsonic build`. The command prints the next step and stops.
+
+**2. The platform builds them**
+
+Run Node directly for JavaScript or use Mojo, the .NET SDK or Cargo to compile the generated source. See `npx tsonic help js` or substitute your target key.
 
 [Run your first program](install.md) or [choose a target](../reference/targets.md) in `tsonic.json`. The `targets` field tells `npx tsonic build` which installed backends to call. A missing backend gives a message naming the package to install.
 
