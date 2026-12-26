@@ -314,6 +314,16 @@ export class Forms {
         return mode;
     }
 
+    // Record the conversion leaf before a surrounding form rewrites its type.
+    // Rust parameter identifiers cannot contain either delimiter.
+    private leaf(form: Form): string {
+        if (form.conversion !== "direct") { return form.conversion; }
+        for (const parameter of this.bounds.names) {
+            if (form.text === parameter) { return "param(" + parameter + ")"; }
+        }
+        return form.conversion;
+    }
+
     private container(type: uint32, kind: string, length: string, side: string): Form {
         if (type === 0) { return missing("missing element type"); }
         if (kind === "option" && side === "input" && this.doc.json.get(type, "borrowed_ref") !== 0) {
@@ -323,6 +333,8 @@ export class Forms {
         let value = this.read(type, optional ? "result" : side === "input" || side === "element" ? "element" : "inner");
         if (!value.error.isEmpty) { return move(value); }
         if (value.text === "void") { return missing("unit element"); }
+        const conversion = this.leaf(value);
+        value.conversion = conversion;
         if (kind === "option") {
             if (value.text.split(" | null").count > 1) { return missing("absence inside absence"); }
             if (!value.origin.isEmpty) {
@@ -348,7 +360,7 @@ export class Forms {
             let value = this.read(type, side === "input" || side === "element" ? "element" : "inner");
             if (!value.error.isEmpty) { return move(value); }
             fields.add(names[fields.count] + ": " + value.text);
-            conversions.add(value.conversion);
+            conversions.add(this.leaf(value));
         }
         if (fields.count === 0) { return direct("void", true); }
         return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")");
@@ -363,6 +375,8 @@ export class Forms {
             const type = associated(j, path, future ? "Output" : "Item");
             if (type === 0) { return missing("missing associated type of " + full); }
             let value = this.read(type, future ? "result" : "inner");
+            const conversion = this.leaf(value);
+            value.conversion = conversion;
             value.text = (future ? "Task<" : "Sequence<") + value.text + ">";
             value.waits = future;
             if (!future) { value.conversion = converted("iterator", value); }
@@ -401,12 +415,12 @@ export class Forms {
             let value = this.read(arg, "input");
             if (!value.error.isEmpty) { return move(value); }
             params.add(`arg${params.count}: ${inputText(value)}`);
-            conversions.add(value.conversion);
+            conversions.add(this.leaf(value));
         }
         let result = this.read(j.get(sig, "output"), "result");
         if (!result.error.isEmpty) { return move(result); }
         if (!result.origin.isEmpty) { return missing("callback with a borrowed result"); }
-        conversions.add(result.conversion);
+        conversions.add(this.leaf(result));
         let fn = new Form("(" + params.join(", ") + ") => " + result.text, kind + "(" + conversions.join(",") + ")");
         fn.callback = kind;
         return move(fn);

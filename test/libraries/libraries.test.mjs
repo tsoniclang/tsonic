@@ -13,6 +13,9 @@ pub fn twice(value: i32) -> i32 { value * 2 }
 pub use twice as double;
 pub use Pair as Also;
 pub mod child { pub fn pick(x: &super::Pair) -> i32 { x.left } }
+pub fn length<T>(x: &T) -> usize { std::mem::size_of_val(x) }
+pub fn wrap<T>(x: T) -> Option<T> { Some(x) }
+pub fn stack<T>(x: T) -> Vec<Option<T>> { vec![Some(x)] }
 pub fn take<T: Clone>(x: T) -> T { x }
 pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Pair { pub left: i32, pub right: i32 }
@@ -159,6 +162,14 @@ function compareStandard(reader: mut<Reader>): string {
     return "";
 }
 
+function checkConversion(item: Item, input: string, output: string): void {
+    const types: string[] = ["string"];
+    const matchRow = closeLink(item.link, types);
+    const link: borrow<Link | null> = matchRow.link;
+    if (link === null) { throw new Error(matchRow.error); }
+    if (link.conversions[0] !== input || link.conversions[1] !== output) { throw new Error(item.name); }
+}
+
 function checkGeneric(lib: Library, item: Item): void {
     let none: string[] = [];
     if (closeLink(item.link, none).error.isEmpty) { throw new Error("missing T"); }
@@ -253,6 +264,9 @@ export function main(): void {
         if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
         if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
         if (item.name === "take") { checkGeneric(lib, item); }
+        if (item.name === "length") { checkConversion(item, "ref-string", "usize"); }
+        if (item.name === "wrap") { checkConversion(item, "string", "option(string)"); }
+        if (item.name === "stack") { checkConversion(item, "string", "vec(option(string))"); }
         if (item.name === "twice") {
             const link = reader.find(item.id);
             if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }

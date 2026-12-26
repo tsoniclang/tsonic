@@ -519,3 +519,10 @@ For a shared input `&B` where `B: ?Sized + AsRef<[u8]>`, specialize
 origin even when a searcher stores a loan of the bytes. Require explicit
 permission for an unsized referent. A sized parameter would require
 another object, and a writable borrow would expose that object to change.
+
+When reading a generic native signature, keep each conversion leaf
+`param(T)` in the template, including inside tuples and containers.
+At a closed call replace it with the conversion for that argument. A
+temporary Rust String can satisfy a shared reference during the call.
+Refuse a returned loan into that temporary, a mutable reference to it
+or a slice requiring storage conversion.

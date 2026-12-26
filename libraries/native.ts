@@ -115,6 +115,33 @@ function scalarArgument(name: string): boolean {
         name === "float32" || name === "float64";
 }
 
+// Substitution at a type leaf is independent of its container. A
+// temporary String may be lent during the call but cannot be its result.
+function conversions(link: Link, closed: mut<Link>): string {
+    for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
+        let form = link.conversions[i];
+        for (let k: uint32 = 0; k < link.parameters.count; k += 1) {
+            const parameter = link.parameters[k];
+            const text = closed.arguments[k] === "string";
+            form = form.replaceAll("param(" + parameter + ")", text ? "string" : "direct");
+            if (!text || i === link.inputs.count) { continue; }
+            const spelling = link.inputs[i];
+            if (spelling === "owned<" + parameter + ">") { form = "string"; }
+            if (spelling === parameter && form === "&") {
+                if (link.result.contains("borrow<") || link.result.contains("origins<") || link.result.contains("mut<")) {
+                    return "returned loan could point into a temporary String";
+                }
+                form = "ref-string";
+            }
+            if (spelling === "mut<" + parameter + ">" || spelling === "Slice<" + parameter + ">" ||
+                spelling === "mut<Slice<" + parameter + ">>") { return "a loan would point into converted string storage"; }
+        }
+        if (form.contains("param(")) { return "unbound native conversion parameter"; }
+        closed.conversions[i] = form;
+    }
+    return "";
+}
+
 // Keep the cached template independent of every reached application.
 export function closeLink(link: Link, actuals: string[]): Match {
     if (link.parameters.count !== actuals.count || link.arguments.count !== 0) {
@@ -129,12 +156,13 @@ export function closeLink(link: Link, actuals: string[]): Match {
     if (link.conversions.count !== link.inputs.count + 1) {
         return new Match(null, link.path + ": missing conversions");
     }
+    const problem = conversions(link, closed);
+    if (!problem.isEmpty) { return new Match(null, link.path + ": " + problem); }
     for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
         let text = instantiate(link.inputs[i], closed, link.names, true);
         for (let k: uint32 = 0; k < actuals.count; k += 1) {
             if (link.inputs[i] !== "owned<" + link.parameters[k] + ">") { continue; }
             if (scalarArgument(actuals[k])) { text = actuals[k]; }
-            if (actuals[k] === "string") { closed.conversions[i] = "string"; }
         }
         closed.inputs[i] = text;
     }
