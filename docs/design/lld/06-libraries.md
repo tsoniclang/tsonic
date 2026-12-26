@@ -463,3 +463,14 @@ checks the native representation and refuses a duplicate implementation.
 There is no derive marker taking a string. Never run a macro to discover
 its contract. An attribute macro with unknown grammar, a helper without a
 typed shape and a function-like macro require a native file.
+
+Group same-name methods by generic arity and translated parameter forms.
+Choose an inherent method before a trait method with the same inputs.
+Retain each unambiguous call under its own id and store the qualified
+trait path on the link. Equal-ranked ties remain findings. A relaxed
+Sized bound admits ordinary sized instantiations. Keep native obligations
+on the link. Convert usize and isize inside tuples, options and other
+by-value containers as at the top level. Never borrow converted storage.
+A mutable borrow of a named owner with anonymous lifetime arguments
+can use its existing storage for a synchronous call. A named lifetime
+connecting that payload to another argument still needs origin evidence.

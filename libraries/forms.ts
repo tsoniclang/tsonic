@@ -46,10 +46,8 @@ function converted(name: string, child: Form): string { return name + "(" + chil
 function primitive(name: string, side: string): Form {
     const simple = scalar(name);
     if (!simple.isEmpty) { return direct(simple, true); }
-    if (side === "input" || side === "result") {
-        if (name === "usize") { return new Form("uint64", "usize"); }
-        if (name === "isize") { return new Form("int64", "isize"); }
-    }
+    if (name === "usize") { return new Form("uint64", "usize"); }
+    if (name === "isize") { return new Form("int64", "isize"); }
     if (side === "result" && name === "char") { return new Form("uint32", "char"); }
     if (side === "result" && name === "never") { return new Form("void", "never"); }
     return missing("no " + side + " form for " + name);
@@ -117,7 +115,7 @@ export class Forms {
             return new Form("string", input ? "str" : "copy-str");
         }
         const slice = j.get(type, "slice");
-        let child = this.read(slice === 0 ? type : slice, input && !write && slice === 0 ? "read-owner" : "inner");
+        let child = this.read(slice === 0 ? type : slice, input && slice === 0 ? "read-owner" : "inner");
         if (!child.error.isEmpty) { return move(child); }
         if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) { child.copy = true; }
         if (!write && slice === 0 && (child.conversion === "copy" || child.conversion === "copy-str")) {

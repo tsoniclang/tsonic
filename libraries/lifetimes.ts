@@ -23,7 +23,8 @@ export class Loans {
                 continue;
             }
             const nested = j.get(ref, "type");
-            const local = j.field(ref, "is_mutable") !== "true" && j.get(nested, "resolved_path") !== 0;
+            const owner = j.get(nested, "resolved_path");
+            const local = owner !== 0 && (j.field(ref, "is_mutable") !== "true" || anonymous(j, owner));
             if (!local && containsLoan(j, nested) && !copiedChain(j, ref)) { this.error = "a nested loan can escape"; }
             const lifetime = j.field(ref, "lifetime");
             if (lifetime === "'static") { this.error = "a static input loan can escape"; }
@@ -64,4 +65,13 @@ function copiedChain(j: Json, ref: uint32): boolean {
         at = j.get(type, "borrowed_ref");
     }
     return false;
+}
+
+function anonymous(j: Json, owner: uint32): boolean {
+    const list = j.get(j.get(owner, "args"), "angle_bracketed");
+    for (const arg of j.children(j.get(list, "args"))) {
+        if (j.field(arg, "lifetime") === "'_") { continue; }
+        if (containsLoan(j, arg)) { return false; }
+    }
+    return true;
 }
