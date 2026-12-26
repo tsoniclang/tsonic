@@ -285,10 +285,10 @@ export function checkSuppliers(bindings: Bindings, evidence: MemberEvidence, row
         const header = rows.at(supplier);
         if (!is<CallableHeader>(header)) continue;
         const contract = evidence.required(pair);
-        const items = bindings.syntax().items;
-        const acknowledged = items.obligation(bindings.definition(contract).position) !== null;
+        const syntax = bindings.syntax();
+        const acknowledged = syntax.items.obligation(bindings.definition(contract).position) !== null;
         if (header.external === null) {
-            if (acknowledged || items.obligation(bindings.definition(supplier).position) === null) continue;
+            if (acknowledged || syntax.items.obligation(bindings.definition(supplier).position) === null) continue;
         } else {
             const rules = rows.rules(header.external);
             if ((!rules.unsafe || acknowledged) && !rules.limited()) continue;
