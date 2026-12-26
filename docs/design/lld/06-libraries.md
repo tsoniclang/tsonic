@@ -172,7 +172,16 @@ A link has the path of the function, one conversion for each input and the resul
       #[path = "fs/file.rs"] pub mod fs_file;
 
   So Cargo resolves the crates that these files need, and one copy of the library exists in a program. The output calls `node_rust::fs_file::open`. The name of the module is the path with `_`. A library without native files has an empty `src/native.rs`, because Cargo wants a file in every crate.
-- **Reading.** The signatures of the library are read from its own crate. Those of an application come from a crate in `target/tsonic/native` that has only the lines with `#[path]` and the dependencies of the application. Both take 0.3 s (R20).
+- **Features.** A library can make its larger dependencies optional, as crates do. The line of a native file that needs one then has the feature in front:
+
+      #[cfg(feature = "tls")] #[path = "tls/peer.rs"] pub mod tls_peer;
+
+  A feature always belongs to a whole native file, and this is the only form of the condition. `native` reads these lines, and `cargo metadata` gives the features that are on for the crate. If the program reaches a function of a file whose feature is off, the finding is RUST_LINK at its declaration, like every function that is missing:
+
+      The function open needs the feature tls of node-rust, which is off. Add "tls" to the features of node-rust in Cargo.toml.
+
+  A function that is not reached needs no feature. So a program that imports only `node:path` can leave out OpenSSL.
+- **Reading.** The signatures of the library are read from its own crate, with the features that are on. Those of an application come from a crate in `target/tsonic/native` that has only the lines with `#[path]` and the dependencies of the application. Both take 0.3 s (R20).
 - **Comparison.** `native` compares each declaration with the function of the same name: the number of inputs, their form, the result, whether it fails. A difference, a missing file or a missing function is RUST_LINK at the declaration.
 
   | Declaration | Function |
@@ -238,5 +247,6 @@ There is no function for a loop or a state as an input, because no native functi
 | a native file with a wrong input, result or error, and one that is missing | command |
 | native files: a failure, a result that comes later, a class with a constructor and methods, two functions with one name | command |
 | an installed library of Tsonic with native files and a crate of its own | command |
+| a library with an optional feature that is off: a program that does not reach its file builds, one that does gets the sentence of section 8 | command |
 | a panic of a crate: [part 5](05-tasks-and-threads.md#12-tests) | programs |
 | a function that a crate keeps and drops, whose release fails | programs: `foreign` |

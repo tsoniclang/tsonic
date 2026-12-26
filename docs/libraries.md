@@ -36,7 +36,7 @@ So the work is the native part. For Mojo it has 16,118 lines if the shared files
 | `dns` | `resolve` and the other queries of `node:dns` | `c-ares` |
 | none | everything else | `tsonic_runtime`, `libc`, `socket2` |
 
-All are in `default`. A user writes `default-features = false` and the features that are wanted. A line in `src/native.rs` has `#[cfg(feature = "tls")]`. A program that reaches a function of a feature that is off gets RUST_LINK at the import with the name of the feature. The sentence for this is a change of [part 6](design/lld/06-libraries.md#8-native-files) and is written with slice 8.
+All are in `default`. A user writes `default-features = false` and the features that are wanted. A line in `src/native.rs` has `#[cfg(feature = "tls")]`. A program that reaches a function of a feature that is off gets RUST_LINK with the name of the feature ([part 6](design/lld/06-libraries.md#8-native-files)).
 
 ## 3. The loop
 

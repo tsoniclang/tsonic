@@ -139,7 +139,7 @@ A refusal has a code, a message and, where a source caused it, a site. The comma
 
 | Code | When | Owner |
 | --- | --- | --- |
-| RUST_LINK | an external operation has no link or two, a crate has changed, a native file does not have the declared function, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
+| RUST_LINK | an external operation has no link or two, a crate has changed, a native file does not have the declared function or belongs to a feature that is off, or a type lacks a trait that a parameter of a library needs | `libraries/native`, `selection/links` |
 | RUST_EXPORT | the selected functions are none, or two have one name in one module | `selection/exports` |
 | RUST_VERSION | there is no Rust, it is older than the pinned one, its format of signatures is not known, the package has another edition than 2024, or `tsonic_runtime` has another version than the command | `command/describe` |
 | RUST_UNSUPPORTED | something that this target does not have yet. No finished version uses it. | `Refusal` of the shared compiler |
