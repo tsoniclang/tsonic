@@ -129,6 +129,32 @@
           "calls": [{"call": "run", "gives": 7}]
         }
       ]
+    },
+    {
+      "rule": "an empty fixed array needs no starting element and has no first index",
+      "cases": [
+        {
+          "name": "fixed-array-empty-owner",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "export function count(): uint32 { const a = new Row[0](); return a.slice(0).count; }"
+          ],
+          "accepted": ["count"],
+          "calls": [{"call": "count", "gives": 0}]
+        },
+        {
+          "name": "fixed-array-empty-owner-refused",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "export function count(): uint32 { const a = new Row[0](); return a[0].count; }"
+          ],
+          "refused": [
+            {"code": "INDEX01", "at": "0", "start": 87, "end": 88, "related": [{"at": "a", "start": 85, "end": 86}], "expected": 0, "actual": 0}
+          ]
+        }
+      ]
     }
   ]
 }

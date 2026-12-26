@@ -316,6 +316,32 @@
           "calls": [{"call": "run", "with": [3], "gives": 0}]
         }
       ]
+    },
+    {
+      "rule": "a public function input accepts a named function and checks the argument count at invocation",
+      "cases": [
+        {
+          "name": "public-function-input",
+          "library": true,
+          "source": [
+            "export function apply(cb: (x: int32) => int32): int32 { return cb(7); }",
+            "function twice(x: int32): int32 { return x + x; }",
+            "export function read(): int32 { return apply(twice); }"
+          ],
+          "accepted": ["apply", "read"],
+          "calls": [{"call": "read", "gives": 14}]
+        },
+        {
+          "name": "public-function-input-refused",
+          "library": true,
+          "source": [
+            "export function apply(cb: (x: int32) => int32): int32 { return cb(); }"
+          ],
+          "refused": [
+            {"code": "CALL02", "at": "cb()", "start": 63, "end": 67, "expected": 1, "actual": 0, "related": [{"at": "cb", "start": 63, "end": 65}]}
+          ]
+        }
+      ]
     }
   ]
 }

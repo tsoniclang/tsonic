@@ -277,6 +277,63 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a module constant preserves a list inside a fixed array and the extent limits every known index",
+      "cases": [
+        {
+          "name": "fixed-array-of-list-constant",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "const rows: Row[1] = [[11, 12]];",
+            "export function read(i: uint32): int32 { return rows[i][1]; }"
+          ],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "with": [0], "gives": 12}]
+        },
+        {
+          "name": "fixed-array-of-list-constant-refused",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "const rows: Row[1] = [[11, 12]];",
+            "export function read(): uint32 { return rows[1].count; }"
+          ],
+          "refused": [
+            {"code": "INDEX01", "at": "1", "start": 98, "end": 99, "related": [{"at": "rows", "start": 93, "end": 97}], "expected": 1, "actual": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a computed array can be lent directly to a reader but a required index cannot depend on a runtime input",
+      "cases": [
+        {
+          "name": "comptime-array-read-storage",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "function make(): Row[1] { return [[9]]; }",
+            "function first(a: Row[1]): int32 { return a[0][0]; }",
+            "export function read(): int32 { return first(comptime(make())); }"
+          ],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "gives": 9}]
+        },
+        {
+          "name": "comptime-array-read-storage-refused",
+          "library": true,
+          "source": [
+            "type Row = int32[];",
+            "function make(): Row[1] { return [[9]]; }",
+            "export function read(i: uint32): int32 { const a = comptime(make()); return a[comptime(i)][0]; }"
+          ],
+          "refused": [
+            {"code": "CONST03", "at": "comptime(i)", "start": 140, "end": 151, "related": [{"at": "i", "start": 149, "end": 150}]}
+          ]
+        }
+      ]
     }
   ]
 }

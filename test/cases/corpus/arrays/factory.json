@@ -169,6 +169,38 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "an array of nullable owners starts with null in each slot while a nonempty array of lists needs its elements",
+      "cases": [
+        {
+          "name": "fixed-array-null-owner-start",
+          "library": true,
+          "source": [
+            "type Item = int32[] | null;",
+            "export function read(): boolean {",
+            "    let a = new Item[2]();",
+            "    if (a[0] !== null || a[1] !== null) return false;",
+            "    let value: int32[] = [4];",
+            "    a[0] = move(value);",
+            "    return a[0] !== null && a[1] === null;",
+            "}"
+          ],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "gives": true}]
+        },
+        {
+          "name": "fixed-array-null-owner-start-refused",
+          "library": true,
+          "source": [
+            "type Item = int32[];",
+            "export function read(): void { new Item[2](); }"
+          ],
+          "refused": [
+            {"code": "CALL02", "at": "new Item[2]()", "start": 52, "end": 65, "expected": 2, "actual": 0}
+          ]
+        }
+      ]
     }
   ]
 }

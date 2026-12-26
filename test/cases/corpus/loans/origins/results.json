@@ -23,6 +23,31 @@
           "accepted": ["run"],
           "calls": [{"call": "run", "with": [3], "gives": 6}, {"call": "run", "with": [0], "gives": -1}]
         }
-      ] }
+      ] },
+    {
+      "rule": "a result can borrow a text element from an input list and needs an eligible origin",
+      "cases": [
+        {
+          "name": "public-text-borrow",
+          "library": true,
+          "source": [
+            "export function first(words: string[]): borrow<string, words> { return words[0]; }",
+            "export function read(s: string): string { const words: string[] = [s]; return first(words); }"
+          ],
+          "accepted": ["first", "read"],
+          "calls": [{"call": "read", "with": ["é"], "gives": "é"}]
+        },
+        {
+          "name": "public-text-borrow-refused",
+          "library": true,
+          "source": [
+            "export function first(): borrow<string> { return \"x\"; }"
+          ],
+          "refused": [
+            {"code": "ORIGIN01", "at": "borrow<string>", "start": 25, "end": 39}
+          ]
+        }
+      ]
+    }
   ]
 }

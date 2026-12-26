@@ -319,6 +319,31 @@
           "calls": [{ "call": "run", "with": [], "gives": 67 }]
         }
       ]
+    },
+    {
+      "rule": "a Unicode field keeps its name through a public record input and cannot be written through a read loan",
+      "cases": [
+        {
+          "name": "public-unicode-field",
+          "library": true,
+          "source": [
+            "export function field(p: { é: int32 }): int32 { return p.é; }",
+            "export function read(n: int32): int32 { return field({ é: n }); }"
+          ],
+          "accepted": ["field", "read"],
+          "calls": [{"call": "read", "with": [19], "gives": 19}]
+        },
+        {
+          "name": "public-unicode-field-refused",
+          "library": true,
+          "source": [
+            "export function field(p: { é: int32 }): void { p.é = 2; }"
+          ],
+          "refused": [
+            {"code": "FIELD06", "at": "p.é", "start": 47, "end": 50, "related": [{"at": "p: { é: int32 }", "start": 22, "end": 37}]}
+          ]
+        }
+      ]
     }
   ]
 }

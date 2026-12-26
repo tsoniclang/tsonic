@@ -420,6 +420,32 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "an async function can change a lent caller slot before a suspension and cannot use it after one",
+      "cases": [
+        {
+          "name": "public-async-change-before-wait",
+          "library": true,
+          "source": [
+            "export async function set(x: mut<int32>): Task<void> { x = 31; }",
+            "export async function read(): Task<int32> { let x: int32 = 3; await set(x); return x; }"
+          ],
+          "accepted": ["set", "read"],
+          "calls": [{"call": "read", "gives": 31, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "public-async-change-before-wait-refused",
+          "library": true,
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function set(x: mut<int32>): Task<void> { await pause(); x = 31; }"
+          ],
+          "refused": [
+            {"code": "SUSPEND03", "at": "x", "start": 108, "end": 109, "related": [{"at": "x: mut<int32>", "start": 64, "end": 77}]}
+          ]
+        }
+      ]
     }
   ]
 }

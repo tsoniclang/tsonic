@@ -233,6 +233,34 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a nullable interface input accepts null even when the program supplies no implementing class",
+      "cases": [
+        {
+          "name": "interface-only-null-input",
+          "library": true,
+          "source": [
+            "interface Runs { run(): int32; }",
+            "function apply(x: Runs | null): int32 { if (x === null) return 6; return x.run(); }",
+            "export function read(): int32 { return apply(null); }"
+          ],
+          "accepted": ["read"],
+          "calls": [{"call": "read", "gives": 6}]
+        },
+        {
+          "name": "interface-only-null-input-refused",
+          "library": true,
+          "source": [
+            "interface Runs { run(): int32; }",
+            "function apply(x: Runs): int32 { return x.run(); }",
+            "export function read(): int32 { return apply(null); }"
+          ],
+          "refused": [
+            {"code": "CALL03", "at": "null", "start": 129, "end": 133, "related": [{"at": "x: Runs", "start": 48, "end": 55}]}
+          ]
+        }
+      ]
     }
   ]
 }
