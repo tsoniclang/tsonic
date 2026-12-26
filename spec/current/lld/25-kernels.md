@@ -71,6 +71,13 @@ an error, and features for each selected branch. The body and operation rows
 are shared with verification. Host reach excludes a function used only by a
 launch. A separate ordinary use still contributes its host reach.
 
+Record each device question with the guard under which it runs. To close a
+variant, choose the first enabled unanswered question and specialize on both
+answers. A repeated name uses its existing answer. A masked question creates
+no choice. Charge depth and work during publication, and one specialization
+instance for each closed variant that depends on an answer. Targets use the
+same selection over the same rows.
+
 ## Published tables
 
 `Program.kernels` contains separate `hosts` and `devices` lists. A
@@ -202,6 +209,20 @@ links back to the active visit. A marked slot can make a decision vary.
 A marked decision can exclude threads from part of the body. Keep the
 barrier and the condition that excludes a thread for KERNEL04. A varying argument that does not affect control is
 permitted, as in a reduction.
+
+## WGSL targets
+
+The `tsonic` package owns one optional WGSL component for C# and Rust.
+It consumes checked device entries and owns their common translation,
+shader layout, typed shader representation, validation, printing and
+mapping diagnostics to source. It reports operations that WGSL cannot
+express faithfully. The host target supplies the provider capabilities
+and owns native bindings, resource lifetimes, packaging and launch.
+
+Kernel legality and the published program stay independent of WGSL.
+Targets that do not emit WGSL need neither this component nor its
+restrictions. A missing device at run time does not excuse an invalid
+translation.
 
 ## Tests
 
