@@ -48,3 +48,80 @@ mod tests {
         assert_eq!(*seen.borrow(), [2, 1, 4, 3, 6, 5]);
     }
 }
+
+use crate::Failure;
+
+/// Only for closed types whose release can throw. An error consumes the
+/// owner too, so a caller must continue with the remaining owners.
+pub trait TryRelease {
+    fn try_release(self) -> Result<(), Failure>;
+}
+
+pub fn remember(pending: &mut Result<(), Failure>, next: Result<(), Failure>) {
+    if let Err(mut error) = next {
+        if let Err(previous) = pending {
+            error.closing |= previous.closing;
+        }
+        *pending = Err(error);
+    }
+}
+
+pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<(), Failure> {
+    let mut pending = Ok(());
+    for item in items {
+        remember(&mut pending, item.try_release());
+    }
+    pending
+}
+
+impl<T: TryRelease> TryRelease for Option<T> {
+    fn try_release(self) -> Result<(), Failure> {
+        self.map_or(Ok(()), T::try_release)
+    }
+}
+
+impl<T: TryRelease> TryRelease for Vec<T> {
+    fn try_release(self) -> Result<(), Failure> { finish(self.into_iter().rev()) }
+}
+
+impl<T: TryRelease, const N: usize> TryRelease for [T; N] {
+    fn try_release(self) -> Result<(), Failure> { finish(self.into_iter().rev()) }
+}
+
+#[cfg(test)]
+mod failures {
+    use super::*;
+    use crate::{Text, list, map};
+    use std::cell::RefCell;
+
+    struct Item<'a>(&'a RefCell<Vec<&'static str>>, &'static str);
+
+    impl TryRelease for Item<'_> {
+        fn try_release(self) -> Result<(), Failure> {
+            self.0.borrow_mut().push(self.1);
+            Err(Failure::new(Text::literal("cleanup"), self.1))
+        }
+    }
+
+    #[test]
+    fn replacement_and_reverse_release() {
+        let trace = RefCell::new(vec![]);
+        let mut entries = map::new();
+        map::put_try(&mut entries, 1, Item(&trace, "old")).unwrap();
+        map::put_try(&mut entries, 2, Item(&trace, "second")).unwrap();
+        assert!(map::put_try(&mut entries, 1, Item(&trace, "new")).is_err());
+        let mut items = vec![Some(entries)];
+        let failure = list::clear_try(&mut items).unwrap_err();
+        assert!(items.is_empty());
+        assert_eq!(failure.place(), Some("new"));
+        assert_eq!(*trace.borrow(), ["old", "second", "new"]);
+    }
+
+    #[test]
+    fn close_survives_replacement() {
+        let mut pending = Err(Failure::close());
+        remember(&mut pending, Err(Failure::new(Text::literal("failure"), "hook")));
+        remember(&mut pending, Ok(()));
+        assert!(pending.unwrap_err().closing);
+    }
+}

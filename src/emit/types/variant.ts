@@ -19,9 +19,9 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (type === null) return false;
         const release = layout.releasing.has(arm);
         if (release) releases = true;
-        arms.append(tree.variants.add(new Variant(armName(arm), type, release)));
+        arms.append(tree.variants.add(new Variant(armName(arm), type, release, layout.releasing.throws(arm))));
     }
     const run = tree.variants.run(arms);
-    tree.items.add(new Enumeration(unionName(union), run, program.copies(union), releases));
+    tree.items.add(new Enumeration(unionName(union), run, program.copies(union), releases, layout.releasing.throws(union)));
     return true;
 }

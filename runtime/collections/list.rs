@@ -151,3 +151,18 @@ fn transferred_list_keeps_its_allocation() {
     assert_eq!(target.as_ptr(), address);
     assert_eq!(target, [1, 2, 3]);
 }
+
+pub fn clear_try<T: crate::TryRelease>(items: &mut Vec<T>) -> Result<(), crate::Failure> {
+    crate::releases::finish(items.drain(..).rev())
+}
+
+pub fn resize_try<T: crate::TryRelease + Clone>(
+    items: &mut Vec<T>, length: u32, value: &T,
+) -> Result<(), crate::Failure> {
+    if (length as usize) < items.len() {
+        crate::releases::finish(items.drain(length as usize..).rev())
+    } else {
+        resize(items, length, value);
+        Ok(())
+    }
+}

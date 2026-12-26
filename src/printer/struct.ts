@@ -3,7 +3,7 @@ import { decimal } from "../platform/format.js";
 import type { Struct, Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
-import { block } from "./statement.js";
+import { block, sequence } from "./statement.js";
 import { printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
@@ -36,10 +36,23 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     const release = row.release;
     if (release !== null) {
         out.line();
-        out.text("impl tsonic_runtime::Release for ");
+        out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
         out.text(row.name);
-        out.text(" { fn release(mut self) ");
-        block(out, tree, release);
+        if (release.fails) {
+            out.text(" { fn try_release(mut self) -> Result<(), tsonic_runtime::Failure> {");
+            out.depth += 1;
+            out.line();
+            out.text("let mut cleanup = Ok(());");
+            out.line();
+            sequence(out, tree, release.actions);
+            out.text("cleanup");
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        } else {
+            out.text(" { fn release(mut self) ");
+            block(out, tree, release.actions);
+        }
         out.text(" }");
     }
 }

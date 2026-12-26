@@ -2,7 +2,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -42,7 +42,12 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<ReadItem>(row)) return readItem(out, tree, row, null);
     if (is<Offer>(row)) return offer(out, tree, row, null);
-    if (is<Decompose>(row)) decompose(out, tree, row);
+    if (is<Attempt>(row)) {
+        out.text("tsonic_runtime::remember(&mut cleanup, ");
+        if (!row.hook) out.text("tsonic_runtime::TryRelease::try_release(");
+        expression(out, tree, row.value);
+        out.text(row.hook ? ")" : "))");
+    } else if (is<Decompose>(row)) decompose(out, tree, row);
     else if (is<Storage>(row)) storage(out, tree, row);
     else if (is<Destroy>(row)) {
         destroy(out, tree, row);
@@ -119,7 +124,7 @@ function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     out.text(")");
 }
 
-function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
         statement(out, tree, tree.statement(rows, i));
         out.line();

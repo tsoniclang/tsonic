@@ -181,7 +181,18 @@ export class ReadItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+// Save a failed hook or release without skipping subsequent steps.
+export class Attempt implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly hook: boolean;
+
+    constructor(value: Id<Expression>, hook: boolean) {
+        this.value = value;
+        this.hook = hook;
+    }
+}
+
+export type Statement = Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.

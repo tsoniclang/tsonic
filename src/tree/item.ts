@@ -43,14 +43,24 @@ export class Export implements ImplicitlyCopyable {
     }
 }
 
+export class Cleanup implements ImplicitlyCopyable {
+    readonly actions: Block;
+    readonly fails: boolean;
+
+    constructor(actions: Block, fails: boolean) {
+        this.actions = actions;
+        this.fails = fails;
+    }
+}
+
 export class Struct implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
     readonly copies: boolean;
-    readonly release: Block | null;
+    readonly release: Cleanup | null;
 
-    constructor(name: string, fields: Run<Type>, copies: boolean, release: Block | null, attributes: Run<Mark> | null) {
+    constructor(name: string, fields: Run<Type>, copies: boolean, release: Cleanup | null, attributes: Run<Mark> | null) {
         this.attributes = attributes;
         this.release = release;
         this.name = name;
@@ -83,7 +93,10 @@ export class Variant implements ImplicitlyCopyable {
 
     readonly release: boolean;
 
-    constructor(name: string, type: Type, release: boolean) {
+    readonly fails: boolean;
+
+    constructor(name: string, type: Type, release: boolean, fails: boolean) {
+        this.fails = fails;
         this.release = release;
         this.name = name;
         this.type = type;
@@ -97,7 +110,10 @@ export class Enumeration implements ImplicitlyCopyable {
 
     readonly releases: boolean;
 
-    constructor(name: string, arms: Run<Variant>, copies: boolean, releases: boolean) {
+    readonly fails: boolean;
+
+    constructor(name: string, arms: Run<Variant>, copies: boolean, releases: boolean, fails: boolean) {
+        this.fails = fails;
         this.releases = releases;
         this.name = name;
         this.arms = arms;

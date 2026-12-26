@@ -5,7 +5,7 @@ import type { Body } from "@core/bodies/body";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { environmentName } from "../../layout/environment.js";
 import { Receiver, Field } from "../../tree/expression.js";
-import { Struct } from "../../tree/item.js";
+import { Struct, Cleanup } from "../../tree/item.js";
 import { Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
@@ -36,6 +36,6 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
-    tree.items.add(new Struct(environmentName(id), run, false, block, null));
+    tree.items.add(new Struct(environmentName(id), run, false, new Cleanup(block, false), null));
     return true;
 }

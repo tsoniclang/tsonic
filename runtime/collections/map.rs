@@ -271,3 +271,19 @@ impl<K, V: crate::Release> crate::Release for Map<K, V> {
 pub fn put_releasing<K: Eq + Hash, V: crate::Release>(map: &mut Map<K, V>, key: K, value: V) {
     if let Some(old) = replace(map, key, value) { old.release(); }
 }
+
+pub fn clear_try<K, V: crate::TryRelease>(map: &mut Map<K, V>) -> Result<(), crate::Failure> {
+    map.live = 0;
+    map.slots.fill(NONE);
+    crate::releases::finish(map.entries.drain(..).rev().flatten().map(|item| item.value))
+}
+
+impl<K, V: crate::TryRelease> crate::TryRelease for Map<K, V> {
+    fn try_release(mut self) -> Result<(), crate::Failure> { clear_try(&mut self) }
+}
+
+pub fn put_try<K: Eq + Hash, V: crate::TryRelease>(
+    map: &mut Map<K, V>, key: K, value: V,
+) -> Result<(), crate::Failure> {
+    replace(map, key, value).map_or(Ok(()), V::try_release)
+}

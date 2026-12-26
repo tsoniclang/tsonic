@@ -41,16 +41,20 @@ export function pattern(out: mut<Writer>, tag: Tag, bind: boolean): void {
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     out.line();
-    out.text("impl tsonic_runtime::Release for ");
+    out.text(row.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
     out.text(row.name);
-    out.text(" { fn release(self) { match self {");
+    if (row.fails) out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { match self {");
+    else out.text(" { fn release(self) { match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
         out.line();
         out.text("Self::");
         out.text(arm.name);
-        if (arm.release) out.text("(item) => tsonic_runtime::Release::release(item),");
+        if (arm.fails) out.text("(item) => tsonic_runtime::TryRelease::try_release(item),");
+        else if (row.fails && arm.release) out.text("(item) => { tsonic_runtime::Release::release(item); Ok(()) },");
+        else if (row.fails) out.text("(_) => Ok(()),");
+        else if (arm.release) out.text("(item) => tsonic_runtime::Release::release(item),");
         else out.text("(_) => {},");
     }
     out.depth -= 1;
