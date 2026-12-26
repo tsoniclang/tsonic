@@ -204,7 +204,7 @@
           "library": true,
           "boundary": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [7], "gives": 8}, {"call": "run", "with": [2], "gives": 3}]
+          "calls": [{"call": "run", "with": [7], "gives": 8, "evaluation": "CONST03"}, {"call": "run", "with": [2], "gives": 3, "evaluation": "CONST03"}]
         }
       ]
     }

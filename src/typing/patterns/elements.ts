@@ -80,7 +80,7 @@ export class PlacePart implements ImplicitlyCopyable {
         const source = rows.expressions.at(base);
         if (other === null || !lengthVaries(context.headers.types().kind(source.type))) {
             const index = written(context, rows, node, position);
-            const element = new Subscript(node).select(context, rows, base, index, reports);
+            const element = new Subscript(node, false).select(context, rows, base, index, reports);
             if (element === null) return null;
             if (other !== null) {
                 reports.report(Finding.plain(issuePATTERN02, context.bindings.syntax().span(other.of(node)), null));

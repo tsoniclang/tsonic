@@ -215,6 +215,41 @@ binding before output, with the same source result accepted. In a matching
 provider expose the action explicitly: no events on import or first
 unrelated call, one event at the authored initialization call.
 
+## G. Kernels and device values
+
+The shared cases cover type rules, captures and calls on every backend. Verify device effects with a real provider. A host with no usable device exercises discovery and the host path only.
+
+| ID | Required observation | Opposite or edge |
+| --- | --- | --- |
+| G01 | A launch snapshots its scalar, reaches a helper and retains the storage behind a handle. A separate ordinary call uses the host instance. | A loan inside a capture gives KERNEL01. A host operation reached through a helper gives KERNEL02. A library with similar spellings gains no special treatment. |
+| G02 | Select two different arrows through two forwarded arguments. Reuse code for one arrow with different data. | A runtime choice gives KERNEL03. Only the selected feature arm imposes requirements. A nonconstant test or failure message gives KERNEL06. |
+| G03 | Store a plain record, class and fixed array. Keep permission to copy independent. | Refuse booleans and unions as buffer elements while allowing them as locals. Refuse silent copying with a plain bound alone. |
+| G04 | Note a bad read, write and integer division. Check the first location at a wait and successful reuse afterwards. | A conflicting read and write on one name gives KERNEL05. Detect overlapping aliases before launch. |
+| G05 | A wait under a group condition succeeds. Include a helper and a loop. | Check KERNEL04 after a varying early exit, under a differing condition and inside a helper. Check a direct acknowledgement without executing an invalid wait. |
+| G06 | Cover 16-bit conversions, ties, subnormals, infinities and text round trips. | Distinguish direct rounding from conversion through `float32`. Check an out-of-range literal separately. |
+
+## Observations across targets
+
+- For [attributes](lld/target-access/27-attributes.md), inspect the actual symbol,
+  alignment or diagnostic at the marker. Check deprecation messages after
+  erasure, including parameters. Compare effects with the unmarked program.
+- Compile the same [indexed operations](lld/target-access/28-access.md) with
+  and without `--test`. Inspect the selected bound and the other bounds in
+  a nested access. Check the order of effects, fault handling and release.
+  Run invalid acknowledged indices only with the check restored. On a
+  device observe that a failed write leaves the destination unchanged.
+- Exercise [conditions](lld/14-descriptions.md) through direct calls, a
+  constructor, an interface and a type parameter. Refuse an unacknowledged
+  call inside the arguments or the body and loss of a condition on delivery.
+- Run installed clients for [vectors](lld/target-access/29-simd.md) and
+  [storage and addresses](lld/target-access/30-memory.md). Include a partial
+  block, a failed store, a partial fill and an allocator that records releases.
+  Check the import failure where raw addresses are unavailable.
+- Check [editor declarations](lld/21-command.md) from installed archives.
+  Preserve public overloads and check that private construction remains closed.
+  Count false errors separately from intended refusals
+  and confirm that editing an editor declaration cannot alter compilation.
+
 ## Integrated witness F03
 
 These source units form the minimal complete application. A specifier names the file of the source unit.

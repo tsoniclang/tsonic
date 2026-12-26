@@ -4,6 +4,17 @@
       "rule": "each parameter, definition and grouped annotation names its real callable slot",
       "cases": [
         {
+          "name": "two-functions-use-the-same-type-name-for-a-parameter",
+          "source": [
+            "function first(Int32: int32): int32 { return Int32 + 1; }",
+            "function second(Int32: int32): int32 { return Int32 * 2; }",
+            "export function run(n: int32): int32 { return second(first(n)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [8], "gives": 18 }]
+        },
+        {
           "name": "each-parameter-definition-grouped-annotation-1",
           "source": "function mark(main: (string), seen: boolean,) : void {}export function main(): void {}",
           "accepted": true

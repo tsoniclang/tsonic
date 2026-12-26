@@ -3,10 +3,11 @@ import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { typeParameterCount, headOf } from "../../names/bindings/inputs.js";
 import { typeSource } from "../../names/declarations/symbol.js";
-import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement, supportsCopy } from "../../types/relations/relations.js";
+import { explicitCopy, grantsTransfer, implicitCopy, CopyRequirement, supportsCopy, supportsPlain } from "../../types/relations/relations.js";
 import { issueDROP01, issueFINISH01, issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../../diagnostics/codes.js";
 import { grows, kindVoid, type Kind } from "../../types/domains/domains.js";
 import { mutablePassing, ownedPassing, type PassingMode } from "../../types/rows/type-rows.js";
+import { PlainCapability, plainStorage } from "../../names/declarations/standard.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -21,13 +22,25 @@ import type { Annotations } from "../inputs/type-syntax.js";
 export class Claim {
     readonly owner: uint32;
     readonly name: NodeId;
-    readonly requirement: CopyRequirement;
+    readonly requirement: CopyRequirement | PlainCapability;
 
-    constructor(owner: uint32, name: NodeId, requirement: CopyRequirement) {
+    constructor(owner: uint32, name: NodeId, requirement: CopyRequirement | PlainCapability) {
         this.owner = owner;
         this.name = name;
         this.requirement = requirement;
     }
+}
+
+function preventsClaim(bindings: Bindings, index: uint32, declaration: Aggregate, definition: NodeId): NodeId | null {
+    const syntax = bindings.syntax();
+    let decorator = declaration.header.decorator === null ? null : declaration.header.decorator.of(definition);
+    for (let member = index + 1; decorator === null && member < bindings.count()
+        && syntax.belongsTo(member, index); member += 1) {
+        const site = syntax.definition(member);
+        const method = syntax.production(site);
+        if (is<Routine>(method) && method.modifiers.decorator !== null) decorator = method.modifiers.decorator.of(site);
+    }
+    return decorator;
 }
 
 export function declareCapabilities(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
@@ -40,13 +53,14 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
         const declaration = syntax.production(definition);
         if (!is<Aggregate>(declaration) || declaration.header.implementations === null) continue;
         const list = declaration.header.implementations.of(definition);
-        let claim: Claim | null = null;
+        let copySite: NodeId | null = null;
+        let permission: CopyRequirement | null = null;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const claimSite = syntax.child(list, slot);
             const name = headOf(syntax, claimSite);
             const role = bindings.coreType(name);
             const requirement = role === null ? null : role.transferRequirement();
-            if (role === null || requirement === null) {
+            if (role === null || (requirement === null && !role.isPlain())) {
                 const source = bindings.sourceType(name);
                 const target = source === null ? null : syntax.production(typeSource(source).site);
                 if (role === null && (target === null || (is<Aggregate>(target) && target.role.same(contractInterface)))) continue;
@@ -63,25 +77,23 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
-            if (requirement.moveOnly()) continue;
-            let decorator = declaration.header.decorator === null ? null : declaration.header.decorator.of(definition);
-            for (let member = index + 1; decorator === null && member < bindings.count()
-                && syntax.belongsTo(member, index); member += 1) {
-                const site = syntax.definition(member);
-                const method = syntax.production(site);
-                if (is<Routine>(method) && method.modifiers.decorator !== null) decorator = method.modifiers.decorator.of(site);
-            }
+            if (requirement !== null && requirement.moveOnly()) continue;
+            const decorator = preventsClaim(bindings, index, declaration, definition);
             if (decorator !== null) {
                 if (!reports.report(Finding.plain(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
-            if (claim === null || !grantsTransfer(claim.requirement.grant, requirement)) {
-                claim = new Claim(index, name, requirement.implicit() ? implicitCopy : explicitCopy);
+            if (requirement === null) {
+                types.bounds.declarePlain(owner, null);
+                appendRow(claims, new Claim(index, name, plainStorage));
+            } else if (permission === null || !grantsTransfer(permission.grant, requirement)) {
+                permission = requirement.implicit() ? implicitCopy : explicitCopy;
+                copySite = name;
             }
         }
-        if (claim !== null) {
-            types.bounds.declareTransfer(owner, null, claim.requirement.grant);
-            appendRow(claims, move(claim));
+        if (copySite !== null && permission !== null) {
+            types.bounds.declareTransfer(owner, null, permission.grant);
+            appendRow(claims, new Claim(index, copySite, permission));
         }
     }
     return move(claims);
@@ -103,7 +115,11 @@ export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotat
             // The platform copies the list of its own class, and needs a copy of each item for it.
             const type = foreign && grows(types.kind(stored)) ? types.argument(stored, 0) : stored;
             const mode = annotations.loans.access(data.annotation.of(field));
-            if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
+            const requirement = claim.requirement;
+            const invalid = is<PlainCapability>(requirement)
+                ? !mode.value() || !supportsPlain(types, stored, reports, site)
+                : mode.mutable() || (mode.value() && !supportsCopy(types, type, requirement, reports, site));
+            if (invalid) {
                 if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;
             }
         }

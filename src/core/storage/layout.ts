@@ -2,8 +2,10 @@ import { insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface
     kindWeak, produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
+import type { DeviceClass } from "../../source/external.js";
 import type { Category } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
+import type { CallSignature } from "./signature.js";
 import type { Run } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
@@ -49,7 +51,14 @@ export class ClassForm implements ImplicitlyCopyable {
     // The id that a target gave to the type of a library, or null.
     readonly external: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null) {
+    readonly device: boolean;
+    readonly encoded: boolean;
+    readonly deviceFeature: string | null;
+
+    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null) {
+        this.deviceFeature = device === null ? null : device.feature;
+        this.device = device !== null;
+        this.encoded = device !== null && device.encoded;
         this.reference = reference;
         this.category = category;
         this.compares = compares;
@@ -108,7 +117,12 @@ export class Requirement implements ImplicitlyCopyable {
     // The id that a target gave to it, or null.
     readonly external: string | null;
 
-    constructor(external: string | null) { this.external = external; }
+    readonly signature: CallSignature;
+
+    constructor(external: string | null, signature: CallSignature) {
+        this.external = external;
+        this.signature = signature;
+    }
 }
 
 export class FieldPart implements ImplicitlyCopyable {

@@ -1,3 +1,4 @@
+import { answerKey } from "../projection/answers.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -175,9 +176,10 @@ export class AppliedRequests {
     at(position: uint32): AppliedOperand { return rowAt(this.operands, position - this.first); }
 
     add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
-        if (group.answers.has(node, owner.key)) return;
+        const key = answerKey(group.bindings, node, owner.key);
+        if (group.answers.has(node, key)) return;
         const root = group.reserveFragment(owner.key, type, owner.site);
-        group.answers.reserve(node, this.end(), root, owner.key);
+        group.answers.reserve(node, this.end(), root, key);
         appendRow(this.operands, new AppliedOperand(node, root, owner));
     }
 }
@@ -193,11 +195,11 @@ export class Texts {
     }
 
     // The request at this place, in this application, gives the next text. The requests that it needs can stand before and behind it.
-    mark(this: mut<Texts>, group: Demand, place: NodeId, key: InstanceKey | null): void {
+    mark(this: mut<Texts>, group: Demand, place: NodeId, key: InstanceKey | null, text: boolean): void {
         const answer = group.answers.at(place, key);
         if (!is<Id<ModuleConstantKey>>(answer)) throw new Error("A text has its value already");
         const position = answer.position;
-        this.numbers.insert(position, 0, rowCount(this.positions));
+        if (text) this.numbers.insert(position, 0, rowCount(this.positions));
         appendRow(this.positions, position);
     }
 

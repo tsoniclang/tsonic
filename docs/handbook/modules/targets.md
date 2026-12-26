@@ -6,13 +6,32 @@ spec: ["lld/13-modules.md", "lld/21-command.md"]
 
 ## Select a file by its suffix
 
-For a JavaScript build, `label.js.ts` can provide the implementation of `label.ts`. When both exist, the common file describes what callers may rely on. Write the common name in the import.
+For a project with several targets, `npx tsonic check mojo` or `npx tsonic build js` selects one target for that command without changing `tsonic.json`.
+
+Write `label.ts` in the import. Its public declarations describe the
+interface for every caller. Add the file for each target that needs a
+different implementation.
+
+| Target | Selected file for `label.ts` | Selected file for `page.ts` |
+| --- | --- | --- |
+| JavaScript | `label.js.ts` | `page.js.ts` |
+| Mojo | `label.mojo.ts` | `page.mojo.ts` |
+| C# | `label.csharp.ts` | `page.csharp.ts` |
+| Rust | `label.rust.ts` | `page.rust.ts` |
+
+For the first example on C# or Rust, put the implementation returning
+`"Screen"` in the corresponding file from the table. Apply the same
+suffix rule to `page.ts` and `grid.ts` in the examples below.
 
 ```ts {file="label.ts" project="printer"}
 export function label(): string { return "Paper"; }
 ```
 
-```ts {file="label.js.ts" project="printer"}
+```ts {file="label.js.ts" target="js" project="printer"}
+export function label(): string { return "Screen"; }
+```
+
+```ts {file="label.mojo.ts" target="mojo" project="printer"}
 export function label(): string { return "Screen"; }
 ```
 
@@ -26,18 +45,28 @@ The name between the two dots has to be a target of the package. A file such as 
 
 ## Keep the public contract
 
-The compiler compares the declarations the two files export. Here the JavaScript version asks for a number where the common version asks for text.
+The compiler compares the declarations the two files export. Here each target version asks for a number where the common version asks for text.
 
 ```ts {file="page.ts" project="signature"}
 export function title(name: string): string { return name; }
 ```
 
-```ts {file="page.js.ts" project="signature" refused="LINK08"}
+```ts {file="page.js.ts" target="js" project="signature" refused="LINK08"}
 export function title(page: int32): string { return `Page ${page}`; }
 ```
 
 ```errors
 page.js.ts:1
+export function title(page: int32): string { return `Page ${page}`; }
+                ^ LINK08 "title" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
+```ts {file="page.mojo.ts" target="mojo" project="signature" refused="LINK08"}
+export function title(page: int32): string { return `Page ${page}`; }
+```
+
+```errors
+page.mojo.ts:1
 export function title(page: int32): string { return `Page ${page}`; }
                 ^ LINK08 "title" The file for this target has to offer what the file for all targets says, with the same types and values.
 ```
@@ -48,7 +77,13 @@ A function must keep its [overloads](../functions/overloads.md), parameter types
 export function title(name: string): string { return name; }
 ```
 
-```ts {file="page.js.ts" project="title"}
+```ts {file="page.js.ts" target="js" project="title"}
+function prefix(): string { return "Preview. "; }
+
+export function title(text: string): string { return prefix() + text; }
+```
+
+```ts {file="page.mojo.ts" target="mojo" project="title"}
 function prefix(): string { return "Preview. "; }
 
 export function title(text: string): string { return prefix() + text; }
@@ -68,12 +103,22 @@ A public constant must have the same type and value in both files. A program may
 export const columns = 3;
 ```
 
-```ts {file="grid.js.ts" project="grid" refused="LINK08"}
+```ts {file="grid.js.ts" target="js" project="grid" refused="LINK08"}
 export const columns = 4;
 ```
 
 ```errors
 grid.js.ts:1
+export const columns = 4;
+             ^ LINK08 "columns" The file for this target has to offer what the file for all targets says, with the same types and values.
+```
+
+```ts {file="grid.mojo.ts" target="mojo" project="grid" refused="LINK08"}
+export const columns = 4;
+```
+
+```errors
+grid.mojo.ts:1
 export const columns = 4;
              ^ LINK08 "columns" The file for this target has to offer what the file for all targets says, with the same types and values.
 ```
@@ -84,7 +129,11 @@ For an exported class keep the declared name, public fields in order, public con
 
 Only a target file may depend on a helper that exists solely for that target. A common module using that helper would leave another target with no file to load.
 
-```ts {file="screen.js.ts" project="helper"}
+```ts {file="screen.js.ts" target="js" project="helper"}
+export function screen(): string { return "Preview"; }
+```
+
+```ts {file="screen.mojo.ts" target="mojo" project="helper"}
 export function screen(): string { return "Preview"; }
 ```
 
@@ -92,7 +141,12 @@ export function screen(): string { return "Preview"; }
 export function mode(): string { return "Print"; }
 ```
 
-```ts {file="display.js.ts" project="helper"}
+```ts {file="display.js.ts" target="js" project="helper"}
+import { screen } from "./screen.ts";
+export function mode(): string { return screen(); }
+```
+
+```ts {file="display.mojo.ts" target="mojo" project="helper"}
 import { screen } from "./screen.ts";
 export function mode(): string { return screen(); }
 ```

@@ -21,34 +21,56 @@ export function example(): int32 {
 
 ## Use the compiler
 
-The compiler is the npm package [`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript). It writes JavaScript modules for Node.
+Install the command in a project with a `package.json`. Use Node 26 from 26.13.1 on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon.
 
-Programs can [import installed npm packages](docs/handbook/modules/packages.md) directly. The compiler reads their types. Using a declaration that has no form in Tsonic gives `LINK10` with the reason. A small native file can wrap it. There is no guarantee about a particular package or what it does when loaded or called. The prefix `node:` always selects a Tsonic library, normally `@tsonic/node-js`.
+```sh
+npm install --save-dev tsonic
+```
+
+[Install a backend](docs/handbook/start/install.md) for each target in `tsonic.json`. npm selects the binary for your build host.
+The `tsonic` script starts that native compiler. Version 0.3.0 packages JavaScript and Mojo.
+The C# and Rust rows describe the planned packages.
+
+| Target | Key | Development dependency | Run the output |
+| --- | --- | --- | --- |
+| [JavaScript](docs/handbook/javascript/build.md) | `js` | `@tsonic/javascript` | Node |
+| [Mojo](docs/handbook/mojo/build.md) | `mojo` | `@tsonic/mojo` | Compile with Mojo |
+| [C#](docs/handbook/csharp/build.md) | `csharp` | `@tsonic/csharp` | Publish with the .NET SDK |
+| [Rust](docs/handbook/rust/build.md) | `rust` | `@tsonic/rust` | Build with Cargo |
+
+For example, create a program for Node.
 
 ```sh
 npm install --save-dev @tsonic/javascript
-npx tsonic-js new
-npx tsonic-js build
+npx tsonic new js
+npx tsonic check
+npx tsonic build
+node out/js/start.mjs
 ```
 
-The chapter [Install Tsonic and run a program](docs/handbook/start/install.md) continues from here.
+The [project settings](docs/handbook/modules/settings.md) select the targets and their order. Each backend reads [libraries for its platform](docs/handbook/modules/packages.md). For example, JavaScript programs can [import installed npm packages](docs/handbook/javascript/libraries.md). An imported declaration with no Tsonic form gives `LINK10`. A small native file can expose the part the program needs.
+
+See [GPU programming](docs/handbook/gpu/first.md) for device selection, kernels, buffers and queues.
+
+## Tasks and sequences
+
+Await a task whose work must finish. See [task ownership](docs/handbook/concurrency/tasks.md) and [platform differences](docs/handbook/reference/targets.md#tasks-and-async-sequences).
 
 ## This repository
 
-This is the frontend: it reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets and libraries are in repositories of their own.
+The frontend reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets and libraries are in repositories of their own.
 
 | Repository | Contents |
 | --- | --- |
-| [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) | the target JavaScript, with the command `tsonic-js` |
-| [`node-js`](https://github.com/tsoniclang/node-js) | a library with modules of Node, such as `node:fs` |
-| [`globals-js`](https://github.com/tsoniclang/globals-js) | a library with `console`, `Math` and `Date` |
+| [`tsonic-js`](https://github.com/tsoniclang/tsonic-js), [`tsonic-mojo`](https://github.com/tsoniclang/tsonic-mojo), [`tsonic-csharp`](https://github.com/tsoniclang/tsonic-csharp) and [`tsonic-rust`](https://github.com/tsoniclang/tsonic-rust) | target compilers |
+| [`node-js`](https://github.com/tsoniclang/node-js) and [`node-mojo`](https://github.com/tsoniclang/node-mojo) | declared Node modules, including `node:fs` |
+| [`globals-js`](https://github.com/tsoniclang/globals-js) and [`globals-mojo`](https://github.com/tsoniclang/globals-mojo) | globals, Web APIs and internationalization |
+| [`libs`](https://github.com/tsoniclang/libs) | Tsonic libraries, including typed JSON and GPU operations |
 | [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
 | [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
 
-These instructions and the handbook cover `@tsonic/javascript` 0.3.0. Version 0.3.0 supports only Node 26, starting with 26.13.1. Node 22 and 24 are no longer supported. The frontend also supplies checked programs to the Mojo backend. Mojo and .NET are not yet available as released targets.
-
-This repository has these folders:
+## Source folders
 
 | Folder | Contents |
 | --- | --- |
@@ -63,7 +85,7 @@ This repository has these folders:
 
 ## Build and test
 
-The build needs Linux x64 and Node 26.13.1. It downloads a published compiler from npm and checks its digest.
+The following bootstrap procedure uses Linux x64 and Node 26.13.1. It downloads a published compiler from npm and checks its digest.
 
 ```sh
 npm ci --ignore-scripts
@@ -72,10 +94,11 @@ npm test
 
 [Rebuilding](docs/guide/rebuild.md) explains the build without a network and the comparison of the generations.
 
-The samples of the handbook are tests too. With the JavaScript target built beside this repository:
+The handbook examples run as tests. With the targets built in sibling checkouts, put the matching libraries and `libs/json` alongside them. Run each command from this folder.
 
 ```sh
-TSONIC_JS=../tsonic-js/dist/start.mjs node scripts/handbook.mjs
+TSONIC_JS=../tsonic-js/dist/start.mjs node scripts/handbook.mjs --target=js
+TSONIC_MOJO="$(command -v mojo)" node scripts/handbook.mjs --target=mojo
 ```
 
 ## License

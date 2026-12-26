@@ -18,7 +18,7 @@ function* tickets(): Sequence<string> {
 export function labels(): string {
     let result = "";
     for (const ticket of tickets()) {
-        if (result !== "") result += " ";
+        if (result !== "") { result += " "; }
         result += ticket;
     }
     return result;
@@ -40,7 +40,9 @@ class Range {
 }
 
 export function* rows(range: Range): Sequence<int32> {
-    for (let i = 1; i <= range.size; i += 1) yield i;
+    for (let i = 1; i <= range.size; i += 1) {
+        yield i;
+    }
 }
 ```
 
@@ -58,20 +60,24 @@ class Range {
 }
 
 function* rows(range: owned<Range>): Sequence<int32> {
-    for (let i = 1; i <= range.size; i += 1) yield i;
+    for (let i = 1; i <= range.size; i += 1) {
+        yield i;
+    }
 }
 
 export function last(): int32 {
     const values = rows(new Range(3));
     let number = 0;
-    for (const row of move(values)) number = row;
+    for (const row of move(values)) {
+        number = row;
+    }
     return number;
 }
 ```
 
 ## Pass on another sequence
 
-Use `yield*` to pass on every item of another sequence with the same item type. An ordinary `yield` adds one item. The JavaScript caller here collects an exported sequence into an array.
+Use `yield*` to pass on every item of another sequence with the same item type. An ordinary `yield` adds one item. The caller here collects an exported sequence into an array.
 
 ```ts {file="route.ts" call="[...route()]" gives='["Depot", "Mill", "Lake", "Depot"]'}
 function* stops(): Sequence<string> {
@@ -132,8 +138,8 @@ class Press {
 export function find(wanted: string): string {
     const machine = new Press("B", 5);
     for (const label of move(machine).labels()) {
-        if (label === "End") break;
-        if (label === wanted) return label;
+        if (label === "End") { break; }
+        if (label === wanted) { return label; }
     }
     return "Missing";
 }

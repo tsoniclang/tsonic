@@ -43,12 +43,14 @@ class SourceEvent {
     }
 }
 
-class Evaluation {
+class RequestChain {
+    readonly operation: Operation;
     readonly site: Site;
     readonly requests: List<Site>;
     readonly depth: uint32;
 
-    constructor(site: Site, requests: owned<List<Site>>, depth: uint32) {
+    constructor(operation: Operation, site: Site, requests: owned<List<Site>>, depth: uint32) {
+        this.operation = operation;
         this.site = site;
         this.requests = move(requests);
         this.depth = depth;
@@ -60,16 +62,14 @@ class Evaluation {
     }
 }
 
-type Event = Inventory | Decode | SourceEvent | Evaluation;
+type Event = Inventory | Decode | SourceEvent | RequestChain;
 
 function eventName(event: Event): Operation {
     if (is<Inventory>(event)) return event.operation;
     if (is<Decode>(event)) return "decode";
     if (is<SourceEvent>(event)) return event.operation;
-    return evaluationName(event);
+    return event.operation;
 }
-
-function evaluationName(_event: Evaluation): Operation { return "constant"; }
 
 function shownSite(span: Span, place: Span | null, made: MadePlaces, places: Extents): Site {
     const named = place !== null && span.key().language() ? place : span;
@@ -95,14 +95,18 @@ export class Charge {
     }
 
     static evaluation(span: Span, requests: List<Span>, depth: uint32): Charge {
+        return Charge.chain("constant", span, requests, depth);
+    }
+
+    static chain(operation: Operation, span: Span, requests: List<Span>, depth: uint32): Charge {
         let sites = createList<Site>();
         for (let position: uint32 = 0; position < depth; position += 1) appendRow(sites, new Site(rowAt(requests, position), null, null));
-        return new Charge(new Evaluation(new Site(span, null, null), move(sites), depth));
+        return new Charge(new RequestChain(operation, new Site(span, null, null), move(sites), depth));
     }
 
     depth(): uint32 {
         const event: borrow<Event> = this.event;
-        return is<Evaluation>(event) ? event.depth : 0;
+        return is<RequestChain>(event) ? event.depth : 0;
     }
     operation(): Operation { return eventName(this.event); }
 
@@ -120,7 +124,7 @@ export class Charge {
         if (place !== null && rowCount(sites) === 0) appendRow(sites, shownSite(place, null, made, places));
         const last = popRow(sites);
         const depth = rowCount(sites);
-        return new Charge(new Evaluation(last, move(sites), depth));
+        return new Charge(new RequestChain(event.operation, last, move(sites), depth));
     }
 
     key(position: uint32): ModuleKey | null {

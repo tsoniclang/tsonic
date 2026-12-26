@@ -1,7 +1,6 @@
 // The files of a new package.
 import { MakeDirectoryOptions, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { NewFile, Target } from "../target";
 import { settingsName } from "../settings/package";
 
 const mainText = "export function main(): void {\n}\n";
@@ -30,48 +29,56 @@ function settingsText(target: string, library: string | null): string {
     return `{\n    ${first},\n    "targets": ["${target}"]\n}\n`;
 }
 
-// Whether a name can stand in the settings and in the files of every platform as it is.
-export function plainName(name: string): boolean {
-    for (const code of name) {
-        const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
-        const digit = code >= "0".code && code <= "9".code;
-        if (!letter && !digit && !"-_.:/@".contains(string.fromCode(code) ?? " ")) return false;
+function editor(result: mut<Created>, folder: string, target: string): void {
+    const path = "tsconfig.json";
+    if (existsSync(join(folder, path))) {
+        result.kept.add(path);
+        return;
     }
-    return !name.isEmpty;
+    write(folder, path, `{
+    "compilerOptions": {
+        "module": "esnext",
+        "target": "esnext",
+        "moduleResolution": "bundler",
+        "moduleDetection": "force",
+        "noLib": true,
+        "useUnknownInCatchVariables": false,
+        "types": ["tsonic"],
+        "paths": {
+            "node:*": ["./node_modules/@tsonic/node-${target}/types/*"],
+            "js:*": ["./node_modules/@tsonic/globals-${target}/types/*"],
+            "gpu:*": ["./node_modules/@tsonic/gpu/types/*"],
+            "@tsonic/json/*": ["./node_modules/@tsonic/json/types/*"],
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
+        },
+        "moduleSuffixes": [".${target}", ""],
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["src"]
+}
+`);
+    result.written.add(path);
 }
 
-// A new package. If its source exists, nothing is written. The files of the target stay as they are, because a package
-// manager has made one before it could install the command.
-export function newPackage<T extends Target>(folder: string, target: T, library: string | null): Created {
+// A new package. If the source exists, write nothing.
+export function newPackage(folder: string, target: string, library: string | null): Created {
     let result = new Created();
-    const files = target.created(folder, library !== null);
     const source = library === null ? "src/main.ts" : "src/index.ts";
     if (existsSync(join(folder, source))) {
         result.kept.add(source);
         return move(result);
     }
-    write(folder, settingsName, settingsText(target.name(), library));
+    write(folder, settingsName, settingsText(target, library));
     write(folder, source, library === null ? mainText : "");
     result.written.add(settingsName);
     result.written.add(source);
-    writeAll(result, folder, files);
+    editor(result, folder, target);
     return move(result);
 }
 
-// The files of a target for a package that exists. Those that are there stay as they are.
-export function newTarget<T extends Target>(folder: string, target: T, library: boolean): Created {
+export function newTarget(folder: string, target: string): Created {
     let result = new Created();
-    writeAll(result, folder, target.created(folder, library));
+    editor(result, folder, target);
     return move(result);
-}
-
-function writeAll(result: mut<Created>, folder: string, files: NewFile[]): void {
-    for (const file of files) {
-        if (existsSync(join(folder, file.path))) {
-            result.kept.add(file.path);
-            continue;
-        }
-        write(folder, file.path, file.text);
-        result.written.add(file.path);
-    }
 }

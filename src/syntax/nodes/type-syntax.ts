@@ -17,7 +17,10 @@ export class ArrayType implements ImplicitlyCopyable {
     readonly element: Child;
     readonly extents: Siblings;
 
-    constructor(element: Child, extents: Siblings) {
+    readonly construction: boolean;
+
+    constructor(element: Child, extents: Siblings, construction: boolean) {
+        this.construction = construction;
         this.element = element;
         this.extents = extents;
     }

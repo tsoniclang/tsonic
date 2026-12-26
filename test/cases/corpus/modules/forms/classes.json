@@ -24,7 +24,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "private-members",
@@ -47,7 +47,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "missing-method",
@@ -308,7 +308,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "class-with-parameter",
@@ -331,7 +331,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "interface-of-class",

@@ -5,6 +5,16 @@ able to open a file as TypeScript and recognize its syntax. The meaning comes
 from Tsonic. No stock TypeScript checker, JavaScript runtime model or code
 rewriter stands between the author and these rules.
 
+## Target support
+
+Every target enforces the [condition](lld/14-descriptions.md#4-facts) on a selected interface method,
+including calls through a bounded type parameter. A direct call to an implementation
+with no condition needs no acknowledgement. Each nested call has its own obligations.
+
+[Unfilled storage](lld/target-access/30-memory.md) has providers for JavaScript and Mojo.
+Raw pointers require Mojo. A missing provider is an import error.
+See [target support](../../docs/handbook/reference/targets.md) for the C# and Rust plans.
+
 ## One program
 
 ```ts
@@ -63,7 +73,7 @@ fixture with the named definitions in scope, not ambient globals.
    A field has no initializer in its declaration (`SYN03`). The constructor
    gives every field its value.
 4. Module scope permits imports/exports, type aliases, classes, interfaces,
-   functions, contracted external declarations and immutable constants whose
+   functions, declaration metadata directives, contracted external declarations and immutable constants whose
    initializer must evaluate at compile time. No mutable globals, executable
    statements, static blocks, dynamic imports or runtime module initialization.
    Import cycles through declarations are legal; unresolved cyclic aliases,
@@ -92,6 +102,8 @@ in that file and namespace, and nowhere else. A local type called `uint32`
 does not gain arithmetic. A local function called `unsafe` does not grant
 permission. A noncanonical decorator is not executed.
 
+For one [indexed access](lld/target-access/28-access.md), the author may acknowledge the bounds precondition with `unsafe(() => items[i])` or `unsafe(() => items[i] = value)`. Test builds keep the check.
+
 A file can pass a name of the language on, also under another name. The
 importer gets the **same** declaration. This is the only way to rename one.
 
@@ -119,17 +131,23 @@ list or claim one of its roles.
 
 | Kind | Canonical spelling and meaning |
 | --- | --- |
-| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64` |
+| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
 | Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
 | Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
+| [Attributes](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated` |
 | Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |
-| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` |
+| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
 | Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
 | Texts and patterns | `Position`, `RegExp`, `Match` |
 | Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
-| Suspension and errors | `Task`, `Sequence`, `AsyncSequence`, `Error` |
+| Suspension and errors | `Task` (also accepts `Promise`), `Sequence`, `AsyncSequence`, `Error` |
 | Libraries | `Unknown` |
 | [Code as data](lld/22-ast.md), only while the compiler runs code | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
+
+`Task` is the name used in the language, diagnostics and generated text.
+Where a type name is expected, the spelling `Promise<T>` means `Task<T>`.
+Both follow the same lookup and argument rules. Neither supplies a constructor
+or static methods. Write an `async` function and use `await` to read the result.
 
 `boolean`, `string`, `void`, `never`, `null` and `undefined`, which means the
 same as `null`, are syntax. As a value, `string` has only members, such as
@@ -147,12 +165,28 @@ introduces.
 The types `T[N]` and `T[]`, their literal and `new T[N]()` are syntax and lead to
 their role directly. They do not depend on what a name in the file means.
 
-Use modern TypeScript decorator positions only, one bare canonical value per
+Use only `@reference`, `@drop` and `@finish` in modern TypeScript decorator positions, one bare canonical value per
 annotation. Aliasing the binding does not create a second decorator. No
 order-dependent behavior, argument builders, arbitrary evaluation, class
 replacement, runtime hooks, parameter decorators or emitted metadata. Reject
 duplicates and incompatible placements. These annotations belong to the
 **input language**, not to the TypeScript implementation of the compiler.
+
+At module level, use [`attr`](lld/target-access/27-attributes.md) immediately
+before the declaration it describes. Consecutive directives share that subject.
+Only comments and whitespace can intervene. Write `attr(inline);`
+before a function. A final object names class members, record fields or function parameters,
+as in `attr(Table("users"), { name: Column("user_name") });`.
+Use the object for class members since a class body cannot contain a
+directive statement. Reject an absent or incompatible subject. A marker must apply to that
+function, class, record or named member. No target currently offers a loop marker.
+The core names `attr`, `inline`, `align`, `cname` and `deprecated` need no
+import. Write `deprecated("message")` with a text. Library markers use
+ordinary target imports. A directive never runs. Reject a request whose
+observable effect the target cannot supply. JavaScript accepts `inline`
+and `align` without output, emits deprecation documentation and rejects
+`cname`. Native targets require the requested alignment. A directive
+cannot supply a language annotation or weaken a check.
 
 ## Syntax boundary
 
@@ -385,11 +419,24 @@ const a = import("./a.ts");
 
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. A class can have
-[several constructors](GENERICS.md#several-constructors) with different inputs,
+[several constructors](OVERLOADS.md#several-constructors) with different inputs,
 and `new` chooses one, and
-[several methods with one name](GENERICS.md#several-methods-with-one-name).
+[several methods with one name](OVERLOADS.md#several-methods-with-one-name).
 `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
+In `new T[expression]()` each fixed extent is a value expression. An array
+type and the arguments between `<` and `>` keep the type grammar. Use a
+literal, a name or a qualified name there, for example `T[page.width]`.
+A [static value argument or fixed extent](GENERICS.md#static-values-and-shapes)
+requires evaluation even without `comptime`.
+
+A class can give a size a name with `static readonly size: uint32 = N * 2;`.
+Where the class application is known, `Ring.size` uses its static arguments,
+including in an `implements` clause, a field or an instance method signature.
+A static function has no current application. An outside caller supplies the
+arguments on the class, as in `new Ring<4>()`. Its method signatures then
+contain the resulting size. The name `Ring.size` alone supplies no arguments.
+
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes. With `...` it is always a list. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.
@@ -538,9 +585,14 @@ file has.
 No JS object model, prototype mutation, dynamically discovered member,
 `any`, reflective generic fallback, speculative backend typing, per-function
 GC flag, GPU kernel keyword or machine-level ABI in the source language.
-A library binding may expose a device operation under the same typed boundary
-as any other external operation. It cannot change checking rules.
+A library can expose device operations through the ordinary typed boundary.
+[Functions on a device](GPU.md) defines the additional checks for a kernel.
+A library cannot change them.
 
 Continue with [Values](VALUES.md), [Generics](GENERICS.md),
 [Ownership](OWNERSHIP.md), [Resources](RESOURCES.md) and
 [Boundaries](BOUNDARIES.md).
+
+## A task as a statement
+
+A stand-alone call such as `saveReport();` that gives an owned task runs it [in the background](lld/09-concurrency.md#background-tasks) on every target. A plain read leaves the task with its owner. `move(task);` alone releases the moved value. Use `await` to receive the outcome or handle an error. Assigning a task keeps it with that owner until transfer, await or release.

@@ -10,7 +10,9 @@ A box holds twelve bottles. An order must contain at least one bottle. Use `thro
 
 ```ts {file="boxes.ts" call="boxes(0)" throws="Order at least one bottle"}
 export function boxes(bottles: int32): int32 {
-    if (bottles < 1) throw new Error("Order at least one bottle");
+    if (bottles < 1) {
+        throw new Error("Order at least one bottle");
+    }
     return 1 + (bottles - 1) / 12;
 }
 ```
@@ -21,32 +23,39 @@ TypeScript lets you throw a string, a number or an object. Tsonic requires an `E
 
 ```ts {file="label.ts" refused="BODY02"}
 export function label(name: string): string {
-    if (name === "") throw "Missing recipient";
+    if (name === "") { throw "Missing recipient"; }
     return name;
 }
 ```
 
 ```errors
-if (name === "") throw "Missing recipient";
-                       ^ BODY02 expected Error found string The value does not have the type that this place asks for.
+if (name === "") { throw "Missing recipient"; }
+                         ^ BODY02 expected Error found string The value does not have the type that this place asks for.
 ```
 
 Wrap the message in `new Error(...)`. A valid name reaches the return statement.
 
-```ts {file="label.ts" call='label("Ada")' gives='"Ada"'}
+```ts {file="label.ts" call='label("Kim")' gives='"Kim"'}
 export function label(name: string): string {
-    if (name === "") throw new Error("Missing recipient");
+    if (name === "") {
+        throw new Error("Missing recipient");
+    }
     return name;
 }
 ```
 
 ## Show the message to the caller
 
+`error.message` gives the message itself. The `Error:` prefix in an uncaught
+error report and the platform stack trace are separate from that string.
+
 Put the operations that might fail inside `try`. If a call throws, the rest of that block is skipped. The nearest enclosing `catch` receives the error, even if the throw happens several calls away.
 
 ```ts {file="notice.ts" call='notice("")' gives='"Cannot print. Missing recipient"'}
 function label(name: string): string {
-    if (name === "") throw new Error("Missing recipient");
+    if (name === "") {
+        throw new Error("Missing recipient");
+    }
     return name;
 }
 
@@ -142,7 +151,7 @@ export function perBox(bottles: int32, boxes: int32): int32 {
 
 A handler can catch [ordinary operation failures](fallible.md). It cannot guarantee recovery if the process runs out of memory or stack space.
 
-If an error reaches the end of `main` with no handler, the program stops. For example, on Node, an uncaught `new Error("Missing recipient")` prints `Error: Missing recipient` and a stack trace on standard error. Node exits with status 1.
+If an error reaches the end of `main` with no handler, the program stops. The [target](../reference/targets.md) controls how it reports the error.
 
 ## Keep processing the other orders
 
@@ -157,7 +166,7 @@ function boxCount(bottles: int32): int32 {
 }
 
 function packingLabel(count: int32): string {
-    if (count === 1) return "1 box";
+    if (count === 1) { return "1 box"; }
     return `${count} boxes`;
 }
 
@@ -167,7 +176,7 @@ export function pack(): string {
     let number = 0;
     for (const bottles of orders) {
         number += 1;
-        if (number > 1) report += " ";
+        if (number > 1) { report += " "; }
         try {
             const count = boxCount(bottles);
             report += `${number}: ${packingLabel(count)};`;

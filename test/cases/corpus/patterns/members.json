@@ -26,7 +26,7 @@
           "source": "export function run(t: string): boolean { const r = /a/; const s = r; return r.test(t) && s.test(t); }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["a"], "gives": true}, {"call": "run", "with": ["b"], "gives": false}]
+          "calls": [{"call": "run", "with": ["a"], "gives": true, "evaluation": "CONST03"}, {"call": "run", "with": ["b"], "gives": false, "evaluation": "CONST03"}]
         },
         {
           "name": "a-constant-of-the-module",
@@ -146,7 +146,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["a"], "gives": "aa"}, {"call": "run", "with": ["b"], "gives": "none"}]
+          "calls": [{"call": "run", "with": ["a"], "gives": "aa", "evaluation": "CONST03"}, {"call": "run", "with": ["b"], "gives": "none", "evaluation": "CONST03"}]
         }
       ]
     },
@@ -158,7 +158,7 @@
           "source": "export function run(t: string): uint32 { return t.split(/,\\s*/).count + t.split(\"a\").count; }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["a, b"], "gives": 4}]
+          "calls": [{"call": "run", "with": ["a, b"], "gives": 4, "evaluation": "CONST03"}]
         },
         {
           "name": "replace-by-a-text",

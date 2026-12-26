@@ -1,0 +1,540 @@
+{
+  "rules": [
+    {
+      "rule": "Closed expressions and calls supply integer sizes and arguments before checking the enclosing body.",
+      "cases": [
+        {
+          "name": "static-named-closed-call",
+          "source": [
+            "function twoi(x: int32): int32 { return x * 2; }",
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "export function run(): uint32 { const n = twoi(4); const a: int32[n] = new int32[n](); return size<n>() + size<8>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":16}]
+        },
+        {
+          "name": "static-closed-computation",
+          "source": ["function twoi(x: int32): int32 { return x * 2; }", "export function run(): uint32 { const a = new int32[comptime(twoi(4))](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-closed-expression",
+          "source": ["function twice(x: uint32): uint32 { return x * 2; }", "export function run(): uint32 { const a = new int32[twice(4)](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-closed-fit",
+          "source": [
+            "const m = 8;",
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "export function run(): uint32 { const n = 3 + 1; const a: int32[8] = new int32[m](); return size<n>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "static-closed-choice",
+          "source": ["export function run(): uint32 { const big = false; const k = big ? 2 : 5; const a = new int32[k](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "static-closed-nonlocal",
+          "source": [
+            "type Page = { w: int32 };",
+            "const page: Page = { w: 5 };",
+            "function length(a: int32[page.w]): uint32 { let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return length(new int32[5]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "static-closed-arrow",
+          "source": ["function size<K extends comptime<uint32>>(): uint32 { return K; }", "export function run(): uint32 { const n = 4; const g = (): uint32 => size<n>(); return g(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "static-closed-chain",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function twice(x: uint32): uint32 { return x * 2; }",
+            "export function run(): uint32 { const a = twice(2); const b = twice(a); return size<b>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        }
+      ]
+    },
+    {
+      "rule": "An open calculation closes for each application before layout, indexing and calls.",
+      "cases": [
+        {
+          "name": "static-explicit-open",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width: uint32 = comptime(N * 2); const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<3>() + f<5>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":16}]
+        },
+        {
+          "name": "static-open-direct",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const a = new int32[N * 2](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<3>() + f<0>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":6}]
+        },
+        {
+          "name": "static-call-chain",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function twice(x: uint32): uint32 { return x * 2; }",
+            "function plus(n: uint32): uint32 { return n + 1; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = twice(plus(N)); const other = width + 1; return size<other>(); }",
+            "export function run(): uint32 { return f<4>() + f<2>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":18}]
+        },
+        {
+          "name": "static-nested-application",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function twice(x: uint32): uint32 { return x * 2; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = twice(N); return size<width>(); }",
+            "function outer<K extends comptime<uint32>>(): uint32 { return f<K>(); }",
+            "export function run(): uint32 { return outer<5>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":10}]
+        },
+        {
+          "name": "static-arrow",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = N + 1; const read = (): uint32 => size<width>(); return read(); }",
+            "export function run(): uint32 { return f<7>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-in-loop",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { let total: uint32 = 0; for (let i = 0; i < 2; i += 1) { const width = N * 2; total += size<width>(); } return total; }",
+            "export function run(): uint32 { return f<3>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":12}]
+        },
+        {
+          "name": "static-index",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width = N + 1; const a: uint32[width] = new uint32[width](); const i = Index.from<width>(N); if (i === null) return 99; return a[i]; }", "export function run(): uint32 { return f<2>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":0}]
+        },
+        {
+          "name": "static-guard-inside",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const a = new int32[N === 0 ? 0 : N - 1](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<0>() + f<4>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "static-open-call-array",
+          "source": [
+            "function twice(x: uint32): uint32 { return x * 2; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = twice(N); const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-open-inline-array",
+          "source": [
+            "function twice(x: uint32): uint32 { return x * 2; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const a = new int32[twice(N)](); let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-boolean-call",
+          "source": [
+            "function flag<B extends comptime<boolean>>(): uint32 { return B ? 1 : 0; }",
+            "function current(): boolean { return true; }",
+            "export function run(): uint32 { const selected = current(); return flag<selected>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
+        },
+        {
+          "name": "static-open-fit",
+          "source": ["function number<N extends comptime<int32>>(): uint32 { const width = N + 1; const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return number<6>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":7}]
+        },
+        {
+          "name": "static-open-direct-call",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = N + 1; const x = width + 2; return size<x>(); }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":7}]
+        },
+        {
+          "name": "static-open-param",
+          "source": ["function f<N extends comptime<int32>>(): uint32 { const a = new int32[N](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<4>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "static-open-effects",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width: uint32 = N === 0 ? 1 : N; const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<0>() + f<4>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "static-open-shift",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const w = N + 1; const a = new int32[w](); return uint32(1) << w; }", "export function run(): uint32 { return f<2>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-open-arrow-body",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const read = (): uint32 => { const width = N + 1; return size<width>(); }; return read(); }",
+            "export function run(): uint32 { return f<5>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":6}]
+        },
+        {
+          "name": "static-module-call",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const n = N + 1; return size<n>(); }",
+            "const result = f<2>();",
+            "export function run(): uint32 { return result; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "static-early-width",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const n = N + 1; return size<n>(); }",
+            "const width = f<3>();",
+            "export function run(): uint32 { const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "static-early-local",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const n = N + 1; return size<n>(); }",
+            "export function run(): uint32 { const width = f<3>(); const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "static-open-param-call",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<int32>>(): uint32 { return size<N>(); }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}]
+        },
+        {
+          "name": "static-open-skipped-parameter",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width = checked(N - 1); const a = new uint32[width](); return N; }", "export function run(): uint32 { return f<1>(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
+        }
+      ]
+    },
+    {
+      "rule": "An immutable record field has one identity in annotations, constructions and argument lists.",
+      "cases": [
+        {
+          "name": "static-constant-record",
+          "source": [
+            "type Page = { w: int32 };",
+            "const page: Page = { w: 6 };",
+            "export function run(): uint32 { const w = page.w; const a: int32[page.w] = new int32[w](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":6}]
+        },
+        {
+          "name": "static-local-record",
+          "source": ["type Page = { w: int32 };", "export function run(): uint32 { const page: Page = { w: 5 }; const a = new int32[page.w](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
+        },
+        {
+          "name": "static-open-record",
+          "source": [
+            "type Page = { w: uint32 };",
+            "function f<N extends comptime<uint32>>(): uint32 { const page: Page = { w: N }; const a = new int32[page.w](); let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return f<6>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":6}]
+        },
+        {
+          "name": "static-body-record-alias",
+          "source": [
+            "type Page = { w: uint32 };",
+            "function f<N extends comptime<uint32>>(): uint32 { const page: Page = { w: N }; const w = page.w; const a = new int32[w](); let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return f<3>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "static-field-argument",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "type Page = { w: int32 };",
+            "export function run(): uint32 { const page: Page = { w: 8 }; return size<page.w>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":8}]
+        },
+        {
+          "name": "static-open-record-field-argument",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "type Page = { w: uint32 };",
+            "function f<N extends comptime<uint32>>(): uint32 { const page: Page = { w: N }; return size<page.w>(); }",
+            "export function run(): uint32 { return f<3>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "static-open-record-annotation",
+          "source": [
+            "type Page = { w: uint32 };",
+            "function f<N extends comptime<uint32>>(): uint32 { const page: Page = { w: N }; const a: int32[page.w] = new int32[page.w](); let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return f<3>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
+        },
+        {
+          "name": "static-open-distinct-fields",
+          "source": [
+            "type Page = { w: uint32, h: uint32 };",
+            "function f<N extends comptime<uint32>>(): uint32 { const p: Page = { w: N, h: N }; const a: int32[p.w] = new int32[p.h](); let total: uint32 = 0; for (const x of a) total += 1; return total; }",
+            "export function run(): uint32 { return f<3>(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"BODY02","at":"new int32[p.h]()","start":143,"end":159,"expected":"Array","actual":"Array","expectedSource":"int32[local constant]","actualSource":"int32[local constant]","related":[{"at":"int32[p.w]","start":130,"end":140}]}]
+        }
+      ]
+    },
+    {
+      "rule": "A required size rejects run-time dependencies, invalid conversions, moves and faults at their source.",
+      "cases": [
+        {
+          "name": "static-guard-outside",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { if (N === 0) return 0; const a = new int32[checked(N - 1)](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return f<4>() + f<0>(); }"],
+          "library": true,
+          "refused": [{"code":"CONST04","at":"f<0>()","start":231,"end":237,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"checked(N - 1)","start":94,"end":108},{"at":"N - 1","start":102,"end":107}]}]
+        },
+        {
+          "name": "static-opaque-distinct",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const x = N + 1; const y = N + 1; const a: int32[x] = new int32[y](); return N; }", "export function run(): uint32 { return f<3>(); }"],
+          "library": true,
+          "refused": [{"code":"BODY02","at":"new int32[y]()","start":105,"end":119,"expected":"Array","actual":"Array","expectedSource":"int32[local constant]","actualSource":"int32[local constant]","related":[{"at":"int32[x]","start":94,"end":102}]}]
+        },
+        {
+          "name": "static-overflow",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = checked(N * 2); return size<width>(); }",
+            "export function run(): uint32 { return f<2147483648>(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST04","at":"f<2147483648>()","start":210,"end":225,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"width","start":159,"end":164},{"at":"const width = checked(N * 2);","start":117,"end":146},{"at":"N * 2","start":139,"end":144}]}]
+        },
+        {
+          "name": "static-negative",
+          "source": ["function size<K extends comptime<uint32>>(): uint32 { return K; }", "export function run(): uint32 { const width = -1; return size<width>(); }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"width","start":128,"end":133,"reason":"-1 does not fit uint32.","related":[]}]
+        },
+        {
+          "name": "static-negative-expression",
+          "source": ["export function run(): uint32 { const a = new int32[1 - 2](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"1 - 2","start":52,"end":57,"reason":"-1 does not fit uint32.","related":[]}]
+        },
+        {
+          "name": "static-runtime-input",
+          "source": ["function twice(x: uint32): uint32 { return x * 2; }", "export function run(x: uint32): uint32 { const n = twice(x); const k = n + 1; const a = new int32[k](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"k","start":150,"end":151,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":109,"end":110},{"at":"const k = n + 1;","start":113,"end":129},{"at":"const n = twice(x);","start":93,"end":112}]}]
+        },
+        {
+          "name": "static-direct-runtime-input",
+          "source": ["function twice(x: uint32): uint32 { return x * 2; }", "export function run(x: uint32): uint32 { const a = new int32[twice(x)](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"twice(x)","start":113,"end":121,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":119,"end":120}]}]
+        },
+        {
+          "name": "static-runtime-record",
+          "source": ["type Page = { w: int32 };", "export function run(page: Page): uint32 { const a = new int32[page.w](); let total: uint32 = 0; for (const x of a) total += 1; return total; }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"page.w","start":88,"end":94,"reason":"This input is known only when the program runs.","related":[{"at":"page","start":88,"end":92}]}]
+        },
+        {
+          "name": "static-mutable",
+          "source": ["function size<K extends comptime<uint32>>(): uint32 { return K; }", "export function run(): uint32 { let width: uint32 = 3; width = 5; return size<width>(); }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"width","start":144,"end":149,"reason":"A mutable local has no compile-time value.","related":[{"at":"let width: uint32 = 3;","start":98,"end":120}]}]
+        },
+        {
+          "name": "static-moved",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = N + 1; const gone = move(width); return size<width>(); }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"LOCAL01","at":"width","start":176,"end":181,"related":[{"at":"width","start":123,"end":128}]}]
+        },
+        {
+          "name": "static-open-index-fault",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const width = N + 1; const a = new uint32[width](); return a[3]; }", "export function run(): uint32 { return f<5>() + f<2>(); }"],
+          "library": true,
+          "refused": [{"code":"INDEX01","at":"3","start":112,"end":113,"expected":3,"actual":3,"related":[{"at":"a","start":110,"end":111},{"at":"f<2>()","start":166,"end":172}]}]
+        },
+        {
+          "name": "static-joined",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = N + 1; if (N === 3) move(width); return size<width>(); }",
+            "export function run(): uint32 { return f<4>(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"LOCAL01","at":"width","start":176,"end":181,"related":[{"at":"width","start":123,"end":128}]}]
+        },
+        {
+          "name": "static-escaping",
+          "source": ["function make<N extends comptime<uint32>>() { const width = N + 1; return new int32[width](); }", "export function run(): void { make<2>(); }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"make","start":9,"end":13,"reason":"The result type uses a size that is local to this body. Give the result a type using a parameter.","related":[{"at":"const width = N + 1;","start":46,"end":66}]}]
+        },
+        {
+          "name": "static-runtime-parameter",
+          "source": ["function size<K extends comptime<uint32>>(): uint32 { return K; }", "export function run(n: uint32): uint32 { const k = n; return comptime(size<k>()); }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"k","start":141,"end":142,"reason":"This input is known only when the program runs.","related":[{"at":"n","start":117,"end":118},{"at":"const k = n;","start":107,"end":119}]}]
+        },
+        {
+          "name": "static-open-fit-negative",
+          "source": ["function number<N extends comptime<int32>>(): uint32 { const width = N - 1; const a = new int32[width](); let total: uint32 = 0; for (const x of a) total += 1; return total; }", "export function run(): uint32 { return number<0>(); }"],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"number<0>()","start":215,"end":226,"reason":"-1 does not fit uint32.","related":[]}]
+        },
+        {
+          "name": "static-open-unsigned-negative",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<int32>>(): uint32 { return size<N>(); }",
+            "export function run(): uint32 { return f<-1>(); }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST03","at":"f<-1>()","start":175,"end":182,"reason":"-1 does not fit uint32.","related":[]}]
+        },
+        {
+          "name": "static-boolean-mismatch",
+          "source": ["function size<K extends comptime<uint32>>(): uint32 { return K; }", "export function run(): uint32 { const flag = true; return size<flag>(); }"],
+          "library": true,
+          "refused": [{"code":"KIND03","at":"flag","start":129,"end":133,"related":[]}]
+        }
+      ]
+    },
+    {
+      "rule": "Normal integer arithmetic and limits apply to size requests, including wraparound and growing instantiations.",
+      "cases": [
+        {
+          "name": "static-increasing",
+          "source": ["function grow<N extends comptime<uint32>>(): uint32 { const k = N + 1; return grow<k>(); }", "export function run(): uint32 { return grow<1>(); }"],
+          "library": true,
+          "limits": {"instances":16},
+          "limited": {"dimension":"instances","used":16,"requested":"1"}
+        },
+        {
+          "name": "static-wrapping",
+          "source": [
+            "function size<K extends comptime<uint32>>(): uint32 { return K; }",
+            "function f<N extends comptime<uint32>>(): uint32 { const width = N * 2; return size<width>(); }",
+            "export function run(): uint32 { return f<2147483648>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":0}]
+        },
+        {
+          "name": "static-maximum",
+          "source": ["function f<N extends comptime<uint32>>(): uint32 { const a = new int32[N - 1](); return N; }", "export function run(): uint32 { return f<0>(); }"],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

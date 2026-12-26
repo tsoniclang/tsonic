@@ -328,6 +328,15 @@ export class Protect implements ImplicitlyCopyable {
 export type Action = Sequence | Declaration | Store | Settling | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
     | Break | Continue | Throw | Yielding | Relaying | Protect | Unpacking | UnpackingList | Expecting | Splitting;
 
+// The selected place of a write, including the single selection of a compound write.
+export function assigned(action: Store | Settling | Update | Extend | Combine): ExpressionId {
+    if (is<Store>(action)) return action.target;
+    if (is<Settling>(action)) return action.store.target;
+    if (is<Update>(action)) return action.target;
+    if (is<Extend>(action)) return action.target;
+    return action.target;
+}
+
 // The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
 export function installed(action: Action): ExpressionId | null {
     if (is<Declaration>(action)) return action.initializer;

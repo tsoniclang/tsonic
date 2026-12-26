@@ -118,6 +118,10 @@ no error exit, and no list is left half grown.
 
 ### A release that fails
 
+The following examples of a task closing at release use immediate close as on Mojo, C# and Rust.
+[Part 9](lld/09-concurrency.md#ending-ownership-of-a-task) distinguishes the
+end of ownership from physical cancellation on JavaScript.
+
 Closing a task or a sequence can end with an error: its `finally` can
 throw, and a task of a library can end with one. So the release of a value
 can fail if the value owns a task or a sequence, a function or an interface
@@ -198,7 +202,10 @@ The text stays the same through `catch`, a new `throw`, `finally` and an
 evaluation in the compiler. An `Error` itself cannot be a constant.
 
 Process termination, host resource exhaustion and corrupted foreign state
-are not ordinary language exits. No guarantee of recovery from those events.
+are outside the ordinary language exits. Growing a built-in collection beyond the
+maximum `uint32` count exhausts storage and terminates the program on every target.
+The count never wraps or truncates. No catchable error or additional cleanup path arises.
+The library type `AllocatedList` reports an ordinary error when it detects a full list before attempting growth.
 
 1. On exit, evaluate the result/error first. It is pending, not yet received
    by the caller. Preserve its obligations. Leave each exited scope inside
@@ -386,7 +393,8 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
   no implicit collector or finalization promise.
 - Mutation through read access is restricted to contracted primitives.
   `Atomic` provides indivisible operations on supported scalar storage
-  with sequential consistency for the base API. No unsynchronized view
+  with sequential consistency for the base API. Device storage has separate
+  [atomic operations](GPU.md#two-threads-at-one-place) supplied by a library. No unsynchronized view
   of its cell. `Mutex<T>` owns its payload; it does not bestow authority
   over some independently accessible variable. Neither mechanism permits
   assignment to unrelated fields of a `const` object.
@@ -512,7 +520,7 @@ At every possible suspension, including an await that may complete immediately:
    closing run on that thread. An owned input whose hidden loans are needed
    later is kept, and the caller must not pass a loan of its own in it. Never
    silently copy a borrowed input to save it in a frame.
-3. Early termination/close unwinds the live owned state through the actual
+3. When the target performs a close, it unwinds the live owned state through the actual
    finally and release paths once. No forgotten explicit obligation, including
    before first advance. Closing is terminal, not a catchable resumption;
    no yield or await from cleanup on close. Reject a suspended state with
@@ -520,5 +528,6 @@ At every possible suspension, including an await that may complete immediately:
    scheduling and platform integration, not the type checker.
 
 This defines safety at suspension, not a mandate for the frontend to
-synthesize machines. The corresponding provider must support start,
-completion and close before a target admits these constructs.
+synthesize machines. The provider must specify start, completion and the consequences of ending
+ownership. [Part 15](lld/15-iteration-and-async.md#3-async-generators) covers
+the native iterator protocol and the limitations of close before first use.

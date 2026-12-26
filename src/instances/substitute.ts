@@ -4,7 +4,7 @@ import { wholeSlot } from "../core/bodies/fillers.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
 import { Call, EvaluationTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
-import { Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
+import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, OperationRow } from "../core/operations/operation.js";
 import { NamedElement } from "../core/operations/parts.js";
@@ -15,7 +15,7 @@ import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.j
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindVoid } from "../types/domains/domains.js";
+import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import { allOf } from "./kept.js";
@@ -28,7 +28,7 @@ import { withoutIdleRows } from "./tidy.js";
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
     if (is<SharedStep>(row)) return new SharedStep(row.name, map.type(row.type), row.fields);
-    if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type));
+    if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type), row.bound);
     if (is<EntryStep>(row)) return new EntryStep(row.entry, row.key, map.type(row.type));
     if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
     if (is<TargetStep>(row)) return new TargetStep(map.type(row.type));
@@ -84,7 +84,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
         return new Convert(op.result, conversion, map.operand(op.operand), map.fails(position, op.fails));
     }
     if (is<Bound>(op)) {
-        return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails));
+        return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails), op.acknowledged);
     }
     if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);
@@ -137,6 +137,7 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
         if (is<Write>(own) && idle(fields, result, own)) kept.drop(id);
+        if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) kept.drop(id);
         result.operations.add(new OperationRow(row.origin, own));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());

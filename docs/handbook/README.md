@@ -1,6 +1,6 @@
 # Handbook
 
-Start with a small program and work through the groups in order, or choose a chapter for the feature you need. Each example shows the complete source. The checker runs the examples with results and compares each refusal with the compiler’s message.
+Start with a small program and work through the groups in order, or choose a chapter for the feature you need. For a first application, install the command and choose a backend. The target chapters describe each toolchain, its libraries and its limits.
 
 ## Table of Contents
 
@@ -8,7 +8,7 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Overview](start/overview.md)
 - [Install Tsonic and run a program](start/install.md)
-- [Call a first library from JavaScript](start/first-library.md)
+- [TypeScript editors](start/editor.md)
 - [Read a compiler error](start/diagnostics.md)
 - [Tsonic for TypeScript programmers](start/from-typescript.md)
 - [Forms left out and what to write instead](start/restrictions.md)
@@ -69,12 +69,15 @@ Start with a small program and work through the groups in order, or choose a cha
 
 - [Fixed arrays](collections/arrays.md)
 - [Checked indexes](collections/indexes.md)
+- [One access without a bounds check](collections/unchecked.md)
 - [Arrays of arrays](collections/rows.md)
 - [Lists](collections/lists.md)
 - [Insert, remove and take elements](collections/editing.md)
 - [Make a list from other collections](collections/spread.md)
 - [Map, filter, reduce and sort](collections/algorithms.md)
 - [Slices](collections/slices.md)
+- [Vectors on the CPU](collections/simd.md)
+- [Unfilled lists and arrays](collections/unfilled.md)
 - [Split a slice](collections/split.md)
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
@@ -148,6 +151,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Reading expressions](compile-time/expressions.md)
 - [Functions from text](compile-time/code.md)
 - [Generating a function for a type](compile-time/generation.md)
+- [Attributes](compile-time/attributes.md)
 
 ### Modules and packages
 
@@ -163,7 +167,6 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Checking a condition before an unsafe call](modules/unsafe.md)
 - [Values with an unknown type](modules/unknown.md)
 - [A file for one target](modules/targets.md)
-- [Calling Tsonic from JavaScript](modules/embedding.md)
 
 ### Libraries
 
@@ -180,6 +183,55 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Checking a package](command-line/check.md)
 - [Building and running a program](command-line/build.md)
 - [Reading a compiler limit report](command-line/limits.md)
+
+### JavaScript
+
+- [Install and build](javascript/build.md)
+- [Libraries and native files](javascript/libraries.md)
+- [Export a function](javascript/first-library.md)
+- [Call from the host](javascript/embedding.md)
+- [Platform behaviour and refusals](javascript/limits.md)
+
+### Mojo
+
+- [Install and build](mojo/build.md)
+- [Libraries and native files](mojo/libraries.md)
+- [Pointers and allocators](mojo/pointers.md)
+- [Export a function](mojo/first-library.md)
+- [Call from the host](mojo/embedding.md)
+- [Platform behaviour and refusals](mojo/limits.md)
+
+### C#
+
+- [Install and build](csharp/build.md)
+- [Libraries and native files](csharp/libraries.md)
+- [Write native files](csharp/native-files.md)
+- [Raw pointers and allocation](csharp/pointers.md)
+- [Export a function](csharp/first-library.md)
+- [Call from the host](csharp/embedding.md)
+- [Platform behaviour and refusals](csharp/limits.md)
+
+### Rust
+
+- [Install and build](rust/build.md)
+- [Libraries and native files](rust/libraries.md)
+- [Write native files](rust/native-files.md)
+- [Raw pointers and allocation](rust/pointers.md)
+- [Export a function](rust/first-library.md)
+- [Call from the host](rust/embedding.md)
+- [Platform behaviour and refusals](rust/limits.md)
+
+### GPU programming
+
+- [Run a first kernel](gpu/first.md)
+- [Functions and captures](gpu/kernels.md)
+- [Buffers and memory access](gpu/buffers.md)
+- [Grids, groups and waves](gpu/groups.md)
+- [Plain values, vectors and numbers](gpu/values.md)
+- [Features and errors](gpu/errors.md)
+- [Queues and several devices](gpu/queues.md)
+- [Parallel algorithms](gpu/algorithms.md)
+- [A layer of a language model](gpu/layer.md)
 
 ### Worked projects
 

@@ -60,6 +60,74 @@
           "calls": [{"call": "run", "with": [], "gives": 9}]
         }
       ]
+    },
+    {
+      "rule": "A constant keeps the type and value of its member when the program reads it at run time.",
+      "cases": [
+        {
+          "name": "borrow-a-constant-in-two-closed-calls",
+          "source": [
+            "function make(): int32[3] { return new int32[3](); }",
+            "function list(): int32[] { return [3, 8]; }",
+            "function read(a: int32[3], b: int32[], x: int32): int32 { return a[0] + b[0] + x; }",
+            "function use<T>(x: T, n: int32): int32 { return read(comptime(make()), comptime(list()), n); }",
+            "export function run(): int32 { return use<int32>(7, 2) + use<boolean>(true, 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "lend-the-same-evaluated-pattern-twice",
+          "source": [
+            "function make(): RegExp { return /z/; }",
+            "function count(p: RegExp, s: string): int32 { return p.test(s) ? 1 : 0; }",
+            "export function run(t: string): int32 { return count(comptime(make()), t) + count(comptime(make()), t); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["xyz"], "gives": 2, "evaluation": "CONST03" },
+            { "call": "run", "with": ["abc"], "gives": 0, "evaluation": "CONST03" }
+          ]
+        },
+        {
+          "name": "lend-the-same-evaluated-array-twice",
+          "source": [
+            "function blank(): int32[4] { return new int32[4](); }",
+            "function read(a: int32[4]): int32 { return a[2]; }",
+            "export function run(): int32 { return read(comptime(blank())) + read(comptime(blank())); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "read-a-zero-filled-array-in-a-union",
+          "source": [
+            "const array: int32[5] | null = new int32[5]();",
+            "function read(x: int32[5] | null): int32 { return x === null ? 1 : x[3]; }",
+            "export function run(): int32 { return read(array); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "read-a-pattern-in-a-union",
+          "source": [
+            "const pattern: RegExp | null = /a/;",
+            "function read(p: RegExp | null, t: string): int32 { return p === null ? 0 : p.test(t) ? 8 : 1; }",
+            "export function run(t: string): int32 { return read(pattern, t); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["a"], "gives": 8, "evaluation": "CONST03" },
+            { "call": "run", "with": ["b"], "gives": 1, "evaluation": "CONST03" }
+          ]
+        }
+      ]
     }
   ]
 }

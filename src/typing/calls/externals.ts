@@ -7,12 +7,12 @@ import { type DeclarationId, libraryName, spelling } from "../../names/declarati
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Family } from "../../names/declarations/symbol.js";
-import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
 import { AllowedText, AllowedTruth, type AllowedValue, type Condition, Residual } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
-import { Arrow, Call, Construct } from "../../syntax/nodes/expression.js";
+import { Arrow, Call, Construct, Index } from "../../syntax/nodes/expression.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -31,23 +31,23 @@ import type { DirectCall, ExpressionId, TypedExpression } from "../rows/expressi
 import { leftOut } from "../inference/overloads.js";
 import type { Selected } from "../rows/targets.js";
 
-// The call or the construction in `unsafe(() => call)`.
-function written(bindings: Bindings, whole: Invocation): NodeId | null {
+// Unpack the direct body only. The caller checks the operation in its ordinary context.
+export function written(bindings: Bindings, whole: Invocation): NodeId | null {
     const syntax = bindings.syntax();
     if (whole.supplied !== null || whole.count() !== 1) return null;
     const arrow = ungroup(syntax, whole.argument(bindings, 0));
     const data = syntax.production(arrow);
-    if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null) return null;
-    const body = ungroup(syntax, data.body.of(arrow));
-    return is<Call | Construct>(syntax.production(body)) ? body : null;
+    if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null || data.suspension !== null) return null;
+    return ungroup(syntax, data.body.of(arrow));
 }
 
 // The call that is acknowledged. It gives its result to the whole `unsafe(…)`, and there is no function.
-export function acknowledged(context: Context, whole: Invocation, reports: mut<Reports>): Invocation | null {
+export function acknowledged(context: Context, whole: Invocation, reports: mut<Reports>): Invocation | NodeId | null {
     const syntax = context.bindings.syntax();
     const site = syntax.span(whole.node);
     const call = written(context.bindings, whole);
     const data = call === null ? null : syntax.production(call);
+    if (call !== null && is<Index>(data)) return call;
     if (call === null || !is<Call | Construct>(data)) {
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;
@@ -107,6 +107,16 @@ function unacknowledged(context: Context, declaration: DeclarationId, rules: Ext
     return Finding.hinted(issueUNSAFE01, site, syntax.span(bindings.nameNode(declaration)), reason);
 }
 
+function bodyCondition(bindings: Bindings, declaration: DeclarationId, site: Span): Finding | null {
+    const syntax = bindings.syntax();
+    const condition = syntax.items.obligation(bindings.definition(declaration).position);
+    if (condition === null) return null;
+    let words = createText();
+    appendText(words, "This has to hold: ");
+    appendText(words, condition);
+    return Finding.hinted(issueUNSAFE01, site, syntax.span(bindings.nameNode(declaration)), finishText(words));
+}
+
 // Why the name of a function cannot be a value: a function type has no place for a condition or a list of values.
 export function refusedValue(context: Context, target: Selected, site: Span): Finding | null {
     const bindings: borrow<Bindings> = context.bindings;
@@ -116,7 +126,7 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
         return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
     }
     const slot = target.header.external;
-    if (slot === null) return null;
+    if (slot === null) return bodyCondition(bindings, target.declaration, site);
     const rules = context.headers.rules(slot);
     const name = bindings.nameNode(target.declaration);
     const reason = rules.effects.unsupported;
@@ -195,8 +205,11 @@ export class ExternalUse implements ImplicitlyCopyable {
         const unsafe = this.invocation.acknowledged();
         const slot = this.target.header.external;
         if (slot === null) {
-            if (!unsafe) return true;
-            reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
+            const finding = bodyCondition(context.bindings, this.target.declaration, site);
+            if (finding === null && !unsafe) return true;
+            if (finding !== null && unsafe) return true;
+            if (finding !== null) reports.report(move(finding));
+            else reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
             return false;
         }
         const rules = context.headers.rules(slot);
@@ -207,7 +220,10 @@ export class ExternalUse implements ImplicitlyCopyable {
             reports.report(Finding.unavailable(issueLINK10, site, name, reason));
             return false;
         }
-        if (rules.unsafe !== unsafe) {
+        const device = rules.effects.device;
+        const role = device === null ? null : device.role;
+        const barrier = role !== null && role === "barrier";
+        if (rules.unsafe !== unsafe && !(unsafe && barrier)) {
             reports.report(unsafe ? Finding.plain(issueUNSAFE02, site, syntax.span(node))
                 : unacknowledged(context, this.target.declaration, rules, site));
             return false;

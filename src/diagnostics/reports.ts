@@ -1,3 +1,4 @@
+import { requestWidth } from "../platform/input.js";
 // Reports collects findings, charges limits and publishes ordered diagnostics.
 // A finding holds the source detail. A diagnostic adds line positions and related locations.
 // Problems keeps the first refusal while the project inputs are being admitted.
@@ -223,20 +224,25 @@ export class Reports {
         return move(issue).shown(this.place, made, places);
     }
 
-    admitInstance(this: mut<Reports>, span: Span): boolean {
-        if (this.stopped()) return false;
-        this.refusal = this.searching ? this.searched.admitAt(1, chargeSpecialization, span)
-            : this.instances.admitAt(1, chargeSpecialization, span);
-        return this.refusal === null;
+    takeInstance(this: mut<Reports>): boolean {
+        return !this.stopped() && (this.searching ? this.searched.take(1) : this.instances.take(1));
     }
 
-    beginSearch(this: mut<Reports>): void {
+    instanceLimit(this: mut<Reports>, site: Span, requests: List<Span>): void {
+        if (this.stopped()) return;
+        const usage = this.searching ? this.searched.usage() : this.instances.usage();
+        const charge = Charge.chain(chargeSpecialization.name, site, requests, rowCount(requests));
+        this.refusal = LimitIssue.budget(move(usage), requestWidth(1), move(charge));
+    }
+
+    beginSearch(this: mut<Reports>, prior: uint32): void {
         if (this.searching) throw new Error("Nested search");
         this.searched.clear();
+        if (!this.searched.take(prior)) throw new Error("Invalid resumed search");
         this.searching = true;
     }
 
-    endSearch(this: mut<Reports>): void { this.searching = false; }
+    endSearch(this: mut<Reports>): uint32 { this.searching = false; return this.searched.used(); }
 
     // Pays for rows of the caller, which have no place in a source.
     refusedRows(this: mut<Reports>, count: uint32): LimitIssue | null { return this.work.admit(count, Charge.inventory()); }

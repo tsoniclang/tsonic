@@ -6,7 +6,12 @@ spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and
 
 ## Import a global name
 
-The [globals package](../modules/packages.md) supplies common JavaScript operations. After installing `@tsonic/globals-js@0.1.0`, import a name from `js:globals`. Each operation keeps its JavaScript meaning unless the library documents a difference. For example, `Math.round` takes a tie towards positive infinity. Rounding −2.5 gives −2.
+The [globals package](../modules/packages.md#match-the-import-to-the-package)
+supplies common JavaScript operations on every target. Install the
+package for your backend, add its SDK or Cargo dependency where required
+and import the names you need from `js:globals`.
+
+In this library, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. A direct call to Mojo’s own `round(2.5)` gives 2. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target.
 
 ```ts {file="round.ts" prints="3\n-2\n"}
 import { Math, console } from "js:globals";
@@ -52,7 +57,7 @@ export function main(): void {
 }
 ```
 
-The last two calls show deliberate differences from JavaScript. A nonexistent day stays invalid. A time without a zone cannot silently take the computer's time zone. Years from 0 through 99 keep their written value.
+A nonexistent day stays invalid. A time without a zone cannot silently take the computer's time zone. Years from 0 through 99 keep their written value.
 
 ## Build a link
 
@@ -70,14 +75,23 @@ export function search(): string {
 
 ## Run a timer
 
-`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. A pending timer normally keeps this program alive after `main` returns.
+`setTimeout` takes a function and a delay in milliseconds. The delay sets when the callback becomes eligible. Other work can make the actual call later. The [target](../reference/targets.md#tasks-and-async-sequences) decides whether a timer keeps the program running. Here `main` waits until the callback signals that it finished.
 
 ```ts {file="wait.ts" prints="Started\nDone\n"}
 import { setTimeout, console } from "js:globals";
+import { schedulerWait } from "node:timers/promises";
 
-export function main(): void {
-    setTimeout((): void => { console.log("Done"); }, 1);
+export async function main(): Task<void> {
+    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const signal = copy(done);
+    setTimeout(move((): void => {
+        console.log("Done");
+        signal.value.store(true);
+    }), 1);
     console.log("Started");
+    while (!done.value.load()) {
+        await schedulerWait(1);
+    }
 }
 ```
 
@@ -120,8 +134,8 @@ async function waitForReport(): Task<boolean> {
     let reports = new Reports();
     for (let attempt = 1; attempt <= 3; attempt += 1) {
         console.log(`Attempt ${attempt}`);
-        if (reports.ready()) return true;
-        if (attempt < 3) await schedulerWait(1);
+        if (reports.ready()) { return true; }
+        if (attempt < 3) { await schedulerWait(1); }
     }
     return false;
 }

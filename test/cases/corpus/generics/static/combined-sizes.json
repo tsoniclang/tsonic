@@ -1,0 +1,304 @@
+{
+  "rules": [
+    {
+      "rule": "Class and method sizes keep their owner through open receivers, record fields and integer fitting.",
+      "cases": [
+        {
+          "name": "method-beside-class-calculation",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    width<K extends comptime<uint32>>(): uint32 {",
+            "        const total = K + N;",
+            "        const tmp: int32[total] = new int32[total]();",
+            "        const row = new int32[Ring.size]();",
+            "        return tmp.slice(0).count * 10 + row.slice(0).count;",
+            "    }",
+            "}",
+            "export function run(): uint32 { return new Ring<3>().width<0>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 36}]
+        },
+        {
+          "name": "two-open-receivers",
+          "source": [
+            "class Ring<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = N * 2;",
+            "    make(): int32[Ring.size] { return new int32[Ring.size](); }",
+            "}",
+            "function both<X extends comptime<uint32>, Y extends comptime<uint32>>(): uint32 {",
+            "    const one = new Ring<X>().make();",
+            "    const two = new Ring<Y>().make();",
+            "    return one.slice(0).count * 10 + two.slice(0).count;",
+            "}",
+            "export function run(): uint32 { return both<3,4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 68}]
+        },
+        {
+          "name": "record-projection-used-twice",
+          "source": [
+            "function dim<T extends comptime<uint32>>(): uint32 { return T; }",
+            "class M<N extends comptime<uint32>> {",
+            "    static readonly s = { h: { width: N * 2 } };",
+            "    make(): int32[M.s.h.width] { return new int32[M.s.h.width](); }",
+            "    width(): uint32 { return dim<M.s.h.width>(); }",
+            "}",
+            "export function run(): uint32 { const f = new M<3>(); return f.make().slice(0).count * 10 + f.width(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 66}]
+        },
+        {
+          "name": "signed-owner-narrowed",
+          "source": [
+            "function read<N extends comptime<uint8>>(): uint32 { return uint32(N); }",
+            "class Box<N extends comptime<int32>> {",
+            "    static readonly size: int32 = N + 1;",
+            "    get(): uint32 { return read<Box.size>(); }",
+            "}",
+            "export function run(): uint32 { return new Box<6>().get(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "out-of-range-owner-narrowed",
+          "source": [
+            "function read<N extends comptime<uint8>>(): uint32 { return uint32(N); }",
+            "class Box<N extends comptime<int32>> {",
+            "    static readonly size: int32 = N + 1;",
+            "    get(): uint32 { return read<Box.size>(); }",
+            "}",
+            "export function run(): uint32 { return new Box<255>().get(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "at": "Box.size", "start": 185, "end": 193, "related": [{"at": "new Box<255>().get()", "start": 241, "end": 261}], "reason": "256 does not fit uint8."}]
+        }
+      ]
+    },
+    {
+      "rule": "A class evaluates the constants it needs and checks access before requiring an application.",
+      "cases": [
+        {
+          "name": "unused-fault-and-needed-alias",
+          "source": [
+            "class M<N extends comptime<uint32>> {",
+            "    static readonly bad = checked(N - 1);",
+            "    static readonly good = N + 3;",
+            "    static readonly total = M.good * 2;",
+            "    row(): int32[M.total] { return new int32[M.total](); }",
+            "}",
+            "export function run(): uint32 { return new M<0>().row().slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6}]
+        },
+        {
+          "name": "needed-fault-through-alias",
+          "source": [
+            "class M<N extends comptime<uint32>> {",
+            "    static readonly bad = checked(N - 1);",
+            "    static readonly total = M.bad * 2;",
+            "    row(): int32[M.total] { return new int32[M.total](); }",
+            "}",
+            "export function run(): uint32 { return new M<0>().row().slice(0).count; }"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST04", "at": "new M<0>().row()", "start": 219, "end": 235, "related": [{"at": "static readonly bad = checked(N - 1);", "start": 42, "end": 79}, {"at": "N - 1", "start": 72, "end": 77}], "actual": "Overflow", "reason": "The result does not fit the type"}]
+        },
+        {
+          "name": "private-before-unbound",
+          "source": [
+            "class M<N extends comptime<uint32>> {",
+            "    private static readonly size: uint32 = N + 1;",
+            "}",
+            "export function run(): uint32 { return M.size; }"
+          ],
+          "library": true,
+          "refused": [{"code": "FIELD02", "at": "size", "start": 131, "end": 135, "related": [{"at": "size", "start": 66, "end": 70}]}]
+        },
+        {
+          "name": "independent-from-static-method",
+          "source": [
+            "class M<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = 7;",
+            "    static readonly total: uint32 = M.size + N;",
+            "    static get(): uint32 { return M.size; }",
+            "}",
+            "export function run(): uint32 { return M.get(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "dependent-from-static-method",
+          "source": [
+            "class M<N extends comptime<uint32>> {",
+            "    static readonly size: uint32 = 7;",
+            "    static readonly total: uint32 = M.size + N;",
+            "    static get(): uint32 { return M.total; }",
+            "}",
+            "export function run(): uint32 { return M.get(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "CONST03", "at": "M.total", "start": 158, "end": 165, "related": [{"at": "total", "start": 96, "end": 101}], "reason": "This constant needs the static arguments of its class."}]
+        }
+      ]
+    },
+    {
+      "rule": "A local size keeps its identity through a closure or a copy and stops being available on move.",
+      "cases": [
+        {
+          "name": "opaque-identity-through-arrow",
+          "source": [
+            "function width<N extends comptime<uint32>>(): uint32 {",
+            "    const x = N + 2;",
+            "    const f = (a: int32[x]): uint32 => a.slice(0).count;",
+            "    const row = new int32[x]();",
+            "    return f(row);",
+            "}",
+            "export function run(): uint32 { return width<10>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 12}]
+        },
+        {
+          "name": "constant-copy-before-move",
+          "source": [
+            "function width<N extends comptime<uint32>>(): uint32 {",
+            "    const root = N + 1;",
+            "    const saved = root;",
+            "    const old = move(root);",
+            "    return new int32[saved]().slice(0).count;",
+            "}",
+            "export function run(): uint32 { return width<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 5}]
+        },
+        {
+          "name": "static-argument-after-move",
+          "source": [
+            "function size<N extends comptime<uint32>>(): uint32 { return N; }",
+            "function width<N extends comptime<uint32>>(): uint32 {",
+            "    const root = N + 1;",
+            "    const old = move(root);",
+            "    return size<root>();",
+            "}",
+            "export function run(): uint32 { return width<4>(); }"
+          ],
+          "library": true,
+          "refused": [{"code": "LOCAL01", "at": "root", "start": 189, "end": 193, "related": [{"at": "root", "start": 131, "end": 135}]}]
+        }
+      ]
+    },
+    {
+      "rule": "An interface request and a selected branch use the size of the closed application.",
+      "cases": [
+        {
+          "name": "interface-through-field",
+          "source": [
+            "interface Width<W extends comptime<uint32>> { make(): int32[W]; }",
+            "class M<N extends comptime<uint32>> implements Width<M.s.h> {",
+            "    static readonly s = { h: N * 2 };",
+            "    make(): int32[M.s.h] { return new int32[M.s.h](); }",
+            "}",
+            "export function run(): uint32 { const w: Width<8> = new M<4>(); return w.make().slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 8}]
+        },
+        {
+          "name": "extent-and-short-circuit",
+          "source": [
+            "function checkedSize(x: uint32): uint32 {",
+            "    if (x === 0) throw new Error(\"zero\");",
+            "    return x * 2;",
+            "}",
+            "function width<N extends comptime<uint32>>(): uint32 {",
+            "    const row = new int32[N === 0 ? 4 : checkedSize(N)]();",
+            "    return row.slice(0).count;",
+            "}",
+            "export function run(): uint32 { return width<0>() * 10 + width<3>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 46}]
+        }
+      ]
+    },
+    {
+      "rule": "A named integer selects the overload for its own domain at local and module scope.",
+      "cases": [
+        {
+          "name": "exact-local-name-int32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const n: int32 = 2;",
+            "    return show<n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "exact-module-name-int32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "const n: int32 = 2;",
+            "export function run(): int32 {",
+            "    return show<n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 1}]
+        },
+        {
+          "name": "exact-local-name-uint32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "export function run(): int32 {",
+            "    const n: uint32 = 2;",
+            "    return show<n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "exact-module-name-uint32",
+          "source": [
+            "function show<N extends comptime<int32>>(): int32 { return 1; }",
+            "function show<N extends comptime<uint32>>(): int32 { return 2; }",
+            "const n: uint32 = 2;",
+            "export function run(): int32 {",
+            "    return show<n>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        }
+      ]
+    }
+  ]
+}

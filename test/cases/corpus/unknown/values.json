@@ -14,10 +14,10 @@
           "library": true,
           "accepted": ["text", "truth", "number", "absent"],
           "calls": [
-            { "call": "text", "gives": "a" },
-            { "call": "truth", "gives": null },
-            { "call": "number", "gives": null },
-            { "call": "absent", "gives": false }
+            { "call": "text", "gives": "a", "evaluation": "CONST03" },
+            { "call": "truth", "gives": null, "evaluation": "CONST03" },
+            { "call": "number", "gives": null, "evaluation": "CONST03" },
+            { "call": "absent", "gives": false, "evaluation": "CONST03" }
           ]
         },
         {
@@ -31,10 +31,10 @@
           "library": true,
           "accepted": ["text", "truth", "number", "absent"],
           "calls": [
-            { "call": "text", "gives": null },
-            { "call": "truth", "gives": false },
-            { "call": "number", "gives": null },
-            { "call": "absent", "gives": false }
+            { "call": "text", "gives": null, "evaluation": "CONST03" },
+            { "call": "truth", "gives": false, "evaluation": "CONST03" },
+            { "call": "number", "gives": null, "evaluation": "CONST03" },
+            { "call": "absent", "gives": false, "evaluation": "CONST03" }
           ]
         },
         {
@@ -48,10 +48,10 @@
           "library": true,
           "accepted": ["text", "truth", "number", "absent"],
           "calls": [
-            { "call": "text", "gives": null },
-            { "call": "truth", "gives": null },
-            { "call": "number", "gives": 0 },
-            { "call": "absent", "gives": false }
+            { "call": "text", "gives": null, "evaluation": "CONST03" },
+            { "call": "truth", "gives": null, "evaluation": "CONST03" },
+            { "call": "number", "gives": 0, "evaluation": "CONST03" },
+            { "call": "absent", "gives": false, "evaluation": "CONST03" }
           ]
         },
         {
@@ -65,10 +65,10 @@
           "library": true,
           "accepted": ["text", "truth", "number", "absent"],
           "calls": [
-            { "call": "text", "gives": null },
-            { "call": "truth", "gives": null },
-            { "call": "number", "gives": null },
-            { "call": "absent", "gives": true }
+            { "call": "text", "gives": null, "evaluation": "CONST03" },
+            { "call": "truth", "gives": null, "evaluation": "CONST03" },
+            { "call": "number", "gives": null, "evaluation": "CONST03" },
+            { "call": "absent", "gives": true, "evaluation": "CONST03" }
           ]
         },
         {
@@ -81,9 +81,9 @@
           "library": true,
           "accepted": ["text", "number", "truth"],
           "calls": [
-            { "call": "text", "with": ["a"], "gives": "a!" },
-            { "call": "number", "with": [1], "gives": 2 },
-            { "call": "truth", "with": [2], "gives": true }
+            { "call": "text", "with": ["a"], "gives": "a!", "evaluation": "CONST03" },
+            { "call": "number", "with": [1], "gives": 2, "evaluation": "CONST03" },
+            { "call": "truth", "with": [2], "gives": true, "evaluation": "CONST03" }
           ]
         }
       ]
@@ -102,22 +102,22 @@
           "library": true,
           "accepted": ["byte", "whole", "single", "same"],
           "calls": [
-            { "call": "byte", "with": [255], "gives": 255 },
-            { "call": "byte", "with": [256], "gives": null },
-            { "call": "byte", "with": [-1], "gives": null },
-            { "call": "whole", "with": [3], "gives": 3 },
-            { "call": "whole", "with": [3.5], "gives": null },
-            { "call": "whole", "with": [2147483648], "gives": null },
-            { "call": "whole", "with": [{ "float": "-0" }], "gives": null },
-            { "call": "whole", "with": [{ "float": "NaN" }], "gives": null },
-            { "call": "whole", "with": [{ "float": "Infinity" }], "gives": null },
-            { "call": "single", "with": [0.5], "gives": 0.5 },
-            { "call": "single", "with": [0.1], "gives": null },
-            { "call": "single", "with": [1e+300], "gives": null },
-            { "call": "single", "with": [{ "float": "-0" }], "gives": { "float": "-0" } },
-            { "call": "single", "with": [{ "float": "NaN" }], "gives": { "float": "NaN" } },
-            { "call": "single", "with": [{ "float": "-Infinity" }], "gives": { "float": "-Infinity" } },
-            { "call": "same", "with": [0.1], "gives": 0.1 }
+            { "call": "byte", "with": [255], "gives": 255, "evaluation": "CONST03" },
+            { "call": "byte", "with": [256], "gives": null, "evaluation": "CONST03" },
+            { "call": "byte", "with": [-1], "gives": null, "evaluation": "CONST03" },
+            { "call": "whole", "with": [3], "gives": 3, "evaluation": "CONST03" },
+            { "call": "whole", "with": [3.5], "gives": null, "evaluation": "CONST03" },
+            { "call": "whole", "with": [2147483648], "gives": null, "evaluation": "CONST03" },
+            { "call": "whole", "with": [{ "float": "-0" }], "gives": null, "evaluation": "CONST03" },
+            { "call": "whole", "with": [{ "float": "NaN" }], "gives": null, "evaluation": "CONST03" },
+            { "call": "whole", "with": [{ "float": "Infinity" }], "gives": null, "evaluation": "CONST03" },
+            { "call": "single", "with": [0.5], "gives": 0.5, "evaluation": "CONST03" },
+            { "call": "single", "with": [0.1], "gives": null, "evaluation": "CONST03" },
+            { "call": "single", "with": [1e+300], "gives": null, "evaluation": "CONST03" },
+            { "call": "single", "with": [{ "float": "-0" }], "gives": { "float": "-0" }, "evaluation": "CONST03" },
+            { "call": "single", "with": [{ "float": "NaN" }], "gives": { "float": "NaN" }, "evaluation": "CONST03" },
+            { "call": "single", "with": [{ "float": "-Infinity" }], "gives": { "float": "-Infinity" }, "evaluation": "CONST03" },
+            { "call": "same", "with": [0.1], "gives": 0.1, "evaluation": "CONST03" }
           ]
         },
         {
@@ -131,12 +131,12 @@
           "library": true,
           "accepted": ["wide", "same", "unsigned", "small"],
           "calls": [
-            { "call": "wide", "with": [{ "integer": "9007199254740992" }], "gives": 9007199254740992 },
-            { "call": "wide", "with": [{ "integer": "9007199254740993" }], "gives": null },
-            { "call": "same", "with": [{ "integer": "9007199254740993" }], "gives": { "integer": "9007199254740993" } },
-            { "call": "unsigned", "with": [{ "integer": "-1" }], "gives": null },
-            { "call": "small", "with": [{ "integer": "127" }], "gives": 127 },
-            { "call": "small", "with": [{ "integer": "128" }], "gives": null }
+            { "call": "wide", "with": [{ "integer": "9007199254740992" }], "gives": 9007199254740992, "evaluation": "CONST03" },
+            { "call": "wide", "with": [{ "integer": "9007199254740993" }], "gives": null, "evaluation": "CONST03" },
+            { "call": "same", "with": [{ "integer": "9007199254740993" }], "gives": { "integer": "9007199254740993" }, "evaluation": "CONST03" },
+            { "call": "unsigned", "with": [{ "integer": "-1" }], "gives": null, "evaluation": "CONST03" },
+            { "call": "small", "with": [{ "integer": "127" }], "gives": 127, "evaluation": "CONST03" },
+            { "call": "small", "with": [{ "integer": "128" }], "gives": null, "evaluation": "CONST03" }
           ]
         }
       ]
@@ -154,8 +154,8 @@
           "accepted": ["kind"],
           "calls": [
             { "call": "kind", "with": [0], "gives": "nothing" },
-            { "call": "kind", "with": [1], "gives": "absent" },
-            { "call": "kind", "with": [2], "gives": "a" }
+            { "call": "kind", "with": [1], "gives": "absent", "evaluation": "CONST03" },
+            { "call": "kind", "with": [2], "gives": "a", "evaluation": "CONST03" }
           ]
         },
         {
@@ -166,7 +166,7 @@
           ],
           "library": true,
           "accepted": ["kind"],
-          "calls": [{ "call": "kind", "with": [true], "gives": "unknown" }, { "call": "kind", "with": [false], "gives": "text" }]
+          "calls": [{ "call": "kind", "with": [true], "gives": "unknown", "evaluation": "CONST03" }, { "call": "kind", "with": [false], "gives": "text" }]
         }
       ]
     },
@@ -189,14 +189,14 @@
           ],
           "library": true,
           "accepted": ["all"],
-          "calls": [{ "call": "all", "gives": "aa2" }]
+          "calls": [{ "call": "all", "gives": "aa2", "evaluation": "CONST03" }]
         },
         {
           "name": "replaced",
           "source": "export function last(): int32 | null { let v = Unknown.from(\"a\"); v = Unknown.from(7); return v.asNumber<int32>(); }",
           "library": true,
           "accepted": ["last"],
-          "calls": [{ "call": "last", "gives": 7 }]
+          "calls": [{ "call": "last", "gives": 7, "evaluation": "CONST03" }]
         },
         {
           "name": "in-a-shared",

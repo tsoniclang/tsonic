@@ -122,6 +122,20 @@ export function checkFunctions(file: string, source: string): void {
     visit(tree);
 }
 
+// A declaration, its rules and its implementations form one unit in their folder.
+export function directUnits(files: readonly string[]): Map<string, Set<string>> {
+    const units = new Map<string, Set<string>>();
+    for (const file of files) {
+        const folder = posix.dirname(file);
+        const name = posix.basename(file).replace(/(?:\.(?:test|rules|tsonic|d))?\.[^.]+$/, "");
+        const entries = units.get(folder) ?? new Set<string>();
+        entries.add(name);
+        units.set(folder, entries);
+        assert.ok(entries.size <= 20, folder + " has " + entries.size + " units, limit 20");
+    }
+    return units;
+}
+
 // Read actual imports, including types, without interpreting the programs in test strings.
 export function relativeImports(file: string, text: string): string[] {
     const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest), found: string[] = [];
@@ -152,12 +166,28 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
     }
 }
 
+// Target decisions walk the reached operations of Verified. A dense structural walk names its full extent.
+function checkWalk(file: string, node: ts.PropertyAccessExpression): void {
+    const use = node.parent;
+    if (ts.isCallExpression(use) && use.expression === node) return;
+    assert.notEqual(node.name.text, "reached", file + " must ask Verified.reached about an operation");
+    if (node.name.text !== "operations") return;
+    assert.ok(ts.isPropertyAccessExpression(use) && ts.isCallExpression(use.parent), file + " aliases operations");
+    if (use.name.text === "at") return;
+    const parent = use.parent.parent;
+    if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && parent.expression.text === "zeros") return;
+    assert.ok(ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name) && parent.name.text === "allOperations",
+        file + " must use Verified.nextReached or explicitly name allOperations");
+}
+
 // The files that this one imports. It throws at the first thing that breaks a rule.
 export function inspect(rules: Rules, file: string, source: string): string[] {
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const reader = rules.folders.includes("emit") || /^program\/(targets|rows|loans|reads)\//.test(file);
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, reader, ts.ScriptKind.TS);
     const dependencies: string[] = [];
     const labels = new Set<string>();
     function visit(node: ts.Node): void {
+        if (reader && ts.isPropertyAccessExpression(node)) checkWalk(file, node);
         if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
             assert.fail(file + " needs an actual row type for " + node.name.text);
         }

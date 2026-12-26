@@ -11,9 +11,13 @@ The calculator accepts whole numbers, spaces, addition, subtraction, multiplicat
 ```ts {file="number.ts" call='first("150 + 20")' gives="150"}
 export function first(input: string): int32 {
     const digits = /^[0-9]+/.find(input);
-    if (digits === null) throw new Error("Expected a number");
+    if (digits === null) {
+        throw new Error("Expected a number");
+    }
     const value = int32.parse(digits.text);
-    if (value === null) throw new Error("Number too large");
+    if (value === null) {
+        throw new Error("Number too large");
+    }
     return value;
 }
 ```
@@ -25,7 +29,9 @@ A [position](../basics/characters.md) remembers where to read next. `after` adva
 ```ts {file="plus.ts" call='afterPlus("+32")' gives='"32"'}
 export function afterPlus(input: string): string {
     const next = input.start.after("+");
-    if (next === null) throw new Error("Expected +");
+    if (next === null) {
+        throw new Error("Expected +");
+    }
     return input.slice(next);
 }
 ```
@@ -57,14 +63,15 @@ class Parser {
     }
 
     private message(place: Position, problem: string): string {
-        const number = this.text.slice(this.text.start, place).characterCount + 1;
+        const number =
+            this.text.slice(this.text.start, place).characterCount + 1;
         return `Character ${number}: ${problem}`;
     }
 
     private spaces(this: mut<Parser>): void {
         while (true) {
             const next = this.at.after(" ");
-            if (next === null) return;
+            if (next === null) { return; }
             this.at = next;
         }
     }
@@ -72,7 +79,7 @@ class Parser {
     private take(this: mut<Parser>, symbol: string): boolean {
         this.spaces();
         const next = this.at.after(symbol);
-        if (next === null) return false;
+        if (next === null) { return false; }
         this.at = next;
         return true;
     }
@@ -80,20 +87,28 @@ class Parser {
     private factor(this: mut<Parser>): int32 {
         if (this.take("(")) {
             const result = this.expression();
-            if (!this.take(")")) throw new Error(this.message(this.at, "Expected )"));
+            if (!this.take(")")) {
+                throw new Error(this.message(this.at, "Expected )"));
+            }
             return result;
         }
         const start = this.at;
         while (true) {
             const digit = this.at.code;
-            if (digit === null || digit < "0".code || digit > "9".code) break;
+            if (digit === null || digit < "0".code || digit > "9".code) {
+                break;
+            }
             const next = this.at.next();
-            if (next === null) break;
+            if (next === null) { break; }
             this.at = next;
         }
-        if (this.at === start) throw new Error(this.message(start, "Expected a number"));
+        if (this.at === start) {
+            throw new Error(this.message(start, "Expected a number"));
+        }
         const value = int32.parse(this.text.slice(start, this.at));
-        if (value === null) throw new Error(this.message(start, "Number too large"));
+        if (value === null) {
+            throw new Error(this.message(start, "Number too large"));
+        }
         return value;
     }
 
@@ -103,13 +118,19 @@ class Parser {
             this.spaces();
             const operator = this.at;
             const times = this.take("*");
-            if (!times && !this.take("/")) return result;
+            if (!times && !this.take("/")) {
+                return result;
+            }
             const right = this.factor();
             if (!times && right === 0) {
-                throw new Error(this.message(operator, "Division by zero"));
+                throw new Error(
+                    this.message(operator, "Division by zero")
+                );
             }
             try {
-                result = times ? checked(result * right) : checked(result / right);
+                result = times
+                    ? checked(result * right)
+                    : checked(result / right);
             } catch (error) {
                 throw new Error(this.message(operator, error.message));
             }
@@ -122,10 +143,14 @@ class Parser {
             this.spaces();
             const operator = this.at;
             const plus = this.take("+");
-            if (!plus && !this.take("-")) return result;
+            if (!plus && !this.take("-")) {
+                return result;
+            }
             const right = this.term();
             try {
-                result = plus ? checked(result + right) : checked(result - right);
+                result = plus
+                    ? checked(result + right)
+                    : checked(result - right);
             } catch (error) {
                 throw new Error(this.message(operator, error.message));
             }
@@ -135,7 +160,9 @@ class Parser {
     read(this: mut<Parser>): int32 {
         const value = this.expression();
         this.spaces();
-        if (this.at !== this.text.end) throw new Error(this.message(this.at, "Extra input"));
+        if (this.at !== this.text.end) {
+            throw new Error(this.message(this.at, "Extra input"));
+        }
         return value;
     }
 }

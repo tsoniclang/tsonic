@@ -3,6 +3,9 @@
 | Document | Contents |
 | --- | --- |
 | [Handbook](handbook/README.md) | The language: every feature, its restrictions, and how to compile |
+| [Installation](handbook/start/install.md) | Install the command and one or more backends |
+| [Targets](handbook/reference/targets.md) | JavaScript, Mojo, C# and Rust |
+| [GPU programming](handbook/gpu/first.md) | Launch a kernel and read its result |
 | [Specification](../spec/current/README.md) | The exact rules, and the decisions behind them |
 
 ## Working on the compiler

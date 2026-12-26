@@ -175,7 +175,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 23}]
+          "calls": [{"call": "run", "gives": 23, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -192,7 +192,7 @@
           "libraries": [
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "release": "platform"}}]}
           ],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "owner-that-is-made",
@@ -263,7 +263,7 @@
             }
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 4}]
+          "calls": [{"call": "run", "gives": 4, "evaluation": "CONST03"}]
         }
       ]
     }

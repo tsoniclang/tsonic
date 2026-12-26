@@ -5,7 +5,7 @@ import { Applied, type AppliedOperand } from "../templates/requests.js";
 import type { Body } from "../../core/bodies/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { generic, type Source, symbolic } from "../applications/translation.js";
-import { type Progress, type Waiting, waitingIn } from "./waiting.js";
+import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -135,13 +135,13 @@ export class Bodies {
     }
 
     // The places of `code` without a function. The findings of this search come again from the program.
-    waiting(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, progress: mut<Progress>, reports: mut<Reports>): List<Waiting> {
+    waiting(this: mut<Bodies>, roots: Roots, headers: mut<Headers>, progress: mut<Progress>, reports: mut<Reports>): List<Waiting> {
         this.templates.retain(true);
-        reports.beginSearch();
+        reports.beginSearch(progress.instances);
         const quiet = reports.beginTrial();
-        const found = waitingIn(bindings, headers, this.templates, progress, reports);
+        const found = waitingIn(roots, headers, this.templates, progress, reports);
         reports.discardTrial(quiet);
-        reports.endSearch();
+        progress.instances = reports.endSearch();
         this.templates.sources.forgetRefused();
         this.templates.retain(false);
         return move(found);
@@ -201,10 +201,10 @@ export class Bodies {
         const before = reports.findingCount();
         this.templates.retain(true);
         if (!this.publish(headers, demand, rows, reports)) return false;
-        if (!this.complete(headers, demand, false, reports) || !demand.contracts(headers, reports)) return false;
+        if (!this.complete(headers, demand, null, reports) || !demand.contracts(headers, reports)) return false;
         this.templates.retain(false);
         if (reports.findingCount() !== before) return false;
-        this.finish(before, headers, demand, rows, reports);
+        if (!this.finish(before, headers, demand, rows, reports)) return false;
         this.pending = new Pending();
         this.bonds = new Bonds();
         if (reports.stopped() || reports.findingCount() !== before) return false;
@@ -232,16 +232,18 @@ export class Bodies {
             const row = rowAt(this.evaluated, i);
             demand.review(row.key, row.site, reports);
         }
-        return this.complete(headers, demand, true, reports);
+        return this.complete(headers, demand, rows.constants, reports);
     }
 
     // A method can bring new types, and those have methods too. Their rows stay outside the published prefix.
     // The claims of all sources are answered once, with the program.
-    private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, last: boolean, reports: mut<Reports>): boolean {
+    private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, published: Arena<Constant> | null,
+        reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
+        if (published !== null) demand.answers.relocate(published, constants);
         while (true) {
             if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) return false;
-            if (last && !this.bonds.collect(headers, demand, reports)) return false;
+            if (published !== null && !this.bonds.collect(headers, demand, reports)) return false;
             if (this.pending.count() === demand.count()) break;
         }
         this.hidden = move(constants);
@@ -249,11 +251,11 @@ export class Bodies {
     }
 
     finish(this: mut<Bodies>, before: uint32, headers: Headers, demand: Demand,
-        rows: mut<ProgramRows>, reports: mut<Reports>): void {
+        rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         const bindings: borrow<Bindings> = demand.bindings;
         const facts = new Facts(headers, demand);
         const effects = this.pending.effects(facts, rows.constants, this.hidden, false, reports);
-        if (effects === null) return;
+        if (effects === null) return false;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
@@ -262,7 +264,7 @@ export class Bodies {
             if (open === null) continue;
             const published = i < this.pending.published;
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
-            if (reports.stopped()) return;
+            if (reports.stopped()) return false;
             if (code === null || !published || reports.findingCount() !== before) continue;
             const target = demand.selected(i);
             deliver(bindings, facts, target, move(code), rows);
@@ -271,7 +273,7 @@ export class Bodies {
         this.bonds.apply(threads);
         // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.
         const last = this.templates.sources.settled;
-        for (let i: uint32 = 0; i < demand.count(); i += 1) if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) return;
-        if (demands.solve(reports)) threads.solve(reports);
+        for (let i: uint32 = 0; i < demand.count(); i += 1) if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) return false;
+        return demands.solve(reports) && threads.solve(reports);
     }
 }

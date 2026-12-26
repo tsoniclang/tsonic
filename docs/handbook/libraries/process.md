@@ -45,7 +45,16 @@ export function main(): void {
 
 ## Read the first argument
 
-`argv()` returns a [list](../collections/lists.md) of strings. When Node runs a file, the first two elements are the executable and the script. User arguments start at index 2. Check the count before indexing.
+`argv()` returns a [list](../collections/lists.md) of strings.
+User arguments start at index 2 on every target. Check the count
+before indexing.
+
+| Target | What the first two entries contain |
+| --- | --- |
+| JavaScript under Node | The executable and the script. |
+| Mojo | The program path in both positions. |
+| C# | The process path and the first entry from `Environment.GetCommandLineArgs()`. |
+| Rust | The executable path and the first argument supplied by the host, usually the name used to start the program. |
 
 ```ts {file="greet.ts" prints="Hello, guest\n"}
 import { argv } from "node:process";
@@ -84,7 +93,9 @@ export function main(): void {
     setExitCode(2);
     console.log(`${exitCode() ?? 0}`);
     setExitCode(null);
-    if (exitCode() === null) console.log("cleared");
+    if (exitCode() === null) {
+        console.log("cleared");
+    }
 }
 ```
 
@@ -98,12 +109,14 @@ import { console } from "js:globals";
 
 function format(): string {
     const args = argv();
-    if (args.count > 2) return args[2];
+    if (args.count > 2) { return args[2]; }
     return env("ORDER_REPORT_FORMAT") ?? "csv";
 }
 
 function line(item: string, price: int32, mode: string): string {
-    if (mode === "csv") return `${item},${price}`;
+    if (mode === "csv") {
+        return `${item},${price}`;
+    }
     return `${item} costs ${price} cents`;
 }
 
@@ -115,7 +128,9 @@ export function main(): void {
         return;
     }
     const out = stdout();
-    if (mode === "csv") out.write("item,price\n");
+    if (mode === "csv") {
+        out.write("item,price\n");
+    }
     out.write(line("Tea", 120, mode) + "\n");
     out.write(line("Rice", 90, mode) + "\n");
 }

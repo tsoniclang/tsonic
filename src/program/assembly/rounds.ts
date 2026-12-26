@@ -1,3 +1,4 @@
+import type { Source } from "../applications/translation.js";
 import { IdList } from "../../base/identity/list.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { chargeSpecialization } from "../../diagnostics/dimensions.js";
@@ -20,7 +21,7 @@ import type { Constants } from "../evaluation/constants.js";
 import { type Made, MadeFunction } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
 import { formOf } from "../templates/requests.js";
-import { Progress, type Waiting } from "../search/waiting.js";
+import { Progress, Roots, type Waiting } from "../search/waiting.js";
 
 // What a text means at its place: the types of its names, those of the list first, and the type of the function.
 class Closed {
@@ -53,10 +54,18 @@ export class Rounds {
     // `reader` is the package that is compiled. False after a finding. The round is completed first, so that its other texts have theirs too.
     run(this: mut<Rounds>, reader: string, reports: mut<Reports>): boolean {
         let progress = new Progress(reader);
+        const ready = this.constants.requests.ready();
         for (let round: uint32 = 0; ; round += 1) {
             let headers = this.tasks.view();
-            const waiting = this.bodies.waiting(this.bindings, headers, progress, reports);
+            const empty: Source | null = null;
+            const roots = new Roots(this.bindings, this.constants.requests, ready, empty);
+            const waiting = this.bodies.waiting(roots, headers, progress, reports);
             if (reports.stopped()) return false;
+            if (headers.types().calculations.waiting()) {
+                let order = new Order(this.constants.evaluations, this.bodies, this.constants.requests);
+                if (!order.sizes(this.bindings, this.tasks, reports)) return false;
+                if (rowCount(waiting) === 0) continue;
+            }
             if (rowCount(waiting) === 0) return true;
             if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
             if (!this.round(waiting, progress, reports) || reports.hasErrors()) return false;
@@ -71,6 +80,11 @@ export class Rounds {
         let headers = this.tasks.view();
         const texts = this.constants.texts(this.bindings, headers, this.bodies, reached, reports);
         if (texts === null) return false;
+        for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
+            const request = rowAt(waiting, i);
+            const application = request.application;
+            if (!request.text && application !== null && bind(headers, application.key, application.site, reports) === null) return false;
+        }
         let added = new IdList<Declaration>();
         for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
             const text = rowAt(texts, i);

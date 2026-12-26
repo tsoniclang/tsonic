@@ -91,7 +91,7 @@ Use [a type pattern](../types/patterns.md) to distinguish the alternatives. Each
 
 ```ts {file="items.ts" call='[title("Tea"), title(25)]' gives='["Tea", "Item 25"]'}
 export function title(item: string | int32): string {
-    if (is<string>(item)) return item;
+    if (is<string>(item)) { return item; }
     return `Item ${item}`;
 }
 ```

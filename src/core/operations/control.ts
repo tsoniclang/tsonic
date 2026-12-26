@@ -112,6 +112,13 @@ export class Start implements ImplicitlyCopyable {
     constructor() {}
 }
 
+// The thread owns the result of a call that stands alone. Delivery never suspends this body.
+export class Background implements ImplicitlyCopyable {
+    readonly value: SlotId;
+
+    constructor(value: SlotId) { this.value = value; }
+}
+
 export class Await implements ImplicitlyCopyable {
     readonly result: SlotId | null;
     readonly task: Taken;
@@ -145,4 +152,4 @@ export class Advance implements ImplicitlyCopyable {
     }
 }
 
-export type Control = Scope | Choose | Loop | Protect | Leave | Start | Await | Yield | Advance;
+export type Control = Scope | Choose | Loop | Protect | Leave | Start | Background | Await | Yield | Advance;

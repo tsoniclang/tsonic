@@ -204,7 +204,7 @@
             "class Out { n: Mid<V>[]; constructor() { this.n = []; } }"
           ],
           "library": true,
-          "accepted": true
+          "accepted": []
         }
       ]
     },

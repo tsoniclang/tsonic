@@ -173,7 +173,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 567 }]
+          "calls": [{ "call": "run", "with": [], "gives": 567, "evaluation": "CONST03" }]
         },
         {
           "name": "an-input-for-change-is-read",
@@ -305,7 +305,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 35214 }]
+          "calls": [{ "call": "run", "with": [], "gives": 35214, "evaluation": "CONST03" }]
         },
         {
           "name": "a-type-argument-in-a-default",

@@ -9,14 +9,14 @@ import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, Li
     ScopeExit } from "../../core/bodies/release.js";
 import { Run } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { type Facts, OperationFacts } from "../../core/bodies/verified.js";
+import { type Facts, OperationFacts, Outcome } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
 import { Departure, Drain, Fill, Pause, Replacement } from "../places/journal.js";
 import { type ForkStep, type ListId, type ListRow, type ListStep, OwnerStep, PartStep } from "../places/lists.js";
-import type { Outcome } from "../effects/outcome.js";
+import { entered, nowhere } from "../effects/outcome.js";
 import type { Survivors } from "./suspension.js";
 import type { Records } from "../places/records.js";
 import { unsure, unfinished } from "../state/state.js";
@@ -58,15 +58,17 @@ function first(known: mut<PairIndex>, place: uint32, edge: Edge): boolean {
     return known.insert(place, edge.operation.position, 0) === null;
 }
 
-// An operation with no replacement, crossing or pending finalizer has only these two answers.
+// An operation with no replacement, crossing or pending finalizer has one of five answers.
 const noLive = new Run<LivePlace>(0, 0);
 const noWaiting = new Run<Continuation>(0, 0);
-const stopped = new OperationFacts(false, false, null, noLive, noWaiting);
-const returned = new OperationFacts(false, true, null, noLive, noWaiting);
-const failed = new OperationFacts(true, false, null, noLive, noWaiting);
-const eitherWay = new OperationFacts(true, true, null, noLive, noWaiting);
+const absent = new OperationFacts(nowhere, null, noLive, noWaiting);
+const stopped = new OperationFacts(entered, null, noLive, noWaiting);
+const returned = new OperationFacts(new Outcome(true, false, true, false), null, noLive, noWaiting);
+const failed = new OperationFacts(new Outcome(true, true, false, false), null, noLive, noWaiting);
+const eitherWay = new OperationFacts(new Outcome(true, true, true, false), null, noLive, noWaiting);
 
 function plain(outcome: Outcome): OperationFacts {
+    if (!outcome.reached) return absent;
     if (outcome.fails) return outcome.completes ? eitherWay : failed;
     return outcome.completes ? returned : stopped;
 }
@@ -288,7 +290,7 @@ class Publisher {
             const waiting = this.pauses.first.at(row) === 0 ? noWaiting : this.continuations(row);
             const live = survivors.first(row) === 0 ? noLive : this.survivors(survivors, row);
             if (old === 0 && waiting.count === 0 && live.count === 0) this.facts.operations.append(plain(outcome));
-            else this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes,
+            else this.facts.operations.append(new OperationFacts(outcome,
                 old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
             this.facts.spare.append(spares.at(row) !== 0);
         }

@@ -30,7 +30,7 @@
             "export function run():int32{return code<(n:int32)=>int32>({text:\"x=>ast(x)\",types:[]})(6);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 7 }]
+          "calls": [{ "call": "run", "gives": 7, "evaluation": "CODE03" }]
         }
       ]
     }

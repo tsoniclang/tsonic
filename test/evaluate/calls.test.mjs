@@ -214,7 +214,7 @@ test("a constant names the arm of a union, and a deep value needs no stack of th
         code.write([made, field(1, next)], code.move(code.temporary(next), [list]));
         code.complete(made);
         code.write([list], code.widen(code.temporary(next), node, made));
-        code.write([rounds], code.compute(code.temporary(uint32), "Add", [rounds], { constant: program.number(1, "uint32") }, "uint32"));
+        code.write([rounds], code.compute(code.temporary(uint32), "Add", [rounds], { constant: program.number(1, "uint32") }, { type: "uint32" }));
     });
     code.leave(out, code.copy(code.temporary(next), [list]));
     const evaluation = program.evaluate(code.done("start", out));

@@ -99,12 +99,12 @@
         "function un(x: uint32 | null): uint32 { return x ?? 7; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(k: uint32): uint32 { const x: uint32 | null = k; const m: uint32 = comptime(un(x)); return q<m>(); }"],
-        "refused": [ { "code": "KIND03", "at": "m", "start": 233, "end": 234, "related": [ { "at": "N extends comptime<uint32>", "start": 68, "end": 94 } ] } ] },
+        "refused": [{"code":"CONST03","at":"m","start":233,"end":234,"reason":"This input is known only when the program runs.","related":[{"at":"k","start":186,"end":187},{"at":"const m: uint32 = comptime(un(x));","start":189,"end":223},{"at":"const x: uint32 | null = k;","start":161,"end":188}]}] },
       { "name": "variable", "library": true, "source": [
         "function un(x: uint32 | null): uint32 { return x ?? 7; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { let x: uint32 | null = 3; const m: uint32 = comptime(un(x)); return q<m>(); }"],
-        "refused": [ { "code": "KIND03", "at": "m", "start": 222, "end": 223, "related": [ { "at": "N extends comptime<uint32>", "start": 68, "end": 94 } ] } ] },
+        "refused": [{"code":"CONST03","at":"m","start":222,"end":223,"reason":"This input is known only when the program runs.","related":[{"at":"x","start":208,"end":209},{"at":"const m: uint32 = comptime(un(x));","start":178,"end":212}]}] },
       { "name": "moved-before", "library": true, "source": [
         "function un(x: uint32 | null): uint32 { return x ?? 7; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
@@ -155,7 +155,8 @@
         "function p(n: uint32): uint32 { return n; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const x = { n: uint32(4) }; const m: uint32 = comptime(p(x.n)); return q<m>(); }"],
-        "refused": [ { "code": "KIND03", "at": "m", "start": 212, "end": 213, "related": [ { "at": "N extends comptime<uint32>", "start": 55, "end": 81 } ] } ] }
+        "accepted": ["run"],
+          "calls": [{"call":"run","gives":4}] }
     ] },
     { "rule": "A request reads a constant. The present arm of ?? can copy its payload.", "cases": [
       { "name": "asked-function-parameter", "library": true, "source": [

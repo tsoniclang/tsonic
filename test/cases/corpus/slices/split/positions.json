@@ -4,6 +4,20 @@
       "rule": "`split` gives two loans of the elements before and after a position",
       "cases": [
         {
+          "name": "split-at-a-field-of-the-input",
+          "source": [
+            "class Cut { at: uint32; constructor(at: uint32) { this.at = at; } }",
+            "function sum(xs: Slice<int32>, cut: Cut): int32 {",
+            "    const [a, b] = xs.slice(0).split(cut.at);",
+            "    return a[0] * 10 + b[0];",
+            "}",
+            "export function run(): int32 { const xs: int32[] = [4, 5, 6]; return sum(xs.slice(0, 3), new Cut(2)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 46 }]
+        },
+        {
           "name": "read-array",
           "source": [
             "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",

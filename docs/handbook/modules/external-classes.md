@@ -6,6 +6,16 @@ spec: ["lld/14-descriptions.md", "BOUNDARIES.md"]
 
 ## Leave the implementation outside the declaration
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
+For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
+or [Rust](../rust/native-files.md) setup. Choose just that target in
+`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+Use the implementation for that target and the corresponding
+[platform run command](../command-line/build.md).
+
 An external class describes operations supplied by another language. It cannot set a static constant in its declaration.
 
 ```ts {file="printer.ts" refused="SYN06"}
@@ -26,9 +36,9 @@ const width: int32 = 80;
 export function fits(columns: int32): boolean { return columns <= width; }
 ```
 
-## Keep a handle to a JavaScript object
+## Keep a handle to a printer
 
-A handle lets the program call methods on an object the library owns. Here a label printer keeps its last ticket number in JavaScript. The Tsonic declaration gives callers the constructor and two methods. It exposes no field.
+A handle lets the program call methods on an object the library owns. Here a label printer keeps its last ticket number in a JavaScript object or in a counter shared by the Mojo handles. The Tsonic declaration gives callers the constructor and two methods. It exposes no field.
 
 ```ts {file="printer.ts" project="tickets"}
 export declare class Printer implements ImplicitlyCopyable {
@@ -67,7 +77,7 @@ This printer works on the program thread. Giving the class identity allows `===`
 
 The [native file](native-files.md) exports the class under the declared name. The object stores its own number. The Tsonic caller reads it by calling `count` each time it needs the current value.
 
-```js {file="src/printer.mjs" project="tickets"}
+```js {file="src/printer.mjs" project="tickets" target="js"}
 export class Printer {
     constructor(prefix) {
         this.prefix = prefix;
@@ -75,7 +85,9 @@ export class Printer {
     }
 
     issue() {
-        if (this.last === 2147483647) throw new Error("No tickets left");
+        if (this.last === 2147483647) {
+            throw new Error("No tickets left");
+        }
         this.last += 1;
         return this.prefix + this.last;
     }
@@ -83,6 +95,102 @@ export class Printer {
     count() {
         return this.last;
     }
+}
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="tickets" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/printer.mojo" project="tickets" target="mojo"}
+from std.memory import ArcPointer
+
+@fieldwise_init
+struct Counter(Movable):
+    var prefix: String
+    var last: Int32
+
+struct Printer(ImplicitlyCopyable, Identifiable):
+    var state: ArcPointer[Counter]
+
+    def __init__(out self, prefix: String):
+        self.state = ArcPointer(Counter(prefix.copy(), 0))
+
+    def __is__(self, other: Self) -> Bool:
+        return self.state is other.state
+
+    def issue(self) raises -> String:
+        if self.state[].last == 2147483647:
+            raise Error("No tickets left")
+        self.state[].last += 1
+        return self.state[].prefix + String(self.state[].last)
+
+    def count(self) -> Int32:
+        return self.state[].last
+```
+
+In C# the printer is a reference type. In Rust, cloning a printer
+shares its counter. The equality check compares the identity of that
+counter, so two printers with the same prefix remain distinct.
+
+C# file `src/printer.cs`
+
+```csharp
+using System.Globalization;
+
+public static class printer
+{
+    public sealed class Printer(string prefix)
+    {
+        private int last;
+
+        public string issue()
+        {
+            if (last == int.MaxValue)
+            {
+                throw new Exception("No tickets left");
+            }
+            last++;
+            return prefix + last.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public int count() => last;
+    }
+}
+```
+
+Rust file `src/printer.rs`
+
+```rust
+use std::cell::Cell;
+use std::rc::Rc;
+
+#[derive(Clone)]
+pub struct Printer {
+    prefix: String,
+    last: Rc<Cell<i32>>,
+}
+
+impl PartialEq for Printer {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.last, &other.last)
+    }
+}
+
+impl Printer {
+    pub fn new(prefix: &str) -> Self {
+        Self { prefix: prefix.to_owned(), last: Rc::new(Cell::new(0)) }
+    }
+
+    pub fn issue(&self) -> Result<String, String> {
+        let n = self.last.get().checked_add(1).ok_or("No tickets left")?;
+        self.last.set(n);
+        Ok(format!("{}{n}", self.prefix))
+    }
+
+    pub fn count(&self) -> i32 { self.last.get() }
 }
 ```
 
@@ -94,7 +202,7 @@ A handle declared with `const` keeps pointing to the same printer even as its nu
 import { Printer } from "./printer.ts";
 
 function check(condition: boolean, message: string): void {
-    if (!condition) throw new Error(message);
+    if (!condition) { throw new Error(message); }
 }
 
 export function main(): void {
@@ -117,13 +225,27 @@ export function main(): void {
 ```
 
 ```json {file="tsonic.json" project="tickets"}
-{ "targets": ["js"], "main": "src/main.ts" }
+{ "targets": ["js", "mojo"], "main": "src/main.ts" }
 ```
 
 ```sh {project="tickets"}
-npx tsonic-js build
+npx tsonic build
+```
+
+For JavaScript, run the generated module.
+
+```sh {project="tickets" target="js"}
 node out/js/start.mjs
 ```
+
+For Mojo, compile the generated source and run the executable.
+
+```sh {project="tickets" target="mojo"}
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
+./app
+```
+
+A library can keep the handle in a private field of a class that implements [`Copyable`](../ownership/copying.md). The caller then writes `copy(front)` to give another owner access to the same printer.
 
 ## Choose the right category
 
@@ -139,7 +261,7 @@ An external owner describes anything it keeps from the program with private fiel
 
 ## Copy a value independently
 
-For a value with public fields, a copy needs only the fields. The native implementation cannot assume that the copy kept a JavaScript prototype. The target calls a static function on the native class with the value as the first input.
+A value with public fields must remain usable when a copy holds only the fields. See [native values in JavaScript](../javascript/libraries.md#native-values-and-owners). Mojo calls an instance method on a struct containing the two fields.
 
 ```ts {file="point.ts" project="point" call="sample()" gives="9"}
 export declare class Point implements ImplicitlyCopyable {
@@ -157,10 +279,63 @@ export function sample(): int32 {
 }
 ```
 
-```js {file="src/point.mjs" project="point"}
+```js {file="src/point.mjs" project="point" target="js"}
 export class Point {
     constructor(x, y) { this.x = x; this.y = y; }
     static sum(point) { return (point.x + point.y) | 0; }
+}
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="point" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/point.mojo" project="point" target="mojo"}
+struct Point(ImplicitlyCopyable):
+    var x: Int32
+    var y: Int32
+
+    def __init__(out self, x: Int32, y: Int32):
+        self.x = x
+        self.y = y
+
+    def sum(self) -> Int32:
+        return self.x + self.y
+```
+
+The C# structure and the Rust value both store two independent
+coordinates. Copying either value copies both numbers.
+
+C# file `src/point.cs`
+
+```csharp
+public static class point
+{
+    public struct Point(int a, int b)
+    {
+        public int x = a;
+        public int y = b;
+
+        public readonly int sum() => x + y;
+    }
+}
+```
+
+Rust file `src/point.rs`
+
+```rust
+#[derive(Clone, Copy)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl Point {
+    pub fn new(x: i32, y: i32) -> Self { Self { x, y } }
+
+    pub fn sum(&self) -> i32 { self.x + self.y }
 }
 ```
 
@@ -176,4 +351,4 @@ Changing `other.x` leaves the sum for `original` at 9. The caller sees the two c
 
 ## Check who releases a native owner
 
-An owner needs a `release` rule. On JavaScript, `"platform"` leaves reclamation to the garbage collector. `"finish"` requires explicit completion. JavaScript cannot use this storage to hold a Tsonic value that needs automatic cleanup. It also cannot supply an implicit implementation of `Copyable` for a native owner. Give the class an explicit operation if its implementation can make an independent copy.
+An owner needs a `release` rule. Check the [target's conventions](../reference/targets.md) before putting a value with automatic cleanup in native storage. Use explicit completion when the caller must finish an operation.

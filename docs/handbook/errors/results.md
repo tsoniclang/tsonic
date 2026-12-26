@@ -39,7 +39,7 @@ Handle the missing value first. On the remaining path the compiler knows `quanti
 
 ```ts {file="stock.ts" call="stock()" gives="3"}
 function cartons(quantity: int32 | null): int32 {
-    if (quantity === null) return 0;
+    if (quantity === null) { return 0; }
     return quantity / 12;
 }
 
@@ -58,13 +58,13 @@ type Short = { left: int32 };
 type Reply = Picked | Short;
 
 function reserve(wanted: int32): Reply {
-    if (wanted > 5) return { left: 5 };
+    if (wanted > 5) { return { left: 5 }; }
     return { shelf: "A4" };
 }
 
 export function pick(wanted: int32): string {
     const reply = reserve(wanted);
-    if (is<Picked>(reply)) return reply.shelf;
+    if (is<Picked>(reply)) { return reply.shelf; }
     return `Only ${reply.left} left`;
 }
 ```

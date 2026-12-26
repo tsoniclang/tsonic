@@ -76,10 +76,14 @@ export function modeOf(content: string): PassingMode {
     return content === "mut" ? mutablePassing : ownedPassing;
 }
 
-export function addPromise(types: mut<Types>, instance: uint32, result: uint32, input: uint32, source: uint32 | null, access: string): void {
+export function originPromise(result: uint32, input: uint32, source: uint32 | null, access: string): OriginPromise {
+    return new OriginPromise(result, input, source, modeOf(access), true);
+}
+
+export function addPromise(types: mut<Types>, instance: uint32, promise: OriginPromise): void {
     while (rowCount(types.promises) <= instance) appendRow(types.promises, createList<OriginPromise>());
     let rows: mut<List<OriginPromise>> = editRow(types.promises, instance);
-    appendRow(rows, new OriginPromise(result, input, source, modeOf(access), true));
+    appendRow(rows, promise);
 }
 
 export function addType(types: mut<Types>, duty: string, array: boolean, trait: string): void {

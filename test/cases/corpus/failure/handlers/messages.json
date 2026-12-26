@@ -155,6 +155,56 @@
           "accepted": ["run"]
         }
       ]
+    },
+    {
+      "rule": "A caught error can be replaced inside a protected region and used in or beyond its finalizer",
+      "cases": [
+        {
+          "name": "a-replaced-error-crosses-two-finalizers",
+          "source": [
+            "function choose(change: boolean, replace: boolean): Error {",
+            "    try { throw new Error(\"first\"); }",
+            "    catch (error) {",
+            "        try {",
+            "            try {",
+            "                if (change) error = new Error(\"second\");",
+            "                return move(error);",
+            "            } finally { if (replace) return new Error(\"last\"); }",
+            "        } finally { const done = 1; }",
+            "    }",
+            "}",
+            "export function run(change: boolean, replace: boolean): string { return choose(change, replace).message; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [false, false], "gives": "first" },
+            { "call": "run", "with": [false, true], "gives": "last" },
+            { "call": "run", "with": [true, false], "gives": "second" },
+            { "call": "run", "with": [true, true], "gives": "last" }
+          ]
+        },
+        {
+          "name": "replace-the-caught-error-under-a-finalizer",
+          "source": [
+            "export function run(change: boolean): string {",
+            "    try { throw new Error(\"first\"); }",
+            "    catch (error) {",
+            "        let text = \"\";",
+            "        try { if (change) error = new Error(\"second\"); }",
+            "        finally { text = error.message; }",
+            "        return text;",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": "second" },
+            { "call": "run", "with": [false], "gives": "first" }
+          ]
+        }
+      ]
     }
   ]
 }

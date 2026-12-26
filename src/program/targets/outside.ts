@@ -1,11 +1,11 @@
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Call, SlotTarget } from "../../core/operations/call.js";
-import type { Delivery } from "../../core/storage/delivery.js";
-import type { DeliveryKey, ExternalKey } from "../../core/storage/key.js";
-import type { OperationRow } from "../../core/operations/operation.js";
+import type { ExternalKey } from "../../core/storage/key.js";
+import type { Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -28,10 +28,10 @@ export class Outside {
         this.graph = new Graph(types * 2);
         this.marks = zeros(types * 2);
         this.parts(program, contents);
-        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
-            this.delivered(program, program.rows.deliveries.at(new Id<DeliveryKey>(position)));
+        for (let position: uint32 = 0; position < program.rows.requirements.count(); position += 1) {
+            this.through(program, program.rows.requirements.at(new Id<Requirement>(position)).signature, 0);
         }
-        for (let body: uint32 = 0; body < bodies.count; body += 1) this.calls(bodies.code(program, body).body.rows);
+        for (let body: uint32 = 0; body < bodies.count; body += 1) this.calls(program, bodies.code(program, body));
         for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) {
             this.begin(program, program.rows.externals.at(new Id<ExternalKey>(position)).signature, 0);
         }
@@ -88,36 +88,30 @@ export class Outside {
         }
     }
 
-    // A library calls the functions of an interface value that it gets. The first input is the receiver.
-    private delivered(this: mut<Outside>, program: Program, delivery: Delivery): void {
-        const seen = delivery.seen.position;
-        for (let position: uint32 = 0; position < delivery.functions.count; position += 1) {
-            const signature = program.rows.instances.at(program.rows.pool.at(delivery.functions, position)).signature;
-            this.graph.connect(seen, signature.result.position);
-            for (let slot: uint32 = 1; slot < signature.inputs.count; slot += 1) {
-                const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, slot));
-                this.graph.connect(seen, this.types + input.type.position);
-                if (input.content.mutable()) this.graph.connect(seen, input.type.position);
-            }
+    // The result follows the interface. The other side supplies the arguments.
+    private through(this: mut<Outside>, program: Program, signature: CallSignature, side: uint32): void {
+        const seen = side + program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).type.position;
+        this.graph.connect(seen, side + signature.result.position);
+        for (let slot: uint32 = 1; slot < signature.inputs.count; slot += 1) {
+            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, slot));
+            this.graph.connect(seen, this.types - side + input.type.position);
+            if (input.content.mutable()) this.graph.connect(seen, side + input.type.position);
         }
     }
 
-    // The program calls those of an interface value that it gets.
-    private calls(this: mut<Outside>, rows: BodyRows): void {
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-            const call = rows.operations.at(new Id<OperationRow>(position)).operation;
-            if (!is<Call>(call) || !is<SlotTarget>(call.target)) continue;
+    // A value received from outside gives the program a result only at a reached call.
+    private calls(this: mut<Outside>, program: Program, code: Verified): void {
+        const incoming = this.types;
+        const rows: borrow<BodyRows> = code.body.rows;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const call = rows.operations.at(id).operation;
+            if (!is<Call>(call)) continue;
+            const target = call.target;
+            if (!is<SlotTarget>(target)) continue;
             const receiver = rows.taken.at(rows.pool.at(call.inputs, 0));
             if (!is<Id<Slot>>(receiver)) continue;
-            const seen = this.types + rows.slots.at(receiver).type.position;
-            if (call.result !== null) this.graph.connect(seen, this.types + rows.slots.at(call.result).type.position);
-            for (let slot: uint32 = 1; slot < call.inputs.count; slot += 1) {
-                const value = rows.taken.at(rows.pool.at(call.inputs, slot));
-                if (!is<Id<Slot>>(value)) continue;
-                const input = rows.slots.at(value);
-                this.graph.connect(seen, input.type.position);
-                if (input.content.mutable()) this.graph.connect(seen, this.types + input.type.position);
-            }
+            const requirement = program.rows.requirementAt(rows.slots.at(receiver).type, target.position);
+            this.through(program, program.rows.requirements.at(requirement).signature, incoming);
         }
     }
 }

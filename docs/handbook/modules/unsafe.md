@@ -41,7 +41,7 @@ Return `null` for the one number the implementation cannot handle. After the che
 declare function magnitude(n: int32): int32;
 
 export function length(n: int32): int32 | null {
-    if (n === -2147483648) return null;
+    if (n === -2147483648) { return null; }
     return unsafe(() => magnitude(n));
 }
 ```
@@ -55,8 +55,37 @@ export function length(n: int32): int32 | null {
 }
 ```
 
-```js {file="src/length.mjs" project="checked"}
+```js {file="src/length.mjs" project="checked" target="js"}
 export function magnitude(n) { return Math.abs(n); }
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="checked" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/length.mojo" project="checked" target="mojo"}
+def magnitude(n: Int32) -> Int32:
+    return abs(n)
+```
+
+Use the same precondition with the [C#](../csharp/native-files.md)
+and [Rust](../rust/native-files.md) implementations.
+
+C# file `src/length.cs`
+
+```csharp
+public static class length
+{
+    public static int magnitude(int n) => Math.Abs(n);
+}
+```
+
+Rust file `src/length.rs`
+
+```rust
+pub fn magnitude(n: i32) -> i32 { n.abs() }
 ```
 
 The `if` statement performs the check. `unsafe` acknowledges the condition and generates no run-time guard. Its argument must be a literal synchronous arrow with no parameters and one call as its expression. A function variable, a block of statements or an async arrow cannot replace it.
@@ -98,14 +127,49 @@ Some conditions have no built-in name. Write the exact requirement in `text`. Th
 {
     "clip": {
         "thread": "any",
-        "requires": { "text": "The lower bound must not exceed the upper bound." }
+        "requires": {
+            "text": "The lower bound must not exceed the upper bound."
+        }
     }
 }
 ```
 
-```js {file="src/clip.mjs" project="range"}
+```js {file="src/clip.mjs" project="range" target="js"}
 export function clip(value, low, high) {
     return Math.min(high, Math.max(low, value));
+}
+```
+
+For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+
+```mojo {file="src/__init__.mojo" project="range" target="mojo"}
+# Native files of the application.
+```
+
+```mojo {file="src/clip.mojo" project="range" target="mojo"}
+def clip(value: Int32, low: Int32, high: Int32) -> Int32:
+    return min(high, max(low, value))
+```
+
+On C# put the native file, `clip.ts` and its rules under `src/chapter/`.
+The class is then `chapter_clip` and its method can be called `clip`.
+On Rust keep the files in `src`.
+
+C# file `src/chapter/clip.cs`
+
+```csharp
+public static class chapter_clip
+{
+    public static int clip(int value, int low, int high) =>
+        Math.Clamp(value, low, high);
+}
+```
+
+Rust file `src/clip.rs`
+
+```rust
+pub fn clip(value: i32, low: i32, high: i32) -> i32 {
+    value.clamp(low, high)
 }
 ```
 
@@ -113,7 +177,9 @@ export function clip(value, low, high) {
 declare function clip(value: int32, low: int32, high: int32): int32;
 
 function checkedClip(value: int32, low: int32, high: int32): int32 {
-    if (low > high) throw new Error("Reversed limits");
+    if (low > high) {
+        throw new Error("Reversed limits");
+    }
     return unsafe(() => clip(value, low, high));
 }
 
@@ -127,3 +193,29 @@ export function bounded(value: int32, low: int32, high: int32): string {
 ```
 
 The compiler cannot prove the English sentence. Anyone changing the implementation must keep the check and its contract in agreement. If the wrapper cannot establish the condition, its caller still needs to know about it.
+
+## Require a condition on a function with a body
+
+A function with a Tsonic body can put a condition in the rules file
+beside its source. For example, if the function is in `queue.ts`,
+write this in `queue.rules.json`.
+
+```json
+{
+    "enqueue": { "requires": { "text": "The queue is open." } },
+    "Queue.put": { "requires": { "text": "The queue is open." } }
+}
+```
+
+The only rule allowed on a body is a text condition. The same rule works
+for a method, a static method or a constructor. Check the condition before
+the call and acknowledge the call with `unsafe`. The compiler still checks
+the body. Calls inside it and calls that compute arguments need their own
+acknowledgements when they have conditions.
+
+If `Queue` is an interface, calling `put` through the interface or a type
+parameter bounded by it requires the acknowledgement. A concrete method
+without a condition can be called directly without it. A method with a
+condition cannot implement an interface method that has none. A function
+value cannot drop a condition, and an automatic hook has no call site
+where the caller could acknowledge one.

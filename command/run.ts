@@ -8,12 +8,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
 import { Request, requestOf, usage } from "./arguments";
-import { obstacle } from "./output/destination";
-import { Created, newPackage, newTarget, plainName } from "./output/create";
+import { Created, newPackage, newTarget } from "./output/create";
+import { plainName } from "./output/line";
 import { FileText, Findings } from "./output/finding";
 import { CopiedFile, Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
-import { writeOutput } from "./output/write";
+import { prepare, writeOutput } from "./output/write";
 import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
@@ -21,7 +21,7 @@ import { Collecting } from "./project/collect";
 import { Plan } from "./project/plan";
 import { Fields } from "./settings/fields";
 import { Settings, noFields, readSettings, settingsName } from "./settings/package";
-import { Span, TextValue } from "./settings/value";
+import { Span, TextValue, Wrong } from "./settings/value";
 import type { Target } from "./target";
 
 const done: int32 = 0;
@@ -55,6 +55,7 @@ export function run<T extends Target>(target: mut<T>, words: Slice<string>): int
     }
     try {
         if (request.command === "--help") say(usage(program));
+        else if (request.command === "help") setup(target);
         else if (request.command === "--version") say(target.program());
         else if (request.command === "new") return create(target, request);
         else return make(target, request);
@@ -65,9 +66,17 @@ export function run<T extends Target>(target: mut<T>, words: Slice<string>): int
     }
 }
 
-function listCreated(created: Created): void {
+function setup<T extends Target>(target: T): void {
+    say("Set up the platform project yourself.");
+    say(target.setup());
+    say(`In tsonic.json use "targets": ["${target.name()}"]`);
+    say(`https://tsonic.org/handbook/${target.handbook()}/build/`);
+}
+
+function listCreated<T extends Target>(created: Created, target: T): void {
     for (const path of created.written) say(`Wrote ${path}`);
     for (const path of created.kept) say(`Left ${path} as it is`);
+    setup(target);
 }
 
 function create<T extends Target>(target: mut<T>, request: Request): int32 {
@@ -78,12 +87,12 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
             complain("The name of a library has letters, digits and - _ . : / @.");
             return misused;
         }
-        const created = newPackage(folder, target, library);
+        const created = newPackage(folder, target.name(), library);
         if (created.written.count === 0) {
             complain(`Nothing was written, because this exists: ${created.kept.join(", ")}`);
             return misused;
         }
-        listCreated(created);
+        listCreated(created, target);
         return done;
     }
     if (request.library !== null) {
@@ -94,7 +103,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    listCreated(newTarget(folder, target, settings.main === null));
+    listCreated(newTarget(folder, target.name()), target);
     return done;
 }
 
@@ -121,7 +130,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    let plan = new Plan(folder, settings.layout.source, join(folder, settings.layout.output));
+    let plan = new Plan(folder, settings.layout.source, join(folder, settings.layout.output), request.test);
     target.configure(own, plan);
     const writes = settings.main !== null || plan.entries.count > 0;
     checkEntries(settings, plan, own);
@@ -165,17 +174,19 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     if (failure !== null) return defect(failure);
     if (output.refusals.count > 0) return report(refused(program, output));
     const place = shown(plan.output);
-    const wrong = obstacle(plan, output, target.name(), inputsOf(program, plan, collecting, output));
+    const name = target.name();
+    const version = build ? target.program() : null;
+    const wrong = prepare(plan, output, name, inputsOf(program, plan, collecting, output), build);
     if (wrong !== null) {
         let findings = new Findings();
         findings.add(place, "FILE04", wrong);
         return report(findings);
     }
-    if (!build) {
+    if (version === null) {
         say(`Checked ${collecting.modules()} modules`);
         return done;
     }
-    const left = writeOutput(plan, output, target.name(), target.program());
+    const left = writeOutput(plan, output, name, version);
     say(`Wrote ${place}`);
     for (const line of output.lines) say(line);
     if (left === null) return done;
@@ -212,7 +223,11 @@ function refused(program: Program, output: Output): Findings {
         }
         const text = path !== settingsName && isFile(path) ? string.fromBytes(readFileSync(path)) : null;
         if (text === null) findings.add(path, row.code, row.sentence);
-        else findings.at(new FileText(path, text), row.code, new Span(row.start, row.start), row.sentence);
+        else {
+            const other = row.related;
+            const related = other === null ? null : new Span(other, other);
+            findings.wrong(new FileText(path, text), new Wrong(row.code, new Span(row.start, row.start), row.sentence, related));
+        }
     }
     return move(findings);
 }

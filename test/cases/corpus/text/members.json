@@ -4,6 +4,15 @@
       "rule": "Questions about a text",
       "cases": [
         {
+          "name": "equality-of-literal-texts",
+          "source": [
+            "export function run(): boolean { return \"az\" !== \"ba\" && \"á\" === \"á\"; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
+        },
+        {
           "name": "counts",
           "source": "export function run(text: string): string { return `${text.isEmpty} ${text.byteCount} ${text.characterCount}`; }",
           "library": true,

@@ -7,6 +7,9 @@ import { read } from "./read";
 import { ListValue, ObjectValue, Span, TextValue, Value, Wrong, placeOf } from "./value";
 
 export const settingsName = "tsonic.json";
+const outputPattern = "out/{target}";
+
+export function defaultOutput(target: string): string { return replaced(outputPattern, "{target}", target); }
 
 export class Settings {
     readonly file: FileText;
@@ -161,7 +164,7 @@ function layoutOf(fields: mut<Fields>, own: mut<Fields>, target: string): Layout
     const source = sourceOf(fields);
     const files = pattern(fields, "files", "{path}.{target}", true, true);
     const native = pattern(fields, "native", "{path}", true, false);
-    const common = pattern(fields, "output", "out/{target}", false, false);
+    const common = pattern(fields, "output", outputPattern, false, false);
     const at = own.has("output") ? own.place("output") : fields.place("output");
     const output = replaced(pattern(own, "output", common, false, false), "{target}", target);
     const inside = !source.isEmpty && holds(source, output);

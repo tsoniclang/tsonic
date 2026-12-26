@@ -1,0 +1,338 @@
+{
+  "rules": [
+    {
+      "rule": "only group-uniform decisions may affect the number of visits to a barrier",
+      "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
+      "cases": [
+        {
+          "name": "captured-choice",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(ok: boolean): void { each(i => { if (ok) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "captured-count",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(count: uint32): void { each(i => { for (let n: uint32 = 0; n < count; n += 1) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "after-different-paths",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; function touch<T>(x: T): void {} export function run(): void { each(i => { if (i === 0) touch(i); else touch(i + 1); sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "after-return-in-callee",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; function maybe(n: uint32): void { if (n === 0) return; touch(n); } function touch<T>(x: T): void {} export function run(): void { each(i => { maybe(i); sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "different-call-sites",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; function same(n: uint32): boolean { return n === 0; } export function run(count: uint32): void { each(i => { same(i); if (same(count)) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "direct-acknowledgement",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { if (i === 0) unsafe(() => sync()); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "uniform-member",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync, At } from \"./native\"; export function run(): void { each(i => { if (i.group === 0) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: At) => void): void; export declare function sync(): void; export declare class At implements ImplicitlyCopyable { readonly group: uint32; }",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}},
+                {"id": "test#At", "name": "At", "facts": {"category": "value", "device": true}},
+                {"id": "test#At.group", "name": "At.group", "facts": {"deviceRole": "uniform"}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "uniform-operation",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync, same } from \"./native\"; export function run(value: uint32): void { each(i => { if (same(value)) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void; export declare function same(v: uint32): boolean;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}},
+                {"id": "test#same", "name": "same", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "uniform", "inputs": [{}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "wait-after-loop",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { while (true) { if (i === 0) break; break; } sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "thread-choice",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { if (i === 0) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 94, "end": 100, "related": [{"at": "i === 0", "start": 85, "end": 92}, {"at": "each(i => { if (i === 0) sync(); })", "start": 69, "end": 104}]}]
+        },
+        {
+          "name": "early-return",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { if (i === 0) return; sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 102, "end": 108, "related": [{"at": "i === 0", "start": 85, "end": 92}, {"at": "each(i => { if (i === 0) return; sync();…", "start": 69, "end": 112}]}]
+        },
+        {
+          "name": "skip-before-barrier",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { for (let n = 0; n < 4; n += 1) { if (i === 0) continue; sync(); } }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 137, "end": 143, "related": [{"at": "i === 0", "start": 118, "end": 125}, {"at": "each(i => { for (let n = 0; n < 4; n += …", "start": 69, "end": 149}]}]
+        },
+        {
+          "name": "fewer-visits",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { for (let n = 0; n < 4; n += 1) { sync(); if (i === 0) break; } }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 114, "end": 120, "related": [{"at": "i === 0", "start": 126, "end": 133}, {"at": "each(i => { for (let n = 0; n < 4; n += …", "start": 69, "end": 146}]}]
+        },
+        {
+          "name": "write-under-varying-test",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; export function run(): void { each(i => { let wait = false; if (i === 0) wait = true; if (wait) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 135, "end": 141, "related": [{"at": "i === 0", "start": 103, "end": 110}, {"at": "each(i => { let wait = false; if (i === …", "start": 69, "end": 145}]}]
+        },
+        {
+          "name": "return-of-a-helper",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; function same(n: uint32): boolean { return n === 0; } export function run(): void { each(i => { if (same(i)) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 148, "end": 154, "related": [{"at": "same(i)", "start": 139, "end": 146}, {"at": "each(i => { if (same(i)) sync(); })", "start": 123, "end": 158}]}]
+        },
+        {
+          "name": "unclassified-native-result",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync, check } from \"./native\"; export function run(): void { each(i => { if (check()) sync(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void; export declare function check(): boolean;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}},
+                {"id": "test#check", "name": "check", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 101, "end": 107, "related": [{"at": "check()", "start": 92, "end": 99}, {"at": "each(i => { if (check()) sync(); })", "start": 76, "end": 111}]}]
+        },
+        {
+          "name": "caller-skips-helper",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; function together(): void { sync(); } export function run(): void { each(i => { if (i === 0) together(); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 67, "end": 73, "related": [{"at": "i === 0", "start": 123, "end": 130}, {"at": "together()", "start": 132, "end": 142}, {"at": "each(i => { if (i === 0) together(); })", "start": 107, "end": 146}]}]
+        },
+        {
+          "name": "early-return-in-helper",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync } from \"./native\"; function step(x: uint32): void { if (x === 0) return; sync(); } export function run(): void { each(i => step(i)); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 93, "end": 99, "related": [{"at": "x === 0", "start": 76, "end": 83}, {"at": "step(i)", "start": 143, "end": 150}, {"at": "each(i => step(i))", "start": 133, "end": 151}]}]
+        },
+        {
+          "name": "callback-count-not-guaranteed",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, sync, repeat } from \"./native\"; export function run(): void { each(i => { repeat(() => sync()); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function sync(): void; export declare function repeat(f: () => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#sync", "name": "sync", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "deviceRole": "barrier", "inputs": []}},
+                {"id": "test#repeat", "name": "repeat", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [{"escapes": "no", "accepts": "native", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL04", "at": "sync()", "start": 102, "end": 108, "related": [{"at": "repeat(() => sync())", "start": 89, "end": 109}, {"at": "each(i => { repeat(() => sync()); })", "start": 77, "end": 113}]}]
+        }
+      ]
+    }
+  ]
+}

@@ -6,15 +6,15 @@
 
 const log = "Shared<Log>";
 const counts = "this.log.value.n.store(this.log.value.n.load() + ";
-const lines = [
+const lines = fixture => [
     "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
     // Each object counts one when it is made, and a thousand when it ends in the way that belongs to its class.
     ...["Tx", "Ty"].map(name => `class ${name} { log: ${log}; constructor(log: ${log}) { this.log = copy(log); ${counts}1); } @finish end(this: owned<${name}>): void { ${counts}1000); } }`),
     `class K { log: ${log}; constructor(log: ${log}) { this.log = copy(log); ${counts}1); } @drop close(this: mut<K>): void { ${counts}1000); } }`,
     "function may(fails: boolean): void { if (fails) throw new Error(\"on the way\"); }",
     "async function tick(): Task<void> { }",
-    "async function start(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
-    "function late(): void { start(); }",
+    fixture?.start ?? "async function start(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
+    "function late(): void { const t = start(); }",
 ];
 const values = { Tx: "new Tx(log)", Ty: "new Ty(log)", K: "new K(log)", null: "null", int32: "7", "int32[]": "[1, 2]" };
 const finished = ["Tx", "Ty"];
@@ -142,8 +142,8 @@ const places = [
     { id: "field of a new object", x: "this.x", kinds: ["store", "test", "branch", "loop", "may", "region", "change"], stays: true, assigned: true, around: (text, first, n) =>
         [`class H { x: U; last: int32; constructor(log: ${log}${flags(n)}) { this.x = ${first}; ${text} this.last = 1; } @finish close(this: owned<H>): void { settle(move(this.x)); } }`,
             `function work(log: ${log}${flags(n)}): void { new H(log${given(n)}).close(); }`] },
-    { id: "result", x: "x", kinds: ["end", ...all.filter(kind => kind !== "leave")], fails: true, around: (text, first, n) =>
-        [`function give(log: ${log}${flags(n)}): U { try { let x: U = ${first}; const t: Task<void> | null = c${n - 1} ? start() : null; ${text} return move(x); } catch (e) { return ${first}; } }`,
+    { id: "result", x: "x", kinds: ["end", ...all.filter(kind => kind !== "leave")], fails: true, around: (text, first, n, fixture) =>
+        [`function give(log: ${log}${flags(n)}): U { try { let x: U = ${first}; const t: ${fixture?.type ?? "Task<void>"} | null = c${n - 1} ? start() : null; ${text} return move(x); } catch (e) { return ${first}; } }`,
             `function work(log: ${log}${flags(n)}): void { settle(give(log${given(n)})); }`] },
     { id: "field of a record", x: "r.x", whole: "r", type: "R", kinds: ["store", "test", "branch", "loop", "change", "carry"], stays: true, around: (text, first, n) =>
         ["type R = { x: U, n: int32 };", "function accept(r: owned<R>): void { let { x } = move(r); settle(move(x)); }",
@@ -153,7 +153,7 @@ const places = [
 // What the program does with all sequences of answers that `work` can get.
 const run = n => `export function run(way: int32): int32 { const log = new ${log}(new Log()); try { work(log${Array.from({ length: n }, (_, at) => `, ((way >> ${at}) & 1) === 1`).join("")}); } catch (e) {} return log.value.n.load(); }`;
 
-export function* programs(count) {
+export function* programs(count, fixture) {
     const pick = random(7), seen = new Set();
     for (let made = 0; made < count; ) {
         const union = unions[pick(unions.length)], place = places[pick(places.length)], first = union[pick(union.length)];
@@ -165,7 +165,7 @@ export function* programs(count) {
         const used = { count: 0 }, text = write(body, place, used);
         if (place.fails) used.count += 1;
         if (used.count > 5) continue;
-        const source = [...lines, ...helpers(union), ...place.around(text, values[first], used.count), run(used.count)].join("\n");
+        const source = [...lines(fixture), ...helpers(union), ...place.around(text, values[first], used.count, fixture), run(used.count)].join("\n");
         if (seen.has(source)) continue;
         seen.add(source);
         made += 1;

@@ -1,30 +1,65 @@
 ---
 title: "Compilation targets"
-description: "A target turns a checked Tsonic program into code for a particular platform. The examples in this handbook run on JavaScript under Node."
-spec: ["HLD.md", "lld/13-modules.md", "lld/16-our-libraries.md", "lld/24-native-targets.md"]
+description: "Choose the output language for a project. The same checks for types and ownership apply to all four targets."
+spec: ["HLD.md", "lld/13-modules.md", "lld/21-command.md"]
 ---
 
 ## Choose a target
 
-| Target | What it builds | Where to start |
-| --- | --- | --- |
-| JavaScript | ES modules for Node, with an application entry point or selected library functions | [Install and run](../start/install.md) |
-| Mojo | Mojo modules that `mojo build` compiles to a native program | [Build the Mojo target](https://github.com/tsoniclang/tsonic-mojo#build-and-test) |
-| .NET | The [design for CIL](https://github.com/tsoniclang/tsonic-cil) describes a separate target. This handbook has no .NET build instructions. | [Target design](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/24-native-targets.md) |
+Choose a backend for each environment where the program will run.
+A project can share its source and select more than one backend.
 
-The JavaScript compiler for Tsonic 0.3.0 requires Node 26 starting at 26.13.1. The JavaScript target supports Node. Browsers have not been tested. The Mojo target uses Mojo 1.3.0. Its `node:` and `js:` libraries cover part of the JavaScript packages. Check the [module list](../libraries/modules.md) before choosing a platform for a project.
+| Target | Key | Default output | Next step |
+| --- | --- | --- | --- |
+| [JavaScript](../javascript/build.md) | `js` | ES modules in `out/js` | Run with Node |
+| [Mojo](../mojo/build.md) | `mojo` | Mojo sources in `out/mojo` | Compile with Mojo |
+| [C#](../csharp/build.md) | `csharp` | C# sources in `out/csharp` | Build or publish with the .NET SDK |
+| [Rust](../rust/build.md) | `rust` | Rust sources in `out/rust` | Build with Cargo |
+
+[Install the command and backends](../start/install.md) in the project. List the selected keys in `targets` in [the settings file](../modules/settings.md). Each backend uses the common sources, any files for its target and the dependencies for that platform.
+
+## Which features can I use?
+
+| Scope | Examples |
+| --- | --- |
+| Shared language rules | [Conditions on calls](../modules/unsafe.md), [attribute placement](../compile-time/attributes.md), ownership and the effect of `--test` on [indexed access](../collections/unchecked.md) |
+| All four targets | [Unfilled storage](../collections/unfilled.md) and [CPU vectors](../collections/simd.md). The JavaScript implementation works one element at a time. |
+| Mojo, C# and Rust | Raw addresses and allocators in `@tsonic/pointers`. See the setup for [Mojo](../mojo/pointers.md), [C#](../csharp/pointers.md) and [Rust](../rust/pointers.md). |
+| Mojo | [GPU execution](../gpu/first.md) on compatible Linux hardware. The JavaScript library reports no device. The GPU package does not supply a C# or Rust implementation. |
+
+An attribute may request a native facility. Check that the selected
+target can supply it even when its placement is valid.
+
+## Tasks and async sequences
+
+A [background call](../concurrency/tasks.md#run-work-in-the-background) leaves its result to the runtime. Wait explicitly to use the result or handle a failure. Avoid relying on the delay before a completed task resumes. Task ownership, closing an iterator and the reporting of an unhandled failure can depend on the platform.
+
+| Target | What to check before returning or dropping a task |
+| --- | --- |
+| [JavaScript](../javascript/limits.md#work-with-promises-and-async-generators) | An ordinary exit that discards an owned task can be refused. Use an explicit wait to observe the result. |
+| [Mojo](../mojo/limits.md#wait-for-work-and-handle-errors) | Releasing the owner can close a suspended task immediately. Cleanup can fail at that point. |
+| [C#](../csharp/limits.md#handle-asynchronous-work) | Keep the dispatcher running for pending operations. A managed caller uses the host named by the manifest. |
+| [Rust](../rust/limits.md#wait-for-work) | Drive a library future on the Tsonic loop. Closing a chain of waits can use the native stack. |
 
 ## Keep the same public interface
 
-Import the common file name. A [file for one target](../modules/targets.md) can replace the implementation while keeping the names and types of public declarations. Use the common name in the package settings too.
+Import the common file name. A [file for one target](../modules/targets.md) can replace the implementation while keeping the names and types of public declarations. Use the common name in the package settings too. Here each implementation returns the same abbreviation.
 
 ```ts {file="unit.ts" project="scale"}
 export function unit(): string { return "metres"; }
 ```
 
-```ts {file="unit.js.ts" project="scale"}
+```ts {file="unit.js.ts" target="js" project="scale"}
 export function unit(): string { return "m"; }
 ```
+
+```ts {file="unit.mojo.ts" target="mojo" project="scale"}
+export function unit(): string { return "m"; }
+```
+
+For C# put the same implementation returning `"m"` in `unit.csharp.ts`.
+For Rust put it in `unit.rust.ts`. The importer below always names
+`unit.ts`.
 
 ```ts {file="label.ts" project="scale" call="label(3)" gives='"3 m"'}
 import { unit } from "./unit.ts";
@@ -35,54 +70,3 @@ export function label(length: int32): string {
 ```
 
 The program uses the same rules for [integer arithmetic](../basics/arithmetic.md), [cleanup](../errors/cleanup.md) and [map order](../collections/maps.md) across targets. Calls into a native library and the scheduling of [tasks](../concurrency/tasks.md) use the platform. A program should not depend on a particular delay when a completed task is awaited.
-
-## Pass numbers to JavaScript
-
-Integer types through 32 bits and both floating-point types use a JavaScript `number`. The generated code keeps operations at the requested width. A `float32` rounds at each operation.
-
-```ts {file="reading.ts" call="steps(16777216)" gives="16777216"}
-export function steps(reading: float32): float32 {
-    return reading + 1;
-}
-```
-
-Both 64-bit integer types use a JavaScript `bigint`. In the call and result below, `n` belongs to the JavaScript literal. The Tsonic source has no such suffix.
-
-```ts {file="serial.ts" call="next(9007199254740992n)" gives="9007199254740993n"}
-export function next(number: uint64): uint64 {
-    return number + 1;
-}
-```
-
-## Pass bytes and writable inputs
-
-JavaScript supplies a `Uint8Array` for a byte array. For a writable number, pass the object and the key of the place to change. The [library manifest](../modules/embedding.md) lists the inputs and results for each selected function.
-
-```ts {file="packet.ts" call="first(new Uint8Array([42, 17]))" gives="42"}
-export function first(bytes: uint8[2]): uint8 {
-    return bytes[0];
-}
-```
-
-```ts {file="packet.ts" call="(() => { const cell = [10]; count(cell, 0); return cell[0]; })()" gives="11"}
-export function count(value: mut<int32>): void {
-    value += 1;
-}
-```
-
-The JavaScript build emits no TypeScript declaration files for the output. Keep the caller's argument types and access to borrowed values consistent with the manifest.
-
-## Read an error from the JavaScript target
-
-A program can pass the language checks and still have an interface that JavaScript cannot use. For example, JavaScript receives both `int32` and `float64` as numbers. A union of the two gives a caller no way to say which variant it supplies.
-
-| Code | What to check |
-| --- | --- |
-| `JS_ROOT` | Select an application entry or concrete exported functions of a library. |
-| `JS_NAME` | Give each selected function a distinct export name. Avoid `then` because a dynamic import uses promises. |
-| `JS_ENTRY` | Expose a signature in which JavaScript can distinguish union members. |
-| `JS_PROVIDER` | Check the [native file](../modules/native-files.md) and the operations it exports. |
-| `JS_LIMIT` | Check the target's reported limit and the nesting of the selected types. |
-| `JS_INTERNAL` | Report the compiler failure with the input and the command. |
-
-For errors in the program itself, see [compiler errors](errors.md). For the settings file or the output folder, see [command errors](limits.md#check-the-project-settings).

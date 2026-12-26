@@ -17,6 +17,9 @@ A program uses a library of a platform that has no Tsonic source. The target rea
 
 ## 2. The interface
 
+Each target reader sets and enforces its own fixed resource limits for inspecting declarations.
+The shared request carries no reader budget.
+
     find(name, from)      -> Found(library) | Missing(reason)
     describe(request)     -> answer
 
@@ -101,7 +104,7 @@ A test compares the selected with the full description: the same program has the
 | `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
 | `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
 | `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
-| `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `passes`: it comes out of this operation | no: the function must not fail |
+| `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `kernel`: prepare a [device function](25-kernels.md); `passes`: it comes out of this operation | no: the function must not fail |
 | `reenters` | `no`, `yes` | yes |
 | `sendable`, `shareable` | `no`, `yes`, `if`: its fields and type arguments decide, as for a class of the program | no |
 | `identity` of a handle | `yes`: every copy of the handle names the same object, so `===` compares objects; `no` | no |
@@ -124,10 +127,23 @@ A test compares the selected with the full description: the same program has the
 
 **What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. Section 6 lists these guarantees. They are the only general statements that a target makes.
 
-Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
+The target states facts from the platform's data. An author can state facts in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
 
-**The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
-- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`.
+For a function, method (including a static method) or constructor with a
+Tsonic body, the only permitted rule is `{ "requires": { "text": "…" } }`.
+Use the same `stateRequires` on the whole operation. Check the body and
+all its effects as usual. Require `unsafe` at the direct call or construction
+(UNSAFE01). This acknowledgement does not cover arguments or calls inside
+the body. Refuse a function value or interface implementation that would
+lose the condition and a hook with no explicit call to acknowledge.
+An interface method may carry the same rule. Calls through the interface
+or a type parameter bounded by it need the acknowledgement. An implementing
+method with its own condition requires a condition on the interface method.
+An implementation without one can be called directly without `unsafe`.
+A name without a declaration still gives IN10.
+
+**The rules file.** It has the same form for every target. It has a field for each external declaration and for each checked body or interface method with an explicit condition. The name of the field is
+- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`. A field of an external class may be named as `Class.field` for its uniformity statement. It has no argument list.
 - `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
 
     {
@@ -151,7 +167,9 @@ Who can state facts: the target from the platform's data, and the author of a na
 | `inputs` | a list with one object for each input, without the receiver | |
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
-| `accepts` of an input | `"no"`, `"native"`, `"passes"` | `stateFact` |
+| `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
+| `deviceRole` of a function or `uniform` on a readonly device field, `deviceFeature` of a function or class | operation and feature in [part 25](25-kernels.md) | `stateFact` |
+| `accepts` of an input | `"no"`, `"native"`, `"passes"`, `"kernel"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
 | `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. An empty list says that it is never called. | `stateCalls`, once for each word, or once with `"never"` |
 | `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
@@ -242,7 +260,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | Mojo `ref` with open mutability, `out`, `deinit` | two overloads, the result, `owned`. If this does not fit exactly, it is left out. |
 | a bound that Tsonic does not have, such as `new()` | left out |
 
-**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. The Mojo reader uses `mojo doc` on an installed package, either as sources or as a compiled `.mojoc` file. The .NET reader uses assembly metadata.
+**Reading.** Metadata inspection loads no library code. The Mojo reader uses `mojo doc` on installed sources or a compiled `.mojoc`. C# reads restored compile assets and current imported assemblies. The SDK checks local sources with the generated code in one project. Report missing or stale inputs with the user command under [B8](13-modules.md#8-building). No reader initializes, restores or builds the platform project. Rust uses locked offline `cargo metadata` for crate identities. Rustdoc type checks a crate when its signature data is absent or stale. The pinned stable toolchain needs `RUSTC_BOOTSTRAP=1` only for this read of unstable JSON, never for a program build. Check the format version. Build scripts and procedural macros of the crate and its dependencies can run even during `check`. Use trusted inputs. Offline resolution and a separate cache do not restrict what third-party code can do.
 
 ## 7. One form for each kind of thing
 
@@ -287,58 +305,20 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 | | |
 | --- | --- |
-| a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo. The backend converts them at the call. The types of the declaration say everything about it, so the rules file says nothing. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
+| a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo, a future and a struct with `async fn next` on Rust. The backend converts them at the call. The types of the declaration say everything about it, so the rules file says nothing. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
 | a task as an input | only `owned`, because it is waited for once. Another one is refused by the target. |
 | what happens when the file is loaded | nothing that can be noticed. It may prepare private data. |
-| what stays between two calls | On JavaScript and .NET it is a variable of the file. Mojo has no variables outside of functions. There the backend keeps a place for each thread and gives it to the functions that need it, before the inputs of the declaration, and the loop of the thread in the same way. The declaration does not show it. |
+| what stays between two calls | JavaScript and Rust use module variables. C# uses static data on the native module class. Keep thread-bound state per thread. Mojo has no variables outside of functions. There the backend keeps a place for each thread and gives it to the functions that need it, before the inputs of the declaration, and the loop of the thread in the same way. The declaration does not show it. |
 
-**Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader asks the compiler of the platform which signature it takes. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
+**A function that a library keeps.** The library owns it and ends it exactly once on the program thread, after its last call or when detached, whichever ends its use. This includes cancellation, removal of a listener, release of its source and a call that failed. If a call is still running, wait until it returns or fails. An error of the end follows the rule for an error of the call. Mojo and Rust end remaining handlers with the loop. In C# account for each invocation of a retained delegate and detach it deterministically. JavaScript makes no guarantee for a listener still attached at program exit.
+
+**Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader determines which signature the platform compiler selects. Query the compiler or its in-process equivalent, or prove the unique fully typed binding from metadata and compare that resolver with the compiler in conformance cases. Omit uncertain selections. Never select the first matching candidate. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
 
 **Left out, with this reason:** needs a subclass; members of `dynamic`, and reflection; not possible with NativeAOT; a loan goes to a place that the description cannot name; absence inside absence would be lost; two overloads have the same form in Tsonic; a bound has no form in Tsonic; a macro; a type that cannot be moved.
 
 **Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message about an operation of a library, or about its description, shows the native name. A message about something left out shows the name in Tsonic, and its reason can have the native one.
 
-## 8. Examples
-
-The facts are shortened to what is special.
-
-**.NET.** The program uses `Write` and `Flush`:
-
-    export declare class Stream implements ImplicitlyCopyable { private constructor(); }
-    export declare class StreamWriter implements ImplicitlyCopyable {
-        constructor(stream: Stream);
-        constructor(path: string);
-        Write(value: string): void;
-        Write(value: int32): void;
-        Write(value: Unknown): void;   // object
-        Flush(): void;
-    }
-    facts     Stream, StreamWriter: category handle
-
-**Rust.** `fn first(&self) -> Option<&u8>`, `fn slot(&mut self, i: usize) -> &mut u8`, and `fn save<'a>(to: &mut Option<&'a i32>, from: &'a i32)`:
-
-    export declare class Buffer {
-        constructor();
-        first(): uint8 | null;
-        slot(this: mut<Buffer>, i: uint64): mut<uint8>;
-    }
-    facts     Buffer: category owner, release platform; sendable, shareable
-              slot: escapes result
-    omitted   save: a loan goes to another input
-
-**Mojo.** `def each[T: Copyable, //, N: Int](items: List[T], mut count: Int, var last: T)`:
-
-    export declare function each<T extends Copyable, N extends comptime<int64>>(items: List<T>, count: mut<int64>, last: owned<T>): void;
-    facts     fails no; count writes contents; items and count escape no
-
-**JavaScript.** `statSync` of `"fs"`:
-
-    export declare function statSync(path: string): Stats;
-    export declare class Stats implements ImplicitlyCopyable {
-        private constructor();
-        size(): float64;
-    }
-    facts     category handle
+## [8. Examples](details/14-examples.md#8-examples)
 
 ## 9. Use of the answer
 
@@ -346,7 +326,7 @@ The facts are shortened to what is special.
 2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the id, the native name and the code of the finding.
 3. `signatures/inputs/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
 4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
-5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
+5. `Program` gives each use its id, declaring class if any, contract, closed receiver, type and static arguments. The id selects the link. It has no grammar from which a target may recover the class or the kind of call. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
 
 **Inside**
 
@@ -538,7 +518,7 @@ A reader can also describe a class for the types that the library names, as one 
 | source/items | the ids of a project with their names and statements, what was left out, and where the text of each id begins, for the `item` of an IN10 | the meaning of a statement |
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/calls/omissions | whether a call could mean something that was left out | the choice of an overload |
-| signatures/types/categories | the category of each class of a library, whether its head and its fields agree | layout |
+| signatures/types/categories | the category of each library class, whether its head and fields agree, and its device representation when one is declared | layout |
 | signatures/relations/crossing | which types a library can be given for a type parameter | functions as inputs: `signatures/descriptions/callbacks` |
 | typing/bodies/forwarding | the body of a method of a library that supplies an interface | |
 | signatures/headers/applied | the contract of one application, from that of the declaration and the types that are given | the statements |
@@ -590,10 +570,15 @@ Size of an answer for .NET, for a program that uses files, `HttpClient` and `Sys
 
 Finding them took less than 0.1 s. The time of the check itself is not measured.
 
-**Measured for JavaScript**, on 2026-12-24, with the types of the 57 modules of Node. Each exported function and class was built in a program once, with the smallest number of inputs:
+**Measured for JavaScript** with the types of the 57 modules of Node. Each exported function and class was built in a program once, with the smallest number of inputs:
 
 | Works | Refused with a reason | Needs an object, a function or a list |
 | --- | --- | --- |
 | 494 | 34 | 314 |
 
 "Works" means that it was built and that the link names an export. Of the 494, 7 are in the types and not in the installed Node, for example `StatsFs` of `fs`.
+
+## Attributes
+
+A marker item uses only the [facts of part 27](target-access/27-attributes.md#described-markers).
+Its import supplies a name for a directive. It provides no callable operation.

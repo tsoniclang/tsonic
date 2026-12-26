@@ -3,8 +3,8 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../../platfor
 import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { NumberSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow } from "../rows/type-rows.js";
-import { Error, type mut, type uint32 } from "../../platform/core.js";
+import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
 // The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
@@ -18,6 +18,7 @@ export class TypeBounds {
     private sends: PairIndex | null;
     private shares: PairIndex | null;
     private copyRights: PairIndex;
+    private plain: PairIndex;
     private claims: List<TransferCapability>;
     // The record type of a bound by shape.
     private shapes: PairIndex;
@@ -34,6 +35,7 @@ export class TypeBounds {
         this.sends = null;
         this.shares = null;
         this.copyRights = new PairIndex();
+        this.plain = new PairIndex();
         this.claims = createList<TransferCapability>();
         this.shapes = new PairIndex();
         this.sets = new PairIndex();
@@ -68,6 +70,23 @@ export class TypeBounds {
     binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
         const index = this.staticDomains.lookup(owner.position, position);
         return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    // Slot zero denotes the class itself. Parameters use their position plus one.
+    declarePlain(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null): void {
+        this.plain.insert(owner.position, slot === null ? 0 : slot + 1, 0);
+    }
+
+    plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
+        if (slot !== null && this.numbers(owner, slot) !== null) return true;
+        return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
+    }
+
+    // A type parameter or its application, if a value of any type can be there.
+    arbitrary(type: TypeRow): boolean {
+        if (!type.kind().open()) return false;
+        const shape = type.shape;
+        return !is<Variable>(shape) || shape.asked || !this.plainBound(shape.declaration, shape.position);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
@@ -126,7 +145,10 @@ export class TypeBounds {
 
     // A number can be sent, shared and copied.
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (this.numbers(owner, slot) !== null) return true;
+        return this.numbers(owner, slot) !== null || this.declaredThreadBound(owner, slot, requirement);
+    }
+
+    declaredThreadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
         if (requirement.send) return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
         return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
     }

@@ -62,7 +62,7 @@
               ]
             }
           ],
-          "calls": [{"call": "run", "gives": "text"}]
+          "calls": [{"call": "run", "gives": "text", "evaluation": "CONST03"}]
         }
       ]
     },
@@ -155,7 +155,7 @@
               ]
             }
           ],
-          "calls": [{"call": "run", "gives": true}]
+          "calls": [{"call": "run", "gives": true, "evaluation": "CONST03"}]
         }
       ]
     }

@@ -1,15 +1,18 @@
+import type { IdList } from "../../base/identity/list.js";
+import type { Source } from "../applications/translation.js";
+import type { Initializers } from "../templates/initializers.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import type { InstanceKey } from "../../core/storage/key.js";
 import { Application } from "../../diagnostics/made.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Required, type TypedExpression } from "../../typing/rows/expressions.js";
 import { Followed } from "../applications/demand.js";
@@ -19,14 +22,16 @@ import type { Templates } from "../templates/templates.js";
 import { generic } from "../applications/translation.js";
 import { appliedText } from "../types/type-text.js";
 
-// A place of `code` that has no function yet, with the instance of the function around it.
+// A required calculation that must finish before following an application further.
 export class Waiting implements ImplicitlyCopyable {
     readonly place: NodeId;
+    readonly text: boolean;
     readonly owner: DeclarationId;
     // Null if the function around is not generic.
     readonly application: Applied | null;
 
-    constructor(place: NodeId, owner: DeclarationId, application: Applied | null) {
+    constructor(place: NodeId, owner: DeclarationId, application: Applied | null, text: boolean) {
+        this.text = text;
         this.place = place;
         this.owner = owner;
         this.application = application;
@@ -53,7 +58,7 @@ class Found {
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const meaning = row.meaning;
-            if (is<Required>(meaning) && meaning.made) this.add(new Waiting(row.node, owner, null), 0);
+            if (is<Required>(meaning) && meaning.made) this.add(new Waiting(row.node, owner, null, true), 0);
         }
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) this.direct(owner, rowAt(rows.arrows, i).rows);
     }
@@ -70,6 +75,9 @@ export function hasApplication(waiting: List<Waiting>): boolean {
 export class Progress {
     // There is always one row, so that a search can take it.
     followed: List<Followed>;
+    pending: List<uint32>;
+    seeded: boolean;
+    instances: uint32;
     claimed: uint32;
     definitions: uint32;
     // The package that is compiled. A finding does not show it the private types of other packages.
@@ -79,6 +87,9 @@ export class Progress {
         this.reader = reader;
         this.followed = createList<Followed>();
         appendRow(this.followed, new Followed());
+        this.pending = createList<uint32>();
+        this.seeded = false;
+        this.instances = 0;
         this.claimed = 0;
         this.definitions = 0;
     }
@@ -100,34 +111,80 @@ export class Progress {
     }
 }
 
+// Module initializers and early questions can call a generic function before an ordinary entry does.
+export class Roots {
+    readonly bindings: borrow<Bindings, bindings>;
+    private readonly constants: borrow<Initializers, constants>;
+    private readonly ready: borrow<IdList<Declaration>, ready>;
+    private readonly source: borrow<Source | null, source>;
+
+    constructor(bindings: Bindings, constants: Initializers, ready: IdList<Declaration>, source: Source | null) {
+        this.bindings = bindings;
+        this.constants = constants;
+        this.ready = ready;
+        this.source = source;
+    }
+
+    seed(headers: mut<Headers>, search: mut<Search>, reports: mut<Reports>): void {
+        const source: borrow<Source | null> = this.source;
+        if (source !== null) search.demand.calls(headers, source.declaration, source.body, reports);
+        for (let i: uint32 = 0; i < this.ready.count() && !reports.stopped(); i += 1) {
+            const item = this.constants.source(this.ready.at(i));
+            search.demand.calls(headers, item.declaration, item.body, reports);
+        }
+    }
+}
+
 // All places of `code` that the program can come to and that have no function yet: those of the functions that are not generic,
 // and those of the instances that these need. The rounds before have made the functions of everything that is known, so only the
 // new functions and instances have such places. They have the order of the source, and at one place that of the search.
-export function waitingIn(bindings: Bindings, headers: mut<Headers>, templates: mut<Templates>, progress: mut<Progress>,
+export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Templates>, progress: mut<Progress>,
     reports: mut<Reports>): List<Waiting> {
     let found = new Found();
+    const bindings: borrow<Bindings> = roots.bindings;
     let search = new Search(bindings);
     search.resume(exchangeRow(progress.followed, 0, new Followed()), progress.claimed);
+    if (!progress.seeded) roots.seed(headers, search, reports);
+    progress.seeded = true;
     const first = progress.definitions;
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
         if (!headers.hasBody(bindings, id) || generic(bindings, headers, id)) continue;
         search.demand.reserveDefinition(headers, id, reports);
     }
+    const previous = rowCount(progress.pending);
+    let resume = createList<uint32>();
+    let index: uint32 = 0;
     while (true) {
-        const position = search.next(headers, templates, reports);
+        const position = index < previous ? rowAt(progress.pending, index) : search.next(headers, templates, reports);
+        if (index < previous) index += 1;
         if (position === null) {
             if (search.answer(headers, reports)) continue;
             break;
         }
         const application = new Applied(search.demand.key(position), search.demand.requested(position));
+        if (bindings.hasAssociated() && waitingForOwner(headers, application)) { appendRow(resume, position); continue; }
+        const site = missing(headers, application.key);
+        if (site !== null) {
+            found.add(new Waiting(site, application.key.declaration, application, false), position + 1);
+            appendRow(resume, position);
+            continue;
+        }
+        search.demand.asker = position;
         const requests = search.requests(headers, templates, application, null, reports);
-        if (requests === null) continue;
+        if (requests === null) {
+            if (headers.editTypes().calculations.defer()) {
+                reports.resume();
+                appendRow(resume, position);
+            }
+            continue;
+        }
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const target = rowAt(requests, i);
-            if (target.made) found.add(new Waiting(target.fragment, application.key.declaration, application), position + 1);
+            if (target.made) found.add(new Waiting(target.fragment, application.key.declaration, application, true), position + 1);
         }
     }
+    progress.pending = move(resume);
     progress.claimed = search.claimed();
     progress.definitions = bindings.count();
     exchangeRow(progress.followed, 0, move(search).leave());
@@ -137,6 +194,18 @@ export function waitingIn(bindings: Bindings, headers: mut<Headers>, templates: 
         if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) continue;
         found.direct(id, templates.sources.at(id).rows());
     }
+    return ordered(found);
+}
+
+function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
+    const owner = application.key.owner;
+    if (owner === null) return false;
+    const actuals = headers.types().actuals(owner);
+    headers.editTypes().calculations.require(application.key.declaration, actuals, application.site);
+    return headers.types().calculations.waiting();
+}
+
+function ordered(found: Found): List<Waiting> {
     const count = rowCount(found.rows);
     const order = new OrderedPositions(count, (left, right) => {
         const before = rowAt(found.rows, left).place.position;
@@ -146,4 +215,13 @@ export function waitingIn(bindings: Bindings, headers: mut<Headers>, templates: 
     let result = createList<Waiting>();
     for (let i: uint32 = 0; i < count; i += 1) appendRow(result, rowAt(found.rows, order.at(i)));
     return move(result);
+}
+
+// The operands may depend on earlier sizes in the same function.
+function missing(headers: Headers, key: InstanceKey): NodeId | null {
+    for (let i: uint32 = 0; ; i += 1) {
+        const term = headers.types().calculation(key.declaration, i);
+        if (term === null) return null;
+        if (headers.calculated(term.site, key.owner, key.actuals.domain) === null) return new Id<Node>(term.site);
+    }
 }

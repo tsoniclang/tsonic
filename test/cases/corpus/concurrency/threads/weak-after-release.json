@@ -44,9 +44,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "run", "gives": true},
-            {"call": "events", "gives": [8, 42, 9, 7]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "run", "gives": true, "evaluation": "CONST03"},
+            {"call": "events", "gives": [8, 42, 9, 7], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -106,9 +106,9 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "run", "gives": true},
-            {"call": "events", "gives": [5, 3, 2, 1, 9, 3, 2, 1]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "run", "gives": true, "evaluation": "CONST03"},
+            {"call": "events", "gives": [5, 3, 2, 1, 9, 3, 2, 1], "evaluation": "CONST03"}
           ],
           "boundary": true
         }
@@ -161,11 +161,35 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "run", "gives": true},
-            {"call": "events", "gives": [8, 5]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "run", "gives": true, "evaluation": "CONST03"},
+            {"call": "events", "gives": [8, 5], "evaluation": "CONST03"}
           ],
           "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A copied weak handle keeps the counts alive without keeping the payload alive",
+      "cases": [
+        {
+          "name": "copy-a-weak-owner-then-release-the-original",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function observe(s: Shared<Item>): Weak<Item> { const w = s.weak(); return copy(w); }",
+            "function release(s: owned<Shared<Item>>): void {}",
+            "function read(w: Weak<Item>): int32 { const live = w.upgrade(); return live === null ? -1 : live.value.n; }",
+            "export function run(n: int32): int32 {",
+            "    const owner = new Shared<Item>(new Item(n));",
+            "    const observer = observe(owner);",
+            "    const live = read(observer);",
+            "    release(move(owner));",
+            "    return read(observer) === -1 ? live : -2;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [43], "gives": 43, "evaluation": "CONST03" }]
         }
       ]
     }

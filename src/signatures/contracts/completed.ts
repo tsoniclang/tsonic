@@ -83,6 +83,14 @@ export class Headers {
         return term === null ? null : this.table.staticValue(term).bits;
     }
 
+    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
+        return this.table.calculations.calculated(site, owner, domain);
+    }
+
+    supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
+        this.table.calculations.supply(site, owner, domain, term);
+    }
+
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }
     learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
     refuseAnswer(this: mut<Headers>, node: NodeId): void { this.declarations.refuseAnswer(node); }
@@ -340,10 +348,16 @@ export class Headers {
     }
 
     // Applications formed in bodies arrive after the initial storage walk.
-    resolveComponent(this: mut<Headers>, type: TypeId, field: DeclarationId, site: Span,
+    resolveComponent(this: mut<Headers>, bindings: Bindings, type: TypeId, field: DeclarationId, site: Span,
         reports: mut<Reports>): TypeId | null {
         const known = this.component(type, field);
         if (known !== null) return known;
+        if (!this.table.open(type)) {
+            const start = this.table.layouts.components.count();
+            if (!this.formation.components(bindings, this.table, type, reports)
+                || !this.formation.finishComponents(bindings, this.table, start, reports)) return null;
+            return this.component(type, field);
+        }
         const header = this.at(field);
         if (!is<FieldHeader>(header)) throw new Error("Expected field of a class");
         const projected = this.formation.substitutions.member(this.table, type, header.type, reports, site);

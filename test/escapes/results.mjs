@@ -1,8 +1,8 @@
 // Results that nobody gets, one after the other in one body. Each return has a release that fails, and its error leads to the next
 // one: in a handler, in a finalizer, behind a region, or after the rounds of a loop. The model says what happens.
-const head = `
+const head = fixture => `
 async function tick(): Task<void> { }
-async function start(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }
+${fixture?.start ?? 'async function start(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }'}
 class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } }
 type Logs = Shared<Log>;
 function mark(l: Logs, d: int64): void { l.value.n.store((l.value.n.load() * 10 + d) % 1000000007); }
@@ -49,7 +49,7 @@ const ends = [
     ["failed return", (d, leave) => leave(d)],
 ];
 
-function text(chain, leave, beside, end) {
+function text(chain, leave, beside, end, fixture) {
     let digit = 0, names = 0;
     const more = () => beside(d, names += 1);
     const d = () => digit = digit % 9 + 1;
@@ -60,13 +60,13 @@ function text(chain, leave, beside, end) {
         // The next region is around this one, and has something of its own.
         if (i + 1 < chain.length) body = more() + body;
     });
-    return `${head}function pass(t: owned<Task<void>>, r: owned<R>): R { return move(r); }
+    return `${head(fixture)}function pass(t: owned<${fixture?.type ?? "Task<void>"}>, r: owned<R>): R { return move(r); }
 function f(l: Logs, n: int32): R { ${body} }
 export function run(n: int32): string { const l = new Shared<Log>(new Log()); let code: int32 = 0; try { const r = f(l, n); mark(l, 0); } catch { code = 1; } return \`\${l.value.n.load()} \${code}\`; }`;
 }
 
 // One of `every`, from `from` on: `{ name, text }`. The input of `run` is 0 or 1.
-export function* programs(every = 1, from = 0) {
+export function* programs(every = 1, from = 0, fixture) {
     let count = 0;
     let chains = [[]];
     for (let length = 1; length <= 3; length += 1) {
@@ -74,7 +74,7 @@ export function* programs(every = 1, from = 0) {
         for (const chain of chains) for (const leave of leaves) for (const beside of besides) for (const end of ends) {
             count += 1;
             if (count % every !== from) continue;
-            yield { name: [chain.map(row => row[0]).join(", "), leave[0], beside[0], end[0]].join(" / "), text: text(chain, leave[1], beside[1], end[1]) };
+            yield { name: [chain.map(row => row[0]).join(", "), leave[0], beside[0], end[0]].join(" / "), text: text(chain, leave[1], beside[1], end[1], fixture) };
         }
     }
 }

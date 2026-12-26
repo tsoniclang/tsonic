@@ -328,7 +328,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "count=17"}]
+          "calls": [{"call": "run", "gives": "count=17", "evaluation": "CONST03"}]
         }
       ]
     },
@@ -449,7 +449,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 23}]
+          "calls": [{"call": "run", "gives": 23, "evaluation": "CONST03"}]
         }
       ]
     }

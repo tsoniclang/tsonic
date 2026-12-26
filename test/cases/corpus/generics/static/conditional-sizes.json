@@ -1,0 +1,91 @@
+{
+  "rules": [
+    {
+      "rule": "A conditional size has the same type in an early request and in its body. Only the chosen arm runs and fitting follows evaluation.",
+      "cases": [
+        {
+          "name": "extent-one",
+          "source": [
+            "const w: uint32 = 1;",
+            "export function run(): uint32 { const a = new int32[w === 0 ? 0 : w - 1](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 0}]
+        },
+        {
+          "name": "extent-nested",
+          "source": [
+            "const w: uint32 = 3;",
+            "export function run(): uint32 { const a = new int32[w === 0 ? 0 : w === 3 ? w - 1 : w + 1](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "extent-call",
+          "source": [
+            "const w: uint32 = 3;",
+            "function twice(n: uint32): uint32 { return n * 2; }",
+            "export function run(): uint32 { const a = new int32[w === 0 ? 0 : twice(w)](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 6}]
+        },
+        {
+          "name": "extent-group",
+          "source": [
+            "const w: uint32 = 3;",
+            "export function run(): uint32 { const a = new int32[(w === 0 ? 0 : w - 1)](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "extent-skip",
+          "source": [
+            "const w: uint32 = 1;",
+            "export function run(): uint32 { const a = new int32[w === 1 ? 2 : checked(w - 2)](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "member-both",
+          "source": [
+            "const w: uint32 = 3;",
+            "class Box<N extends comptime<uint32>> { static readonly width: uint32 = N === 0 ? N + 1 : N - 1; row: int32[Box.width]; constructor() { this.row = new int32[Box.width](); } }",
+            "export function run(): uint32 { const x = new Box<w>(); return x.row.slice(0).count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "fitted-first",
+          "source": [
+            "const w: uint32 = 3;",
+            "function size<N extends comptime<int32>>(): int32 { return N; }",
+            "export function run(): int32 { const n: uint32 = w === 3 ? w - 1 : 0; return size<n>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 2}]
+        },
+        {
+          "name": "extent-fault",
+          "source": [
+            "const w: uint32 = 1;",
+            "export function run(): uint32 { const a = new int32[w === 0 ? 2 : checked(w - 2)](); return a.slice(0).count; }"
+          ],
+          "library": true,
+          "refused": [{"code":"CONST04","at":"w === 0 ? 2 : checked(w - 2)","start":73,"end":101,"actual":"Overflow","reason":"The result does not fit the type","related":[{"at":"w - 2","start":95,"end":100}]}]
+        }
+      ]
+    }
+  ]
+}

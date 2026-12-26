@@ -8,7 +8,7 @@ import { Advance, Await, Loop, Yield } from "../../../src/core/operations/contro
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { Inputs, resultOf } from "../../../src/core/bodies/inputs.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
-import { type Cleanup, partType } from "../../../src/core/storage/layout.js";
+import { type Cleanup, type InterfaceLayout, partType } from "../../../src/core/storage/layout.js";
 import type { Operation, OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import type { PlaceId, Taken } from "../../../src/core/storage/place.js";
 import { type LivePlace, Release, type ReleaseStep } from "../../../src/core/bodies/release.js";
@@ -52,11 +52,12 @@ class SlowOutside {
                 const entry = program.rows.entries.at(new Id<Entry>(row));
                 this.passes(program, program.rows.instances.at(entry.instance).signature, 0, false);
             }
-            for (let row: uint32 = 0; row < program.rows.deliveries.count(); row += 1) {
-                const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(row));
-                if (this.given.at(delivery.seen.position) === 0) continue;
-                for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
-                    this.passes(program, program.rows.instances.at(program.rows.pool.at(delivery.functions, slot)).signature, 1, false);
+            for (let row: uint32 = 0; row < program.rows.interfaces.count(); row += 1) {
+                const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(row));
+                if (this.given.at(layout.type.position) === 0) continue;
+                for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
+                    const requirement = program.rows.requirements.at(program.rows.pool.at(layout.requirements, slot));
+                    this.passes(program, requirement.signature, 1, false);
                 }
             }
             this.calls(program);
@@ -431,6 +432,8 @@ export function slowCallee(program: Program, body: uint32, operation: uint32): u
     const code = bodies.code(program, body);
     const rows: borrow<BodyRows> = code.body.rows;
     const id = new Id<OperationRow>(operation);
+    // A call with no entry cannot contribute an edge, even when its result would stay in the caller.
+    if (!code.facts.operations.at(id).reached) return null;
     const call = rows.operations.at(id).operation;
     if (!is<Call>(call) || call.result === null) return null;
     const target = bodyOfTarget(call.target);

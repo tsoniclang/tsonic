@@ -84,13 +84,13 @@ export async function main(): Task<void> {
 
 ## Keep the program alive for the right work
 
-When `main` ends, the program releases the tasks it still owns. On Node, a resource from a library such as an open server may keep the process running. Wait in `main` for everything that must finish, then [close the server](../libraries/http.md).
+Keep `main` waiting for each operation that must finish. Whether a timer, an open server or a [background call](tasks.md#run-work-in-the-background) keeps the program alive [depends on the target](../reference/targets.md#tasks-and-async-sequences). An explicit process exit ends the program immediately.
 
 There is no built-in timeout for `main`. A timer or an outside request can still deliver a result even when no task is ready. A target that establishes there is no possible source of the awaited result reports the stalled program.
 
 ## Report a failed delivery
 
-An error that escapes `main` before or after a wait ends the program. Node prints the [uncaught error](../errors/throwing.md) and exits with status 1. Here the program handles a refused delivery, then tries the next address.
+An [uncaught error](../errors/throwing.md) that escapes `main` before or after a wait ends the program. Here the program handles a refused delivery, then tries the next address.
 
 ```ts {file="main.ts" prints="Office sent\nMissing address\nWarehouse sent\n"}
 import { console } from "js:globals";

@@ -11,7 +11,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 = 6;" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-value",
@@ -61,7 +61,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const a = \"x\";" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "hidden-constant",
@@ -78,7 +78,7 @@
             }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "hidden-constant-differs",
@@ -148,7 +148,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3];" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-array-values",
@@ -168,7 +168,7 @@
             { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 | null = null;" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "absent-or-not",

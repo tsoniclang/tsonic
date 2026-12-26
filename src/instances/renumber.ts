@@ -7,7 +7,7 @@ import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Comple
 import { Call, type Target, ValueTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
+import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
     ReturnExit, Scope, ThrowExit, Yield } from "../core/operations/control.js";
 import { resultOf } from "../core/bodies/inputs.js";
 import type { ScopeId } from "../core/storage/marks.js";
@@ -109,7 +109,10 @@ export class Renumbering {
     private block(result: mut<BodyRows>, id: OperationId, part: uint32): Block { return this.list(result, this.kept.list(id, part)); }
 
     step(pool: mut<Pool>, row: Step): Step {
-        if (is<ElementStep>(row)) return new ElementStep(this.value(row.index), row.type);
+        if (is<ElementStep>(row)) {
+            const check = row.bound === null ? null : renumbered(this.operations, new Id<OperationRow>(row.bound)).position;
+            return new ElementStep(this.value(row.index), row.type, check);
+        }
         if (is<EntryStep>(row)) return new EntryStep(this.slot(row.entry), row.key, row.type);
         if (is<SharedStep>(row)) return new SharedStep(row.name, row.type, this.run(pool, this.members, row.fields));
         return row;
@@ -134,7 +137,7 @@ export class Renumbering {
     }
 
     private compute(pool: mut<Pool>, op: Compute): Compute {
-        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.source, op.fails);
+        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.source, op.fails, op.acknowledged);
         const result = this.filled(op);
         if (is<Arithmetic>(op)) {
             const pair = new NumericOperation(op.operator, op.domain, op.policy);
@@ -213,6 +216,7 @@ export class Renumbering {
         if (is<Protect>(op)) return this.protect(result, id, op);
         if (is<Leave>(op)) return new Leave(this.exit(op.exit));
         if (is<Await>(op)) return new Await(this.maybe(op.result), this.value(op.task));
+        if (is<Background>(op)) return new Background(this.slot(op.value));
         if (is<Yield>(op)) return new Yield(this.value(op.value));
         if (!is<Advance>(op)) return op;
         return new Advance(this.slot(op.result), this.slot(op.sequence), this.block(result, id, 0), op.waits);

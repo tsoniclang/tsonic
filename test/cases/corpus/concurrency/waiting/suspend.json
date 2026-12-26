@@ -223,7 +223,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "f()", "start": 118, "end": 121, "related": [{ "at": "f()", "start": 118, "end": 121 }] }
+            { "code": "FINISH02", "at": "f()", "start": 118, "end": 121, "related": [{ "at": "K", "start": 6, "end": 7 }] }
           ]
         },
         {
@@ -239,7 +239,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 17}],
+          "calls": [{"call": "run", "gives": 17, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -393,7 +393,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": "long enough for the text to own memory!"}],
+          "calls": [{"call": "run", "gives": "long enough for the text to own memory!", "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -405,15 +405,6 @@
           "name": "task-sequence-as-value-1",
           "source": [
             "class A { async m(): Task<int32> { return 1; } }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "task-sequence-as-value-2",
-          "source": [
-            "async function pau(): Task<int32> { return 1; }",
-            "function f(): void { const t = pau(); }",
             "export function main(): void {}"
           ],
           "accepted": true
@@ -519,7 +510,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 8}],
+          "calls": [{"call": "run", "gives": 8, "evaluation": "CONST03"}],
           "turn": true
         }
       ]

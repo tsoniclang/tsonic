@@ -134,7 +134,7 @@ class Nightly implements Rate {
 
 class Weekend implements Rate {
     bill(nights: int32): int32 {
-        if (nights <= 3) return 12000;
+        if (nights <= 3) { return 12000; }
         return 12000 + (nights - 3) * 4500;
     }
 }

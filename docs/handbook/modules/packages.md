@@ -6,11 +6,40 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 
 ## Install one package
 
-In the folder containing your application's `package.json`, add the source library for Node.
+| 1. Platform | 2. Tsonic |
+| --- | --- |
+| Prepare the [platform project](../start/install.md) and install its native dependencies with its own tools. | Install the backend and Tsonic libraries through npm. Use `npx tsonic new` only for the starter files. |
+
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
+For JavaScript, add the source library for Node in the folder containing your application's `package.json`.
 
 ```sh
-npm install @tsonic/node-js@0.1.0
+npm install @tsonic/node-js
 ```
+
+For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#setup).
+
+For C#, install the package and reference its project.
+
+```sh
+npm install @tsonic/node-csharp
+dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+dotnet restore
+```
+
+For Rust, install the package and add its crate.
+
+```sh
+npm install @tsonic/node-rust
+cargo add --path node_modules/@tsonic/node-rust
+cargo fetch
+```
+
+The example uses `node:path`. Other modules can need additional
+[Cargo features](../rust/libraries.md#enable-the-features-you-use).
 
 Import one function in `src/main.ts`. The program checks that `basename` keeps just the file name.
 
@@ -19,30 +48,48 @@ import { basename } from "node:path";
 
 export function main(): void {
     const file = basename("orders/report.txt");
-    if (file !== "report.txt") throw new Error(file);
+    if (file !== "report.txt") {
+        throw new Error(file);
+    }
 }
 ```
 
 ```sh
-npx tsonic-js build
-node out/js/start.mjs
+npx tsonic build
 ```
+
+For JavaScript run `node out/js/start.mjs`. For Mojo compile the output and run it.
+
+```sh
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
+./app
+```
+
+Use `dotnet run -c Release` on C# or `cargo run --release` on Rust.
 
 This test finishes without output. To print the result, install the globals package and use the [console](../libraries/process.md).
 
 ## Match the import to the package
 
-The name to install is the npm package name. The name to import comes from the library's `tsonic.json`.
+Use the package name for your target when you install a library. The name to import comes from the library's `tsonic.json`.
 
-| Package and version | Import | What it supplies |
+| Target | npm package for `node:path` | npm package for `js:globals` |
 | --- | --- | --- |
-| `@tsonic/node-js@0.1.0` | `node:path` | Operations on file names |
-| `@tsonic/globals-js@0.1.0` | `js:globals` | Console, dates and other JavaScript operations |
-| `@tsonic/json@0.1.0` | `@tsonic/json` | Reading and writing JSON |
+| [JavaScript](../javascript/libraries.md) | `@tsonic/node-js` | `@tsonic/globals-js` |
+| [Mojo](../mojo/libraries.md) | `@tsonic/node-mojo` | `@tsonic/globals-mojo` |
+| [C#](../csharp/libraries.md#install-dependencies) | `@tsonic/node-csharp` | `@tsonic/globals-csharp` |
+| [Rust](../rust/libraries.md#install-dependencies) | `@tsonic/node-rust` | `@tsonic/globals-rust` |
+
+For [typed JSON](../libraries/json.md), all four targets use
+`@tsonic/json`. For example, install the globals and JSON packages
+together on JavaScript.
 
 ```sh
-npm install @tsonic/globals-js@0.1.0 @tsonic/json@0.1.0
+npm install @tsonic/globals-js @tsonic/json
 ```
+
+Choose the globals package from your target’s row. Follow the linked
+instructions to add SDK or Cargo dependencies for both packages.
 
 A name ending in `:` supplies the modules that start with it. A library with an ordinary name supplies that name and paths below it. Importing the name alone chooses its `index.ts`.
 
@@ -78,55 +125,26 @@ import { read } from "@tsonic/json/reader";
 
 Use the public `parse` function above. Names of the language, such as `int32`, need no import at all. The names `tsonic` and those starting with `tsonic/` or `tsonic:` are reserved.
 
-## Read a JavaScript package
-
-For a name outside the installed Tsonic libraries, the JavaScript target reads the package's TypeScript declarations. For example, a package describing a function from `number` to `number` gives Tsonic a function from `float64` to `float64`. Here a small installed package contains an implementation and its declaration.
-
-```json {file="package.json" project="measure"}
-{ "private": true, "type": "module", "dependencies": { "measures": "1.0.0" } }
-```
-
-```json {file="node_modules/measures/package.json" project="measure"}
-{ "name": "measures", "version": "1.0.0", "type": "module", "types": "index.d.ts" }
-```
-
-```js {file="node_modules/measures/index.js" project="measure"}
-export function metres(km) { return km * 1000; }
-```
-
-```js {file="node_modules/measures/index.d.ts" project="measure"}
-export declare function metres(km: number): number;
-```
-
-```json {file="tsonic.json" project="measure"}
-{ "targets": ["js"], "main": "src/main.ts" }
-```
-
-```ts {file="main.ts" project="measure"}
-import { metres } from "measures";
-
-export function main(): void {
-    const distance: float64 = metres(1.5);
-    if (distance !== 1500.0) throw new Error("Unexpected length");
-}
-```
-
-```sh {project="measure"}
-npx tsonic-js build
-node out/js/start.mjs
-```
-
-In a real installation the package manager supplies the files under `node_modules`. A type the target cannot express gives `LINK10` when you use that declaration. Other declarations remain available. Use a [native file](native-files.md) for the operation you need.
-
-On JavaScript a bare import of `fs` uses Node's own module and needs its type declarations. `node:fs` uses the installed Tsonic library on every target.
+For other names the backend reads the platform's libraries. See [npm packages](../javascript/libraries.md), [Mojo packages](../mojo/libraries.md), [.NET assemblies](../csharp/libraries.md) and [Rust crates](../rust/libraries.md).
 
 ## Make names available in every file
 
 The optional `ambient` list in [project settings](settings.md) gives library module names such as `js:globals`. Add this entry to an application with the globals package installed to use `console` in every file.
 
 ```json
-{ "main": "src/main.ts", "targets": ["js"], "ambient": ["js:globals"] }
+{
+    "main": "src/main.ts",
+    "targets": [
+        "js",
+        "mojo"
+    ],
+    "ambient": [
+        "js:globals"
+    ]
+}
 ```
+
+Both targets use the same name `js:globals`.
 
 Declarations and imports in the file come first, then names of the language, then ambient names. If two ambient modules supply different declarations for the name you use, import the one you want explicitly. An ambient module cannot introduce another meaning for a name of the language.
 

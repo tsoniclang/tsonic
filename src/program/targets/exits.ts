@@ -4,7 +4,7 @@ import { Call } from "../../core/operations/call.js";
 import { Leave, ReturnExit, ThrowExit } from "../../core/operations/control.js";
 import { type Edge, wayCompleted, wayFailed, wayLeft, wayReleased } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
-import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { ReleaseListId, ScopeExit } from "../../core/bodies/release.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
@@ -45,22 +45,22 @@ export class Exits {
     private real: Uint32Vector;
 
     constructor(code: Verified, types: Types, releasing: Releasing, releases: Releases, outline: Outline) {
-        const operations = code.body.rows.operations.count();
+        const allOperations = code.body.rows.operations.count();
         const exits = code.facts.exits.count();
-        this.firsts = zeros(operations);
+        this.firsts = zeros(allOperations);
         this.rest = zeros(exits);
         this.needs = zeros(exits);
-        this.previous = zeros(operations);
-        this.shortening = zeros(operations);
-        this.ending = zeros(operations);
-        this.returns = zeros(operations);
+        this.previous = zeros(allOperations);
+        this.shortening = zeros(allOperations);
+        this.ending = zeros(allOperations);
+        this.returns = zeros(allOperations);
         this.real = zeros(exits);
-        for (let position: uint32 = 0; position < operations; position += 1) {
-            const facts = code.facts.operations.at(new Id<OperationRow>(position));
-            if (releases.throws(releases.of(facts.previous))) this.previous.replace(position, 1);
-            const operation = code.body.rows.operations.at(new Id<OperationRow>(position)).operation;
-            if (is<Leave>(operation) && is<ReturnExit>(operation.exit)) this.returns.replace(position, 1);
-            if (is<Call>(operation) && shortens(types, releasing, operation)) this.shortening.replace(position, 1);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const facts = code.facts.operations.at(id);
+            if (releases.throws(releases.of(facts.previous))) this.previous.replace(id.position, 1);
+            const operation = code.body.rows.operations.at(id).operation;
+            if (is<Leave>(operation) && is<ReturnExit>(operation.exit)) this.returns.replace(id.position, 1);
+            if (is<Call>(operation) && shortens(types, releasing, operation)) this.shortening.replace(id.position, 1);
         }
         // A block has a larger number than the one around it, so the inner scopes come to the front of each list.
         for (let block: uint32 = 0; block < outline.count(); block += 1) {

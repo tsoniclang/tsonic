@@ -184,84 +184,6 @@ $ check
 ! src/main.ts:1:38 BIND04 "c" No value with this name is visible here.
 = 1
 
-== new makes an application that can be built
-$ new
-> Wrote tsonic.json
-> Wrote src/main.ts
-> Wrote x.project
-= 0
-+ tsonic.json
-{
-    "main": "src/main.ts",
-    "targets": ["x"]
-}
-+ x.project
-application
-$ build
-> Wrote out/x
-> Start it with x.
-= 0
-
-== new makes a library
-$ new --library node:
-> Wrote tsonic.json
-> Wrote src/index.ts
-> Wrote x.project
-= 0
-+ tsonic.json
-{
-    "name": "node:",
-    "targets": ["x"]
-}
-+ x.project
-library
-$ check
-> Checked 1 modules
-= 0
-
-== new writes nothing if its source is there
--- src/main.ts
-mine
-$ new
-! Nothing was written, because this exists: src/main.ts
-= 2
-- tsonic.json
-- x.project
-+ src/main.ts
-mine
-
-== new leaves the files of the target that are there
--- x.project
-mine
-$ new
-> Wrote tsonic.json
-> Wrote src/main.ts
-> Left x.project as it is
-= 0
-+ x.project
-mine
-
-== new adds the files of a target that are missing
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["y", "x"] }
-$ new
-> Wrote x.project
-= 0
-$ new
-> Left x.project as it is
-= 0
-$ new --library a
-! There is a tsonic.json in this folder already.
-= 2
-
-== new for a target that the package does not name
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["y"] }
-$ new
-! tsonic.json:1:26 FILE01 The package is not made for x. Add it to targets.
-= 1
-- x.project
-
 == the output of another target stays
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
@@ -365,10 +287,10 @@ export function main(): void {}
 -- out/x.new/part.txt
 part
 $ check
-! out/x FILE04 out/x.new is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.
+! out/x FILE04 out/x.new is there. Wait for any running build to finish. If the path remains, inspect it. Delete it only if it is an unfinished build. Otherwise move it away.
 = 1
 $ build
-! out/x FILE04 out/x.new is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.
+! out/x FILE04 out/x.new is there. Wait for any running build to finish. If the path remains, inspect it. Delete it only if it is an unfinished build. Otherwise move it away.
 = 1
 + out/x.new/part.txt
 part

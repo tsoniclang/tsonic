@@ -96,7 +96,7 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     frame.emit(site, new Arithmetic(end, NumericOperation.select(opAdd, domainUInt32, false), left, right, false));
     const index = operand(frame, position);
     const limit = operand(frame, end);
-    frame.emit(site, new Bound(index, limit, row.node, true));
+    frame.emit(site, new Bound(index, limit, row.node, true, false));
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {

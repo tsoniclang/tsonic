@@ -6,10 +6,10 @@ import { pathToFileURL } from "node:url";
 const directory = process.argv[2];
 if (!directory) throw new Error("Pass the output directory of the syntax library");
 const url = pathToFileURL(resolve(directory, "manifest.json"));
-const { entries } = JSON.parse(await readFile(url, "utf8"));
+const { exports } = JSON.parse(await readFile(url, "utf8"));
 
 async function load(name) {
-    const entry = entries.find(item => item.name === name);
+    const entry = exports.find(item => item.name === name);
     const library = await import(new URL(entry.module, url));
     return library[name];
 }

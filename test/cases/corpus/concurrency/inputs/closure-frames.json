@@ -15,7 +15,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": 9}],
+          "calls": [{"call": "run", "with": [8], "gives": 9, "evaluation": "CONST03"}],
           "turn": true
         },
         {
@@ -35,7 +35,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": 27}],
+          "calls": [{"call": "run", "with": [8], "gives": 27, "evaluation": "CONST03"}],
           "turn": true
         },
         {
@@ -55,7 +55,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a string long enough to own storage: 9"}],
+          "calls": [{"call": "run", "with": [8], "gives": "a string long enough to own storage: 8a string long enough to own storage: 9", "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -75,7 +75,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": 8}],
+          "calls": [{"call": "run", "with": [8], "gives": 8, "evaluation": "CONST03"}],
           "turn": true
         },
         {
@@ -94,7 +94,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": 8}],
+          "calls": [{"call": "run", "with": [8], "gives": 8, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -118,7 +118,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": 9}]
+          "calls": [{"call": "run", "with": [8], "gives": 9, "evaluation": "CONST03"}]
         },
         {
           "name": "between-async-items",
@@ -138,7 +138,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [8], "gives": 10}],
+          "calls": [{"call": "run", "with": [8], "gives": 10, "evaluation": "CONST03"}],
           "turn": true
         }
       ]

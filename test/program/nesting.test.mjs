@@ -49,156 +49,228 @@ function analyse(body, late = false) {
     return new Set(body.slots.flatMap((slot, i) => client.nests(nesting, i) ? [i] : []));
 }
 
+const codes = { field: 7, target: 8, payload: 9 };
+
+function mix(...parts) {
+    return parts.reduce((sum, part) => Math.imul(sum ^ part, 0x01000193) >>> 0, 0x811c9dc5);
+}
+
+function whole(body, row) {
+    return row.kind === "write" && row.place.steps.length === 0 && body.slots[row.place.root].temporary;
+}
+
+function placed(row) {
+    return [row.place, row.left, row.right, row.index, row.length, row.test].filter(place => place?.steps !== undefined);
+}
+
+function visit(state, operations) {
+    const { body, order, last, writers, changing } = state;
+    operations.forEach(row => {
+        order.set(row, order.size);
+        for (const { root, steps } of placed(row)) for (const id of [root, ...steps.map(step => step.index)]) last.set(id, order.size);
+        for (const id of [...row.inputs ?? [], row.value, row.task]) last.set(id, order.size);
+        if (whole(body, row)) writers.set(row.place.root, row);
+        if (row.kind === "lend" && row.changes) changing.push(row.place);
+        if (row.kind === "choose") { visit(state, row.yes); visit(state, row.no); }
+        if (row.kind === "scope") visit(state, row.body);
+        const result = row.result ?? (row.kind === "choose" ? row.fills : undefined);
+        if (result !== undefined) writers.set(result, row);
+    });
+}
+
+// The local that a loan goes to, or null if it goes to what a temporary owns. Nobody else reaches that. With `change` also
+// null if a loan on the way is only for reading.
+function origin(state, { root, steps }, change) {
+    if (!state.body.slots[root].temporary) return root;
+    const row = state.writers.get(root);
+    if (steps[0] !== "target" || change && row.changes === false) return null;
+    return origin(state, row.kind === "lend" ? row.place : at(row.inputs[0], "target"), change);
+}
+
+function prepareRun(state) {
+    const { body, writers, changing } = state;
+    // The place of each operation in the order of core, and the last use of each temporary.
+    state.order = new Map();
+    state.last = new Map();
+    visit(state, body.operations);
+    state.lent = new Set(changing.map(place => origin(state, place, true)).filter(root => root !== null));
+    // Nothing changes a local while a temporary has a loan of it that is still used. The language refuses such a body.
+    state.loans = body.slots.flatMap((slot, id) => slot.temporary && slot.loan && writers.has(id)
+        ? [{ local: origin(state, at(id, "target"), false), from: state.order.get(writers.get(id)), to: (state.last.get(id) ?? 0) - 1 }] : []);
+}
+
+function held(state, row, id) {
+    return state.loans.some(loan => loan.local === id && loan.from < state.order.get(row) && state.order.get(row) < loan.to);
+}
+
+function ending(operations) {
+    return operations.at(-1).kind === "scope" ? ending(operations.at(-1).body) : operations.at(-1);
+}
+
+// A target that reads late reads a local when it needs the value.
+function live(values, id) {
+    return { read: () => values[id], found: () => live(values, id) };
+}
+
+function slot(state, id) {
+    const { body, nested, late, values, writers } = state;
+    if (!nested.has(id)) return late && !body.slots[id].temporary ? live(values, id) : values[id];
+    const row = writers.get(id);
+    if (row.kind !== "choose") return perform(state, row);
+    const operations = force(state, load(state, row.test)) % 2 === 0 ? row.yes : row.no;
+    execute(state, operations);
+    return slot(state, ending(operations).value);
+}
+
+function address(state, { root, steps }) {
+    const { body } = state;
+    return [steps[0] === "target" && !body.slots[root].temporary ? { loan: root, path: [] } : slot(state, root),
+        ...steps.map(step => step.index === undefined ? codes[step] : slot(state, step.index))];
+}
+
+// A loan is a slot and the way from there. The loan of a temporary has the value with it.
+function force(state, value) {
+    if (value === null || typeof value !== "object") return value;
+    if (value.reborrow) return force(state, value.reborrow());
+    return value.read ? force(state, value.read()) : { loan: value.loan, path: value.path.map(part => force(state, part)), held: force(state, value.held) };
+}
+
+// An operation gets a place by its address, so the way to the place is known before the operation does anything.
+function later(state, place, parts) {
+    return {
+        read: () => value(state, place, parts.map(part => force(state, part))),
+        found: () => later(state, place, [ready(state, parts[0]), ...parts.slice(1).map(part => force(state, part))]),
+    };
+}
+
+function ready(state, value) {
+    if (value === null || typeof value !== "object") return value;
+    return value.reborrow ? ready(state, value.reborrow()) : value.found ? value.found()
+        : { ...value, path: value.path.map(part => force(state, part)), held: ready(state, value.held) };
+}
+
+function number(value) {
+    return typeof value === "object" ? mix(1000 + value.loan, ...value.path.map(number)) : value;
+}
+
+function referent(state, { loan: id, path, held }) {
+    const { body, contents, values } = state;
+    const whole = body.slots[id].loan ? contents.get(id) : body.slots[id].temporary ? number(held) : values[id];
+    return path.length === 0 ? whole : mix(whole, ...path.map(number));
+}
+
+function load(state, place) {
+    const parts = address(state, place);
+    return state.late ? later(state, place, parts) : value(state, place, parts);
+}
+
+function value(state, place, parts) {
+    // Only the root is followed. While any other value holds a loan, nobody else can change what it refers to.
+    if (place.steps[0] === "target") return mix(referent(state, parts[0]), ...parts.slice(1).map(number));
+    return place.steps.length === 0 && typeof parts[0] !== "object" ? parts[0] : mix(...parts.map(number));
+}
+
+// `finish` gives the event. It is asked after the effects if the target reads late.
+function outside(state, row, finish) {
+    const { late, lent, trace, body, contents, values } = state;
+    const early = late ? null : finish();
+    state.count += 1;
+    for (const id of lent) if (!held(state, row, id)) body.slots[id].loan ? contents.set(id, mix(contents.get(id), state.count)) : values[id] = mix(values[id], state.count);
+    trace.push(early ?? finish());
+    return mix(state.count, 3);
+}
+
+function show(value) {
+    return typeof value === "object" ? "loan " + [value.loan, ...value.path.map(show)].join(".")
+        + (value.held === undefined ? "" : " of " + show(value.held)) : value;
+}
+
+function reborrowed(loan, path) {
+    return { ...loan, path: [...loan.path, ...path.slice(1)] };
+}
+
+function perform(state, row) {
+    const { late, body } = state;
+    switch (row.kind) {
+        case "write": return slot(state, row.value);
+        case "copy": return load(state, row.place);
+        case "lend": {
+            const [first, ...path] = address(state, row.place), { root, steps } = row.place;
+            if (steps[0] !== "target") return { loan: root, path, held: body.slots[root].temporary ? first : undefined };
+            return late ? { reborrow: () => reborrowed(force(state, first), path) } : reborrowed(first, path);
+        }
+        case "compare": {
+            const left = load(state, row.left), right = load(state, row.right);
+            return mix(force(state, left), force(state, right));
+        }
+        case "call": {
+            const inputs = row.inputs.map(input => slot(state, input)).map(input => ready(state, input));
+            let first;
+            const result = outside(state, row, () => {
+                const values = inputs.map(input => force(state, input));
+                first = values[0];
+                return "call " + values.map(show).join(" ");
+            });
+            return row.gives ? first : result;
+        }
+        case "wait": {
+            const task = ready(state, slot(state, row.task));
+            return outside(state, row, () => "wait " + show(force(state, task)));
+        }
+    }
+}
+
+function execute(state, operations) {
+    const { body, nested, late, values, trace, contents } = state;
+    for (const row of operations) {
+        if (row.kind === "pin" || row.kind === "unpin") continue;
+        if (whole(body, row) && nested.has(row.place.root)) continue;
+        if (row.kind === "write") {
+            const simple = row.place.steps.length === 0;
+            const where = simple ? null : address(state, row.place);
+            const written = ready(state, slot(state, row.value));
+            if (late && !simple) where.splice(0, where.length, ready(state, where[0]), ...where.slice(1).map(part => force(state, part)));
+            if (row.hook && late) outside(state, row, () => "hook");
+            const value = force(state, written);
+            const root = !simple && row.place.steps[0] === "target" ? force(state, where[0]).loan : row.place.root;
+            if (!simple) trace.push("store " + where.map(part => force(state, part)).map(show).join(".") + " " + show(value));
+            if (!held(state, row, root)) {
+                if (simple) values[root] = value;
+                else if (body.slots[root].loan) contents.set(root, mix(contents.get(root), 5));
+                else if (typeof values[root] === "number") values[root] = mix(values[root], 5);
+            }
+            if (row.hook && !late) outside(state, row, () => "hook");
+        } else if (row.kind === "bound") trace.push("bound " + force(state, load(state, row.index)) + " " + force(state, load(state, row.length)));
+        else if (row.kind === "scope") execute(state, row.body);
+        else if (row.kind === "choose") {
+            if (row.fills === undefined || !nested.has(row.fills)) execute(state, force(state, load(state, row.test)) % 2 === 0 ? row.yes : row.no);
+        } else if (!nested.has(row.result)) values[row.result] = force(state, perform(state, row));
+    }
+}
+
+function createState(body, nested, late) {
+    return {
+        body, nested, late,
+        trace: [],
+        values: body.slots.map((slot, i) => slot.temporary ? undefined : slot.loan ? { loan: i, path: [] } : i + 1),
+        contents: new Map(body.slots.map((slot, i) => [i, 100 + i])),
+        writers: new Map(), changing: [], count: 0,
+    };
+}
+
+function summarize(state) {
+    const { trace, values, body, contents } = state;
+    return { trace, values: values.filter((_, i) => !body.slots[i].temporary).map(show), contents: [...contents.values()] };
+}
+
 // Runs a body. With `nested`, an operation that fills a nested temporary runs when its result is needed,
 // and every operation reads its inputs from left to right. With `late` it finds each place then, and reads the value only when
 // it runs. A call reads the values even after its effects.
 function run(body, nested, late = false) {
-    const trace = [], values = body.slots.map((slot, i) => slot.temporary ? undefined : slot.loan ? { loan: i, path: [] } : i + 1);
-    const contents = new Map(body.slots.map((slot, i) => [i, 100 + i]));
-    const writers = new Map(), changing = [];
-    let count = 0;
-    const mix = (...parts) => parts.reduce((sum, part) => Math.imul(sum ^ part, 0x01000193) >>> 0, 0x811c9dc5);
-    const whole = row => row.kind === "write" && row.place.steps.length === 0 && body.slots[row.place.root].temporary;
-    // The place of each operation in the order of core, and the last use of each temporary.
-    const order = new Map(), last = new Map();
-    const placed = row => [row.place, row.left, row.right, row.index, row.length, row.test].filter(place => place?.steps !== undefined);
-    const visit = operations => operations.forEach(row => {
-        order.set(row, order.size);
-        for (const { root, steps } of placed(row)) for (const id of [root, ...steps.map(step => step.index)]) last.set(id, order.size);
-        for (const id of [...row.inputs ?? [], row.value, row.task]) last.set(id, order.size);
-        if (whole(row)) writers.set(row.place.root, row);
-        if (row.kind === "lend" && row.changes) changing.push(row.place);
-        if (row.kind === "choose") { visit(row.yes); visit(row.no); }
-        if (row.kind === "scope") visit(row.body);
-        const result = row.result ?? (row.kind === "choose" ? row.fills : undefined);
-        if (result !== undefined) writers.set(result, row);
-    });
-    visit(body.operations);
-    // The local that a loan goes to, or null if it goes to what a temporary owns. Nobody else reaches that. With `change` also
-    // null if a loan on the way is only for reading.
-    const origin = ({ root, steps }, change) => {
-        if (!body.slots[root].temporary) return root;
-        const row = writers.get(root);
-        if (steps[0] !== "target" || change && row.changes === false) return null;
-        return origin(row.kind === "lend" ? row.place : at(row.inputs[0], "target"), change);
-    };
-    const lent = new Set(changing.map(place => origin(place, true)).filter(root => root !== null));
-    // Nothing changes a local while a temporary has a loan of it that is still used. The language refuses such a body.
-    const loans = body.slots.flatMap((slot, id) => slot.temporary && slot.loan && writers.has(id)
-        ? [{ local: origin(at(id, "target"), false), from: order.get(writers.get(id)), to: (last.get(id) ?? 0) - 1 }] : []);
-    const held = (row, id) => loans.some(loan => loan.local === id && loan.from < order.get(row) && order.get(row) < loan.to);
-
-    const ending = operations => operations.at(-1).kind === "scope" ? ending(operations.at(-1).body) : operations.at(-1);
-    // A target that reads late reads a local when it needs the value.
-    const live = id => ({ read: () => values[id], found: () => live(id) });
-    const slot = id => {
-        if (!nested.has(id)) return late && !body.slots[id].temporary ? live(id) : values[id];
-        const row = writers.get(id);
-        if (row.kind !== "choose") return perform(row);
-        const operations = force(load(row.test)) % 2 === 0 ? row.yes : row.no;
-        execute(operations);
-        return slot(ending(operations).value);
-    };
-    const codes = { field: 7, target: 8, payload: 9 };
-    const address = ({ root, steps }) => [steps[0] === "target" && !body.slots[root].temporary ? { loan: root, path: [] } : slot(root),
-        ...steps.map(step => step.index === undefined ? codes[step] : slot(step.index))];
-    // A loan is a slot and the way from there. The loan of a temporary has the value with it.
-    const force = value => {
-        if (value === null || typeof value !== "object") return value;
-        if (value.reborrow) return force(value.reborrow());
-        return value.read ? force(value.read()) : { loan: value.loan, path: value.path.map(force), held: force(value.held) };
-    };
-    // An operation gets a place by its address, so the way to the place is known before the operation does anything.
-    const later = (place, parts) => ({
-        read: () => value(place, parts.map(force)), found: () => later(place, [ready(parts[0]), ...parts.slice(1).map(force)]),
-    });
-    const ready = value => {
-        if (value === null || typeof value !== "object") return value;
-        return value.reborrow ? ready(value.reborrow()) : value.found ? value.found()
-            : { ...value, path: value.path.map(force), held: ready(value.held) };
-    };
-    const number = value => typeof value === "object" ? mix(1000 + value.loan, ...value.path.map(number)) : value;
-    const referent = ({ loan: id, path, held }) => {
-        const whole = body.slots[id].loan ? contents.get(id) : body.slots[id].temporary ? number(held) : values[id];
-        return path.length === 0 ? whole : mix(whole, ...path.map(number));
-    };
-    const load = place => {
-        const parts = address(place);
-        return late ? later(place, parts) : value(place, parts);
-    };
-    const value = (place, parts) => {
-        // Only the root is followed. While any other value holds a loan, nobody else can change what it refers to.
-        if (place.steps[0] === "target") return mix(referent(parts[0]), ...parts.slice(1).map(number));
-        return place.steps.length === 0 && typeof parts[0] !== "object" ? parts[0] : mix(...parts.map(number));
-    };
-    // `finish` gives the event. It is asked after the effects if the target reads late.
-    const outside = (row, finish) => {
-        const early = late ? null : finish();
-        count += 1;
-        for (const id of lent) if (!held(row, id)) body.slots[id].loan ? contents.set(id, mix(contents.get(id), count)) : values[id] = mix(values[id], count);
-        trace.push(early ?? finish());
-        return mix(count, 3);
-    };
-    const show = value => typeof value === "object" ? "loan " + [value.loan, ...value.path.map(show)].join(".")
-        + (value.held === undefined ? "" : " of " + show(value.held)) : value;
-    const reborrowed = (loan, path) => ({ ...loan, path: [...loan.path, ...path.slice(1)] });
-    function perform(row) {
-        switch (row.kind) {
-            case "write": return slot(row.value);
-            case "copy": return load(row.place);
-            case "lend": {
-                const [first, ...path] = address(row.place), { root, steps } = row.place;
-                if (steps[0] !== "target") return { loan: root, path, held: body.slots[root].temporary ? first : undefined };
-                return late ? { reborrow: () => reborrowed(force(first), path) } : reborrowed(first, path);
-            }
-            case "compare": {
-                const left = load(row.left), right = load(row.right);
-                return mix(force(left), force(right));
-            }
-            case "call": {
-                const inputs = row.inputs.map(slot).map(ready);
-                let first;
-                const result = outside(row, () => {
-                    const values = inputs.map(force);
-                    first = values[0];
-                    return "call " + values.map(show).join(" ");
-                });
-                return row.gives ? first : result;
-            }
-            case "wait": {
-                const task = ready(slot(row.task));
-                return outside(row, () => "wait " + show(force(task)));
-            }
-        }
-    }
-    function execute(operations) {
-        for (const row of operations) {
-            if (row.kind === "pin" || row.kind === "unpin") continue;
-            if (whole(row) && nested.has(row.place.root)) continue;
-            if (row.kind === "write") {
-                const simple = row.place.steps.length === 0;
-                const where = simple ? null : address(row.place);
-                const written = ready(slot(row.value));
-                if (late && !simple) where.splice(0, where.length, ready(where[0]), ...where.slice(1).map(force));
-                if (row.hook && late) outside(row, () => "hook");
-                const value = force(written);
-                const root = !simple && row.place.steps[0] === "target" ? force(where[0]).loan : row.place.root;
-                if (!simple) trace.push("store " + where.map(force).map(show).join(".") + " " + show(value));
-                if (!held(row, root)) {
-                    if (simple) values[root] = value;
-                    else if (body.slots[root].loan) contents.set(root, mix(contents.get(root), 5));
-                    else if (typeof values[root] === "number") values[root] = mix(values[root], 5);
-                }
-                if (row.hook && !late) outside(row, () => "hook");
-            } else if (row.kind === "bound") trace.push("bound " + force(load(row.index)) + " " + force(load(row.length)));
-            else if (row.kind === "scope") execute(row.body);
-            else if (row.kind === "choose") {
-                if (row.fills === undefined || !nested.has(row.fills)) execute(force(load(row.test)) % 2 === 0 ? row.yes : row.no);
-            } else if (!nested.has(row.result)) values[row.result] = force(perform(row));
-        }
-    }
-    execute(body.operations);
-    return { trace, values: values.filter((_, i) => !body.slots[i].temporary).map(show), contents: [...contents.values()] };
+    const state = createState(body, nested, late);
+    prepareRun(state);
+    execute(state, body.operations);
+    return summarize(state);
 }
 
 const local = { temporary: false }, loan = { temporary: false, loan: true }, temporary = { temporary: true };

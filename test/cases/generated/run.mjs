@@ -33,6 +33,9 @@ export async function runSet(compiler, cases, options) {
     }
     const { rows, results, wrong } = await runBatch(compiler, prepared(), options);
     assert.deepEqual(wrong, []);
+    const waiting = options?.pending?.length ?? 0;
+    assert.equal(rows.length, counts.programs - counts.refused - waiting, "every accepted program ready for this target ran");
+    assert.ok(rows.length > 0, "a generated group must run at least one program");
     for (const [i, { name, calls }] of rows.entries()) {
         const result = results[i];
         assert.equal(result.length, calls.length, name);

@@ -1,0 +1,239 @@
+{
+  "rules": [
+    {
+      "rule": "each 16-bit floating type converts to and from every other numeric type in the interpreter and the generated program",
+      "cases": [
+        {
+          "name": "float16-round-trip-all-numeric-types",
+          "source": [
+            "export function check(x: float16): boolean {",
+            "    const i8: int8 = int8(x);",
+            "    const u8: uint8 = uint8(x);",
+            "    const i16: int16 = int16(x);",
+            "    const u16: uint16 = uint16(x);",
+            "    const i32: int32 = int32(x);",
+            "    const u32: uint32 = uint32(x);",
+            "    const i64: int64 = int64(x);",
+            "    const u64: uint64 = uint64(x);",
+            "    const bf16: bfloat16 = bfloat16(x);",
+            "    const f32: float32 = float32(x);",
+            "    const f64: float64 = float64(x);",
+            "    return float16(i8) === x &&",
+            "        float16(u8) === x &&",
+            "        float16(i16) === x &&",
+            "        float16(u16) === x &&",
+            "        float16(i32) === x &&",
+            "        float16(u32) === x &&",
+            "        float16(i64) === x &&",
+            "        float16(u64) === x &&",
+            "        float16(bf16) === x &&",
+            "        float16(f32) === x &&",
+            "        float16(f64) === x;",
+            "}",
+            "export function run(): boolean { return comptime(check(float16(17))); }"
+          ],
+          "library": true,
+          "accepted": [
+            "check",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "check",
+              "with": [
+                17
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "bfloat16-round-trip-all-numeric-types",
+          "source": [
+            "export function check(x: bfloat16): boolean {",
+            "    const i8: int8 = int8(x);",
+            "    const u8: uint8 = uint8(x);",
+            "    const i16: int16 = int16(x);",
+            "    const u16: uint16 = uint16(x);",
+            "    const i32: int32 = int32(x);",
+            "    const u32: uint32 = uint32(x);",
+            "    const i64: int64 = int64(x);",
+            "    const u64: uint64 = uint64(x);",
+            "    const f16: float16 = float16(x);",
+            "    const f32: float32 = float32(x);",
+            "    const f64: float64 = float64(x);",
+            "    return bfloat16(i8) === x &&",
+            "        bfloat16(u8) === x &&",
+            "        bfloat16(i16) === x &&",
+            "        bfloat16(u16) === x &&",
+            "        bfloat16(i32) === x &&",
+            "        bfloat16(u32) === x &&",
+            "        bfloat16(i64) === x &&",
+            "        bfloat16(u64) === x &&",
+            "        bfloat16(f16) === x &&",
+            "        bfloat16(f32) === x &&",
+            "        bfloat16(f64) === x;",
+            "}",
+            "export function run(): boolean { return comptime(check(bfloat16(17))); }"
+          ],
+          "library": true,
+          "accepted": [
+            "check",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "check",
+              "with": [
+                17
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "float16-plus-bfloat16",
+          "source": "function wrong(input:float16):float16{return input + bfloat16(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "bfloat16(1)", "start": 53, "end": 64, "related": [{"at": "input", "start": 45, "end": 50}]}]
+        },
+        {
+          "name": "bfloat16-plus-float16",
+          "source": "function wrong(input:bfloat16):bfloat16{return input + float16(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "float16(1)", "start": 55, "end": 65, "related": [{"at": "input", "start": 47, "end": 52}]}]
+        },
+        {
+          "name": "float16-plus-float32",
+          "source": "function wrong(input:float16):float16{return input + float32(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "float32(1)", "start": 53, "end": 63, "related": [{"at": "input", "start": 45, "end": 50}]}]
+        },
+        {
+          "name": "bfloat16-plus-float64",
+          "source": "function wrong(input:bfloat16):bfloat16{return input + float64(1);}export function main(): void {}",
+          "refused": [{"code": "BODY03", "at": "float64(1)", "start": 55, "end": 65, "related": [{"at": "input", "start": 47, "end": 52}]}]
+        },
+        {
+          "name": "float16-out-of-range",
+          "source": "const above=float16(70000.0);export function main(): void {}",
+          "refused": [
+            {
+              "code": "NUM01",
+              "at": "70000.0",
+              "start": 20,
+              "end": 27
+            }
+          ]
+        },
+        {
+          "name": "bfloat16-out-of-range",
+          "source": "const above=bfloat16(3.5e38);export function main(): void {}",
+          "refused": [
+            {
+              "code": "NUM01",
+              "at": "3.5e38",
+              "start": 21,
+              "end": 27
+            }
+          ]
+        },
+        {
+          "name": "float16-requires-conversion-to-bfloat16",
+          "source": "function convert(value: float16): bfloat16 { return value; } export function main(): void {}",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "value",
+              "start": 52,
+              "end": 57,
+              "related": [
+                {"at": "bfloat16", "start": 34, "end": 42}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "bfloat16-requires-conversion-to-float16",
+          "source": "function convert(value: bfloat16): float16 { return value; } export function main(): void {}",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "value",
+              "start": 52,
+              "end": 57,
+              "related": [
+                {"at": "float16", "start": 35, "end": 42}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "float16-requires-conversion-to-float32",
+          "source": "function convert(value: float16): float32 { return value; } export function main(): void {}",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "value",
+              "start": 51,
+              "end": 56,
+              "related": [
+                {"at": "float32", "start": 34, "end": 41}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "bfloat16-requires-conversion-to-float64",
+          "source": "function convert(value: bfloat16): float64 { return value; } export function main(): void {}",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "value",
+              "start": 52,
+              "end": 57,
+              "related": [
+                {"at": "float64", "start": 35, "end": 42}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "float32-requires-conversion-to-bfloat16",
+          "source": "function convert(value: float32): bfloat16 { return value; } export function main(): void {}",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "value",
+              "start": 52,
+              "end": 57,
+              "related": [
+                {"at": "bfloat16", "start": 34, "end": 42}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "float64-requires-conversion-to-float16",
+          "source": "function convert(value: float64): float16 { return value; } export function main(): void {}",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "value",
+              "start": 51,
+              "end": 56,
+              "related": [
+                {"at": "float16", "start": 34, "end": 41}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,9 @@
+import { Attributes } from "./attributes.js";
+import { Kernels } from "./kernels.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
@@ -13,6 +15,7 @@ import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, Mod
 import { Pool } from "../../core/storage/pool.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import { Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
@@ -51,6 +54,8 @@ export class ProgramRows {
     private cleanupOf: PairIndex;
     // 1 for a type with a copy, 0 for one without.
     private copyOf: PairIndex;
+    // Explicit bounds of published native applications. Only a checked program can use them as proofs.
+    private nativeBounds: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
     private names: List<string>;
@@ -80,6 +85,7 @@ export class ProgramRows {
         this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
         this.copyOf = new PairIndex();
+        this.nativeBounds = new PairIndex();
         this.nameOf = new PairIndex();
         this.names = createList<string>();
     }
@@ -98,6 +104,22 @@ export class ProgramRows {
 
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
         this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
+    }
+
+    nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
+        for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
+            const send = types.bounds.declaredThreadBound(owner, slot, sendable);
+            const share = types.bounds.declaredThreadBound(owner, slot, shareable);
+            if (!send && !share) continue;
+            const type = types.argument(actuals, slot);
+            if (types.open(type)) continue;
+            if (send) this.nativeBounds.insert(type.position, 1, 0);
+            if (share) this.nativeBounds.insert(type.position, 0, 0);
+        }
+    }
+
+    requested(type: TypeId, capability: ThreadCapability): boolean {
+        return this.nativeBounds.lookup(type.position, capability.send ? 1 : 0) !== null;
     }
 
     addCopy(this: mut<ProgramRows>, type: TypeId, copies: boolean): void {
@@ -155,6 +177,12 @@ export class ProgramRows {
         return position === null ? null : this.interfaces.at(new Id<InterfaceLayout>(position));
     }
 
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> {
+        const layout = this.interfaceLayout(type);
+        if (layout === null) throw new Error("Missing interface layout");
+        return this.pool.at(layout.requirements, position);
+    }
+
     cleanup(type: TypeId): Cleanup | null {
         const position = this.cleanupOf.lookup(type.position, 0);
         return position === null ? null : this.cleanups.at(new Id<Cleanup>(position));
@@ -163,6 +191,8 @@ export class ProgramRows {
 
 // Everything that a backend reads. Nothing changes after it was made.
 export class Program {
+    kernels: Kernels;
+    attributes: Attributes;
     readonly types: Types;
     readonly rows: ProgramRows;
     private readonly sites: Table<Node, Site>;
@@ -173,12 +203,17 @@ export class Program {
 
     constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, lines: owned<List<Lines>>,
         main: InstanceId | null) {
+        this.kernels = new Kernels();
+        this.attributes = new Attributes();
         this.types = move(types);
         this.rows = move(rows);
         this.sites = move(sites);
         this.lines = move(lines);
         this.main = main;
     }
+
+    sendable(type: TypeId): boolean { return this.rows.requested(type, sendable); }
+    shareable(type: TypeId): boolean { return this.rows.requested(type, shareable); }
 
     // Whether `copy(x)` is allowed for a value of this closed type.
     copies(type: TypeId): boolean {

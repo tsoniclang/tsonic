@@ -55,7 +55,7 @@ export function high(value: uint8): uint8 {
 
 ## Choose how to fill the left side
 
-For a signed value, `>>` fills new positions with the sign bit. `>>>` always fills them with zeroes. Both kinds fill with zeroes for an unsigned type. Unlike JavaScript, the zero-filling operation keeps the width and signedness of its input.
+For a signed value, `>>` fills new positions with the sign bit. `>>>` always fills them with zeroes. Both kinds fill with zeroes for an unsigned type. The zero-filling operation keeps the width and signedness of its input.
 
 ```ts {file="bits.ts" call="[signed(-2), zeroFilled(-2)]" gives="[-1, 127]"}
 export function signed(value: int8): int8 { return value >> 1; }

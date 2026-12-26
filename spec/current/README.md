@@ -1,6 +1,6 @@
 # Tsonic: current design
 
-Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The JavaScript backend is in the repository `tsonic-js`.
+Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The target repositories are `tsonic-js` for JavaScript, `tsonic-mojo` for Mojo, `tsonic-csharp` for C# and `tsonic-rust` for Rust.
 
 ## One place for each statement
 
@@ -22,17 +22,19 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 - [Generic checking, operators, static execution and bounded shapes](GENERICS.md)
 - [Ownership, access, views and closures](OWNERSHIP.md)
 - [Release, errors, concurrency and suspension](RESOURCES.md)
+- [Functions on a device](GPU.md)
 - [External contracts and local unsafe operations](BOUNDARIES.md)
 
 ## Compiler
 
 - [High-level design](HLD.md)
 - [Low-level design, by part](lld/README.md)
+- Target access covers [attributes](lld/target-access/27-attributes.md), [one index](lld/target-access/28-access.md), [vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md).
 
 ## Evidence
 
 - [Required observations](TESTING.md) for the decisions below
-- [Design study](STUDY.md): experiments of December 2026 with Rust, .NET, Mojo and Node, before the first implementation
+- [Design study](STUDY.md): experiments with Rust, .NET, Mojo and Node, before the first implementation
 - [Workspace policy](../../docs/architecture/workspace-agent-policy.md)
 
 ## Decision index
@@ -97,6 +99,12 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 54 | Deterministic, finite required computation | Generics | C06, C07 |
 | 55 | Imports bind, no module startup | Language | A03, A04, F03 |
 | 56 | Typed external boundaries and local `unsafe` | Boundaries | E08, E09 |
+| 57 | Device instances and captures | GPU | G01 |
+| 58 | Functions fixed at a kernel call | GPU | G02 |
+| 59 | Plain storage, independent copy permissions | GPU | G03 |
+| 60 | Device errors reported at a wait | GPU | G04 |
+| 61 | Group synchronization | GPU | G05 |
+| 62 | Two 16-bit floating-point types | Values | G06 |
 
 ## Interaction decisions
 

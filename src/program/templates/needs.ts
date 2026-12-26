@@ -1,3 +1,4 @@
+import type { Types } from "../../types/formation/formation.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -11,7 +12,7 @@ import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { NeedHeader } from "../../signatures/inputs/inputs.js";
 import { Binary, Call, Conditional, Construct, Index, Member } from "../../syntax/nodes/expression.js";
 import { ArrayType } from "../../syntax/nodes/type-syntax.js";
-import { Routine } from "../../syntax/nodes/declaration.js";
+import { ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import { Literal, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import {
@@ -23,7 +24,8 @@ import { Assignment, Branch, DoLoop, ForLoop, Local, WhileLoop } from "../../syn
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindBoolean } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { NeedResult, NeedType, Question, type Step, Useful } from "./dependencies.js";
+import { Question } from "../applications/translation.js";
+import { NeedResult, NeedType, type Step, Useful } from "./dependencies.js";
 
 // What decides whether another part is reached.
 function testOf(syntax: Syntax, node: NodeId): NodeId | null {
@@ -69,8 +71,8 @@ function ready(syntax: Syntax, local: NodeId, position: uint32): boolean {
 }
 
 // Only these values can decide a test or stand in a type.
-export function decides(tasks: HeaderTasks, type: TypeId): boolean {
-    const kind = tasks.types().kind(type);
+export function decides(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
     return kind.numeric() || kind.same(kindBoolean);
 }
 
@@ -153,6 +155,10 @@ export class Needs {
         const value = bindings.value(site);
         if (is<Family>(value)) this.family(bindings, tasks, value, site);
         if (is<ConstantValue>(value)) {
+            if (bindings.associated(value.owner) !== null) {
+                if (tasks.term(value.owner) === null) appendRow<Step>(this.found, new NeedType(site, value.owner));
+                return;
+            }
             if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, bindings.whole(value.owner)));
             if ((tested || measured) && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));
         }
@@ -161,8 +167,24 @@ export class Needs {
 
     // The checker finds a value that needs nothing by itself.
     private ask(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, node: NodeId, needed: boolean): void {
-        if (outlook(bindings, tasks, node) !== waiting) return;
-        appendRow<Step>(this.found, new Question(node, this.owner, needed));
+        const state = outlook(bindings, tasks, node, needed);
+        if (state !== waiting && (!needed || state === running)) return;
+        appendRow<Step>(this.found, new Question(node, this.owner, needed, null));
+    }
+
+    question(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, step: Question, subject: NodeId, end: uint32): void {
+        const data = bindings.syntax().production(subject);
+        const first = is<Local>(data) ? data.value.of(subject).position
+            : is<ModuleConstant>(data) ? data.value.of(subject).position : subject.position;
+        this.scan(bindings, tasks, first, end);
+        this.locals(bindings, first, end, step.needed);
+        if (step.size === null) return;
+        for (let i = first; i < end; i += 1) {
+            const site = new Id<Node>(i);
+            const id = bindings.memberAt(site);
+            const use = bindings.memberSite(site);
+            if (id !== null && use !== null) appendRow<Step>(this.found, new Question(use, id, true, step.size));
+        }
     }
 
     // A question by itself has no local of its function at hand.
@@ -171,7 +193,7 @@ export class Needs {
         for (let i = first; i < end; i += 1) {
             const node = new Id<Node>(i);
             const value = bindings.reads(node) ? bindings.value(node) : bindings.inputSource(node);
-            if (is<LocalValue>(value) && ready(syntax, value.site, first)) appendRow<Step>(this.found, new Question(value.site, this.owner, needed));
+            if (is<LocalValue>(value) && ready(syntax, value.site, first)) appendRow<Step>(this.found, new Question(value.site, this.owner, needed, null));
         }
     }
 
@@ -192,6 +214,7 @@ export class Needs {
             const next = measureOf(syntax, node);
             if (next !== null) this.measures.insert(next.position, 0, syntax.subtreeEnd(next));
             const data = syntax.production(node);
+            if (bindings.computedExtent(node) && node.position !== first) this.ask(bindings, tasks, node, true);
             if (is<Construct>(data)) this.construction(bindings, tasks, node, data);
             else if (bindings.reads(node)) this.name(bindings, tasks, node, tested, i < part);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
@@ -221,7 +244,7 @@ export const running: uint32 = 0;
 const settled: uint32 = 1;
 const waiting: uint32 = 2;
 
-export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): uint32 {
+export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId, needed: boolean): uint32 {
     const syntax = bindings.syntax();
     const source = syntax.production(node);
     const first = is<Local>(source) ? source.value.of(node).position : node.position;
@@ -240,15 +263,18 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
                 open = true;
                 const last = syntax.subtreeEnd(site);
                 if (last > request) request = last;
-            } else if (i >= request && !is<CoreDeclaration>(target)) return running;
+            } else if (i >= request && !is<CoreDeclaration>(target)) {
+                if (!needed) return running;
+                open = true;
+            }
         }
-        if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
+        if (is<Identifier>(data) && !bindings.computedExtent(site) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
             if (is<TypeBinder>(bindings.typeTarget(site))) return running;
-            continue;
+            if (bindings.inputSource(site) === null) continue;
         }
-        if (!bindings.reads(site)) continue;
-        const value = bindings.value(site);
+        const value = bindings.reads(site) ? bindings.value(site) : bindings.inputSource(site);
         if (is<ParameterValue | QuotedValue | BinderValue>(value)) return running;
+        if (is<ConstantValue>(value) && bindings.associated(value.owner) !== null) return running;
         if (is<ConstantValue>(value) && tasks.term(value.owner) === null) open = true;
         if (!is<LocalValue>(value)) continue;
         const position = value.site.position;

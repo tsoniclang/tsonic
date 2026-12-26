@@ -145,7 +145,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 4213 }]
+          "calls": [{ "call": "run", "with": [], "gives": 4213, "evaluation": "CONST03" }]
         },
         {
           "name": "a-function-in-a-field",
@@ -168,7 +168,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 413 }]
+          "calls": [{ "call": "run", "with": [], "gives": 413, "evaluation": "CONST03" }]
         }
       ]
     },

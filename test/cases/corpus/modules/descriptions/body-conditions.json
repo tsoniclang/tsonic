@@ -1,0 +1,115 @@
+{
+  "rules": [{
+    "rule": "The caller acknowledges a condition even when the operation has a Tsonic body.",
+    "cases": [
+      {
+        "name": "acknowledged-static",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return unsafe(() => Box.read(7)); }"], "named": [{"id": "Box.read", "name": "Box.read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 7}]
+      },
+      {
+        "name": "missing-static",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return Box.read(7); }"], "named": [{"id": "Box.read", "name": "Box.read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "Box.read(7)", "start": 187, "end": 198, "related": [{"at": "read", "start": 111, "end": 115}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "acknowledged-method",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return unsafe(() => new Box(7).get()); }"], "named": [{"id": "Box.get", "name": "Box.get", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 7}]
+      },
+      {
+        "name": "missing-method",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return new Box(7).get(); }"], "named": [{"id": "Box.get", "name": "Box.get", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "new Box(7).get()", "start": 187, "end": 203, "related": [{"at": "get", "start": 68, "end": 71}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "acknowledged-constructor",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return unsafe(() => new Box(7)).value; }"], "named": [{"id": "Box.constructor", "name": "Box.constructor", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 7}]
+      },
+      {
+        "name": "missing-constructor",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["class Box { value: int32; constructor(v: int32) { this.value = v; } get(): int32 { return this.value; } static read(v: int32): int32 { return v; } }", "export function run(): int32 { return new Box(7).value; }"], "named": [{"id": "Box.constructor", "name": "Box.constructor", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "new Box(7)", "start": 187, "end": 197, "related": [{"at": "constructor", "start": 26, "end": 37}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "body-with-an-obligation",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["function read(v: int32): int32 { return v; }", "export function run(): int32 { return unsafe(() => read(7)); }"], "named": [{"id": "read", "name": "read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 7}]
+      },
+      {
+        "name": "only-the-outer-call",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["function read(v: int32): int32 { return v; }", "export function run(): int32 { return unsafe(() => read(read(7))); }"], "named": [{"id": "read", "name": "read", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code": "UNSAFE01", "at": "read(7)", "start": 101, "end": 108, "related": [{"at": "read", "start": 9, "end": 13}], "reason": "This has to hold: the input is valid"}]
+      },
+      {
+        "name": "no-declaration-of-this-name",
+        "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["function read(v: int32): int32 { return v; }", "export function run(): int32 { return read(7); }"], "named": [{"id": "absent", "name": "absent", "facts": {"requires": {"text": "the input is valid"}}}]}],
+        "library": true,
+        "invalid": {"code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "absent"}
+      }
+    ]
+  }, {
+    "rule": "An interface carries the obligation at the public call.",
+    "cases": [
+      {
+        "name": "safe-bound",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","function use<T extends Reader>(value: T): int32 { return unsafe(() => value.read()); }\nexport function run(): int32 { return use(new ReaderImpl()); }"],"named":[{"name":"Reader.read","id":"Reader.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 1}]
+      },
+      {
+        "name": "missing-bound",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","function use<T extends Reader>(value: T): int32 { return value.read(); }\nexport function run(): int32 { return use(new ReaderImpl()); }"],"named":[{"name":"Reader.read","id":"Reader.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code":"UNSAFE01","at":"value.read()","start":177,"end":189,"related":[{"at":"read","start":19,"end":23}],"reason":"This has to hold: the input is valid"}]
+      },
+      {
+        "name": "safe-interface",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","function use(value: Reader): int32 { return unsafe(() => value.read()); }\nexport function run(): int32 { return use(new ReaderImpl()); }"],"named":[{"name":"Reader.read","id":"Reader.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 1}]
+      },
+      {
+        "name": "missing-interface",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","function use(value: Reader): int32 { return value.read(); }\nexport function run(): int32 { return use(new ReaderImpl()); }"],"named":[{"name":"Reader.read","id":"Reader.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code":"UNSAFE01","at":"value.read()","start":164,"end":176,"related":[{"at":"read","start":19,"end":23}],"reason":"This has to hold: the input is valid"}]
+      },
+      {
+        "name": "implementation-needs-the-condition-on-the-interface",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","export function run(): int32 { return 1; }"],"named":[{"name":"ReaderImpl.read","id":"ReaderImpl.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "refused": [{"code":"EXTERNAL02","at":"read(): int32 { return 1; }","start":90,"end":117,"related":[{"at":"read","start":19,"end":23}]}]
+      },
+      {
+        "name": "concrete-method-does-not-need-the-condition",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","export function run(): int32 { return new ReaderImpl().read(); }"],"named":[{"name":"Reader.read","id":"Reader.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 1}]
+      },
+      {
+        "name": "concrete-method-with-its-own-condition",
+        "modules": [{"instance":"app","module":"entry","logical":"entry.ts","path":"src/entry.ts","text":["interface Reader { read(): int32; }","class ReaderImpl implements Reader { constructor() {} read(): int32 { return 1; } }","export function run(): int32 { return unsafe(() => new ReaderImpl().read()); }"],"named":[{"name":"Reader.read","id":"Reader.read","facts":{"requires":{"text":"the input is valid"}}},{"name":"ReaderImpl.read","id":"ReaderImpl.read","facts":{"requires":{"text":"the input is valid"}}}]}],
+        "library": true,
+        "accepted": ["run"],
+        "calls": [{"call": "run", "gives": 1}]
+      }
+    ]
+  }]
+}

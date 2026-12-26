@@ -141,7 +141,7 @@
             { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts", "text": "export class S { constructor() {} }" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "declared-instead",
@@ -209,7 +209,7 @@
             { "instance": "app", "module": "v.ts", "logical": "v.ts", "path": "src/v.ts", "text": "export const v: int32 = 1;" }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "name-of-the-language",
@@ -219,7 +219,7 @@
             { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export { int32 as Int };", "form": true }
           ],
           "roots": [["app", "p.t.ts"]],
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "other-name-of-the-language",

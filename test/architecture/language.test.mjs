@@ -18,8 +18,13 @@ test("the specification lists every name of the language, and no other", () => {
     names.push(...["astName", "quotedClass", "referenceName"].map(name => new RegExp(`${name} = "(\\w+)"`).exec(source)[1]));
     assert.deepEqual([...new Set(exported)].sort(), [...names].sort());
     compiler.push(...names);
+    const alias = /taskAlias = "(\w+)"/.exec(core)[1];
+    assert.equal(alias, "Promise");
+    assert.ok(!compiler.includes(alias));
+    compiler.push(alias);
     const section = read("spec/current/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));
     const rows = section.split("\n").filter(line => /^\| (?!Kind|---)/.test(line)).map(line => line.split(" | ")[1].split(" with the members ")[0]);
+    assert.ok(rows.some(row => row.includes("`Task` (also accepts `" + alias + "`)")));
     const listed = rows.flatMap(row => [...row.matchAll(/`(\w+)`/g)].map(found => found[1]));
     // The section explains `string` below the table.
     // `ast` is a mode of a parameter and a pair of functions, under one name.

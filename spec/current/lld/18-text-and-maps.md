@@ -36,15 +36,15 @@ State: built for JavaScript and Mojo.
   - The platform of a target can have an older or a newer version, or other rules. The target corrects the difference, and the result stays that of 17.0. A program contains the correction only if it uses `upper` or `lower`.
 - `trim` does not depend on the version of a platform: the compiler and each runtime have the 25 characters written down. A pattern has the same version, with JavaScript as an exception ([part 19](19-regular-expressions.md), section 2).
 - `compare` goes by scalar values, also where the platform stores UTF-16.
-- `parse` reads the whole text: a sign, digits, and for `float32` and `float64` a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
-- Numbers as text: whole numbers are exact, also with 64 bits. `float32` uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
+- `parse` reads the whole text: a sign, digits, and for any floating type a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
+- Numbers as text: whole numbers are exact, also with 64 bits. Each floating type uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
 - A text that comes from a platform and contains half of a surrogate pair is refused at the boundary. Only in the text of an error that a library has raised, each half becomes U+FFFD, so that the first error is not lost.
 
 A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
 
-**Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again. Zero, and a number that is at least 10^-6 and below 10^21 in these digits, has no exponent: `0.000001`, `100000000000000000000`. Every other number has one digit before the point, and an exponent with its sign: `1.5e-7`, `1.5e+21`. A point stands only if digits follow it: `1`, `1e+21`. The sign of a number does not count here. **Reason:** a file that a program writes, and a constant that is worked out while compiling, must not depend on the target. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or has no `float32` of its own, brings its own code for it.
+**Numbers as text** are the same everywhere. Whole numbers are decimal. `float16`, `bfloat16`, `float32` and `float64` have the shortest digits that give the same number again. Zero, and a number that is at least 10^-6 and below 10^21 in these digits, has no exponent: `0.000001`, `100000000000000000000`. Every other number has one digit before the point, and an exponent with its sign: `1.5e-7`, `1.5e+21`. A point stands only if digits follow it: `1`, `1e+21`. The sign of a number does not count here. **Reason:** a file that a program writes, and a constant that is worked out while compiling, must not depend on the target. If several texts of this length do, it is the nearest one, and of two that are equally near the one whose last digit is even: `1000000000000000.25` is `1000000000000000.2`, and not `.3`. JavaScript does this for a `float64`. A target whose platform decides the middle in another way, or lacks one of these formats, brings its own code for it.
 
-**Building a long text.** `+=` in a loop can copy the text again and again on some platforms. A `string[]` with `join` adds up the sizes before it copies. There is no builder.
+**Building a long text.** Repeatedly extending an unshared text in its own place takes time linear in the total number of units, apart from evaluating the operands. This holds for `s += a`, `s = s + a + b` and a template starting with `${s}` when the old value is needed only as the prefix and the later operands cannot observe or change the place. The target can then grow the storage or defer copying. All checks and operands still run in order before the write. On failure the old value remains. Any other copy keeps its own value.
 
 ## 2. Places in a text
 
@@ -80,8 +80,8 @@ The compiler does not use this type for its own source positions. Its offsets co
 ## 3. Maps and sets
 
     let ages = new Map<string, int32>();
-    ages.set("Ada", 36);
-    const age = ages.get("Ada");                        // int32 | null
+    ages.set("Kim", 36);
+    const age = ages.get("Kim");                        // int32 | null
     for (const entry of ages) print(`${entry.key}: ${entry.value}`);
 
 | Written | Meaning |
@@ -137,7 +137,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **Members of a type name.** `int32.parse(a)`, `string.fromCode(c)` and `string.fromBytes(data)` are offers without a receiver. `string` is a name in the list of the language that has a meaning only in front of such a member.
 
-**Joining.** `a + b` and a template have the same typed form, `Joining`, with their parts in order. Lowering opens a `Joining` inside another one, so `"a" + b + "c"` is one `Join` with three parts. A part is evaluated completely before the next one. A name gives a copy of its value at this moment, as in arithmetic, so a later part can change the variable. `a += b` borrows the place, copies the old text, evaluates the parts of `b`, joins all of them at once and writes. `Join` cannot fail.
+**Joining.** `a + b` and a template have the same typed form, `Joining`, with their parts in order. Lowering opens a `Joining` inside another one, so `"a" + b + "c"` is one `Join` with three parts. A part is evaluated completely before the next one. A name gives a copy of its value at this moment, as in arithmetic, so a later part can change the variable. `a += b` borrows the place, copies the old text, evaluates the parts of `b`, joins all of them at once and writes. `Join` cannot fail. The target can omit the snapshot only if it proves that every later part is independent of the place. It keeps all checks and waits for all the parts to succeed before it starts to extend the text. An error skips the write and preserves any effects of evaluating the parts.
 
 **Templates.** The parser asks the scanner for one piece of text after the other, and reads the expression in `${…}` with the same parser as everywhere, because only the parser knows where a pattern begins (part 19, section 3). A piece is a `TextLiteral`, and empty pieces are left out. A template without `${` is a `TextLiteral` alone. A line break in a template is one line feed, whatever the file has. The escapes are those of a string, and `` \` `` and `\$`. A template with a function in front of it is refused.
 
@@ -186,9 +186,9 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 `entry.key` and `entry.value` are two locals of the body, each a loan. There is no object for the pair, and what a test shows about `entry.value` is known as for every other name. The name `entry` alone is MAP02, also in an arrow. An arrow takes the loans that it uses.
 
-**`set`** releases the old value before it stores the new one. If that release fails, the new value is stored nevertheless and then the error goes on, as for a `Write`. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
+**`set`** stores the new value and releases the old value. A failure of the release leaves the new value stored and passes the error on. The release cannot observe the order of the two operations because `set` has exclusive access to the map. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
 
-**Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
+**Evaluation.** The compiler does all operations of maps and sets. The evaluator keeps the old cell in place while releasing it and holds the replacement in `Installing` until the release ends, even on failure. This storage choice cannot be observed under the exclusive access of `set`. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
 
 | Mistake | Report |
 | --- | --- |
@@ -236,7 +236,7 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 | `builtMap`, `builtSet` | none | a new empty map or set |
 | `builtCount` | map or set | `uint32` |
 | `builtGet` | map, K | a copy of the value, or `null` |
-| `builtPut` | map for change, key owned, value owned | nothing. An old value is released first, and only then the new one is stored. |
+| `builtPut` | map for change, key owned, value owned | nothing. Store the new value and release the old one. A failure of the release leaves the new value stored. The order of the two cannot be observed. |
 | `builtReplace` | the same | the old value, or `null` |
 | `builtTake` | map for change, K | the value, or `null` |
 | `builtInclude` | set for change, key owned | `boolean`: the key is new |

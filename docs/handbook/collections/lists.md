@@ -70,7 +70,7 @@ export function selected(): uint32 {
     const sizes = [3, 10, 7, 20];
     let large: int32[] = [];
     for (const size of sizes) {
-        if (size >= 10) large.add(size);
+        if (size >= 10) { large.add(size); }
     }
     return large.count;
 }
@@ -78,7 +78,7 @@ export function selected(): uint32 {
 
 ## Reserve space and change the count
 
-Use `reserve` to ask for space for a total number of elements. It leaves the count unchanged. On JavaScript the engine controls space for ordinary lists, so the request only evaluates its inputs. A list of bytes can reserve storage there too.
+Use `reserve` to ask for space for a total number of elements. It leaves the count unchanged. How the request affects storage [depends on the target](../javascript/limits.md#reserve-storage).
 
 Use `resize` to change the count. It copies the supplied value into each new position or [releases](../errors/release-order.md) the excess elements. The type has to allow [copying](../ownership/copying.md).
 

@@ -148,7 +148,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 123 }]
+          "calls": [{ "call": "run", "gives": 123, "evaluation": "CONST03" }]
         },
         {
           "name": "reference-class",

@@ -400,7 +400,10 @@ export class DirectCall implements ImplicitlyCopyable {
     // The arrows of the `ast` parameters, in the quotations of the rows. They are no arguments. Null without such a parameter.
     readonly quotes: Quotes | null;
 
-    constructor(target: Selected, first: uint32, count: uint32, quotes: Quotes | null) {
+    readonly acknowledged: boolean;
+
+    constructor(target: Selected, first: uint32, count: uint32, quotes: Quotes | null, acknowledged: boolean) {
+        this.acknowledged = acknowledged;
         this.target = target;
         this.first = first;
         this.count = count;

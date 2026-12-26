@@ -12,7 +12,9 @@ Write `ast<F>` where an input type goes. The function type `F` tells the compile
 type Product = { price: int32, stock: int32 };
 
 function name(expression: ExpressionAst): string {
-    if (is<FieldRead>(expression)) return expression.name;
+    if (is<FieldRead>(expression)) {
+        return expression.name;
+    }
     throw new Error("Select a field");
 }
 
@@ -76,7 +78,9 @@ Put the threshold among the arrow inputs. An `InputRead` tells you which input b
 function position(expression: ExpressionAst): uint32 {
     if (is<OperationAst>(expression)) {
         const right: borrow<ExpressionAst> = expression.inputs[1];
-        if (is<InputRead>(right)) return right.position;
+        if (is<InputRead>(right)) {
+            return right.position;
+        }
     }
     throw new Error("Expected a comparison with another input");
 }
@@ -98,7 +102,9 @@ A `WrittenValue` carries the text of a literal and the type it received at that 
 
 ```ts {file="limit.ts" call='limit()' gives='"-5"'}
 function literal(expression: ExpressionAst): string {
-    if (is<WrittenValue>(expression)) return expression.text;
+    if (is<WrittenValue>(expression)) {
+        return expression.text;
+    }
     throw new Error("Expected a literal");
 }
 
@@ -117,8 +123,10 @@ An `OperationAst` gives the operation name, its inputs and its type. The input o
 type Product = { stock: int32 };
 
 function describe(term: ExpressionAst): string {
-    if (is<FieldRead>(term)) return term.name;
-    if (is<WrittenValue>(term)) return term.text;
+    if (is<FieldRead>(term)) { return term.name; }
+    if (is<WrittenValue>(term)) {
+        return term.text;
+    }
     if (is<OperationAst>(term) && term.inputs.count === 2) {
         const left = describe(term.inputs[0]);
         const right = describe(term.inputs[1]);

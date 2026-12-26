@@ -115,6 +115,10 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.
 - Whether a function is async and whether it is a generator are two facts in one place, for functions, methods and arrows alike. `await` and `yield` depend on these and not on the type of the result: a function that is not `async` can return a `Task`.
 
+### Calls as statements
+
+A call that gives an owned task and stands alone starts [background work](09-concurrency.md#background-tasks). The thread owns that task until completion, including when its caller returns. This rule is the same for an async method or arrow and an ordinary function that gives a task. `move(t);` alone releases the moved task. Parentheses and each arm of a conditional inherit the statement context. In `yes() ? save() : other();` only the selected call runs and transfers its task. No sequence acquires this behaviour.
+
 ### A `main` that waits
 
 A program that waits for something begins with a `main` that gives a task:
@@ -127,7 +131,7 @@ A program that waits for something begins with a `main` that gives a task:
 - `main` has no inputs and no type parameters, and its result is `void` or exactly `Task<void>`, after names for types are resolved. Every other result is ENTRY02, also `Task<int32>`, `Task<never>`, a task of a task and a task that can be `null`. The type decides, as for every call: a `main` that is not `async` and returns a `Task<void>` is the same for the program.
 - **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
 - **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same [uncaught error report and exit code](00-core-and-program.md#7-program).
-- **The end.** Every task has an owner. So after `main` has ended, with or without an error, no task of the program is left. That is all that the language says. Whether something that a library has opened, such as a server, keeps the program alive then is decided by the platform, and it is the same after a `main(): void`: Node goes on until nothing is open, and a program of .NET or Mojo ends. A program that has to go on waits in `main`, as in `await server.closed()`.
+- **The end.** Leaving `main` ends ownership of its locals. On Mojo, C# and Rust this closes tasks still owned by those locals. After normal return the loop continues for background tasks, including those started by background work. On failure the loop closes them. A timer, a socket or an installed listener alone does not extend this loop. On JavaScript a promise may still settle after an exceptional exit. Node continues while the platform has work such as a server or a timer. A pending promise alone does not keep it alive. Wait in `main` for required work, as in `await server.closed()`.
 - **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. The clean-up of the program is not promised then.
 - The task goes on as every other one of the target does (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
 
@@ -171,9 +175,9 @@ A program that waits for something begins with a `main` that gives a task:
 - One item is asked for at a time. The next one is not prepared early.
 - Every step of the loop is a suspension with all its rules: no loan, no lock and no value that must be finished lives across it.
 - Items own what they contain. An item with a loan, or one that must be finished, is refused, also after type arguments are put in. For a plain `Sequence` of items that must be finished, the rule is: the loop has to finish each item, and leaving the loop early is refused, because the items that are left could not be finished.
-- Closing the loop ends the waiting. The work of a library can go on, and what it still gives is released ([part 9](09-concurrency.md#a-task-stays-on-its-thread)). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
+- The loop ends the current item before giving up the sequence. On early exit it requests close once. The target determines whether this waits. The `finally` blocks reached through a close cannot suspend again (CLOSE01). The [common safety checks](09-concurrency.md#ending-ownership-of-a-task) also apply to an advance that waits.
 - `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
-- The states and their owners:
+- The following table describes immediate close on Mojo, C# and Rust.
 
 | State | Close does |
 | --- | --- |
@@ -184,7 +188,9 @@ A program that waits for something begins with a `main` that gives a task:
 | ended | nothing, also when repeated |
 
 - A request that is open while the sequence closes gets the end and no item. An error while closing goes to the one who closes, and the sequence has ended.
-- On JavaScript an exported `AsyncSequence` works with `for await` of Node. If a caller outside asks for a second item before the first has arrived, it gets the error `SequenceBusy`.
+- On JavaScript the sequence is a native async iterator. A loop requests one item at a time. An early exit from `for await` waits for `return()`. If the loop body and that close both throw, the body error wins. A caller outside the language can issue further requests. JavaScript queues them behind a pending request, including a return, so a close can wait indefinitely.
+- Before a native async generator starts, `return()` runs none of its body or cleanup. JavaScript refuses a visible ordinary release of an unstarted sequence that owes cleanup of inputs. An exceptional exit before the first request can leave that cleanup undone. A release outside a waiting body cannot wait for a return. Synchronous generators keep their previous release rules.
+- Native promise resolution also acts on the result of an async function and the item of an async generator. JavaScript refuses a known task or a value with callable `then` where resolution would change the value or its type. The check runs after substitution, including at an await. External values with unknown shape follow the platform's promise rules.
 
 ### How the frontend does it
 
@@ -236,7 +242,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 - It can be held, copied and passed to a library. It has no fields and no operators. `===`, `is` and a type argument do not show what is inside. Only the methods of the table do.
 - It is a type of its own: an `Unknown` that contains no value is present, and `Unknown | null` has two different empty states. In `Unknown | string` a text inside of the `Unknown` is not the `string`. A backend keeps them apart. `null` and `undefined` of a library are both no value, and `Unknown.from(null)` is passed on as `null`.
-- `asNumber` does not convert. A text `"3"` is no number. `-0`, infinity and NaN fit only `float32` and `float64`, and a number that would lose digits gives `null`.
+- `asNumber` does not convert. A text `"3"` is no number. `-0`, infinity and NaN fit only the four floating types, and a number that would lose digits gives `null`.
 - Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class is `Shareable`, because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.

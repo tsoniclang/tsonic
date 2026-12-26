@@ -41,7 +41,9 @@ Throw a clear error in the helper when its input has the wrong form. The compile
 
 ```ts {file="unsupported.ts" refused="CONST04"}
 function size(type: TypeAst): { text: string, types: TypeReference[] } {
-    if (!is<ListType>(type)) throw new Error("Expected a list");
+    if (!is<ListType>(type)) {
+        throw new Error("Expected a list");
+    }
     return { text: "items => items.count", types: [] };
 }
 
@@ -65,10 +67,13 @@ type Row = { items: { price: int32 }[] };
 type Source = { text: string, types: TypeReference[] };
 
 function readItems(type: TypeAst): Source {
-    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    if (!is<RecordType>(type)) {
+        throw new Error("Expected a record");
+    }
     const field: borrow<FieldAst> = type.fields[0];
     return {
-        text: "<Column>(row) => { const c: borrow<Column> = row.items; return c.count; }",
+        text: "<Column>(row) => { const c: borrow<Column> = row.items; " +
+            "return c.count; }",
         types: [field.type]
     };
 }
@@ -116,14 +121,20 @@ function cell(text: string): string {
 }
 
 function header(type: TypeAst): string {
-    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    if (!is<RecordType>(type)) {
+        throw new Error("Expected a record");
+    }
     let names: string[] = [];
-    for (const field of type.fields) names.add(field.name);
+    for (const field of type.fields) {
+        names.add(field.name);
+    }
     return names.join(",");
 }
 
 function writer(type: TypeAst): Source {
-    if (!is<RecordType>(type)) throw new Error("Expected a record");
+    if (!is<RecordType>(type)) {
+        throw new Error("Expected a record");
+    }
     let parts: string[] = [];
     for (const field of type.fields) {
         const kind = ast(field.type);
@@ -131,8 +142,12 @@ function writer(type: TypeAst): Source {
             throw new Error("Cannot write CSV field " + field.name);
         }
         const read = "row." + field.name;
-        if (kind.name === "string") parts.add("cell(" + read + ")");
-        else parts.add('`${' + read + '}`');
+        if (kind.name === "string") {
+            parts.add("cell(" + read + ")");
+        }
+        else {
+            parts.add('`${' + read + '}`');
+        }
     }
     return { text: "row => " + parts.join(' + "," + '), types: [] };
 }

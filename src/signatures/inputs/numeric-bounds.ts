@@ -154,7 +154,15 @@ class Sets {
     // False if the work is refused.
     declare(bindings: Bindings, binder: NodeId, parameter: Variable, types: mut<Types>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        if (boundCount(syntax, binder) !== 1) return true;
+        const count = boundCount(syntax, binder);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const role = bindings.coreType(boundAt(syntax, binder, index));
+            if (role !== null && role.isPlain()) {
+                types.layouts.declareLoanless(parameter.declaration, parameter.position);
+                return true;
+            }
+        }
+        if (count !== 1) return true;
         let members = new Members(this.ranks);
         const set = members.read(bindings, types.layouts, boundAt(syntax, binder, 0), reports);
         if (reports.stopped()) return false;
@@ -165,8 +173,7 @@ class Sets {
     }
 }
 
-// Finds the type parameters whose bound is a union of numeric types. The rest of what a bound can be is formed with the
-// signatures. False if the work is refused.
+// Finds numeric sets and parameters that cannot carry loans. The remaining bounds are formed with the signatures.
 export function declareNumbers(bindings: Bindings, order: List<TypeStep>, types: mut<Types>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     let ranks = zeros(bindings.count() * 2);

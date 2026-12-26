@@ -1,4 +1,4 @@
-import { UnaryOperator, unaryAwait, unaryGroupedExpression, unaryLogicalNot, unaryComplement, unaryPlus,
+import { AssignmentOperator, UnaryOperator, unaryAwait, unaryGroupedExpression, unaryLogicalNot, unaryComplement, unaryPlus,
     unaryMinus, BinaryOperator, binaryAdd, binarySubtract, binaryMultiply, binaryDivide, binaryRemainder,
     binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual,
     binaryGreater, binaryGreaterEqual, binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual,
@@ -47,7 +47,7 @@ export const openField = new Delimiter("FieldValue");
 export const openTemplate = new Delimiter("Template");
 export const openIndex = new Delimiter("Index");
 export const openConditional = new Delimiter("Conditional");
-export type Operation = UnaryOperator | BinaryOperator | Delimiter | CallHead | ArrowHead;
+export type Operation = AssignmentOperator | UnaryOperator | BinaryOperator | Delimiter | CallHead | ArrowHead;
 
 export function matches(operation: Operation, delimiter: Delimiter): boolean {
     return is<Delimiter>(operation) && operation.same(delimiter);
@@ -80,7 +80,7 @@ export function binary(kind: Terminal): BinaryOperator | null {
 
 export function priority(form: Operation): uint32 {
     if (is<CallHead>(form)) return 0;
-    if (is<ArrowHead>(form)) return 1;
+    if (is<ArrowHead | AssignmentOperator>(form)) return 1;
     if (is<Delimiter>(form)) return form.same(openConditional) ? 1 : 0;
     if (is<UnaryOperator>(form)) return form.same(unaryGroupedExpression) ? 0 : 12;
     if (form.same(binaryCoalesce) || form.same(binaryLogicalOr)) return 2;

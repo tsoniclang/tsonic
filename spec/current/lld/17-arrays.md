@@ -22,7 +22,7 @@ State: built for JavaScript and Mojo.
 - The compiler never changes one form into another. A list or an array can be lent as a `Slice`, and that is written by the type of the input.
 - `int32[2][3]` is 2 rows of 3: `grid[row][column]`. The first number is the outer one, also with a name for the row: with `type Row = int32[3]`, `Row[2]` is the same type. `int32[][3]` is a list of rows of 3, `int32[2][]` holds two lists. Brackets around a part keep it together: `(int32[2])[3]` is three pairs.
 - `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type. With 0 elements every type is allowed.
-- `N` in `int32[N]` can be a static parameter.
+- The size must fit `uint32`, including zero. In a type use a literal, a name or a qualified name, such as `int32[page.w]`. In a construction, `new int32[two(N)]()` takes an expression. Both ask for [evaluation](07-evaluation.md#values-required-by-types) without an explicit `comptime`. A named calculation can also supply `Index<size>`. Ordinary indices do not ask for evaluation.
 - `const` covers the contents, so a list that changes is a `let`.
 - There is no second way to write a fixed array. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
 
@@ -37,7 +37,7 @@ State: built for JavaScript and Mojo.
 | an element without a value, `[log()]` | SIG01 at the element |
 | an index on something else, or an index that is no `uint32` | INDEX02 |
 
-If the number is a static parameter, the count is checked for each closed use.
+If the extent is open, check the count and any known index for each closed use, after substituting its value.
 
 ## 2. Rules
 
@@ -90,12 +90,12 @@ A fixed array has one owner and cannot be copied, even as a field of a record or
 | | `int32[3]` | `int32[]` | `Slice<int32>` |
 | --- | --- | --- | --- |
 | JavaScript | an array | an array | the array with start and count |
-| .NET | a value with 3 elements in place | an `int[]` and a count, in place at the owner | `Span<int>`, `ReadOnlySpan<int>` |
+| .NET | a value with 3 elements in place | a Tsonic-owned native block, count and capacity | `Span<int>`, `ReadOnlySpan<int>` |
 | Mojo | `Array` | `List` | `Span` |
 | Rust | `[i32; 3]` | `Vec<i32>` | `&[i32]`, `&mut [i32]` |
 
 - The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
-- .NET: a list has one owner in Tsonic, so it needs no object of its own as `List<int>` has. This has to be measured.
+- C# uses native storage owned by Tsonic for lists, text and objects. Keep a borrowed span stable for the entire call. A managed array belongs to the boundary described below.
 - JavaScript: an array of numbers is a plain array, except that one of `uint8` is a `Uint8Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms as an `Int32Array` and 2 ms as a plain array.
 
 ## 5. `int[]` of .NET, and similar types
@@ -107,7 +107,7 @@ It has a size that is known when the program runs, and it cannot grow. A Tsonic 
 | input `ReadOnlySpan<int>` | a slice, no copy |
 | input `Span<int>` | a slice that can be changed, no copy |
 | input `int[]` | a copy of exactly the elements, or the list is given away with `move` |
-| given away with `move` | the block itself if it is full, else a copy of the elements. The spare places are never visible. |
+| given away with `move` | Copy exactly the live elements into a managed array and end the old owner. Even a full native block cannot become a CLR array. |
 | input `int[]` that the library changes, such as `Array.Reverse` | needs a handle, see below, because a change of a copy would be lost |
 | result `int[]` | a handle, because the library may still hold it. It can be passed on without a copy, and `toList()` copies it. |
 
@@ -117,11 +117,11 @@ What .NET does not say in its metadata, such as whether an input is kept, follow
 
 ## 6. Not in these forms
 
-Vectors for SIMD, memory that is not set to zero first, a prescribed layout or alignment, and memory at a given address (`unsafe`). Each needs its own design. None of them changes the three forms.
+[Part 29](target-access/29-simd.md) defines processor vectors in `@tsonic/simd`. [Part 30](target-access/30-memory.md) defines unfilled storage in `@tsonic/memory` and explicit addresses and allocation in `@tsonic/pointers`. [Part 27](target-access/27-attributes.md) defines alignment requests. None changes the three array forms.
 
 ## 7. The frontend
 
-- **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType`. After `new`, `syntax/grammar/lookahead` looks past the name and its type arguments for a bracket.
+- **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType` whose extents are parsed in expression grammar. Retain source order and the site of each request. After `new`, `syntax/grammar/lookahead` looks past the name and its type arguments for a bracket.
 - **Name.** The kind `Array` is a library type of the compiler without a name in the catalog. Only brackets lead to it, so no name of a program can hide it.
 - **Types.** `signatures/inputs/type-syntax` makes the type from the last extent to the first. Each extent is a static input of `uint32`, as the argument of `Index<N>` is.
 - **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection` that also serves `Index.from<N>`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
@@ -136,6 +136,7 @@ Vectors for SIMD, memory that is not set to zero first, a prescribed layout or a
 - **Operation.** Two constants, `part` and `part to change`, take a loan of an array, a list or a slice. They differ in the access of this loan. One input gives the whole, a second one is the start, a third one the end. `BuiltIn.effect.lends` says that the result is a loan with the access of the first input and that it depends on what this input refers to. Verify reads that as an `OriginPromise` and needs nothing else.
 - **Conversion.** `typing/values/slices` makes a part with one input where the place asks for a `Slice<T>` and the value is a `T[N]` or a `T[]`. That is an input, a local with a type, a field that holds a loan, and a result. The elements must have exactly this type. For a place that changes, it also turns a written `part` into a `part to change`. A literal at such a place is an array of its own length. The type of the elements is inferred through this conversion, and an overload can be chosen by it.
 - **Places.** `s[i]` is `Borrow s`, `Call count`, `Bound`, then the steps `TargetStep` and `ElementStep`. The index counts from the start of the slice. `for…of` is the same as for a list.
+- The author may acknowledge the range of one [access](target-access/28-access.md). This leaves the ordinary type and place rules intact.
 - **Verify.** The place behind a slice is the place of its source. An element with a known index is told apart from another one only if the loan came from the caller unchanged. Else the index is unknown to verify, because it does not count from the start of the source.
 - **Program.** `program/loans/positions`, `program/types/layouts` and `program/types/type-contents` treat the slice as a type that names its element and owns nothing.
 - **Evaluator.** The value of such a loan is a source, a start and a count. A loan of a loan is the same value.

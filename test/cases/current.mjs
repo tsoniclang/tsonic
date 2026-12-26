@@ -18,7 +18,7 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
     for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);
     for (const { instance, specifier, path, start, end } of ambients) api.useAmbient(project, instance, specifier, path, start, end);
     // The answer of a target comes after everything else.
-    for (const row of modules) if (row.named) nameAll(api, project, row.instance, row.module, row.said ?? row.text, row.named);
+    for (const row of modules) if (row.named) nameAll(api, project, row, row.said ?? row.text, row.named);
     for (const row of libraries) describe(api, project, row);
     state(api, project, statements);
     return project;

@@ -1,9 +1,9 @@
 // What a function does in a handler or in a finalizer that only a failed release leads to. Each program has a twin in which a call
 // with a written `throw` leads to the same place. Both have the same findings, the same result and the same releases. The values
 // `p` and `q` of each function have a cleanup method that cannot fail.
-const head = `
+const head = fixture => `
 async function tick(): Task<void> { }
-async function start(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }
+${fixture?.start ?? 'async function start(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }'}
 function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error("close"); } }
 class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } }
 type Logs = Shared<Log>;
@@ -11,10 +11,10 @@ class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = copy(l); 
 class Ticket { d: int32; constructor() { this.d = 1; } @finish end(this: owned<Ticket>): void { } }
 class Lent { r: borrow<R>; constructor(r: R) { this.r = r; } see(): int64 { return this.r.d; } }
 class Pair { a: R; b: R; constructor(l: Logs) { this.a = new R(l, 5); this.b = new R(l, 6); } }
-class Holds { t: Task<void>; constructor(t: owned<Task<void>>) { this.t = move(t); } look(): int32 { return 1; } }
+class Holds { t: ${fixture?.type ?? "Task<void>"}; constructor(t: owned<${fixture?.type ?? "Task<void>"}>) { this.t = move(t); } look(): int32 { return 1; } }
 class Closes { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Closes>): void { const t = start(); } }
 function fails(): void { throw new Error("x"); }
-function late(): void { start(); }
+function late(): void { const t = start(); }
 function take(r: owned<R>): void { }
 function look(r: owned<R>): int32 { return 3; }
 function swap(r: mut<R>, l: Logs): void { r = new R(l, 7); }
@@ -22,11 +22,11 @@ function swap(r: mut<R>, l: Logs): void { r = new R(l, 7); }
 
 // What leads to the place, and the twin if it is not only `fails();`.
 const thrown = "fails();";
-const leads = [
+const leads = (type = "Task<void>") => [
     ["end of a scope", "{ const t = start(); }"],
-    ["temporary", "start();"],
-    ["old value", "{ let t: Task<void> | null = start(); t = null; }"],
-    ["elements", "{ let ts: Task<void>[] = [start()]; ts.clear(); }"],
+    ["temporary", "new Holds(start()).look();"],
+    ["old value", `{ let t: ${type} | null = start(); t = null; }`],
+    ["elements", `{ let ts: ${type}[] = [start()]; ts.clear(); }`],
     ["field", "{ const h = new Holds(start()); }"],
     ["cleanup method", "{ const c = new Closes(); }"],
     ["called function", "late();"],
@@ -113,12 +113,12 @@ const callers = [
 const owner = text => text.replaceAll("return 8;", "return new R(l, 6);").replaceAll("return 5;", "return new R(l, 7);").replaceAll("return n;", "return new R(l, 4);");
 const number = text => text.replaceAll("const r = new R(l, 6); ", "");
 
-function text(lead, [, place], what, caller, owned) {
+function text(lead, { place, what, caller, owned }, fixture) {
     const { inputs = "", given = "", before = "", after = "", more = "", waits = false } = what;
     const kind = waits ? "async " : "", prefix = waits ? "await " : "", type = owned ? "R" : "int32", result = waits ? `Task<${type}>` : type;
     const give = owned ? owner : number, use = call => owned ? `look(${call})` : call;
     const steps = give(`let n: int32 = 1; const z = zero - zero; let p = new R(l, 1); let q = new R(l, 2); ${before} ${place(lead, what.text)} ${after} return n;`);
-    const parts = [what.native ? "import { free, keep, tied } from \"native\";" : "", head, more];
+    const parts = [what.native ? "import { free, keep, tied } from \"native\";" : "", head(fixture), more];
     const list = `l: Logs, zero: int32${inputs === "" ? "" : `, ${inputs}`}`, values = `l, 2${given === "" ? "" : `, ${given}`}`;
     const main = body => `export ${kind}function run(): ${waits ? "Task<string>" : "string"} { const l = new Shared<Log>(new Log()); let code: int32 = 0; try { let other = new R(l, 9); let lent = new Lent(other); const own = (): void => { }; ${body} } catch { code += 90; } return \`\${l.value.n.load()} \${code}\`; }`;
     if (caller.hook) {
@@ -137,15 +137,16 @@ function text(lead, [, place], what, caller, owned) {
 }
 
 // One of `every`: `{ name, released, thrown, native, runs }`. The statement that leads to the place is `lead`.
-export function* programs(every = 1, from = 0) {
+export function* programs(every = 1, from = 0, fixture) {
     let count = 0;
-    for (const what of does) for (const place of places) for (const caller of callers) for (const [name, lead, twin = thrown] of leads) for (const owned of [false, true]) {
+    for (const what of does) for (const place of places) for (const caller of callers) for (const [name, lead, twin = thrown] of leads(fixture?.type)) for (const owned of [false, true]) {
         if ((what.waits || what.inputs) && (caller.hook || caller.arrow) || (what.waits && caller.thread)) continue;
         // A cleanup method lets the error of a release out and no written one, so here the twins differ if the first error goes on.
         if (caller.hook && place[0] === "finalizer") continue;
         count += 1;
         if (count % every !== from) continue;
+        const context = { place: place[1], what, caller, owned };
         yield { name: [what.name, place[0], caller.name, name, owned ? "owner" : "number"].join(" / "), native: what.native === true, runs: !what.native && !caller.thread,
-            released: text(lead, place, what, caller, owned), thrown: text(twin, place, what, caller, owned) };
+            released: text(lead, context, fixture), thrown: text(twin, context, fixture) };
     }
 }

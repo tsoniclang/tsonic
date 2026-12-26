@@ -108,31 +108,32 @@
       { "name": "annotation-from-running-code", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(n: uint32): uint32 { const f = (): uint32 => { const x: uint8[n] = [1, 2]; return uint32(x[1]); }; return 0; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":145,"end":146}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":145,"end":146,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "parameter-of-an-arrow-from-running-code", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(n: uint32): uint32 { const f = (): uint32 => { const g = (x: uint8[n]): uint8 => x[1]; return uint32(g([1, 2])); }; return 0; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":150,"end":151}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":150,"end":151,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "result-of-an-arrow-from-running-code", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(n: uint32): uint32 { const f = (): uint32 => { const g = (): uint8[n] => [1, 2]; return uint32(g()[1]); }; return 0; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":150,"end":151}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":150,"end":151,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "type-argument-from-running-code", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(n: uint32): uint32 { const f = (): uint32 => { return q<n>(); }; return 0; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":139,"end":140,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":139,"end":140,"reason":"A parameter gets its value when the program runs.","related":[]}] },
       { "name": "variable", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): void { let n: uint32 = 2; const f = (): void => { q<n>(); }; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":138,"end":139,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":138,"end":139,"reason":"A mutable local has no compile-time value.","related":[{"at":"let n: uint32 = 2;","start":93,"end":111}]}] },
       { "name": "constant-from-an-input", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(k: uint32): void { const n: uint32 = k; const f = (): void => { q<n>(); }; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":149,"end":150,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] },
+      ], "refused": [{"code":"CONST03","at":"n","start":149,"end":150,"reason":"This input is known only when the program runs.","related":[{"at":"k","start":120,"end":121},{"at":"const n: uint32 = k;","start":102,"end":122}]}] },
       { "name": "another-type", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): void { const n: int32 = 2; const f = (): void => { q<n>(); }; }"
-      ], "refused": [{"code":"KIND03","at":"n","start":139,"end":140,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] }
+      ], "accepted": ["run"],
+          "calls": [{"call":"run"}] }
     ] },
     { "rule": "the arrow has the value that holds where it stands", "cases": [
       { "name": "moved-before", "library": true, "source": [

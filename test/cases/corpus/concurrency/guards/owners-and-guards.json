@@ -104,11 +104,11 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "owners", "gives": "a+b+a 2 3"},
-            {"call": "called", "gives": 60},
-            {"call": "twice", "gives": "held 5"},
-            {"call": "thrown", "gives": 1},
-            {"call": "listeners", "gives": "abb"}
+            {"call": "owners", "gives": "a+b+a 2 3", "evaluation": "CONST03"},
+            {"call": "called", "gives": 60, "evaluation": "CONST03"},
+            {"call": "twice", "gives": "held 5", "evaluation": "CONST03"},
+            {"call": "thrown", "gives": 1, "evaluation": "CONST03"},
+            {"call": "listeners", "gives": "abb", "evaluation": "CONST03"}
           ]
         }
       ]
@@ -141,13 +141,79 @@
           "library": true,
           "accepted": true,
           "calls": [
-            {"call": "events", "gives": []},
-            {"call": "changeAndClose"},
-            {"call": "events", "gives": [8, 1, 9, 2]},
-            {"call": "local"},
-            {"call": "events", "gives": [7]}
+            {"call": "events", "gives": [], "evaluation": "CONST03"},
+            {"call": "changeAndClose", "evaluation": "CONST03"},
+            {"call": "events", "gives": [8, 1, 9, 2], "evaluation": "CONST03"},
+            {"call": "local", "evaluation": "CONST03"},
+            {"call": "events", "gives": [7], "evaluation": "CONST03"}
           ],
           "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A mutex field releases the value it holds when its owner ends, including captures and failures",
+      "cases": [
+        {
+          "name": "nested-mutexes-end-the-held-callbacks",
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Mark {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void { note(this.n); }",
+            "}",
+            "function read(mark: Mark): int32 { return mark.n; }",
+            "function make(n: int32): () => int32 { const mark = new Mark(n); return move((): int32 => read(mark)); }",
+            "class SetOf<F> {",
+            "    readonly pair: Mutex<Mutex<F[][]>>;",
+            "    constructor(f: owned<F>, g: owned<F>) { this.pair = new Mutex<Mutex<F[][]>>(new Mutex<F[][]>([[move(f)], [move(g)]])); }",
+            "}",
+            "export function run(): int32[] {",
+            "    { const pair = new SetOf<() => int32>(make(1), make(2)); note(3); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [3, 2, 1], "evaluation": "CONST03" }]
+        },
+        {
+          "name": "mutex-releases-an-optional-set-of-callbacks",
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Mark {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void { note(this.n); }",
+            "}",
+            "function read(mark: Mark): int32 { return mark.n; }",
+            "function make(n: int32): () => int32 { const mark = new Mark(n); return move((): int32 => read(mark)); }",
+            "class Bag<F> {",
+            "    items: Shared<Mutex<F[]>>;",
+            "    constructor(first: owned<F>) { this.items = new Shared<Mutex<F[]>>(new Mutex<F[]>([move(first)])); }",
+            "}",
+            "class Slot<F> {",
+            "    readonly slot: Mutex<Bag<F> | null>;",
+            "    constructor(value: owned<Bag<F> | null>) { this.slot = new Mutex<Bag<F> | null>(move(value)); }",
+            "}",
+            "export function run(present: boolean): int32[] {",
+            "    {",
+            "        const owner = new Slot<() => int32>(present ? new Bag<() => int32>(make(3)) : null);",
+            "        note(1);",
+            "    }",
+            "    note(5);",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": [1, 3, 5], "evaluation": "CONST03" },
+            { "call": "run", "with": [false], "gives": [1, 5], "evaluation": "CONST03" }
+          ]
         }
       ]
     }

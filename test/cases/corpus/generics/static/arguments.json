@@ -429,7 +429,7 @@
         {
           "name": "bounds-value-namespace-ordinary-types-14",
           "source": "class Dim<N extends comptime<uint32>>{}type Bad<N extends comptime<int32>>=Dim<N>;export function main(): void {}",
-          "refused": [{"code": "KIND03", "at": "N", "start": 79, "end": 80, "related": [{"at": "N extends comptime<uint32>", "start": 10, "end": 36}]}]
+          "accepted": true
         },
         {
           "name": "bounds-value-namespace-ordinary-types-15",

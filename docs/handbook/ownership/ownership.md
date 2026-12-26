@@ -133,7 +133,7 @@ function accept(queue: mut<Parcel[]>, parcel: Parcel): void {
 function dispatch(queue: owned<Parcel[]>): uint32 {
     let sent: uint32 = 0;
     for (const parcel of queue) {
-        if (parcel.kg > 0) sent++;
+        if (parcel.kg > 0) { sent++; }
     }
     return sent;
 }

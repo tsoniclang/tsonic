@@ -38,7 +38,7 @@ export function chosen(names, choices) {
 // `shapes/<shape>/<size>` is a written program and is in no list.
 export async function read(projects, name, compiler = "current") {
     const [group, kind, size] = name.split("/");
-    const project = group === "shapes" ? shape(kind, Number(size)) : await projects.get(name)();
+    const project = group === "shapes" ? shape(kind, Number(size)) : await projects.get(name)(compiler);
     if (compiler === "released") {
         if (project.released !== undefined) return { name, ...project.released };
         if (!comparable(project)) return null;

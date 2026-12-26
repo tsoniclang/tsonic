@@ -57,6 +57,7 @@ export class Libraries {
         if (!this.direct.has(asks)) this.read(asks, target, findings);
         // The owner is decided first, whatever modules it has.
         let owners: string[] = [];
+        let other: string | null = null;
         let owner: uint32 = 0;
         let module = "";
         for (const position of this.direct[asks]) {
@@ -64,14 +65,21 @@ export class Libraries {
             const name = library.settings.uses.name;
             const meant = name === null ? null : covered(name, specifier);
             if (meant === null) continue;
+            if (!library.settings.isFor(target.name())) {
+                if (other === null) other = library.instance;
+                continue;
+            }
             owners.add(library.instance);
             owner = position;
             module = meant;
         }
-        if (owners.count === 0) return null;
+        if (owners.count === 0) {
+            if (other === null) return null;
+            return new NoMeaning(`The library ${other} is not made for ${target.name()}.`, false);
+        }
         if (owners.count > 1) return new NoMeaning(`Several installed libraries have this name: ${owners.join(", ")}.`, true);
         const library: borrow<Package> = this.packages[owner];
-        const reason = refusal(library, specifier, module, target.name());
+        const reason = refusal(library, specifier, module);
         if (reason !== null) return new NoMeaning(reason, false);
         const file = locate(library, module, target.name(), findings);
         if (file === null) return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false);
@@ -122,8 +130,7 @@ function covered(name: string, specifier: string): string | null {
     return rest === null ? null : `${rest}.ts`;
 }
 
-function refusal(library: Package, specifier: string, module: string, target: string): string | null {
-    if (!library.settings.isFor(target)) return `The library ${library.instance} is not made for ${target}.`;
+function refusal(library: Package, specifier: string, module: string): string | null {
     for (const part of module.split("/")) {
         if (part === ".ts" || part.isEmpty || part === "." || part === ".." || part === "..ts" || part === "...ts") {
             return `The library ${library.instance} has no module with such a name.`;

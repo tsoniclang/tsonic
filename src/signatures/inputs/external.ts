@@ -5,9 +5,9 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, ExternalRules, InputRules, OperationRule, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { CallRule, DeviceOperation, ExternalRules, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
-    calledLater, calledOverlapping, CallTime, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
+    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -15,10 +15,10 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
-    kindUnion, numeric } from "../../types/domains/domains.js";
+    kindCallable, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { SourceText } from "../../platform/text.js";
 import { numberIn } from "../../types/domains/numbers.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -27,6 +27,10 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
 // What is stated about the operation as a whole.
 class Whole {
+    device: boolean;
+    role: string | null;
+    feature: string | null;
+    place: boolean;
     fails: boolean;
     ends: boolean | null;
     requires: Requires | null;
@@ -35,6 +39,10 @@ class Whole {
     thread: uint32 | null;
 
     constructor(item: Item) {
+        this.device = false;
+        this.role = null;
+        this.feature = null;
+        this.place = false;
         this.fails = true;
         this.ends = null;
         this.requires = null;
@@ -44,7 +52,18 @@ class Whole {
             const row = item.at(position);
             const fact = row.fact;
             if (!row.subject.same(subjectWhole)) continue;
-            if (is<Fails>(fact)) this.fails = fact.possible;
+            if (is<MarkerFact>(fact) && fact.key === "markerSite") {
+                this.fails = false;
+                this.requires = new Requires(null);
+                this.independent = true;
+            }
+            if (is<DeviceFact>(fact)) {
+                if (fact.name === "device") this.device = fact.value === "yes";
+                else if (fact.name === "deviceRole") this.role = fact.value;
+                else if (fact.name === "deviceFeature") this.feature = fact.value;
+                else if (fact.name === "devicePlace") this.place = fact.value === "yes";
+            }
+            else if (is<Fails>(fact)) this.fails = fact.possible;
             else if (is<Ends>(fact)) this.ends = fact.possible;
             else if (is<Requires>(fact)) this.requires = fact;
             else if (is<AnyThread>(fact)) this.independent = true;
@@ -63,8 +82,10 @@ class Calls implements ImplicitlyCopyable {
     readonly later: boolean;
     readonly foreign: boolean;
     readonly overlapping: boolean;
+    readonly repeated: boolean;
 
-    constructor(during: boolean, later: boolean, foreign: boolean, overlapping: boolean) {
+    constructor(during: boolean, later: boolean, foreign: boolean, overlapping: boolean, repeated: boolean) {
+        this.repeated = repeated;
         this.during = during;
         this.later = later;
         this.foreign = foreign;
@@ -73,11 +94,11 @@ class Calls implements ImplicitlyCopyable {
 
     and(time: CallTime): Calls {
         return new Calls(this.during || time.same(calledDuring), this.later || time.same(calledLater),
-            this.foreign || time.same(calledForeign), this.overlapping || time.same(calledOverlapping));
+            this.foreign || time.same(calledForeign), this.overlapping || time.same(calledOverlapping), this.repeated || time.same(calledRepeated));
     }
 }
 
-const noCalls = new Calls(false, false, false, false);
+const noCalls = new Calls(false, false, false, false, false);
 
 // What is stated about one input.
 class Stated {
@@ -118,12 +139,13 @@ class Stated {
     called(): CallRule {
         const calls = this.calls;
         const accepts = this.accepts;
-        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null);
+        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null, false);
         const stated = calls !== null || accepts !== null;
-        if (calls === null) return new CallRule(stated, false, true, "nothing says when and where it calls a function that it gets: calls is missing");
-        if (calls.foreign) return new CallRule(true, calls.later, true, "a function that is called on another thread is not supported yet");
+        if (calls === null) return new CallRule(stated, false, true, "nothing says when and where it calls a function that it gets: calls is missing", false);
+        if (calls.foreign) return new CallRule(true, calls.later, true, "a function that is called on another thread is not supported yet", false);
+        if (accepts !== null && accepts.kernel) return new CallRule(true, false, false, null, true);
         const errors = accepts !== null && accepts.errors;
-        return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet");
+        return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet", false);
     }
 }
 
@@ -148,14 +170,14 @@ function signed(kind: Kind): boolean {
 
 // The operation whose contract is made.
 export class ExternalHead implements ImplicitlyCopyable {
-    readonly node: NodeId;
+    readonly declaration: DeclarationId;
     readonly signature: TypeId;
     // The class of a member.
     readonly owner: TypeId | null;
     readonly receiver: PassingMode | null;
 
-    constructor(node: NodeId, signature: TypeId, owner: TypeId | null, receiver: PassingMode | null) {
-        this.node = node;
+    constructor(declaration: DeclarationId, signature: TypeId, owner: TypeId | null, receiver: PassingMode | null) {
+        this.declaration = declaration;
         this.signature = signature;
         this.owner = owner;
         this.receiver = receiver;
@@ -221,6 +243,13 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const calls = stated.calls;
     const accepts = stated.accepts;
     if (input.position === null) return calls === null && accepts === null;
+    if (accepts !== null && accepts.kernel) {
+        if (calls === null || !calls.during || !calls.repeated || calls.later || calls.foreign || calls.overlapping) return false;
+        if (access.mutable() || (stated.keeps ?? false) || (stated.escapes ?? false)) return false;
+        const type = types.parameterType(input.signature, input.position);
+        return types.kind(type).same(kindCallable) && types.parameterCount(type) === 1
+            && types.kind(types.resultType(type)).same(kindVoid);
+    }
     if (accepts !== null && accepts.passes && !input.fails) return false;
     if (calls === null || !calls.later) return true;
     return access.owned() && (stated.keeps ?? true);
@@ -231,7 +260,7 @@ function rule(input: Input, stated: owned<Stated>): ParameterRule {
     const writes = stated.writes;
     const first = !access.mutable() ? writesNothing : writes === null ? writesWhole : writes.success;
     const second = !access.mutable() || !input.fails ? writesNothing : writes === null ? writesWhole : writes.error;
-    const retained = access.owned() && (stated.keeps ?? true);
+    const retained = access.owned() && (stated.keeps ?? true) && (stated.accepts === null || !stated.accepts.kernel);
     const condition = stated.requires === null ? null : stated.requires.condition;
     const called = stated.called();
     const every = rowCount(stated.values) === 0;
@@ -246,7 +275,7 @@ function placed(item: Item, count: uint32, generic: uint32, method: boolean): bo
     for (let position: uint32 = 0; position < item.count(); position += 1) {
         const row = item.at(position);
         const fact = row.fact;
-        if (ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
+        if ((is<DeviceFact>(fact) && !fact.forOperation()) || ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
         if (row.subject.same(subjectType)) {
             if (row.position >= generic) return false;
             continue;
@@ -280,10 +309,46 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
     return agrees(types, input, stated) ? rule(input, move(stated)) : null;
 }
 
+// Device roles tell the emitter which operands and type arguments it may use.
+function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
+    const role = whole.role;
+    if (!whole.device) return role === null && whole.feature === null && !whole.place;
+    if (whole.fails) return false;
+    if (role === null) return true;
+    const count = types.parameterCount(head.signature);
+    if (role === "has" || role === "fail") {
+        if (count !== 1 || !types.kind(types.parameterType(head.signature, 0)).same(kindString)) return false;
+        const result = types.kind(types.resultType(head.signature));
+        return role === "has" ? result.same(kindBoolean) : result.same(kindVoid);
+    }
+    if (role === "shared") {
+        if (head.receiver === null || count !== 0 || arity !== 2 || types.bounds.binderDomain(head.declaration, 0) !== null) return false;
+        const size = types.bounds.binderDomain(head.declaration, 1);
+        return size !== null && types.kind(size).same(kindUInt32);
+    }
+    if (role === "atomic" || role === "atomicBits") return head.receiver !== null && head.owner !== null && types.argumentCount(head.owner) !== 0;
+    if (role === "read" || role === "write" || role === "cells") return count !== 0;
+    return true;
+}
+
+// A marker describes one constant signature. It cannot also state facts about a runtime operation.
+function markerSignature(item: Item, head: ExternalHead, types: Types, arity: uint32): boolean {
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        if (is<MarkerFact>(item.at(i).fact) !== item.marker()) return false;
+    }
+    if (!item.marker()) return true;
+    if (item.place.start === null || head.owner !== null || arity !== 0 || !types.kind(types.resultType(head.signature)).same(kindVoid)) return false;
+    for (let i: uint32 = 0; i < types.parameterCount(head.signature); i += 1) {
+        const kind = types.kind(types.parameterType(head.signature, i));
+        if (!kind.same(kindString) && !kind.same(kindBoolean) && !kind.numeric()) return false;
+    }
+    return true;
+}
+
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
-    const node = head.node;
+    const node = bindings.definition(head.declaration);
     const signature = head.signature;
     const position = syntax.items.placed(node.position);
     const site = syntax.span(node);
@@ -301,7 +366,9 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const independent = whole.independent;
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
-    if (!placed(item, count, typeParameterCount(syntax, node), head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+    const arity = typeParameterCount(syntax, node);
+    if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+        || !markerSignature(item, head, types, arity) || !deviceRule(whole, head, types, arity)
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
         return null;
@@ -332,7 +399,9 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const places = placeRules(item, reports, site);
     if (!valid || places === null) return null;
     const condition = requires.condition;
-    const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported);
+    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
+    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported);
+    const effects = new OperationRule(whole.fails, ends, independent, support, device);
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }
 
@@ -340,7 +409,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
 export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const rules = statedOf(bindings, head, types, reports);
     if (rules === null) return null;
-    const site = bindings.syntax().span(head.node);
+    const site = bindings.syntax().span(bindings.definition(head.declaration));
     const lender = rules.receiver === null || rules.receiver.plain ? null : head.receiver;
     const supplied = new Supply(head.signature, lender, site).complete(types, reports);
     if (supplied === null) return null;

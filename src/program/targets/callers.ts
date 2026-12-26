@@ -5,15 +5,15 @@ import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
-import { Advance, Await, Yield } from "../../core/operations/control.js";
+import { Background, Advance, Await, Yield } from "../../core/operations/control.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
-import type { Operation, OperationRow } from "../../core/operations/operation.js";
+import type { Operation } from "../../core/operations/operation.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Release, type ReleaseStep } from "../../core/bodies/release.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
@@ -95,8 +95,8 @@ export class Callers {
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code = bodies.code(program, body);
             const rows: borrow<BodyRows> = code.body.rows;
-            for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
-                const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const operation = rows.operations.at(id).operation;
                 this.operation(program, rows, body, operation);
                 if (is<ClosureBuild>(operation)) this.arrow(rows, bodies, operation);
                 this.read(program, operands, rows, body, operation);
@@ -170,7 +170,7 @@ export class Callers {
             const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
             this.graph.connect(this.nodes.release(delivery.concrete), this.nodes.release(delivery.seen));
             for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
-                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(requirementAt(program, delivery.seen, slot)));
+                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(program.rows.requirementAt(delivery.seen, slot)));
             }
         }
     }
@@ -230,6 +230,7 @@ export class Callers {
 
     private operation(this: mut<Callers>, program: Program, rows: BodyRows, body: uint32, operation: Operation): void {
         if (is<Call>(operation)) this.call(program, rows, body, operation);
+        else if (is<Background>(operation)) this.starts.replace(body, 1);
         else if (is<Await | Advance>(operation)) this.unknown.replace(body, 1);
         else if (is<Yield>(operation)) {
             // An item that nobody took.
@@ -245,7 +246,7 @@ export class Callers {
         else if (is<ValueTarget>(target)) this.value(valueType(program, rows, target.callee), body);
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
-            if (type !== null) this.graph.connect(this.nodes.requirement(requirementAt(program, type, target.position)), body);
+            if (type !== null) this.graph.connect(this.nodes.requirement(program.rows.requirementAt(type, target.position)), body);
         }
         else if (is<BuiltInTarget>(target)) {
             const element = releasedElement(program.types, call);
@@ -276,13 +277,6 @@ export class Callers {
             }
         }
     }
-}
-
-// The row of the function at this position of an interface.
-export function requirementAt(program: Program, type: TypeId, position: uint32): Id<Requirement> {
-    const layout = program.rows.interfaceLayout(type);
-    if (layout === null) throw new Error("Missing interface layout");
-    return program.rows.pool.at(layout.requirements, position);
 }
 
 // Null for a constant that is no function.

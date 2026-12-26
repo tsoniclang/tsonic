@@ -70,7 +70,10 @@ A method can let the caller choose a type afresh at each call. That makes the in
 
 ```ts {file="method.ts" call='priority()' gives='4'}
 interface Pick {
-    first<T extends ImplicitlyCopyable>(left: T, right: T): origins<T, left>;
+    first<T extends ImplicitlyCopyable>(
+        left: T,
+        right: T
+    ): origins<T, left>;
 }
 
 class Earlier implements Pick {

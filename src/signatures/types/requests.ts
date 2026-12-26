@@ -151,7 +151,10 @@ export class Preparation {
             const input = new Id<Node>(index);
             if (bindings.originTerm(input)) continue;
             const form = syntax.production(input);
-            if (role !== null && (is<Identifier>(form) && form.role.same(typeNameRole)) && bindings.staticInput(input) !== null) {
+            if (role !== null && bindings.computedExtent(input)) {
+                inputs.append(input);
+                index = syntax.subtreeEnd(input) - 1;
+            } else if (role !== null && (is<Identifier>(form) && form.role.same(typeNameRole)) && bindings.staticInput(input) !== null) {
                 inputs.append(input);
             } else if (is<Parameter>(form)) {
                 this.annotations.authorize(bindings, input);

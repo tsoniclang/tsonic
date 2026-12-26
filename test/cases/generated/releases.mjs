@@ -3,22 +3,44 @@ import { runSet } from "./run.mjs";
 
 // Random programs that release nested values of which some fail, with the result that the order of release gives.
 
-// A class that notes its release and then closes a task that fails, if it is told to, and one that owns such a task.
-export const base = `
-import { later as none } from "./turn";
+// The first yield always succeeds. Only releasing the suspended sequence runs its finalizer.
+export function closing(message) {
+    return {
+        type: "Sequence<int32>",
+        start: `import { started } from "./boundary";
+function* pending(): Sequence<int32> { try { yield 1; } finally { throw new Error(${JSON.stringify(message)}); } }
+function start(): Sequence<int32> { return started(pending()); }`,
+    };
+}
+
+export const sequences = {
+    modules: { boundary: true },
+    source: `import { started } from "./boundary";
+function* pending(log: owned<Shared<Log> | null>, id: owned<int32>, bad: owned<boolean>): Sequence<int32> {
+    try { yield 0; } finally {
+        if (log !== null) note(log, id);
+        if (bad) throw new Error(\`\${id}\`);
+    }
+}
+function fail(id: int32): Sequence<int32> { return started(pending(null, id, true)); }
+class Wait {
+    items: Sequence<int32>;
+    constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.items = started(pending(move(log), id, bad)); }
+}`,
+};
+
+// Hook logs at entry and can fail during local release. Wait logs and can fail during field release.
+export function base(fixture) {
+    return `${fixture.source}
 class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
 function note(log: Shared<Log>, id: int32): void { log.value.n.store(log.value.n.load() * 31 + id); }
-async function fail(text: owned<string>): Task<void> { try { await none(); } finally { throw new Error(text); } }
-async function wait(log: owned<Shared<Log>>, id: owned<int32>, bad: owned<boolean>): Task<void> {
-    try { await none(); } finally { note(log, id); if (bad) throw new Error(\`\${id}\`); }
-}
 class Hook {
     log: Shared<Log>; id: int32; bad: boolean;
     constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.log = move(log); this.id = id; this.bad = bad; }
-    @drop end(this: mut<Hook>): void { note(this.log, this.id); if (this.bad) { const task = fail(\`\${this.id}\`); } }
+    @drop end(this: mut<Hook>): void { note(this.log, this.id); if (this.bad) { const failure = fail(this.id); } }
 }
-class Wait { task: Task<void>; constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.task = wait(move(log), id, bad); } }
 `;
+}
 
 export const hash = order => order.reduce((sum, row) => Math.imul(sum, 31) + row.id | 0, 0);
 // The error that arrives is that of the last release that fails.
@@ -78,7 +100,7 @@ class Programs {
         const own = hooked ? "log: owned<Shared<Log>>, id: int32, bad: boolean, " : "";
         this.lines.push(`class ${name} { ${hooked ? "log: Shared<Log>; id: int32; bad: boolean; " : ""}a: ${first.text}; b: ${second.text}; `
             + `constructor(${own}a: owned<${first.text}>, b: owned<${second.text}>) { ${hooked ? "this.log = move(log); this.id = id; this.bad = bad; " : ""}this.a = move(a); this.b = move(b); } `
-            + (hooked ? `@drop end(this: mut<${name}>): void { note(this.log, this.id); if (this.bad) { const task = fail(\`\${this.id}\`); } } ` : "") + "}");
+            + (hooked ? `@drop end(this: mut<${name}>): void { note(this.log, this.id); if (this.bad) { const failure = fail(this.id); } } ` : "") + "}");
         return { text: name, value: () => {
             const row = { id: this.count += hooked ? 1 : 0, bad: this.below(2) === 0 }, [a, b] = [first.value(), second.value()];
             const start = hooked ? `copy(log), ${row.id}, ${row.bad}, ` : "";
@@ -97,21 +119,21 @@ class Programs {
         const [first, second, next] = [type.value(), type.value(), type.value()], one = `(${type.text})[]`, map = `Map<int32, ${type.text}>`;
         const both = `[${first.text}, ${second.text}]`, all = [...second.order, ...first.order];
         const owned = ["", ""], given = [`, y: owned<${type.text}>`, ", move(y)", `, ${next.text}`];
-        const row = (input, start, body, now, later, more = owned) => ({ input, start, body, now, later, more });
+        const row = (input, start, body, { now, later }, more = owned) => ({ input, start, body, now, later, more });
         return [
-            () => row(one, both, "x.clear();", all, []),
-            () => row(one, both, "x.remove(0);", first.order, second.order),
-            () => row(one, both, "x[1] = move(y);", second.order, [...next.order, ...first.order], given),
-            () => row(type.text, first.text, "x = move(y);", first.order, next.order, given),
-            () => row(map, this.map(type.text, [first.text, second.text]), "x.clear();", all, []),
-            () => row(map, this.map(type.text, [first.text, second.text]), "x.set(0, move(y));", first.order, [...second.order, ...next.order], given),
-            () => row(type.text, first.text, "const n = 1;", first.order, [], null),
+            () => row(one, both, "x.clear();", { now: all, later: [] }),
+            () => row(one, both, "x.remove(0);", { now: first.order, later: second.order }),
+            () => row(one, both, "x[1] = move(y);", { now: second.order, later: [...next.order, ...first.order] }, given),
+            () => row(type.text, first.text, "x = move(y);", { now: first.order, later: next.order }, given),
+            () => row(map, this.map(type.text, [first.text, second.text]), "x.clear();", { now: all, later: [] }),
+            () => row(map, this.map(type.text, [first.text, second.text]), "x.set(0, move(y));", { now: first.order, later: [...second.order, ...next.order] }, given),
+            () => row(type.text, first.text, "const n = 1;", { now: first.order, later: [] }, null),
         ][this.below(7)]();
     }
 }
 
 // The text, whose function `run` gives `expected`: the errors that arrive, and a number for the order of all releases.
-function released(seed) {
+function released(seed, fixture) {
     const programs = new Programs(seed), { input, start, body, now, later, more } = programs.operation(programs.type(1 + programs.below(3)));
     const passed = more === null ? "owned" : "mut", [parameter, forward, argument = ""] = more ?? ["", ""];
     const owner = programs.leaf("Hook").value(), further = programs.below(2) === 0;
@@ -129,17 +151,17 @@ function released(seed) {
     return \`\${text}\${log.value.n.load()}\`;
 }`;
     const inner = [...now, ...owner.order], errors = [error(inner), error(later)].filter(id => id !== null).map(id => `${id};`).join("");
-    return { text: [base, ...programs.lines, ...lines, run].join("\n"), expected: errors + hash([...inner, { id: 0 }, ...later]),
+    return { text: [base(fixture), ...programs.lines, ...lines, run].join("\n"), expected: errors + hash([...inner, { id: 0 }, ...later]),
         several: [inner, later].some(order => order.filter(row => row.bad).length > 1) };
 }
 
-export async function compareReleases(compiler, size, options) {
+export async function compareReleases(compiler, size, options, fixture = sequences) {
     let several = 0;
     function* programs() {
         for (let seed = 1; seed <= size; seed += 1) {
-            const { text, expected, several: more } = released(seed);
+            const { text, expected, several: more } = released(seed, fixture);
             if (more) several += 1;
-            yield { name: "nested " + seed, source: text, turn: true, calls: [{ call: "run", gives: expected }] };
+            yield { name: "nested " + seed, source: text, ...fixture.modules, calls: [{ call: "run", gives: expected }] };
         }
     }
     const { counts } = await runSet(compiler, programs(), options);

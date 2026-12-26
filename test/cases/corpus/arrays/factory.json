@@ -154,7 +154,7 @@
         {
           "name": "ordinary-integer-different-bound-missing-8",
           "source": "function run(input:uint32):Index<4>|null{return Index.from<input>(input);}export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "input", "start": 59, "end": 64 }]
+          "refused": [{"code":"CONST03","at":"input","start":59,"end":64,"reason":"A parameter gets its value when the program runs.","related":[]}]
         },
         {
           "name": "ordinary-integer-different-bound-missing-9",

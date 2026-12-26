@@ -37,9 +37,7 @@
         {
           "name": "static-selection-chooses-correct-namespace-5",
           "source": "const size:int32=3;const result=width<size>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "size", "start": 38, "end": 42, "related": [{ "at": "N extends comptime<uint32>", "start": 61, "end": 87 }] }
-          ]
+          "accepted": true
         }
       ]
     },
@@ -69,30 +67,22 @@
         {
           "name": "immutable-local-inputs-retain-lexical-3",
           "source": "const value=read();function read():uint32{const extent=width<8>();return width<extent>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "extent", "start": 79, "end": 85, "related": [{ "at": "N extends comptime<uint32>", "start": 105, "end": 131 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "immutable-local-inputs-retain-lexical-4",
           "source": "const extent=uint32(9);const out=read();function read():uint32{let extent=uint32(1);const total=extent+2;return width<total>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "total", "start": 118, "end": 123, "related": [{ "at": "N extends comptime<uint32>", "start": 143, "end": 169 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"total","start":118,"end":123,"reason":"This input is known only when the program runs.","related":[{"at":"extent","start":96,"end":102},{"at":"const total=extent+2;","start":84,"end":105}]}]
         },
         {
           "name": "immutable-local-inputs-retain-lexical-5",
           "source": "const extent:uint32=9;function f(extent:uint32):uint32{return width<extent>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "extent", "start": 68, "end": 74, "related": [{ "at": "N extends comptime<uint32>", "start": 94, "end": 120 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"extent","start":68,"end":74,"reason":"A parameter gets its value when the program runs.","related":[]}]
         },
         {
           "name": "immutable-local-inputs-retain-lexical-6",
           "source": "function f(arg:uint32):uint32{const size=true?uint32(4):arg;return width<size>();}function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
-          "refused": [
-            { "code": "KIND03", "at": "size", "start": 73, "end": 77, "related": [{ "at": "N extends comptime<uint32>", "start": 97, "end": 123 }] }
-          ]
+          "refused": [{"code":"CONST03","at":"size","start":73,"end":77,"reason":"This input is known only when the program runs.","related":[{"at":"arg","start":56,"end":59},{"at":"const size=true?uint32(4):arg;","start":30,"end":60}]}]
         },
         {
           "name": "immutable-local-inputs-retain-lexical-7",

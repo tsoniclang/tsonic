@@ -17,7 +17,8 @@ import { mutablePassing } from "../../types/rows/type-rows.js";
 // The slots of which the body makes a loan for change: somebody else can change them.
 export function lentSlots(body: BodyRows): Uint32Vector {
     let result = zeros(body.slots.count());
-    for (let row: uint32 = 0; row < body.operations.count(); row += 1) {
+    const allOperations = body.operations.count();
+    for (let row: uint32 = 0; row < allOperations; row += 1) {
         const operation = body.operations.at(new Id<OperationRow>(row)).operation;
         if (!is<Borrow>(operation) || !operation.access.same(mutablePassing)) continue;
         const root = body.places.at(operation.place).root;
@@ -80,7 +81,8 @@ export class SlotAccess {
 
     operations(this: mut<SlotAccess>, body: BodyRows): void {
         let inputs = new Inputs();
-        for (let row: uint32 = 0; row < body.operations.count(); row += 1) {
+        const allOperations = body.operations.count();
+        for (let row: uint32 = 0; row < allOperations; row += 1) {
             const operation = body.operations.at(new Id<OperationRow>(row)).operation;
             inputs.read(body, operation);
             for (let position: uint32 = 0; position < inputs.count(); position += 1) this.reads.add(inputs.at(position).slot);
@@ -111,10 +113,10 @@ export class SlotAccess {
     // After both of the others. What only such an operation reads is not read at all. An operation is numbered before those
     // that read its result.
     spare(this: mut<SlotAccess>, body: BodyRows): void {
-        const count = body.operations.count();
+        const allOperations = body.operations.count();
         let inputs = new Inputs();
-        this.spared = zeros(count);
-        for (let row = count; row > 0; row -= 1) {
+        this.spared = zeros(allOperations);
+        for (let row = allOperations; row > 0; row -= 1) {
             const operation = body.operations.at(new Id<OperationRow>(row - 1)).operation;
             const result = silent(operation);
             if (result === null || this.reads.at(result) !== 0 || this.kept.at(result) !== 0) continue;

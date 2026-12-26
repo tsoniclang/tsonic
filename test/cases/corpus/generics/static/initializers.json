@@ -1,0 +1,100 @@
+{
+  "rules": [
+    {
+      "rule": "An evaluated choice leaves only its answer in the executing body, including in an arrow, async function and generic method.",
+      "cases": [
+        {
+          "name": "choice-of-calls",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function first(): uint32 {",
+            "    const size = true ? twice(3) : twice(4);",
+            "    return length<size>();",
+            "}",
+            "export function last(): uint32 {",
+            "    const size = false ? twice(3) : twice(4);",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "first", "with": [], "gives": 6}, {"call": "last", "with": [], "gives": 8}]
+        },
+        {
+          "name": "nested-choices",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "function bad(): int32 { throw new Error(\"not selected\"); }",
+            "export function left(): uint32 {",
+            "    const size = true ? (false ? bad() : twice(2)) : bad();",
+            "    return length<size>();",
+            "}",
+            "export function right(): uint32 {",
+            "    const size = false ? bad() : (true ? twice(5) : bad());",
+            "    return length<size>();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "left", "with": [], "gives": 4}, {"call": "right", "with": [], "gives": 10}]
+        },
+        {
+          "name": "in-an-arrow",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export function read(n: uint32): uint32 {",
+            "    const add = (x: uint32): uint32 => {",
+            "        const size = true ? twice(3) : twice(4);",
+            "        return length<size>() + x;",
+            "    };",
+            "    return add(n);",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [0], "gives": 6}, {"call": "read", "with": [5], "gives": 11}]
+        },
+        {
+          "name": "in-an-async-function",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "export async function read(n: uint32): Task<uint32> {",
+            "    const size = false ? twice(3) : twice(4);",
+            "    return length<size>() + n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "read", "with": [0], "gives": 8, "evaluation": "CONST03"}, {"call": "read", "with": [5], "gives": 13, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "inside-a-method",
+          "source": [
+            "function twice(n: int32): int32 { return n * 2; }",
+            "function length<N extends comptime<uint32>>(): uint32 { return N; }",
+            "",
+            "class Tile<N extends comptime<int32>> {",
+            "    count(): uint32 {",
+            "        const size = N === 0 ? twice(1) : twice(N);",
+            "        return length<size>();",
+            "    }",
+            "}",
+            "export function empty(): uint32 { return new Tile<0>().count(); }",
+            "export function full(): uint32 { return new Tile<7>().count(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "empty", "with": [], "gives": 2}, {"call": "full", "with": [], "gives": 14}]
+        }
+      ]
+    }
+  ]
+}

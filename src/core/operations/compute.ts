@@ -114,7 +114,7 @@ export class OpenCompute implements ImplicitlyCopyable {
     }
 }
 
-// Control continues only if the index is below the length.
+// An acknowledged range is a precondition. It is never a proof.
 export class Bound implements ImplicitlyCopyable {
     readonly index: Operand;
     readonly length: Operand;
@@ -123,12 +123,17 @@ export class Bound implements ImplicitlyCopyable {
 
     readonly fails: boolean;
 
-    constructor(index: Operand, length: Operand, source: NodeId, fails: boolean) {
+    readonly acknowledged: boolean;
+
+    constructor(index: Operand, length: Operand, source: NodeId, fails: boolean, acknowledged: boolean) {
+        this.acknowledged = acknowledged;
         this.fails = fails;
         this.index = index;
         this.length = length;
         this.source = source;
     }
+
+    check(test: boolean): boolean { return this.fails && (test || !this.acknowledged); }
 }
 
 // Is one of these arms of the union active? With a `shape`, which only a template has, an arm that depends on a type parameter

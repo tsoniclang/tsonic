@@ -1,0 +1,129 @@
+---
+title: "Install and build"
+description: "Generate C# in a .NET 11 project, run the application and publish a native executable."
+spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
+---
+
+## Setup
+
+Use matching 0.3.0 versions of the launcher, backend and host compiler.
+
+### 1. Platform
+
+Use Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on
+Apple silicon. Use Node 26.13.1 or a later Node 26 release for the
+launcher. On a Mac install arm64 tools and run npm in a native terminal.
+Check `node -p process.arch` for `arm64` before installing packages.
+Use an arm64 SDK on the Mac. Install the Xcode command line tools
+before publishing a native executable.
+
+Follow the [installation guide](../start/install.md) and install the
+[.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
+For a native executable install the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
+for that host. For a managed library start with [Export a function](first-library.md).
+
+For a new application, run these commands in an empty folder.
+
+```sh
+dotnet new console -n app -o . -f net11.0
+```
+
+Remove the template `Program.cs`. The generated program supplies `Main`.
+Keep one `.csproj` at the package root. In an existing project keep
+your project file and remove any other entry point.
+
+Add the following before `</Project>` in `app.csproj`. The SDK includes
+C# files below the project folder by default. Keep that behaviour for
+`src` and `out/csharp`, but exclude the dependencies in `node_modules`.
+Their own projects compile their C# files.
+
+```xml
+<PropertyGroup>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  <Features>$(Features);runtime-async=on</Features>
+</PropertyGroup>
+<ItemGroup>
+  <Compile Remove="node_modules/**/*.cs" />
+</ItemGroup>
+```
+
+### 2. Tsonic
+
+Skip `npm init` if the folder already has a `package.json`.
+Keep optional dependencies enabled so npm can select the compiler
+for the build host.
+
+```sh
+npm init -y
+npm install --save-dev tsonic @tsonic/csharp
+npx tsonic new csharp
+```
+
+`new` writes `src/main.ts`, `tsonic.json` and `tsconfig.json`. To
+[add C# to an existing Tsonic project](../command-line/new.md#keep-existing-files),
+add `"csharp"` to `targets`. Run `npx tsonic help csharp` to see the
+setup instructions again.
+
+## Build
+
+### 1. Tsonic writes the files
+
+The starter program has an empty `main`. Keep it for the first build.
+If you use [libraries](libraries.md), add their project references before
+restoring the project.
+
+```sh
+dotnet restore
+npx tsonic check
+npx tsonic build
+```
+
+The default settings are
+`{ "main": "src/main.ts", "targets": ["csharp"] }`.
+`build` writes `out/csharp/manifest.json`, C# source under `generated`
+and the runtime source needed by the program under `runtime`.
+The manifest’s `start` points to `generated/Start.cs`.
+The command prints the SDK build command and stops.
+
+### 2. The platform builds them
+
+```sh
+dotnet build -c Release
+dotnet run -c Release --no-build
+```
+
+The empty application exits without printing anything. After editing
+Tsonic source, run the Tsonic build again before the SDK build.
+
+## Publish a native executable
+
+For Native AOT, add `<PublishAot>true</PublishAot>` inside the project’s
+`PropertyGroup`. Restore again, build the Tsonic files and publish on
+the intended host. For the project named `app`, run the result as follows.
+
+```sh
+dotnet restore
+npx tsonic build
+dotnet publish -c Release -o publish
+./publish/app
+```
+
+## Keep output separate
+
+Keep the SDK project and files you maintain outside the generated folder.
+Each successful Tsonic build replaces that folder. If you change the
+[output setting](../modules/settings.md#set-the-entry-and-the-output-folder),
+check that the SDK compiles the new folder exactly once. Exclude a stale
+copy under the old path. Run `dotnet build` and `dotnet publish` against
+the SDK project at the root.
+
+## Local files
+
+Keep the project manifest and lock files. Add these directories to your existing `.gitignore` if needed.
+
+```text
+/node_modules/
+/out/
+/bin/
+/obj/
+```

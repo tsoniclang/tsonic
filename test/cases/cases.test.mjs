@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { current } from "./current.mjs";
+import { evaluationProblems } from "./evaluation.mjs";
+import * as host from "@tsonic/host";
+import { describedAttribute } from "./attributes.mjs";
+import { current, outcomeOf } from "./current.mjs";
 import { formOf } from "./comparison/forms.mjs";
 import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
@@ -40,6 +43,10 @@ function missingRuns(groups, references) {
     }
     return missing;
 }
+
+test("an imported marker accepts a constant and a named argument through an alias", () => {
+    assert.deepEqual(outcomeOf(host, describedAttribute(host)), { accepted: ["run"] });
+});
 
 test("each budget has one pair of boundary checks", () => {
     const selected = [...cases.values()].flatMap(row => row.cuts ?? []);
@@ -151,6 +158,22 @@ test("every case has the outcome that it says", async () => {
     assert.deepEqual(wrong, []);
 });
 
+test("every call gives its answer in the interpreter or its exact refusal at the requesting constant", t => {
+    const wrong = [];
+    let evaluated = 0, refused = 0;
+    for (const [name, content] of cases) {
+        if (!content.calls) continue;
+        for (const call of content.calls) {
+            if (call.evaluation === undefined) evaluated++;
+            else refused++;
+        }
+        for (const problem of evaluationProblems(content)) wrong.push(name + " " + problem);
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(evaluated > 1400, evaluated + " calls");
+    t.diagnostic(`${evaluated} calls evaluated, ${refused} refused at compile time`);
+});
+
 test("generated programs use the pending list and have exactly one answer per call", async () => {
     const { runSet } = await import("./generated/run.mjs");
     const source = "export function run(): int32 { return 1; }";
@@ -164,6 +187,10 @@ test("generated programs use the pending list and have exactly one answer per ca
     const { answers, counts } = await runSet(waiting, cases, listed);
     assert.deepEqual([...answers.keys()], ["one"]);
     assert.deepEqual(counts, { programs: 2, calls: 1, refused: 0 });
+    const unsupported = { ...current, emit: () => ({ failed: "TEST_UNSUPPORTED missing" }) };
+    await assert.rejects(runSet(unsupported, cases, { ...output, pending: ["one", "two"] }), /at least one program/);
+    const refused = [{ name: "bad", source: "export function run(): int32 { return false; }", refused: true }];
+    await assert.rejects(runSet(compiler, refused, output), /at least one program/);
     for (const result of [[], [{}, {}], [{ failed: "build" }]]) {
         await assert.rejects(runSet(compiler, cases, { runAll: rows => rows.map(() => result) }), /one/);
     }

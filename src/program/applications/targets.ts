@@ -1,5 +1,5 @@
 import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
-import { CallableConstant, type Constant, ScalarConstant } from "../../core/storage/constant.js";
+import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Targets } from "../../lowering/frame/frame.js";
 import { Error, type borrow, type uint32 } from "../../platform/core.js";
@@ -25,7 +25,7 @@ export class ResolvedTargets implements Targets {
         this.demand = demand;
     }
 
-    required(node: NodeId, made: boolean): Constant | ModuleConstantId | EvaluationTarget {
+    required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget {
         if (made) {
             const found = this.demand.answers.made.find(node, null);
             if (found !== null) return new CallableConstant(found.form, this.demand.required(found.key));

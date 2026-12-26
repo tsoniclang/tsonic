@@ -21,10 +21,13 @@ export class Question {
     readonly uses: Use[];
     // Every name that stands behind a point in the sources.
     readonly members: string[];
+    // Installed Tsonic packages that supplied a module, in discovery order.
+    readonly libraries: string[];
 
-    constructor(folder: string, uses: owned<Use[]>, members: owned<string[]>) {
+    constructor(folder: string, uses: owned<Use[]>, members: owned<string[]>, libraries: owned<string[]>) {
         this.folder = folder;
         this.uses = move(uses);
         this.members = move(members);
+        this.libraries = move(libraries);
     }
 }

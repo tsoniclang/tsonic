@@ -12,10 +12,10 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { Children, type Completions } from "../events/events.js";
 import { binding, failure, unsupported, keyword, readPointedName, reserved, word } from "../grammar/grammar.js";
 import type { Scanner } from "../tokens/scan.js";
-import { readParts, type ReadExpression } from "./destructuring.js";
+import { readParts } from "./destructuring.js";
 import { arrayTarget, beginsParts } from "../grammar/lookahead.js";
 import type { FunctionModifier } from "../tokens/modifier.js";
-import { readArray, readResult, readType, readTypeArgument } from "../grammar/types.js";
+import { type ReadExpression, readArray, readResult, readType, readTypeArgument } from "../grammar/types.js";
 import { ArrowHead, allowsArrow, prefix, type Operation } from "../grammar/precedence.js";
 
 function literal(kind: Terminal): boolean {
@@ -94,12 +94,12 @@ export function callAngles(scanner: mut<Scanner>, events: mut<Completions>, dept
     return commit;
 }
 
-export function construction(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32,
+export function construction(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, read: ReadExpression,
     reports: mut<Reports>): boolean {
     const first = events.count();
     if (!reports.enter(chargeExpression, depth, scanner.span()) || !scanner.scan(reports)) return false;
     if (arrayTarget(scanner)) {
-        if (!readArray(scanner, events, reports, depth + 1)) return false;
+        if (!readArray(scanner, events, reports, depth + 1, read)) return false;
         if (!scanner.kind().same(tokenLParen)) return failure(scanner, reports, "LParen", "Expression");
         return scanner.scan(reports);
     }

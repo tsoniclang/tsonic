@@ -92,11 +92,13 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 
 A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/values/peers. It carries the default floating or integer domain of unresolved inputs. A literal that fits several alternatives of the expected union gives NUM02 unless one of them is its default type (`int32` for an integer, `float64` for a floating literal). It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
 
+For a conditional without an expected type, use the same `Peers` answers for its two arms. If just one arm is literal-only, check the other arm first under its own flow facts. Its numeric type supplies the context for the deferred arm. Check both arms, including the untaken one, and restore their source order before joining their types. A nested choice supplies its result type to its parent. This changes neither the order of evaluation nor which arm executes.
+
 The declaration is already part of the checking context.
 
 The driver reserves the targets of all direct calls before lowering a body. Lowering reads them through `Targets`, which also supplies the mode of an input, the kind of a result and the span of a source node. It cannot select a different declaration. Lowering processes expressions with pending tasks and a stack of results. A choice suspends the surrounding block while the two arms are built. Only the selected arm runs. A void call or a call that never returns produces no value to store.
 
-For a parameter passed by read, a constant stands on its own. A named argument is copied into a temporary of the call if the type is copied implicitly and no origin of the result names the input ([part 3](03-ownership.md#copies-for-inputs)). Otherwise it lends its place directly. A computed argument lends a temporary that holds the value. A loan temporary records its access in its slot. A value operand captures its value before a later write. A borrowed input stays a loan through the call. The rules for conflicting loans and mutable inputs belong to part 3.
+For a parameter passed by read, a constant stands on its own. A named argument is copied into a temporary of the call if the type is copied implicitly and no origin of the result names the input ([part 3](details/03-loans.md#copies-for-inputs)). Otherwise it lends its place directly. A computed argument lends a temporary that holds the value. A loan temporary records its access in its slot. A value operand captures its value before a later write. A borrowed input stays a loan through the call. The rules for conflicting loans and mutable inputs belong to part 3.
 
 `core/bodies/builder` appends slots, places, operations and ordered runs to one set of body rows. An operation is appended only after its children. A block is an ordered list of operation ids, independent of their allocation order. Every named read for a later use becomes a copy into a temporary before another operand can change it. Calls take those temporaries or constants in order. A compound write prepares its location and reads its previous value once. A return writes the result before leaving.
 
@@ -135,6 +137,8 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - A scope is entered again only through a loop. The state at the start of a loop is joined with the entry, where the slots of the scopes inside hold nothing. So a scope starts empty each time, and nothing has to clear its slots.
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
+
+**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](00-core-and-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Both targets consume this answer before planning or emitting their work. In particular an unreachable task or sequence cannot cause a JavaScript async refusal.
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
@@ -240,7 +244,7 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 - LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
 - Labels have names of their own: `rows` can be a variable too.
 - `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame/frame` finds the loop by the same number, counting each enclosing loop once even across several blocks of that loop. The parser has checked the target. Failing to find it is an internal error. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
-- JavaScript prints a label where a jump passes a loop. .NET has `br` and `leave`. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
+- JavaScript prints a label where a jump passes a loop. C# branches to a legal destination outside protected blocks and records a pending exit when a finalizer can redirect it. The SDK chooses the IL instructions. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
 
 | File | Change |
 | --- | --- |

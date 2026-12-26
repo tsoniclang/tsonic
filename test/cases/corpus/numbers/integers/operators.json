@@ -4,6 +4,26 @@
       "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
       "cases": [
         {
+          "name": "checked-division-and-product-at-the-limits",
+          "source": [
+            "export function quotient(a: int32, b: int32): int32 {",
+            "    try { return checked(a / b); } catch { return 19; }",
+            "}",
+            "export function product(a: int32, b: int32): int32 {",
+            "    try { return checked(a * b); } catch { return 19; }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["quotient", "product"],
+          "calls": [
+            { "call": "quotient", "with": [-2147483648, -1], "gives": 19 },
+            { "call": "quotient", "with": [-5, 2], "gives": -2 },
+            { "call": "quotient", "with": [12, 0], "gives": 19 },
+            { "call": "product", "with": [-2147483648, 1], "gives": -2147483648 },
+            { "call": "product", "with": [-2147483648, -1], "gives": 19 }
+          ]
+        },
+        {
           "name": "integer-floating-operators-select-one-1",
           "source": "export function pair(value:int8):int8{return 2 + value;}export function main(): void {}",
           "library": true,

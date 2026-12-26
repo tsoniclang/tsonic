@@ -67,18 +67,7 @@ function free(m) {
     return "export function " + symbol(m) + "(" + args.join(", ") + "): " + m.result + " { return " + expression + "; }";
 }
 
-export async function probes() {
-    const methods = [], fields = {};
-    const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
-    lines.push('import { Error, invalidRange } from "@platform/core";',
-        'import type { Literal as SyntaxLiteral } from "@syntax/tokens/leaves";',
-        ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
-    const values = new Set([
-        "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
-        "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
-        "ConstantAnswer", "Scalar",
-    ]);
-    const declarations = new Set(["client.d.mts"]);
+async function readDeclarations(declarations, values, methods, fields) {
     for (const file of declarations) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
@@ -113,6 +102,77 @@ export async function probes() {
             }
         }
     }
+}
+
+function methodText(m) {
+    const query = m.owner === "Syntax" ? syntaxProbe(m.name) : headerProbe(m);
+    if (query) {
+        const signature = (m.owner ? body(m) : free(m)).split(" { ")[0];
+        return signature + " { " + query + " }";
+    }
+    if (!m.owner) return free(m);
+    if (m.owner === "ValueBinding") {
+        const query = {
+            absence: "is<Absence>(view)",
+            slot: "is<ParameterValue>(view) ? view.slot : null",
+            local: "is<LocalValue>(view) ? view.site : null",
+            constant: "is<ConstantValue>(view) ? view.owner : null",
+        }[m.name];
+        return body(m).replace("view." + m.name + "()", query);
+    }
+    if (m.owner === "Problems" && m.name === "issue") {
+        return "export function " + symbol(m) + "(view: owned<Problems>): Stop {"
+            + " const failure = move(view).issue();"
+            + " if (is<InputIssue>(failure)) return new Stop(move(failure), null);"
+            + " return new Stop(null, move(failure)); }";
+    }
+    if (m.owner === "Reports" && m.name === "rejection") {
+        return body(m).replace("return view.rejection(lines)", "const ambients = createList<AmbientInput>();"
+            + " const places = new Places(lines, ambients); return Check.rejected(view.rejection(places))");
+    }
+    if (m.owner === "Finding") {
+        return body(m)
+            .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")
+            .replace("Finding.fallthrough(span, result, expected)",
+                'Finding.difference(issueBODY01, span, result, typeName(expected), "Fallthrough")')
+            .replace("Finding.entryResult(span, actual)",
+                'Finding.difference(issueENTRY02, span, null, "Void", typeName(actual))');
+    }
+    if (m.owner === "LineLookup") {
+        const read = { ordinal: "is<Position>(view) ? view.line", column: "is<Position>(view) ? view.column",
+            scannedLimit: "is<BeyondScan>(view) ? view.limit" }[m.name];
+        return "export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }";
+    }
+    if (m.owner === "OriginLayouts" && m.name === "expand") {
+        return body(m).replace("view.expand(types, root, ", "expandOrigins(types, root, false, ");
+    }
+    if (m.owner === "ResultBinding" && m.name === "at") {
+        m.result = "Origin";
+        return "export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }";
+    }
+    if (m.ctor && (m.owner.endsWith("Id") || m.owner === "TypeList")) {
+        const type = m.owner === "TypeList" ? "IdList<TypeRow>"
+            : m.owner === "TypeId" ? "Id<TypeRow>"
+            : m.owner === "DeclarationId" ? "Id<Declaration>"
+            : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
+        return body(m).replace("new " + m.owner + "(", "new " + type + "(");
+    }
+    return body(m);
+}
+
+export async function probes() {
+    const methods = [], fields = {};
+    const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
+    lines.push('import { Error, invalidRange } from "@platform/core";',
+        'import type { Literal as SyntaxLiteral } from "@syntax/tokens/leaves";',
+        ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
+    const values = new Set([
+        "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
+        "issueBIND01", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
+        "ConstantAnswer", "Scalar",
+    ]);
+    const declarations = new Set(["client.d.mts"]);
+    await readDeclarations(declarations, values, methods, fields);
     values.add("expandOrigins");
     for (const [path, list] of Object.entries(modules)) {
         const specifier = "@" + path.slice(0,-3);
@@ -120,54 +180,6 @@ export async function probes() {
         lines.push("import { " + names.join(", ") + " } from " + JSON.stringify(specifier) + ";");
     }
     lines.push(helpers);
-    for (const m of methods) {
-        const query = m.owner === "Syntax" ? syntaxProbe(m.name) : headerProbe(m);
-        if (query) {
-            const signature = (m.owner ? body(m) : free(m)).split(" { ")[0];
-            lines.push(signature + " { " + query + " }");
-        } else if (!m.owner) lines.push(free(m));
-        else if (m.owner === "ValueBinding") {
-            const query = {
-                absence: "is<Absence>(view)",
-                slot: "is<ParameterValue>(view) ? view.slot : null",
-                local: "is<LocalValue>(view) ? view.site : null",
-                constant: "is<ConstantValue>(view) ? view.owner : null",
-            }[m.name];
-            lines.push(body(m).replace("view." + m.name + "()", query));
-        } else if (m.owner === "Problems" && m.name === "issue") {
-            lines.push("export function " + symbol(m) + "(view: owned<Problems>): Stop {"
-                + " const failure = move(view).issue();"
-                + " if (is<InputIssue>(failure)) return new Stop(move(failure), null);"
-                + " return new Stop(null, move(failure)); }");
-        } else if (m.owner === "Reports" && m.name === "rejection") {
-            lines.push(body(m).replace("return view.rejection(lines)", "const ambients = createList<AmbientInput>();"
-                + " const places = new Places(lines, ambients); return Check.rejected(view.rejection(places))"));
-        } else if (m.owner === "Finding") {
-            lines.push(body(m)
-                .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")
-                .replace("Finding.fallthrough(span, result, expected)",
-                    'Finding.difference(issueBODY01, span, result, typeName(expected), "Fallthrough")')
-                .replace("Finding.entryResult(span, actual)",
-                    'Finding.difference(issueENTRY02, span, null, "Void", typeName(actual))'));
-        } else if (m.owner === "LineLookup") {
-            const read = { ordinal: "is<Position>(view) ? view.line", column: "is<Position>(view) ? view.column",
-                scannedLimit: "is<BeyondScan>(view) ? view.limit" }[m.name];
-            lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");
-        } else if (m.owner === "UnitSource" && m.ctor) {
-            lines.push(body(m).replace("key, logicalPath, diagnosticPath, text,",
-                "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
-        } else if (m.owner === "OriginLayouts" && m.name === "expand") {
-            lines.push(body(m).replace("view.expand(types, root, ", "expandOrigins(types, root, false, "));
-        } else if (m.owner === "ResultBinding" && m.name === "at") {
-            m.result = "Origin";
-            lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
-        } else if (m.ctor && (m.owner.endsWith("Id") || m.owner === "TypeList")) {
-            const type = m.owner === "TypeList" ? "IdList<TypeRow>"
-                : m.owner === "TypeId" ? "Id<TypeRow>"
-                : m.owner === "DeclarationId" ? "Id<Declaration>"
-                : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
-            lines.push(body(m).replace("new " + m.owner + "(", "new " + type + "("));
-        } else lines.push(body(m));
-    }
+    for (const m of methods) lines.push(methodText(m));
     return {methods, fields, text:lines.join("\n") + "\n"};
 }

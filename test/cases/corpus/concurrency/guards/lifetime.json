@@ -156,7 +156,7 @@
             "export function run(): int32 { const m = new Mutex<int32>(3); return change(m) * 10 + change(m); }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 57}]
+          "calls": [{"call": "run", "gives": 57, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -280,7 +280,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 34}]
+          "calls": [{"call": "run", "gives": 34, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -375,7 +375,7 @@
             "export function run(): int32 { return read(new Mutex<int32 | null>(7)) * 10 + read(new Mutex<int32 | null>(null)); }"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 71}]
+          "calls": [{"call": "run", "gives": 71, "evaluation": "CONST03"}]
         }
       ]
     }

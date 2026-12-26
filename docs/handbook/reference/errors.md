@@ -103,7 +103,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SIG12` | Stop the repeated construction of larger type arguments. |
 | `KIND01` | Choose the right kind of parameter and combine compatible requirements. |
 | `KIND02` | Match the number and kinds of parameters of the required type constructor. |
-| `KIND03` | Pass a [static value](../generics/values.md) of the declared type. |
+| `KIND03` | Supply a [static value](../generics/values.md) where a value is required. An integer can have any integer type if it fits. |
 | `BOUND01` | Check each requirement in the parameter's [bound](../generics/bounds.md). |
 | `IMPL01` | Provide the missing public instance method. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |
@@ -172,6 +172,9 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 
 | Code | What to check |
 | --- | --- |
+| `ATTR01` | Place the [attribute](../compile-time/attributes.md) immediately before a declaration that accepts it. |
+| `ATTR02` | Check the marker, destination, member or parameter name and earlier requests for the same subject. |
+| `ATTR03` | Use constant arguments that select one signature and a unique name for each C symbol. |
 | `CONST01` | State a type so that inferring it no longer depends on itself. |
 | `CONST02` | Break the dependency between unfinished constant values. |
 | `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). |
@@ -229,6 +232,19 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `UNSAFE02` | Wrap the eligible operation itself. |
 | `UNSAFE03` | Correct the argument that violates the operation's requirements. |
 | `UNKNOWN01` | Pass a scalar, null or a shareable library handle to [Unknown](../modules/unknown.md). |
+
+## Kernels
+
+The kernel checks apply to the [whole call path](../gpu/kernels.md), including on a host with no device.
+
+| Code | What to check |
+| --- | --- |
+| `KERNEL01` | Capture only device values. Keep loans, text, growable collections and owners with cleanup on the host. |
+| `KERNEL02` | Move a host operation out of the kernel or use a function with a device implementation. |
+| `KERNEL03` | Pass a named function or arrow whose identity is known at the call. |
+| `KERNEL04` | Make the whole group reach the [same barrier](../gpu/groups.md#reach-the-same-barrier), including through helpers and loops. |
+| `KERNEL05` | Avoid changing read-only storage. For an in-place update use [cells](../gpu/buffers.md#choose-an-access-mode) for every access. |
+| `KERNEL06` | Give the device feature or error message as constant text. |
 
 ## Cleanup and concurrency
 

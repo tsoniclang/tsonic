@@ -1,3 +1,5 @@
+import type { Environment } from "../../types/rows/environments.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type Region } from "../../flow/regions.js";
 import { Routes } from "../../flow/routes.js";
@@ -7,7 +9,7 @@ import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../.
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Releases } from "../../signatures/relations/releases.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever, kindString,
+import { kindAbsence, kindBoolean, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever, kindString,
     kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid, kindEntry } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
@@ -28,6 +30,8 @@ export function preparePrimitives(types: mut<Types>): void {
     types.primitive(kindUInt16);
     types.primitive(kindUInt32);
     types.primitive(kindUInt64);
+    types.primitive(kindFloat16);
+    types.primitive(kindBFloat16);
     types.primitive(kindFloat32);
     types.primitive(kindFloat64);
     types.primitive(kindAbsence);
@@ -72,9 +76,12 @@ export class Context {
     readonly arrow: NodeId | null;
     readonly result: TypeId | null;
     // In the trial of an arrow. The answers of requests are not used there.
+    extents: PairIndex;
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.
     asked: boolean;
+    application: Environment | null;
+    selection: NodeId | null;
     // The call that can be a split, because names stand opposite to it.
     halves: NodeId | null;
 
@@ -90,8 +97,18 @@ export class Context {
         this.declaration = unit.declaration;
         this.arrow = unit.arrow;
         this.result = unit.result;
+        this.extents = new PairIndex();
         this.tried = false;
         this.asked = false;
+        this.application = null;
+        this.selection = null;
         this.halves = null;
+    }
+
+    constant(id: DeclarationId): TypeId | null {
+        if (this.application !== null && this.bindings.associated(id) !== null) {
+            return this.headers.calculated(this.bindings.definition(id).position, null, this.application.domain);
+        }
+        return this.headers.term(id);
     }
 }

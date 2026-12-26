@@ -46,7 +46,7 @@ export function plans(): string {
 
 ## Use a helper in the initializer
 
-A call in a module constant already requests a result during compilation. The helper can use local variables and loops.
+A call in a module constant already requests a result during compilation. A local constant used for an [array size or static argument](static.md) makes the same request. A call in another local runs with the program unless you ask for its result with `comptime`. The helper can use local variables and loops.
 
 ```ts {file="trip.ts" call='ride()' gives='720'}
 function minutes(hours: int32): int32 {
@@ -106,4 +106,4 @@ const total: int32 = subtotal + 20;
 export function bill(): int32 { return total; }
 ```
 
-The same dependency rules apply when a function call or a class constant connects the declarations. Use [comptime](comptime.md) for a required calculation inside a function.
+The same dependency rules apply when a function call or a class constant connects the declarations. Use [comptime](comptime.md) to request a value where the context does not already require one.

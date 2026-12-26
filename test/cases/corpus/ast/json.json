@@ -91,20 +91,20 @@
             "escaped"
           ],
           "calls": [
-            { "call": "scalarBoolean", "gives": "true" },
-            { "call": "scalarInt8", "gives": "-128" },
-            { "call": "scalarUint8", "gives": "255" },
-            { "call": "scalarInt16", "gives": "-32768" },
-            { "call": "scalarUint16", "gives": "65535" },
-            { "call": "scalarInt32", "gives": "-2147483648" },
-            { "call": "scalarUint32", "gives": "4294967295" },
-            { "call": "scalarInt64", "gives": "9007199254740993" },
-            { "call": "scalarUint64", "gives": "18446744073709551615" },
-            { "call": "scalarFloat32", "gives": "0.1" },
-            { "call": "scalarFloat64", "gives": "-0" },
-            { "call": "scalarString", "gives": "\"bird\"" },
-            { "call": "scalarNull", "gives": "null" },
-            { "call": "escaped", "gives": "\"say \\\"hi\\\" \\\\ \\t\\n\\r\\u0001😀/\"" }
+            { "call": "scalarBoolean", "gives": "true", "evaluation": "CODE03" },
+            { "call": "scalarInt8", "gives": "-128", "evaluation": "CODE03" },
+            { "call": "scalarUint8", "gives": "255", "evaluation": "CODE03" },
+            { "call": "scalarInt16", "gives": "-32768", "evaluation": "CODE03" },
+            { "call": "scalarUint16", "gives": "65535", "evaluation": "CODE03" },
+            { "call": "scalarInt32", "gives": "-2147483648", "evaluation": "CODE03" },
+            { "call": "scalarUint32", "gives": "4294967295", "evaluation": "CODE03" },
+            { "call": "scalarInt64", "gives": "9007199254740993", "evaluation": "CODE03" },
+            { "call": "scalarUint64", "gives": "18446744073709551615", "evaluation": "CODE03" },
+            { "call": "scalarFloat32", "gives": "0.1", "evaluation": "CODE03" },
+            { "call": "scalarFloat64", "gives": "-0", "evaluation": "CODE03" },
+            { "call": "scalarString", "gives": "\"bird\"", "evaluation": "CODE03" },
+            { "call": "scalarNull", "gives": "null", "evaluation": "CODE03" },
+            { "call": "escaped", "gives": "\"say \\\"hi\\\" \\\\ \\t\\n\\r\\u0001😀/\"", "evaluation": "CODE03" }
           ]
         }
       ]
@@ -159,13 +159,13 @@
           "roots": [["app", "a.ts"]],
           "accepted": ["spaceAndOrder", "nested", "emptyArray", "fixedArray", "stringMap", "booleanMap", "integerMap"],
           "calls": [
-            { "call": "spaceAndOrder", "gives": "{\"age\":null,\"name\":\"Ada\"}" },
-            { "call": "nested", "gives": "{\"person\":{\"age\":9,\"name\":\"B\"},\"visits\":[1,2]}" },
-            { "call": "emptyArray", "gives": "[]" },
-            { "call": "fixedArray", "gives": "[1,2,3]" },
-            { "call": "stringMap", "gives": "[[\"a\",9007199254740993],[\"b\",2]]" },
-            { "call": "booleanMap", "gives": "[[false,1],[true,2]]" },
-            { "call": "integerMap", "gives": "[[18446744073709551615,\"a\"]]" }
+            { "call": "spaceAndOrder", "gives": "{\"age\":null,\"name\":\"Ada\"}", "evaluation": "CODE03" },
+            { "call": "nested", "gives": "{\"person\":{\"age\":9,\"name\":\"B\"},\"visits\":[1,2]}", "evaluation": "CODE03" },
+            { "call": "emptyArray", "gives": "[]", "evaluation": "CODE03" },
+            { "call": "fixedArray", "gives": "[1,2,3]", "evaluation": "CODE03" },
+            { "call": "stringMap", "gives": "[[\"a\",9007199254740993],[\"b\",2]]", "evaluation": "CODE03" },
+            { "call": "booleanMap", "gives": "[[false,1],[true,2]]", "evaluation": "CODE03" },
+            { "call": "integerMap", "gives": "[[18446744073709551615,\"a\"]]", "evaluation": "CODE03" }
           ]
         }
       ]
@@ -209,10 +209,10 @@
           "roots": [["app", "a.ts"]],
           "accepted": ["union25", "union26", "union27", "union28"],
           "calls": [
-            { "call": "union25", "gives": "{\"label\":\"A\"}" },
-            { "call": "union26", "gives": "{\"age\":9}" },
-            { "call": "union27", "gives": "{\"age\":\"9\"}" },
-            { "call": "union28", "gives": "{\"age\":9}" }
+            { "call": "union25", "gives": "{\"label\":\"A\"}", "evaluation": "CODE03" },
+            { "call": "union26", "gives": "{\"age\":9}", "evaluation": "CODE03" },
+            { "call": "union27", "gives": "{\"age\":\"9\"}", "evaluation": "CODE03" },
+            { "call": "union28", "gives": "{\"age\":9}", "evaluation": "CODE03" }
           ]
         }
       ]
@@ -297,20 +297,20 @@
             "negativeInfinity"
           ],
           "calls": [
-            { "call": "missingField", "gives": "missing field" },
-            { "call": "unknownField", "gives": "unknown field" },
-            { "call": "duplicateField", "gives": "duplicate field" },
-            { "call": "wrongArm", "gives": "no union member" },
-            { "call": "wrongArray", "gives": "array length" },
-            { "call": "duplicateKey", "gives": "duplicate key" },
-            { "call": "badSurrogate", "gives": "bad surrogate" },
-            { "call": "leadingZero", "gives": "trailing input" },
-            { "call": "badExponent", "gives": "expected digit" },
-            { "call": "overflow", "gives": "expected int64" },
-            { "call": "trailing", "gives": "trailing input" },
-            { "call": "nan", "gives": "nonfinite number" },
-            { "call": "infinity", "gives": "nonfinite number" },
-            { "call": "negativeInfinity", "gives": "nonfinite number" }
+            { "call": "missingField", "gives": "missing field", "evaluation": "CODE03" },
+            { "call": "unknownField", "gives": "unknown field", "evaluation": "CODE03" },
+            { "call": "duplicateField", "gives": "duplicate field", "evaluation": "CODE03" },
+            { "call": "wrongArm", "gives": "no union member", "evaluation": "CODE03" },
+            { "call": "wrongArray", "gives": "array length", "evaluation": "CODE03" },
+            { "call": "duplicateKey", "gives": "duplicate key", "evaluation": "CODE03" },
+            { "call": "badSurrogate", "gives": "bad surrogate", "evaluation": "CODE03" },
+            { "call": "leadingZero", "gives": "trailing input", "evaluation": "CODE03" },
+            { "call": "badExponent", "gives": "expected digit", "evaluation": "CODE03" },
+            { "call": "overflow", "gives": "expected int64", "evaluation": "CODE03" },
+            { "call": "trailing", "gives": "trailing input", "evaluation": "CODE03" },
+            { "call": "nan", "gives": "nonfinite number", "evaluation": "CODE03" },
+            { "call": "infinity", "gives": "nonfinite number", "evaluation": "CODE03" },
+            { "call": "negativeInfinity", "gives": "nonfinite number", "evaluation": "CODE03" }
           ]
         }
       ]

@@ -63,8 +63,12 @@ export class Weave implements ImplicitlyCopyable {
 
 export class Alternatives implements ImplicitlyCopyable {
     readonly request: Request;
+    readonly rightFirst: boolean;
 
-    constructor(request: Request) { this.request = request; }
+    constructor(request: Request, rightFirst: boolean) {
+        this.request = request;
+        this.rightFirst = rightFirst;
+    }
 }
 
 // An array with its elements in brackets.
@@ -140,20 +144,27 @@ export class Replacing implements ImplicitlyCopyable {
     }
 }
 
-export class Then implements ImplicitlyCopyable {
-    readonly yes: Request;
-    readonly no: Request;
+// Check the typed arm first when the other arm is written only in literals.
+export class Otherwise implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly yes: boolean;
+    readonly peer: boolean;
 
-    constructor(yes: Request, no: Request) {
+    constructor(request: Request, yes: boolean, peer: boolean) {
+        this.request = request;
         this.yes = yes;
-        this.no = no;
+        this.peer = peer;
     }
 }
 
-export class Otherwise implements ImplicitlyCopyable {
-    readonly arm: Request;
+export class Then implements ImplicitlyCopyable {
+    readonly first: Request;
+    readonly second: Otherwise;
 
-    constructor(arm: Request) { this.arm = arm; }
+    constructor(first: Request, second: Otherwise) {
+        this.first = first;
+        this.second = second;
+    }
 }
 
 // Each arm sees its own incoming facts. An enclosing condition can still tell the two answers apart.

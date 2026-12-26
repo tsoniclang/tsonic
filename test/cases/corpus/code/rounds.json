@@ -28,7 +28,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "{a={n=1;};b={n=2;};s=x;}3"
+              "gives": "{a={n=1;};b={n=2;};s=x;}3", "evaluation": "CODE03"
             }
           ]
         },
@@ -55,7 +55,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "[[1,2,],[3,],]"
+              "gives": "[[1,2,],[3,],]", "evaluation": "CODE03"
             }
           ]
         },
@@ -90,7 +90,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "{name=a;children=[{name=b;children=[];},];}"
+              "gives": "{name=a;children=[{name=b;children=[];},];}", "evaluation": "CODE03"
             }
           ]
         },
@@ -119,7 +119,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "{n=1;right=[{s=r;left=[{n=2;right=[];},];},];}"
+              "gives": "{n=1;right=[{s=r;left=[{n=2;right=[];},];},];}", "evaluation": "CODE03"
             }
           ]
         },
@@ -149,7 +149,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "{n=1;}{a={n=3;};b={a={n=2;};};}"
+              "gives": "{n=1;}{a={n=3;};b={a={n=2;};};}", "evaluation": "CODE03"
             }
           ]
         },
@@ -181,7 +181,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "[1;2;][a;]"
+              "gives": "[1;2;][a;]", "evaluation": "CODE03"
             }
           ]
         },
@@ -201,7 +201,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 6
+              "gives": 6, "evaluation": "CODE03"
             }
           ]
         },
@@ -230,7 +230,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "{n=1;}{n=2;}"
+              "gives": "{n=1;}{n=2;}", "evaluation": "CODE03"
             }
           ]
         },
@@ -247,7 +247,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 3
+              "gives": 3, "evaluation": "CODE03"
             }
           ]
         }
@@ -321,7 +321,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": 2
+              "gives": 2, "evaluation": "CODE03"
             }
           ]
         },
@@ -376,7 +376,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 12 }]
+          "calls": [{ "call": "run", "gives": 12, "evaluation": "CODE03" }]
         }
       ]
     }

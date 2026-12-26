@@ -1,0 +1,73 @@
+{
+  "rules": [
+    {
+      "rule": "Writing back a text or a list uses the original prefix and evaluates each selected source in order",
+      "cases": [
+        {
+          "name": "constant-and-changing-selections",
+          "source": [
+            "class Row { index: uint32; constructor(index: uint32) { this.index = index; } }",
+            "function change(xs: mut<string[]>, i: uint32, row: Row, part: string): void {",
+            "    xs[0] = xs[0] + part;",
+            "    xs[0] = xs[1] + part;",
+            "    xs[0] = xs[i] + part;",
+            "    xs[i] = xs[0] + part;",
+            "    xs[row.index] = xs[row.index] + part;",
+            "}",
+            "export function run(i: uint32): string {",
+            "    let xs: string[] = [\"a\", \"b\"]; change(xs, i, new Row(i), \"!\");",
+            "    return xs.join(\"/\");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": "b!!!!/b" }, { "call": "run", "with": [1], "gives": "b!/b!!!" }]
+        },
+        {
+          "name": "nested-fields-and-selected-elements",
+          "source": [
+            "class Unit { list: int32[]; suffix: string; constructor() { this.list = [2]; this.suffix = \"!\"; } }",
+            "class Row {",
+            "    text: string; nest: Unit; list: int32[]; endings: string[];",
+            "    constructor() { this.text = \"\"; this.nest = new Unit(); this.list = [1]; this.endings = [\"?\"]; }",
+            "    grow(this: mut<Row>): void {",
+            "        this.text += this.nest.suffix;",
+            "        this.list = [...this.list, ...this.nest.list];",
+            "        this.text += this.endings[0];",
+            "    }",
+            "}",
+            "function read(f: () => string): string { return f(); }",
+            "function add(text: mut<string>, f: () => string): void { text = text + read(f); }",
+            "export function run(): string {",
+            "    let row = new Row(); row.grow(); row.nest.list[0] = 4; row.grow();",
+            "    add(row.text, () => \".\");",
+            "    return `${row.text}/${row.list[1]}/${row.list[2]}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "!?!?./2/4" }]
+        },
+        {
+          "name": "returned-slice-and-conditional-element",
+          "source": [
+            "function source(a: int32[]): borrow<Slice<int32>, a> { return a.slice(1); }",
+            "function extend(xs: mut<int32[]>, ys: int32[][], flag: boolean): void {",
+            "    xs = [...xs, ...ys[0]];",
+            "    xs = [...xs, ...source(ys[1])];",
+            "    xs = [...xs, ...[1, 2]];",
+            "    xs = [...xs, flag ? 1 : 2];",
+            "}",
+            "export function run(flag: boolean): int32[] {",
+            "    let xs: int32[] = [9]; let ys: int32[][] = [[3, 4], [5, 6]];",
+            "    extend(xs, ys, flag); ys[0][0] = 8; ys[1][1] = 7; return move(xs);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": [9, 3, 4, 6, 1, 2, 1] }, { "call": "run", "with": [false], "gives": [9, 3, 4, 6, 1, 2, 2] }]
+        }
+      ]
+    }
+  ]
+}

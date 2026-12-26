@@ -1,8 +1,10 @@
 # Part 24: what a native target gets
 
-A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that .NET and Mojo need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
+A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that C#, Mojo and Rust need and JavaScript does not, and those that a target needs while it writes the releases of a body. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
 
 The program analyses run after verification, on request. They cannot refuse a program. JavaScript requests the release and link analyses but pays nothing for queries used only by native targets.
+
+For calls, dependencies, exits and frame requirements, walk `Verified.nextReached(start)` from [part 0](00-core-and-program.md). In written order use `Verified.reached(id)`. The analyses of representation and possible aliasing use `allOperations` where they need a complete structural view of the body. A row's entry and completion are separate questions.
 
 **The rule of all answers.** Each has one side that is always correct and costs something, such as an object on the heap or an input that is not needed. Where something is not known, the answer is that side. No answer is a guess, and no backend makes a second calculation of its own.
 
@@ -13,6 +15,7 @@ The program analyses run after verification, on request. They cannot refuse a pr
 | program/targets/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
 | program/targets/callers | which bodies, calls and releases reach something | what a target does with the answer |
 | program/targets/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
+| program/targets/flags | which flags a release reads, the changes on each operation and the flags declared in each scope | variable names, storage and statements |
 | program/targets/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
 | program/targets/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
 | program/targets/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
@@ -42,6 +45,8 @@ All of them are core and no interface: a backend in this repository family impor
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
 
+An outside caller can release an owned result. `Reach` includes the hooks of that result and its parts from each selected export module, including a module that re-exports the function. Several exports can use one definition. This is a link dependency. The returning body transfers the result without adding a release or a failure edge.
+
 For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which type a built-in call can release. Use `effect.elements.releases` and the position of the element given by `insideAt`. Clearing a collection, shrinking a list and setting a map entry can release old values. Returning an old value transfers it to the caller. Its later release belongs to the caller.
 
 **Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
@@ -70,13 +75,13 @@ For `Reach`, `Callers` and `Exits`, `program/targets/releasing` answers which ty
 
 The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
 
-**What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
+**What comes from outside** (`program/targets/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. For an interface given to outside code, follow every declared slot. For an interface received from outside, follow a slot when the program reaches a call to it. In both cases use the closed requirement signature, skipping the receiver. A slot needs no local implementation to carry a value. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
 The two sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](00-core-and-program.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
 
 | Question | Begins at |
 | --- | --- |
-| `startsTask` | each body with the form of an async function or of an async generator, and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
+| `startsTask` | each body with the form of an async function or of an async generator, each reached `Background` operation and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
 | `uses(constants, externals)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one, and each call of a marked external function. The backend marks the constants that its platform makes at run time, and the functions whose link asks for the object. |
 
 Something is reached by one of two questions exactly if one of the answers says so, so a backend that has one object for both asks both.
@@ -115,13 +120,14 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
 ## 4. Tasks and sequences
 
     export function makerOf(rows: BodyRows, fillers: Fillers, slot: SlotId): OperationId | null;    // the only call that made what is in the slot
+    export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null;        // the body of a task or generator
     export class Frames {
         constructor(program: Program, bodies: BodyList);
         inside(body: uint32, call: OperationId): boolean;         // the frame of the callee lies in the frame of the caller
         circle(body: uint32): uint32 | null;
     }
 
-The designs of Mojo (part 1) and CIL (parts 1 and 5) use these answers to decide whether the frame of an awaited call can lie in the frame of its caller. No target requests `makerOf` or `Frames` yet.
+Mojo uses `makerOf` and `frameBody` to specialize the end of an awaited task whose producer is unique. A direct async call or resolved closure has a frame of its body. A synchronous function returning another task has no frame of its own. The separate `Frames` query concerns placement. It is unnecessary for a direct end. A background task escapes its caller.
 
 `makerOf` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
 
@@ -174,7 +180,7 @@ No operation of the language starts a thread. So a value can only get there thro
 - an input or the result of an external function that the program uses, also as a loan, and its type arguments,
 - an input or the result of a function that a library exports for callers of the platform.
 
-"Contained" goes through everything: fields, elements, arms, arguments, the content of a `Shared`, a `Weak`, a `Mutex` or a `Guard`, what a loan refers to, the captures of every arrow with this function type, and every class behind this interface. An external function that keeps nothing counts too: what it does with threads is not described.
+"Contained" goes through everything: fields, elements, arms, arguments, the content of a `Shared`, a `Weak`, a `Mutex` or a `Guard`, what a loan refers to, the captures of every arrow with this function type, the inputs and results of every closed interface slot, and each concrete class delivered behind the interface. Code outside the program may own a value in a slot signature even when the program never calls that slot. This count gives no permission to transfer a value. An external function that keeps nothing counts too: what it does with threads is not described.
 
 ## 8. Releases
 
@@ -234,11 +240,19 @@ The facts have a list of releases for each [exit of a scope](00-core-and-program
 - A step is left out if its type has nothing to release, or if the facts say that it is `plain`, except where `kept` has one.
 - `Releases.fails(step)` answers for the value in the place. For a whole slot with a [known nonthrowing function](00-core-and-program.md#which-releases-can-fail) the answer is false. The supplier is an arrow whose owned captures cannot fail on release, a named function or a function made by `code`. Every other value is unknown here, including a choice, a field, an element, a changed slot and an input. It uses `Releasing.throws(type)`. A target still gives back storage and runs any nonthrowing cleanup.
 
-- `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo checks each way out by itself, so it writes a list for every way and uses only `Releases` and `Exits`.
+- `Regions` and `Cases` are for a target that writes one `try` for a scope and a variable that says which list is due, as JavaScript and .NET do. Mojo and Rust write a list for each way out and use only `Releases` and `Exits`.
+
+### Flags for a body
+
+`ReleaseFlags(code, releases, omitted)` uses the steps for which `releases.does` is true. The target can pass an additional vector with a one at each step it handles without reading the flag, or `null` to include every such step. For example, JavaScript closes its dedicated iterator separately.
+
+For each scope, visit each release list at most once, including the arms of `Either`. A guarded release on the exit of an inner scope may leave the flag in use in an outer one. In this case `readAgain` tells the target to clear it on release. Mark the flags read by `Either` and `ByFlag` and the flags needed for their conditional changes. A change guard has no further conditions.
+
+Keep one list of marked flags per scope in flag order and one list of changes per operation. Zero ends each list. A link to an item gives its position plus one. The target chooses the variables or fields and emits conditional assignments first so that they can read the previous value of a guard. The lists live only while the target writes the body.
 
 ## 9. Interfaces of a library
 
-A class of the program can stand behind an interface that a target has described. `InterfaceLayout` gets the field `requirements`: for each function of the interface the id under which the target has described it, or null for an interface of the program. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
+A class of the program can stand behind an interface that a target has described. Each row of `InterfaceLayout.requirements` gives the closed call signature of the declared member and the id under which the target has described it, or null for an interface of the program. Read the signature there even when no class stands behind the interface. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
 
 ## 10. What is not answered
 
@@ -278,12 +292,12 @@ A function without a body needs exactly one link of the target. The caller gives
 
 ## 13. A refusal of a target
 
-    export class Refusal { code: string; message: string; site: SourceSite | null }
+    export class Refusal { code: string; message: string; site: SourceSite | null; related: SourceSite | null }
     export class SourceSite { instance: string; source: string; start: uint32 }     // package, module, offset in its text
     export function siteOf(program: Program, origin: Origin): SourceSite;
     export function unsupported(target: string, feature: string, site: SourceSite | null): Refusal;
 
-A target that cannot emit an accepted program gives one `Refusal`, the first that it finds, and writes no file. The command shows it with path, line and column ([part 21](21-command.md)). `site` is null if the options are the cause. A code begins with the name of the target, as in `JS_PROVIDER`. The codes and their texts belong to the target, except one: `unsupported("MOJO", "a weak reference", site)` has the code `MOJO_UNSUPPORTED` and the text `This target does not have it yet: a weak reference`. Only this code says that something of the target is not finished, and the [runner of the shared cases](12-cases.md#all-cases-with-a-target) knows it.
+A target that cannot emit an accepted program gives one `Refusal`, the first that it finds, and writes no file. The command shows it with path, line and column ([part 21](21-command.md)). `site` is null if the options are the cause. A target can attach one related site in the same source, for example the creation of a value whose release cannot be emitted. It is part of the one finding. A code begins with the name of the target, as in `JS_PROVIDER`. The codes and their texts belong to the target, except one: `unsupported("MOJO", "a weak reference", site)` has the code `MOJO_UNSUPPORTED` and the text `This target does not have it yet: a weak reference`. Only this code says that something of the target is not finished, and the [runner of the shared cases](12-cases.md#all-cases-with-a-target) knows it.
 
 A target that is finished never uses `unsupported`. What it refuses then is a rule of its platform and has a code of its own.
 

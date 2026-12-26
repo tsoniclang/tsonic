@@ -1,48 +1,72 @@
 #!/usr/bin/env node
-// `tsonic js build` starts `tsonic-js build`. Nothing here knows what a target does.
-import { spawn } from "node:child_process";
-import { constants } from "node:os";
-import { find, isTarget, startOf } from "./program.mjs";
+import { readFileSync } from "node:fs";
+import { executable, installed, machine, run, targets } from "./program.mjs";
+import { configured } from "./settings.mjs";
 
-const help = `Usage: tsonic TARGET ...
+const help = `Usage: tsonic new [target] [--library NAME]
+       tsonic help <target>
+       tsonic check [target] [--test] [--diagnostics COUNT]
+       tsonic build [target] [--test] [--diagnostics COUNT]
+       tsonic --help | --version`;
 
-Starts the compiler of a target. For example, "tsonic js build" starts "tsonic-js build".
-The program is taken from node_modules/.bin of the project, or from the search path.
-`;
-const install = { js: "Install it in the project with: npm install --save-dev @tsonic/javascript\n" };
-
-function refuse(text) {
-    process.stderr.write(text);
-    process.exitCode = 2;
+function usage(message) {
+    throw Object.assign(new Error(message), { status: 2 });
 }
 
-function start({ file, words, options }) {
-    const child = spawn(file, words, { ...options, stdio: "inherit" });
-    // The program decides what a signal means. This one waits until it has ended.
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill(signal));
-    child.on("error", error => refuse(`tsonic: ${file} cannot be started: ${error.message}\n`));
-    child.on("exit", (code, signal) => {
-        if (signal === null) return void (process.exitCode = code);
-        process.removeAllListeners(signal);
-        // If the signal does not end this process, the code says which one it was, as in a shell.
-        process.exitCode = 128 + constants.signals[signal];
-        process.kill(process.pid, signal);
-    });
+function backend(key) {
+    return installed(process.cwd(), targets.get(key));
 }
 
-const [target, ...words] = process.argv.slice(2);
-if (target === "--help" && words.length === 0) {
-    process.stdout.write(help);
-} else if (target === undefined || !isTarget(target)) {
-    refuse(help);
-} else {
-    const program = "tsonic-" + target, { platform, env } = process;
-    const path = find(program, { platform, folder: process.cwd(), path: env.PATH });
-    if (path === null) {
-        refuse(`tsonic: there is no program ${program} in node_modules/.bin or in the search path.\n${Object.hasOwn(install, target) ? install[target] : "\n" + help}`);
-    } else {
-        const found = startOf(path, words, { platform, shell: env.ComSpec });
-        if (found === null) refuse("tsonic: an argument has a line break, which Windows cannot pass to " + path + "\n");
-        else start(found);
+function select(args) {
+    if (args[0] === "help") {
+        if (args.length !== 2 || !targets.has(args[1])) usage("Use tsonic help <target>.");
+        return args.splice(1, 1);
     }
+    const names = configured();
+    if (args[0] !== "new") {
+        if (!names) usage("No tsonic.json in the working folder.");
+        if (args.length === 1 || args[1].startsWith("-")) return names;
+        const [target] = args.splice(1, 1);
+        if (!names.includes(target)) {
+            const message = `tsonic ${args[0]} ${target}: SET03 Unknown target ${target}. Configured targets: ${names.join(", ")}.`;
+            throw Object.assign(new Error(message), { status: 1 });
+        }
+        if (args.length > 1 && !args[1].startsWith("-")) usage("Select one target.");
+        return [target];
+    }
+    if (args.length > 1 && !args[1].startsWith("-")) {
+        const [target] = args.splice(1, 1);
+        if (!targets.has(target)) usage("Unknown target " + target + ".");
+        if (names && !names.includes(target)) usage("Target " + target + " is absent from tsonic.json.");
+        return [target];
+    }
+    const choices = names ?? [...targets.keys()].filter(backend);
+    if (choices.length !== 1) usage("Choose a target with tsonic new <target>.");
+    return choices;
+}
+
+async function main(args) {
+    if (args.length === 1 && args[0] === "--help") return console.log(help);
+    if (args.length === 1 && args[0] === "--version") {
+        const data = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
+        return console.log("tsonic " + data.version);
+    }
+    if (!["new", "help", "check", "build"].includes(args[0])) usage(help);
+    const keys = select(args), host = machine();
+    const paths = keys.map(key => {
+        const located = backend(key);
+        if (!located) {
+            const name = targets.get(key);
+            throw new Error("Target " + key + " requires " + name + ". Run npm install --save-dev " + name + ".");
+        }
+        return executable(located, host);
+    });
+    await run(paths, args);
+}
+
+try {
+    await main(process.argv.slice(2));
+} catch (error) {
+    console.error(error.message);
+    process.exitCode = error.status ?? 3;
 }

@@ -1,0 +1,132 @@
+{
+  "rules": [
+    {
+      "rule": "A call as a statement gives its task to the thread, including a call inside a choice",
+      "cases": [
+        {
+          "name": "save-report",
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record, notes } from \"./boundary\";",
+            "class Done { released: Atomic<boolean>; constructor() { this.released = new Atomic<boolean>(false); } }",
+            "class Report {",
+            "    done: Shared<Done>;",
+            "    constructor(done: owned<Shared<Done>>) { this.done = move(done); }",
+            "    @drop end(this: mut<Report>): void { record(4); this.done.value.released.store(true); }",
+            "}",
+            "async function save(n: owned<int32>, done: owned<Shared<Done>>): Task<Report> {",
+            "    record(1); await later(); record(n); return new Report(move(done));",
+            "}",
+            "function start(yes: boolean, done: Shared<Done>): void {",
+            "    yes ? (save(3, copy(done))) : save(5, copy(done));",
+            "    record(2);",
+            "}",
+            "export async function run(yes: boolean): Task<int32[]> {",
+            "    const done = new Shared<Done>(new Done());",
+            "    start(yes, done);",
+            "    while (!done.value.released.load()) await later();",
+            "    return notes();",
+            "}"
+          ],
+          "library": true, "turn": true, "boundary": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": [1, 2, 3, 4], "evaluation": "CONST03" },
+            { "call": "run", "with": [false], "gives": [1, 2, 5, 4], "evaluation": "CONST03" }
+          ]
+        },
+        {
+          "name": "method-and-callback",
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record, drain } from \"./boundary\";",
+            "class Writes {",
+            "    count: Atomic<int32>;",
+            "    constructor() { this.count = new Atomic<int32>(0); }",
+            "    finish(): void { this.count.store(this.count.load() + 1); }",
+            "}",
+            "class Report {",
+            "    async save(this: owned<Report>, done: owned<Shared<Writes>>): Task<void> {",
+            "        await later(); record(7); done.value.finish();",
+            "    }",
+            "}",
+            "function fire(action: () => void): void { action(); }",
+            "export async function run(): Task<int32> {",
+            "    const done = new Shared<Writes>(new Writes());",
+            "    const write = async (signal: owned<Shared<Writes>>): Task<void> => {",
+            "        await later(); record(5); signal.value.finish();",
+            "    };",
+            "    fire(() => { new Report().save(copy(done)); }); write(copy(done)); later();",
+            "    while (done.value.count.load() < 2) await later();",
+            "    return drain();",
+            "}"
+          ],
+          "library": true, "turn": true, "boundary": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12, "evaluation": "CONST03" }]
+        },
+        {
+          "name": "forward-return",
+          "source": [
+            "async function fail(): Task<void> { throw new Error(\"forwarded failure\"); }",
+            "function pass(): Task<void> { return fail(); }",
+            "export function main(): void { pass(); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "forward-storage",
+          "source": [
+            "async function fail(): Task<void> { throw new Error(\"forwarded failure\"); }",
+            "function pass(): Task<void> { const pending = fail(); return move(pending); }",
+            "export function main(): void { pass(); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "forward-argument",
+          "source": [
+            "async function fail(): Task<void> { throw new Error(\"forwarded failure\"); }",
+            "function pass(pending: owned<Task<void>>): Task<void> { return move(pending); }",
+            "export function main(): void { pass(fail()); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "forward-twice",
+          "source": [
+            "async function fail(): Task<void> { throw new Error(\"forwarded failure\"); }",
+            "function pass(): Task<void> { const pending = fail(); return move(pending); }",
+            "function again(): Task<void> { return pass(); }",
+            "export function main(): void { again(); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "forward-release",
+          "source": [
+            "class Result { @drop end(this: mut<Result>): void {} }",
+            "async function make(): Task<Result> { throw new Error(\"forwarded failure\"); }",
+            "function pass(): Task<Result> { const pending = make(); return move(pending); }",
+            "export function main(): void { pass(); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "forward-success",
+          "source": [
+            "class Count { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "async function ready(count: owned<Shared<Count>>): Task<void> { count.value.n.store(count.value.n.load() + 1); }",
+            "function pass(count: Shared<Count>): Task<void> { const pending = ready(copy(count)); return move(pending); }",
+            "export function main(): void {",
+            "    const count = new Shared<Count>(new Count());",
+            "    for (let i: int32 = 0; i < 10000; i += 1) pass(count);",
+            "    if (count.value.n.load() !== 10000) throw new Error(\"missing starts\");",
+            "}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

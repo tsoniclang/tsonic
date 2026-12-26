@@ -4,6 +4,43 @@
       "rule": "an arm that is moved out of a union keeps its value and ends once",
       "cases": [
         {
+          "name": "take-a-node-from-a-growing-list",
+          "source": [
+            "@reference class Node { n: int32; next: Node | null; constructor(n: int32) { this.n = n; this.next = null; } }",
+            "export function run(yes: boolean): int32 {",
+            "    let values: Node[] = [];",
+            "    if (yes) values.add(new Node(12));",
+            "    const n = values.pop();",
+            "    return n === null ? 0 : n.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [false], "gives": 0 },
+            { "call": "run", "with": [true], "gives": 12 }
+          ]
+        },
+        {
+          "name": "take-a-recursive-arm",
+          "source": [
+            "@reference class Node { n: int32; next: Node | null; constructor(n: int32) { this.n = n; this.next = null; } }",
+            "function make(yes: boolean): Node | null { return yes ? new Node(27) : null; }",
+            "export function run(yes: boolean): int32 {",
+            "    const maybe = make(yes);",
+            "    if (maybe === null) return 0;",
+            "    const node: Node = move(maybe);",
+            "    return node.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 27 },
+            { "call": "run", "with": [false], "gives": 0 }
+          ]
+        },
+        {
           "name": "moved-arm-keeps-its-value-1",
           "source": [
             "class Log { n: int32; constructor() { this.n = 0; } }",
@@ -309,6 +346,28 @@
           "library": true,
           "accepted": ["f"],
           "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 3003 }]
+        }
+      ]
+    },
+    {
+      "rule": "Reading a recursive optional arm twice leaves the owner intact for either tag",
+      "cases": [
+        {
+          "name": "borrow-a-recursive-arm-or-absence",
+          "source": [
+            "@reference class Node { n: int32; next: Node | null; constructor(n: int32) { this.n = n; this.next = null; } }",
+            "function value(node: Node | null): int32 { return node === null ? -1 : node.n; }",
+            "export function run(yes: boolean): int32 {",
+            "    const maybe: Node | null = yes ? new Node(42) : null;",
+            "    return value(maybe) + value(maybe);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 84 },
+            { "call": "run", "with": [false], "gives": -2 }
+          ]
         }
       ]
     }

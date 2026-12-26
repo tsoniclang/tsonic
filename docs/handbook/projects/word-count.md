@@ -6,6 +6,10 @@ spec: ["lld/16-our-libraries.md", "lld/19-regular-expressions.md", "lld/18-text-
 
 ## Decide what counts as a word
 
+| 1. Tsonic writes the files | 2. The platform builds them |
+| --- | --- |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+
 In these order lists, a word is a run of English letters. The [pattern](../basics/regular-expressions.md) `[A-Za-z]+` accepts one or more of those letters. Punctuation, numbers and spaces separate words. Other alphabets need a different rule.
 
 ```ts {file="words.ts" call='count("Tea, rice! 2 tea")' gives="3"}
@@ -78,7 +82,8 @@ export function sort<T extends ImplicitlyCopyable>(
             let a = start;
             let b = middle;
             while (a < middle || b < end) {
-                if (a === middle || (b < end && before(items[b], items[a]))) {
+                if (a === middle ||
+                    (b < end && before(items[b], items[a]))) {
                     next.add(items[b]);
                     b++;
                 } else {
@@ -134,7 +139,7 @@ export function report(files: Slice<string>, limit: uint32): string {
 
 ## Read the number and file names
 
-The first [command-line argument](../libraries/process.md) after the script is the number of rows to print. The rest are file names. Without file names, the program creates two order lists for a demonstration. It removes only its own [temporary folder](../libraries/files.md).
+The first [command-line argument](../libraries/process.md) you supply is the number of rows to print. The rest are file names. Without file names, the program creates two order lists for a demonstration. It removes only its own [temporary folder](../libraries/files.md).
 
 ```ts {file="main.ts" project="words" prints="tea 3\nrice 2\n"}
 import { argv, stdout } from "node:process";
@@ -160,11 +165,19 @@ function example(limit: uint32): string {
 export function main(): void {
     const args = argv();
     const limit = uint32.parse(args.count > 2 ? args[2] : "2");
-    if (limit === null) throw new Error("Expected a row count");
+    if (limit === null) {
+        throw new Error("Expected a row count");
+    }
     let files: string[] = [];
-    for (let i: uint32 = 3; i < args.count; i++) files.add(args[i]);
-    const result = files.count === 0 ? example(limit) : report(files, limit);
-    if (!result.isEmpty) stdout().write(result + "\n");
+    for (let i: uint32 = 3; i < args.count; i++) {
+        files.add(args[i]);
+    }
+    const result = files.count === 0
+        ? example(limit)
+        : report(files, limit);
+    if (!result.isEmpty) {
+        stdout().write(result + "\n");
+    }
 }
 ```
 
@@ -175,6 +188,27 @@ After [building](../command-line/build.md), run without arguments for the two mo
 ```sh
 node out/js/start.mjs
 node out/js/start.mjs 10 monday.txt tuesday.txt
+```
+
+For Mojo, run these commands.
+
+```sh
+./app
+./app 10 monday.txt tuesday.txt
+```
+
+For C# pass program arguments after `--`.
+
+```sh
+dotnet run -c Release
+dotnet run -c Release -- 10 monday.txt tuesday.txt
+```
+
+For Rust use the same separator.
+
+```sh
+cargo run --release
+cargo run --release -- 10 monday.txt tuesday.txt
 ```
 
 A zero limit prints nothing. An unreadable file stops the run before a partial report reaches standard output.

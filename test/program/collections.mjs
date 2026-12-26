@@ -5,12 +5,18 @@ const pair = "function pair(a:mut<int32>, b:mut<int32>):void{a=b;}";
 const row = "let r:int32[2]=[2,3];";
 const maybe = "export function f(x:int32|null, y:int32|null):int32{";
 
-export function checkCollections(check, accepted) {
+function collectionFacts(check, accepted) {
     const run = text => check({ "entry.ts": text });
     const ok = text => accepted(run(text));
     const diagnostics = text => run(text).diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]);
     const codes = text => diagnostics(text).map(([code]) => code);
     const inArray = body => pair + "export function f(i:uint32):void{" + body + "}";
+
+    return { run, ok, diagnostics, codes, inArray };
+}
+
+function collectionLiteralTests(facts) {
+    const { run, diagnostics } = facts;
 
     test("array literals and index factories use their own literal domains, and a bare name is rejected", () => {
         const use = expression => "export function f():void{" + expression + ";}";
@@ -30,6 +36,10 @@ export function checkCollections(check, accepted) {
                 [["BODY03", "(true)", ["(x??y)"]]]);
         }
     });
+}
+
+function collectionFlowTests(facts) {
+    const { ok, diagnostics, codes } = facts;
 
     test("null and undefined tests narrow either way, across short circuits and continuing paths", () => {
         for (const body of [
@@ -65,6 +75,10 @@ export function checkCollections(check, accepted) {
             "v=new V(a,a);a=2;if(v!==null)see(v.a);}";
         assert.deepEqual(diagnostics(text), [["LOAN02", "v"], ["LOAN02", "v.a"]]);
     });
+}
+
+function collectionArrayTests(facts) {
+    const { ok, codes, inArray } = facts;
 
     test("array extents, element modes and proved indices have distinct diagnostics", () => {
         ok(inArray("let empty=new int32[0]();let flags=new boolean[2]();"));
@@ -93,6 +107,10 @@ export function checkCollections(check, accepted) {
         assert.deepEqual(codes(prefix + "a[i]=null;return a[0];}"), ["BODY02"]);
         assert.deepEqual(codes(prefix + "if(a[i]===null)return 0;return a[i];}"), ["BODY02"]);
     });
+}
+
+function collectionPlaceTests(facts) {
+    const { run, ok, codes } = facts;
 
     test("a projected coalescing choice retains the selected member only", () => {
         const prefix = "class N{v:int32;constructor(){this.v=1;}}" +
@@ -130,6 +148,10 @@ export function checkCollections(check, accepted) {
         assert.deepEqual(run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
             [["ACCESS03", "p", ["p.x"]]]);
     });
+}
+
+function collectionLookupTests(facts) {
+    const { ok, codes } = facts;
 
     test("a member needs one possible receiver and a test refines only stable storage", () => {
         const prefix = "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
@@ -150,4 +172,13 @@ export function checkCollections(check, accepted) {
             assert.deepEqual(codes("function g():void{}export function f():void{" + source + ";}"), ["BODY03"]);
         }
     });
+}
+
+export function checkCollections(check, accepted) {
+    const facts = collectionFacts(check, accepted);
+    collectionLiteralTests(facts);
+    collectionFlowTests(facts);
+    collectionArrayTests(facts);
+    collectionPlaceTests(facts);
+    collectionLookupTests(facts);
 }

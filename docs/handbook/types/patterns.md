@@ -28,7 +28,9 @@ A `has` test asks for public fields of the exact types written. A `readonly` fie
 type Load = { kg: int32, name: string } | { kg: int32 } | string;
 
 function weigh(load: Load): int32 {
-    if (has<{ kg: int32 }>(load)) return load.kg;
+    if (has<{ kg: int32 }>(load)) {
+        return load.kg;
+    }
     return 0;
 }
 
@@ -47,13 +49,15 @@ If all remaining types have the field, read it directly. A `has` test with only 
 type Order = { id: int32 } | { id: int32, paid: boolean };
 
 function number(order: Order): int32 {
-    if (has<{ id: int32 }>(order)) return order.id;
+    if (has<{ id: int32 }>(order)) {
+        return order.id;
+    }
     return 0;
 }
 ```
 
 ```errors
-if (has<{ id: int32 }>(order)) return order.id;
+if (has<{ id: int32 }>(order)) {
         ^ SHAPE01 "Always" The answer of this has is known: no member of the value has these fields, or every member has them.
 ```
 
@@ -117,7 +121,7 @@ The caller can supply a union as one argument. The test matches every member of 
 
 ```ts {file="match.ts" call='labels()' gives='"code, other"'}
 function label<T>(id: T | int32): string {
-    if (is<T>(id)) return "other";
+    if (is<T>(id)) { return "other"; }
     return "code";
 }
 

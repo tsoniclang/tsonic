@@ -1,7 +1,7 @@
 {
   "name": "tsonic",
   "version": "0.3.0",
-  "description": "The command tsonic: starts the Tsonic compiler of a target, such as tsonic-js.",
+  "description": "Starts the installed Tsonic compilers selected in tsonic.json.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -12,9 +12,12 @@
   "bin": {
     "tsonic": "start.mjs"
   },
+  "types": "./types/index.d.ts",
   "files": [
+    "types",
     "start.mjs",
-    "program.mjs"
+    "program.mjs",
+    "settings.mjs"
   ],
   "engines": {
     "node": ">=26.13.1"

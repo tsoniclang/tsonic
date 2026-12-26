@@ -192,7 +192,7 @@
             "}"
           ],
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 12}]
+          "calls": [{"call": "run", "gives": 12, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -448,7 +448,7 @@
           "library": true,
           "boundary": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [2], "gives": 21}, {"call": "run", "with": [7], "gives": 71}]
+          "calls": [{"call": "run", "with": [2], "gives": 21, "evaluation": "CONST03"}, {"call": "run", "with": [7], "gives": 71, "evaluation": "CONST03"}]
         }
       ]
     }

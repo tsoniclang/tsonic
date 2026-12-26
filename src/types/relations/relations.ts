@@ -1,11 +1,11 @@
 import type { Types } from "../formation/formation.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindRecord, kindShared, kindString, kindUnion,
+import { kindArray, kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindRecord, kindShared, kindString, kindUnion,
     kindVariable, kindVoid, kindWeak, kindEntry, kindRegExp, kindUnknown } from "../domains/domains.js";
-import { type TransferCapability, copyable, implicitlyCopyable } from "../../names/declarations/standard.js";
+import { PlainCapability, plainStorage, type TransferCapability, copyable, implicitlyCopyable } from "../../names/declarations/standard.js";
 import { type TypeId, type TypeRow } from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -69,23 +69,43 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
         || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
+function offersPlain(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
+    if (kind.same(kindNominal)) return types.bounds.plainBound(types.nominalOwner(type), null);
+    if (!kind.same(kindVariable)) return kind.numeric();
+    const variable = types.variable(type);
+    return types.bounds.plainBound(variable.declaration, variable.position);
+}
+
+export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    const kind = types.kind(type);
+    if (!kind.same(kindArray) && !kind.same(kindRecord)) return offersPlain(types, type);
+    return components(types, type, plainStorage, reports, site);
+}
+
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
     const root = types.kind(type);
     if (!root.same(kindUnion) && !root.same(kindRecord)) return offersCopy(types, type, requirement);
+    return components(types, type, requirement, reports, site);
+}
+
+// A fixed array contributes the element type once. Its length is a static argument.
+function components(types: Types, type: TypeId, requirement: CopyRequirement | PlainCapability, reports: mut<Reports>, site: Span): boolean {
     let seen = new PairIndex();
     let pending = new IdList<TypeRow>();
     pending.append(type);
     while (pending.count() !== 0) {
         const part = pending.pop();
         const kind = types.kind(part);
-        const union = kind.same(kindUnion);
-        if (!union && !kind.same(kindRecord)) {
-            if (!offersCopy(types, part, requirement)) return false;
+        const union = is<CopyRequirement>(requirement) && kind.same(kindUnion);
+        const array = is<PlainCapability>(requirement) && kind.same(kindArray);
+        if (!union && !array && !kind.same(kindRecord)) {
+            if (is<CopyRequirement>(requirement) ? !offersCopy(types, part, requirement) : !offersPlain(types, part)) return false;
             continue;
         }
         // Many fields can have the same record as their type.
         if (seen.insert(part.position, 0, 0) !== null) continue;
-        const count = union ? types.alternativeCount(part) : types.argumentCount(part);
+        const count: uint32 = array ? 1 : union ? types.alternativeCount(part) : types.argumentCount(part);
         if (!reports.admitWork(chargeRelation, count, site)) return false;
         for (let end = count; end > 0; end -= 1) {
             const next = union ? types.alternative(part, end - 1) : types.argument(part, end - 1);

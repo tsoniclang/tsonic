@@ -84,8 +84,9 @@ function checkCase(name, content) {
         if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
     }
     if (content.calls !== undefined && (content.accepted === undefined || !content.library)) complain(name, "calls need an accepted library");
-    for (const { call } of Array.isArray(content.accepted) ? content.calls ?? [] : []) {
-        if (!content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
+    for (const { call, evaluation } of content.calls ?? []) {
+        if (Array.isArray(content.accepted) && !content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
+        if (evaluation !== undefined && evaluation !== "CONST03" && evaluation !== "CODE03") complain(name, "unknown evaluation code " + evaluation);
     }
     const project = projectOf(content);
     for (const row of content.refused ?? []) {

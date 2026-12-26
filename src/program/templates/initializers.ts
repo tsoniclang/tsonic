@@ -64,6 +64,7 @@ export class Initializers {
             const node = bindings.definition(id);
             const whole = bindings.whole(id);
             const part = !whole.same(id);
+            if (bindings.associated(id) !== null) continue;
             if (!part && !is<ModuleConstant>(syntax.production(node))) continue;
             if (syntax.outlined(node) && offered.lookup(i, 0) === null) this.passive.insert(i, 0, 0);
             if (part) this.wholes.insert(i, 0, whole.position);

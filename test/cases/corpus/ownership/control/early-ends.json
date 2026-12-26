@@ -1,0 +1,225 @@
+{
+  "rules": [
+    {
+      "rule": "Break, return, throw, outer continue, failed advance, failed close and nested break each release all the owners once",
+      "cases": [
+        {
+          "name": "sync-early-exits",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Part {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Part>): void { record(this.id + 10); }",
+            "}",
+            "class Owner {",
+            "    value: Shared<Part>;",
+            "    names: string[];",
+            "    constructor(id: int32) {",
+            "        this.value = new Shared<Part>(new Part(id));",
+            "        this.names = [\"one\", \"two\"];",
+            "        record(-id);",
+            "    }",
+            "    @drop end(this: mut<Owner>): void { record(this.value.value.id); }",
+            "}",
+            "",
+            "function* items(id: owned<int32>, mode: owned<int32>): Sequence<int32> {",
+            "    const retained = new Owner(id);",
+            "    try {",
+            "        yield 1;",
+            "        if (mode === 4) throw new Error(\"next\");",
+            "        yield 2;",
+            "    } finally {",
+            "        record(20 + id);",
+            "        if (mode === 5 || (mode === 7 && id === 4)) throw new Error(\"close\");",
+            "    }",
+            "}",
+            "",
+            "function read(mode: owned<int32>): void {",
+            "    const enclosing = new Owner(1);",
+            "    rows: for (let i: int32 = 0; i < 2; i += 1) {",
+            "        for (const x of items(2, mode)) {",
+            "            const local = new Owner(3);",
+            "            if (mode === 0) break;",
+            "            if (mode === 1) return;",
+            "            if (mode === 2) throw new Error(\"body\");",
+            "            if (mode === 3) continue rows;",
+            "            if (mode === 4) continue;",
+            "            if (mode === 5) break;",
+            "            for (const y of items(4, mode)) {",
+            "                if (x === y) break rows;",
+            "            }",
+            "        }",
+            "        record(40);",
+            "        break;",
+            "    }",
+            "}",
+            "",
+            "export function run(mode: owned<int32>): int32[] {",
+            "    try { read(mode); } catch (e) {",
+            "        record(e.message === \"body\" ? 31 : e.message === \"next\" ? 32 : e.message === \"close\" ? 33 : 99);",
+            "    }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [0], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 40, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [1], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [2], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11, 31], "evaluation": "CONST03"},
+            {"call": "run", "with": [3], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, -2, -3, 3, 13, 22, 2, 12, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [4], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11, 32], "evaluation": "CONST03"},
+            {"call": "run", "with": [5], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11, 33], "evaluation": "CONST03"},
+            {"call": "run", "with": [6], "gives": [-1, -2, -3, -4, 24, 4, 14, 3, 13, 22, 2, 12, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [7], "gives": [-1, -2, -3, -4, 24, 4, 14, 3, 13, 22, 2, 12, 1, 11, 33], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "async-early-exits",
+          "library": true,
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import {record, notes} from \"./boundary\";",
+            "class Part {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Part>): void { record(this.id + 10); }",
+            "}",
+            "class Owner {",
+            "    value: Shared<Part>;",
+            "    names: string[];",
+            "    constructor(id: int32) {",
+            "        this.value = new Shared<Part>(new Part(id));",
+            "        this.names = [\"one\", \"two\"];",
+            "        record(-id);",
+            "    }",
+            "    @drop end(this: mut<Owner>): void { record(this.value.value.id); }",
+            "}",
+            "",
+            "async function* items(id: owned<int32>, mode: owned<int32>): AsyncSequence<int32> {",
+            "    const retained = new Owner(id);",
+            "    try {",
+            "        await later();",
+            "        yield 1;",
+            "        if (mode === 4) throw new Error(\"next\");",
+            "        yield 2;",
+            "    } finally {",
+            "        record(20 + id);",
+            "        if (mode === 5 || (mode === 7 && id === 4)) throw new Error(\"close\");",
+            "    }",
+            "}",
+            "",
+            "async function read(mode: owned<int32>): Task<void> {",
+            "    const enclosing = new Owner(1);",
+            "    rows: for (let i: int32 = 0; i < 2; i += 1) {",
+            "        for await (const x of items(2, mode)) {",
+            "            const local = new Owner(3);",
+            "            if (mode === 0) break;",
+            "            if (mode === 1) return;",
+            "            if (mode === 2) throw new Error(\"body\");",
+            "            if (mode === 3) continue rows;",
+            "            if (mode === 4) continue;",
+            "            if (mode === 5) break;",
+            "            for await (const y of items(4, mode)) {",
+            "                if (x === y) break rows;",
+            "            }",
+            "        }",
+            "        record(40);",
+            "        break;",
+            "    }",
+            "}",
+            "",
+            "export async function run(mode: owned<int32>): Task<int32[]> {",
+            "    try { await read(mode); } catch (e) {",
+            "        record(e.message === \"body\" ? 31 : e.message === \"next\" ? 32 : e.message === \"close\" ? 33 : 99);",
+            "    }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "with": [0], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 40, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [1], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [2], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11, 31], "evaluation": "CONST03"},
+            {"call": "run", "with": [3], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, -2, -3, 3, 13, 22, 2, 12, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [4], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11, 32], "evaluation": "CONST03"},
+            {"call": "run", "with": [5], "gives": [-1, -2, -3, 3, 13, 22, 2, 12, 1, 11, 33], "evaluation": "CONST03"},
+            {"call": "run", "with": [6], "gives": [-1, -2, -3, -4, 24, 4, 14, 3, 13, 22, 2, 12, 1, 11], "evaluation": "CONST03"},
+            {"call": "run", "with": [7], "gives": [-1, -2, -3, -4, 24, 4, 14, 3, 13, 22, 2, 12, 1, 11, 33], "evaluation": "CONST03"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Leaving an async generator at a protected yield skips the handler and releases its retained owner once",
+      "cases": [
+        {
+          "name": "yield-with-error-caught",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "async function* items(): AsyncSequence<int32> {",
+            "    const held = new Shared<Token>(new Token(42));",
+            "    try { yield held.value.id; }",
+            "    catch (error) { record(99); }",
+            "    record(held.value.id + 1);",
+            "}",
+            "export async function run(): Task<int32[]> {",
+            "    for await (const item of items()) { record(item + 10); break; }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [52, 42], "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "yield-with-error-rethrown",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import {record, notes} from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "async function* items(): AsyncSequence<int32> {",
+            "    const held = new Shared<Token>(new Token(42));",
+            "    try { yield held.value.id; }",
+            "    catch (error) { throw move(error); }",
+            "    record(held.value.id + 1);",
+            "}",
+            "export async function run(): Task<int32[]> {",
+            "    for await (const item of items()) { record(item + 10); break; }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [52, 42], "evaluation": "CONST03"}
+          ]
+        }
+      ]
+    }
+  ]
+}

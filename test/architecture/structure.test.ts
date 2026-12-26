@@ -15,6 +15,20 @@ test("front end layers own their data and depend only on earlier stages", () => 
     checkStructure(files);
 });
 
+test("readers of a verified body choose reached operations or all positions explicitly", () => {
+    const file = "program/targets/calls.ts";
+    const plain = "for (let i = 0; i < rows.operations.count(); i += 1) read(i)";
+    assert.throws(() => inspect(file, plain), /nextReached/);
+    assert.throws(() => rules.inspect({ ...frontend, folders: ["emit"] }, "emit/body.ts", plain), /nextReached/);
+    assert.throws(() => inspect(file, "const n = rows.operations.count(); while (i < n) i++"), /nextReached/);
+    assert.throws(() => inspect(file, "const rows = code.body.rows.operations"), /aliases operations/);
+    assert.throws(() => inspect(file, "read(code.facts.operations.at(id).reached)"), /Verified.reached/);
+    assert.throws(() => inspect(file, "if (!facts.reached) return"), /Verified.reached/);
+    inspect(file, "const allOperations = rows.operations.count(); for (let i = 0; i < allOperations; i++) read(i)");
+    inspect(file, "const marks = zeros(rows.operations.count()); if (code.reached(id)) read(code.nextReached(0))");
+    inspect("verify/checks/scan.ts", plain);
+});
+
 test("the import reader sees types, re-exports and literal imports outside test strings", () => {
     const example = 'import type { A } from "./a.js"; export * from "../b.js"; import("./c.js"); const text = `import "./d.js";`;';
     assert.deepEqual(rules.relativeImports("example.ts", example), ["./a.js", "../b.js", "./c.js"]);

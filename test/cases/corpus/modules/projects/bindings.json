@@ -121,7 +121,7 @@
           ],
           "maps": [["app", "g", ["lib", "g"]]],
           "ambient": { "app": ["g"] },
-          "accepted": true
+          "accepted": []
         },
         {
           "name": "in-another-file",

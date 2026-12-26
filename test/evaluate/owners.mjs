@@ -205,7 +205,7 @@ export class Tape {
     part(place, at) { return [...place, field(at, [this.program.uint32, this.items, this.program.int32, this.program.uint32][at])]; }
     lend(code, place) { return code.lend(code.temporary(this.type, "change"), place); }
     // Nothing here can fail, so no edge is added to the body.
-    add(code, place, type) { const one = { constant: this.program.number(1, type) }; code.write(place, code.compute(code.temporary(this.program[type]), "Add", place, one, type, false)); }
+    add(code, place, type) { const one = { constant: this.program.number(1, type) }; code.write(place, code.compute(code.temporary(this.program[type]), "Add", place, one, { type, checked: false })); }
     note(code, place, value) {
         const { int32, uint32 } = this.program, at = code.copy(code.temporary(uint32), this.part(place, 0)), item = [...this.part(place, 1), element(at, int32)];
         if (typeof value === "number") code.writeConstant(item, this.program.number(value));
@@ -229,7 +229,7 @@ export class Tape {
         this.add(code, next, "int32");
         code.write(number, code.copy(code.temporary(program.int32), next));
         code.write([object, field(fields.length + 1, this.holder)], code.call(this.holding, [this.lend(code, place)], code.temporary(this.holder)));
-        this.note(code, place, [code.compute(code.temporary(program.int32), "Add", number, slope, "int32", false)]);
+        this.note(code, place, [code.compute(code.temporary(program.int32), "Add", number, slope, { type: "int32", checked: false })]);
     }
     hold() {
         const code = this.program.code(), list = code.input(this.type, "change"), out = code.output(this.holder), made = code.begin(code.temporary(this.holder));
@@ -351,7 +351,7 @@ class Writer {
     set(row) { this.code.writeConstant(this.at(row.to), this.program.number(constantOf(row))); }
     begin(row) { this.tape.begin(this.code, this.slots[row.to], this.body.slots[row.to].type, this.place); }
     complete(row) { this.code.complete(this.slots[row.to]); }
-    sum(row) { this.code.compute(this.slots[row.to], "Add", [this.slots[row.left]], [this.slots[row.right]], "int32", row.checked ?? false); }
+    sum(row) { this.code.compute(this.slots[row.to], "Add", [this.slots[row.left]], [this.slots[row.right]], { type: "int32", checked: row.checked ?? false }); }
     call(row) {
         const { code, tape } = this, loan = tape.lend(code, this.place);
         code.call(tape.callee(row, this.body), [loan, ...(row.inputs ?? []).map(slot => this.slots[slot])], (row.to ?? null) === null ? -1 : this.slots[row.to]);

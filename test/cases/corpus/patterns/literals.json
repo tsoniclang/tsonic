@@ -8,7 +8,7 @@
           "source": "export function run(t: string): boolean { return /a/.test(t); }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["a"], "gives": true}, {"call": "run", "with": ["b"], "gives": false}]
+          "calls": [{"call": "run", "with": ["a"], "gives": true, "evaluation": "CONST03"}, {"call": "run", "with": ["b"], "gives": false, "evaluation": "CONST03"}]
         },
         {
           "name": "beginning-with-an-equals-sign",
@@ -62,7 +62,7 @@
           "source": "export function run(t: string): boolean { return /[/]/.test(t); }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["/"], "gives": true}, {"call": "run", "with": ["a"], "gives": false}]
+          "calls": [{"call": "run", "with": ["/"], "gives": true, "evaluation": "CONST03"}, {"call": "run", "with": ["a"], "gives": false, "evaluation": "CONST03"}]
         },
         {
           "name": "a-slash-behind-a-backslash",
@@ -182,7 +182,7 @@
           "library": true,
           "source": ["export function run(t: string): boolean { return /^a.b$/ims.test(t); }"],
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["xx\nA\nb\nyy"], "gives": true}, {"call": "run", "with": ["xx\nA\nc\nyy"], "gives": false}]
+          "calls": [{"call": "run", "with": ["xx\nA\nb\nyy"], "gives": true, "evaluation": "CONST03"}, {"call": "run", "with": ["xx\nA\nc\nyy"], "gives": false, "evaluation": "CONST03"}]
         }
       ]
     },
@@ -235,7 +235,7 @@
           "source": "export function run(t: string): string { return `${/\\d/.test(t)}${/[}]/.test(t) ? `${/[`{]/.test(t)}` : \"n\"}!`; }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": ["1}"], "gives": "truefalse!"}]
+          "calls": [{"call": "run", "with": ["1}"], "gives": "truefalse!", "evaluation": "CONST03"}]
         },
         {
           "name": "in-an-arrow-of-a-choice",

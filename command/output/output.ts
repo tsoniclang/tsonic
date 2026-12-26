@@ -21,6 +21,7 @@ export class Refusal {
     readonly start: uint32;
     readonly code: string;
     readonly sentence: string;
+    related: uint32 | null;
 
     constructor(instance: string, module: string | null, start: uint32, code: string, sentence: string) {
         this.instance = instance;
@@ -28,6 +29,7 @@ export class Refusal {
         this.start = start;
         this.code = code;
         this.sentence = sentence;
+        this.related = null;
     }
 }
 
@@ -66,6 +68,10 @@ export class Output {
     // `start` is an offset in the source of the module.
     refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
         this.refusals.add(new Refusal(instance, module, start, code, sentence));
+    }
+
+    relate(this: mut<Output>, start: uint32): void {
+        this.refusals[this.refusals.count - 1].related = start;
     }
 
     next(this: mut<Output>, line: string): void { this.lines.add(line); }

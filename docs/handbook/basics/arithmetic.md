@@ -29,7 +29,7 @@ export function packing(items: int32): string {
 }
 ```
 
-Unlike JavaScript division, integer division by zero [throws an error](../errors/throwing.md). The same applies to an integer remainder with zero as the second number.
+Integer division by zero [throws an error](../errors/throwing.md). The same applies to an integer remainder with zero as the second number.
 
 ```ts {file="shares.ts" call="share(0)" throws="Division by zero"}
 export function share(people: int32): int32 {
@@ -85,11 +85,13 @@ export function loss(amount: int32): int32 { return -(amount ** 2); }
 
 For a floating-point power both numbers must have the same floating type. The platform calculates it at run time. The last digits can vary, so a [compile-time calculation](../compile-time/comptime.md) cannot depend on it. Even the result for one raised to NaN or for either sign of one raised to infinity can depend on the platform.
 
-```ts {file="square.ts" call="side(81)" gives="9"}
+```ts {file="square.ts" call="side(9)" gives="3"}
 export function side(area: float64): float64 {
     return area ** 0.5;
 }
 ```
+
+The last digits of `81.0 ** 0.5` can vary by target. For a square root use [`Math.sqrt`](../libraries/globals.md#import-a-global-name).
 
 ## Recognise overflow
 

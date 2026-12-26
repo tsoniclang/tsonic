@@ -250,6 +250,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | What |
 | --- | --- |
+| `checkedAttributes` | module directives after the last round, with the values of their constant arguments. A generated function has no module directive of its own. |
 | `Bodies.collect` | the bodies of the program. A body that was checked before a constant had its value is checked again here: `x => x << k` with `k` from a function is NUM04 at 32 and right at 31 |
 | `Execution.again`, `Execution.note`, `Execution.distribute`, `Execution.answers`, `Execution.requested` | the constants of the program |
 | `sites` | the places of operations; a place in a text becomes that of `code` |
@@ -260,7 +261,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | Function | Reason |
 | --- | --- |
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.add` | only classes, interfaces, their members and aliases |
-| `declareCapabilities`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
+| `declareCapabilities`, `preventsClaim`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
 | `checkOverloads` | a made function has no name, so it is in no family |
 | `declareNumbers`, `expectDefaults` | only the bound and the default of a written type parameter: the names of a text have neither, and the parameters around it are closed |
 | `checkContents`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
@@ -290,11 +291,20 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 Tables with a row for each type are not in the list. Types are made at all times, also after all headers are there, so each of these tables has to grow already. The layout, the origins and the hook of a type are asked for when an instance needs it, for a text as for every other body.
 
+**Class constants declared before the first text**
+
+| Function | What |
+| --- | --- |
+| `Bindings.associate` | The uses of the original class constants determine which declarations need a class application. |
+
+A generated function adds no class constants. Check its new references when appending it. It has no implicit class application, even when a method provided the text. Pass a size as a static argument instead.
+
 **Runs again in every round**, over everything:
 
 | Function | What |
 | --- | --- |
-| `waitingIn` | the places of `code` without a function |
+| `waitingIn` | the places of `code` without a function and the static quantities needed before projecting calls |
+| `Early.sizes` | starts at the constants and the current question only. Leave all other definitions, including those from generated text, to the project walk |
 
 ## 11. Limits
 
@@ -425,4 +435,4 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/cases/corpus/code/findings.json` | the place in a text, also behind characters beyond ASCII, a related place, the applications through texts, functions and methods, one mistake in several texts, the private names of another package and of the own one |
 | `command/contract/code.txt` | how the command shows a finding in a text: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a related place in the text |
 
-The cases of the whole language run once more with a text added to each project ([part 12](12-cases.md#a-case-with-a-text-added)). It finds a check for which section 10 has a wrong decision, because then a right program gets a finding, or the compiler throws.
+The cases of the whole language run once more with a text added to each project ([part 12](details/12-case-format.md#a-case-with-a-text-added)). It finds a check for which section 10 has a wrong decision, because then a right program gets a finding, or the compiler throws.

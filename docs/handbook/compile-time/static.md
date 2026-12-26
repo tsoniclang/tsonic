@@ -32,66 +32,51 @@ export function quota(): int32 {
 }
 ```
 
-## Distinguish a call from a known value
+## Ask for a size
 
-An ordinary function call can supply an index at run time. It cannot by itself supply a type argument. A `const` binding does not make the call a required evaluation.
+An array size or a static argument asks for its value at compile time. You can leave out `comptime`. The call that gives `count` its value runs once while the compiler works. Every read of `count` uses the answer.
 
-```ts {file="call.ts" refused="KIND03"}
-function capacity(): uint32 { return 4; }
+```ts {file="call.ts" call='seats()' gives='8'}
+function twice(n: int32): int32 { return n * 2; }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
 export function seats(): uint32 {
-    const count = capacity();
+    const count = twice(4);
     return size<count>();
 }
 ```
 
-```errors
-return size<count>();
-            ^ KIND03 Supply a compile-time value of the required type.
-```
+Here `count` is an `int32`. Its value fits `uint32`, the type that `size` requires. A negative answer would be an error. The rule also works for module constants. Ordinary assignments and calls still have their usual types.
 
-Request the value explicitly when it must be available for the type.
+In a construction you can write the calculation between the brackets. A type or a static argument needs a literal or a name. You can use a field of a constant, such as `int32[page.w]`.
 
-```ts {file="ask.ts" call='seats()' gives='4'}
-function capacity(): uint32 { return 4; }
-function size<N extends comptime<uint32>>(): uint32 { return N; }
+```ts {file="rows.ts" call='width()' gives='8'}
+function twice(n: uint32): uint32 { return n * 2; }
 
-export function seats(): uint32 {
-    const count = comptime(capacity());
-    return size<count>();
+function columns<N extends comptime<uint32>>(): uint32 {
+    const row = new int32[twice(N)]();
+    let count: uint32 = 0;
+    for (const item of row) { count += 1; }
+    return count;
 }
+
+export function width(): uint32 { return columns<4>(); }
 ```
 
-A mutable local, an ordinary input, a field read, a borrow or an overloaded operator cannot provide this knowledge just because an optimizer might predict its value.
+The size must make sense even on a path the program skips. In `if (N === 0) { return 0; }` followed by `new int32[checked(N - 1)]()`, the subtraction still fails for zero. Without `checked`, subtraction on `uint32` wraps. Zero minus one asks for 4,294,967,295 elements. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. The compiler then evaluates only the selected arm.
 
-## Check both sides of a choice
+A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 
-To use a conditional directly as a known scalar, the compiler needs constant inputs on both sides. Here the call to `capacity` prevents that even though the other branch wins.
+## Choose a value
 
-```ts {file="conditional.ts" refused="KIND03"}
-function capacity(): uint32 { return 9; }
-function size<N extends comptime<uint32>>(): uint32 { return N; }
-
-export function seats(): uint32 {
-    const count: uint32 = true ? 4 : capacity();
-    return size<count>();
-}
-```
-
-```errors
-return size<count>();
-            ^ KIND03 Supply a compile-time value of the required type.
-```
-
-With an explicit request the compiler can run the choice. It never reaches the failing call.
+The compiler checks both branches and evaluates the one that the condition selects. The following size is four. The call that throws is never reached.
 
 ```ts {file="selected.ts" call='seats()' gives='4'}
 function capacity(): uint32 { throw new Error("No room"); }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
 export function seats(): uint32 {
-    const count = comptime(true ? uint32(4) : capacity());
+    const count: uint32 = true ? 4 : capacity();
     return size<count>();
 }
 ```
@@ -116,12 +101,14 @@ export function areas(): string {
 
 A test around a request cannot change the actual value being supplied. Here the local is known to be absent. Even though the program returns first, the compiler must process the request.
 
+When a recursive call counts down from a static parameter `N`, use `const next = N === 0 ? 0 : N - 1;` for its next argument so that the compiler stops forming new instances at zero.
+
 ```ts {file="outside.ts" refused="CONST03"}
 function square(n: uint32): uint32 { return n * n; }
 
 export function area(): uint32 {
     const length: uint32 | null = null;
-    if (length === null) return 0;
+    if (length === null) { return 0; }
     return comptime(square(length));
 }
 ```
@@ -145,3 +132,55 @@ export function area(): uint32 {
 ```
 
 A failure during mandatory evaluation is reported at compile time. An ordinary run-time calculation that can fail keeps its usual [error handling](../errors/throwing.md).
+
+## Give a number limits
+
+The two limits belong to the type. The constructor checks the number
+against both limits. A value equal to either limit also fails.
+
+```ts {file="seats.ts" call="total()" gives="40"}
+class Between<Low extends comptime<int32>, High extends comptime<int32>> {
+    readonly value: int32;
+
+    constructor(value: int32) {
+        if (value <= Low || value >= High) {
+            throw new Error(`${value} is not between ${Low} and ${High}`);
+        }
+        this.value = value;
+    }
+}
+
+function seats(x: Between<12, 32>): int32 { return x.value * 2; }
+
+export function total(): int32 {
+    return seats(new Between<12, 32>(20));
+}
+```
+
+Without `comptime` the constructor throws when the program runs if
+the number is outside the limits. Ask for the value at compile time
+to report a bad constant during compilation.
+
+```ts {file="limits.ts" refused="CONST04"}
+class Between<Low extends comptime<int32>, High extends comptime<int32>> {
+    readonly value: int32;
+
+    constructor(value: int32) {
+        if (value <= Low || value >= High) {
+            throw new Error(`${value} is not between ${Low} and ${High}`);
+        }
+        this.value = value;
+    }
+}
+
+function known(): int32 { return new Between<12, 32>(40).value; }
+
+export function total(): int32 {
+    return comptime(known());
+}
+```
+
+```errors
+return comptime(known());
+       ^ CONST04 found Throw A required compile-time evaluation failed. 40 is not between 12 and 32
+```

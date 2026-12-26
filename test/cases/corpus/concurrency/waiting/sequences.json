@@ -4,6 +4,23 @@
       "rule": "closing a task or a sequence can fail",
       "cases": [
         {
+          "name": "a-synchronous-close-fails",
+          "source": [
+            "function* rows(): Sequence<int32> { try { yield 2; } finally { throw new Error(\"closed\"); } }",
+            "export function run(): int32 { try { for (const v of rows()) break; } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1, "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
           "name": "closing-task-sequence-can-fail-1",
           "source": [
             "class K { @finish end(this: owned<K>): void {} }",
@@ -98,63 +115,6 @@
             "export function main(): void {}"
           ],
           "accepted": true
-        },
-        {
-          "name": "closing-task-sequence-can-fail-10",
-          "source": [
-            "async function pau(): Task<int32> { return 1; }",
-            "function f(): int32 | null { let v: int32 | null = 1; try { const t = pau(); v = null; } catch (e) { return v; } return 1; }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "closing-task-sequence-can-fail-11",
-          "source": [
-            "async function pau(): Task<int32> { return 1; }",
-            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
-            "function see(n: int32): int32 { return n; }",
-            "function f(): void { let r: R; try { const t = pau(); r = new R(1); } catch (e) { see(r.n); } }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "closing-task-sequence-can-fail-12",
-          "source": [
-            "async function pau(): Task<int32> { return 1; }",
-            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
-            "function see(n: int32): int32 { return n; }",
-            "function f(): void { let r: R; try { { const t = pau(); r = new R(1); } } catch (e) { return; } see(r.n); }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "closing-task-sequence-can-fail-13",
-          "source": [
-            "async function pau(): Task<int32> { return 1; }",
-            "function f(): never { while (true) { const t = pau(); } }",
-            "export function main(): void {}"
-          ],
-          "accepted": true
-        },
-        {
-          "name": "failure-when-ending-a-suspended-task",
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function pending(): Task<void> {",
-            "    try { await later(); } finally { throw new Error(\"on close\"); }",
-            "}",
-            "export function run(): int32 {",
-            "    try { const task = pending(); } catch (e) { return e.message === \"on close\" ? 1 : 2; }",
-            "    return 0;",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}],
-          "turn": true
         }
       ]
     },
@@ -328,7 +288,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 45}],
+          "calls": [{"call": "run", "gives": 45, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -422,7 +382,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 9}],
+          "calls": [{"call": "run", "gives": 9, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -516,7 +476,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 255}]
+          "calls": [{"call": "run", "gives": 255, "evaluation": "CONST03"}]
         }
       ]
     }

@@ -117,7 +117,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 1}]
+          "calls": [{"call": "run", "gives": 1, "evaluation": "CONST03"}]
         },
         {
           "name": "a-generator",
@@ -157,7 +157,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 5}]
+          "calls": [{"call": "run", "gives": 5, "evaluation": "CONST03"}]
         },
         {
           "name": "a-borrowed-one-lives-across-the-wait-of-its-task",
@@ -327,7 +327,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 13}]
+          "calls": [{"call": "run", "gives": 13, "evaluation": "CONST03"}]
         },
         {
           "name": "a-known-arrow-crosses-a-suspension",

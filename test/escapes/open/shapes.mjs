@@ -49,11 +49,11 @@ const shapes = [
     { name: "items of a sequence", more: [`function* items${both}(us: owned<T[]>, a: owned<X>, b: owned<X>): Sequence<X> { yield move(a); us.clear(); yield move(b); }`], owned: true,
         body: `try { for (const x of items${given}(move(own), move(a), move(b))) { kept.add(move(x)); } } catch { kept.add(move(c)); }` },
     { name: "task that is closed", more: [`async function later${both}(us: owned<T[]>, a: owned<X>): Task<int32> { us.clear(); await none(); return 1; }`], owned: true,
-        body: `try { const w = later${given}(move(own), move(a)); } catch { kept.add(move(b)); }` },
+        waits: true, body: `try { const w = later${given}(move(own), move(a)); } catch { kept.add(move(b)); }` },
     { name: "task that holds", more: [`async function later${both}(us: owned<T[]>, a: owned<X>): Task<int32> { try { us.clear(); } catch { return 1; } await none(); return 2; }`], owned: true,
-        body: `try { const w = later${given}(move(own), move(a)); } catch { kept.add(move(b)); }` },
+        waits: true, body: `try { const w = later${given}(move(own), move(a)); } catch { kept.add(move(b)); }` },
     { name: "task closed with a finalizer", more: [`async function later${both}(us: owned<T[]>, a: owned<X>): Task<int32> { try { await none(); } finally { us.clear(); } return 2; }`], owned: true,
-        body: `try { const w = later${given}(move(own), move(a)); } catch { kept.add(move(b)); }` },
+        waits: true, body: `try { const w = later${given}(move(own), move(a)); } catch { kept.add(move(b)); }` },
     { name: "nothing after the error", body: "let p: X | null = move(a); try { HOLD } catch { p = null; } if (p !== null) kept.add(move(p));" },
     { name: "nothing without the error", body: "let p: X | null = move(a); try { HOLD if (n !== 3) p = null; } catch { } if (p !== null) { kept.add(move(p)); } p = move(b);" },
     { name: "value in place of nothing", body: "let p: X | null = null; try { HOLD } catch { p = move(a); } if (p === null) p = move(b); maybes.add(move(p));" },
@@ -89,7 +89,13 @@ const valueOf = (type, digit) => type === "int32" ? String(digit) : `new Shared<
 const marked = text => text.replaceAll(/[‹›]/g, "");
 const twin = (text, t, x) => text.replaceAll(/‹[^›]*›/g, "").replaceAll(/\bT\b/g, t).replaceAll(/\bX\b/g, x);
 
-function textOf(shape, [, hold, taken], [, guard]) {
+function textOf(shape, [, hold, taken], [, guard], waits) {
+    if (waits) {
+        const inside = guard(`try { const w = await later${given}(move(own), move(a)); n += w; } catch { kept.add(move(b)); }`);
+        const text = `async function g${both}(log: owned<Shared<Log>>, n0: int32, own: owned<T[]>, a: owned<X>, b: owned<X>): Task<int32> { let n = n0; let kept: X[] = []; ${inside} return n; }`;
+        const call = (t, x) => `code = await g‹<${t}, ${x}>›(copy(log), n, [${valueOf(t, 4)}, ${valueOf(t, 5)}], ${valueOf(x, 6)}, ${valueOf(x, 7)});`;
+        return { text: [...shape.more, text].join("\n"), call };
+    }
     const held = shape.body.includes("HOLD") && taken;
     const inside = guard(`{ ${shape.body} }`).replaceAll("HOLD", hold);
     const used = ["a", "b", "c", "d"].filter(name => new RegExp(`\\bmove\\(${name}\\)|\\bf = move.*\\(${name}\\)`).test(inside));
@@ -99,15 +105,16 @@ function textOf(shape, [, hold, taken], [, guard]) {
     return { text: parts.join("\n"), call };
 }
 
-const caller = (call, t, x) => `export function run(n: int32): string { const log = new Shared<Log>(new Log()); let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let maybes: (${x} | null)[] = []; ${call} log.value.add(0); } catch { code += 90; } return \`\${log.value.n.load()} \${code}\`; }`;
+const caller = (call, t, x, waits) => `export ${waits ? "async " : ""}function run(n: int32): ${waits ? "Task<string>" : "string"} { const log = new Shared<Log>(new Log()); let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let maybes: (${x} | null)[] = []; ${call} log.value.add(0); } catch { code += 90; } return \`\${log.value.n.load()} \${code}\`; }`;
 
-export function* programs(every = 1, from = 0) {
+export function* programs(every = 1, from = 0, fixture) {
     let count = 0;
     for (const shape of shapes) for (const gate of shape.body.includes("HOLD") ? gates : [gates[0]]) for (const guard of guards) for (const t of types) for (const x of types) {
         count += 1;
         if (count % every !== from) continue;
-        const { text, call } = textOf(shape, gate, guard), template = `${marked(head)}${marked(text)}\n`;
-        yield { name: [shape.name, gate[0], guard[0], t, x].join(" / "), template, generic: template + marked(caller(call(t, x), t, x)),
-            written: `${marked(head)}${twin(text, t, x)}\n${twin(caller(call(t, x), t, x), t, x)}` };
+        const waits = shape.waits && fixture;
+        const { text, call } = textOf(shape, gate, guard, waits), template = `${marked(head(fixture))}${marked(text)}\n`;
+        yield { name: [shape.name, gate[0], guard[0], t, x].join(" / "), template, generic: template + marked(caller(call(t, x), t, x, waits)),
+            written: `${marked(head(fixture))}${twin(text, t, x)}\n${twin(caller(call(t, x), t, x, waits), t, x)}` };
     }
 }

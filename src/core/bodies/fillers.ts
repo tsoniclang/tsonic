@@ -8,8 +8,10 @@ import type { Operation, OperationRow } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { type Place, type PlaceId, type Step, TargetStep } from "../storage/place.js";
 import { CaptureSlot, InputSlot, isTemporary, type Slot, type SlotId } from "../storage/slot.js";
-import { Borrow, Write } from "../operations/transfer.js";
+import { Widen } from "../operations/build.js";
+import { Borrow, Copy, Write } from "../operations/transfer.js";
 
+const initial: uint32 = 0xffff_fffe;
 const several: uint32 = 0xffff_ffff;
 
 // The slot, if the place is the whole of it.
@@ -41,14 +43,15 @@ export function filled(rows: BodyRows, operation: Operation): SlotId | null {
 // loan for change begins: from there on somebody else can write the place.
 export class Fillers {
     private readonly rows: borrow<BodyRows, rows>;
-    // One more than the only operation that fills each slot, `several` for a slot with another value, or zero.
+    // One more than the only operation that fills each slot, `initial` for an unchanged input or capture, `several` for
+    // a slot with another value, or zero.
     private sources: Uint32Vector;
 
     constructor(rows: BodyRows) {
         this.rows = rows;
         this.sources = zeros(rows.slots.count());
         for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
-            if (is<InputSlot | CaptureSlot>(rows.slots.at(new Id<Slot>(position)).role)) this.sources.replace(position, several);
+            if (is<InputSlot | CaptureSlot>(rows.slots.at(new Id<Slot>(position)).role)) this.sources.replace(position, initial);
         }
         for (let row: uint32 = 0; row < rows.operations.count(); row += 1) this.read(new Id<OperationRow>(row));
     }
@@ -71,10 +74,12 @@ export class Fillers {
         this.sources.replace(slot.position, before === 0 ? by.position + 1 : several);
     }
 
+    original(slot: SlotId): boolean { return this.sources.at(slot.position) === initial; }
+
     // The only operation that fills the slot. Null for an input, a capture and a slot that was lent for change: others fill it too.
     source(slot: SlotId): Id<OperationRow> | null {
         const source = this.sources.at(slot.position);
-        return source === 0 || source === several ? null : new Id<OperationRow>(source - 1);
+        return source === 0 || source >= initial ? null : new Id<OperationRow>(source - 1);
     }
 
     only(slot: SlotId): Operation | null {
@@ -86,6 +91,19 @@ export class Fillers {
     loan(slot: SlotId): Borrow | null {
         const operation = isTemporary(this.rows.slots.at(slot)) ? this.only(slot) : null;
         return is<Borrow>(operation) ? operation : null;
+    }
+
+    // The slot of the copy that a call gets a loan of, also as an arm of a union. Null if the input is something else.
+    inputCopy(input: SlotId): SlotId | null {
+        const loan = this.loan(input);
+        let slot = loan === null ? null : wholeSlot(this.rows, loan.place);
+        while (slot !== null) {
+            const operation = this.rows.slots.at(slot).name === null ? this.only(slot) : null;
+            if (is<Copy>(operation)) return operation.written ? null : slot;
+            const value = is<Widen>(operation) ? operation.value : null;
+            slot = is<Id<Slot>>(value) ? value : null;
+        }
+        return null;
     }
 
     // The only loan that ever comes into the slot, also if a temporary has brought it there. Null if there is none, or if it is

@@ -11,7 +11,7 @@ Call `weak()` on a [shared handle](shared.md) to make a `Weak<T>`. It remembers 
 ```ts {file="display.ts" call="display()" gives='"Open"'}
 function show(watcher: Weak<string>): string {
     const live = watcher.upgrade();
-    if (live === null) return "Closed";
+    if (live === null) { return "Closed"; }
     return live.value;
 }
 

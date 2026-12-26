@@ -54,7 +54,7 @@ async function handle(name) {
     await publish(join(place, "out"));
     row.output = await measured(join(place, "out"));
     row.exports = exports.map(({ name: exported, parameters, result }) => ({ name: exported, parameters, result }));
-    if (runs) row.runs = await runAll(place, project);
+    if (runs) row.runs = await runAll(place, project, kind);
     return row;
 }
 

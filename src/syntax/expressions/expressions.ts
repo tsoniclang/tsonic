@@ -1,9 +1,10 @@
 import { Child, Siblings } from "../nodes/children.js";
 import { bindingNameRole } from "../tokens/leaves.js";
 import { arrowParameterRole } from "../tokens/declaration-roles.js";
-import { UnaryOperator, unaryGroupedExpression, BinaryOperator, binaryPower } from "../tokens/operation-roles.js";
+import { assignment } from "../tokens/assignment.js";
+import { AssignmentOperator, UnaryOperator, unaryGroupedExpression, BinaryOperator, binaryPower } from "../tokens/operation-roles.js";
 import { parameter } from "../events/declaration-data.js";
-import { expression, member } from "../tree/expression-data.js";
+import { expression } from "../tree/expression-data.js";
 import { Spread } from "../nodes/expression.js";
 import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "../grammar/lookahead.js";
 import { chargeExpression, chargeParameter } from "../../diagnostics/dimensions.js";
@@ -14,7 +15,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { Children, Spelling, type Completion, type Completions } from "../events/events.js";
-import { failure, unsupported, keyword, memberName, reserved } from "../grammar/grammar.js";
+import { failure, unsupported, keyword, selection, reserved } from "../grammar/grammar.js";
 import { FunctionModifier } from "../tokens/modifier.js";
 import { TextLiteral } from "../nodes/production.js";
 import { patternLiteral } from "../nodes/pattern.js";
@@ -23,7 +24,7 @@ import { type Operation, matches, ArrowHead, CallHead, openArray, openConditiona
     openRecord, openSpread, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority, signedPower } from "../grammar/precedence.js";
 import { arrowInputs, callAngles, construction, InputsAt, operand } from "./operands.js";
 import { fieldName } from "./records.js";
-import type { ReadExpression } from "./destructuring.js";
+import type { ReadExpression } from "../grammar/types.js";
 
 class Operator implements ImplicitlyCopyable {
     readonly form: Operation;
@@ -83,7 +84,7 @@ function endsPart(top: Operation, token: Terminal): boolean {
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
     if (priority(top) === 0) return false;
     if (infix !== null && (priority(top) < priority(infix) || (infix.same(binaryPower) && is<BinaryOperator>(top) && top.same(binaryPower)))) return false;
-    return !token.same(tokenQuestion) || (!matches(top, openConditional) && !is<ArrowHead>(top));
+    return !token.same(tokenQuestion) || (!matches(top, openConditional) && !is<ArrowHead | AssignmentOperator>(top));
 }
 
 class ExpressionParser {
@@ -109,6 +110,18 @@ class ExpressionParser {
         if (rowCount(this.frames.rows) === 0) return null;
         const top = rowAt(this.frames.rows, rowCount(this.frames.rows) - 1);
         return is<Operator>(top) ? top : null;
+    }
+
+    // Only grouping can intervene between an arrow and its assignment body.
+    private arrowBody(): boolean {
+        for (let i = rowCount(this.frames.rows); i > 0; i -= 1) {
+            const frame = rowAt(this.frames.rows, i - 1);
+            if (!is<Operator>(frame)) return false;
+            const form = frame.form;
+            if (is<ArrowHead>(form)) return true;
+            if (!is<UnaryOperator>(form) || !form.same(unaryGroupedExpression)) return false;
+        }
+        return false;
     }
 
     private underQuestion(): boolean {
@@ -178,7 +191,7 @@ class ExpressionParser {
         if (keyword(this.scanner, "new")) {
             const first = this.events.count();
             const start = this.scanner.start();
-            if (!construction(this.scanner, this.events, depth, this.reports)) return false;
+            if (!construction(this.scanner, this.events, depth, read, this.reports)) return false;
             appendRow<Pending>(this.frames.rows, new Operator(openConstruct, first, start, false));
             return true;
         }
@@ -289,17 +302,6 @@ class ExpressionParser {
         return true;
     }
 
-    private member(this: mut<ExpressionParser>): boolean {
-        const receiver = this.events.at(this.events.count() - 1);
-        const first = this.events.count() - receiver.width;
-        if (!this.reports.admitNodes(chargeExpression, 2, this.scanner.span()) || !this.next()) return false;
-        const finish = this.scanner.end();
-        if (!memberName(this.scanner, this.events, this.reports)) return false;
-        const data = member(new Children(this.events, first));
-        this.events.close(data, this.scanner.range(receiver.span.start(), finish), first);
-        return true;
-    }
-
     private extend(this: mut<ExpressionParser>, end: uint32, form: Operation | null): boolean {
         const depth = this.depth();
         if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
@@ -340,6 +342,22 @@ class ExpressionParser {
     }
 
     // Operators of equal precedence reduce before the next one. Long left spines stay flat.
+    private reduce(this: mut<ExpressionParser>, frame: Operator): void {
+        popRow(this.frames.rows);
+        const finish = this.events.lastEnd();
+        const data = expression(frame.form, new Children(this.events, frame.first));
+        this.events.close(data, this.scanner.range(frame.start, finish), frame.first);
+    }
+
+    private comma(this: mut<ExpressionParser>, top: Operation, end: uint32): boolean {
+        if (!matches(top, openArray) && is<Spread>(this.events.at(end - 1).data)) {
+            return failure(this.scanner, this.reports, "RParen", "Arguments");
+        }
+        if (!this.next()) return false;
+        this.needOperand = true;
+        return true;
+    }
+
     read(this: mut<ExpressionParser>, read: ReadExpression): boolean {
         let blockEnd = !this.needOperand;
         while (true) {
@@ -352,7 +370,7 @@ class ExpressionParser {
             const token = this.scanner.infixKind();
             if (token.same(tokenArrow) || token.same(tokenOther)) return unsupported(this.scanner, this.reports, "Expression");
             if (!blockEnd && token.same(tokenDot)) {
-                if (!this.member()) return false;
+                if (!selection(this.scanner, this.events, this.reports)) return false;
                 continue;
             }
             const end = this.events.count();
@@ -369,13 +387,15 @@ class ExpressionParser {
             const frame = this.open();
             if (frame !== null) {
                 const top = frame.form;
+                const store = !blockEnd && infix === null && is<ArrowHead | UnaryOperator>(top) ? assignment(token) : null;
+                if (store !== null && this.arrowBody()) {
+                    if (!this.extend(end, store)) return false;
+                    continue;
+                }
                 if (infix !== null && (mixedCoalescing(top, infix) || signedPower(top, infix))) return unsupported(this.scanner, this.reports, "Expression");
                 if (listEnd(top) !== null && token.same(tokenComma)) {
-                    const spread = !matches(top, openArray) && is<Spread>(this.events.at(end - 1).data);
-                    if (spread) return failure(this.scanner, this.reports, "RParen", "Arguments");
-                    if (!this.next()) return false;
+                    if (!this.comma(top, end)) return false;
                     blockEnd = false;
-                    this.needOperand = true;
                     continue;
                 }
                 if (matches(top, openRecord) && token.same(tokenComma)) {
@@ -384,10 +404,7 @@ class ExpressionParser {
                     continue;
                 }
                 if (endsPart(top, token) || (blockEnd ? priority(top) > 0 : reduces(top, infix, token))) {
-                    popRow(this.frames.rows);
-                    const finish = this.events.lastEnd();
-                    const data = expression(top, new Children(this.events, frame.first));
-                    this.events.close(data, this.scanner.range(frame.start, finish), frame.first);
+                    this.reduce(frame);
                     continue;
                 }
             }

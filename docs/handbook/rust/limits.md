@@ -1,0 +1,68 @@
+---
+title: "Platform behaviour and refusals"
+description: "Handle Rust failures, keep returned loans live and check crate metadata, features and tool versions."
+spec: ["lld/14-descriptions.md", "lld/09-concurrency.md", "lld/03-ownership.md"]
+---
+
+## Return a value or a failure
+
+| Tsonic | Rust caller |
+| --- | --- |
+| `int32`, `uint32` | `i32`, `u32` |
+| A scalar input read by value | Pass the value. |
+| A borrowed aggregate | Follow the generated reference and lifetime parameters. |
+| A mutable loan | Provide exclusive access for the loan. |
+| A function that can fail | Match `Ok(value)` and `Err(error)`. |
+| An async function | Drive the returned future on the Tsonic loop. |
+
+An ordinary failure can reach the caller as a `Result`. The
+[postage example](embedding.md#match-the-arguments) checks both arms.
+A panic on the release profile with `panic = "abort"` ends the process.
+A Tsonic error handler cannot recover from it.
+
+A returned loan keeps a relationship to its input. Keep the source
+alive and observe any restriction on mutation. Do not extract an
+address to extend a lifetime. A generated signature can use a runtime
+wrapper around values that carry loans or require cleanup.
+
+## Wait for work
+
+An application starts its own thread loop. For a library, see
+[calling from Rust](embedding.md#call-a-library-with-tasks).
+An ordinary task call written as a statement gives the task to
+the thread as [background work](../concurrency/tasks.md#run-work-in-the-background).
+Keep the task and await it to observe the result yourself.
+
+Closing a suspended task follows its current wait and runs cleanup.
+A deep chain of tasks closing one another can exhaust the native stack.
+Leaving a sequence early closes its producer.
+
+## Use native storage and attributes
+
+Supply each installed [native crate](libraries.md#install-dependencies)
+through Cargo. For example, add `node_modules/@tsonic/pointers` by path
+to use [raw pointers](pointers.md). A raw pointer carries no Rust
+lifetime proving its owner is still live.
+
+The Rust target can express [attributes](../compile-time/attributes.md)
+such as `inline` on a function and `align` on a represented type.
+The compiler checks the requested location. A `cname` changes the
+exported symbol and uses the C calling convention. It does not make an
+arbitrary Rust value suitable for a C caller.
+
+The available GPU package does not list Rust as a target. Use a CPU
+implementation in a [target-specific file](../modules/targets.md).
+
+## Read a refusal
+
+| Code | What to check |
+| --- | --- |
+| `RUST_VERSION` | Check the compiler, edition, runtime and the documentation format that the reader supports. |
+| `RUST_EXPORT` | Select at least one concrete function without repeating a public name in a module. |
+| `RUST_LINK` | Check the provider path, locked dependencies, enabled features, trait bounds and native signature. |
+| `RUST_ATTRIBUTE` | Check the marker, declaration and location named by the diagnostic. |
+| `LINK10` | Expose a smaller interface for an imported declaration with no Tsonic form. |
+
+A native diagnostic from Cargo can also point at a source file in an
+installed crate. Resolve it in the crate that owns the implementation.
+Do not edit the generated Tsonic output to make it compile.

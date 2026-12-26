@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -61,15 +61,66 @@ test("names that are gone stand only in the list of differences", () => {
     assert.deepEqual(found, []);
 });
 
+const lanePages = new Set([
+    join("spec", "current", "GPU.md"),
+    join("spec", "current", "lld", "25-kernels.md"),
+    join("spec", "current", "lld", "26-wgsl.md"),
+    join("docs", "handbook", "gpu", "groups.md"),
+    join("docs", "handbook", "gpu", "values.md"),
+]);
+
+const vectorPages = new Set([
+    join("spec", "current", "lld", "target-access", "29-simd.md"),
+    join("docs", "handbook", "collections", "simd.md"),
+]);
+
+// Mask only hardware terminology. A note about a work lane on the same line must still fail.
+function prose(page, line) {
+    const text = line.replace(/`[^`]*`/g, "");
+    if (vectorPages.has(page)) return text
+        .replace(/\blane (?:type|width|order|zero|number|of [ab]|counts)\b|eight-lane\b/g, "")
+        .replace(/\b(?:true|other|active|remaining|corresponding|integer|Rearrange|Select|all|add|its) lanes\b/g, "")
+        .replace(/\b(?:each|every|a true|corresponding|reads one|last|in) lane\b|\blanes of\b/g, "")
+        .replace(/\b(?:lane by$|^lane\. The numeric|the lane$|a lane from|number of lanes|lanes scalar|lane gives 255)\b/g, "")
+        .replace(/\b(?:three lanes|two lanes write|any lanes are|takes a lane|lanes keep|Lane i reads)\b/g, "");
+    if (!lanePages.has(page)) return text;
+    return text.replace(/\b(?:wave[. ]lane|thread position, lane|lane(?= per \[wave\])|a thread's place in it is its lane)\b/gi, "")
+        .replace(/\b(?:lane operations|lanes in index order|tail lanes|active lanes and subgroup size|narrow lanes)\b/gi, "")
+        .replace(/\b(?:participating lanes receive|values in preceding lanes|lanes satisfy the condition|bit per lane|value from one lane)\b/gi, "")
+        .replace(/for the current lane\b/g, match => line.includes("`at.wave.lane`") ? "" : match);
+}
+
 // The pages say what holds and what is built. Who decided it, when, and in which piece of work is in the history of the repository.
 // The policy of the workspace is about work.
 test("no page tells how the work on it was done", () => {
     const work = /\b(Codex|Jeswin|[AB]-\d{2,4}|[Ll]anes?|[Dd]rafts?|[Ee]stimates? of|estimated by|([Tt]his|next) PR|([Pp]roposed|[Aa]pproved|[Aa]greed|[Dd]ecided) (by [A-Z]|with [A-Z]|on \d)|before the clean-up)\b/;
     for (const note of ["agreed with X on 2026-12-23", "(A-478)", "Estimate of X", "not part of this PR", "the draft"]) assert.match(note, work);
+    for (const page of lanePages) {
+        assert.doesNotMatch(prose(page, "A wave lane may differ."), work);
+        assert.match(prose(page, "A wave lane may differ. Assign this to another lane."), work);
+        assert.match(prose(page, "Use two lanes for review."), work);
+    }
+    for (const page of vectorPages) {
+        assert.doesNotMatch(prose(page, "Reduce in lane order."), work);
+        assert.match(prose(page, "Reduce in lane order. Use two lanes for review."), work);
+    }
+    assert.match(prose("README.md", "A wave lane may differ."), work);
     const found = pages.filter(page => page !== join("docs", "architecture", "workspace-agent-policy.md"))
-        .flatMap(page => readFileSync(join(root, page), "utf8").split("\n").filter(line => work.test(line.replace(/`[^`]*`/g, "")))
+        .flatMap(page => readFileSync(join(root, page), "utf8").split("\n").filter(line => work.test(prose(page, line)))
             .map(line => `${page}: ${line.slice(0, 120)}`));
     assert.deepEqual(found, []);
+});
+
+test("the shared case inventory names every corpus file once", () => {
+    const folder = join(root, "test", "cases", "corpus");
+    const design = readFileSync(join(root, "spec", "current", "lld", "12-cases.md"), "utf8");
+    const table = design.split("| Group and subject | Files |")[1].split("\n\n")[0];
+    const named = table.split("\n").filter(line => line.startsWith("| `")).flatMap(line => {
+        const [group, ...files] = [...line.matchAll(/`([^`]+)`/g)].map(match => match[1]);
+        return files.map(file => join(group, file));
+    });
+    const actual = readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".json"));
+    assert.deepEqual(named.toSorted(), actual.toSorted());
 });
 
 // The tables of files in parts 10, 12 and 13, and in part 12 the one of `test/comparisons`. The files of `src` and `command` have tests of their own,
@@ -81,9 +132,12 @@ test("the design names every file of the build, the launcher and the comparisons
     const build = named(part("10-self-build.md"), "").filter(name => /^(bootstrap|scripts)\//.test(name));
     const [cases, projects] = part("12-cases.md").split("### Files");
     const launcher = part("13-modules.md").split("\n").filter(line => line.startsWith("| `launcher/")).flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => name[1]));
-    assert.deepEqual(launcher.toSorted(), readdirSync(join(root, "launcher")).map(file => "launcher/" + file).toSorted());
-    const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/")), ...named(projects.split("###")[0], "test/comparisons/")];
-    const files = ["bootstrap", "scripts", "test/cases", "test/comparisons"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
+    const filesInLauncher = readdirSync(join(root, "launcher"), { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+    assert.deepEqual(launcher.toSorted(), filesInLauncher.toSorted());
+    const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/") || name.startsWith("test/cost/")), ...named(projects.split("###")[0], "test/comparisons/")];
+    const files = ["bootstrap", "scripts", "test/cases", "test/comparisons", "test/cost"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
         .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^bootstrap\/.*\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));
     assert.deepEqual(list.toSorted(), files.toSorted());
 });

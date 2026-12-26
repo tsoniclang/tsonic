@@ -25,7 +25,10 @@ export class CallRule implements ImplicitlyCopyable {
     // Why no function can be given, or null.
     readonly refusal: string | null;
 
-    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null) {
+    readonly kernel: boolean;
+
+    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null, kernel: boolean) {
+        this.kernel = kernel;
         this.stated = stated;
         this.later = later;
         this.overlapping = overlapping;
@@ -73,6 +76,39 @@ export class ParameterRule {
     }
 }
 
+// Present only when a class can occur on the device.
+export class DeviceClass implements ImplicitlyCopyable {
+    readonly encoded: boolean;
+    readonly feature: string | null;
+
+    constructor(encoded: boolean, feature: string | null) {
+        this.encoded = encoded;
+        this.feature = feature;
+    }
+}
+
+export class DeviceOperation implements ImplicitlyCopyable {
+    readonly role: string | null;
+    readonly feature: string | null;
+    readonly place: boolean;
+
+    constructor(role: string | null, feature: string | null, place: boolean) {
+        this.role = role;
+        this.feature = feature;
+        this.place = place;
+    }
+}
+
+export class OperationSupport implements ImplicitlyCopyable {
+    readonly condition: string | null;
+    readonly unsupported: string | null;
+
+    constructor(condition: string | null, unsupported: string | null) {
+        this.condition = condition;
+        this.unsupported = unsupported;
+    }
+}
+
 export class OperationRule implements ImplicitlyCopyable {
     readonly mayFail: boolean;
     // Whether it can return. Null if its result is a type parameter and nobody has said it.
@@ -84,17 +120,22 @@ export class OperationRule implements ImplicitlyCopyable {
     // Why no program can use the operation yet, or null.
     readonly unsupported: string | null;
 
-    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, condition: string | null, unsupported: string | null) {
+    readonly device: DeviceOperation | null;
+
+    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, support: OperationSupport, device: DeviceOperation | null) {
+        this.device = device;
         this.mayFail = mayFail;
         this.ends = ends;
         this.independent = independent;
-        this.condition = condition;
-        this.unsupported = unsupported;
+        this.condition = support.condition;
+        this.unsupported = support.unsupported;
     }
 
-    refused(reason: string): OperationRule {
-        return new OperationRule(this.mayFail, this.ends, this.independent, this.condition, reason);
+    applied(ends: boolean | null, reason: string | null): OperationRule {
+        return new OperationRule(this.mayFail, ends, this.independent, new OperationSupport(this.condition, reason), this.device);
     }
+
+    refused(reason: string): OperationRule { return this.applied(this.ends, reason); }
 }
 
 // The calls of the functions that come to one place of the result.
@@ -126,7 +167,7 @@ export class InputRules {
             const row: PlaceRule = rowAt(this.places, index);
             if (row.number === number) return row.calls;
         }
-        return new CallRule(false, false, false, "nothing says how a function that its result gets is called");
+        return new CallRule(false, false, false, "nothing says how a function that its result gets is called", false);
     }
 
     copied(): InputRules {

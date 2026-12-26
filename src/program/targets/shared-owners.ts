@@ -4,6 +4,7 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey, ExternalKey } from "../../core/storage/key.js";
+import type { Requirement } from "../../core/storage/layout.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -65,18 +66,18 @@ export class SharedOwners {
         }
     }
 
-    // Behind an interface there can be each class that the program puts there.
+    // Outside code can own either side of every slot. Only the concrete classes depend on deliveries.
     private interfaces(this: mut<SharedOwners>, program: Program): void {
         for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
             const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
-            const seen = delivery.seen.position;
-            this.inside.connect(seen, delivery.concrete.position);
-            for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
-                const signature = program.rows.instances.at(program.rows.pool.at(delivery.functions, slot)).signature;
-                this.inside.connect(seen, signature.result.position);
-                for (let input: uint32 = 0; input < signature.inputs.count; input += 1) {
-                    this.inside.connect(seen, program.rows.inputs.at(program.rows.pool.at(signature.inputs, input)).type.position);
-                }
+            this.inside.connect(delivery.seen.position, delivery.concrete.position);
+        }
+        for (let position: uint32 = 0; position < program.rows.requirements.count(); position += 1) {
+            const signature = program.rows.requirements.at(new Id<Requirement>(position)).signature;
+            const seen = program.rows.inputs.at(program.rows.pool.at(signature.inputs, 0)).type.position;
+            this.inside.connect(seen, signature.result.position);
+            for (let input: uint32 = 1; input < signature.inputs.count; input += 1) {
+                this.inside.connect(seen, program.rows.inputs.at(program.rows.pool.at(signature.inputs, input)).type.position);
             }
         }
     }
@@ -84,7 +85,8 @@ export class SharedOwners {
     // Behind a function type there is what each arrow of the type has captured, also by loan.
     private closures(this: mut<SharedOwners>, program: Program, bodies: BodyList, body: uint32): void {
         const rows: borrow<BodyRows> = bodies.code(program, body).body.rows;
-        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+        const allOperations = rows.operations.count();
+        for (let position: uint32 = 0; position < allOperations; position += 1) {
             const build = rows.operations.at(new Id<OperationRow>(position)).operation;
             if (!is<ClosureBuild>(build)) continue;
             const type = rows.slots.at(build.result).type.position;

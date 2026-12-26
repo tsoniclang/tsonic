@@ -12,7 +12,7 @@
             "export function run():int32{return code<(x:int32)=>int32>({text:head+\"more(x) /*end*/\",types:[]})(4);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5 }]
+          "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
         },
         {
           "name": "closed-parameter-with-a-name",
@@ -22,7 +22,7 @@
             "export function run():int32{return code<(x:int32)=>int32>({text:\"<A>(x:A)=>x\",types:[ref(ast<int32[]>())]})(5);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5 }]
+          "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
         },
         {
           "name": "equal-references-with-different-names",
@@ -32,7 +32,7 @@
             "export function run():int32{return code<(x:int32)=>int32>({text:\"<A,B>(x:A):B=>x+1\",types:[ref(ast<int32[]>()),ref(ast<int32[]>())]})(5);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 6 }]
+          "calls": [{ "call": "run", "gives": 6, "evaluation": "CODE03" }]
         },
         {
           "name": "local-hides-the-name-after-the-header",
@@ -42,7 +42,7 @@
             "export function run():int32{return code<(x:int32)=>int32>({text:\"<A>(x:A)=>{const A=3;return A+x;}\",types:[ref(ast<int32[]>())]})(5);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8 }]
+          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
         },
         {
           "name": "same-closed-types-in-opposite-orders",
@@ -52,7 +52,7 @@
             "export function run():int32{const a=code<(x:int32)=>string>({text:\"<A,B>(x:A):B=>x===5?\\\"yes\\\":\\\"no\\\"\",types:[ref(ast<int32[]>()),ref(ast<string[]>())]})(5);return code<(x:string)=>int32>({text:\"<A,B>(x:A):B=>x===\\\"yes\\\"?11:12\",types:[ref(ast<string[]>()),ref(ast<int32[]>())]})(a);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 11 }]
+          "calls": [{ "call": "run", "gives": 11, "evaluation": "CODE03" }]
         },
         {
           "name": "static-value-in-a-constructor",
@@ -63,7 +63,7 @@
             "export function run():uint32{return code<()=>uint32>({text:\"<A>()=>new A().size()\",types:[ref(ast<Vec<3>[]>())]})();}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3 }]
+          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
         },
         {
           "name": "closed-type-in-a-test",
@@ -74,7 +74,7 @@
             "export function run():int32{const f=code<(x:Cat|Dog)=>int32>({text:\"<A>(x)=>is<A>(x)?7:2\",types:[ref(ast<Cat[]>())]});return f(new Cat())*10+f(new Dog());}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 72 }]
+          "calls": [{ "call": "run", "gives": 72, "evaluation": "CODE03" }]
         },
         {
           "name": "record-of-two-copies-of-a-reference",
@@ -85,7 +85,7 @@
             "export function run():int32{return code<(x:int32)=>int32>(pair(ref(ast<int32[]>())))(8);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8 }]
+          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
         },
         {
           "name": "a-record-as-the-closed-argument",
@@ -96,7 +96,7 @@
             "export function run():int32{const x={n:8};return code<(x:R)=>int32>({text:\"<A>(x:A)=>x.n\",types:[ref(ast<{n:int32}[]>())]})(x);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8 }]
+          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
         },
         {
           "name": "a-text-local-can-hide-a-home-function",
@@ -106,7 +106,7 @@
             "export function run():int32{return code<(x:int32)=>int32>({text:\"x=>{const first=7;return first+x;}\",types:[]})(5);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 12 }]
+          "calls": [{ "call": "run", "gives": 12, "evaluation": "CODE03" }]
         }
       ]
     },
@@ -121,7 +121,7 @@
             "export function run():int32{return step(5);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 10 }]
+          "calls": [{ "call": "run", "gives": 10, "evaluation": "CODE03" }]
         },
         {
           "name": "two-sites-call-the-same-module-function",
@@ -131,7 +131,7 @@
             "export function run():int32{const f=code<(x:int32)=>int32>({text:\"x=>echo(x)\",types:[]});const g=code<(x:int32)=>int32>({text:\"x=>echo(x)\",types:[]});return f(1)+g(2);}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 9 }]
+          "calls": [{ "call": "run", "gives": 9, "evaluation": "CODE03" }]
         },
         {
           "name": "unselected-made-body-does-not-run",
@@ -140,7 +140,7 @@
             "export function run():int32{const ok=code<()=>int32>({text:\"()=>7\",types:[]});const unused=code<()=>int32>({text:\"()=>{throw new Error('never');}\",types:[]});return ok();}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 7 }]
+          "calls": [{ "call": "run", "gives": 7, "evaluation": "CODE03" }]
         },
         {
           "name": "calls-to-one-key-within-budget",
@@ -150,7 +150,7 @@
             "export function run():int32{return once<int32>()+once<int32>();}"
           ],
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 14 }]
+          "calls": [{ "call": "run", "gives": 14, "evaluation": "CODE03" }]
         }
       ]
     }

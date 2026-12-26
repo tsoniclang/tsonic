@@ -3,7 +3,7 @@ import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01,
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { type DeclarationId, pointed, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { ClassValue, Family } from "../../names/declarations/symbol.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
@@ -158,7 +158,9 @@ export class SelectField implements ImplicitlyCopyable {
     select(context: mut<Context>, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(base);
         if (is<Faulty>(value.meaning)) return null;
-        const written = spelling(context.bindings.syntax(), this.name);
+        const label = spelling(context.bindings.syntax(), this.name);
+        const path = this.name.same(this.node) ? pointed(label) : null;
+        const written = path === null ? label : path.name;
         const half = partOfEntry(rows, value.meaning, written);
         if (half !== null) {
             const type = rows.locals.at(half).type;
@@ -198,7 +200,7 @@ export class SelectField implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.name), syntax.span(site), "Callable"));
             return null;
         }
-        const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
+        const type = context.headers.resolveComponent(context.bindings, value.type, field, syntax.span(site), reports);
         if (type === null) return null;
         const access = around(context, rows, value).project(site, new PassingMode(header.access), header.frozen);
         const slot = bindings.fieldPosition(header.owner, field);

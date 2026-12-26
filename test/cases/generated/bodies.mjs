@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { closing } from "./releases.mjs";
 import { least, programs } from "../../escapes/unions/bodies.mjs";
 import { judge } from "../../escapes/unions/judge.mjs";
 import { compareCalls } from "../comparison/compare.mjs";
@@ -10,7 +11,7 @@ function calls({ source, ways }) {
 
 // Reduction keeps a difference in the result, not a check that refuses the smaller program.
 async function differs(compiler, sample, options) {
-    const checked = prepare(compiler, sample.source);
+    const checked = prepare(compiler, sample.source, false, true);
     if (!checked.program) return false;
     const name = "smaller";
     const { answers } = await runSet(compiler, [{ name, checked, calls: calls(sample), inspect: () => {} }], options);
@@ -21,9 +22,9 @@ export async function bodies(compiler, { count, seed }, options) {
     const wrong = [];
     function* cases() {
         let position = 0;
-        for (const sample of programs(count, seed)) {
+        for (const sample of programs(count, seed, undefined, closing("start"))) {
             const name = `body ${seed} / ${position++} / ${sample.name}`;
-            const checked = prepare(compiler, sample.source);
+            const checked = prepare(compiler, sample.source, false, true);
             if (!checked.program) {
                 assert.ok(checked.outcome.refused?.length, name);
                 yield { name, checked, refused: true };

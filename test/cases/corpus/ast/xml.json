@@ -30,14 +30,14 @@
           "roots": [["app", "a.ts"]],
           "accepted": ["nested", "repeat", "empty", "characters", "brackets"],
           "calls": [
-            { "call": "nested", "gives": "<root><active>true</active><entry><id>2</id><text>a &amp; b</text></entry><tags>A</tags><tags>B</tags></root>" },
+            { "call": "nested", "gives": "<root><active>true</active><entry><id>2</id><text>a &amp; b</text></entry><tags>A</tags><tags>B</tags></root>", "evaluation": "CODE03" },
             {
               "call": "repeat",
-              "gives": "<root><entries><id>1</id><text>one</text></entries><entries><id>2</id><text>two</text></entries><n>9007199254740993</n></root>"
+              "gives": "<root><entries><id>1</id><text>one</text></entries><entries><id>2</id><text>two</text></entries><n>9007199254740993</n></root>", "evaluation": "CODE03"
             },
-            { "call": "empty", "gives": "<root></root>" },
-            { "call": "characters", "gives": "<root><body>“é”😀&lt;&amp;&gt;&quot;&apos;&#13;\n</body></root>" },
-            { "call": "brackets", "gives": "<root><body>]]&gt;&amp;amp;</body></root>" }
+            { "call": "empty", "gives": "<root></root>", "evaluation": "CODE03" },
+            { "call": "characters", "gives": "<root><body>“é”😀&lt;&amp;&gt;&quot;&apos;&#13;\n</body></root>", "evaluation": "CODE03" },
+            { "call": "brackets", "gives": "<root><body>]]&gt;&amp;amp;</body></root>", "evaluation": "CODE03" }
           ]
         }
       ]
@@ -64,7 +64,7 @@
           ],
           "roots": [["app", "a.ts"]],
           "accepted": ["forbidden"],
-          "calls": [{ "call": "forbidden", "gives": "invalid XML character" }]
+          "calls": [{ "call": "forbidden", "gives": "invalid XML character", "evaluation": "CODE03" }]
         }
       ]
     },

@@ -6,11 +6,11 @@ import { prepare, runSet } from "./run.mjs";
 import ts from "typescript";
 
 const failing = `
-class HeldTasks { items: Task<void>[]; constructor(items: owned<Task<void>[]>) { this.items = move(items); } }
-async function nothingAtAll(): Task<void> { }
-async function failingTask(): Task<void> { try { await nothingAtAll(); } finally { throw new Error("released"); } }
+import { started as beginItems } from "./boundary";
+class HeldItems { items: Sequence<int32>[]; constructor(items: owned<Sequence<int32>[]>) { this.items = move(items); } }
+function* failingItems(): Sequence<int32> { try { yield 1; } finally { throw new Error("released"); } }
 `;
-const integers = new Set(["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "nint", "nuint", "float32", "float64"]);
+const integers = new Set(["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "nint", "nuint", "float16", "bfloat16", "float32", "float64"]);
 const scalars = new Set([...integers, "boolean", "string"]);
 const capabilities = new Set(["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"]);
 const wrappers = new Set(["owned", "mut", "borrow"]);
@@ -39,8 +39,8 @@ function value(node, aliases, seed, depth = 0) {
     const name = nameOf(node);
     if (name === null) return null;
     if (integers.has(name)) return String(seed + 1);
-    if (name === "Task") return "failingTask()";
-    if (name === "Shared") return "new Shared<HeldTasks>(new HeldTasks([failingTask()]))";
+    if (name === "Sequence") return "beginItems(failingItems())";
+    if (name === "Shared") return "new Shared<HeldItems>(new HeldItems([beginItems(failingItems())]))";
     const alias = aliases.get(name);
     if (alias === undefined || node.typeArguments) return null;
     return ts.isClassDeclaration(alias) ? created(alias, inner) : inner(alias);
@@ -93,7 +93,7 @@ function fitting(bound, names, aliases) {
     const fields = parts.map(part => fieldsOf(part, aliases));
     if (!fields.includes(null)) {
         const all = fields.flat().join(", "), copied = /\bImplicitlyCopyable\b/.test(bound.getText());
-        return [`{ ${all} }`, `{ ${all}, other: int32 }`, ...copied ? [] : [`{ ${all}, tasks: Shared<HeldTasks> }`]];
+        return [`{ ${all} }`, `{ ${all}, other: int32 }`, ...copied ? [] : [`{ ${all}, tasks: Shared<HeldItems> }`]];
     }
     const wanted = parts.map(part => part.getText().replace(/\s/g, ""));
     return [...aliases.values()].filter(row => ts.isClassDeclaration(row) && !row.typeParameters).filter(row => {
@@ -133,14 +133,16 @@ function asked(body, names) {
     return [...shapes].slice(0, 3);
 }
 
+const domain = parameter => /^comptime<(\w+)>$/.exec(parameter.constraint?.getText())?.[1];
+
 // Lists of types for the type parameters, or none if nothing is known that has what a bound asks for.
 function choices(declaration, aliases) {
     const names = declaration.typeParameters.map(row => row.name.text), nodes = declaration.typeParameters.map(row => row.constraint);
-    const bounds = nodes.map(node => node?.getText() ?? ""), fixed = bounds.map(bound => /^comptime<(\w+)>$/.exec(bound)?.[1]);
+    const bounds = nodes.map(node => node?.getText() ?? ""), fixed = declaration.typeParameters.map(domain);
     const free = bounds.map(bound => bound === "" || bound.split("&").every(row => row.trim() === "" || capabilities.has(row.trim())));
     const own = nodes.map((node, i) => free[i] || fixed[i] ? null : fitting(node, names, aliases));
     if (own.some(row => row?.length === 0) || fixed.some(kind => kind && (!scalars.has(kind) || kind === "string"))) return [];
-    const throwing = bound => bound === "" ? "Task<void>" : /Implicitly|Send|Share/.test(bound) ? null : "Shared<HeldTasks>";
+    const throwing = bound => bound === "" ? "Sequence<int32>" : /Implicitly|Send|Share/.test(bound) ? null : "Shared<HeldItems>";
     const shapes = asked(declaration.body, names), plain = ["int32", ...shapes, ...shapes.map(shape => `${shape} | { other: int32 }`)];
     const constant = (kind, seed) => kind === "boolean" ? String(seed % 2 === 0) : String(seed + 1);
     const row = (type, seed) => bounds.map((_, i) => fixed[i] ? constant(fixed[i], seed) : own[i] ? own[i][seed % own[i].length] : type);
@@ -192,14 +194,23 @@ export function* pairs(text) {
     for (const row of source.statements) {
         if (!ts.isFunctionDeclaration(row) || !row.typeParameters || !row.body || !row.name) continue;
         for (const list of choices(row, aliases)) {
-            const types = new Map(row.typeParameters.map((parameter, i) => [parameter.name.text, /[|&]/.test(list[i]) ? `(${list[i]})` : list[i]]));
+            const constants = [];
+            const argumentsOf = row.typeParameters.map((parameter, i) => {
+                const kind = domain(parameter);
+                if (!kind) return list[i];
+                const local = "chosen" + i;
+                constants.push(`const ${local}: ${kind} = ${list[i]};`);
+                return local;
+            });
+            const types = new Map(row.typeParameters.map((parameter, i) => [parameter.name.text, /[|&]/.test(list[i]) ? `(${list[i]})` : argumentsOf[i]]));
             const name = row.name.text, copy = `${name}Written`;
-            const [first, second] = [caller(row, types, aliases, `${name}<${list.join(", ")}>`), caller(row, types, aliases, copy)];
+            const [first, second] = [caller(row, types, aliases, `${name}<${argumentsOf.join(", ")}>`), caller(row, types, aliases, copy)];
             if (first === null) continue;
             const kind = `${row.modifiers?.some(next => next.kind === ts.SyntaxKind.AsyncKeyword) ? "async " : ""}function${row.asteriskToken ? "*" : ""}`;
             const inputs = row.parameters.map(parameter => written(parameter, types)).join(", ");
             const body = `${kind} ${copy}(${inputs}): ${written(row.type, types)} ${written(row.body, types)}`;
-            yield { name: `${name}<${list.join(", ")}>`, generic: `${text}\n${failing}\n${first}`, written: `${text}\n${failing}\n${body}\n${second}` };
+            const source = [text, failing, ...constants].join("\n");
+            yield { name: `${name}<${list.join(", ")}>`, generic: `${source}\n${first}`, written: `${source}\n${body}\n${second}` };
         }
     }
 }
@@ -223,7 +234,7 @@ function* comparisons(compiler, samples, families, counts) {
         for (const pair of pairs(text)) {
             if (seen.has(pair.generic)) continue;
             seen.add(pair.generic);
-            const select = source => prepare(compiler, source, content.turn, content.boundary);
+            const select = source => prepare(compiler, source, content.turn, true);
             const written = select(pair.written);
             if (!written.program) {
                 assert.ok(written.outcome.refused?.length, name + " " + JSON.stringify(written.outcome));

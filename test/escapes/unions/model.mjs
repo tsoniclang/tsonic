@@ -57,6 +57,7 @@ export class Machine {
         for (const row of this.file.statements) {
             if (ts.isFunctionDeclaration(row)) this.root.lend(row.name.text, new Slot(new Closure(row, this.root, []), false));
             else if (ts.isClassDeclaration(row)) this.classes.set(row.name.text, row);
+            else if (ts.isImportDeclaration(row) && row.getText() === 'import { started } from "./boundary";') this.started = true;
             else if (!ts.isTypeAliasDeclaration(row)) this.unknown(row);
         }
     }
@@ -510,6 +511,13 @@ export class Machine {
         const callee = node.expression;
         if (ts.isIdentifier(callee) && scope.find(callee.text) === null) {
             const [input] = node.arguments;
+            if (this.started && callee.text === "started") {
+                const items = yield* this.expression(input, scope, held);
+                const first = yield* this.advance(items.value);
+                if (first === null) throw new Error("The sequence did not yield.");
+                yield* this.empty(first);
+                return items;
+            }
             if (callee.text === "comptime") return yield* this.expression(input, scope, held);
             if (callee.text === "copy") {
                 const { value } = yield* this.expression(input, scope, held);

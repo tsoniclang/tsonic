@@ -6,7 +6,12 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 
 ## Choose a Node module
 
-[Install](../modules/packages.md) `@tsonic/node-js@0.1.0` for the `node:` modules. The package follows Node's behavior. It gives the operations Tsonic types.
+[Install the Node package for your target](../modules/packages.md#match-the-import-to-the-package).
+Keep the same `node:` import on each target. The links below give the
+public signatures. For [C#](../csharp/libraries.md#install-dependencies),
+reference the provider project.
+For [Rust](../rust/libraries.md#enable-the-features-you-use),
+enable the Cargo features for the modules you call.
 
 | Module | Use |
 | --- | --- |
@@ -48,9 +53,26 @@ spec: ["lld/16-our-libraries.md", "lld/13-modules.md", "lld/15-iteration-and-asy
 | [`node:worker_threads`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeworker_threads) | Run Node workers and exchange messages |
 | [`node:zlib`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodezlib) | Compress and decompress bytes |
 
+The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
+
+Mojo formats the full signed 64-bit range of `js:intl` duration fields.
+It accepts any nonnegative `int64` as the output limit for `node:zlib`.
+An actual result must fit in a list. For `node:crypto`, OpenSSL limits
+depend on the operation. JavaScript uses the host limits for all three.
+
+With `node:readline`, call `pause()` to stop reading on JavaScript. On Mojo, dropping the iterator also pauses the reader.
+
+For `node:util` on Mojo, `%d`, `%i` and `%f` parse trimmed text with `float64.parse`, give NaN on failure and discard the fraction for `%i`.
+
+On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program. Both clocks start at program startup, but marks from one library are invisible to the other.
+
 ## Choose a JavaScript module
 
-Install `@tsonic/globals-js@0.1.0` for the `js:` modules. Most names also come from [js:globals](globals.md). Import the internationalization functions from `js:intl`. The [JSON package](json.md) stands on its own.
+For `js:` imports, install the [globals package for the target](../modules/packages.md#match-the-import-to-the-package).
+Most names also come from [js:globals](globals.md). Import the
+internationalization functions from `js:intl`. On Rust check the
+[Cargo features](../rust/libraries.md#enable-the-features-you-use).
+The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |
@@ -76,7 +98,7 @@ Install `@tsonic/globals-js@0.1.0` for the `js:` modules. Most names also come f
 
 ## Call a function to read a property
 
-Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. Where a missing variable in Node gives `undefined`, the Tsonic library returns `null`.
+Some Node and browser properties become function calls. `stdout()` gives a stream, `env("SHOP")` reads an environment variable and `url.href()` gives the complete address. A missing variable gives `null`.
 
 ```ts {file="link.ts" prints="https://example.org/shop\n"}
 import { env, environment, stdout } from "node:process";
@@ -92,7 +114,7 @@ export function main(): void {
 
 ## Set options on a class
 
-Create the options object, then change the fields you need. The following program removes only its own new folder. A call that gives a promise in Node gives a [task](../concurrency/async.md) here.
+Create the options object, then change the fields you need. The following program removes only its own new folder. The asynchronous operation returns a [task](../concurrency/async.md).
 
 ```ts {file="folder.ts" prints="Removed\n"}
 import { RmOptions } from "node:fs";
@@ -164,15 +186,31 @@ export function lastByte(): uint8 {
 
 ## Run a second program
 
-`execFile` takes the executable and a list of arguments. Here a child Node process adds two amounts and writes the result. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
+`execFile` takes the executable and a list of arguments. Here a child process runs the program `/usr/bin/printf` and writes the amount followed by a line feed. The parent reads its output after it ends. A nonzero exit status is a result the parent needs to check.
 
 ```ts {file="child.ts" prints="250\n"}
 import { execFile } from "node:child_process";
-import { execPath, stdout } from "node:process";
+import { stdout } from "node:process";
 
 export async function main(): Task<void> {
-    const child = await execFile(execPath(), ["-p", "150 + 100"]);
-    if ((child.exitCode ?? -1) !== 0) throw new Error(child.stderr);
+    const child = await execFile("/usr/bin/printf", ["%s\n", "250"]);
+    if ((child.exitCode ?? -1) !== 0) {
+        throw new Error(child.stderr);
+    }
     stdout().write(child.stdout);
 }
 ```
+
+## Apple silicon
+
+For [Mojo on macOS](../mojo/build.md), the same `node:` imports use the following host services. JavaScript uses the installed Node runtime.
+
+For C# and Rust, use the [C# provider setup](../csharp/libraries.md)
+or the [Rust provider setup](../rust/libraries.md). Install native
+dependencies for the same architecture as the application.
+
+| Module | What changes on the Mac |
+| --- | --- |
+| `node:os` | Platform and architecture are `darwin` and `arm64`. Use the signal and error constants by name. CPU speed is zero when unavailable. |
+| `node:process` | There are no Linux cgroup limits. Constrained memory returns zero and available memory comes from the host. A mask query temporarily changes the process mask, so avoid it during concurrent file creation. |
+| `node:fs` | Folder watches use FSEvents and can combine changes. File watches use kqueue. After a watcher overflow, rescan and start a new watch. |

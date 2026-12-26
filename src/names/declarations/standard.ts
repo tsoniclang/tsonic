@@ -21,6 +21,8 @@ export const domainUInt8 = new NumericDomain("uint8", "UInt8");
 export const domainUInt16 = new NumericDomain("uint16", "UInt16");
 export const domainUInt32 = new NumericDomain("uint32", "UInt32");
 export const domainUInt64 = new NumericDomain("uint64", "UInt64");
+export const domainFloat16 = new NumericDomain("float16", "Float16");
+export const domainBFloat16 = new NumericDomain("bfloat16", "BFloat16");
 export const domainFloat32 = new NumericDomain("float32", "Float32");
 export const domainFloat64 = new NumericDomain("float64", "Float64");
 
@@ -63,6 +65,14 @@ export const libraryRegExp = new Library("RegExp", true, 0);
 export const libraryMatch = new Library("Match", false, 0);
 // A value of a library whose type the library does not say.
 export const libraryUnknown = new Library("Unknown", false, 0);
+
+// A storage property independent of copying, sending and sharing.
+export class PlainCapability implements ImplicitlyCopyable {
+    readonly name: string;
+    constructor(name: string) { this.name = name; }
+}
+
+export const plainStorage = new PlainCapability("Plain");
 
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;

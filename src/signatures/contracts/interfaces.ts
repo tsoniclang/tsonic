@@ -91,6 +91,7 @@ export class Conformance {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.bounds.shape(pair.required, slot) !== null
+                    || types.bounds.plainBound(pair.required, slot)
                     || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(definitionName(syntax, definition))))) return false;
@@ -124,6 +125,7 @@ function includesFields(types: Types, whole: TypeId, part: TypeId): boolean {
 
 // Whether the capabilities and the numeric types in the bounds of the first parameter include those of the second one.
 function grants(bounds: TypeBounds, given: Variable, asked: Variable): boolean {
+    if (bounds.plainBound(asked.declaration, asked.position) && !bounds.plainBound(given.declaration, given.position)) return false;
     const added = bounds.transferBound(asked.declaration, asked.position);
     const taken = bounds.numbers(asked.declaration, asked.position);
     const promised = bounds.numbers(given.declaration, given.position);
@@ -276,16 +278,23 @@ export class Witnesses {
     }
 }
 
-// A call through the interface cannot show a condition or a list of values, so a method of a library that has one supplies nothing.
+// A caller can acknowledge a condition stated on the interface. It cannot see a list of permitted input values.
 export function checkSuppliers(bindings: Bindings, evidence: MemberEvidence, rows: Declarations, reports: mut<Reports>): boolean {
     for (let pair: uint32 = 0; pair < evidence.count(); pair += 1) {
         const supplier = evidence.supplier(pair);
         const header = rows.at(supplier);
-        if (!is<CallableHeader>(header) || header.external === null) continue;
-        const rules = rows.rules(header.external);
-        if (!rules.unsafe && !rules.limited()) continue;
+        if (!is<CallableHeader>(header)) continue;
+        const contract = evidence.required(pair);
+        const syntax = bindings.syntax();
+        const acknowledged = syntax.items.obligation(bindings.definition(contract).position) !== null;
+        if (header.external === null) {
+            if (acknowledged || syntax.items.obligation(bindings.definition(supplier).position) === null) continue;
+        } else {
+            const rules = rows.rules(header.external);
+            if ((!rules.unsafe || acknowledged) && !rules.limited()) continue;
+        }
         const site = bindings.syntax().span(bindings.definition(supplier));
-        const required = bindings.syntax().span(bindings.nameNode(evidence.required(pair)));
+        const required = bindings.syntax().span(bindings.nameNode(contract));
         if (!reports.report(Finding.plain(issueEXTERNAL02, site, required))) return false;
     }
     return true;

@@ -4,6 +4,58 @@
       "rule": "a literal gives a record",
       "cases": [
         {
+          "name": "field-named-self-keeps-an-owner-with-cleanup",
+          "boundary": true,
+          "source": [
+            "import { record, notes } from \"./boundary\";",
+            "class Item {",
+            "    a: int64; b: int64; c: int64;",
+            "    constructor() { this.a = 1; this.b = 2; this.c = 3; }",
+            "    @drop end(this: mut<Item>): void { record(int32(this.c)); }",
+            "}",
+            "type Row = { self: Item, self_1: string };",
+            "function take(row: owned<Row>): void { record(int32(row.self.a)); }",
+            "export function run(): int32[] {",
+            "    take({ self: new Item(), self_1: \"other\" });",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 3], "evaluation": "CONST03" }]
+        },
+        {
+          "name": "field-named-self-in-a-record-with-owners",
+          "source": [
+            "type Row = { self: int32[], self_1: int32[] };",
+            "function take(row: owned<Row>): int32 { return row.self[0] * 10 + row.self_1[0]; }",
+            "export function run(n: int32): int32 { return take({ self: [n], self_1: [7] }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [4], "gives": 47 }]
+        },
+        {
+          "name": "nested-records-with-an-empty-object-and-fields-in-written-order",
+          "source": [
+            "class Empty {}",
+            "class Counter {",
+            "    n: int32;",
+            "    constructor() { this.n = 0; }",
+            "    take(this: mut<Counter>): int32 { this.n += 1; return this.n; }",
+            "}",
+            "export function run(): int32 {",
+            "    let c = new Counter();",
+            "    const pair: { a: int32, z: int32 } = { z: c.take(), a: c.take() };",
+            "    const record = { y: { ...pair, m: c.take() }, empty: new Empty(), x: c.take() };",
+            "    return record.y.z * 1000 + record.y.a * 100 + record.y.m * 10 + record.x;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1234 }]
+        },
+        {
           "name": "inferred",
           "source": [
             "export function run(n: int32): int32 { const p = { x: n, done: true }; return p.done ? p.x + 1 : 0; }"

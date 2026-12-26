@@ -120,7 +120,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 79}],
+          "calls": [{"call": "run", "gives": 79, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -282,7 +282,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "with": [true], "gives": 6}, {"call": "run", "with": [false], "gives": 5}],
+          "calls": [{"call": "run", "with": [true], "gives": 6, "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": 5, "evaluation": "CONST03"}],
           "turn": true
         }
       ]
@@ -290,6 +290,23 @@
     {
       "rule": "no suspension while a sequence is closed",
       "cases": [
+        {
+          "name": "wait-in-a-returning-finalizer",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<int32> { try { return 1; } finally { await pause(); } }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1, "evaluation": "CONST03"
+            }
+          ]
+        },
         {
           "name": "no-suspension-while-sequence-closed-1",
           "source": [
@@ -401,27 +418,6 @@
             "export function main(): void {}"
           ],
           "accepted": true
-        },
-        {
-          "name": "closing-the-generator-finishes-synchronously",
-          "source": [
-            "import { later } from \"./turn\";",
-            "class Cell { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
-            "async function* rows(cell: owned<Shared<Cell>>): AsyncSequence<int32> {",
-            "    try { await later(); yield 3; yield 4; }",
-            "    finally { cell.value.n.store(5); }",
-            "}",
-            "export async function run(): Task<int32> {",
-            "    const cell = new Shared<Cell>(new Cell());",
-            "    let total: int32 = 0;",
-            "    for await (const value of rows(copy(cell))) { total = value * 10; break; }",
-            "    return total + cell.value.n.load();",
-            "}"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 35}],
-          "turn": true
         }
       ]
     }

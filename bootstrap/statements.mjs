@@ -4,9 +4,12 @@
 const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
 const condition = value => typeof value === "string" ? [value, null] : ["text", value.text];
 
-const wholeFacts = ["fails", "ends", "reenters", "category", "identity", "release", "sendable", "shareable"];
+const wholeFacts = ["fails", "ends", "reenters", "device", "encoded", "deviceRole", "devicePlace", "deviceFeature", "category", "identity", "release", "sendable", "shareable"];
 
 function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
+    for (const site of whole.markerSite ?? []) yield ["stateFact", id, "whole", 0, "markerSite", site];
+    for (const field of whole.markerNamed ?? []) yield ["stateFact", id, "whole", 0, "markerNamed", field];
+    if (whole.markerRepeatable !== undefined) yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
     for (const [i, { takes }] of types.entries()) if (takes !== undefined) yield ["stateFact", id, "type", i, "takes", takes];
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
@@ -37,7 +40,7 @@ export function state(api, project, rows) {
 export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
 
 // The functions of a file that have no body: `named` has the id, the name and the facts of each.
-export function nameAll(api, project, instance, module, text, named) {
+export function nameAll(api, project, { instance, module }, text, named) {
     api.nameItems(project, instance, module, text);
     for (const { id, name } of named) api.nameItem(project, name, id);
     for (const { id, facts } of named) stateFacts(api, project, id, facts);

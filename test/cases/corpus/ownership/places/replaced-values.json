@@ -195,14 +195,14 @@
           "source": "class Part { name: int32; log: Shared<Atomic<int32>>; constructor(name: int32, log: Shared<Atomic<int32>>) { this.name = name; this.log = copy(log); } @drop end(this: mut<Part>): void { this.log.value.store(this.log.value.load() * 10 + this.name); } } export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); { let x = new Part(1, log); { const old = replace(x, new Part(2, log)); log.value.store(9); } log.value.store(log.value.load() * 10 + 8); } return log.value.load(); }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 9182 }]
+          "calls": [{ "call": "run", "gives": 9182, "evaluation": "CONST03" }]
         },
         {
           "name": "the-old-value-ends-at-once-if-nobody-takes-it",
           "source": "class Part { name: int32; log: Shared<Atomic<int32>>; constructor(name: int32, log: Shared<Atomic<int32>>) { this.name = name; this.log = copy(log); } @drop end(this: mut<Part>): void { this.log.value.store(this.log.value.load() * 10 + this.name); } } export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); { let x = new Part(1, log); replace(x, new Part(2, log)); log.value.store(log.value.load() * 10 + 8); } return log.value.load(); }",
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 182 }]
+          "calls": [{ "call": "run", "gives": 182, "evaluation": "CONST03" }]
         }
       ]
     }
