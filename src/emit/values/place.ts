@@ -11,7 +11,7 @@ import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
-import { Forms } from "../types/typing.js";
+import { Forms, valueRow } from "../types/typing.js";
 import { ArmSource, common, selectArm } from "./arm.js";
 import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
 import { Lent, Global, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
@@ -86,7 +86,10 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const index = step.index;
             const at = is<Id<Constant>>(index) ? constant(tree, new Forms(program, frame.layout), index) : tree.expressions.add(new Variable(frame.name(index)));
             if (at === null) return null;
-            value = tree.expressions.add(new Element(value, at, access.write));
+            const list = program.types.kind(type).same(kindList);
+            const item = list ? null : valueRow(tree, new Forms(program, frame.layout), program.types.argument(type, 0));
+            if (!list && item === null) return null;
+            value = tree.expressions.add(new Element(value, at, access.write, item));
         } else return null;
         if (!is<FieldStep>(step)) content = ownedPassing;
         type = stepType(step);

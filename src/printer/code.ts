@@ -85,8 +85,15 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         out.text(")");
     } else if (is<Element>(row)) {
         out.text("(*(");
+        const item = row.rawItem;
+        if (item !== null) out.text(row.mutable ? "&raw mut " : "&raw const ");
         expression(out, tree, row.list);
-        out.text(row.mutable ? ").as_mut_ptr().add(" : ").as_ptr().add(");
+        if (item === null) out.text(row.mutable ? ").as_mut_ptr().add(" : ").as_ptr().add(");
+        else {
+            out.text(").cast::<");
+            printType(out, tree, tree.types.at(item));
+            out.text(">().add(");
+        }
         expression(out, tree, row.index);
         out.text(" as usize))");
     } else {

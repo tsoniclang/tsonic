@@ -103,7 +103,10 @@ export class Element implements ImplicitlyCopyable {
     readonly index: Id<Expression>;
     readonly mutable: boolean;
 
-    constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean) {
+    readonly rawItem: Id<Type> | null;
+
+    constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean, rawItem: Id<Type> | null) {
+        this.rawItem = rawItem;
         this.list = list;
         this.index = index;
         this.mutable = mutable;

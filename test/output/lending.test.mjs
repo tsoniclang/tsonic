@@ -87,3 +87,18 @@ export function run(xs: owned<int32[]>): uint32 {
     assert.match(rust, /: &\s*Vec<i32>/);
     assert.match(rust, /: &mut Vec<i32>/);
 });
+
+test("fixed array and slice projections never borrow the whole owner", () => {
+    for (const type of ["int32[4]", "Slice<int32>", "int32[2][4]"]) {
+        const item = type === "int32[2][4]" ? "a[0][1]" : "a[1]";
+        const { project, diagnostic } = emit(
+            `export function change(a: mut<${type}>): int32 { ${item} = 4; return ${item}; }`);
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
+        for (const access of ["const", "mut"]) {
+            assert.ok(text.includes("&raw " + access), text);
+        }
+        assert.match(text, /\.cast::<i32>\(\)\.add\(/);
+    }
+});

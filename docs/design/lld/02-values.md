@@ -151,7 +151,10 @@ The extent is closed before emission. Every `T[0]` uses `tsonic_runtime::Empty<T
 For positive N, `T[N]` is `[T; N]` in place. A very large array in a local variable can exhaust the stack. The form does not change for that, because the language promises the place, and the handbook says that a list is the form for large data.
 
 - `ArrayBuild` is `[a, b, c]`. `ArrayFill` is `[0; N]` for numbers and truth values, `[const { None }; N]` for `Option`, and the same with an inner array for arrays of arrays.
-- An index of the type `Index<N>` needs no check. A number that is known is written as `a[2]`, and Rust checks it while it builds. Every other element is reached through its address: `*at(&raw const a, i)`.
+- An index of the type `Index<N>` needs no check. For both constant and dynamic indices, project a fixed array or slice
+  through `*(&raw const a).cast::<T>().add(i)` for a read or the same
+  operation with `&raw mut` for a write. This preserves other element
+  loans even for nested projections. Only Vec uses its pointer methods.
 - `Index.from<N>(i)` is `if i < N { Some(i) } else { None }`.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
 

@@ -59,7 +59,7 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
 
 // Row ids belong to this module. Only the value representation is
 // independent of the input position and the passing mode.
-function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | null {
+export function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | null {
     const known = tree.typeIndex.lookup(id.position, 0);
     if (known !== null) return new Id<Type>(known);
     const type = buildValue(tree, forms, id);

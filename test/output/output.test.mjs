@@ -575,7 +575,8 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
             assert.equal(diagnostic, null);
             const text = project.files.map(file => file.text).join("\n");
             assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
-            assert.equal(text.match(/\.as_mut_ptr\(\)\.add\(/g)?.length, 1);
+            if (type === "int32[]") assert.match(text, /\.as_mut_ptr\(\)\.add\(/);
+            else assert.match(text, /&raw mut .*\.cast::<i32>\(\)\.add\(/);
         }
     }
 });
