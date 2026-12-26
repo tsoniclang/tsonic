@@ -131,7 +131,7 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
     return fits || reports.report(Finding.plain(issueEXTERNAL02, site, null));
 }
 
-// Numbers, truth values, texts, handles, and values made of these.
+// Scalar values, handles, external values and their unions. Crossing checks functions separately.
 export function plain(bindings: Bindings, types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     if (kind.same(kindUnion)) {

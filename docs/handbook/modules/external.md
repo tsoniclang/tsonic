@@ -230,6 +230,8 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 
 ## Describe what crosses the boundary
 
+A library that requires `takes: plain` accepts numbers, truth values, texts, handles, functions and unions of these. It cannot take a record yet. For example, a .NET `List<int32>` can store a number, but `List<{ x: int32 }>` cannot yet store the record. Each side needs its own copy of the record, including its nested fields.
+
 | Field of an input | Meaning |
 | --- | --- |
 | `escapes` | For a [borrow](../ownership/ownership.md), `"no"` or `"result"`. The latter also needs a matching origin in the result type. |

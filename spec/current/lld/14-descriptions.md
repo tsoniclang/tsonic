@@ -358,6 +358,8 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | fixed values of an input | `values` | every value |
 | other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
 
+**Records at a copying boundary.** The field-by-field copy in section 5 is required in both directions. The core program does not yet provide this operation for records. A record is therefore unsupported at a boundary that requires this copy, including as an argument of a library type with `takes: plain`. This limitation also applies when all its fields are numbers.
+
 **Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. At first these are: a function that can be called on another thread, also because `calls` is missing, which the reason then says, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
 
 **Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.

@@ -49,7 +49,7 @@
             ]}
           ],
           "refused": [
-            {"code": "LINK10", "at": "new Deque<Camera>()", "start": 142, "end": 161, "spelling": "D.new", "reason": "a library can only be given numbers, truth values, texts, handles, functions, and values made of these"}
+            {"code": "LINK10", "at": "new Deque<Camera>()", "start": 142, "end": 161, "spelling": "D.new", "reason": "a library can only be given numbers, truth values, texts, handles and functions, also joined in a union. Records are not supported there yet"}
           ]
         },
         {
@@ -177,7 +177,7 @@
             ]}
           ],
           "refused": [
-            {"code": "LINK10", "at": "new List<List<Camera>>()", "start": 142, "end": 166, "spelling": "L.new", "reason": "a library can only be given numbers, truth values, texts, handles, functions, and values made of these"}
+            {"code": "LINK10", "at": "new List<List<Camera>>()", "start": 142, "end": 166, "spelling": "L.new", "reason": "a library can only be given numbers, truth values, texts, handles and functions, also joined in a union. Records are not supported there yet"}
           ]
         },
         {
