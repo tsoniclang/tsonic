@@ -61,11 +61,11 @@ this list against the checkout in both directions.
           foreign.ts (not written yet)
           kernel.ts (not written yet)
           plain.ts (not written yet)
-        body.ts (not written yet)
+        body.ts
         control/
           control.ts (not written yet)
           finalizer.ts (not written yet)
-          jump.ts (not written yet)
+          jump.ts
           part.ts (not written yet)
           scope.ts (not written yet)
           suspend.ts (not written yet)
@@ -74,16 +74,16 @@ this list against the checkout in both directions.
           frame.ts (not written yet)
           link.ts (not written yet)
           source.ts (not written yet)
-        module.ts (not written yet)
+        module.ts
         operations/
           build.ts (not written yet)
-          call.ts (not written yet)
+          call.ts
           closure.ts (not written yet)
-          compute.ts (not written yet)
+          compute.ts
           list.ts (not written yet)
           map.ts (not written yet)
           parts.ts (not written yet)
-          transfer.ts (not written yet)
+          transfer.ts
         releases/
           ending.ts (not written yet)
           flags.ts (not written yet)
@@ -99,7 +99,7 @@ this list against the checkout in both directions.
           literal.ts (not written yet)
           mention.ts (not written yet)
           moved.ts (not written yet)
-          operand.ts (not written yet)
+          operand.ts
           plan.ts (not written yet)
           space.ts (not written yet)
           store.ts (not written yet)
@@ -123,7 +123,7 @@ this list against the checkout in both directions.
           union.ts (not written yet)
           unknown.ts (not written yet)
           view.ts (not written yet)
-      index.ts (not written yet)
+      index.ts
       layout/
         box.ts (not written yet)
         class.ts (not written yet)
@@ -134,7 +134,7 @@ this list against the checkout in both directions.
         loan.ts (not written yet)
         raising.ts (not written yet)
         release.ts (not written yet)
-        shape.ts (not written yet)
+        shape.ts
         size.ts (not written yet)
         step.ts (not written yet)
         struct.ts (not written yet)
@@ -142,12 +142,12 @@ this list against the checkout in both directions.
         union.ts (not written yet)
         view.ts (not written yet)
       printer/
-        code.ts (not written yet)
+        code.ts
         line.ts (not written yet)
-        module.ts (not written yet)
+        module.ts
         names.ts (not written yet)
-        numbers.ts (not written yet)
-        statement.ts (not written yet)
+        numbers.ts
+        statement.ts
         strength.ts (not written yet)
         struct.ts (not written yet)
         types.ts (not written yet)
@@ -155,12 +155,12 @@ this list against the checkout in both directions.
         writer.ts (not written yet)
       project/
         checks.ts (not written yet)
-        emission.ts (not written yet)
-        files.ts (not written yet)
+        emission.ts
+        files.ts
         manifest.ts (not written yet)
         references.ts (not written yet)
-        sdk.ts (not written yet)
-        start.ts (not written yet)
+        sdk.ts
+        start.ts
         xml.ts (not written yet)
       runtime/
         Fault.cs (not written yet)
@@ -197,7 +197,7 @@ this list against the checkout in both directions.
           Shared.cs (not written yet)
           Uncaught.cs (not written yet)
         storage/
-          Block.cs (not written yet)
+          Allocation.cs (not written yet)
           Cell.cs (not written yet)
           Object.cs (not written yet)
           Pending.cs (not written yet)
@@ -222,40 +222,40 @@ this list against the checkout in both directions.
         closures.ts (not written yet)
         constructors.ts (not written yet)
         diagnostic.ts (not written yet)
-        exports.ts (not written yet)
+        exports.ts
         kernels.ts (not written yet)
         links.ts (not written yet)
         modules.ts (not written yet)
         names.ts (not written yet)
         native.ts (not written yet)
-        options.ts (not written yet)
+        options.ts
         structs.ts (not written yet)
         taken.ts (not written yet)
       tree/
         binding.ts (not written yet)
         block.ts (not written yet)
-        expression.ts (not written yet)
+        expression.ts
         intrinsic.ts (not written yet)
         item.ts (not written yet)
         literal.ts (not written yet)
         operator.ts (not written yet)
         precedence.ts (not written yet)
-        routine.ts (not written yet)
+        routine.ts
         rows.ts (not written yet)
         run.ts (not written yet)
-        statement.ts (not written yet)
-        tree.ts (not written yet)
-        type.ts (not written yet)
+        statement.ts
+        tree.ts
+        type.ts
     command/
       Tsonic.Native.targets (not written yet)
-      build.ts (not written yet)
-      create.ts (not written yet)
-      describe.ts (not written yet)
+      build.ts
+      create.ts
+      describe.ts
       links.ts (not written yet)
-      main.ts (not written yet)
+      main.ts
       native.ts (not written yet)
-      settings.ts (not written yet)
-      target.ts (not written yet)
+      settings.ts
+      target.ts
     compiler/
       target.d.ts (not written yet)
     libraries/
@@ -322,7 +322,6 @@ this list against the checkout in both directions.
       command-package.mjs (not written yet)
       native-command.mjs (not written yet)
       pattern-reader.mjs (not written yet)
-      target-sources.mjs (not written yet)
       target.mjs (not written yet)
       unicode.mjs (not written yet)
     test/
@@ -332,7 +331,7 @@ this list against the checkout in both directions.
       cases/
         cases.test.mjs (not written yet)
       command/
-        command.test.mjs (not written yet)
+        command.test.mjs
         contract.test.mjs (not written yet)
       cost/
         cost.test.mjs (not written yet)
@@ -344,7 +343,7 @@ this list against the checkout in both directions.
         output.test.mjs (not written yet)
       programs/
         memory.test.mjs (not written yet)
-        programs.test.mjs (not written yet)
+        programs.test.mjs
       runtime/
         runtime.test.mjs (not written yet)
       selection/

@@ -19,7 +19,7 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 
 | Folder | Files |
 | --- | --- |
-| `src/runtime/storage/` | `Block.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
+| `src/runtime/storage/` | `Allocation.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
 | `src/runtime/collections/` | `List.cs`, `Slice.cs`, `Entries.cs`, `Map.cs`, `Set.cs` own the corresponding storage and operations. `Entries` is shared by map and set. |
 | `src/runtime/text/` | `Text.cs` owns scalar access and construction, `Position.cs` checked offsets, `Encoding.cs` strict UTF-8 and UTF-16, `Search.cs` search and replacement, `Case.cs` default mappings, `Format.cs` interpolation and `Parse.cs` number grammar. |
 | src/runtime/numbers/ | Number.cs implements edge cases and conversions, SmallFloat.cs handles half formats and NumberText.cs produces shortest round trips. |

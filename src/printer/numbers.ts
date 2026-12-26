@@ -1,0 +1,10 @@
+import type { Literal } from "../tree/expression.js";
+
+export function numberText(value: Literal): string {
+    const name = value.type.keyword;
+    if (name === "bool") return value.low === 0 ? "false" : "true";
+    if (name === "float") return `global::System.BitConverter.UInt32BitsToSingle(${value.low}U)`;
+    const bits = `((${value.high}UL << 32) | ${value.low}UL)`;
+    if (name === "double") return `global::System.BitConverter.UInt64BitsToDouble(${bits})`;
+    return `unchecked((${name})${bits})`;
+}

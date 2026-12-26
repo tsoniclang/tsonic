@@ -1,0 +1,51 @@
+import { rowAt } from "@platform/list";
+import type { Program } from "@program/rows/program";
+import { Reach } from "@program/targets/reach";
+import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
+import { kindVoid } from "@types/domains/domains";
+import { emitModule } from "../emit/module.js";
+import { printModule } from "../printer/module.js";
+import { selectExports } from "../selection/exports.js";
+import type { CSharpOptions } from "../selection/options.js";
+import { CSharpFile } from "./files.js";
+import { sdkProject } from "./sdk.js";
+import { startModule } from "./start.js";
+
+export class CSharpProject {
+    files: CSharpFile[];
+    constructor() { this.files = []; }
+}
+
+export class CSharpEmission {
+    readonly project: CSharpProject | null;
+    readonly diagnostic: Refusal | null;
+
+    constructor(project: owned<CSharpProject | null>, diagnostic: Refusal | null) {
+        this.project = move(project);
+        this.diagnostic = diagnostic;
+    }
+}
+
+function refused(diagnostic: Refusal): CSharpEmission { return new CSharpEmission(null, diagnostic); }
+
+export function emitProject(program: Program, options: CSharpOptions): CSharpEmission {
+    const entries = selectExports(program, options);
+    if (is<Refusal>(entries)) return refused(entries);
+    const main = rowAt(entries, 0).instance;
+    const instance = program.rows.instances.at(main);
+    if (!program.types.kind(instance.signature.result).same(kindVoid) || instance.signature.inputs.count !== 0) {
+        return refused(unsupported("CSHARP", "entry other than main(): void", siteOf(program, instance.origin)));
+    }
+    const reach = new Reach(program, entries);
+    if (reach.externals.count() !== 0) {
+        return refused(unsupported("CSHARP", "native call", siteOf(program, rowAt(reach.origins, 0))));
+    }
+    const tree = emitModule(program, reach);
+    if (is<Refusal>(tree)) return refused(tree);
+    let project = new CSharpProject();
+    project.files.add(startModule(main.position));
+    project.files.add(new CSharpFile("generated/M0.cs", printModule(tree)));
+    const sdk = sdkProject(project.files);
+    project.files.add(sdk);
+    return new CSharpEmission(move(project), null);
+}

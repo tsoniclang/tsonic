@@ -3,7 +3,7 @@
 ## 1. Starting point
 
 This branch has [trials](design/measurements.md) and a [design](design/HLD.md).
-No slice below claims executable target support. Native storage for lists, text and objects is decided.
+Construction starts with scalar applications. The shared host checks these sources. Application execution and release evidence are pending. Native storage for lists, text and objects is decided.
 
 Do each slice as a complete change, including its cases. Run the checks
 at the end of the slice. Keep a failure as a small reproducible case.
@@ -20,6 +20,8 @@ Check transitive dependencies and required contracts at that point.
 Slice 10 completes their public scope. No compiler-only replacement
 provider. Public library entry files, one per module name, are exempt from the 20-unit limit.
 
+For command and program tests set TSONIC_CSHARP_COMMAND to the absolute command entry printed by the JS bootstrap build. The program tests include native publication and require a dedicated build window.
+
 ## 2. Slices
 
 | Slice | Build together | Evidence to finish |
@@ -34,7 +36,7 @@ provider. Public library entry files, one per module name, are exempt from the 2
 | 8. Assemblies and packages | Pack discovery, PE and CLI metadata, descriptions, overloads, guarantees, generated project references, assembly refresh, native facts, exported library and hosted dispatcher. | Prove exact resolution on compiled fixtures. Restore and install a package. Compare cold, warm and stale native inputs and an SDK failure. Consume a library from C#. Reject changed implementation bytes at publish. |
 | 9. Self-build | Complete the private catalog, filesystem and command host, comparison harness and compiler bootstrapping. | Generations 1–3 match byte for byte. Run the catalog and common corpus on generated compilers. Isolate every defect found. |
 | 10. Installation and libraries | Platform archives and launchers, NuGet packages, reference inventory, local service fixtures and common clients. Start with portable modules, then stateful providers and full projects. | A clean install and standalone compiler on both hosts, real NativeAOT clients, matching signatures, documented platform limitations and complete evidence for each supported module. |
-| 11. Kernels | Host and device tables, shader representation, data encoding, guarded features, native package, queues, memory and algorithms. Keep matrix units separate until the common decision. | Check all KERNEL refusals, validate shaders, run transfers, synchronization, faults, aliases, recording and numerical results on hardware. Document feature and device limits. No simulation counted as hardware. |
+| 11. Kernels | Host and device tables, shared WGSL component, data encoding, guarded features, native package, queues, memory and algorithms. Keep matrix units separate until the common decision. | Check all KERNEL refusals, validate shaders, run transfers, synchronization, faults, aliases, recording and numerical results on hardware. Document feature and device limits. No simulation counted as hardware. |
 | 12. Release comparison | Rebuild changed projects, replay unchanged evidence with the input conditions of part 8, compare documentation and package contents. | No CSHARP_UNSUPPORTED or unaccounted case. Record all diagnostics, manual checks, platform gaps and costs before any release decision. |
 
 Use `npm test` as the future local entry for the checks in [part 8](design/lld/08-tests.md).

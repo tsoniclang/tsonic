@@ -114,6 +114,8 @@ a copy holds its own claim. A borrowed view of `name` holds none.
 
 ## 4. Regions, flags and exits
 
+Shared program targets supply guards, flags read again, changes by operation and scope lists. emit/releases/flags.ts only allocates names and storage and writes the specified updates.
+
 Use an `Outline`, `Releases`, `Exits`, `Regions` and `Numbers` for each body.
 Keep the order of the written operation rows and the nested scope exits at
 that row. Never infer the active list from a source line or from evaluation
