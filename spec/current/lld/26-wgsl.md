@@ -25,14 +25,14 @@ Paths are relative to `src/` and omit `.ts`.
 ## 2. Interface and tree
 
 - `Request` holds the checked Program, KernelLaunch identity, provider profile, resolved device links and project budgets. A profile describes guaranteed and optional operations by type, semantics, extension, stage and limits, reserved bindings and available binding ranges. It describes a provider contract, independent of the build machine.
-- A `Link` gives the external identity and overload, checked shader input identity, symbol, signature, address spaces, context and site parameters, fixed callback positions and dependencies. The backend resolves native files and records inputs. Never execute a provider to find a link or infer a role from a library name.
-- `Shader` holds entry, fragments, a selection table, layouts, bindings, dispatch requirements, sites and ranges. Each selection row holds a query and two successors or a leaf with ordered fragment ids, enables, requirements, active accesses and resource totals. Share identical subtrees. One fragment has an id, dependencies and UTF-8 text. A range maps a half-open byte interval within a fragment to instance, operation and origin or native input span. A site has a dense id, origin, call chain, fault kind and optional literal.
+- A `Link` gives the external identity and overload, checked shader input identity, symbol, signature, address spaces, context and site parameters, fixed callback positions and dependencies. The profile carries resolved links, resource facts, type encodings and the translation budget. The backend resolves native files and records inputs. Never execute a provider to find a link or infer a role from a library name.
+- `Shader` holds entry, fragments, a selection table, layouts, bindings, dispatch requirements, sites and ranges. Each selection row holds a query and two successors or a leaf with ordered fragment ids, enables, requirements, active accesses and resource totals. Share identical subtrees. A complete validated module may occupy one shared fragment. One fragment has an id, dependencies and UTF-8 text. A range maps a half-open byte interval within a fragment to instance, operation and origin or native input span. A site has a dense one-based id, origin, call chain, fault kind and optional literal.
 - `Restriction` gives the failed requirement, operation or capture, origin, call chain and remedy. Return no partial shader. The backend supplies the target diagnostic code.
 - A tree owns indexed tables. A declaration has identity, type, origin and a struct, constant, override, resource or function body. A function has typed parameters, result and block. Blocks hold ordered statements for locals, stores, calls, branches, switches, loops with continuing blocks, exits and barriers. Expressions hold type, origin and literal bits, local, field, index, constructor, conversion, operator or call with ordered operands. A place retains address space, access mode, root, projections and the bound result for each checked projection. A side effect occupies one statement. Name rows by stable ids.
 
 ## 3. Translation
 
-`translate(request)` returns Shader or Restriction. Both check and build perform the same translation without an adapter. Check discards the result.
+`translate(request, validator)` returns Shader or Restriction. Both check and build perform the same translation without an adapter. Check discards the result.
 
 1. `select(request)` starts at the launch's device entry. Follow `calls(operation, 0)` for a direct or fixed call and `calls(operation, input + 1)` for each invoked callback. Use matching functions, closure build key zero, values(slot, 0) and binding chains ending at zero. Keep the host instance independent. Expand environments in capture order, including repeated values. A fixed identity selects code, never the actual capture data.
 2. Read plan queries, guarded requirements and accesses, checks.choice and checks.literal. Follow outer guards with polarity to zero. Exclude infeasible paths before collecting declarations, cycles or extensions. Key fragments by closed instance and answers they depend on. An excluded instruction must be absent from the assembled module. A shader conditional cannot hide it. Bound selection and validation by the project budgets.
@@ -61,13 +61,17 @@ Use atomic words throughout potentially contested storage, including group memor
 
 Check dimensions, products, group storage and device limits before dispatch. Coordinates and flattened indices are uint32 with x fastest. Keep explicit groups intact. For each, eachPlane and eachSpace with group participation use divisors of every nonempty extent. Only independent invocations may skip tail lanes. Empty work preserves queue order. A group barrier orders both storage and workgroup accesses within that group. Collectives preserve participation and fixed combiner order. Use actual active lanes and subgroup size.
 
-Keep widths through sign extension, narrowing, shifts and intermediate rounding. Apply the verified overflow mode, including signed minimum divided by minus one and its zero remainder. Test the divisor and conversion range before operating. Float division by zero is not an integer fault. A storage format alone proves no arithmetic semantics.
+Use native WGSL float32 arithmetic and builtins. Use native float16 with the shader-f16 feature and the f16 enable directive. Do not emulate floating arithmetic or require bit agreement between devices. The GPU package chapter describes the accuracy of each operation and the limits on exceptional values. Keep float-to-integer range checks before conversion, widening a half to float32 for the check.
+
+Keep integer widths through sign extension, narrowing and shifts. Apply the verified overflow mode, including signed minimum divided by minus one and its zero remainder. Test the divisor and conversion range before operating. Float division by zero is not an integer fault. A storage format alone proves no arithmetic semantics.
 
 Evaluate an index once. Save each Bound result at its dynamic evaluation under the closed instance and operation designated by ElementStep.bound. Carry it along projections, loans and calls. Never reuse a later check of the same index. Omit only proved or explicitly unchecked source checks. Branch before deriving an invalid address or quotient. Eager select evaluates both arguments.
 
 A failed read, integer division or conversion yields zero, a failed write has no effect and a failed part is empty. A failed loan uses fresh zeroed private scratch for that projection's lifetime. Keep changes local to the scratch. Carry validity and index and branch at the access if pointer spaces differ. Never duplicate a call or barrier.
 
-Use the selected instance's noted site and the supplied devicePlace for native checks. Atomically claim an empty per-launch note. Only the winner writes site, fault and invocation data. Literal failure retains its message. Continue to later synchronization. The provider reads after completion, reports the first outstanding fault at a covering wait and retires the note before reuse. Failed output is unspecified.
+Use Bound.check(test) for each designated access. A test build restores the acknowledged check.
+
+Use the selected instance's noted site and the supplied devicePlace for native checks. Reserve four zeroed little-endian atomic u32 words per launch. Claim word zero with a one-based site id, retrying a spurious compare-exchange failure. The winner stores global x, y and z in the other three words. The immutable site supplies kind, origin, call chain and literal. Literal failure retains its message. Continue to later synchronization. The provider reads after completion, reports the first outstanding fault at a covering wait and retires the note before reuse. Failed output is unspecified.
 
 ## 6. Refusals
 
@@ -79,13 +83,17 @@ Keep KERNEL01 through KERNEL06 with part 25. Missing or ambiguous native links u
 | Local loan or aggregate | No legal address-space representation, fixed extent or faithful scratch access exists. |
 | Group synchronization | No equivalent uniform control validates. A source acknowledgement cannot waive shader validation. |
 | Intergroup fence | The operation needs ordering across groups within one dispatch. Group barriers cannot implement it. |
-| Wide integers, floating formats, conversions or math | No exact implementation preserves width, rounding, exceptional values, subnormals and required precision. Check the [floating-point rules](https://www.w3.org/TR/WGSL/#floating-point-evaluation) even for f32. |
+| Wide integers, floating formats, conversions or math | The selected operation requires float64, bfloat16 arithmetic, unavailable integer width or a missing device operation. Native floating accuracy is never a reason for refusal. |
 | Atomic or packed update | Width, ordering, alignment or coherent alias access cannot be expressed. |
 | Waves, tiles or printing | Required lane operations, matrix behavior or observable output lack a complete provider implementation. |
 | Shader or resources | A fixed limit is exceeded or the complete linked module fails validation. Map to the responsible declaration or call. |
 
 Missing adapter features, dynamic overlap, invalid dimensions and device-specific limits give a launch Error before submission. A checked device fault reaches the wait. Never substitute CPU execution. Temporary target incompleteness uses the target's development refusal.
 
-## 7. Evidence
+## 7. Offline validation
+
+Both targets supply the same validator using Naga 29.0.3 with wgsl-in. Parse each complete selected module and validate it with all validation flags and only the allowed capabilities. Report UTF-8 byte offsets. Map each refusal to its source operation or native input and caller. Keep this tool in the compiler distribution. It needs no device.
+
+## 8. Evidence
 
 Compare both targets' fragments, layouts, requirements and mapped sites for identical requests. Exercise both feature answers, nested fixed captures, recursive and unreachable helpers, multiple callbacks, a bad native span and every refusal above. Check golden bytes for nested alternatives, signed narrow lanes, padding, empty views and non-native vectors. Race neighbouring packed writes and check old atomic values. Test a failed loan followed by another bound on the same index, a fault before a barrier, non-divisible extents, failed wait then reuse, and host mutation after submission. Separate offline validation from provider execution. Version 0.2.0 had no shared WGSL component.
