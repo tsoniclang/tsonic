@@ -228,6 +228,27 @@ The shared cases cover type rules, captures and calls on every backend. Verify d
 | G05 | A wait under a group condition succeeds. Include a helper and a loop. | Check KERNEL04 after a varying early exit, under a differing condition and inside a helper. Check a direct acknowledgement without executing an invalid wait. |
 | G06 | Cover 16-bit conversions, ties, subnormals, infinities and text round trips. | Distinguish direct rounding from conversion through `float32`. Check an out-of-range literal separately. |
 
+## Observations across targets
+
+- For [attributes](lld/target-access/27-attributes.md), inspect the actual symbol,
+  alignment or diagnostic at the marker. Check deprecation messages after
+  erasure, including parameters. Compare effects with the unmarked program.
+- Compile the same [indexed operations](lld/target-access/28-access.md) with
+  and without `--test`. Inspect the selected bound and the other bounds in
+  a nested access. Check the order of effects, fault handling and release.
+  Run invalid acknowledged indices only with the check restored. On a
+  device observe that a failed write leaves the destination unchanged.
+- Exercise [conditions](lld/14-descriptions.md) through direct calls, a
+  constructor, an interface and a type parameter. Refuse an unacknowledged
+  call inside the arguments or the body and loss of a condition on delivery.
+- Run installed clients for [vectors](lld/target-access/29-simd.md) and
+  [storage and addresses](lld/target-access/30-memory.md). Include a partial
+  block, a failed store, a partial fill and an allocator that records releases.
+  Check the import failure where raw addresses are unavailable.
+- Check [editor declarations](lld/21-command.md) from installed archives.
+  Preserve overloads. Count false errors separately from intended refusals
+  and confirm that editing an editor declaration cannot alter compilation.
+
 ## Integrated witness F03
 
 These source units form the minimal complete application. A specifier names the file of the source unit.

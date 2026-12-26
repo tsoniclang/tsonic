@@ -382,6 +382,7 @@ Read only. All lists have a stable order that depends only on the sources, and n
 | `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. An interface slot leads to an instance. A supplier from a library uses the forwarding body of [part 14](14-descriptions.md#9-use-of-the-answer). The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
+| `attributes` | [Checked attributes](target-access/27-attributes.md) indexed by subject origin and member or parameter position, with the marker site and constant arguments. |
 | `site(origin)` | package, module path, start and end in the source, in units of UTF-16 |
 | `position(module, offset)` | `Position { line, column }` of an offset in a module, as `site` gives it, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
 | `name(id)` | the written name of a slot, and where it is declared |
@@ -417,7 +418,7 @@ A closed instance appears once for each distinct declaration, owner type, argume
 | type | slots, places, signatures, layouts. A client never forms a type. |
 | slot, place, operation, flag | the body that contains them. They mean nothing in another body. |
 | field | its position in `ClassLayout` or `RecordLayout`. No declaration identity leaves the frontend. |
-| origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
+| origin | an operation or a declaration. `site(origin)` locates it. Use a declaration origin to look up its attributes. The instance it belongs to is the one that owns the body. |
 
 **Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/reads/nesting` answers for each temporary whether that is correct:
 1. The temporary is written by one operation and taken or read once, in the same block. A `Write` of the whole temporary is such an operation.

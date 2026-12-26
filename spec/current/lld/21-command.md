@@ -340,6 +340,8 @@ numbers and access modes as the underlying type. The editor cannot
 verify moves, loans, widths or target capabilities. The shared compiler
 remains the authority for those checks.
 
+Set `useUnknownInCatchVariables` to false so the editor permits access to
+the caught error. The Tsonic checker enforces the error type.
 Use no emit, modern module syntax and bundler resolution so source imports
 may omit the suffix. Preserve the selected target suffix first. Map
 `node:*` to the target's installed node declarations, `js:*` to its

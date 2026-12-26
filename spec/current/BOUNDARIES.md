@@ -46,6 +46,13 @@ does so requires a binding implementation which supplies the stronger
 semantics, not a false annotation. Reject a provider with no such path.
 Do not generate ceremonial adapters around already compatible declarations.
 
+A [whole-operation condition](lld/14-descriptions.md) can apply to a
+Tsonic function, method or constructor with a body, or to an interface
+method. Only `requires.text` is permitted there. The compiler checks the
+body normally. The call must meet the condition of the declaration it
+selects, including a method selected through a generic bound. A supplier
+can omit the condition. It cannot add one to an unconditional requirement.
+
 ## Local acknowledgement
 
 ```ts
@@ -69,7 +76,8 @@ statement block, asynchronous arrow, generator, delayed action or file-wide
 mode. Bind the intrinsic by identity, select the operation normally, and
 give permission to **that operation alone**. Evaluate its receiver and
 arguments once in ordinary order. They do not inherit permission. No
-runtime closure, permission object, extra call, check or dynamic scope.
+runtime closure, permission object, extra call or dynamic scope. The
+acknowledgement itself does not test the stated precondition.
 
 - An acknowledgement on a [group barrier](GPU.md#waiting-for-the-group) asserts that every thread of that group reaches that barrier. It applies only to the named operation.
 - An acknowledgement on [one index or assignment to an index](lld/target-access/28-access.md) asserts the range of that access alone. A test build checks it.

@@ -54,9 +54,11 @@ A number from outside is checked once, in `project/input` and `project/descripti
         mappings: List<Route>;
         restrictions: List<ModuleKey>;   // modules for this target only
         refusals: List<Refusal>;         // answerMissing and answerUnknown
+        ambients: List<AmbientInput>;
         descriptions: List<DescribedInput>;  // a described module, or a file whose functions get ids
-        omitted: List<OmittedRow>;       // what is known of inputs that were left out
         statements: List<StatementInput>;
+        omitted: List<OmittedRow>;       // what is known of inputs that were left out
+        described: boolean;              // a module with a native name has been added
     }
 
 The lists grow while the caller describes the project. `SourceProject` holds them together with the state of collecting ([part 13](13-modules.md), section 7). Each question and the check read the rows that were added since the last time.
@@ -65,6 +67,7 @@ The lists grow while the caller describes the project. `SourceProject` holds the
 | --- | --- |
 | `ModuleKey` | instance, module. Two keys are equal if both texts are equal. |
 | `SourceInput` | key, paths: `SourcePaths(logical, diagnostic)`, bytes: InputBytes |
+| `AmbientInput` | settings key, specifier and its start and end positions |
 | `DescribedInput` | key, native name or null for a file, content, and its items, references and omissions in the order of the caller |
 | `StatementInput` | id, name of the fact, and the `Statement` or null if the caller wrote something unknown |
 | `InputLimits` | source, analysis, evaluation: each a group with its limits as fields, or null. Admission makes `ProjectLimits` from it, which has no null. |
@@ -209,7 +212,7 @@ A description brings no source, so it opens no row. A name of a described module
 | `omittedInput(project, id, position, type)` | what is known of an input of something omitted: a type in Tsonic. An input without a row of this or the next function is unknown. |
 | `omittedKind(project, id, position, name)` | the same for an input that has no type in Tsonic: one kind that it can take. Several rows mean one of them. The kinds are `"text"`, `"number"`, `"truth"`, `"list"`, `"function"`, `"object"` and `"null"`. |
 | `nameItems(project, instance, module, text)` | the following names belong to the declarations of this file, in exactly this content |
-| `nameItem(project, name, id)` | gives an id to a declaration without a body in this file. `name` is `f`, `f(int32, string)` or `Class.member`. |
+| `nameItem(project, name, id)` | gives an id to a declaration in this file, including a checked body or interface method with a condition. `name` is `f`, `f(int32, string)` or `Class.member`. |
 
 - **`referTo`** is a type-only import that is bound to the id. All ids of the project are collected first, so two modules can refer to each other, in either order. The name is an ordinary name of the module: it can collide (BIND01), and the declaration behind it has to be exported by its module. Nothing is searched, no ambient name is tried and nothing is loaded at run time. So it cannot reach another copy of the library.
 - **Omitted overloads.** A call that no given overload and no omitted one fits is an ordinary error. An omitted overload is ruled out by the number of inputs, or by one input whose known type, with its `values`, cannot take the argument. If it is not ruled out, the call is LINK10 with the reason, also if a given overload fits. An unknown input rules nothing out. The omission stands in the module that declares the given overloads.
@@ -229,6 +232,14 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
 | `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | one more value of `values`, also for an omitted function. Pass a number as decimal text to `stateNumber`. Write an optional minus, then zero or a nonzero digit followed by digits, then an optional point followed by one or more digits. An optional exponent starts with `e` or `E`, an optional sign and one or more digits. No leading zero on a longer integer part, leading plus sign, space or separator. A point or exponent requires a floating type. Any other spelling gives IN10 for `values` |
+
+For a [described marker](target-access/27-attributes.md#described-markers)
+use `stateFact` with subject `"whole"`, position zero and the fact
+`markerSite`, `markerRepeatable` or `markerNamed`. The selected overload
+supplies the positional input types. For a checked body or interface method
+use `stateRequires(project, id, "whole", 0, "text", condition)`. This id
+can state the condition without requiring a native link. The [editor
+declarations](21-command.md) supply none of these inputs.
 
 In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 

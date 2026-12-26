@@ -273,6 +273,10 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 `Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
 
+The shared compiler binds [attributes](lld/target-access/27-attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. A target uses [`Bound.check(test)`](lld/target-access/28-access.md) for each bound. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
+
+[Call conditions](lld/14-descriptions.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md) use ordinary library declarations and target implementations. The [editor declarations](lld/21-command.md) are a packaging output. Only Tsonic sources and facts enter the checker.
+
 `CheckedUse`, `UseKind` and all string kinds are removed. `Origin` leads from every operation to its syntax node, its role and its instance. A question in the other direction, from a source node to its type or its selected declaration, has no table: no tool asks it yet. The first tool that does defines it.
 
 The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. A test that used the reader to observe a language rule is a case now.

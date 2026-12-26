@@ -76,7 +76,15 @@ gpu.run(line(4, 64), at => {
 
 A direct acknowledgement such as `unsafe(() => at.barrier())` places the obligation to prove convergence on the author for this one operation. A false claim can leave the group waiting indefinitely. Use explicit full groups for cooperative kernels.
 
+`gpu:core` exports the same `Vector` and `Mask` as
+[`@tsonic/simd`](lld/target-access/29-simd.md). The CPU library can be used
+without a device provider.
+
 ## Errors in a kernel
+
+A test build restores the device check at an [acknowledged
+subscript](lld/target-access/28-access.md). It uses the same fault record
+and suppresses an invalid store just as for an ordinary subscript.
 
 A thread that encounters a failed device check records the error and continues so other threads can reach their barriers.
 

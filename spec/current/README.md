@@ -29,6 +29,7 @@ A statement stands on one page, and other pages refer to it. If two pages differ
 
 - [High-level design](HLD.md)
 - [Low-level design, by part](lld/README.md)
+- Target access covers [attributes](lld/target-access/27-attributes.md), [one index](lld/target-access/28-access.md), [vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md).
 
 ## Evidence
 
