@@ -8,7 +8,7 @@ spec: ["lld/13-modules.md", "lld/21-command.md", "lld/24-native-targets.md"]
 
 Install [Mojo](https://mojolang.org/install/) in your development environment. The backend checks the installed version of Mojo. Use the version required by that backend in the environment where you run both compilers.
 
-Use Linux x64 with glibc or macOS on Apple silicon. Check [Modular’s system requirements](https://mojolang.org/docs/requirements/) for the processor, operating system and developer tools. On macOS use the Apple silicon toolchain.
+Use Linux x64 with glibc. Check [Modular’s system requirements](https://mojolang.org/docs/requirements/) for the processor, operating system and developer tools.
 
 ### 1. Platform
 

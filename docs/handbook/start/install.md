@@ -17,7 +17,7 @@ Use the linked setup for your platform. Run `npm init -y` before installing Tson
 
 ### 1. Platform
 
-Use Linux x64 with glibc or macOS on Apple silicon. Create a JavaScript project with [npm init](https://docs.npmjs.com/cli/v11/commands/npm-init/). Start in an empty folder with Node and npm installed. Skip the first command if you already have a package manifest.
+Use Linux x64 with glibc. Create a JavaScript project with [npm init](https://docs.npmjs.com/cli/v11/commands/npm-init/). Start in an empty folder with Node and npm installed. Skip the first command if you already have a package manifest.
 
 ```sh
 npm init -y
