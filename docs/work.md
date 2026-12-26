@@ -45,8 +45,7 @@ All must use bounded stack space across a mixed chain.
 Freeze current results first. Follow [part 10](design/lld/10-target-access.md)
 as shared contracts arrive. The first common test round includes the paired cost suite in part 8,
 all closed synchronous cases and the new target features. Report an unfinished
-cost case with the compiler diagnostic. Small inline array placement
-is a performance choice subject to measurements after semantic coverage.
+cost case with the compiler diagnostic. Inline storage follows the closed byte limit in part 2.
 
 ### Task work in slice 6
 
@@ -66,10 +65,9 @@ require representable C# identifiers, constants and CLR destinations.
 Structural aliases and their members lack distinct CLR metadata owners.
 Generated constructors are methods and generated class layouts are structs. Part 27 requires a marker-site refusal when the requested metadata owner is absent. The command regressions cover aliases, constructor-only and class-only destinations.
 A property-only request fails where an address is needed. Deprecation
-survives erasure as an escaped comment. The staged `@tsonic/simd`, `@tsonic/memory`
-and `@tsonic/pointers` providers include descriptor handling for separately backed elements. Their installed packages still lack C# targets. The reader must report
-a missing target at import. Publishing provider declarations and checking
-the installed editor setup remain in slice 10. Test rounds are deferred.
+survives erasure as an escaped comment. The C# packages in libs supply SIMD, memory, pointers
+and JSON. The reader reports an absent target at import. Checking the
+installed editor setup remains in slice 10.
 
 ## 2. Slices
 
@@ -274,9 +272,9 @@ files and refuses dynamic patterns until prepared.
 
 ### Memory and pointers
 
-The staged provider files live under providers. The installed-client fixtures
-combine them with the common sources named by TSONIC_LIBRARIES. Both
-packages still require common registration and validation. The current
+The installed-client fixtures use the source, manifest and C# project
+from the same package under TSONIC_LIBRARIES. The earlier copies in
+providers are disconnected from builds and tests. The current
 global class convention collides for two unrelated index modules linked
 without assembly aliases. Test them separately and together once alias
 support lands. Element layouts requiring separate backing use the physical

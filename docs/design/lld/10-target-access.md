@@ -87,7 +87,8 @@ unrepresentable placements and absence of runtime attribute calls.
 ## 3. CPU vectors
 
 The C# native files of `@tsonic/simd`, `@tsonic/memory` and
-`@tsonic/pointers` are staged separately until provider integration.
+`@tsonic/pointers` belong to their packages in libs. Install the declarations,
+rules and native project as one unit.
 Use the one shared vector type, lane count, element type and ordinary operation
 identities. Select a fixed
 `System.Runtime.Intrinsics` representation when width, lane order and operation

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -8,18 +8,11 @@ import { application } from "../support/project.mjs";
 function stage(folder, name) {
     const provider = join(folder,"node_modules/@tsonic",name);
     const common = join(process.env.TSONIC_LIBRARIES ?? resolve("../libs"),name);
-    mkdirSync(join(provider,"src"),{recursive:true});
-    const shared = name === "simd" ? ["index.ts","vector.ts","vector.rules.json","whole.ts","whole.rules.json"] :
-        ["index.ts","index.rules.json"];
-    const native = name === "simd" ? ["src/vector.cs","src/whole.cs"] : ["src/index.cs"];
-    for (const file of shared)
-        copyFileSync(join(common,"src",file),join(provider,"src",file));
-    for (const file of [...native,name + ".csproj"])
-        copyFileSync(join("providers",name,file),join(provider,file));
-    copyFileSync(join(common,"package.json"),join(provider,"package.json"));
-    const key = "@tsonic/" + name;
-    writeFileSync(join(provider,"tsonic.json"),JSON.stringify({name:key,targets:["csharp"]}));
-    return key;
+    mkdirSync(provider,{recursive:true});
+    cpSync(join(common,"src"),join(provider,"src"),{recursive:true});
+    for (const file of ["package.json","tsonic.json",name + ".csproj"])
+        copyFileSync(join(common,file),join(provider,file));
+    return "@tsonic/" + name;
 }
 
 function client(name, source, extra = []) {
@@ -217,3 +210,16 @@ static class Probe {
         execFileSync("dotnet",["run","--project","Example.csproj","-p:StartupObject=Tsonic.Generated.Probe"],{cwd,timeout:45000});
     });
 }
+
+test("SIMD uses inline data at 4096 bytes and a shared wide block above it", () => {
+    client("simd", `import { Vector } from "@tsonic/simd";
+export function main(): void {
+    const edge = new Vector<int32,1024>(3);
+    const exact = edge.multiplyAdd(edge, edge);
+    let next = new Vector<int32,1025>(2);
+    const saved = copy(next);
+    next = new Vector<int32,1025>(7);
+    const wide = next.multiplyAdd(saved, saved);
+    if (exact.get(1023) !== 12 || wide.get(1024) !== 16 || saved.get(0) !== 2) throw new Error("width");
+}`);
+});
