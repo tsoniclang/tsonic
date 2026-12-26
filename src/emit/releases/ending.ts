@@ -22,7 +22,7 @@ import { Releases } from "@program/targets/releases";
 import { Collect, OnError, Attempt, Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { uses } from "../frame/source.js";
-import { keptStorage } from "../slots/space.js";
+import { detached, keptStorage } from "../slots/space.js";
 import { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
 import { releasedInputs } from "./release.js";
@@ -67,7 +67,8 @@ export class Ending {
                 let owner = value;
                 if (is<Id<Slot>>(root) && (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual || projected(code, step.place))) {
                     const address = tree.expressions.add(new Address(value, false, false));
-                    owner = tree.expressions.add(new Method(address, "read"));
+                    const read = tree.expressions.add(new Method(address, "read"));
+                    owner = detached(tree, this.frame, code, step.place, read);
                 }
                 const destruction: Statement = this.lists.fails(id) ? new Attempt(owner, false) : new Destroy(owner, step.plain || this.native.at(id.position) !== 0);
                 const action = tree.addStatement(destruction);

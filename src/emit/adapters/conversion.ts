@@ -121,7 +121,7 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
         if (item === null) return null;
         const type = valueType(tree, forms, item);
         if (type === null) return null;
-        const local = tree.bindings.add(new Binding(null, false, null));
+        const local = tree.bindings.add(new Binding(0, null, false, null));
         const variable = tree.expressions.add(new Variable(local));
         const body = convert(tree, forms, variable, child, new Side(item, type, side.input));
         if (body === null) return null;
@@ -156,7 +156,7 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
     if (parts.range) {
         if (side.input || rows.count !== 2 || rowCount(parts.items) !== 1) return null;
     } else if (rows.count !== rowCount(parts.items)) return null;
-    const local = tree.bindings.add(new Binding(null, false, null));
+    const local = tree.bindings.add(new Binding(0, null, false, null));
     const source = tree.expressions.add(new Variable(local));
     let args = new IdList<Expression>();
     let fields = new IdList<Initializer>();
@@ -224,7 +224,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         const field = forms.program.types.input(type, i);
         const expected = contentType(tree, forms, field.type, field.access, true);
         if (expected === null) return null;
-        const name = tree.bindings.add(new Binding("arg", false, null));
+        const name = tree.bindings.add(new Binding(0, "arg", false, null));
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
         const conversion = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, i);
@@ -232,7 +232,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         if (part === null) return null;
         args.append(part);
     }
-    const local = tree.bindings.add(new Binding("callback", false, null));
+    const local = tree.bindings.add(new Binding(0, "callback", false, null));
     const call = invokeCallback(tree, local, input.owned, args);
     const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, count);
     const output = forms.program.types.resultType(type);

@@ -1,3 +1,7 @@
+import type { TypeId } from "@types/rows/type-rows";
+import type { Layout } from "../../layout/layout.js";
+import type { PlaceId } from "@core/storage/place";
+import { Detached, type Expression } from "../../tree/expression.js";
 import { passage } from "../control/finalizer.js";
 import { IdList } from "@base/identity/list";
 import type { Outline } from "@program/rows/outline";
@@ -53,7 +57,7 @@ export function manualSlots(code: Verified, releasing: Releasing, outline: Outli
         if (!is<Begin>(op)) continue;
         const fields = program.rows.fieldsOf(op.type);
         if (fields === null || fields.count === 0) continue;
-        if (!contiguous(code, outline, id, fields.count, barriers)) manual.replace(op.result.position, 1);
+        if (!contiguous(code, outline, id, fields.count, barriers)) manual.replace(op.result.position, 2);
     }
     return move(manual);
 }
@@ -66,6 +70,7 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): Uint32Vec
         const step = code.facts.releases.at(new Id<ReleaseStep>(i));
         if (!is<Release>(step)) continue;
         const root = code.body.rows.places.at(step.place).root;
+        if (is<Id<Slot>>(root) && frame.building(root) && frame.fields !== 0) continue;
         if (is<Id<Slot>>(root) && (frame.building(root) || tree.bindings.at(frame.name(root)).manual)) kept.replace(i, 1);
     }
     return move(kept);
@@ -114,4 +119,27 @@ function delayedOwners(code: Verified, work: mut<IdList<ReleaseList>>, manual: m
             if (second !== null) work.append(second);
         }
     }
+}
+
+export function guardedFields(program: Program, layout: Layout, type: TypeId): uint32 {
+    const fields = program.rows.fieldsOf(type);
+    if (fields === null) return 0;
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.rows.fields.at(program.rows.pool.at(fields, i));
+        if (field.content.owned() && !layout.bitwise(field.type) && !layout.releasing.has(field.type)) return fields.count;
+    }
+    return 0;
+}
+
+export function detached(tree: mut<Tree>, frame: Frame, code: Verified, place: PlaceId, value: Id<Expression>): Id<Expression> {
+    const path = code.body.rows.places.at(place);
+    const root = path.root;
+    if (!is<Id<Slot>>(root)) return value;
+    const binding = frame.name(root);
+    if (tree.bindings.at(binding).guarded === 0) return value;
+    if (path.steps.count === 0) return tree.expressions.add(new Detached(binding, null, value));
+    if (path.steps.count !== 1) return value;
+    const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, 0));
+    if (!is<FieldStep>(step)) return value;
+    return tree.expressions.add(new Detached(binding, step.position, value));
 }

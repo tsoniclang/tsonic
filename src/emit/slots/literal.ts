@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
@@ -9,7 +10,7 @@ import { FieldStep } from "@core/storage/place";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { fieldName, identity, structPath } from "../../layout/class.js";
-import { Initializer, ObjectValue } from "../../tree/expression.js";
+import { Variable, type Expression, Initializer, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -51,4 +52,15 @@ export function literal(tree: mut<Tree>, frame: Frame, program: Program, code: V
     const parts = tree.initializers.run(values);
     const value = tree.expressions.add(new ObjectValue(structPath(begin.type), parts, identity(program, begin.type)));
     return new Literal(new Assign(frame.name(begin.result), value), last);
+}
+
+export function assembled(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId): Id<Expression> {
+    let values = new IdList<Initializer>();
+    for (let i: uint32 = 0; i < frame.fields; i += 1) {
+        const field = fieldName(program, frame.layout.fields, type, i);
+        const value = tree.expressions.add(new Variable(frame.field(i)));
+        values.append(tree.initializers.add(new Initializer(field, value)));
+    }
+    const parts = tree.initializers.run(values);
+    return tree.expressions.add(new ObjectValue(structPath(type), parts, identity(program, type)));
 }

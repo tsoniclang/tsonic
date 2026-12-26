@@ -141,3 +141,71 @@ mod empty {
         assert_eq!(root.children.into_iter().count(), 0);
     }
 }
+
+// Only addressable partial objects need this storage. Every armed entry
+// refers to one initialized field in the enclosing, stationary Space.
+pub struct Fields<const N: usize> {
+    parts: [Option<Part>; N],
+}
+
+struct Part {
+    address: *mut (),
+    destroy: unsafe fn(*mut ()),
+}
+
+impl Drop for Part {
+    fn drop(&mut self) { unsafe { (self.destroy)(self.address) } }
+}
+
+impl<const N: usize> Fields<N> {
+    pub const fn new() -> Self { Self { parts: [const { None }; N] } }
+
+    /// # Safety
+    /// at points into live pinned storage that outlasts this guard. End
+    /// tracking before moving or explicitly destroying the field.
+    pub unsafe fn write<T>(&mut self, index: usize, at: *mut T, value: T) {
+        unsafe fn destroy<T>(at: *mut ()) { unsafe { at.cast::<T>().drop_in_place() } }
+        drop(self.parts[index].take());
+        unsafe { at.write(value); }
+        self.parts[index] = Some(Part { address: at.cast(), destroy: destroy::<T> });
+    }
+
+    pub fn take(&mut self, index: usize) { std::mem::forget(self.parts[index].take()); }
+
+    pub fn complete(&mut self) {
+        for i in 0..N { self.take(i); }
+    }
+}
+
+impl<const N: usize> Default for Fields<N> {
+    fn default() -> Self { Self::new() }
+}
+
+#[cfg(test)]
+mod field_tests {
+    use super::*;
+    use std::rc::Rc;
+
+    #[test]
+    fn abandon_replace_and_transfer() {
+        let shared = Rc::new(1);
+        let mut space = Space::<Rc<i32>>::new();
+        let at = space.at();
+        {
+            let mut fields = Fields::<2>::new();
+            unsafe {
+                fields.write(1, at, shared.clone());
+                fields.write(1, at, shared.clone());
+            }
+            assert_eq!(Rc::strong_count(&shared), 2);
+        }
+        assert_eq!(Rc::strong_count(&shared), 1);
+        let mut fields = Fields::<2>::new();
+        unsafe { fields.write(1, at, shared.clone()); }
+        fields.complete();
+        drop(fields);
+        assert_eq!(Rc::strong_count(&shared), 2);
+        drop(unsafe { space.take() });
+        assert_eq!(Rc::strong_count(&shared), 1);
+    }
+}

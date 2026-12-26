@@ -3,7 +3,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
-import { CloseRoute, Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { Installed, FilledObject, CloseRoute, Defer, Collect, OnError, Attempt, Offer, ReadItem, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Construction, Initialize, Assign, Branch, Declare, Evaluate, Jump, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -52,6 +52,7 @@ function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(decimal(row.position));
         out.text(")");
     } else if (is<Collect | Attempt>(row)) collecting(out, tree, row);
+    else if (is<Installed | FilledObject>(row)) install(out, tree, row);
     else if (is<Decompose>(row)) decompose(out, tree, row);
     else if (is<Storage | Destroy | Construction | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {
@@ -99,6 +100,7 @@ function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
     out.text(" = space");
     out.text(name);
     out.text(".at()");
+    guardFields(out, name, tree.bindings.at(row.name).guarded);
     if (row.empty) {
         out.text(";");
         out.line();
@@ -182,6 +184,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     out.text(" = space");
     out.text(name);
     out.text(".at()");
+    guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
 }
 
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
@@ -465,4 +468,32 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch): void {
     block(out, tree, row.yes);
     out.text(" else ");
     block(out, tree, row.no);
+}
+
+function guardFields(out: mut<Writer>, name: string, count: uint32): void {
+    if (count === 0) return;
+    out.text(";");
+    out.line();
+    out.text("let mut fields");
+    out.text(name);
+    out.text(" = tsonic_runtime::Fields::<");
+    out.text(decimal(count));
+    out.text(">::new()");
+}
+
+function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObject): void {
+    out.text("fields");
+    if (is<FilledObject>(row)) {
+        out.text(binding(tree, row.owner));
+        out.text(".complete()");
+        return;
+    }
+    out.text(binding(tree, row.owner));
+    out.text(".write(");
+    out.text(decimal(row.position));
+    out.text(", &raw mut ");
+    expression(out, tree, row.place);
+    out.text(", ");
+    expression(out, tree, row.value);
+    out.text(")");
 }

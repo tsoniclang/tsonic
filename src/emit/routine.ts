@@ -15,9 +15,9 @@ import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { Forms, contentType } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { rootScope } from "@core/storage/marks";
-import { manualSlots } from "./slots/space.js";
+import { guardedFields, manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
-import { constructed } from "../selection/constructors.js";
+import { ConstructionPlan } from "../selection/constructors.js";
 import { closureName, functionName } from "../selection/names.js";
 import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
@@ -82,15 +82,16 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const manual = manualSlots(instance.code, layout.releasing, outline, program);
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
-    const name = instance.captures;
     let receiver: Id<Binding> | null = null;
-    if (name !== null) {
-        const id = tree.bindings.add(new Binding("environment", false, null));
-        const record = tree.types.add(new Type(name, null, null, null));
+    if (instance.captures !== null) {
+        const id = tree.bindings.add(new Binding(0, "environment", false, null));
+        const record = tree.types.add(new Type(instance.captures, null, null, null));
         inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
         receiver = id;
     }
-    const frame = new Frame(tree.bindings.count(), constructed(body), waits, yields, layout);
+    const plan = new ConstructionPlan(body, program, layout.releasing);
+    if (!declareFields(tree, forms, plan, body, statements)) return unsupported("RUST", "constructor field", place);
+    const frame = new Frame(tree.bindings.count(), plan, waits, yields, layout);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const future = waits && !is<InputSlot>(slot.role) && program.types.kind(slot.type).same(kindTask);
@@ -101,20 +102,16 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
             if (receiver === null) return unsupported("RUST", "missing capture environment", place);
-            tree.bindings.add(new Binding(null, slot.content.owned(), new Member(receiver, role.position)));
+            tree.bindings.add(new Binding(0, null, slot.content.owned(), new Member(receiver, role.position)));
             continue;
         }
-        const binding = tree.bindings.add(new Binding(null, special, null));
-        if (frame.building(new Id<Slot>(i))) continue;
+        const building = frame.building(new Id<Slot>(i));
+        const guards: uint32 = (building ? frame.fields === 0 : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
+        const binding = tree.bindings.add(new Binding(guards, null, special, null));
+        if (building) continue;
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));
     }
-    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
-        const slot = body.rows.pool.at(body.inputs, i);
-        const input = body.rows.slots.at(slot);
-        const type = contentType(tree, forms, input.type, input.content, !waits && !yields);
-        if (type === null) return unsupported("RUST", "input representation", place);
-        inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
-    }
+    if (!parametersOf(tree, forms, frame, body, inputs)) return unsupported("RUST", "input representation", place);
     const ending = new Ending(tree, instance.code, frame, program, move(outline));
     const closures = new Closures(tree, frame, instance.code, statements);
     const writer = new Writer(frame, move(ending), move(closures), new Suspension(layout, asyncBody, instance.code, program));
@@ -138,4 +135,30 @@ function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variab
     } else if (tree.bindings.at(variable.name).manual) {
         statements.append(tree.addStatement(new Storage(variable, input)));
     } else if (!input) statements.append(tree.addStatement(new Declare(variable)));
+}
+
+function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, body: Body, out: mut<IdList<Statement>>): boolean {
+    const object = plan.object;
+    if (object === null || plan.fields === 0) return true;
+    const fields = forms.program.rows.fieldsOf(body.rows.slots.at(object).type);
+    if (fields === null) return false;
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const row = forms.program.rows.fields.at(forms.program.rows.pool.at(fields, i));
+        const type = contentType(tree, forms, row.type, row.content, false);
+        if (type === null) return false;
+        const binding = tree.bindings.add(new Binding(0, "part", false, null));
+        out.append(tree.addStatement(new Declare(new Parameter(binding, type))));
+    }
+    return true;
+}
+
+function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, body: Body, inputs: mut<IdList<Parameter>>): boolean {
+    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
+        const slot = body.rows.pool.at(body.inputs, i);
+        const input = body.rows.slots.at(slot);
+        const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields);
+        if (type === null) return false;
+        inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
+    }
+    return true;
 }

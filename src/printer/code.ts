@@ -3,7 +3,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { VariantPath } from "../tree/expression.js";
-import { Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
+import { Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, type Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -17,7 +17,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
-    if (is<Callback>(row)) callback(out, tree, row);
+    if (is<Detached>(row)) detached(out, tree, row);
+    else if (is<Callback>(row)) callback(out, tree, row);
     else if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
     else if (is<Lent>(row)) expression(out, tree, row.value);
     else if (is<Global>(row)) {
@@ -551,4 +552,18 @@ function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
     out.text(tag.path);
     out.text(bind ? "(payload)" : "(_)");
     if (tag.optional) out.text(")");
+}
+
+function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
+    out.text("{ fields");
+    out.text(binding(tree, row.owner));
+    const position = row.position;
+    if (position === null) out.text(".complete(); ");
+    else {
+        out.text(".take(");
+        out.text(decimal(position));
+        out.text("); ");
+    }
+    expression(out, tree, row.value);
+    out.text(" }");
 }

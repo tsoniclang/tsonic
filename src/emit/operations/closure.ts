@@ -33,7 +33,7 @@ export class Closures {
             if (!environments.inside(id)) continue;
             const row = code.body.rows.operations.at(id).operation;
             if (!is<ClosureBuild>(row)) continue;
-            const name = tree.bindings.add(new Binding("capture", false, null));
+            const name = tree.bindings.add(new Binding(0, "capture", false, null));
             statements.append(tree.addStatement(new Construction(name, environmentName(row.body), false)));
             local.replace(i, name.position + 1);
         }

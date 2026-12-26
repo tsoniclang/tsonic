@@ -33,7 +33,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         if (link.waits && (type.name === "&" || type.name === "&mut")) {
             return new Refusal("RUST_LINK", "A native future cannot retain a borrowed argument", site);
         }
-        const name = tree.bindings.add(new Binding(null, false, null));
+        const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         const variable = tree.expressions.add(new Variable(name));
         const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true));

@@ -1,3 +1,4 @@
+import type { ConstructionPlan } from "../../selection/constructors.js";
 import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
 import { isResult, type SlotId } from "@core/storage/slot";
@@ -13,16 +14,20 @@ export class Frame implements ImplicitlyCopyable {
     readonly yields: boolean;
     readonly first: uint32;
 
+    readonly fields: uint32;
     readonly object: SlotId | null;
 
-    constructor(first: uint32, object: SlotId | null, waits: boolean, yields: boolean, layout: Layout) {
+    constructor(first: uint32, plan: ConstructionPlan, waits: boolean, yields: boolean, layout: Layout) {
         this.layout = layout;
         this.test = layout.test;
         this.yields = yields;
         this.waits = waits;
         this.first = first;
-        this.object = object;
+        this.object = plan.object;
+        this.fields = plan.fields;
     }
+
+    field(position: uint32): Id<Binding> { return new Id<Binding>(this.first - this.fields + position); }
 
     building(slot: SlotId): boolean {
         const object = this.object;

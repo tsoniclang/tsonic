@@ -243,7 +243,7 @@ export class Global implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Wait | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -502,5 +502,16 @@ export class Callback implements ImplicitlyCopyable {
         this.inputs = inputs;
         this.result = result;
         this.held = held;
+    }
+}
+
+export class Detached implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly position: uint32 | null;
+    readonly value: Id<Expression>;
+    constructor(owner: Id<Binding>, position: uint32 | null, value: Id<Expression>) {
+        this.owner = owner;
+        this.position = position;
+        this.value = value;
     }
 }

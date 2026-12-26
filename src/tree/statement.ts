@@ -243,7 +243,7 @@ export class CloseRoute implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = CloseRoute | Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export type Statement = Installed | FilledObject | CloseRoute | Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
 
 // A failed call has an error in the match arm. A throw names its
 // expression. A continuing failure takes the saved error of the inner try.
@@ -341,4 +341,22 @@ export class Decompose implements ImplicitlyCopyable {
         this.rest = rest;
         this.width = width;
     }
+}
+
+export class Installed implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly position: uint32;
+    readonly place: Id<Expression>;
+    readonly value: Id<Expression>;
+    constructor(owner: Id<Binding>, position: uint32, place: Id<Expression>, value: Id<Expression>) {
+        this.owner = owner;
+        this.position = position;
+        this.place = place;
+        this.value = value;
+    }
+}
+
+export class FilledObject implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    constructor(owner: Id<Binding>) { this.owner = owner; }
 }

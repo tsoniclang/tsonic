@@ -75,7 +75,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const fields = program.rows.fieldsOf(type);
             if (fields === null) return null;
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
-            value = tree.expressions.add(new Field(value, fieldName(program, frame.layout.fields, type, step.position)));
+            const local = i === 0 && frame.fields !== 0 && is<Id<Slot>>(root) && frame.building(root);
+            value = local ? tree.expressions.add(new Variable(frame.field(step.position)))
+                : tree.expressions.add(new Field(value, fieldName(program, frame.layout.fields, type, step.position)));
         } else if (is<EntryStep>(step)) {
             const selected = entry(tree, frame, step, value, access.write);
             if (selected === null) return null;
@@ -89,8 +91,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         if (!is<FieldStep>(step)) content = ownedPassing;
         type = stepType(step);
     }
-    if (access.view && !erased) return unbox(tree, frame, type, value);
-    return value;
+    return access.view && !erased ? unbox(tree, frame, type, value) : value;
 }
 
 function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {

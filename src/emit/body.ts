@@ -21,9 +21,9 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf, unsupported } from "@program/targets/refusal";
 import { structPath } from "../layout/class.js";
 import { extension } from "./slots/append.js";
-import { literal } from "./slots/literal.js";
-import { Builtin, type Expression, Method, Variable } from "../tree/expression.js";
-import { Evaluate, ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, exitLoop, nextIteration, Repeat, Return, type Statement } from "../tree/statement.js";
+import { assembled, literal } from "./slots/literal.js";
+import { Detached, Builtin, type Expression, Method, Variable } from "../tree/expression.js";
+import { FilledObject, Evaluate, ReadItem, Offer, Construction, Branch, Finalized, Handled, Pause, Resume, exitLoop, nextIteration, Repeat, Return, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -68,13 +68,11 @@ export class Writer {
                 }
             }
             const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
-            const partial = is<Begin>(op) && !this.frame.building(op.result) && tree.bindings.at(this.frame.name(op.result)).manual
+            const partial = is<Begin>(op) && (this.frame.building(op.result) ? this.frame.fields !== 0 : tree.bindings.at(this.frame.name(op.result)).manual)
                 && building !== null && building.count !== 0;
             if (partial || is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
-                if (!this.ending.needed(id)) continue;
-                const end = this.ending.write(tree, program, code, id, null);
-                if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));
-                out.append(tree.addStatement(end));
+                const refused = this.marker(tree, program, code, id, out);
+                if (refused !== null) return refused;
                 continue;
             }
             if (is<Begin>(op) && !this.frame.building(op.result)) {
@@ -111,6 +109,19 @@ export class Writer {
                 }
             }
         }
+        return null;
+    }
+
+    private marker(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, out: mut<IdList<Statement>>): Refusal | null {
+        const row = code.body.rows.operations.at(id);
+        const op = row.operation;
+        if (is<Complete>(op) && tree.bindings.at(this.frame.name(op.object)).guarded !== 0) {
+            out.append(tree.addStatement(new FilledObject(this.frame.name(op.object))));
+        }
+        if (!this.ending.needed(id)) return null;
+        const end = this.ending.write(tree, program, code, id, null);
+        if (end === null) return unsupported("RUST", "cleanup after a marker", siteOf(program, row.origin));
+        out.append(tree.addStatement(end));
         return null;
     }
 
@@ -165,12 +176,21 @@ export class Writer {
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
             if (value === null) return new Return(null, this.frame.yields || this.frame.waits || code.facts.fails, false);
+            if (this.frame.fields !== 0 && this.frame.building(value)) {
+                const object = assembled(tree, this.frame, program, code.body.rows.slots.at(value).type);
+                return new Return(object, code.facts.fails, false);
+            }
             const result = tree.expressions.add(new Variable(this.frame.name(value)));
             if (this.frame.pending(code, value)) {
                 const held = tree.expressions.add(new Method(result, "take"));
                 return new Return(tree.expressions.add(new Method(held, "unwrap")), this.frame.yields || this.frame.waits || code.facts.fails, false);
             }
-            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) return new Return(tree.expressions.add(new Method(result, "read")), this.frame.yields || this.frame.waits || code.facts.fails, false);
+            if (this.frame.building(value) || tree.bindings.at(this.frame.name(value)).manual) {
+                const name = this.frame.name(value);
+                const read = tree.expressions.add(new Method(result, "read"));
+                const owner = tree.bindings.at(name).guarded === 0 ? read : tree.expressions.add(new Detached(name, null, read));
+                return new Return(owner, this.frame.yields || this.frame.waits || code.facts.fails, false);
+            }
             return new Return(result, this.frame.yields || this.frame.waits || code.facts.fails, false);
         }
         if (is<Protect>(op)) {

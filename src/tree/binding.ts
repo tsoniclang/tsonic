@@ -5,11 +5,13 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
 
+    readonly guarded: uint32;
     readonly manual: boolean;
 
     readonly capture: Member | null;
 
-    constructor(wanted: string | null, manual: boolean, capture: Member | null) {
+    constructor(guarded: uint32, wanted: string | null, manual: boolean, capture: Member | null) {
+        this.guarded = guarded;
         this.capture = capture;
         this.wanted = wanted;
         this.manual = manual;
